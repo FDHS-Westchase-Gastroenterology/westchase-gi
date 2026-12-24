@@ -5,6 +5,14 @@ import type { CSSProperties } from "react";
 import { toast } from "sonner";
 
 import { addDays } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import {
+  appointmentCount,
+  dayRuns,
+  settingsFailureMessage,
+  shortDate,
+  shortDay,
+} from "@/app/admin/(portal)/settings/_shared/settings-model";
+import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { HoursEditorDialog } from "@/app/admin/(portal)/settings/providers/hours-editor-dialog";
 import {
   dayLine,
@@ -20,14 +28,6 @@ import type {
   MinuteSpan,
   WeekWindow,
 } from "@/app/admin/(portal)/settings/providers/providers-model";
-import {
-  appointmentCount,
-  dayRuns,
-  settingsFailureMessage,
-  shortDate,
-  shortDay,
-} from "@/app/admin/(portal)/settings/settings-model";
-import type { SettingsSend } from "@/app/admin/(portal)/settings/use-settings-command";
 import { Ellipsis } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/components/ui/menu";

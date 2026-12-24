@@ -23,16 +23,16 @@ import { getPortalReleaseEngagement } from "@/lib/portal/releases/release-engage
 import { parsePage } from "@/lib/portal/requests/worklist/request-query";
 import { executeSchedulingOperation } from "@/lib/portal/scheduling/service";
 
-import { ActivityLog } from "./activity-log";
-import type { ActivityProvider } from "./activity-log";
-import { technicalRecordHref } from "./activity-model";
-import { ReleaseEngagementSection } from "./release-engagement";
-import { TechnicalRecordPager, TechnicalRecordSummary } from "./technical-record-pager";
+import { ActivityLog } from "./_activity/activity-log";
+import type { ActivityProvider } from "./_activity/activity-log";
+import { technicalRecordHref } from "./_activity/activity-model";
+import { ReleaseEngagementSection } from "./_releases/release-engagement";
+import { TechnicalRecordPager, TechnicalRecordSummary } from "./_technical/technical-record-pager";
 import {
   externalAuditSummary,
   parseAuditEntries,
   readExternalOutcomes,
-} from "./technical-record-rows";
+} from "./_technical/technical-record-rows";
 
 /* The Activity log (issue #357). Everyone on staff reads the log; the server
    decides which changes each role sees, and front desk never gets the

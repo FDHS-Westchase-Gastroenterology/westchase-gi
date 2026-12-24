@@ -10,10 +10,10 @@ import {
   removeNotificationRecipient,
   sendTestNotification,
   toggleNotificationRecipient,
-} from "@/app/admin/(portal)/settings/actions";
+} from "@/app/admin/(portal)/settings/_actions/actions";
+import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/_shared/open-dialog";
 import { RecipientDialog } from "@/app/admin/(portal)/settings/notifications/recipient-dialog";
 import type { Recipient } from "@/app/admin/(portal)/settings/notifications/recipient-dialog";
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/open-dialog";
 import { Ellipsis, Mail } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {

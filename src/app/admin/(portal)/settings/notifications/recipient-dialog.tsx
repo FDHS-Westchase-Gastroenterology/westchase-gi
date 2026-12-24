@@ -6,8 +6,8 @@ import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from "react";
 import {
   addNotificationRecipient,
   updateRecipientLabel,
-} from "@/app/admin/(portal)/settings/actions";
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/open-dialog";
+} from "@/app/admin/(portal)/settings/_actions/actions";
+import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/_shared/open-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";

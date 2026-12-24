@@ -9,8 +9,8 @@ import {
   bookedCount,
   dateRange,
   placeName,
-} from "@/app/admin/(portal)/settings/settings-model";
-import type { SettingsSend } from "@/app/admin/(portal)/settings/use-settings-command";
+} from "@/app/admin/(portal)/settings/_shared/settings-model";
+import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { Plus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { CalendarSpan } from "@/components/ui/calendar";

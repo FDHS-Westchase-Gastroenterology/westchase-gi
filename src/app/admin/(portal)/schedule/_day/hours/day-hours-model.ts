@@ -1,6 +1,5 @@
 import { endMinute, practiceMinute } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { failureMessage } from "@/app/admin/(portal)/schedule/_appointments/week-card-model";
-import type { MinuteSpan } from "@/app/admin/(portal)/settings/providers/providers-model";
 import {
   clockOf,
   clockRange,
@@ -11,7 +10,8 @@ import {
   settingsFailureMessage,
   shortDate,
   shortName,
-} from "@/app/admin/(portal)/settings/settings-model";
+} from "@/app/admin/(portal)/settings/_shared/settings-model";
+import type { MinuteSpan } from "@/app/admin/(portal)/settings/providers/providers-model";
 import type { SchedulingFailureCode } from "@/lib/portal/scheduling/contracts";
 import type {
   DayHours,

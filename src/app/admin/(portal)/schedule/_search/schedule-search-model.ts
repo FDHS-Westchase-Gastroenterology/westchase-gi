@@ -4,7 +4,7 @@ import {
   practiceTime,
 } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import type { StaffRequestPrefill } from "@/app/admin/(portal)/requests/new/staff-request-draft";
-import { shortName } from "@/app/admin/(portal)/settings/settings-model";
+import { shortName } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import type { PersonStanding } from "@/lib/portal/patients/contracts";
 
 /* What the Schedule's search (issue #356) says about the people it finds:

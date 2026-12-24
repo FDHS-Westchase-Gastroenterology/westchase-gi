@@ -7,16 +7,16 @@ import {
   PortalFeedbackMessage,
   PortalFeedbackProvider,
 } from "@/app/admin/(portal)/_shell/feedback/portal-feedback";
+import { FlyerCard } from "@/app/admin/(portal)/review-flyers/_cards/flyer-card";
+import { assetUrl, flyerCodeFile } from "@/app/admin/(portal)/review-flyers/_cards/flyer-files";
+import type { FlyerFiles } from "@/app/admin/(portal)/review-flyers/_cards/flyer-files";
 import type { ReviewFlyer, ReviewTargetKey } from "@/lib/reviews/review-flyers";
 
-import { FlyerCard } from "./flyer-card";
-import { assetUrl, flyerCodeFile } from "./flyer-files";
-import type { FlyerFiles } from "./flyer-files";
 import { FEEDBACK_SOURCE } from "./flyer-output";
 import { clearPrintMarks } from "./print-marks";
 import { PrintSeveralMenu } from "./print-several-menu";
 
-import "./review-flyers.css";
+import "@/app/admin/(portal)/review-flyers/review-flyers.css";
 
 /* Review flyers (issue #357; Figma Ypf9ohpRcGWF5C9T9bSvWW, section 14,
    516:9469): the six bilingual flyers as cards in a grid, each with a

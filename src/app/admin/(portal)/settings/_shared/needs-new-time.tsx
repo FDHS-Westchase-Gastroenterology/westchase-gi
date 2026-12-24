@@ -7,12 +7,6 @@ import {
   endMinute,
   practiceMinute,
 } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
-import {
-  appointmentCount,
-  clockOf,
-  shortDate,
-  shortName,
-} from "@/app/admin/(portal)/settings/settings-model";
 import { ChevronDown, Clock } from "@/components/icons";
 import { Menu, MenuContent, MenuGroup, MenuLinkItem, MenuTrigger } from "@/components/ui/menu";
 import type {
@@ -20,6 +14,8 @@ import type {
   NewTimeReason,
   SettingsConflict,
 } from "@/lib/portal/scheduling/settings-contracts";
+
+import { appointmentCount, clockOf, shortDate, shortName } from "./settings-model";
 
 /* Booked appointments a change left standing. No change cancels one, so the
    Settings read lists every upcoming appointment that its provider's hours,

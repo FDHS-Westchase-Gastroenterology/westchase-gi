@@ -3,7 +3,20 @@
 import { useState } from "react";
 
 import { addDays } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
-import { ConflictList } from "@/app/admin/(portal)/settings/needs-new-time";
+import { ConflictList } from "@/app/admin/(portal)/settings/_shared/needs-new-time";
+import {
+  QUARTER_HOUR,
+  WEEK_ORDER,
+  appointmentCount,
+  clockOf,
+  clockRange,
+  longDay,
+  placeName,
+  settingsFailureMessage,
+  shortDate,
+} from "@/app/admin/(portal)/settings/_shared/settings-model";
+import { SettingsSheet } from "@/app/admin/(portal)/settings/_shared/settings-sheet";
+import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import {
   dayProblem,
   draftOf,
@@ -23,19 +36,6 @@ import type {
   WeekDraft,
   WeekWindow,
 } from "@/app/admin/(portal)/settings/providers/providers-model";
-import {
-  QUARTER_HOUR,
-  WEEK_ORDER,
-  appointmentCount,
-  clockOf,
-  clockRange,
-  longDay,
-  placeName,
-  settingsFailureMessage,
-  shortDate,
-} from "@/app/admin/(portal)/settings/settings-model";
-import { SettingsSheet } from "@/app/admin/(portal)/settings/settings-sheet";
-import type { SettingsSend } from "@/app/admin/(portal)/settings/use-settings-command";
 import { Plus, X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { CalendarDay } from "@/components/ui/calendar";

@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { useRef } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from "react";
 
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/open-dialog";
+import { showModalWithInitialFocus } from "./open-dialog";
 
 /* One sheet for the Settings window's modal edits: the glass sheet the type
    editor wears (portal-workbench.css "wgi-glass-sheet"), on the native
@@ -14,6 +14,7 @@ import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/open-di
    asks `onClose` unless the sheet is busy. A keyboard open or close skips the
    rise; a pointer one plays it. */
 
+// Repeated by design. jscpd:ignore-start
 function keepFocusInSheet(event: ReactKeyboardEvent<HTMLDialogElement>) {
   if (event.key !== "Tab" || event.defaultPrevented) return;
   const controls = Array.from(
@@ -32,6 +33,7 @@ function keepFocusInSheet(event: ReactKeyboardEvent<HTMLDialogElement>) {
     first.focus();
   }
 }
+// End of the repeated block. jscpd:ignore-end
 
 export function SettingsSheet({
   title,

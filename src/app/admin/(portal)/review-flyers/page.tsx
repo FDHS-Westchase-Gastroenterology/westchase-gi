@@ -5,8 +5,8 @@ import { requireRole } from "@/lib/portal/auth/auth";
 import { reviewFlyers } from "@/lib/reviews/review-flyers";
 import type { ReviewAssetKind, ReviewFlyer } from "@/lib/reviews/review-flyers";
 
-import { ReviewFlyerPrinter } from "./review-flyer-printer";
-import type { ReviewFlyerFiles } from "./review-flyer-printer";
+import { ReviewFlyerPrinter } from "./_printing/review-flyer-printer";
+import type { ReviewFlyerFiles } from "./_printing/review-flyer-printer";
 
 // Printing an approved artifact mutates nothing, and handing flyers to
 // Patients is a front-desk job — every active staff member holds it

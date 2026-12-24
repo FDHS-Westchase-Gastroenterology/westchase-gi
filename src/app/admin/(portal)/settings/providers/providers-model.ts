@@ -9,8 +9,8 @@ import {
   reasonLabel,
   WEEK_ORDER,
   weekRank,
-} from "@/app/admin/(portal)/settings/settings-model";
-import type { WeeklyWindow } from "@/app/admin/(portal)/settings/settings-model";
+} from "@/app/admin/(portal)/settings/_shared/settings-model";
+import type { WeeklyWindow } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import type {
   SettingsLocation,
   SettingsProvider,

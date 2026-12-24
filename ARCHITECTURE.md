@@ -639,7 +639,7 @@ the adapter or database. The matching change-type check matrix is
 - **Website and GitHub:** `src/app/admin/(portal)/settings/software/`, `integrations.ts`,
   `maintainer-operation.ts`, and `maintainers.ts`.
 - **Activity log:** `src/lib/portal/activity/activity-contracts.ts` (filters, rows, address) and
-  `activity.ts` (the read, scoped by role) → `audit/activity-actions.ts` → `audit/page.tsx`, with
+  `activity.ts` (the read, scoped by role) → `audit/_activity/activity-actions.ts` → `audit/page.tsx`, with
   `activity-log.tsx`, `activity-log-parts.tsx`, `activity-log-row.tsx` and `activity-model.ts`
   for the screen and `audit-sentences.ts` for each row's sentence. The administrator's Technical
   record is the table and pager at the foot of `audit/page.tsx`.

@@ -5,9 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
+import {
+  TECHNICAL_RECORD_SUMMARY_ID,
+  technicalRecordHref,
+} from "@/app/admin/(portal)/audit/_activity/activity-model";
 import { buttonVariants } from "@/components/ui/button-variants";
-
-import { TECHNICAL_RECORD_SUMMARY_ID, technicalRecordHref } from "./activity-model";
 
 /* The Technical record's pages (issue #357): the stored audit rows, 100 a
    page, for administrators. The links keep their real href, so paging works

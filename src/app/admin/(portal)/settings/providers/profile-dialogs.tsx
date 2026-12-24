@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { dayHref } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
-import { ConflictList } from "@/app/admin/(portal)/settings/needs-new-time";
+import { ConflictList } from "@/app/admin/(portal)/settings/_shared/needs-new-time";
 import {
   appointmentCount,
   settingsFailureMessage,
-} from "@/app/admin/(portal)/settings/settings-model";
-import { SettingsSheet } from "@/app/admin/(portal)/settings/settings-sheet";
-import type { SettingsSend } from "@/app/admin/(portal)/settings/use-settings-command";
+} from "@/app/admin/(portal)/settings/_shared/settings-model";
+import { SettingsSheet } from "@/app/admin/(portal)/settings/_shared/settings-sheet";
+import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";

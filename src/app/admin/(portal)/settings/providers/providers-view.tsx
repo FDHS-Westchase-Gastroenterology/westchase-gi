@@ -5,7 +5,12 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { initialsOf } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
-import { NeedsNewTime } from "@/app/admin/(portal)/settings/needs-new-time";
+import { NeedsNewTime } from "@/app/admin/(portal)/settings/_shared/needs-new-time";
+import {
+  currentHours,
+  providerSubline,
+} from "@/app/admin/(portal)/settings/_shared/settings-model";
+import { useSettingsCommand } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { AddProviderDialog } from "@/app/admin/(portal)/settings/providers/add-provider-dialog";
 import {
   ProfileDialog,
@@ -13,8 +18,6 @@ import {
 } from "@/app/admin/(portal)/settings/providers/profile-dialogs";
 import { TimeOff } from "@/app/admin/(portal)/settings/providers/time-off";
 import { WeeklyHours } from "@/app/admin/(portal)/settings/providers/weekly-hours";
-import { currentHours, providerSubline } from "@/app/admin/(portal)/settings/settings-model";
-import { useSettingsCommand } from "@/app/admin/(portal)/settings/use-settings-command";
 import { Check, Ellipsis } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {

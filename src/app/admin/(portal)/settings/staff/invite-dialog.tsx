@@ -3,8 +3,8 @@
 import { useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
-import { inviteStaff } from "@/app/admin/(portal)/settings/actions";
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/open-dialog";
+import { inviteStaff } from "@/app/admin/(portal)/settings/_actions/actions";
+import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/_shared/open-dialog";
 import { ROLE_NAMES, ROLE_REACH } from "@/app/admin/(portal)/settings/staff/staff-model";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";

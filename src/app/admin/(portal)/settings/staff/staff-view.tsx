@@ -11,8 +11,8 @@ import {
   changeStaffRole,
   deactivateStaff,
   resendStaffInvite,
-} from "@/app/admin/(portal)/settings/actions";
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/open-dialog";
+} from "@/app/admin/(portal)/settings/_actions/actions";
+import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/_shared/open-dialog";
 import { InviteDialog } from "@/app/admin/(portal)/settings/staff/invite-dialog";
 import type { SentInvite } from "@/app/admin/(portal)/settings/staff/invite-dialog";
 import {

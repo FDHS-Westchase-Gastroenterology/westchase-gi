@@ -5,11 +5,11 @@ import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import type { AuditEntry } from "@/app/admin/(portal)/audit/audit-sentences";
+import type { AuditEntry } from "@/app/admin/(portal)/audit/_activity/audit-sentences";
 import {
   externalAuditSummary,
   readExternalOutcomes,
-} from "@/app/admin/(portal)/audit/technical-record-rows";
+} from "@/app/admin/(portal)/audit/_technical/technical-record-rows";
 import { asJsonObject, jsonSchema } from "@/lib/json";
 import type { Json, JsonObject } from "@/lib/json";
 import { beginExternalAudit, finishExternalAudit } from "@/lib/portal/activity/audit";

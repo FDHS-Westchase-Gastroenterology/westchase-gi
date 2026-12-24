@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   activityActor,
   phraseActivityRow,
-} from "../../src/app/admin/(portal)/audit/activity-model";
+} from "../../src/app/admin/(portal)/audit/_activity/activity-model";
 import {
   APPOINTMENT_ACTIONS,
   ACTIVITY_CATEGORIES,

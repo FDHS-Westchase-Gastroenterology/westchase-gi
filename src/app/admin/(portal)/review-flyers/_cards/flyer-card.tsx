@@ -1,12 +1,12 @@
 import Image from "next/image";
 
+import { FlyerDownloadMenu } from "@/app/admin/(portal)/review-flyers/_downloads/flyer-download-menu";
+import { FlyerPrintButton } from "@/app/admin/(portal)/review-flyers/_printing/flyer-output";
 import { Printer } from "@/components/icons";
 import type { ReviewFlyer } from "@/lib/reviews/review-flyers";
 
-import { FlyerDownloadMenu } from "./flyer-download-menu";
 import { assetUrl, flyerCodeFile } from "./flyer-files";
 import type { FlyerFiles } from "./flyer-files";
-import { FlyerPrintButton } from "./flyer-output";
 
 /* One flyer on the Review flyers page (issue #357; Figma 516:9469): a
    small sheet of the printed flyer, its ask and its real code, over the

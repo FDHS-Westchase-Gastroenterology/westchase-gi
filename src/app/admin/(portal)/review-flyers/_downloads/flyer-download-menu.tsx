@@ -2,6 +2,9 @@
 
 import type { ReactNode } from "react";
 
+import { archiveUrl, assetUrl } from "@/app/admin/(portal)/review-flyers/_cards/flyer-files";
+import type { FlyerFiles } from "@/app/admin/(portal)/review-flyers/_cards/flyer-files";
+import { useFlyerDownload } from "@/app/admin/(portal)/review-flyers/_printing/flyer-output";
 import { Archive, ChevronDown, Download } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,10 +17,6 @@ import {
 } from "@/components/ui/menu";
 import { reviewFlyerArchiveName } from "@/lib/reviews/review-flyers";
 import type { ReviewAssetKind, ReviewFlyer } from "@/lib/reviews/review-flyers";
-
-import { archiveUrl, assetUrl } from "./flyer-files";
-import type { FlyerFiles } from "./flyer-files";
-import { useFlyerDownload } from "./flyer-output";
 
 /* A flyer's Download menu (issue #357; Figma 516:9874): each file the
    server holds, named by what it is for, then the three together as one

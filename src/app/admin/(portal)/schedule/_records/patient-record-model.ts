@@ -7,7 +7,7 @@ import {
 import { originLabel } from "@/app/admin/(portal)/requests/_record/record-sections";
 import { statusBadge } from "@/app/admin/(portal)/schedule/_appointments/week-card-model";
 import type { StatusBadge } from "@/app/admin/(portal)/schedule/_appointments/week-card-model";
-import { shortName } from "@/app/admin/(portal)/settings/settings-model";
+import { shortName } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import type { PatientVisit } from "@/lib/portal/patients/contracts";
 import type { FullRecord } from "@/lib/portal/requests/record/contracts";
 

@@ -5,7 +5,7 @@ import {
   cancelMaintainerInvite,
   inviteMaintainer,
   revokeMaintainer,
-} from "@/app/admin/(portal)/settings/actions";
+} from "@/app/admin/(portal)/settings/_actions/actions";
 import { Check, ChevronRight, Plus } from "@/components/icons";
 import { requireRole } from "@/lib/portal/auth/auth";
 import { getMaintainerAccessModel } from "@/lib/portal/website/maintainers";

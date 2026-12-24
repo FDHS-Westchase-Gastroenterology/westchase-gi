@@ -121,7 +121,7 @@ The patient site's route contract is in [patient-site.md](patient-site.md); this
   action reaches `requireRole` before it reads or writes, as its first statement or through its
   file's shared helper. This is the server layer's enforcement
   ([AGENTS.md](../AGENTS.md#task-ownership)); a new page or action keeps it.
-- **An action returns a result, never field errors.** `settings/actions.ts` returns
+- **An action returns a result, never field errors.** `settings/_actions/actions.ts` returns
   `MutationResult` — `{ ok: true }` or a `ManagementFailure` `{ ok: false, code, error }` — or a
   result that adds fields to the success side (`AddRecipientResult`, `InviteStaffResult`), all in
   `src/lib/portal/administration/management.ts`. `code` is `invalid`, `not_found`, `conflict` or `unavailable`.

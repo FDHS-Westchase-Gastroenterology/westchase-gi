@@ -4,11 +4,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
+import type { AuditEntry } from "@/app/admin/(portal)/audit/_activity/audit-sentences";
 import { asJsonObject, asJsonString, jsonSchema } from "@/lib/json";
 import type { Json } from "@/lib/json";
 import { AUDIT_ACTIONS } from "@/lib/portal/contracts";
-
-import type { AuditEntry } from "./audit-sentences";
 
 const auditEntrySchema = z.object({
   id: z.string(),

@@ -12,8 +12,6 @@ import type {
 import { toast } from "sonner";
 
 import { endMinute, practiceTime } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
-import type { MinuteSpan } from "@/app/admin/(portal)/settings/providers/providers-model";
-import { rulerAt } from "@/app/admin/(portal)/settings/providers/providers-model";
 import {
   QUARTER_HOUR,
   clockOf,
@@ -22,7 +20,9 @@ import {
   rulerLabels,
   shortDate,
   shortName,
-} from "@/app/admin/(portal)/settings/settings-model";
+} from "@/app/admin/(portal)/settings/_shared/settings-model";
+import type { MinuteSpan } from "@/app/admin/(portal)/settings/providers/providers-model";
+import { rulerAt } from "@/app/admin/(portal)/settings/providers/providers-model";
 import { Calendar, ChevronDown, Clock, MapPin, Repeat } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { HelpButton } from "@/components/ui/help-button";
