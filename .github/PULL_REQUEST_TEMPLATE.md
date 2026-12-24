@@ -8,11 +8,9 @@
 
 ## Verification
 
-No-credentials checks mirroring CI `quality`:
+No-credentials checks from CI `quality` and `react-doctor`:
 
-- [ ] `npm run gates` (`oxlint`, `oxfmt --check`, `react-doctor` at 100, `npm run build`)
-- [ ] `npm run test:unit`
-- [ ] `npm run local-only:check && npm run local-only:verify && npm run docs:check`
+- [ ] `npm run gates`
 
 Preview database checks (when applicable; "Not run" is acceptable, never imply a pass):
 

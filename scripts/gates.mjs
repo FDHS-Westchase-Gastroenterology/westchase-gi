@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 /**
- * The four standing gates from AGENTS.md "Contribution loop", in order, in one pass.
+ * The credential-free checks of CI `quality` and `react-doctor`, in one pass.
  *
  *   npm run gates
  *
- * A clean gate prints one line. A failing gate prints its full output, and the run continues so
- * one pass reports every failure. Motion review and visual evidence are judgment gates; this
- * script does not check them.
+ * The read-only checks run together; the build runs after them, because React Doctor reads the
+ * `.next/` output the build rewrites. A clean gate prints one line when it finishes. A failing
+ * gate prints its full output, and every gate still runs, so one pass reports every failure.
+ * CI also scans for secrets with Trivy. Motion review and visual evidence are judgment gates.
+ * Neither is checked here.
  */
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,13 +18,14 @@ import { fileURLToPath } from "node:url";
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
- * CONTRIBUTING.md "What to run — without credentials": a checkout with no .env.local builds
- * against these placeholders. Variables already in the environment win.
+ * The placeholders CI `quality` builds with: a checkout with no .env.local builds against these.
+ * Variables already in the environment win.
  */
 const NO_CREDENTIALS_ENV = {
   NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "ci-public-placeholder",
   SUPABASE_SERVICE_ROLE_KEY: "ci-server-placeholder",
+  PORTAL_BASE_URL: "http://localhost:3100",
 };
 
 function buildEnv() {
@@ -38,51 +41,79 @@ function doctorProblem(output) {
   return score[1] === "100" ? null : `score ${score[1]} of 100`;
 }
 
-const GATES = [
-  { name: "oxlint", command: "npx", args: ["oxlint", "--deny-warnings"] },
-  { name: "oxfmt --check", command: "npx", args: ["oxfmt", "--check"] },
+/** A skipped test shows in Node's summary; a skipped suite counts as zero there but is marked. */
+function skipProblem(output) {
+  return /# SKIP\b|^\S+ skipped [1-9]/m.test(output) ? "a unit test was skipped" : null;
+}
+
+/** The version package-lock.json pins. Unlike `npx`, this never falls back to the registry. */
+const installed = (name) => join(repoRoot, "node_modules", ".bin", name);
+
+const READ_ONLY_GATES = [
+  { name: "local-only:check", command: "npm", args: ["run", "local-only:check"] },
+  { name: "local-only:verify", command: "npm", args: ["run", "local-only:verify"] },
+  { name: "docs:check", command: "npm", args: ["run", "docs:check"] },
+  {
+    name: "dependency-automation",
+    command: "node",
+    args: ["--test", ".github/scripts/dependency-automation.test.cjs"],
+  },
+  { name: "oxlint", command: installed("oxlint"), args: ["--deny-warnings"] },
+  { name: "oxfmt --check", command: installed("oxfmt"), args: ["--check"] },
+  { name: "review-flyers", command: "node", args: ["scripts/verify-review-flyers.mjs"] },
+  { name: "test:unit", command: "npm", args: ["run", "test:unit"], problem: skipProblem },
   {
     name: "react-doctor",
-    command: "npx",
-    args: ["react-doctor@latest", "--verbose"],
+    command: installed("react-doctor"),
+    args: ["--verbose"],
     problem: doctorProblem,
   },
-  { name: "build", command: "npm", args: ["run", "build"], env: buildEnv },
 ];
 
-function runGate(gate) {
-  const started = Date.now();
-  const result = spawnSync(gate.command, gate.args, {
-    cwd: repoRoot,
-    encoding: "utf8",
-    env: { ...(gate.env?.() ?? process.env), NO_COLOR: "1" },
-    maxBuffer: 256 * 1024 * 1024,
+const BUILD_GATE = { name: "build", command: "npm", args: ["run", "build"], env: buildEnv };
+
+/** Runs one gate to its end. Resolves whatever happens, so no gate hides another. */
+function execute(gate) {
+  return new Promise((settle) => {
+    const chunks = [];
+    const child = spawn(gate.command, gate.args, {
+      cwd: repoRoot,
+      env: { ...(gate.env?.() ?? process.env), NO_COLOR: "1" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const finish = (problem) => settle({ output: Buffer.concat(chunks).toString("utf8"), problem });
+    child.stdout.on("data", (chunk) => chunks.push(chunk));
+    child.stderr.on("data", (chunk) => chunks.push(chunk));
+    child.on("error", (error) => finish(error.message));
+    child.on("close", (status, signal) => {
+      finish(status === 0 ? null : signal ? `killed by ${signal}` : `exit status ${status}`);
+    });
   });
+}
+
+/** Runs and reports one gate; returns its name if it failed. */
+async function runGate(gate) {
+  const started = Date.now();
+  const { output, problem: failure } = await execute(gate);
+  const problem = failure ?? gate.problem?.(output) ?? null;
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
-  if (result.error) return { seconds, output, problem: result.error.message };
-  if (result.status !== 0) return { seconds, output, problem: `exit status ${result.status}` };
-  return { seconds, output, problem: gate.problem?.(output) ?? null };
-}
-
-function main() {
-  const failed = [];
-  for (const gate of GATES) {
-    const { seconds, output, problem } = runGate(gate);
-    if (problem === null) {
-      console.log(`gates: ${gate.name} clean (${seconds}s)`);
-    } else {
-      failed.push(gate.name);
-      console.log(`gates: ${gate.name} FAILED (${seconds}s): ${problem}`);
-      console.log(output.trimEnd());
-    }
+  if (problem === null) {
+    console.log(`gates: ${gate.name} clean (${seconds}s)`);
+    return null;
   }
-  const clean = GATES.length - failed.length;
-  const tail = failed.length > 0 ? `; failed: ${failed.join(", ")}` : "";
-  console.log(
-    `gates: ${clean} of ${GATES.length} clean${tail}. Motion review and visual evidence are not checked here.`,
-  );
-  return failed.length > 0 ? 1 : 0;
+  console.log(`gates: ${gate.name} FAILED (${seconds}s): ${problem}\n${output.trimEnd()}`);
+  return gate.name;
 }
 
-process.exit(main());
+const started = Date.now();
+const results = await Promise.all(READ_ONLY_GATES.map(runGate));
+results.push(await runGate(BUILD_GATE));
+
+const failed = results.filter((name) => name !== null);
+const tail = failed.length > 0 ? `; failed: ${failed.join(", ")}` : "";
+const seconds = ((Date.now() - started) / 1000).toFixed(1);
+console.log(
+  `gates: ${results.length - failed.length} of ${results.length} clean in ${seconds}s${tail}. ` +
+    "Motion review and visual evidence are not checked here.",
+);
+process.exitCode = failed.length > 0 ? 1 : 0;

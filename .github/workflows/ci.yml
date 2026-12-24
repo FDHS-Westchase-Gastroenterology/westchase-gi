@@ -13,6 +13,8 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+# `npm run gates` (scripts/gates.mjs) runs the credential-free checks below in
+# one local pass. Add a check here and there together.
 jobs:
   quality:
     runs-on: ubuntu-latest
@@ -72,9 +74,9 @@ jobs:
       - name: Verify review flyers
         run: node scripts/verify-review-flyers.mjs
 
-      # Unit tests need no credentials. The ones that need a database skip
-      # here and run against the Preview Branch in the Supabase-integration
-      # workflow.
+      # Unit tests need no credentials and none of them skips. The tests that
+      # need a database are `npm run test:db`, which the Supabase-integration
+      # workflow runs against the Preview Branch.
       - name: Run unit tests
         run: npm run test:unit
 

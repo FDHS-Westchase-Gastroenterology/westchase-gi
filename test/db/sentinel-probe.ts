@@ -17,7 +17,7 @@ import { readActivity } from "@/lib/portal/activity/activity";
 const sentinel = process.env.SCRUB_SENTINEL ?? "";
 const postgresUrl = process.env.POSTGRES_URL?.trim() ?? "";
 if (!sentinel.startsWith("ZZSENTINEL-") || postgresUrl === "") {
-  throw new Error("Run by test/unit/db/failure.test.ts with SCRUB_SENTINEL and POSTGRES_URL");
+  throw new Error("Run by test/db/failure.test.ts with SCRUB_SENTINEL and POSTGRES_URL");
 }
 
 const PROBE_TABLE = `create temp table scrub_probe (

@@ -6,11 +6,13 @@ import { z } from "zod";
 import { openDatabase } from "@/lib/db/client";
 import type { Database } from "@/lib/db/client";
 
+import { databaseTarget } from "./target";
+
 /* What a statement may do through the app's own connection path, against a migrated database,
    read-only: the refused UPDATE and DELETE match no row and roll back, and the refused audit
-   expiry raises before it deletes anything. Without POSTGRES_URL it is skipped. PostgREST ran every request as `service_role`; `Database.transaction` must put
-   each transaction in the same place. */
-const postgresUrl = process.env.POSTGRES_URL?.trim() ?? "";
+   expiry raises before it deletes anything. PostgREST ran every request as `service_role`;
+   `Database.transaction` must put each transaction in the same place. */
+const { postgresUrl } = databaseTarget(process.env);
 
 const sessionSchema = z.tuple([
   z.object({
@@ -44,7 +46,7 @@ const grantsSchema = z.tuple([
 
 const countSchema = z.tuple([z.object({ count: z.number() })]);
 
-void describe("the app's database session", { skip: postgresUrl === "" }, () => {
+void describe("the app's database session", () => {
   let db: Database;
 
   before(() => {

@@ -1245,7 +1245,7 @@ test("a superseded commit is refused before the first database write", (t) => {
     "Confirm this commit is still the pull request head",
     "scripts/seed-portal.mjs --target branch",
     "scripts/verify-schema.mjs --target branch",
-    "npm run test:unit",
+    "npm run test:db",
     "npm run db:parity",
   ].map((marker) => integration.indexOf(marker));
   assert.ok(!order.includes(-1));
@@ -1263,6 +1263,17 @@ test("a superseded commit is refused before the first database write", (t) => {
   assert.equal(status("head-7\n"), 0);
   assert.equal(status("head-8\n"), 1);
   assert.equal(status(""), 1);
+});
+
+test("React Doctor stays advisory and runs the version package-lock.json pins", () => {
+  const read = (...file) => fs.readFileSync(path.join(__dirname, "..", ...file), "utf8");
+  const workflow = read("workflows", "react-doctor.yml");
+  assert.match(workflow, /^ {10}blocking: none$/m);
+  assert.match(workflow, /^ {10}version: \$\{\{ steps\.locked\.outputs\.version \}\}$/m);
+  assert.match(workflow, /jq -er '\.packages\["node_modules\/react-doctor"\]\.version'/);
+  const lock = JSON.parse(read("..", "package-lock.json"));
+  assert.match(lock.packages["node_modules/react-doctor"].version, /^\d+\.\d+\.\d+$/);
+  assert.doesNotMatch(read("..", "scripts", "gates.mjs"), /react-doctor@/);
 });
 
 test("weekly updates arrive as two minor/patch groups, with only React majors grouped", () => {
