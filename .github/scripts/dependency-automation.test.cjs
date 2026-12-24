@@ -773,6 +773,54 @@ test("the privileged controller runs only trusted main code", () => {
   }
 });
 
+test("weekly updates arrive as two minor/patch groups, with only React majors grouped", () => {
+  const config = fs.readFileSync(path.join(__dirname, "..", "dependabot.yml"), "utf8");
+  assert.match(config, /^ {4}schedule:\n {6}interval: weekly$/m);
+  assert.match(config, /^ {4}open-pull-requests-limit: 4$/m);
+
+  const [, section] = config.match(/^ {4}groups:\n((?: {6}.+\n)+)/m);
+  const groups = Object.fromEntries(
+    section
+      .split(/^ {6}(?=\S)/m)
+      .filter(Boolean)
+      .map((block) => {
+        const [, name, body] = block.match(/^(\S+):\n([^]+)$/);
+        const list = (key) =>
+          body
+            .match(new RegExp(`^ {8}${key}:\\n((?: {10}- .+\\n)+)`, "m"))[1]
+            .trim()
+            .split("\n")
+            .map((line) => line.trim().slice(2).replaceAll('"', ""));
+        return [
+          name,
+          {
+            appliesTo: body.match(/^ {8}applies-to: (.+)$/m)?.[1],
+            dependencyType: body.match(/^ {8}dependency-type: (.+)$/m)?.[1],
+            patterns: list("patterns"),
+            updateTypes: list("update-types"),
+          },
+        ];
+      }),
+  );
+  const minorPatch = (dependencyType) => ({
+    appliesTo: "version-updates",
+    dependencyType,
+    patterns: ["*"],
+    updateTypes: ["minor", "patch"],
+  });
+  // A major outside react-major, such as next, matches no group and gets its own PR.
+  assert.deepEqual(groups, {
+    "runtime-minor-patch": minorPatch("production"),
+    "development-minor-patch": minorPatch("development"),
+    "react-major": {
+      appliesTo: "version-updates",
+      dependencyType: undefined,
+      patterns: ["react", "react-dom"],
+      updateTypes: ["major"],
+    },
+  });
+});
+
 test("the retired Codex review leaves nothing behind", () => {
   const root = path.join(__dirname, "..");
   assert.equal(fs.existsSync(path.join(root, "codex")), false);

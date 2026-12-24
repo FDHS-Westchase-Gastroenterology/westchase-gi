@@ -4,16 +4,30 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 4
+    # Majors match no group, so each lands in its own PR (including next). React is the exception:
+    # react and react-dom must cross a major together.
     groups:
-      react-runtime:
+      runtime-minor-patch:
+        applies-to: version-updates
+        dependency-type: production
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      development-minor-patch:
+        applies-to: version-updates
+        dependency-type: development
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      react-major:
+        applies-to: version-updates
         patterns:
           - react
           - react-dom
-      next-tooling:
-        patterns:
-          - next
-      oxlint-tooling:
-        patterns:
-          - oxlint
-          - "@oxlint/*"
+        update-types:
+          - major
