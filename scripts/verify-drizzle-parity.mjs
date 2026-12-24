@@ -212,6 +212,22 @@ async function assertReadOnly(db, names) {
 /* The branch is shared, so a row written between the two calls can change a page. A real
    difference in shape repeats on every attempt; a concurrent write does not. */
 const ATTEMPTS = 3;
+// Keeps concurrent RPC checks well under postgres.js's default pool size (10).
+const CONCURRENCY = 6;
+
+async function mapWithConcurrency(items, limit, worker) {
+  const results = Array.from({ length: items.length });
+  let next = 0;
+  const run = async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await worker(items[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, run));
+  return results;
+}
 
 async function compare(postgrest, db, name, args) {
   let result;
@@ -240,8 +256,16 @@ async function main() {
     const list = cases(actors);
     await assertReadOnly(db, new Set(list.map(([, name]) => name)));
 
-    for (const [label, name, args] of list) {
-      const { viaPostgrest, difference, attempts } = await compare(postgrest, db, name, args);
+    const [comparisons, { drift, count }] = await Promise.all([
+      mapWithConcurrency(list, CONCURRENCY, async ([label, name, args]) => ({
+        label,
+        name,
+        ...(await compare(postgrest, db, name, args)),
+      })),
+      registryDrift(db),
+    ]);
+
+    for (const { label, name, viaPostgrest, difference, attempts } of comparisons) {
       const rows = Array.isArray(viaPostgrest.data?.rows)
         ? `, ${viaPostgrest.data.rows.length} rows`
         : "";
@@ -255,7 +279,6 @@ async function main() {
       }
     }
 
-    const { drift, count } = await registryDrift(db);
     if (drift.length === 0) {
       console.log(`ok   registry: ${count} functions match pg_proc`);
     } else {

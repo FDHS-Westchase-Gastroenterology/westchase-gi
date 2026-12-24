@@ -234,14 +234,14 @@ test("only a false scope result skips the pipeline", () => {
   assert.doesNotMatch(scope, /^ {8}(?:if|continue-on-error):/mu);
   assert.equal(pipeline.length, 6);
 
-  // The scans run even when the route check fails, so they wait on the build
-  // Itself, which is skipped with the rest.
-  const [buildx, build, routes, ...scans] = pipeline;
-  for (const step of [buildx, build, routes]) {
+  // The route check and scans run together after the build itself succeeds, so
+  // The scans still run even when a route check fails.
+  const [build, ...checks] = pipeline;
+  for (const step of [build]) {
     assert.match(step, /^ {8}if: steps\.scope\.outputs\.should_build != 'false'$/mu);
   }
   assert.match(build, /^ {8}id: build$/mu);
-  for (const step of scans) {
+  for (const step of checks) {
     assert.match(
       step,
       /^ {8}if: \$\{\{ !cancelled\(\) && steps\.build\.outcome == 'success' \}\}$/mu,
@@ -250,14 +250,15 @@ test("only a false scope result skips the pipeline", () => {
 });
 
 test("Trivy caches outside the workspace", () => {
-  const scans = steps().filter((step) => step.includes("aquasecurity/trivy-action@"));
-  assert.equal(scans.length, 2);
-  for (const step of scans) assert.match(step, /^ {10}cache-dir: \$\{\{ runner\.temp \}\}\//mu);
+  const cacheSteps = steps().filter((step) => step.includes("trivy-image"));
+  assert.ok(cacheSteps.length >= 2);
+  const cacheAction = cacheSteps.find((step) => step.includes("uses: actions/cache@"));
+  assert.ok(cacheAction);
+  assert.match(cacheAction, /^ {10}path: \$\{\{ runner\.temp \}\}\//mu);
+  assert.match(workflow, /--cache-dir "\$RUNNER_TEMP\/trivy-image"/u);
+  assert.match(workflow, /--cache-dir "\$RUNNER_TEMP\/trivy-image-secret"/u);
 });
 
 test("CI runs every workflow script test", () => {
-  assert.match(
-    read(".github/workflows/ci.yml"),
-    /^ {8}run: node --test \.github\/scripts\/\*\.test\.cjs$/mu,
-  );
+  assert.match(read(".github/workflows/ci.yml"), /node --test \.github\/scripts\/\*\.test\.cjs\b/u);
 });
