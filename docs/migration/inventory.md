@@ -93,7 +93,7 @@ the proven minimum that lets all 55 apply on plain Postgres 17
 | Applying migrations to Preview | Supabase GitHub integration on each push | Migration step in the pipeline that stops on failure |
 | Applying migrations to Production | By hand after a separate decision, then `verify-schema.mjs --target prod` (CONTRIBUTING.md "Shipping to production") | Pipeline step behind the production approval |
 | Direct SQL from scripts and tests | `supabase db query` CLI with `POSTGRES_URL` or `--local`; `scripts/branch-database.mjs` accepts only `*.supabase.co` / `*.pooler.supabase.com` hosts | `psql` or Drizzle against RDS |
-| Production schema checks | Supabase Management API `POST /v1/projects/<ref>/database/query` in `scripts/verify-schema.mjs` | Direct connection from a runner inside the VPC |
+| Production schema checks | Supabase Management API `POST /v1/projects/<ref>/database/query/read-only` in `scripts/verify-schema.mjs` | Direct connection from a runner inside the VPC |
 
 ## 2. Data access
 
