@@ -32,6 +32,12 @@
       "whyItLeaked": "Never given an ignore rule at all in two months. Still tracked on origin/main: 149 files."
     },
     {
+      "path": ".claude/",
+      "gitignore": "/.claude/",
+      "reason": "Deleted by owner decision; kept out of Git so project-level Claude Code configuration, hooks, rules, and worktrees are not re-committed.",
+      "firstTracked": "a6d3fe7e 2026-08-30"
+    },
+    {
       "path": ".codex/skills/",
       "gitignore": "/.codex/skills/",
       "reason": "Local Codex skill definitions.",
@@ -167,10 +173,6 @@
     {
       "path": "private/",
       "reason": "Review-flyer PDFs and QR codes verified by scripts/verify-review-flyers.mjs."
-    },
-    {
-      "path": ".claude/",
-      "reason": "Shared Claude Code launch configuration and repository rules are tracked by owner instruction. Skills live in the global skill directories."
     }
   ]
 }

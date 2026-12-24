@@ -170,15 +170,16 @@ Agents:
 - work in non-production environments, on fictional data, and never read production patient
   data;
 - never retrieve secret values (`get-secret-value` and `batch-get-secret-value` are forbidden;
-  `.claude/rules/aws-agent-rules.md` "Secret Safety");
+  see [AWS access rules](../../initiatives/AWS-ACCESS.md#secret-safety));
 - never put PHI, AWS account IDs, IAM Identity Center identifiers or secret values into the
   repository, issues, pull requests or comments;
 - change production only by opening a pull request that the pipeline deploys after the security
   official's approval;
-- stop when the repository's destructive-command guard (`.claude/hooks/guard-destructive.sh`,
-  wired in `.claude/settings.json`) asks for approval before destroying infrastructure, deleting
-  cloud resources or data, or rewriting `main`, and never route around it with another tool or a
-  split command.
+- get explicit owner approval before destroying infrastructure, deleting cloud resources or data,
+  or rewriting remote branches, and never force-push or delete `main` (the former
+  `.claude/hooks/guard-destructive.sh` PreToolUse hook and `.claude/settings.json` deny rules were
+  removed, so this is a procedural control alongside GitHub branch protection and the
+  `aws-production` environment gate).
 
 These are procedural controls: IAM does not stop an administrator session. CloudTrail records
 every call an agent makes under the operator's identity, and GuardDuty flags anomalous use
