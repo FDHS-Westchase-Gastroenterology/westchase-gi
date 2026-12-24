@@ -686,6 +686,10 @@ The tests fail if a subscribed workflow is renamed without updating the controll
 
 1. Merge to `main` → required checks → automatic deploy on the clinic-owned Vercel project →
    exact-commit production verification against the canonical site.
+   `verifyProduction()` requires the matching Vercel deployment, then checks `/en`, `/api/health`,
+   `/admin/login` (headers only) and `/es/contact` for a direct HTTP 200, the expected content or
+   cache policy, and the `next.config.ts` security headers. A change to one of those contracts
+   updates the verifier and its tests with it.
 2. **Migrations promote separately.** Keep the Supabase GitHub integration's **Deploy to
    production** switch off. A green Preview Branch and merged PR establish the exact
    migration lineage; apply that committed migration to Production only after the separate

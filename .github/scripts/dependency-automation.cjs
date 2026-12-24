@@ -33,6 +33,12 @@ const REJECTION_STATUSES = new Set([405, 409, 422]);
 // Dependabot-automerge.yml must stay above this budget.
 const MAIN_WAIT_MS = 12 * 60_000;
 const POLL_MS = 30_000;
+// Production verification starts no attempt after this, so it reports its own
+// Failure before the 15-minute job timeout can cut it off.
+const VERIFY_WAIT_MS = 12 * 60_000;
+const REQUEST_TIMEOUT_MS = 20_000;
+const CANONICAL_ORIGIN = "https://westchasegi.com";
+const HSTS_MIN_SECONDS = 63_072_000;
 // `unstable` means that only checks protection does not require are unclean. The
 // Gate judges those itself. Every other state, `blocked` and `behind` included,
 // Is GitHub withholding the merge.
@@ -496,7 +502,107 @@ async function productionDeploymentState(github, owner, repo, sha) {
   };
 }
 
-async function verifyProduction({ github, context, core }) {
+const directives = (value, separator) =>
+  (value || "")
+    .toLowerCase()
+    .split(separator)
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+// The security headers next.config.ts sends on every response. A header set by
+// Both the config and a route may arrive twice, joined by commas.
+function securityHeaderFailures(headers) {
+  const everyValueIs = (name, expected) => {
+    const values = directives(headers.get(name), ",");
+    return values.length > 0 && values.every((value) => value === expected);
+  };
+  const hsts = directives(headers.get("strict-transport-security"), ";");
+  const maxAge = hsts.find((item) => /^max-age=\d+$/.test(item));
+  const framingRefused = directives(headers.get("content-security-policy"), ",").some(
+    (policy) =>
+      directives(policy, ";").find((item) => /^frame-ancestors(\s|$)/.test(item)) ===
+      "frame-ancestors 'none'",
+  );
+  return [
+    (!maxAge ||
+      Number(maxAge.slice("max-age=".length)) < HSTS_MIN_SECONDS ||
+      !hsts.includes("includesubdomains")) &&
+      "missing or weak Strict-Transport-Security",
+    !everyValueIs("x-content-type-options", "nosniff") && "X-Content-Type-Options is not nosniff",
+    !everyValueIs("x-frame-options", "deny") && "X-Frame-Options is not DENY",
+    !framingRefused && "Content-Security-Policy does not refuse framing",
+  ].filter(Boolean);
+}
+
+// Each `failure` returns a fixed description, never response content: JSON.parse
+// Errors, for one, quote the body.
+const PRODUCTION_ROUTES = [
+  {
+    path: "/en",
+    failure: async (response) =>
+      !(await response.text()).includes("Digestive health, in caring hands") &&
+      "English homepage heading missing",
+  },
+  {
+    path: "/api/health",
+    failure: async (response) => {
+      if (!/^application\/json\s*(;|$)/i.test(response.headers.get("content-type") || "")) {
+        return "response is not JSON";
+      }
+      const body = await response.text();
+      try {
+        return JSON.parse(body)?.status !== "ok" && "health status is not ok";
+      } catch {
+        return "malformed JSON";
+      }
+    },
+  },
+  {
+    // Headers only: the sign-in form is never downloaded or submitted.
+    path: "/admin/login",
+    method: "HEAD",
+    failure: (response) => {
+      const cache = directives(response.headers.get("cache-control"), ",");
+      const missing = ["private", "no-store"].filter((item) => !cache.includes(item));
+      return missing.length > 0 && `Cache-Control lacks ${missing.join(" and ")}`;
+    },
+  },
+  {
+    // The page's own language and heading. Spanish text elsewhere proves nothing:
+    // The language chooser puts some on every locale's page.
+    path: "/es/contact",
+    failure: async (response) => {
+      const body = await response.text();
+      if (!/<html\b[^>]*\slang="es"/.test(body)) return "document language is not Spanish";
+      return !/<h1\b[^>]*>\s*Contáctenos\s*<\/h1>/.test(body) && "Spanish contact heading missing";
+    },
+  },
+];
+
+async function routeFailures({ path, method = "GET", failure }) {
+  const url = `${CANONICAL_ORIGIN}${path}`;
+  try {
+    const response = await fetch(url, {
+      method,
+      redirect: "manual",
+      headers: { "user-agent": "westchase-gi-production-verifier/1" },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (response.redirected || response.url !== url) return [`${path}: unexpected destination`];
+    if (response.status >= 300 && response.status < 400) {
+      return [`${path}: unexpected redirect (HTTP ${response.status})`];
+    }
+    if (response.status !== 200) return [`${path}: HTTP ${response.status}`];
+    return [await failure(response), ...securityHeaderFailures(response.headers)]
+      .filter(Boolean)
+      .map((reason) => `${path}: ${reason}`);
+  } catch (error) {
+    return [`${path}: ${error?.name === "TimeoutError" ? "timed out" : "network error"}`];
+  }
+}
+
+async function verifyProduction({ github, context, core, clock = systemClock }) {
+  const deadline = clock.now() + VERIFY_WAIT_MS;
   const { owner, repo } = context.repo;
   const { data: main } = await github.rest.repos.getBranch({
     owner,
@@ -514,7 +620,7 @@ async function verifyProduction({ github, context, core }) {
   let lastState = "pending";
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     const deployment = await productionDeploymentState(github, owner, repo, expectedSha);
-    lastState = deployment.state;
+    lastState = `deployment ${deployment.state}`;
     if (["error", "failure"].includes(deployment.state)) {
       throw new Error(`Vercel Production deployment ended in ${deployment.state}`);
     }
@@ -526,18 +632,11 @@ async function verifyProduction({ github, context, core }) {
       per_page: 100,
     });
     const vercel = latestStatus(statusResponse.data.statuses, "Vercel");
-    if (deployment.state === "success" && vercel?.state === "success") {
-      const response = await fetch("https://westchasegi.com/en", {
-        redirect: "follow",
-        headers: { "user-agent": "westchase-gi-production-verifier/1" },
-        signal: AbortSignal.timeout(20_000),
-      });
-      const body = await response.text();
-      if (
-        response.ok &&
-        new URL(response.url).hostname === "westchasegi.com" &&
-        body.includes("Digestive health, in caring hands")
-      ) {
+    if (deployment.state === "success" && vercel?.state !== "success") {
+      lastState = `Vercel status ${vercel?.state || "missing"}`;
+    } else if (deployment.state === "success") {
+      const failures = (await Promise.all(PRODUCTION_ROUTES.map(routeFailures))).flat();
+      if (!failures.length) {
         await core.summary
           .addHeading("Production verified")
           .addTable([
@@ -547,17 +646,16 @@ async function verifyProduction({ github, context, core }) {
             ],
             ["Commit", expectedSha],
             ["Vercel Production", deployment.state],
-            ["Canonical live smoke", `${response.status} ${response.url}`],
+            ...PRODUCTION_ROUTES.map(({ path }) => [`${CANONICAL_ORIGIN}${path}`, "verified"]),
           ])
           .write();
         return;
       }
-      lastState = `live-smoke-${response.status}`;
+      lastState = failures.join("; ");
     }
 
-    if (attempt < attempts) {
-      await new Promise((resolve) => setTimeout(resolve, 30_000));
-    }
+    if (attempt === attempts || clock.now() + POLL_MS >= deadline) break;
+    await clock.sleep(POLL_MS);
   }
 
   throw new Error(`Production did not become verifiably healthy for ${expectedSha} (${lastState})`);
@@ -568,6 +666,8 @@ module.exports = {
   MAIN_WAIT_MS,
   PR_CHECK_WORKFLOWS,
   PRODUCTION_REQUIRED_CHECKS,
+  REQUEST_TIMEOUT_MS,
+  VERIFY_WAIT_MS,
   classifyDependabot,
   evaluateGate,
   mergeNextDependabot,
