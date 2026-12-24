@@ -620,6 +620,7 @@ export default async function RequestDetailPage({
         <RequestNotes requestId={row.id} notes={noteViews} />
 
         <CallOutcomeComposer
+          key={row.id}
           requestId={row.id}
           status={row.status}
           closureOutcome={row.closure_disposition}

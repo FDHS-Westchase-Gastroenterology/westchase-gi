@@ -621,6 +621,10 @@ export function CallOutcomeComposer({
   nextHref?: string | null;
 }>) {
   const router = useRouter();
+  // Capture the queue's next request when this request opens so a save that
+  // Re-sorts the row via revalidatePath keeps "Open next appointment request"
+  // Pointed at the next row in the queue the staff member was working.
+  const [continuationHref] = useState(nextHref);
   const [pending, startTransition] = useTransition();
   const [state, dispatch] = useReducer(composerReducer, INITIAL_STATE);
   const [operation, setOperation] = useState<"save" | "undo" | null>(null);
@@ -756,7 +760,7 @@ export function CallOutcomeComposer({
         <ClosedNote closureOutcome={closureOutcome} closedAtLabel={closedAtLabel} />
       ) : null}
 
-      <ComposerFeedback feedback={feedback} nextHref={nextHref} feedbackRef={feedbackRef} />
+      <ComposerFeedback feedback={feedback} nextHref={continuationHref} feedbackRef={feedbackRef} />
 
       <fieldset className="mt-5" disabled={pending}>
         <legend className="text-sm font-bold text-[var(--color-ink)]">
