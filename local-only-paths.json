@@ -146,7 +146,7 @@
     },
     {
       "path": ".github/",
-      "reason": "CI workflow definitions and the dependency-automation scripts that ci.yml tests."
+      "reason": "CI workflow definitions and the workflow scripts under .github/scripts/ that ci.yml tests."
     },
     {
       "path": "src/",
