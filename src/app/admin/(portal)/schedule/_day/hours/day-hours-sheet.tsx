@@ -3,15 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useRef, useState } from "react";
-import type {
-  CSSProperties,
-  KeyboardEvent as ReactKeyboardEvent,
-  ReactNode,
-  RefObject,
-} from "react";
+import type { CSSProperties, ReactNode, RefObject } from "react";
 import { toast } from "sonner";
 
 import { endMinute, practiceTime } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import { keepTabInDialog } from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
 import {
   QUARTER_HOUR,
   clockOf,
@@ -318,26 +314,6 @@ function raiseUndo(
 
 /* ---- The sheet's state ---- */
 
-/** Tab and Shift+Tab stay inside the sheet. */
-function keepFocusInSheet(event: ReactKeyboardEvent<HTMLDialogElement>) {
-  if (event.key !== "Tab") return;
-  const controls = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>(
-      "a[href], button:not([disabled]), input:not([disabled]), [tabindex]",
-    ),
-  ).filter((control) => control.tabIndex >= 0 && control.getClientRects().length > 0);
-  const first = controls.at(0);
-  const last = controls.at(-1);
-  if (first === undefined || last === undefined) return;
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
-}
-
 function barStyle(span: Readonly<MinuteSpan>, open: number, close: number): CSSProperties {
   const left = rulerAt(span, Math.max(open, span.open));
   const right = rulerAt(span, Math.min(close, span.close));
@@ -586,7 +562,9 @@ function HoursSheet({
       aria-modal="true"
       aria-labelledby={titleId}
       className="portal-confirm-dialog wgi-hours-sheet"
-      onKeyDown={keepFocusInSheet}
+      onKeyDown={(event) => {
+        keepTabInDialog(event, "[tabindex]");
+      }}
       onClickCapture={(event) => {
         event.currentTarget.toggleAttribute("data-instant", event.detail === 0);
       }}

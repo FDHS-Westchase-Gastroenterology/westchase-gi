@@ -4,7 +4,8 @@
    (`node --import ./test/register.mjs`), so a script can `import` a product
    module exactly the way the app does:
    `@/` resolves to `src/`, extensionless relative imports resolve to `.ts`,
-   the `server-only` / `client-only` markers become empty modules, and JSON
+   an extensionless `next/*` import resolves to its `.js`, as `next` declares no
+   package exports, the `server-only` / `client-only` markers become empty modules, and JSON
    modules get the import attribute the bundler adds for them. Node strips
    the types itself; nothing here transpiles. */
 import { register } from "node:module";
@@ -18,6 +19,7 @@ register(
     const empty = { url: "data:text/javascript,export%20{}", shortCircuit: true };
     export async function resolve(specifier, context, nextResolve) {
       if (specifier === "server-only" || specifier === "client-only") return empty;
+      if (/^next\\/[a-z-]+$/.test(specifier)) return nextResolve(specifier + ".js", context);
       if (specifier.startsWith("@/")) specifier = srcRoot + specifier.slice(2);
       if (specifier.endsWith(".json")) {
         const resolved = await nextResolve(specifier, context);

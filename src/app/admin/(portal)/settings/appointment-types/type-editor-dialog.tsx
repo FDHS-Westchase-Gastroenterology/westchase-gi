@@ -2,9 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/_shared/open-dialog";
+import {
+  keepTabInDialog,
+  showModalWithInitialFocus,
+} from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { Check } from "@/components/icons";
 import { TypeIcon } from "@/components/patterns/type-icon";
@@ -57,25 +59,6 @@ const ICON_NAMES = {
 
 function isIcon(value: string | undefined): value is AppointmentTypeIcon {
   return APPOINTMENT_TYPE_ICONS.some((icon) => icon === value);
-}
-
-function keepFocusInDialog(event: ReactKeyboardEvent<HTMLDialogElement>) {
-  if (event.key !== "Tab" || event.defaultPrevented) return;
-  const controls = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])',
-    ),
-  );
-  const first = controls.at(0);
-  const last = controls.at(-1);
-  if (first === undefined || last === undefined) return;
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
 }
 
 export function TypeEditorDialog({
@@ -224,7 +207,7 @@ export function TypeEditorDialog({
       aria-labelledby="type-editor-title"
       data-testid="type-editor-dialog"
       className="portal-confirm-dialog wgi-glass-sheet settings-type-editor"
-      onKeyDown={keepFocusInDialog}
+      onKeyDown={keepTabInDialog}
       onPointerDownCapture={(event) => {
         event.currentTarget.toggleAttribute("data-instant", false);
       }}

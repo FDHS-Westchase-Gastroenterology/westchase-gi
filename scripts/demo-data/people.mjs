@@ -1,9 +1,8 @@
 /* Invented people: unique names drawn from Tampa Bay's mix, reserved 555-01xx phone numbers,
    and @mock.com addresses that read like ones a person would choose. */
+import { fictionalPhone, MOCK_EMAIL_DOMAIN } from "../fixtures/fictional.mjs";
 import { CONDITIONS, NAME_CLUSTERS } from "./content.mjs";
 import { addDays } from "./context.mjs";
-
-export const MOCK_EMAIL_DOMAIN = "mock.com";
 
 const AREA_CODES = [
   ["813", 40],
@@ -47,7 +46,7 @@ export function createPeople(g) {
     const area = weighted(AREA_CODES.filter(([a]) => phonesLeft[a].length));
     const list = phonesLeft[area];
     const n = list.splice(Math.floor(rnd() * list.length), 1)[0];
-    return `${area}55501${String(n).padStart(2, "0")}`;
+    return fictionalPhone(area, n);
   }
 
   function email(first, last) {

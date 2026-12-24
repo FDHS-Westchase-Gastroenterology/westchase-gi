@@ -7,28 +7,18 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { createAuthAdmin } from "../fixtures/auth-admin.mjs";
+import { isStrandedTestEmail } from "../fixtures/fictional.mjs";
+import { previewDatabase } from "../fixtures/targets.mjs";
+
 /** The branch database URL, accepted only when it belongs to the resolved Preview ref. */
 export function branchDatabaseUrl(target, env) {
   if (target.kind !== "preview") throw new Error("Demo data targets a hosted Preview branch");
-  const value = env.POSTGRES_URL || env.POSTGRES_URL_NON_POOLING;
-  if (!value) throw new Error("POSTGRES_URL or POSTGRES_URL_NON_POOLING is required");
-  let url;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new Error("The branch database URL is malformed");
-  }
-  const direct = url.hostname === `db.${target.ref}.supabase.co`;
-  const pooler =
-    url.hostname.endsWith(".pooler.supabase.com") &&
-    decodeURIComponent(url.username) === `postgres.${target.ref}`;
-  if (env.SUPABASE_PREVIEW_BRANCH !== "1" || !(direct || pooler))
-    throw new Error("The database URL does not belong to the Preview branch");
-  // Session mode keeps prepared statements working through the pooler.
-  if (pooler && url.port === "6543") url.port = "5432";
-  return url.toString();
+  return previewDatabase(target.ref, env).url.toString();
 }
 
+/* The SQL runs through the Supabase CLI, not scripts/branch-database.mjs. The reset is the one
+   destructive statement here, and only a live reset could prove postgres.js runs it the same. */
 function runQuery(dbUrl, args) {
   let output;
   try {
@@ -63,64 +53,40 @@ export function execute(dbUrl, sql) {
   }
 }
 
-function authApi(target) {
-  const headers = {
-    apikey: target.serviceKey,
-    Authorization: `Bearer ${target.serviceKey}`,
-    "Content-Type": "application/json",
-  };
-  const call = async (path, init = {}) => {
-    const response = await fetch(`${target.url}/auth/v1/admin/users${path}`, { ...init, headers });
-    if (!response.ok)
-      throw new Error(`Auth admin ${init.method ?? "GET"} failed with ${response.status}`);
-    return response.status === 204 ? null : response.json();
-  };
-  return {
-    async list() {
-      const users = [];
-      for (let page = 1; ; page += 1) {
-        const batch = (await call(`?page=${page}&per_page=100`)).users ?? [];
-        users.push(...batch);
-        if (batch.length < 100) return users;
-      }
-    },
-    create: (email) =>
-      call("", {
-        method: "POST",
-        body: JSON.stringify({
-          email,
-          // Clinician accounts author notes; nobody signs in as them.
-          password: randomBytes(24).toString("base64url"),
-          email_confirm: true,
-          app_metadata: { role: "staff" },
-        }),
-      }).then((body) => body.user ?? body),
-    remove: (id) => call(`/${id}`, { method: "DELETE" }),
-  };
-}
+/** A clinician account. It authors notes; nobody signs in as it. */
+const clinicianAccount = (email) => ({
+  email,
+  password: randomBytes(24).toString("base64url"),
+  email_confirm: true,
+  app_metadata: { role: "staff" },
+});
 
 /** Auth users the reset would create, and stranded end-to-end test users it would remove. */
 export async function planAccounts(target, roster) {
-  const users = await authApi(target).list();
+  const users = await createAuthAdmin(target).list();
   const byEmail = new Map(users.map((u) => [u.email?.toLowerCase(), u]));
   return {
     users,
     existing: roster.filter((c) => byEmail.has(c.email)).map((c) => c.email),
     missing: roster.filter((c) => !byEmail.has(c.email)).map((c) => c.email),
-    stranded: users.filter((u) => u.email?.endsWith("@example.test")).map((u) => u.email),
+    stranded: users.filter((u) => isStrandedTestEmail(u.email)).map((u) => u.email),
   };
 }
 
-/** Finds or creates each clinician's auth user and removes stranded @example.test users. */
+/**
+ * Finds or creates each clinician's auth user and removes stranded @example.test users.
+ *
+ * @returns {Promise<Record<string, string>>} the auth user id of each roster key
+ */
 export async function ensureAccounts(target, roster) {
-  const auth = authApi(target);
+  const auth = createAuthAdmin(target);
   const users = await auth.list();
-  for (const user of users.filter((u) => u.email?.endsWith("@example.test")))
-    await auth.remove(user.id);
+  for (const user of users.filter((u) => isStrandedTestEmail(u.email))) await auth.remove(user.id);
   const clinicians = {};
   for (const c of roster) {
     const user =
-      users.find((u) => u.email?.toLowerCase() === c.email) ?? (await auth.create(c.email));
+      users.find((u) => u.email?.toLowerCase() === c.email) ??
+      (await auth.create(clinicianAccount(c.email)));
     clinicians[c.key] = user.id;
   }
   return clinicians;

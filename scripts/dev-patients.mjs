@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 
+import { fictionalPhone, MOCK_EMAIL_DOMAIN } from "./fixtures/fictional.mjs";
+
 export const SEED_SOURCE_PATH = "/seed";
-export const SEED_EMAIL_DOMAIN = "mock.com";
+/** The practice's own area code: every /seed phone is 813-555-01xx. */
+export const SEED_AREA_CODE = "813";
 
 const LOCATIONS = ["tampa", "lutz", "any"];
 const TIMES = ["morning", "afternoon", "any"];
@@ -79,7 +82,7 @@ export const PORTAL_REVIEW_COUNTS = {
 };
 
 export function patientEmail(first, last) {
-  return `${slug(first)}_${slug(last)}@${SEED_EMAIL_DOMAIN}`;
+  return `${slug(first)}_${slug(last)}@${MOCK_EMAIL_DOMAIN}`;
 }
 
 export function countsFromEnv(env) {
@@ -224,8 +227,7 @@ function shuffle(items, rng) {
 
 function uniquePhone(rng, used) {
   for (let attempt = 0; attempt < 200; attempt += 1) {
-    const suffix = String(Math.floor(rng() * 100)).padStart(2, "0");
-    const phone = `81355501${suffix}`;
+    const phone = fictionalPhone(SEED_AREA_CODE, Math.floor(rng() * 100));
     if (!used.has(phone)) {
       used.add(phone);
       return phone;

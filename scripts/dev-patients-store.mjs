@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 
-import { PATIENT_NAMES, SEED_SOURCE_PATH, patientEmail } from "./dev-patients.mjs";
+import { PATIENT_NAMES, SEED_AREA_CODE, SEED_SOURCE_PATH, patientEmail } from "./dev-patients.mjs";
+import { serviceHeaders } from "./fixtures/auth-admin.mjs";
+import { isFictionalPhone } from "./fixtures/fictional.mjs";
 
 export const CHILD_TABLES = {
   request_events: "request_id",
@@ -60,7 +62,7 @@ export function scopeBlockers(snapshot, ids = seedRows(snapshot).map((row) => ro
         row.source_path !== SEED_SOURCE_PATH ||
         !names.has(row.name) ||
         names.get(row.name) !== row.email ||
-        !/^81355501\d{2}$/u.test(row.phone),
+        !isFictionalPhone(row.phone, SEED_AREA_CODE),
     )
   ) {
     blockers.push("Seed provenance mismatch; preserve and review these records");
@@ -75,11 +77,7 @@ export function scopeBlockers(snapshot, ids = seedRows(snapshot).map((row) => ro
 }
 
 export function createSeedStore(target, fetcher = fetch) {
-  const headers = {
-    apikey: target.serviceKey,
-    Authorization: `Bearer ${target.serviceKey}`,
-    "Content-Type": "application/json",
-  };
+  const headers = serviceHeaders(target.serviceKey);
   async function request(table, query, method = "GET", body) {
     const init = {
       method,

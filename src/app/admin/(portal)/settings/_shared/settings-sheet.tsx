@@ -2,9 +2,12 @@
 
 import { cn } from "cn";
 import { useRef } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 
-import { showModalWithInitialFocus } from "./open-dialog";
+import {
+  keepTabInDialog,
+  showModalWithInitialFocus,
+} from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
 
 /* One sheet for the Settings window's modal edits: the glass sheet the type
    editor wears (portal-workbench.css "wgi-glass-sheet"), on the native
@@ -13,27 +16,6 @@ import { showModalWithInitialFocus } from "./open-dialog";
    on the control marked `data-initial-focus`, keeps Tab inside, and Escape
    asks `onClose` unless the sheet is busy. A keyboard open or close skips the
    rise; a pointer one plays it. */
-
-function keepFocusInSheet(event: ReactKeyboardEvent<HTMLDialogElement>) {
-  if (event.key !== "Tab" || event.defaultPrevented) return;
-  const controls = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])',
-    ),
-  );
-  const first = controls.at(0);
-  const last = controls.at(-1);
-  if (first === undefined || last === undefined) return;
-  // Tab wrap copied in eight portal dialogs, not yet shared. jscpd:ignore-start
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
-  // End of the repeat. jscpd:ignore-end
-}
 
 export function SettingsSheet({
   title,
@@ -82,7 +64,7 @@ export function SettingsSheet({
       aria-describedby={lead === undefined ? undefined : leadId}
       data-testid={testId}
       className={cn("portal-confirm-dialog wgi-glass-sheet", className)}
-      onKeyDown={keepFocusInSheet}
+      onKeyDown={keepTabInDialog}
       onPointerDownCapture={(event) => {
         event.currentTarget.toggleAttribute("data-instant", false);
       }}

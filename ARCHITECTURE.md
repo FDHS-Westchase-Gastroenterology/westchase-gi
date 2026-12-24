@@ -150,6 +150,7 @@ src/app/admin/
     │   └── portal-page-header.tsx · wgi-paints.css
     ├── _shared/                helpers several workspaces use, owned by none of them
     │   ├── calendar/           practice-local dates, weeks, and display names
+    │   ├── dialogs/            opening focus and the Tab wrap of the native <dialog>s
     │   ├── output/             guard for a control that hands a file to the browser
     │   └── records/            the open record's address, ?request= and ?patient=
     ├── (home)/                 /admin — the front desk's working list
@@ -212,7 +213,7 @@ src/lib/
 │   ├── releases/ · onboarding/ · help/     announcement, tour, and Help content and state
 │   ├── auth/                   sessions, requireRole, staff names, dev sign-in gate
 │   ├── email/                  the email interface and its Resend adapter
-│   ├── infrastructure/         server clients, private JSON requests, client address
+│   ├── infrastructure/         server clients, the private command route, client address
 │   ├── contracts.ts            vocabulary several features share: intake, staff, auth, audit
 │   └── rows.ts                 row shapes several features share
 ├── patient-site/               patient-website content and rules
@@ -360,6 +361,11 @@ Appointment request ──── may be linked to one ───► Patient
 Staff screens change state through Server Actions. The `/api/admin/**` interfaces expose the same
 services to an active, onboarded staff session over private same-origin JSON; no screen in this
 repository calls them today. An interface existing does not mean a control for it does.
+
+`L/infrastructure/command-route.ts` builds every `POST /api/admin/**` handler: the same-origin
+check, `requireRole`, the body limit, contract validation, and the private response headers.
+`P/settings/mutations/route.ts` stays separate because its answers differ: `{ ok, error }` text,
+`201` for a created row, `415` for a body that is not JSON, and `500` for an unexpected error.
 
 ### HTTP interfaces
 
@@ -1039,6 +1045,7 @@ Tests pin the main contracts:
 | Schema, grants, RLS, RPC definitions, and Preview write probes | `scripts/verify-schema.mjs` (read-only on Production; sign-in and write probes run on Preview only) |
 | Drizzle vs PostgREST RPC parity | `npm run db:parity` (`scripts/verify-drizzle-parity.mjs`) |
 | Destructive-test isolation from Production | `scripts/target-guard.ts` |
+| Fixture-script isolation from Production, Auth admin calls, and fictional-data marks | `scripts/fixtures/`, proved by `test/unit/scripts/fixtures.test.ts` |
 | One declaration per contract vocabulary; product files an agent can load whole | `anti-slop/no-contract-vocabulary-redeclaration` (oxlint) |
 | Review-flyer destination and byte integrity | `scripts/verify-review-flyers.mjs` |
 | Markdown link and anchor integrity | `npm run docs:check` (`scripts/check-docs-links.mjs`) |

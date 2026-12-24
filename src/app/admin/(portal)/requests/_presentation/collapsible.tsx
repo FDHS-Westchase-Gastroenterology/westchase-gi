@@ -1,39 +1,32 @@
 "use client";
 
-import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
 import { cn } from "cn";
+import type { ComponentProps } from "react";
 
-/* Fresh conversion of the shadcn Collapsible (base-nova registry
-   `collapsible`) for the full record's request
-   details: the same Base UI skeleton, with this surface's paint and motion
-   in home.css under `.wgi-disclosure`. The panel's height animates through
-   Base UI's `--collapsible-panel-height`, and a closed panel stays
-   mounted-but-hidden only while it animates out. */
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
-function HomeCollapsible({ className, ...props }: CollapsiblePrimitive.Root.Props) {
-  return (
-    <CollapsiblePrimitive.Root
-      data-slot="collapsible"
-      className={cn("wgi-disclosure", className)}
-      {...props}
-    />
-  );
+/* The full record's request details: ui/collapsible under this surface's paint, in home.css under
+   `.wgi-disclosure`. home.css owns the panel's height motion too, so the shared panel's own is
+   off. A closed panel stays mounted-but-hidden only while it animates out. */
+
+function HomeCollapsible({ className, ...props }: ComponentProps<typeof Collapsible>) {
+  return <Collapsible className={cn("wgi-disclosure", className)} {...props} />;
 }
 
-function HomeCollapsibleTrigger({ className, ...props }: CollapsiblePrimitive.Trigger.Props) {
-  return (
-    <CollapsiblePrimitive.Trigger
-      data-slot="collapsible-trigger"
-      className={cn("wgi-disclosure-trigger", className)}
-      {...props}
-    />
-  );
+function HomeCollapsibleTrigger({
+  className,
+  ...props
+}: ComponentProps<typeof CollapsibleTrigger>) {
+  return <CollapsibleTrigger className={cn("wgi-disclosure-trigger", className)} {...props} />;
 }
 
-function HomeCollapsiblePanel({ className, ...props }: CollapsiblePrimitive.Panel.Props) {
+function HomeCollapsiblePanel({
+  className,
+  ...props
+}: Omit<ComponentProps<typeof CollapsibleContent>, "motion">) {
   return (
-    <CollapsiblePrimitive.Panel
-      data-slot="collapsible-content"
+    <CollapsibleContent
+      motion="none"
       className={cn("wgi-disclosure-panel", className)}
       {...props}
     />

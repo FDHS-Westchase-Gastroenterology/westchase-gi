@@ -3,15 +3,17 @@
 import { cn } from "cn";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { toast } from "sonner";
 
+import {
+  keepTabInDialog,
+  showModalWithInitialFocus,
+} from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
 import {
   removeNotificationRecipient,
   sendTestNotification,
   toggleNotificationRecipient,
 } from "@/app/admin/(portal)/settings/_actions/actions";
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/_shared/open-dialog";
 import { RecipientDialog } from "@/app/admin/(portal)/settings/notifications/recipient-dialog";
 import type { Recipient } from "@/app/admin/(portal)/settings/notifications/recipient-dialog";
 import { Ellipsis, Mail } from "@/components/icons";
@@ -433,23 +435,6 @@ function RecipientRowView({
   );
 }
 
-function keepFocusInDialog(event: ReactKeyboardEvent<HTMLDialogElement>) {
-  if (event.key !== "Tab") return;
-  const controls = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>("button:not([disabled])"),
-  );
-  const first = controls.at(0);
-  const last = controls.at(-1);
-  if (first === undefined || last === undefined) return;
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
-}
-
 /* Removing has no Undo (adding the address back sends a new confirmation),
    so it asks first, Keep focused. */
 function RemoveRecipientDialog({
@@ -493,7 +478,7 @@ function RemoveRecipientDialog({
       aria-describedby="remove-recipient-copy"
       data-testid="remove-recipient-dialog"
       className="portal-confirm-dialog"
-      onKeyDown={keepFocusInDialog}
+      onKeyDown={keepTabInDialog}
       onClickCapture={(event) => {
         event.currentTarget.toggleAttribute("data-instant", event.detail === 0);
       }}
