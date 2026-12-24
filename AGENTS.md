@@ -37,6 +37,7 @@ Hard rules, environment facts, and pointers to the single owner of each topic. T
 
 - **Pre-installed CLIs:** `aws`, `terraform`, `gh`, `psql` (17), `java` (OpenJDK 21), `uv`, `supabase`, `vercel`. Docker is not installed; do not install it.
 - **AWS / MCP fallbacks:** Claude sessions inherit `AWS_PROFILE=wgi` and `JAVA_HOME`; other harnesses pass `--profile wgi` to `aws`. If an MCP server needs auth, use its CLI fallback (`aws --profile wgi`, `gh`, `supabase`, `vercel`, `npx playwright`) and note it once in your final report.
+- **Shared machine:** One heavy command at a time. `npm run gates` takes a turn by itself; run other builds, type checks and full test runs as `npm run solo -- <command>` ([CONTRIBUTING.md](CONTRIBUTING.md#shared-machine)).
 - **Destructive guards:** `.claude/settings.json` and `.claude/hooks/guard-destructive.sh` guard destructive cloud/DB ops and rewrites of `main`. Never route around them.
 - **Skills:** Installed globally under `~/.claude/skills/` (symlinked to `~/.agents/skills/`). Do not install skills inside this repo. Use `wgi-supabase-branching`, `supabase`, and `supabase-postgres-best-practices` for DB/Auth/RLS work.
 

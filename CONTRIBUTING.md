@@ -34,6 +34,15 @@ CI also scans the repository and the container image for secrets with Trivy, usi
 - **React Doctor caveat:** Local scans include untracked `.next/` and `.next-e2e/` build output; findings under build dirs or `node_modules` are local noise—never edit generated files. The required score is **100** on a clean checkout.
 - **Honesty rule:** If you cannot reach a Preview database, run the credential-free checks above and explicitly report what did not run. Never imply a pass for unrun checks.
 
+### Shared machine
+
+Several agents often work on one 8 GB Mac, where a cold build alone peaks at about 2.5 GB. Two heavy commands at once swap, slow each other down, and have been killed by macOS.
+
+- **One heavy command at a time.** `npm run gates` waits for its turn by itself and prints `solo: waiting for <worktree>` while it does. Run any other heavy command (`next build`, `tsc`, a full test run, `ui:reference`) through the same turn: `npm run solo -- npx next build`. Never start heavy commands in parallel, including with `xargs -P` or from subagents.
+- **Don't repeat what `gates` covers.** It already includes the unit tests, linters, React Doctor and the build. While iterating, run only the check or test file you are changing, then `gates` once before the PR.
+- **Reuse a worktree for a series of small PRs.** A new one pays for `npm ci` and a cold build, which costs about three times the CPU of a warm one.
+- **Use the pinned tools** (`npm run doctor`, `npm run lint`), not `npx <tool>@latest`.
+
 ### Credentialed Preview checks
 
 ```bash
