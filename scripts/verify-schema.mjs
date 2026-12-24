@@ -17,7 +17,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 
 import { asJsonObject, asJsonString, jsonSchema } from "../src/lib/json.ts";
-import { queryBranchDatabase } from "./branch-database.mjs";
+import { withBranchDatabase } from "./branch-database.mjs";
 
 function providerErrorObject(payload) {
   const parsed = jsonSchema.safeParse(payload);
@@ -432,6 +432,337 @@ const QUEUE_INTEGRITY_CALL_AGAIN_MIGRATION = {
   name: "queue_integrity_call_again_authority",
 };
 
+const sqlList = (names) => names.map((name) => `'${name}'`).join(", ");
+
+/** Every catalog read both targets make: one observational SELECT each. */
+const CATALOG_QUERIES = {
+  auditRetentionRole: `
+    select r.rolcanlogin, r.rolsuper, r.rolbypassrls, r.rolcreaterole, r.rolcreatedb,
+      r.rolreplication,
+      (select pg_catalog.count(*)::int from pg_catalog.pg_auth_members as m
+        where m.member = r.oid) as member_of,
+      pg_catalog.pg_has_role('anon', r.oid, 'MEMBER')
+        or pg_catalog.pg_has_role('authenticated', r.oid, 'MEMBER')
+        or pg_catalog.pg_has_role('service_role', r.oid, 'MEMBER')
+        or pg_catalog.pg_has_role('authenticator', r.oid, 'MEMBER') as app_member,
+      (select pg_catalog.string_agg(grant_row.name, ',' order by grant_row.name collate "C")
+        from (select n.nspname || '.' || c.relname || ' ' || a.privilege_type as name
+          from pg_catalog.pg_class as c
+          join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
+          cross join lateral pg_catalog.aclexplode(c.relacl) as a
+          where a.grantee = r.oid) as grant_row) as table_grants,
+      (select pg_catalog.string_agg(grant_row.name, ',' order by grant_row.name collate "C")
+        from (select n.nspname || '.' || c.relname || '.' || at.attname || ' '
+            || a.privilege_type as name
+          from pg_catalog.pg_attribute as at
+          join pg_catalog.pg_class as c on c.oid = at.attrelid
+          join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
+          cross join lateral pg_catalog.aclexplode(at.attacl) as a
+          where a.grantee = r.oid) as grant_row) as column_grants,
+      (select pg_catalog.string_agg(grant_row.name, ',' order by grant_row.name collate "C")
+        from (select n.nspname || ' ' || a.privilege_type as name
+          from pg_catalog.pg_namespace as n
+          cross join lateral pg_catalog.aclexplode(n.nspacl) as a
+          where a.grantee = r.oid) as grant_row) as schema_grants,
+      (select pg_catalog.count(*)::int from pg_catalog.pg_class as c
+        where c.relowner = r.oid) as relations_owned
+    from pg_catalog.pg_roles as r
+    where r.rolname = 'audit_retention';
+  `,
+  auditExpiryFunction: `
+    select
+      p.prosecdef,
+      p.proowner::pg_catalog.regrole::text as owner,
+      pg_catalog.pg_get_function_identity_arguments(p.oid) as identity_arguments,
+      pg_catalog.pg_get_function_result(p.oid) as result_type,
+      pg_catalog.pg_get_functiondef(p.oid) as definition,
+      coalesce(pg_catalog.array_to_string(p.proconfig, ','), '') as config,
+      p.proacl is null or exists (
+        select 1 from pg_catalog.aclexplode(p.proacl) as a
+        where a.grantee = 0 and a.privilege_type = 'EXECUTE'
+      ) as public_execute,
+      pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE') as anon_execute,
+      pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE') as authenticated_execute,
+      pg_catalog.has_function_privilege('service_role', p.oid, 'EXECUTE') as service_execute
+    from pg_catalog.pg_proc as p
+    join pg_catalog.pg_namespace as n on n.oid = p.pronamespace
+    where n.nspname = 'private' and p.proname = 'portal_delete_expired_audits';
+  `,
+  migration: `
+    select version, name
+    from supabase_migrations.schema_migrations
+    order by version;
+  `,
+  onboardingColumn: `
+    select data_type, is_nullable, column_default
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'staff_profiles'
+      and column_name = 'onboarded_at';
+  `,
+  retiredTourColumn: `
+    select column_name
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'staff_profiles'
+      and column_name = 'portal_tour_dismissed_at';
+  `,
+  staffTourColumn: `
+    select column_name, data_type, is_nullable
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'staff_tours'
+    order by ordinal_position;
+  `,
+  staffTourConstraint: `
+    select conname, pg_catalog.pg_get_constraintdef(oid) as definition
+    from pg_catalog.pg_constraint
+    where conrelid = 'public.staff_tours'::pg_catalog.regclass
+    order by conname;
+  `,
+  staffTourAcl: `
+    select
+      c.relrowsecurity,
+      pg_catalog.has_table_privilege('anon', c.oid, 'SELECT') as anon_select,
+      pg_catalog.has_table_privilege('authenticated', c.oid, 'SELECT') as authenticated_select,
+      pg_catalog.has_table_privilege('authenticated', c.oid, 'INSERT') as authenticated_insert,
+      pg_catalog.has_table_privilege('service_role', c.oid, 'SELECT') as service_select,
+      pg_catalog.has_table_privilege('service_role', c.oid, 'INSERT') as service_insert
+    from pg_catalog.pg_class as c
+    join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'staff_tours' and c.relkind = 'r';
+  `,
+  requestLocationColumn: `
+    select data_type, is_nullable, column_default
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'scheduling_locations'
+      and column_name = 'request_location';
+  `,
+  portalReleaseColumn: `
+    select column_name, data_type, is_nullable, column_default
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'portal_release_states'
+    order by ordinal_position;
+  `,
+  portalReleaseConstraint: `
+    select conname, contype, pg_catalog.pg_get_constraintdef(oid) as definition
+    from pg_catalog.pg_constraint
+    where conrelid = 'public.portal_release_states'::pg_catalog.regclass
+    order by conname;
+  `,
+  table: `
+    select table_name
+    from information_schema.tables
+    where table_schema = 'public'
+      and table_name in (${sqlList(TABLES)})
+    order by table_name;
+  `,
+  retiredTable: `
+    select table_name
+    from information_schema.tables
+    where table_schema = 'public'
+      and table_name in (${sqlList(RETIRED_TABLES)});
+  `,
+  requestLifecycleColumn: `
+    select column_name, data_type, is_nullable, column_default
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'requests'
+      and column_name in (
+        'closure_disposition',
+        'closure_provenance',
+        'closure_reason',
+        'closed_at',
+        'follow_up_at',
+        'legacy_review_required',
+        'record_handoff_at',
+        'retention_hold_at',
+        'retention_hold_by',
+        'retention_hold_reason',
+        'version'
+      )
+    order by column_name;
+  `,
+  auditProvenanceColumn: `
+    select column_name, data_type, is_nullable, column_default
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'audit_log'
+      and column_name in ('source', 'correlation_id')
+    order by column_name;
+  `,
+  auditSourceConstraint: `
+    select pg_catalog.pg_get_constraintdef(oid) as definition
+    from pg_catalog.pg_constraint
+    where conrelid = 'public.audit_log'::pg_catalog.regclass
+      and conname = 'audit_log_source_valid';
+  `,
+  requestConstraint: `
+    select conname, pg_catalog.pg_get_constraintdef(oid) as definition
+    from pg_catalog.pg_constraint
+    where conrelid = 'public.requests'::pg_catalog.regclass
+      and conname in (
+        'requests_name_length',
+        'requests_phone_length',
+        'requests_email_length',
+        'requests_closure_disposition_valid',
+        'requests_closure_reason_valid',
+        'requests_retention_hold_state_valid',
+        'requests_status_valid',
+        'requests_workflow_shape_valid'
+      )
+    order by conname;
+  `,
+  transitionEvidence: `
+    select
+      c.column_name,
+      c.data_type,
+      c.is_nullable,
+      c.column_default,
+      constraint_check.definition,
+      constraint_check.convalidated
+    from information_schema.columns as c
+    left join lateral (
+      select
+        pg_catalog.pg_get_constraintdef(pc.oid) as definition,
+        pc.convalidated
+      from pg_catalog.pg_constraint as pc
+      where pc.conrelid = 'public.request_transitions'::pg_catalog.regclass
+        and pc.conname = 'request_transitions_call_again_at_valid'
+    ) as constraint_check on true
+    where c.table_schema = 'public'
+      and c.table_name = 'request_transitions'
+      and c.column_name = 'call_again_at';
+  `,
+  transitionCommand: `
+    select pg_catalog.pg_get_constraintdef(oid) as definition
+    from pg_catalog.pg_constraint
+    where conrelid = 'public.request_transitions'::pg_catalog.regclass
+      and conname = 'request_transitions_command_check';
+  `,
+  intakeLimit: `
+    select
+      c.relpersistence,
+      c.relrowsecurity,
+      pg_catalog.has_table_privilege('anon', c.oid, 'SELECT') as anon_select,
+      pg_catalog.has_table_privilege('authenticated', c.oid, 'SELECT') as authenticated_select,
+      pg_catalog.has_table_privilege('service_role', c.oid, 'SELECT') as service_select,
+      pg_catalog.has_table_privilege('service_role', c.oid, 'INSERT') as service_insert,
+      pg_catalog.has_table_privilege('service_role', c.oid, 'UPDATE') as service_update,
+      pg_catalog.has_table_privilege('service_role', c.oid, 'DELETE') as service_delete
+    from pg_catalog.pg_class as c
+    join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
+    where n.nspname = 'private'
+      and c.relname = 'intake_rate_limits'
+      and c.relkind = 'r';
+  `,
+  analyticsDaily: `
+    select
+      c.relpersistence,
+      c.relrowsecurity,
+      pg_catalog.has_table_privilege('anon', c.oid, 'SELECT') as anon_select,
+      pg_catalog.has_table_privilege('authenticated', c.oid, 'SELECT') as authenticated_select,
+      pg_catalog.has_table_privilege('service_role', c.oid, 'SELECT') as service_select,
+      pg_catalog.has_table_privilege('service_role', c.oid, 'INSERT') as service_insert,
+      pg_catalog.has_table_privilege('service_role', c.oid, 'UPDATE') as service_update,
+      pg_catalog.has_table_privilege('service_role', c.oid, 'DELETE') as service_delete
+    from pg_catalog.pg_class as c
+    join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
+    where n.nspname = 'private'
+      and c.relname = 'analytics_daily'
+      and c.relkind = 'r';
+  `,
+  analyticsEventConstraint: `
+    select pg_catalog.pg_get_constraintdef(oid) as definition
+    from pg_catalog.pg_constraint
+    where conrelid = 'private.analytics_daily'::pg_catalog.regclass
+      and conname = 'analytics_daily_event_valid';
+  `,
+  missingRls: `
+    select relname
+    from pg_class as c
+    join pg_namespace as n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relkind = 'r'
+      and not c.relrowsecurity
+    order by relname;
+  `,
+  policy: `
+    select policyname
+    from pg_policies
+    where schemaname = 'public'
+      and tablename in (${sqlList(TABLES)})
+    order by policyname;
+  `,
+  privilege: `
+    select
+      c.relname as table_name,
+      pg_catalog.has_table_privilege('anon', c.oid, 'SELECT') as anon_select,
+      pg_catalog.has_table_privilege('anon', c.oid, 'INSERT') as anon_insert,
+      pg_catalog.has_table_privilege('anon', c.oid, 'UPDATE') as anon_update,
+      pg_catalog.has_table_privilege('anon', c.oid, 'DELETE') as anon_delete,
+      pg_catalog.has_table_privilege('authenticated', c.oid, 'SELECT') as authenticated_select,
+      pg_catalog.has_table_privilege('authenticated', c.oid, 'INSERT') as authenticated_insert,
+      pg_catalog.has_table_privilege('authenticated', c.oid, 'UPDATE') as authenticated_update,
+      pg_catalog.has_table_privilege('authenticated', c.oid, 'DELETE') as authenticated_delete,
+      pg_catalog.has_any_column_privilege('anon', c.oid, 'SELECT') as anon_column_select,
+      pg_catalog.has_any_column_privilege('authenticated', c.oid, 'SELECT')
+        as authenticated_column_select,
+      pg_catalog.has_table_privilege('service_role', c.oid, 'SELECT') as service_select,
+      pg_catalog.has_table_privilege('service_role', c.oid, 'INSERT') as service_insert,
+      pg_catalog.has_table_privilege('service_role', c.oid, 'UPDATE') as service_update,
+      pg_catalog.has_table_privilege('service_role', c.oid, 'DELETE') as service_delete,
+      pg_catalog.has_table_privilege('service_role', c.oid, 'TRUNCATE') as service_truncate
+    from pg_catalog.pg_class as c
+    join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relname in (${sqlList(TABLES)})
+    order by c.relname;
+  `,
+  appointmentConstraints: `select conname, contype, pg_get_constraintdef(oid) as definition
+    from pg_constraint where conrelid = 'public.appointments'::regclass;`,
+  ownershipTriggers: `select pg_get_triggerdef(oid) as definition from pg_trigger
+    where tgrelid = 'public.appointments'::regclass and tgname = 'appointments_preserve_patient' and tgenabled <> 'D';`,
+  coordinationTriggers: `select tgname,tgdeferrable,tginitdeferred,pg_get_triggerdef(oid) as definition from pg_trigger
+    where tgname in ('requests_appointment_consistent','appointments_request_consistent')
+    and tgrelid in ('public.requests'::regclass,'public.appointments'::regclass) and tgenabled<>'D';`,
+  billingConstraints: `select contype, pg_get_constraintdef(oid) as definition
+    from pg_constraint where conrelid = 'public.patient_billing_entries'::regclass;`,
+  clinicalConstraints: `select contype, pg_get_constraintdef(oid) as definition
+    from pg_constraint where conrelid = 'public.patient_clinical_records'::regclass;`,
+  clinicalTriggers: `select pg_get_triggerdef(oid) as definition from pg_trigger
+    where tgrelid = 'public.patient_clinical_records'::regclass
+    and tgname = 'patient_clinical_records_preserve' and tgenabled <> 'D';`,
+  rpc: `
+    select
+      p.proname,
+      pg_catalog.pg_get_function_identity_arguments(p.oid) as identity_arguments,
+      pg_catalog.pg_get_function_result(p.oid) as result_type,
+      pg_catalog.pg_get_functiondef(p.oid) as definition,
+      p.prosecdef,
+      coalesce(pg_catalog.array_to_string(p.proconfig, ','), '') as config,
+      pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE') as anon_execute,
+      pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE') as authenticated_execute,
+      pg_catalog.has_function_privilege('service_role', p.oid, 'EXECUTE') as service_execute
+    from pg_catalog.pg_proc as p
+    join pg_catalog.pg_namespace as n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname in (${sqlList(RPCS)})
+    order by p.proname;
+  `,
+  retiredRpc: `
+    select
+      p.proname,
+      pg_catalog.pg_get_function_identity_arguments(p.oid) as identity_arguments
+    from pg_catalog.pg_proc as p
+    join pg_catalog.pg_namespace as n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname in (${sqlList(RETIRED_RPC_SIGNATURES.map(({ name }) => name))});
+  `,
+};
+
 /** Behavior only a fictional Preview Branch can prove, because proving it signs in or writes. */
 const PREVIEW_ONLY_CHECKS = {
   signIn: "seed admin sign-in",
@@ -647,7 +978,7 @@ async function callServiceRpc({ url, serviceKey, name, body }) {
   return { response, payload: await parseResponse(response) };
 }
 
-async function assertStaffRequestCreation({ url, serviceKey, ref }) {
+async function assertStaffRequestCreation({ url, serviceKey, ref, queryDatabase }) {
   assertPreviewTarget({ ref, url });
   const actorEmail = `verify-staff-request-${Date.now()}@example.test`;
   const idempotencyKey = crypto.randomUUID();
@@ -774,14 +1105,11 @@ async function assertStaffRequestCreation({ url, serviceKey, ref }) {
          through the database owner. The id is checked as a uuid before it enters the SQL. */
       assert(uuidSchema.safeParse(requestId).success, "Staff request id is not a uuid");
       await Promise.all([
-        queryBranchDatabase({
-          ref,
-          query: `
-            delete from public.audit_log
-            where entity_id = '${requestId}' and action = 'request.create'
-            returning id;
-          `,
-        }),
+        queryDatabase(`
+          delete from public.audit_log
+          where entity_id = '${requestId}' and action = 'request.create'
+          returning id;
+        `),
         deleteRows({
           url,
           serviceKey,
@@ -913,44 +1241,8 @@ async function signIn({ ref, url, anonKey, email, password }) {
  * columns the expiry rule needs, add a row and delete one. Nothing the app signs in as may act
  * as it, and it may not change, truncate or own anything else.
  */
-async function verifyAuditExpiry({ queryDatabase, accessToken, ref }) {
-  const roleRows = await queryDatabase({
-    accessToken,
-    ref,
-    query: `
-      select r.rolcanlogin, r.rolsuper, r.rolbypassrls, r.rolcreaterole, r.rolcreatedb,
-        r.rolreplication,
-        (select pg_catalog.count(*)::int from pg_catalog.pg_auth_members as m
-          where m.member = r.oid) as member_of,
-        pg_catalog.pg_has_role('anon', r.oid, 'MEMBER')
-          or pg_catalog.pg_has_role('authenticated', r.oid, 'MEMBER')
-          or pg_catalog.pg_has_role('service_role', r.oid, 'MEMBER')
-          or pg_catalog.pg_has_role('authenticator', r.oid, 'MEMBER') as app_member,
-        (select pg_catalog.string_agg(grant_row.name, ',' order by grant_row.name collate "C")
-          from (select n.nspname || '.' || c.relname || ' ' || a.privilege_type as name
-            from pg_catalog.pg_class as c
-            join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
-            cross join lateral pg_catalog.aclexplode(c.relacl) as a
-            where a.grantee = r.oid) as grant_row) as table_grants,
-        (select pg_catalog.string_agg(grant_row.name, ',' order by grant_row.name collate "C")
-          from (select n.nspname || '.' || c.relname || '.' || at.attname || ' '
-              || a.privilege_type as name
-            from pg_catalog.pg_attribute as at
-            join pg_catalog.pg_class as c on c.oid = at.attrelid
-            join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
-            cross join lateral pg_catalog.aclexplode(at.attacl) as a
-            where a.grantee = r.oid) as grant_row) as column_grants,
-        (select pg_catalog.string_agg(grant_row.name, ',' order by grant_row.name collate "C")
-          from (select n.nspname || ' ' || a.privilege_type as name
-            from pg_catalog.pg_namespace as n
-            cross join lateral pg_catalog.aclexplode(n.nspacl) as a
-            where a.grantee = r.oid) as grant_row) as schema_grants,
-        (select pg_catalog.count(*)::int from pg_catalog.pg_class as c
-          where c.relowner = r.oid) as relations_owned
-      from pg_catalog.pg_roles as r
-      where r.rolname = 'audit_retention';
-    `,
-  });
+async function verifyAuditExpiry(read) {
+  const roleRows = await read("auditRetentionRole");
   assert(roleRows.length === 1, "The audit_retention role is missing");
   const [role] = roleRows;
   assert(
@@ -975,29 +1267,7 @@ async function verifyAuditExpiry({ queryDatabase, accessToken, ref }) {
     `audit_retention holds other privileges: ${role.table_grants}; ${role.column_grants}; ${role.schema_grants}`,
   );
 
-  const functionRows = await queryDatabase({
-    accessToken,
-    ref,
-    query: `
-      select
-        p.prosecdef,
-        p.proowner::pg_catalog.regrole::text as owner,
-        pg_catalog.pg_get_function_identity_arguments(p.oid) as identity_arguments,
-        pg_catalog.pg_get_function_result(p.oid) as result_type,
-        pg_catalog.pg_get_functiondef(p.oid) as definition,
-        coalesce(pg_catalog.array_to_string(p.proconfig, ','), '') as config,
-        p.proacl is null or exists (
-          select 1 from pg_catalog.aclexplode(p.proacl) as a
-          where a.grantee = 0 and a.privilege_type = 'EXECUTE'
-        ) as public_execute,
-        pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE') as anon_execute,
-        pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE') as authenticated_execute,
-        pg_catalog.has_function_privilege('service_role', p.oid, 'EXECUTE') as service_execute
-      from pg_catalog.pg_proc as p
-      join pg_catalog.pg_namespace as n on n.oid = p.pronamespace
-      where n.nspname = 'private' and p.proname = 'portal_delete_expired_audits';
-    `,
-  });
+  const functionRows = await read("auditExpiryFunction");
   assert(functionRows.length === 1, "private.portal_delete_expired_audits is missing");
   const [expiry] = functionRows;
   assert(
@@ -1064,22 +1334,25 @@ function referencesTable(definition, target) {
   return definition.replace("REFERENCES public.", "REFERENCES ").includes(`REFERENCES ${target}`);
 }
 
-/** The checks both targets run. They only read, through the `queryDatabase` the target supplies. */
-async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
-  const tableList = TABLES.map((name) => `'${name}'`).join(", ");
-  const retiredTableList = RETIRED_TABLES.map((name) => `'${name}'`).join(", ");
-  const rpcList = RPCS.map((name) => `'${name}'`).join(", ");
-  const retiredRpcList = RETIRED_RPC_SIGNATURES.map(({ name }) => `'${name}'`).join(", ");
+/**
+ * Sends every catalog query at once down the Preview Branch connection. Each check still waits for its
+ * own rows, in order, so a missing migration is reported before a later query that needs it fails.
+ */
+function readAhead(queryDatabase) {
+  const pending = new Map(
+    Object.entries(CATALOG_QUERIES).map(([name, query]) => {
+      const rows = queryDatabase(query);
+      /* The check that awaits these rows reports the failure, unless an earlier one stops the run. */
+      rows.catch(() => {});
+      return [name, rows];
+    }),
+  );
+  return (name) => pending.get(name);
+}
 
-  const migrationRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select version, name
-      from supabase_migrations.schema_migrations
-      order by version;
-    `,
-  });
+/** The checks both targets run. They only read, through the `read` the target supplies. */
+async function verifyCatalog(target, read) {
+  const migrationRows = await read("migration");
   assert(
     migrationRows.some(
       (row) =>
@@ -1309,17 +1582,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "Queue-integrity call-again migration is not applied",
   );
 
-  const onboardingColumnRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select data_type, is_nullable, column_default
-      from information_schema.columns
-      where table_schema = 'public'
-        and table_name = 'staff_profiles'
-        and column_name = 'onboarded_at';
-    `,
-  });
+  const onboardingColumnRows = await read("onboardingColumn");
   assert(
     onboardingColumnRows.length === 1 &&
       onboardingColumnRows[0].data_type === "timestamp with time zone" &&
@@ -1328,59 +1591,15 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "staff_profiles.onboarded_at must be nullable timestamptz with no default",
   );
 
-  const retiredTourColumnRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select column_name
-      from information_schema.columns
-      where table_schema = 'public'
-        and table_name = 'staff_profiles'
-        and column_name = 'portal_tour_dismissed_at';
-    `,
-  });
+  const retiredTourColumnRows = await read("retiredTourColumn");
   assert(
     retiredTourColumnRows.length === 0,
     "staff_profiles.portal_tour_dismissed_at is retired; staff_tours holds tour state",
   );
 
-  const staffTourColumnRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select column_name, data_type, is_nullable
-      from information_schema.columns
-      where table_schema = 'public'
-        and table_name = 'staff_tours'
-      order by ordinal_position;
-    `,
-  });
-  const staffTourConstraintRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select conname, pg_catalog.pg_get_constraintdef(oid) as definition
-      from pg_catalog.pg_constraint
-      where conrelid = 'public.staff_tours'::pg_catalog.regclass
-      order by conname;
-    `,
-  });
-  const staffTourAclRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select
-        c.relrowsecurity,
-        pg_catalog.has_table_privilege('anon', c.oid, 'SELECT') as anon_select,
-        pg_catalog.has_table_privilege('authenticated', c.oid, 'SELECT') as authenticated_select,
-        pg_catalog.has_table_privilege('authenticated', c.oid, 'INSERT') as authenticated_insert,
-        pg_catalog.has_table_privilege('service_role', c.oid, 'SELECT') as service_select,
-        pg_catalog.has_table_privilege('service_role', c.oid, 'INSERT') as service_insert
-      from pg_catalog.pg_class as c
-      join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
-      where n.nspname = 'public' and c.relname = 'staff_tours' and c.relkind = 'r';
-    `,
-  });
+  const staffTourColumnRows = await read("staffTourColumn");
+  const staffTourConstraintRows = await read("staffTourConstraint");
+  const staffTourAclRows = await read("staffTourAcl");
   const staffTourConstraint = (name) =>
     staffTourConstraintRows.find((row) => row.conname === name)?.definition?.toLowerCase() ?? "";
   assert(
@@ -1406,17 +1625,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "staff_tours must key one front desk or admin tour record per staff account, cascade with the profile, and stay service-role-only",
   );
 
-  const requestLocationColumnRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select data_type, is_nullable, column_default
-      from information_schema.columns
-      where table_schema = 'public'
-        and table_name = 'scheduling_locations'
-        and column_name = 'request_location';
-    `,
-  });
+  const requestLocationColumnRows = await read("requestLocationColumn");
   assert(
     requestLocationColumnRows.length === 1 &&
       requestLocationColumnRows[0].data_type === "text" &&
@@ -1425,17 +1634,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "scheduling_locations.request_location must be nullable text with no default",
   );
 
-  const portalReleaseColumnRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select column_name, data_type, is_nullable, column_default
-      from information_schema.columns
-      where table_schema = 'public'
-        and table_name = 'portal_release_states'
-      order by ordinal_position;
-    `,
-  });
+  const portalReleaseColumnRows = await read("portalReleaseColumn");
   assert(
     sameValues(
       portalReleaseColumnRows.map((row) => row.column_name),
@@ -1478,16 +1677,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "portal_release_states must contain the per-staff release state and bounded engagement telemetry",
   );
 
-  const portalReleaseConstraintRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select conname, contype, pg_catalog.pg_get_constraintdef(oid) as definition
-      from pg_catalog.pg_constraint
-      where conrelid = 'public.portal_release_states'::pg_catalog.regclass
-      order by conname;
-    `,
-  });
+  const portalReleaseConstraintRows = await read("portalReleaseConstraint");
   const portalReleasePrimaryKey = portalReleaseConstraintRows.find(
     (row) => row.conname === "portal_release_states_pkey",
   );
@@ -1523,62 +1713,20 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "portal_release_states must use the staff/release key and enforce bounded, timestamp-consistent engagement telemetry",
   );
 
-  const tableRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select table_name
-      from information_schema.tables
-      where table_schema = 'public'
-        and table_name in (${tableList})
-      order by table_name;
-    `,
-  });
+  const tableRows = await read("table");
   const actualTables = tableRows.map((row) => row.table_name).sort();
   assert(
     sameValues(actualTables, TABLES),
     `Schema table mismatch: expected ${TABLES.join(", ")}, received ${actualTables.join(", ")}`,
   );
 
-  const retiredTableRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select table_name
-      from information_schema.tables
-      where table_schema = 'public'
-        and table_name in (${retiredTableList});
-    `,
-  });
+  const retiredTableRows = await read("retiredTable");
   assert(
     retiredTableRows.length === 0,
     `Retired portal tables still exist: ${retiredTableRows.map((row) => row.table_name).join(", ")}`,
   );
 
-  const requestLifecycleColumnRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select column_name, data_type, is_nullable, column_default
-      from information_schema.columns
-      where table_schema = 'public'
-        and table_name = 'requests'
-        and column_name in (
-          'closure_disposition',
-          'closure_provenance',
-          'closure_reason',
-          'closed_at',
-          'follow_up_at',
-          'legacy_review_required',
-          'record_handoff_at',
-          'retention_hold_at',
-          'retention_hold_by',
-          'retention_hold_reason',
-          'version'
-        )
-      order by column_name;
-    `,
-  });
+  const requestLifecycleColumnRows = await read("requestLifecycleColumn");
   const expectedLifecycleColumns = [
     "closed_at",
     "closure_disposition",
@@ -1628,18 +1776,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "Appointment-workflow columns are missing or do not preserve the required nullable/default contract",
   );
 
-  const auditProvenanceColumnRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select column_name, data_type, is_nullable, column_default
-      from information_schema.columns
-      where table_schema = 'public'
-        and table_name = 'audit_log'
-        and column_name in ('source', 'correlation_id')
-      order by column_name;
-    `,
-  });
+  const auditProvenanceColumnRows = await read("auditProvenanceColumn");
   assert(
     sameValues(
       auditProvenanceColumnRows.map((row) => row.column_name),
@@ -1654,16 +1791,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "Audit provenance columns must be nullable uuid/text with no defaults",
   );
 
-  const auditSourceConstraintRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select pg_catalog.pg_get_constraintdef(oid) as definition
-      from pg_catalog.pg_constraint
-      where conrelid = 'public.audit_log'::pg_catalog.regclass
-        and conname = 'audit_log_source_valid';
-    `,
-  });
+  const auditSourceConstraintRows = await read("auditSourceConstraint");
   const auditSourceConstraint = auditSourceConstraintRows[0]?.definition?.toLowerCase() ?? "";
   assert(
     auditSourceConstraintRows.length === 1 &&
@@ -1673,26 +1801,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "audit_log.source must allow only staff, system, acceptance, or null",
   );
 
-  const requestConstraintRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select conname, pg_catalog.pg_get_constraintdef(oid) as definition
-      from pg_catalog.pg_constraint
-      where conrelid = 'public.requests'::pg_catalog.regclass
-        and conname in (
-          'requests_name_length',
-          'requests_phone_length',
-          'requests_email_length',
-          'requests_closure_disposition_valid',
-          'requests_closure_reason_valid',
-          'requests_retention_hold_state_valid',
-          'requests_status_valid',
-          'requests_workflow_shape_valid'
-        )
-      order by conname;
-    `,
-  });
+  const requestConstraintRows = await read("requestConstraint");
   const expectedRequestConstraints = [
     "requests_closure_disposition_valid",
     "requests_closure_reason_valid",
@@ -1723,31 +1832,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     `Request constraints mismatch: ${requestConstraintRows.map((row) => row.conname).join(", ")}`,
   );
 
-  const transitionEvidenceRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select
-        c.column_name,
-        c.data_type,
-        c.is_nullable,
-        c.column_default,
-        constraint_check.definition,
-        constraint_check.convalidated
-      from information_schema.columns as c
-      left join lateral (
-        select
-          pg_catalog.pg_get_constraintdef(pc.oid) as definition,
-          pc.convalidated
-        from pg_catalog.pg_constraint as pc
-        where pc.conrelid = 'public.request_transitions'::pg_catalog.regclass
-          and pc.conname = 'request_transitions_call_again_at_valid'
-      ) as constraint_check on true
-      where c.table_schema = 'public'
-        and c.table_name = 'request_transitions'
-        and c.column_name = 'call_again_at';
-    `,
-  });
+  const transitionEvidenceRows = await read("transitionEvidence");
   const transitionEvidence = transitionEvidenceRows[0];
   const transitionEvidenceConstraint = transitionEvidence?.definition?.toLowerCase() ?? "";
   assert(
@@ -1762,16 +1847,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "request_transitions must enforce new call-again evidence without rewriting truthful legacy transitions",
   );
 
-  const transitionCommandRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select pg_catalog.pg_get_constraintdef(oid) as definition
-      from pg_catalog.pg_constraint
-      where conrelid = 'public.request_transitions'::pg_catalog.regclass
-        and conname = 'request_transitions_command_check';
-    `,
-  });
+  const transitionCommandRows = await read("transitionCommand");
   assert(
     transitionCommandRows.length === 1 &&
       transitionCommandRows[0].definition.toLowerCase().includes("set_call_again") &&
@@ -1779,26 +1855,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "request_transitions command vocabulary must include call-again repair and contact completion",
   );
 
-  const intakeLimitRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select
-        c.relpersistence,
-        c.relrowsecurity,
-        pg_catalog.has_table_privilege('anon', c.oid, 'SELECT') as anon_select,
-        pg_catalog.has_table_privilege('authenticated', c.oid, 'SELECT') as authenticated_select,
-        pg_catalog.has_table_privilege('service_role', c.oid, 'SELECT') as service_select,
-        pg_catalog.has_table_privilege('service_role', c.oid, 'INSERT') as service_insert,
-        pg_catalog.has_table_privilege('service_role', c.oid, 'UPDATE') as service_update,
-        pg_catalog.has_table_privilege('service_role', c.oid, 'DELETE') as service_delete
-      from pg_catalog.pg_class as c
-      join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
-      where n.nspname = 'private'
-        and c.relname = 'intake_rate_limits'
-        and c.relkind = 'r';
-    `,
-  });
+  const intakeLimitRows = await read("intakeLimit");
   assert(
     intakeLimitRows.length === 1 &&
       ["p", 112].includes(intakeLimitRows[0].relpersistence) &&
@@ -1812,26 +1869,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "private.intake_rate_limits must be persistent, RLS-enabled, and service-role-only",
   );
 
-  const analyticsDailyRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select
-        c.relpersistence,
-        c.relrowsecurity,
-        pg_catalog.has_table_privilege('anon', c.oid, 'SELECT') as anon_select,
-        pg_catalog.has_table_privilege('authenticated', c.oid, 'SELECT') as authenticated_select,
-        pg_catalog.has_table_privilege('service_role', c.oid, 'SELECT') as service_select,
-        pg_catalog.has_table_privilege('service_role', c.oid, 'INSERT') as service_insert,
-        pg_catalog.has_table_privilege('service_role', c.oid, 'UPDATE') as service_update,
-        pg_catalog.has_table_privilege('service_role', c.oid, 'DELETE') as service_delete
-      from pg_catalog.pg_class as c
-      join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
-      where n.nspname = 'private'
-        and c.relname = 'analytics_daily'
-        and c.relkind = 'r';
-    `,
-  });
+  const analyticsDailyRows = await read("analyticsDaily");
   assert(
     analyticsDailyRows.length === 1 &&
       ["p", 112].includes(analyticsDailyRows[0].relpersistence) &&
@@ -1845,16 +1883,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "private.analytics_daily must be persistent, RLS-enabled, and service-role-only",
   );
 
-  const analyticsEventConstraintRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select pg_catalog.pg_get_constraintdef(oid) as definition
-      from pg_catalog.pg_constraint
-      where conrelid = 'private.analytics_daily'::pg_catalog.regclass
-        and conname = 'analytics_daily_event_valid';
-    `,
-  });
+  const analyticsEventConstraintRows = await read("analyticsEventConstraint");
   const analyticsEventConstraint = analyticsEventConstraintRows[0]?.definition?.toLowerCase() ?? "";
   assert(
     analyticsEventConstraintRows.length === 1 &&
@@ -1866,70 +1895,20 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "analytics_daily.event must include the frozen patient telemetry vocabulary",
   );
 
-  const missingRlsRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select relname
-      from pg_class as c
-      join pg_namespace as n on n.oid = c.relnamespace
-      where n.nspname = 'public'
-        and c.relkind = 'r'
-        and not c.relrowsecurity
-      order by relname;
-    `,
-  });
+  const missingRlsRows = await read("missingRls");
   assert(
     missingRlsRows.length === 0,
     `Public tables without RLS: ${missingRlsRows.map((row) => row.relname).join(", ")}`,
   );
 
-  const policyRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select policyname
-      from pg_policies
-      where schemaname = 'public'
-        and tablename in (${tableList})
-      order by policyname;
-    `,
-  });
+  const policyRows = await read("policy");
   const actualPolicies = policyRows.map((row) => row.policyname).sort();
   assert(
     sameValues(actualPolicies, POLICIES),
     `RLS policy mismatch: expected ${POLICIES.join(", ")}, received ${actualPolicies.join(", ")}`,
   );
 
-  const privilegeRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select
-        c.relname as table_name,
-        pg_catalog.has_table_privilege('anon', c.oid, 'SELECT') as anon_select,
-        pg_catalog.has_table_privilege('anon', c.oid, 'INSERT') as anon_insert,
-        pg_catalog.has_table_privilege('anon', c.oid, 'UPDATE') as anon_update,
-        pg_catalog.has_table_privilege('anon', c.oid, 'DELETE') as anon_delete,
-        pg_catalog.has_table_privilege('authenticated', c.oid, 'SELECT') as authenticated_select,
-        pg_catalog.has_table_privilege('authenticated', c.oid, 'INSERT') as authenticated_insert,
-        pg_catalog.has_table_privilege('authenticated', c.oid, 'UPDATE') as authenticated_update,
-        pg_catalog.has_table_privilege('authenticated', c.oid, 'DELETE') as authenticated_delete,
-        pg_catalog.has_any_column_privilege('anon', c.oid, 'SELECT') as anon_column_select,
-        pg_catalog.has_any_column_privilege('authenticated', c.oid, 'SELECT')
-          as authenticated_column_select,
-        pg_catalog.has_table_privilege('service_role', c.oid, 'SELECT') as service_select,
-        pg_catalog.has_table_privilege('service_role', c.oid, 'INSERT') as service_insert,
-        pg_catalog.has_table_privilege('service_role', c.oid, 'UPDATE') as service_update,
-        pg_catalog.has_table_privilege('service_role', c.oid, 'DELETE') as service_delete,
-        pg_catalog.has_table_privilege('service_role', c.oid, 'TRUNCATE') as service_truncate
-      from pg_catalog.pg_class as c
-      join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
-      where n.nspname = 'public'
-        and c.relname in (${tableList})
-      order by c.relname;
-    `,
-  });
+  const privilegeRows = await read("privilege");
   assert(
     privilegeRows.length === TABLES.length,
     `Expected privilege rows for ${TABLES.length} tables, received ${privilegeRows.length}`,
@@ -1985,12 +1964,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     }
   }
 
-  const appointmentConstraints = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `select conname, contype, pg_get_constraintdef(oid) as definition
-      from pg_constraint where conrelid = 'public.appointments'::regclass;`,
-  });
+  const appointmentConstraints = await read("appointmentConstraints");
   for (const [name, owner, start, end] of [
     ["appointments_provider_no_overlap", "provider_id", "reserved_from", "reserved_until"],
     ["appointments_patient_no_overlap", "patient_id", "starts_at", "ends_at"],
@@ -2014,12 +1988,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     ),
     "Intake cleanup must remove only the source link, preserving the appointment and patient",
   );
-  const ownershipTriggers = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `select pg_get_triggerdef(oid) as definition from pg_trigger
-      where tgrelid = 'public.appointments'::regclass and tgname = 'appointments_preserve_patient' and tgenabled <> 'D';`,
-  });
+  const ownershipTriggers = await read("ownershipTriggers");
   assert(
     ownershipTriggers.length === 1 &&
       ownershipTriggers[0].definition.includes("BEFORE UPDATE OF patient_id") &&
@@ -2027,13 +1996,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
       ownershipTriggers[0].definition.includes("portal_preserve_appointment_patient()"),
     "Appointment patient ownership must remain immutable",
   );
-  const coordinationTriggers = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `select tgname,tgdeferrable,tginitdeferred,pg_get_triggerdef(oid) as definition from pg_trigger
-      where tgname in ('requests_appointment_consistent','appointments_request_consistent')
-      and tgrelid in ('public.requests'::regclass,'public.appointments'::regclass) and tgenabled<>'D';`,
-  });
+  const coordinationTriggers = await read("coordinationTriggers");
   assert(
     coordinationTriggers.length === 2 &&
       coordinationTriggers.every(
@@ -2045,12 +2008,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "Request and appointment consistency must be checked at transaction end on both tables",
   );
 
-  const billingConstraints = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `select contype, pg_get_constraintdef(oid) as definition
-      from pg_constraint where conrelid = 'public.patient_billing_entries'::regclass;`,
-  });
+  const billingConstraints = await read("billingConstraints");
   for (const [column, target] of [
     ["appointment_id", "appointments(id, patient_id)"],
     ["source_entry_id", "patient_billing_entries(id, patient_id)"],
@@ -2072,12 +2030,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "Billing entries must have one permanent entry per patient account version",
   );
 
-  const clinicalConstraints = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `select contype, pg_get_constraintdef(oid) as definition
-      from pg_constraint where conrelid = 'public.patient_clinical_records'::regclass;`,
-  });
+  const clinicalConstraints = await read("clinicalConstraints");
   for (const [column, target] of [
     ["appointment_id", "appointments(id, patient_id)"],
     ["amends_id", "patient_clinical_records(id, patient_id)"],
@@ -2093,13 +2046,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
       `Clinical ${column} must preserve its patient relationship`,
     );
   }
-  const clinicalTriggers = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `select pg_get_triggerdef(oid) as definition from pg_trigger
-      where tgrelid = 'public.patient_clinical_records'::regclass
-      and tgname = 'patient_clinical_records_preserve' and tgenabled <> 'D';`,
-  });
+  const clinicalTriggers = await read("clinicalTriggers");
   assert(
     clinicalTriggers.length === 1 &&
       clinicalTriggers[0].definition.includes("BEFORE UPDATE") &&
@@ -2107,27 +2054,7 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     "Clinical ownership and signed content must remain protected",
   );
 
-  const rpcRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select
-        p.proname,
-        pg_catalog.pg_get_function_identity_arguments(p.oid) as identity_arguments,
-        pg_catalog.pg_get_function_result(p.oid) as result_type,
-        pg_catalog.pg_get_functiondef(p.oid) as definition,
-        p.prosecdef,
-        coalesce(pg_catalog.array_to_string(p.proconfig, ','), '') as config,
-        pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE') as anon_execute,
-        pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE') as authenticated_execute,
-        pg_catalog.has_function_privilege('service_role', p.oid, 'EXECUTE') as service_execute
-      from pg_catalog.pg_proc as p
-      join pg_catalog.pg_namespace as n on n.oid = p.pronamespace
-      where n.nspname = 'public'
-        and p.proname in (${rpcList})
-      order by p.proname;
-    `,
-  });
+  const rpcRows = await read("rpc");
   const actualRpcs = rpcRows.map((row) => row.proname);
   assert(
     sameValues(actualRpcs, RPCS),
@@ -2407,21 +2334,9 @@ async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
     }
   }
 
-  await verifyAuditExpiry({ queryDatabase, accessToken, ref: config.ref });
+  await verifyAuditExpiry(read);
 
-  const retiredRpcRows = await queryDatabase({
-    accessToken,
-    ref: config.ref,
-    query: `
-      select
-        p.proname,
-        pg_catalog.pg_get_function_identity_arguments(p.oid) as identity_arguments
-      from pg_catalog.pg_proc as p
-      join pg_catalog.pg_namespace as n on n.oid = p.pronamespace
-      where n.nspname = 'public'
-        and p.proname in (${retiredRpcList});
-    `,
-  });
+  const retiredRpcRows = await read("retiredRpc");
   const retiredIdentities = retiredRpcRows.filter((row) =>
     RETIRED_RPC_SIGNATURES.some(
       (rpc) => rpc.name === row.proname && rpc.signature === row.identity_arguments,
@@ -2646,20 +2561,23 @@ async function verifyProductionAdmin({ accessToken, ref, email }) {
 
 async function verifyPreview() {
   const config = previewConfig();
-  await verifyCatalog({ target: "branch", queryDatabase: queryBranchDatabase, config });
-  await verifyPreviewBehavior(config);
+  await withBranchDatabase(config.ref, async (queryDatabase) => {
+    await verifyCatalog("branch", readAhead(queryDatabase));
+    await verifyPreviewBehavior({ ...config, queryDatabase });
+  });
 }
 
 async function verifyProduction() {
   const config = productionConfig();
   await assertReadOnlySession(config);
   console.log("Verified prod session: supabase_read_only_user in a read-only transaction");
-  await verifyCatalog({
-    target: "prod",
-    queryDatabase: queryProductionReadOnly,
-    accessToken: config.accessToken,
-    config,
-  });
+  await verifyCatalog("prod", (name) =>
+    queryProductionReadOnly({
+      accessToken: config.accessToken,
+      ref: config.ref,
+      query: CATALOG_QUERIES[name],
+    }),
+  );
   await verifyProductionAdmin(config);
   for (const check of Object.values(PREVIEW_ONLY_CHECKS)) {
     console.log(`Not run on prod, Preview only: ${check}`);

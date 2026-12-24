@@ -92,7 +92,7 @@ the proven minimum that lets all 55 apply on plain Postgres 17
 | `supabase_migrations.schema_migrations` | Written by Supabase; read by `scripts/verify-migration-lineage.mjs` | Drizzle's migrations table |
 | Applying migrations to Preview | Supabase GitHub integration on each push | Migration step in the pipeline that stops on failure |
 | Applying migrations to Production | By hand after a separate decision, then `verify-schema.mjs --target prod` (CONTRIBUTING.md "Shipping to production") | Pipeline step behind the production approval |
-| Direct SQL from scripts and tests | `supabase db query` CLI with `POSTGRES_URL` or `--local`; `scripts/branch-database.mjs` accepts only `*.supabase.co` / `*.pooler.supabase.com` hosts | `psql` or Drizzle against RDS |
+| Direct SQL from scripts and tests | postgres.js over `POSTGRES_URL`; `scripts/branch-database.mjs` accepts only the marked Preview Branch at `db.<ref>.supabase.co` or, as `postgres.<ref>`, `*.pooler.supabase.com`, and verifies TLS against `src/lib/db/supabase-root-ca.ts` | `psql` or Drizzle against RDS |
 | Production schema checks | Supabase Management API `POST /v1/projects/<ref>/database/query/read-only` in `scripts/verify-schema.mjs` | Direct connection from a runner inside the VPC |
 
 ## 2. Data access
@@ -225,7 +225,7 @@ database and Auth directly.
 | Specs | 65 e2e files use `serviceDb` or `publishableDb`; only `e2e/public/*` and `harness/assert.ts` are free of Supabase. Auth calls in e2e include `signUp`, `refreshSession`, `generateLink`, `createUser`, `deleteUser` | Updated |
 | Direct SQL in tests | `e2e/boundaries/support.ts:190`–`230` (destructive SQL via `supabase db query`, recomputes the service-key HMAC to clear rate limits); `e2e/portal/telemetry.spec.ts:25`–`75` (reads `private.analytics_daily`) | `psql`/Drizzle against the preview database |
 | Sign-in concurrency | `playwright.config.ts` runs `workers: 1` because hosted Auth rate-limits concurrent sign-ins | Revisit under Cognito |
-| Seeding and verification | `scripts/seed-portal.mjs` (`/auth/v1/admin/users`, `/rest/v1/...`), `scripts/verify-schema.mjs` (2389 lines; Management API, `/rest/v1/`, `/auth/v1/token`), `scripts/verify-migration-lineage.mjs`, `scripts/branch-database.mjs` | Rewritten |
+| Seeding and verification | `scripts/seed-portal.mjs` (`/auth/v1/admin/users`, `/rest/v1/...`), `scripts/verify-schema.mjs` (2605 lines; Management API, `/rest/v1/`, `/auth/v1/token`), `scripts/verify-migration-lineage.mjs`, `scripts/branch-database.mjs` | Rewritten |
 | Demo data | `npm run demo:data` (`scripts/demo-data/database.mjs`: Auth admin REST, `supabase db query` over the pooler); `dev:patients` (`dev-patients-app.mjs`, `dev-patients-store.mjs`) | Rewritten |
 | Secret scan | `scripts/verify-no-secrets.mjs` (Supabase key names, `sbp_`, `sb_secret_`, `re_`, AWS access-key IDs) | Kept |
 
