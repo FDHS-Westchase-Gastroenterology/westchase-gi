@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 
+import { PRACTICE_TIME_ZONE, resolveAppointmentStart } from "../../src/lib/portal/scheduling/time";
 import { insertRequest } from "../boundaries/support";
 import { runId, serviceDb } from "../harness/env";
 import { removePatients, savePatient } from "../harness/patients";
@@ -29,7 +30,7 @@ const tag = runId.replaceAll(/\d/gu, (digit) => "ghijklmnop"[Number(digit)]);
 const Tag = `${tag.charAt(0).toUpperCase()}${tag.slice(1)}`;
 /** A phone number only this run's people have. */
 const line = String(Number.parseInt(runId, 16) % 10_000_000).padStart(7, "0");
-const PRACTICE_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" });
+const PRACTICE_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: PRACTICE_TIME_ZONE });
 
 async function search(page: Page, query: string): Promise<Locator> {
   const field = page.getByRole("combobox", { name: "Search patients" });
@@ -125,7 +126,9 @@ test("search finds a patient by name or phone and opens their record from the ke
     });
     if (!booked.ok) throw new Error("Today's booking failed");
     const today = PRACTICE_DAY.format(new Date());
-    const noon = new Date(`${today}T12:00:00-04:00`);
+    const start = resolveAppointmentStart({ date: today, time: "12:00" });
+    if (start === null) throw new Error("Invalid fixture time for today's noon appointment");
+    const noon = new Date(start);
     expect(
       (
         await db
