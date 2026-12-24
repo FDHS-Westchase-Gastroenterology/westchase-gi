@@ -224,89 +224,32 @@ function statusLineLabel(status: string): string {
   return parsed.success ? STATUS_LINE_LABELS[parsed.data] : status;
 }
 
-// One protected fetch feeds one cohesive request workflow; splitting its JSX
-// Would add patient-data prop surfaces without isolating reusable behavior.
-// react-doctor-disable-next-line react-doctor/no-giant-component
-export default async function RequestDetailPage({
-  params,
-  searchParams,
-}: Readonly<{
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{
-    status?: string | string[];
-    q?: string | string[];
-    page?: string | string[];
-  }>;
-}>) {
-  await requireRole("staff");
-  const { id } = await params;
-  const continuity = await searchParams;
-  const statusParam = firstParam(continuity.status);
-  const search = parseRequestSearch(continuity.q);
-  const searchFilter = search ? requestSearchFilter(search) : "";
+// The staff member's queue scope, carried across links as a query string.
+function continuityQuery({
+  status,
+  search,
+  page,
+}: Readonly<{ status: string | null; search: string; page: string | null }>): string {
+  const params = new URLSearchParams();
+  if (status !== null && status !== "") params.set("status", status);
+  if (search) params.set("q", search);
+  if (page !== null && page !== "") params.set("page", page);
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
 
-  const queueParams = new URLSearchParams();
-  if (statusParam !== null && statusParam !== "") {
-    queueParams.set("status", statusParam);
-  }
-  if (search) queueParams.set("q", search);
-  const pageParam = firstParam(continuity.page);
-  if (pageParam !== null && pageParam !== "") {
-    queueParams.set("page", pageParam);
-  }
-  const queueQuery = queueParams.toString();
-  const queueHref = `/admin/requests${queueQuery ? `?${queueQuery}` : ""}`;
-  const continuityParams = new URLSearchParams();
-  if (statusParam !== null && statusParam !== "") {
-    continuityParams.set("status", statusParam);
-  }
-  if (search) continuityParams.set("q", search);
-  const continuityQuery = continuityParams.toString();
-  const continuityHref = (requestId: string): string =>
-    `/admin/requests/${requestId}${continuityQuery ? `?${continuityQuery}` : ""}`;
-
-  const db = serviceClient();
-  const [
-    { data: request, error },
-    { data: events, error: eventsError },
-    { data: auditRows, error: auditError },
-    nameMap,
-  ] = await Promise.all([
-    db
-      .from("requests")
-      .select(
-        "id, name, phone, email, location, preferred_time, message, locale, source_path, status, closure_disposition, closed_at, record_handoff_at, created_at",
-      )
-      .eq("id", id)
-      .maybeSingle(),
-    db
-      .from("request_events")
-      .select("id, type, recipient, status, meta, created_at")
-      .eq("request_id", id)
-      .order("created_at", { ascending: true }),
-    db
-      .from("audit_log")
-      .select("id, actor_email, action, detail, at")
-      .eq("entity", "requests")
-      .eq("entity_id", id)
-      .in("action", ["request.status_change", "request.close"])
-      .order("at", { ascending: false })
-      .limit(50),
-    fetchStaffNameMap(db),
-  ]);
-
-  if (error || !request) notFound();
-  if (eventsError) {
-    throw new Error(`Event read failed: ${eventsError.code}`);
-  }
-  if (auditError) {
-    throw new Error(`Request activity read failed: ${auditError.code}`);
-  }
-
-  // Previous/next within the viewer's queue scope: the same attention
-  // Ordering the list renders, so staff can keep working without
-  // Returning to the list each time. A request outside the current scope
-  // (e.g. an old closed row beyond the tail window) simply shows no chain.
+// Previous/next within the viewer's queue scope: the same attention
+// Ordering the list renders, so staff can keep working without
+// Returning to the list each time. A request outside the current scope
+// (e.g. an old closed row beyond the tail window) simply shows no chain.
+async function queueNeighbors(
+  db: ReturnType<typeof serviceClient>,
+  {
+    id,
+    statusParam,
+    searchFilter,
+  }: Readonly<{ id: string; statusParam: string | null; searchFilter: string }>,
+): Promise<{ prevId: string | null; nextId: string | null }> {
   const scopedParsed = requestStatusSchema.safeParse(statusParam);
   const scoped =
     statusParam !== null && statusParam !== "" && statusParam !== "all" && scopedParsed.success
@@ -335,39 +278,86 @@ export default async function RequestDetailPage({
     selfIndex >= 0 && selfIndex < neighborIds.length - 1
       ? (neighborIds.at(selfIndex + 1) ?? null)
       : null;
+  return { prevId, nextId };
+}
 
-  const parsedRequest = requestRowSchema.safeParse(request);
-  if (!parsedRequest.success) {
-    throw new Error("Request read failed: invalid");
+function closureLabel(disposition: string): string {
+  return disposition === "converted" ? "appointment booked" : "no appointment booked";
+}
+
+function activityLine(entry: Readonly<ActivityEntry>): string {
+  switch (entry.kind) {
+    case "outcome": {
+      const outcome = isCallOutcomeId(entry.outcome)
+        ? OUTCOME_HISTORY_LABELS[entry.outcome]
+        : entry.outcome;
+      const callAgain =
+        entry.followUpAt !== null && entry.followUpAt !== ""
+          ? ` — call again ${followUpWhenLabel(entry.followUpAt)}`
+          : "";
+      return `${outcome}${callAgain}${entry.undone ? " — appointment request status change undone" : ""}`;
+    }
+    case "undo":
+      return `Undo — appointment request status restored to ${statusLineLabel(entry.restoredStatus)}`;
+    case "status":
+      return entry.legacyClose
+        ? "Closed without an outcome"
+        : `Marked ${statusLineLabel(entry.to)}`;
+    case "close":
+    default:
+      return `Closed — ${closureLabel(entry.disposition)}`;
   }
-  const row = parsedRequest.data;
+}
+
+function NeighborLinks({
+  prevHref,
+  nextHref,
+}: Readonly<{ prevHref: string | null; nextHref: string | null }>) {
+  if (prevHref === null && nextHref === null) return null;
+  return (
+    <span className="ml-auto flex items-center gap-3">
+      {prevHref !== null ? (
+        <Link
+          href={prevHref}
+          rel="prev"
+          data-testid="prev-request"
+          className="inline-flex min-h-11 items-center font-bold text-[var(--color-teal-ink)] underline underline-offset-2"
+        >
+          ← Previous
+        </Link>
+      ) : null}
+      {nextHref !== null ? (
+        <Link
+          href={nextHref}
+          rel="next"
+          data-testid="next-request"
+          className="inline-flex min-h-11 items-center font-bold text-[var(--color-teal-ink)] underline underline-offset-2"
+        >
+          Next →
+        </Link>
+      ) : null}
+    </span>
+  );
+}
+
+function ClosedSummary({ row }: Readonly<{ row: Readonly<RequestRow> }>) {
+  if (row.status !== "closed" || row.closed_at === null || row.closed_at === "") return null;
+  return (
+    <p
+      data-testid="request-lifecycle-summary"
+      className="mt-1.5 text-[0.9rem] text-[var(--color-muted)]"
+    >
+      Closed {formatReceived(row.closed_at, true)}
+      {row.closure_disposition ? ` — ${closureLabel(row.closure_disposition)}` : ""}.
+    </p>
+  );
+}
+
+function RequestFacts({ row }: Readonly<{ row: Readonly<RequestRow> }>) {
   const message = row.message?.trim();
   const mailbox = row.email?.trim();
   const safeMailbox =
     mailbox !== undefined && mailbox !== "" && isMailbox(mailbox) ? mailbox : null;
-  const parsedEvents = z.array(eventRowSchema).safeParse(events);
-  if (!parsedEvents.success) {
-    throw new Error("Event read failed: invalid");
-  }
-  const allEvents = parsedEvents.data;
-  const notes = allEvents
-    .filter((event) => event.type === "note")
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const noteViews: RequestNoteView[] = notes.map((note) => ({
-    id: note.id,
-    text: metaText(note.meta, "text"),
-    byline: `${displayNameOrEmail(
-      nameMap,
-      metaText(note.meta, "author_email"),
-    )} · ${formatReceived(note.created_at, true)}`,
-  }));
-  const parsedAudits = z.array(requestAuditRowSchema).safeParse(auditRows);
-  if (!parsedAudits.success) {
-    throw new Error("Request activity read failed: invalid");
-  }
-  const entries = activityEntries(allEvents, parsedAudits.data);
-  const notifications = allEvents.filter((event) => event.type === "notification");
-
   const fields: { label: string; value: React.ReactNode }[] = [
     {
       label: "Phone",
@@ -407,6 +397,189 @@ export default async function RequestDetailPage({
   ];
 
   return (
+    <div className="request-print-card mt-6 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-white p-6 sm:p-7">
+      <h2 className="text-[1.05rem] font-black text-[var(--color-ink)]">
+        Appointment request details
+      </h2>
+      <dl className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+        {fields.map((field) => (
+          <div key={field.label}>
+            <dt className="text-[0.8rem] font-bold tracking-[0.06em] text-[var(--color-muted)] uppercase">
+              {field.label}
+            </dt>
+            <dd className="mt-1 text-[0.95rem] text-[var(--color-ink)]">{field.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-5 border-t border-[var(--color-line)] pt-5">
+        <h3 className="text-[0.8rem] font-bold tracking-[0.06em] text-[var(--color-muted)] uppercase">
+          Reason for requesting this appointment
+        </h3>
+        <p
+          data-testid="request-message"
+          className="mt-2 text-[0.95rem] leading-relaxed whitespace-pre-wrap text-[var(--color-body)]"
+        >
+          {message !== undefined && message !== "" ? message : "— none provided —"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
+function ActivityList({
+  entries,
+  nameMap,
+}: Readonly<{
+  entries: readonly ActivityEntry[];
+  nameMap: Awaited<ReturnType<typeof fetchStaffNameMap>>;
+}>) {
+  if (entries.length === 0) {
+    return (
+      <p className="mt-3 text-[0.95rem] text-[var(--color-muted)]">
+        No call or status activity yet.
+      </p>
+    );
+  }
+  return (
+    <ul
+      data-testid="request-activity"
+      className="mt-4 divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]"
+    >
+      {entries.map((entry) => (
+        <li key={entry.id} className="request-activity-item py-4">
+          <p className="text-[0.95rem] font-bold text-[var(--color-ink)]">{activityLine(entry)}</p>
+          <p className="mt-1.5 text-[0.8rem] font-bold text-[var(--color-teal-ink)]">
+            {displayNameOrEmail(nameMap, entry.author)} · {formatReceived(entry.at, true)}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function NotificationList({ notifications }: Readonly<{ notifications: readonly EventRow[] }>) {
+  if (notifications.length === 0) {
+    return (
+      <p className="mt-3 text-[0.9rem] text-[var(--color-muted)]">
+        No notification attempts recorded for this request.
+      </p>
+    );
+  }
+  return (
+    <ul className="mt-3 space-y-2">
+      {notifications.map((event) => (
+        <li key={event.id} className="flex items-center justify-between gap-3 text-[0.9rem]">
+          <span className="truncate text-[var(--color-body)]">{event.recipient ?? "—"}</span>
+          <span
+            className={`font-bold ${
+              event.status === "accepted" || event.status === "sent"
+                ? "text-[var(--color-teal-ink)]"
+                : "text-[var(--color-amber-deep)]"
+            }`}
+          >
+            {event.status === "accepted" || event.status === "sent"
+              ? "Accepted for delivery"
+              : "Failed"}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default async function RequestDetailPage({
+  params,
+  searchParams,
+}: Readonly<{
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{
+    status?: string | string[];
+    q?: string | string[];
+    page?: string | string[];
+  }>;
+}>) {
+  await requireRole("staff");
+  const { id } = await params;
+  const continuity = await searchParams;
+  const statusParam = firstParam(continuity.status);
+  const search = parseRequestSearch(continuity.q);
+  const searchFilter = search ? requestSearchFilter(search) : "";
+
+  const queueHref = `/admin/requests${continuityQuery({ status: statusParam, search, page: firstParam(continuity.page) })}`;
+  const continuityHref = (requestId: string): string =>
+    `/admin/requests/${requestId}${continuityQuery({ status: statusParam, search, page: null })}`;
+
+  const db = serviceClient();
+  const [
+    { data: request, error },
+    { data: events, error: eventsError },
+    { data: auditRows, error: auditError },
+    nameMap,
+  ] = await Promise.all([
+    db
+      .from("requests")
+      .select(
+        "id, name, phone, email, location, preferred_time, message, locale, source_path, status, closure_disposition, closed_at, record_handoff_at, created_at",
+      )
+      .eq("id", id)
+      .maybeSingle(),
+    db
+      .from("request_events")
+      .select("id, type, recipient, status, meta, created_at")
+      .eq("request_id", id)
+      .order("created_at", { ascending: true }),
+    db
+      .from("audit_log")
+      .select("id, actor_email, action, detail, at")
+      .eq("entity", "requests")
+      .eq("entity_id", id)
+      .in("action", ["request.status_change", "request.close"])
+      .order("at", { ascending: false })
+      .limit(50),
+    fetchStaffNameMap(db),
+  ]);
+
+  if (error || !request) notFound();
+  if (eventsError) {
+    throw new Error(`Event read failed: ${eventsError.code}`);
+  }
+  if (auditError) {
+    throw new Error(`Request activity read failed: ${auditError.code}`);
+  }
+
+  const { prevId, nextId } = await queueNeighbors(db, { id, statusParam, searchFilter });
+  const nextHref = nextId !== null && nextId !== "" ? continuityHref(nextId) : null;
+
+  const parsedRequest = requestRowSchema.safeParse(request);
+  if (!parsedRequest.success) {
+    throw new Error("Request read failed: invalid");
+  }
+  const row = parsedRequest.data;
+  const parsedEvents = z.array(eventRowSchema).safeParse(events);
+  if (!parsedEvents.success) {
+    throw new Error("Event read failed: invalid");
+  }
+  const allEvents = parsedEvents.data;
+  const notes = allEvents
+    .filter((event) => event.type === "note")
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const noteViews: RequestNoteView[] = notes.map((note) => ({
+    id: note.id,
+    text: metaText(note.meta, "text"),
+    byline: `${displayNameOrEmail(
+      nameMap,
+      metaText(note.meta, "author_email"),
+    )} · ${formatReceived(note.created_at, true)}`,
+  }));
+  const parsedAudits = z.array(requestAuditRowSchema).safeParse(auditRows);
+  if (!parsedAudits.success) {
+    throw new Error("Request activity read failed: invalid");
+  }
+  const entries = activityEntries(allEvents, parsedAudits.data);
+  const notifications = allEvents.filter((event) => event.type === "notification");
+
+  return (
     <section aria-labelledby="request-heading" className="request-detail-print">
       <div className="hidden border-b-2 border-black pb-3 print:block">
         <p className="text-[15pt] font-bold">Westchase Gastroenterology</p>
@@ -424,30 +597,10 @@ export default async function RequestDetailPage({
           /
         </span>
         <span className="truncate text-[var(--color-muted)]">{row.name}</span>
-        {(prevId !== null && prevId !== "") || (nextId !== null && nextId !== "") ? (
-          <span className="ml-auto flex items-center gap-3">
-            {prevId !== null && prevId !== "" ? (
-              <Link
-                href={continuityHref(prevId)}
-                rel="prev"
-                data-testid="prev-request"
-                className="inline-flex min-h-11 items-center font-bold text-[var(--color-teal-ink)] underline underline-offset-2"
-              >
-                ← Previous
-              </Link>
-            ) : null}
-            {nextId !== null && nextId !== "" ? (
-              <Link
-                href={continuityHref(nextId)}
-                rel="next"
-                data-testid="next-request"
-                className="inline-flex min-h-11 items-center font-bold text-[var(--color-teal-ink)] underline underline-offset-2"
-              >
-                Next →
-              </Link>
-            ) : null}
-          </span>
-        ) : null}
+        <NeighborLinks
+          prevHref={prevId !== null && prevId !== "" ? continuityHref(prevId) : null}
+          nextHref={nextHref}
+        />
       </nav>
 
       <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
@@ -459,49 +612,9 @@ export default async function RequestDetailPage({
           <PrintButton label="Print patient page" />
         </div>
       </div>
-      {row.status === "closed" && row.closed_at !== null && row.closed_at !== "" ? (
-        <p
-          data-testid="request-lifecycle-summary"
-          className="mt-1.5 text-[0.9rem] text-[var(--color-muted)]"
-        >
-          Closed {formatReceived(row.closed_at, true)}
-          {row.closure_disposition
-            ? ` — ${
-                row.closure_disposition === "converted"
-                  ? "appointment booked"
-                  : "no appointment booked"
-              }`
-            : ""}
-          .
-        </p>
-      ) : null}
+      <ClosedSummary row={row} />
 
-      <div className="request-print-card mt-6 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-white p-6 sm:p-7">
-        <h2 className="text-[1.05rem] font-black text-[var(--color-ink)]">
-          Appointment request details
-        </h2>
-        <dl className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2">
-          {fields.map((field) => (
-            <div key={field.label}>
-              <dt className="text-[0.8rem] font-bold tracking-[0.06em] text-[var(--color-muted)] uppercase">
-                {field.label}
-              </dt>
-              <dd className="mt-1 text-[0.95rem] text-[var(--color-ink)]">{field.value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="mt-5 border-t border-[var(--color-line)] pt-5">
-          <h3 className="text-[0.8rem] font-bold tracking-[0.06em] text-[var(--color-muted)] uppercase">
-            Reason for requesting this appointment
-          </h3>
-          <p
-            data-testid="request-message"
-            className="mt-2 text-[0.95rem] leading-relaxed whitespace-pre-wrap text-[var(--color-body)]"
-          >
-            {message !== undefined && message !== "" ? message : "— none provided —"}
-          </p>
-        </div>
-      </div>
+      <RequestFacts row={row} />
 
       <div className="request-print-card mt-6 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-white p-6 sm:p-7">
         <RequestNotes requestId={row.id} notes={noteViews} />
@@ -513,7 +626,7 @@ export default async function RequestDetailPage({
           closedAtLabel={
             row.closed_at !== null && row.closed_at !== "" ? formatReceived(row.closed_at) : null
           }
-          nextHref={nextId !== null && nextId !== "" ? continuityHref(nextId) : null}
+          nextHref={nextHref}
         />
       </div>
 
@@ -524,81 +637,14 @@ export default async function RequestDetailPage({
             <p className="mt-1.5 text-[0.88rem] leading-relaxed text-[var(--color-muted)]">
               Call outcomes and status changes, newest first.
             </p>
-            {entries.length === 0 ? (
-              <p className="mt-3 text-[0.95rem] text-[var(--color-muted)]">
-                No call or status activity yet.
-              </p>
-            ) : (
-              <ul
-                data-testid="request-activity"
-                className="mt-4 divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]"
-              >
-                {entries.map((entry) => {
-                  const line =
-                    entry.kind === "outcome"
-                      ? `${isCallOutcomeId(entry.outcome) ? OUTCOME_HISTORY_LABELS[entry.outcome] : entry.outcome}${
-                          entry.followUpAt !== null && entry.followUpAt !== ""
-                            ? ` — call again ${followUpWhenLabel(entry.followUpAt)}`
-                            : ""
-                        }${entry.undone ? " — appointment request status change undone" : ""}`
-                      : entry.kind === "undo"
-                        ? `Undo — appointment request status restored to ${statusLineLabel(entry.restoredStatus)}`
-                        : entry.kind === "status"
-                          ? entry.legacyClose
-                            ? "Closed without an outcome"
-                            : `Marked ${statusLineLabel(entry.to)}`
-                          : `Closed — ${
-                              entry.disposition === "converted"
-                                ? "appointment booked"
-                                : "no appointment booked"
-                            }`;
-                  return (
-                    <li key={entry.id} className="request-activity-item py-4">
-                      <p className="text-[0.95rem] font-bold text-[var(--color-ink)]">{line}</p>
-                      <p className="mt-1.5 text-[0.8rem] font-bold text-[var(--color-teal-ink)]">
-                        {displayNameOrEmail(nameMap, entry.author)} ·{" "}
-                        {formatReceived(entry.at, true)}
-                      </p>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+            <ActivityList entries={entries} nameMap={nameMap} />
           </div>
         </div>
 
         <div className="space-y-6">
           <div className="request-notifications print-hide rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-white p-6 sm:p-7">
             <h2 className="text-[1.05rem] font-black text-[var(--color-ink)]">Notifications</h2>
-            {notifications.length === 0 ? (
-              <p className="mt-3 text-[0.9rem] text-[var(--color-muted)]">
-                No notification attempts recorded for this request.
-              </p>
-            ) : (
-              <ul className="mt-3 space-y-2">
-                {notifications.map((event) => (
-                  <li
-                    key={event.id}
-                    className="flex items-center justify-between gap-3 text-[0.9rem]"
-                  >
-                    <span className="truncate text-[var(--color-body)]">
-                      {event.recipient ?? "—"}
-                    </span>
-                    <span
-                      className={`font-bold ${
-                        event.status === "accepted" || event.status === "sent"
-                          ? "text-[var(--color-teal-ink)]"
-                          : "text-[var(--color-amber-deep)]"
-                      }`}
-                    >
-                      {event.status === "accepted" || event.status === "sent"
-                        ? "Accepted for delivery"
-                        : "Failed"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <NotificationList notifications={notifications} />
           </div>
         </div>
       </div>
