@@ -156,7 +156,6 @@ function ProfileCardStatus({
  * The full-size image starts loading on hover/focus intent, and the
  * viewer shows an explicit loading state while it streams.
  */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 export function ProfileCardViewer({
   image,
   subject,

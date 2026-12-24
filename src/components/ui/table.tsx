@@ -13,7 +13,6 @@ import type { ComponentProps } from "react";
  * to `scope="col"` because every header in both products labels a
  * column; a row header passes `scope="row"`. */
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function Table({ className, ...props }: ComponentProps<"table">) {
   return (
     <table
@@ -24,7 +23,6 @@ function Table({ className, ...props }: ComponentProps<"table">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TableHeader({ className, ...props }: ComponentProps<"thead">) {
   return (
     <thead
@@ -38,7 +36,6 @@ function TableHeader({ className, ...props }: ComponentProps<"thead">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TableBody({ className, ...props }: ComponentProps<"tbody">) {
   return (
     <tbody
@@ -49,7 +46,6 @@ function TableBody({ className, ...props }: ComponentProps<"tbody">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TableFooter({ className, ...props }: ComponentProps<"tfoot">) {
   return (
     <tfoot
@@ -60,12 +56,10 @@ function TableFooter({ className, ...props }: ComponentProps<"tfoot">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TableRow({ className, ...props }: ComponentProps<"tr">) {
   return <tr data-slot="table-row" className={cn("border-b border-line", className)} {...props} />;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TableHead({ className, scope = "col", ...props }: ComponentProps<"th">) {
   return (
     <th
@@ -77,14 +71,12 @@ function TableHead({ className, scope = "col", ...props }: ComponentProps<"th">)
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TableCell({ className, ...props }: ComponentProps<"td">) {
   return (
     <td data-slot="table-cell" className={cn("px-5 py-3 align-middle", className)} {...props} />
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TableCaption({ className, ...props }: ComponentProps<"caption">) {
   return (
     <caption

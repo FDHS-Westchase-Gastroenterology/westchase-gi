@@ -91,7 +91,6 @@ function ResponseValue({ row }: Readonly<{ row: PortalReleaseEngagementRow }>) {
   return <span className="text-[var(--color-muted-ink)]">No response yet</span>;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 export function ReleaseEngagementSection({
   engagement,
 }: Readonly<{

@@ -22,7 +22,6 @@ interface RequestPrintPageProps {
 
 const WRITE_IN_LINES = ["first", "second", "third", "fourth"] as const;
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 export function RequestPrintPage({
   record,
   index,

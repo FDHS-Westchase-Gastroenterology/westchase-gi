@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["import", "jsx-a11y", "nextjs", "oxc", "react", "typescript", "unicorn", "vue"],
+  "plugins": ["import", "jsx-a11y", "nextjs", "oxc", "react", "typescript"],
   "categories": {
     "correctness": "off"
   },
@@ -252,59 +252,6 @@
     "typescript/prefer-optional-chain": "error",
     "typescript/prefer-promise-reject-errors": "error",
     "typescript/prefer-readonly": "error",
-    "typescript/prefer-readonly-parameter-types": [
-      "error",
-      {
-        "allow": [
-          "APIRequestContext",
-          "APIResponse",
-          "ChangeEvent",
-          "FormEvent",
-          "HTMLAnchorElement",
-          "HTMLElement",
-          "HTMLInputElement",
-          "IconProps",
-          "KeyObject",
-          "KeyboardEvent",
-          "Locator",
-          "MouseEvent",
-          "NextRequest",
-          "NextResponse",
-          "Page",
-          "PostgresError",
-          "PostgresJsDatabase",
-          "PostgrestError",
-          "PostgrestResponse",
-          "PostgrestSingleResponse",
-          "React.MouseEvent",
-          "ReactNode",
-          "RefObject",
-          "ServiceClient",
-          "Sql",
-          "SupabaseClient",
-          "SyntheticEvent",
-          "TestInfo",
-          "TransactionSql",
-          "ZodError",
-          {
-            "from": "lib",
-            "name": [
-              "Request",
-              "Response",
-              "Headers",
-              "FormData",
-              "URL",
-              "URLSearchParams",
-              "Date",
-              "AbortSignal",
-              "ReadableStream"
-            ]
-          }
-        ],
-        "ignoreInferredTypes": true,
-        "treatMethodsAsReadonly": true
-      }
-    ],
     "typescript/prefer-reduce-type-parameter": "error",
     "typescript/prefer-regexp-exec": "error",
     "typescript/prefer-return-this-type": "error",
@@ -321,8 +268,7 @@
     "typescript/switch-exhaustiveness-check": "error",
     "typescript/triple-slash-reference": "error",
     "typescript/unbound-method": "error",
-    "typescript/use-unknown-in-catch-callback-variable": "error",
-    "vue/component-definition-name-casing": "error"
+    "typescript/use-unknown-in-catch-callback-variable": "error"
   },
   "overrides": [
     {
@@ -371,7 +317,6 @@
         "typescript/prefer-optional-chain": "off",
         "typescript/prefer-promise-reject-errors": "off",
         "typescript/prefer-readonly": "off",
-        "typescript/prefer-readonly-parameter-types": "off",
         "typescript/prefer-reduce-type-parameter": "off",
         "typescript/prefer-regexp-exec": "off",
         "typescript/prefer-return-this-type": "off",

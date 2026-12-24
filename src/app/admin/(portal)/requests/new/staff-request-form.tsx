@@ -153,7 +153,6 @@ export function StaffRequestForm({
     handleRef: dismissRequestRef,
   });
 
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React events carry DOM member types that cannot be made readonly
   function checkBeforeSubmit(event: SubmitEvent<HTMLFormElement>) {
     if (conflicted || pending) {
       event.preventDefault();

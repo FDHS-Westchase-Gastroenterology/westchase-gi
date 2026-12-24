@@ -207,7 +207,6 @@ function useSidebarDismissal(sidebar: RefObject<HTMLElement | null>) {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape" && !event.defaultPrevented) close("escape", true);
     }
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM events carry member types that cannot be made readonly
     function onPointerDown(event: PointerEvent) {
       const element = sidebar.current;
       if (element === null || !(event.target instanceof Node) || element.contains(event.target)) {
@@ -224,7 +223,6 @@ function useSidebarDismissal(sidebar: RefObject<HTMLElement | null>) {
   }, [open, close, sidebar]);
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function Sidebar({
   collapsible = "icon",
   className,
@@ -245,7 +243,6 @@ function Sidebar({
       data-expanded={(iconMode && open) || undefined}
       data-instant={instant || undefined}
       className={cn(className)}
-      // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React events carry DOM member types that cannot be made readonly
       onBlur={(event: FocusEvent<HTMLElement>) => {
         onBlur?.(event);
         const next = event.relatedTarget;
@@ -259,7 +256,6 @@ function Sidebar({
 }
 
 /** Names a control beside it while the sidebar is collapsed to icons. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React elements carry framework member types that cannot be made readonly
 function SidebarTooltip({ label, trigger }: Readonly<{ label: string; trigger: ReactElement }>) {
   const { state } = useSidebar();
   return (
@@ -272,7 +268,6 @@ function SidebarTooltip({ label, trigger }: Readonly<{ label: string; trigger: R
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function SidebarTrigger({
   tooltip,
   className,
@@ -303,7 +298,6 @@ function SidebarTrigger({
 /** The sidebar's edge: a pointer target that opens or collapses it, in icon
     mode only. Hidden from assistive technology, where the trigger already
     does the same (the registry names it, which reads as a second button). */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function SidebarRail({ className, ...props }: ComponentProps<"button">) {
   const { iconMode, open, toggleSidebar } = useSidebar();
   if (!iconMode) return null;
@@ -329,12 +323,10 @@ function SidebarRail({ className, ...props }: ComponentProps<"button">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function SidebarMenu({ className, ...props }: ComponentProps<"ul">) {
   return <ul data-slot="sidebar-menu" data-sidebar="menu" className={cn(className)} {...props} />;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function SidebarMenuItem({ className, ...props }: ComponentProps<"li">) {
   return (
     <li
@@ -346,7 +338,6 @@ function SidebarMenuItem({ className, ...props }: ComponentProps<"li">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function SidebarMenuButton({
   render,
   isActive = false,
@@ -368,14 +359,12 @@ function SidebarMenuButton({
   return <SidebarTooltip label={tooltip} trigger={element} />;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function SidebarGroup({ className, ...props }: ComponentProps<"div">) {
   return (
     <div data-slot="sidebar-group" data-sidebar="group" className={cn(className)} {...props} />
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function SidebarGroupLabel({ className, render, ...props }: useRender.ComponentProps<"div">) {
   return useRender({
     defaultTagName: "div",
@@ -385,7 +374,6 @@ function SidebarGroupLabel({ className, render, ...props }: useRender.ComponentP
   });
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function SidebarSeparator({ className, ...props }: ComponentProps<typeof Separator>) {
   return (
     <Separator

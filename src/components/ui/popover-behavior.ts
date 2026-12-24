@@ -65,7 +65,6 @@ interface HoverIntent {
   readonly triangle?: boolean;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React pointer events carry DOM member types that cannot be made readonly
 type PointerHandler = (event: PointerEvent<HTMLElement>) => void;
 
 /** What hover intent spreads on each trigger. */
@@ -106,17 +105,11 @@ function inRect(p: Point, rect: DOMRectReadOnly): boolean {
   return p[0] >= rect.left && p[0] <= rect.right && p[1] >= rect.top && p[1] <= rect.bottom;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React pointer events carry DOM member types that cannot be made readonly
 function isTouch(event: PointerEvent): boolean {
   return event.pointerType === "touch";
 }
 
-function createAim<Payload>(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the popover handle carries Base UI members that cannot be made readonly
-  handle: PopoverHandle<Payload>,
-  leaveDelay: number,
-  restDelay: number,
-) {
+function createAim<Payload>(handle: PopoverHandle<Payload>, leaveDelay: number, restDelay: number) {
   /* The id of the trigger the popover belongs to, kept after it closes so
      Base UI's re-entry during the close can be told from a crossing. An
      id, not the element: a trigger may redraw. */
@@ -165,7 +158,6 @@ function createAim<Payload>(
     const apex: Point = [from[0] + (toRight ? -APEX_SLACK : APEX_SLACK), from[1]];
     const top: Point = [nearX, rect.top];
     const bottom: Point = [nearX, rect.bottom];
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM pointer events carry platform member types that cannot be made readonly
     const move = (event: globalThis.PointerEvent) => {
       const point: Point = [event.clientX, event.clientY];
       if (inRect(point, rect)) {
@@ -180,7 +172,6 @@ function createAim<Payload>(
     };
   }
 
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React pointer events carry DOM member types that cannot be made readonly
   function rest(event: PointerEvent<HTMLElement>, entering: boolean) {
     if (isTouch(event)) return;
     const trigger = event.currentTarget;
@@ -209,7 +200,6 @@ function createAim<Payload>(
     setPopup: (element: HTMLElement | null) => {
       popup = element;
     },
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI event details carry platform member types that cannot be made readonly
     openChange: (open: boolean, details: ChangeDetails) => {
       if (details.reason === "trigger-hover") {
         const crossing =
@@ -230,15 +220,12 @@ function createAim<Payload>(
       clearRest();
       clearLeave();
     },
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React pointer events carry DOM member types that cannot be made readonly
     triggerEnter: (event: PointerEvent<HTMLElement>) => {
       rest(event, true);
     },
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React pointer events carry DOM member types that cannot be made readonly
     triggerMove: (event: PointerEvent<HTMLElement>) => {
       rest(event, false);
     },
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React pointer events carry DOM member types that cannot be made readonly
     triggerLeave: (event: PointerEvent<HTMLElement>) => {
       if (isTouch(event)) return;
       const trigger = event.currentTarget;
@@ -252,7 +239,6 @@ function createAim<Payload>(
     popupEnter: () => {
       clearLeave();
     },
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React pointer events carry DOM member types that cannot be made readonly
     popupLeave: (event: PointerEvent<HTMLElement>) => {
       if (isTouch(event) || !handle.isOpen || sticky || overPopup(event.relatedTarget)) return;
       /* Onto a trigger, the trigger decides: its rest moves the popover. */
@@ -272,7 +258,6 @@ function createAim<Payload>(
  * "wgi"}`, and call `onOpenChange` first in the Root's handler.
  */
 function usePopoverHoverIntent<Payload>(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the popover handle carries Base UI members that cannot be made readonly
   handle: PopoverHandle<Payload>,
   { rest, leave = 0, warm = 0, triangle = false }: HoverIntent,
 ) {
@@ -319,7 +304,6 @@ function usePopoverHoverIntent<Payload>(
         handle.close();
       },
       /** The Root's onOpenChange, before the consumer's own. */
-      // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI event details carry platform member types that cannot be made readonly
       onOpenChange: (open: boolean, details: ChangeDetails) => {
         aim?.openChange(open, details);
         if (details.isCanceled) return;

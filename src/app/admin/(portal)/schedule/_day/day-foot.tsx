@@ -19,7 +19,6 @@ export interface DayFootProps {
   readonly shortcutsHandle: PopoverHandle<undefined>;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI handles carry store member types that cannot be made readonly
 export function DayFoot({ hints, offLine, shortcutsRef, shortcutsHandle }: DayFootProps) {
   if (!hints && offLine === null) return null;
   return (

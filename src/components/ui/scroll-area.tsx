@@ -40,7 +40,6 @@ import type { ComponentProps, PointerEvent as ReactPointerEvent } from "react";
  * src/app/admin/(portal)/requests/_record/full-record-history.tsx.
  */
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ScrollArea({ className, ...props }: ComponentProps<typeof ScrollAreaPrimitive.Root>) {
   return (
     <ScrollAreaPrimitive.Root
@@ -55,7 +54,6 @@ function ScrollArea({ className, ...props }: ComponentProps<typeof ScrollAreaPri
    viewport so a consumer can name it, focus it, listen to it, and set its
    scroll position. The registry's ring utilities are kept for the keyboard
    focus state; consumers restyle through className. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ScrollAreaViewport({
   className,
   ...props
@@ -81,12 +79,10 @@ function ScrollAreaViewport({
    ref for it, so `ScrollBar` takes none, and the returned cleanup runs
    whenever the rail unmounts, which Base UI does the moment the list stops
    overflowing. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM nodes carry platform member types that cannot be made readonly
 function preventChaining(event: WheelEvent): void {
   if (!event.ctrlKey) event.preventDefault();
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM nodes carry platform member types that cannot be made readonly
 function containWheel(rail: HTMLDivElement | null): (() => void) | undefined {
   if (rail === null) return undefined;
   rail.addEventListener("wheel", preventChaining, { passive: false });
@@ -101,7 +97,6 @@ function isPrimaryButtonReleased(
   return event.buttons % 2 === 0;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ScrollBar({
   className,
   orientation = "vertical",
@@ -169,7 +164,6 @@ function ScrollBar({
 /* The thumb is Base UI's box: its height is the measured share of the
    content, its transform is the scroll position, and the paint is on the
    box itself. Nothing transitions its geometry. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ScrollAreaThumb({
   className,
   ...props

@@ -33,7 +33,6 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function PrepList({ docs, locale }: Readonly<{ docs: PrepDoc[]; locale: Locale }>) {
   return (
     <ul className="mt-6 divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
@@ -59,7 +58,6 @@ function PrepList({ docs, locale }: Readonly<{ docs: PrepDoc[]; locale: Locale }
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function GroupBlock({
   group,
   locale,

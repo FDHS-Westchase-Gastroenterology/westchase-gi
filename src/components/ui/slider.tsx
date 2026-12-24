@@ -88,7 +88,6 @@ type SliderProps = SliderPrimitive.Root.Props<readonly number[]> &
     readonly thumbValueText?: (value: number, index: number) => string;
   };
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function Slider({
   className,
   defaultValue,

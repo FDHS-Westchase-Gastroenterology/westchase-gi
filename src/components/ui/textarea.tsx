@@ -46,7 +46,6 @@ const textareaVariants = cva(
   },
 );
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function Textarea({
   className,
   motion = "wgi",

@@ -29,7 +29,6 @@ const triggerVariants = cva(
   },
 );
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI props carry framework member types that cannot be made readonly
 function SelectTrigger({
   className,
   children,
@@ -50,7 +49,6 @@ function SelectTrigger({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI props carry framework member types that cannot be made readonly
 function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
   return (
     <SelectPrimitive.Value
@@ -61,7 +59,6 @@ function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI props carry framework member types that cannot be made readonly
 function SelectContent({
   className,
   children,
@@ -101,14 +98,12 @@ function SelectContent({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI props carry framework member types that cannot be made readonly
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
     <SelectPrimitive.Group data-slot="select-group" className={cn("p-1", className)} {...props} />
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI props carry framework member types that cannot be made readonly
 function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Props) {
   return (
     <SelectPrimitive.Item

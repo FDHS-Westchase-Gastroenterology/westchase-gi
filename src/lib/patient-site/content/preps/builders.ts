@@ -6,7 +6,6 @@
 import type { EN } from "./common";
 import type { PrepSection } from "./types";
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 type DeepReadonly<T> = T extends (...args: never[]) => void
   ? T
   : T extends (infer E)[]

@@ -66,7 +66,6 @@ interface LineListProps {
 }
 
 /** The first and last row fully inside the viewport, below the sticky header, 1-based. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM nodes carry platform member types that cannot be made readonly
 function visibleRange(viewport: HTMLElement, table: HTMLTableElement): readonly [number, number] {
   const rows = table.querySelectorAll<HTMLTableRowElement>("tbody > tr");
   const bounds = viewport.getBoundingClientRect();

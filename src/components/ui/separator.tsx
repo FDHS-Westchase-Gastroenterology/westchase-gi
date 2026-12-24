@@ -13,7 +13,6 @@ import { cn } from "cn";
  * `ItemSeparator` (design-system/surfaces.md "Rules and scrolling").
  */
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function Separator({ className, orientation = "horizontal", ...props }: SeparatorPrimitive.Props) {
   return (
     <SeparatorPrimitive

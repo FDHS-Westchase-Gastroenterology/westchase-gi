@@ -57,7 +57,6 @@ const dayButtonClasses = [
   "[&>span]:text-xs [&>span]:opacity-70",
 ];
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DayPicker props carry Date and callback members that cannot be made readonly
 function Calendar({
   className,
   classNames,
@@ -188,7 +187,6 @@ function Calendar({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DayPicker passes DOM button props that cannot be made readonly
 function CalendarDayButton({
   className,
   day,

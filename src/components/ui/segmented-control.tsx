@@ -147,7 +147,6 @@ type SegmentedControlProps<Value extends string> = Omit<
     readonly onValueChange?: (value: Value) => void;
   };
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function SegmentedControl<Value extends string>({
   className,
   paper = "track",

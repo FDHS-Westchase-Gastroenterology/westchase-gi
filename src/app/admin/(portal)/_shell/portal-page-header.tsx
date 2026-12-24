@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 
 import { ChevronLeft } from "@/components/icons";
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 export function PortalPageHeader({
   title,
   description,

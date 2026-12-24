@@ -129,7 +129,6 @@ export function notBookedText(pref: string): string {
 }
 
 /** "Website request · Aug 10 · booked the same day". */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 export function cameToUs(record: FullRecord): string {
   const origin = originLabel(record);
   const parts = [

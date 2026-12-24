@@ -68,7 +68,6 @@ import { arrive } from "@/lib/motion";
  * Consumers: the staff record card's start time
  * (src/app/admin/(portal)/requests/_booking/time-picker.tsx).
  */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TimePicker({ className, size, children, ...props }: TimePickerProps) {
   return (
     <div data-slot="time-picker" className={cn(timePickerVariants({ size }), className)} {...props}>
@@ -282,7 +281,6 @@ function TimePickerColumn({
     choose(next, null);
   }
 
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React synthetic events carry framework member types that cannot be made readonly
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     const el = scroller.current;
     if (el === null || disabled || event.pointerType !== "mouse" || event.button !== 0) return;
@@ -302,7 +300,6 @@ function TimePickerColumn({
     };
   }
 
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React synthetic events carry framework member types that cannot be made readonly
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
     const el = scroller.current;
     const tr = track.current;
@@ -322,7 +319,6 @@ function TimePickerColumn({
     }
   }
 
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React synthetic events carry framework member types that cannot be made readonly
   function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
     const el = scroller.current;
     const tr = track.current;

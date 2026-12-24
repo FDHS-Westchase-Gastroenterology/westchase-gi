@@ -73,7 +73,6 @@ export const THIS_CALL_OUTCOMES = [
   OUTCOME_HISTORY_LABELS.not_actionable,
 ] as const;
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 function standingLine(record: FullRecord, attempts: number): string {
   const status = presentationStatus(record.state);
   const parts: string[] = [];
@@ -119,7 +118,6 @@ function standingLine(record: FullRecord, attempts: number): string {
   return parts.join(" · ");
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 function historyRows(record: FullRecord): PrintedHistoryRow[] {
   const isUndoneAttempt = undoneAttemptIds(record.history);
   const rows: PrintedHistoryRow[] = [];
@@ -153,7 +151,6 @@ function historyRows(record: FullRecord): PrintedHistoryRow[] {
   return rows;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 export function printedPage(record: FullRecord): PrintedPage {
   const { attempts } = recordSections(record);
   const notes: PrintedNote[] = [];

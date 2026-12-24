@@ -59,7 +59,6 @@ function nextRow(ids: readonly string[], at: number, key: string): string | unde
 
 type TableRovingBodyProps = ComponentProps<"tbody"> & RovingBody;
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TableRovingBody({ activeRow, onActiveRowChange, ...props }: TableRovingBodyProps) {
   const ref = useRef<HTMLTableSectionElement>(null);
 
@@ -96,7 +95,6 @@ function TableRovingBody({ activeRow, onActiveRowChange, ...props }: TableRoving
 
 type TableRovingRowProps = ComponentProps<"tr"> & { rowId: string };
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TableRovingRow({ rowId, ...props }: TableRovingRowProps) {
   const body = use(RovingBodyContext);
   const active = body?.activeRow === rowId && props.inert !== true;
@@ -114,7 +112,6 @@ function TableRovingRow({ rowId, ...props }: TableRovingRowProps) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TableRovingControl({ render, ...props }: useRender.ComponentProps<"button">) {
   const active = use(RovingRowContext);
   return useRender({

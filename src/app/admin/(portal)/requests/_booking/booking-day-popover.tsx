@@ -108,7 +108,6 @@ export interface DayPopupActions {
 /* One provider's open starts at one office, three to a row and one tab
    stop, the arrow keys moving between them; a start lost to someone else
    stays struck in place, passed over, with the nearest one offered. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the popover handle and the actions carry Base UI and callback members that cannot be made readonly
 function DayBlock({
   date,
   block,
@@ -185,7 +184,6 @@ function DayBlock({
 
 /* The day's open starts by provider, or, with none, why each provider has
    none. A start lost to someone else offers the nearest one left. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the popover handle and the actions carry Base UI and callback members that cannot be made readonly
 function DayBody({
   date,
   read,
@@ -244,7 +242,6 @@ function DayBody({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the popover handle and the actions carry Base UI and callback members that cannot be made readonly
 export function DayPopup({
   date,
   availability,

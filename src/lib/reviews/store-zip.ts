@@ -30,7 +30,6 @@ function dosStamp(at: Date) {
 
 /** One archive holding `files` in order, each stored without compression. */
 export function storeZip(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a file's bytes are a Uint8Array, whose type cannot be made readonly
   files: readonly StoredFile[],
   at: Date = new Date(),
 ): Uint8Array<ArrayBuffer> {

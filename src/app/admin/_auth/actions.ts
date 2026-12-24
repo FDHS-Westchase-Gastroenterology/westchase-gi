@@ -147,7 +147,6 @@ function validateNewPassword(
 }
 
 async function completePasswordChange(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
   supabase: Readonly<Awaited<ReturnType<typeof serverClient>>>,
   staff: Readonly<PortalStaffAuthState>,
   flow: PasswordAuthFlow,

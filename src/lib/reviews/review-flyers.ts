@@ -55,7 +55,6 @@ function flyerAsset(
 }
 
 function flyerAssets(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
   assets: Readonly<{
     png: { filename: string; sha256: string };
     svg: { filename: string; sha256: string };

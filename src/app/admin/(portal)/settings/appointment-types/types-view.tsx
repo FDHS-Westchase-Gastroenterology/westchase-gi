@@ -309,7 +309,6 @@ function TypeRow({
   constraints: RefObject<HTMLUListElement | null>;
   lifted: boolean;
   instant: boolean;
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a ref callback receives the DOM element, which cannot be made readonly
   gripRef: (grip: HTMLButtonElement | null) => void;
   onGripKey: (key: string) => boolean;
   /** Focus moved from the grip to somewhere else. */

@@ -67,7 +67,6 @@ function PhysicianSchema() {
   return <JsonLd data={json} />;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function Section({ section, locale }: Readonly<{ section: ProfileSection; locale: Locale }>) {
   return (
     <section className="mt-9">
@@ -124,7 +123,6 @@ function cardStrings(dict: Readonly<Dictionary>) {
   return { ...dict.physicians.card, close: dict.common.close };
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function PhysicianProfile({
   doc,
   locale,

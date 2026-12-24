@@ -130,9 +130,7 @@ interface MonthContext {
 
 interface GridHandlers {
   readonly onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React events carry DOM member types that cannot be made readonly
   readonly onFocus: (event: FocusEvent<HTMLDivElement>) => void;
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React events carry DOM member types that cannot be made readonly
   readonly onBlur: (event: FocusEvent<HTMLDivElement>) => void;
   readonly onClick: (event: MouseEvent<HTMLDivElement>) => void;
 }
@@ -155,7 +153,6 @@ function NoCaption() {
   return <></>;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DayPicker passes DOM table props that cannot be made readonly
 function MonthGrid({ children }: MonthGridProps) {
   const month = useMonth();
   return (
@@ -196,7 +193,6 @@ function Week({ children }: Readonly<{ children?: ReactNode }>) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DayPicker passes the day and DOM props that cannot be made readonly
 function Day({ day }: DayProps) {
   const month = useMonth();
   const cell = day.outside ? undefined : month.cells.get(day.isoDate);
@@ -341,7 +337,6 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
 
   /* Focus on a future day opens its preview at once; focus on any other
      day closes one that focus opened. */
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React events carry DOM member types that cannot be made readonly
   function onDayFocus(event: FocusEvent<HTMLDivElement>) {
     const day = dayOf(event.target);
     if (day?.dataset.day === undefined) return;
@@ -357,7 +352,6 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
     if (date !== undefined) router.push(dayHref(date));
   }
 
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React events carry DOM member types that cannot be made readonly
   function onGridBlur(event: FocusEvent<HTMLDivElement>) {
     const next = event.relatedTarget;
     if (!byFocus.current || !handle.isOpen) return;

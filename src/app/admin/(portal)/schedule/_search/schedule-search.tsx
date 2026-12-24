@@ -59,7 +59,6 @@ function announce(term: string, found: Found | null, current: boolean): string {
 }
 
 /** A choice made from the keyboard opens what it chose at once, without motion. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM events carry framework member types that cannot be made readonly
 function isKeyed(event: Event): boolean {
   return event instanceof KeyboardEvent || (event instanceof MouseEvent && event.detail === 0);
 }

@@ -80,7 +80,6 @@ interface Lane {
 }
 
 /** The translate range for a panel whose un-translated box is `base`. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM geometry carries platform member types that cannot be made readonly
 export function laneFor(base: DOMRect): Lane {
   const minX = VIEWPORT_MARGIN_PX - base.left;
   const minY = VIEWPORT_MARGIN_PX - base.top;

@@ -17,7 +17,6 @@ import type { ComponentProps } from "react";
  * (design-system/forms.md "Fields").
  */
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function Label({ className, ...props }: ComponentProps<"label">) {
   return (
     <label

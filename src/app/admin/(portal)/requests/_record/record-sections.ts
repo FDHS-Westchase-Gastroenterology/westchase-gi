@@ -22,7 +22,6 @@ import { historyLine } from "./request-history";
 export const WEBSITE_ORIGIN = "Website form";
 
 /** Where the request came from is the `created` entry of its history. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 export function originLabel(record: FullRecord): string {
   for (const entry of record.history) {
     if (entry.kind === "created") {
@@ -209,7 +208,6 @@ const HEADINGS = {
    with the failure and names the recipient after it. An attempt does not
    record the number dialled, so its popover names the phone on file. */
 function rowFor(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
   entry: HistoryEntry,
   record: Readonly<Pick<FullRecord, "actorNames" | "phone">>,
   isUndoneAttempt: (id: string) => boolean,
@@ -291,7 +289,6 @@ function rowFor(
    attempt is claimed once. */
 const PAIRING_WINDOW = 60_000;
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 export function undoneAttemptIds(history: readonly HistoryEntry[]): (id: string) => boolean {
   const claimed = new Set<string>();
   for (const move of history) {
@@ -314,7 +311,6 @@ export function undoneAttemptIds(history: readonly HistoryEntry[]): (id: string)
 /* The history is one list on the record, newest first. The sheet keeps it
    one list — notes interleaved where they were written — grouped under
    practice-local days, and lifts the newest note out above it as well. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 export function recordSections(record: FullRecord): RecordSections {
   let attempts = 0;
   let latestNote: LatestNote | null = null;
@@ -352,7 +348,6 @@ export function attemptsLabel(attempts: number): string | null {
 
 /* The request as submitted, in one line while its disclosure is closed:
    "Website · English · received Sun, Sep 13". */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 export function detailsSummary(record: FullRecord): string {
   const origin = originLabel(record);
   const parts = [

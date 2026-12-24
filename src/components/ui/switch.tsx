@@ -71,7 +71,6 @@ const thumbVariants = cva(
   },
 );
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function Switch({
   className,
   motion = "wgi",

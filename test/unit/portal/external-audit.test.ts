@@ -43,7 +43,6 @@ interface RecordingClient {
 function recordingClient(answers: readonly Answer[]): RecordingClient {
   const sent: SentRequest[] = [];
   let next = 0;
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the fetch signature supabase-js calls
   async function fetchStandIn(input: string | URL | Request, init?: RequestInit) {
     const text = z.string().optional().parse(init?.body) ?? "null";
     sent.push({

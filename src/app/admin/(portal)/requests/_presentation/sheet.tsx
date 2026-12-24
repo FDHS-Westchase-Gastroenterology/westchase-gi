@@ -21,22 +21,18 @@ import { cn } from "cn";
 
 type HomeSheetChangeDetails = SheetPrimitive.Root.ChangeEventDetails;
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function HomeSheet(props: SheetPrimitive.Root.Props) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function HomeSheetTitle(props: SheetPrimitive.Title.Props) {
   return <SheetPrimitive.Title data-slot="sheet-title" {...props} />;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function HomeSheetClose(props: SheetPrimitive.Close.Props) {
   return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function HomeSheetContent({
   className,
   children,

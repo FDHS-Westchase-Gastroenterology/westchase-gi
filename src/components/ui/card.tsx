@@ -15,7 +15,6 @@ import type { ComponentProps } from "react";
  * (design-system/surfaces.md "Cards").
  */
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function Card({
   className,
   size = "default",
@@ -34,7 +33,6 @@ function Card({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function CardHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -48,7 +46,6 @@ function CardHeader({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function CardTitle({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -62,7 +59,6 @@ function CardTitle({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function CardDescription({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -73,7 +69,6 @@ function CardDescription({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function CardAction({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -84,14 +79,12 @@ function CardAction({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function CardContent({ className, ...props }: ComponentProps<"div">) {
   return (
     <div data-slot="card-content" className={cn("px-(--card-spacing)", className)} {...props} />
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function CardFooter({ className, ...props }: ComponentProps<"div">) {
   return (
     <div

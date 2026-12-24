@@ -50,7 +50,6 @@ export type ComboboxAutoHighlight = boolean | "always";
    Schedule's search, which reads its results from the server). The value
    is passed through by assignment, which the root's narrower type does
    not see. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function Combobox<Value, Multiple extends boolean | undefined = false>({
   autoHighlight,
   ...props
@@ -62,7 +61,6 @@ function Combobox<Value, Multiple extends boolean | undefined = false>({
   return <ComboboxPrimitive.Root<Value, Multiple> {...rootProps} />;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ComboboxInput({
   motion,
   ...props
@@ -76,7 +74,6 @@ function ComboboxInput({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ComboboxInputGroup(props: ComboboxPrimitive.InputGroup.Props) {
   return <ComboboxPrimitive.InputGroup data-slot="combobox-input-group" {...props} />;
 }
@@ -84,7 +81,6 @@ function ComboboxInputGroup(props: ComboboxPrimitive.InputGroup.Props) {
 /* The registry's popup, portaled to body and placed under the input group
    (or the input when there is none). Base UI fits it to the room left in
    the viewport; the consumer's class sets its width and paint. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ComboboxContent({
   className,
   side = "bottom",
@@ -125,7 +121,6 @@ function ComboboxContent({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ComboboxList({ className, ...props }: ComboboxPrimitive.List.Props) {
   return (
     <ComboboxPrimitive.List
@@ -136,7 +131,6 @@ function ComboboxList({ className, ...props }: ComboboxPrimitive.List.Props) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ComboboxItem({ className, ...props }: ComboboxPrimitive.Item.Props) {
   return (
     <ComboboxPrimitive.Item
@@ -152,7 +146,6 @@ function ComboboxItem({ className, ...props }: ComboboxPrimitive.Item.Props) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ComboboxStatus(props: ComboboxPrimitive.Status.Props) {
   return <ComboboxPrimitive.Status data-slot="combobox-status" {...props} />;
 }

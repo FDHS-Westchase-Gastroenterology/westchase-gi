@@ -84,7 +84,6 @@ export interface DayGridProps {
   readonly overlay: ReactNode;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI handles carry store member types that cannot be made readonly
 export function DayGrid(props: DayGridProps) {
   const { view, baseId, onArrow } = props;
   const now = useMinuteClock();
@@ -241,7 +240,6 @@ interface CellViewProps extends DayGridProps {
   readonly onFocus: () => void;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI handles carry store member types that cannot be made readonly
 function DayCellView({
   baseId,
   card,
@@ -301,7 +299,6 @@ function DayCellView({
     >
       <PopoverTrigger
         {...shared}
-        // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM events carry framework member types that cannot be made readonly
         onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {
           onKeyed(false);
           drag.onPointerDown(event, cell);

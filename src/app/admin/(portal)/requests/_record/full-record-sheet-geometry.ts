@@ -144,7 +144,6 @@ export function useSheetResize() {
       window.clearTimeout(fitFallback);
       if (fitCleanup.current === clearFit) fitCleanup.current = null;
     };
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM event objects carry platform member types that cannot be made readonly
     const onFitEnd = (endEvent: TransitionEvent) => {
       if (endEvent.propertyName === "width") clearFit();
     };
@@ -169,7 +168,6 @@ export function useSheetResize() {
      bounds of this viewport and the walls beside it. The mount fit does
      not animate — the sheet is arriving. */
   const mount = useCallback(
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM nodes carry platform member types that cannot be made readonly
     (node: HTMLDivElement | null) => {
       if (node === null) {
         window.removeEventListener("resize", onWindowResize);
@@ -190,7 +188,6 @@ export function useSheetResize() {
     [onWindowResize],
   );
 
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM event objects carry platform member types that cannot be made readonly
   function beginResize(event: React.PointerEvent<HTMLButtonElement>): void {
     const grip = event.currentTarget;
     if (grip.dataset.dragging === "true") return; // One pointer owns the drag
@@ -224,7 +221,6 @@ export function useSheetResize() {
     /* 1:1 with the pointer: nothing eases while a finger is on it. */
     sheet.dataset.dragging = "true";
 
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM event objects carry platform member types that cannot be made readonly
     const move = (moveEvent: PointerEvent) => {
       if (moveEvent.pointerId !== pointerId) return;
       const wanted = startWidth - (moveEvent.clientX - startX);
@@ -237,7 +233,6 @@ export function useSheetResize() {
       const past = min - wanted;
       sheet.style.transform = past > 0 ? `translateX(${rubberband(past, min)}px)` : "";
     };
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM event objects carry platform member types that cannot be made readonly
     const up = (upEvent: PointerEvent) => {
       if (upEvent.pointerId !== pointerId) return;
       delete grip.dataset.dragging;
@@ -252,7 +247,6 @@ export function useSheetResize() {
           window.clearTimeout(settleFallback);
           if (settleCleanup.current === clearSettle) settleCleanup.current = null;
         };
-        // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM event objects carry platform member types that cannot be made readonly
         const settleEnd = (endEvent: TransitionEvent) => {
           if (endEvent.propertyName === "transform") clearSettle();
         };
