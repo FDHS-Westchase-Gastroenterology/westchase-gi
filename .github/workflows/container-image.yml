@@ -50,7 +50,10 @@ jobs:
       # The Supabase build arguments keep the Dockerfile's no-credentials
       # placeholders. The deployment ID is the commit SHA. Without provenance
       # and SBOM attestations the result is a single image manifest, not an
-      # index, so the digest a later push records is the image itself.
+      # index, so the digest a later push records is the image itself. No layer
+      # cache: a hit saved one `npm ci` (about 18 s) and cost more than that to
+      # restore and export on every run, and the layers filled the repository's
+      # Actions cache.
       - name: Build the image
         id: build
         if: steps.scope.outputs.should_build != 'false'
@@ -67,8 +70,6 @@ jobs:
           build-args: NEXT_DEPLOYMENT_ID=${{ github.sha }}
           provenance: false
           sbom: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
 
       # Runs the image the way ECS will: as its own user, on a read-only root
       # filesystem, configured only by environment. The placeholders point

@@ -22,11 +22,10 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-FROM base AS build
-WORKDIR /app
+# Continues from deps, so node_modules is not copied between stages.
+FROM deps AS build
 ARG NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
 ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-public-placeholder
-COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # Next compiles the deployment ID into the server and marks pages and asset
 # URLs with it. A client that navigates from an older deployment during a
