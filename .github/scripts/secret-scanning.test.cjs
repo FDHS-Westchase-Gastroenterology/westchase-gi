@@ -41,10 +41,7 @@ test("the rule file holds every custom rule", () => {
       "base64-private-key",
     ],
   );
-  assert.doesNotMatch(
-    config,
-    /verify-no-secrets|disable-rules|enable-builtin-rules|^allow-rules/mu,
-  );
+  assert.doesNotMatch(config, /verify-no-|disable-rules|enable-builtin-rules|^allow-rules/mu);
 });
 
 test("each custom rule has a planted key, matches it and ignores the clean files", () => {
