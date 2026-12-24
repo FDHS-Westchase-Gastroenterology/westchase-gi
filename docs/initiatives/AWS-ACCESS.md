@@ -17,7 +17,7 @@
   (`AdvancedModeRegionRestrictionSecurityControlPolicy`) allows us-east-1 and us-east-2 in full,
   limits us-west-2 to Bedrock (`UsWest2Partitional`), and denies all other Regions (`RegionFloor`).
   Its `UsEast1Partitional` statement was removed on 2026-10-06.
-- **Rules:** `.claude/rules/aws-agent-rules.md`, AWS's advanced ruleset (PR #389). It requires the
+- **Rules:** See [Agent rules](#agent-rules) below (moved from `.claude/rules/aws-agent-rules.md`). It requires the
   `aws-secrets-manager` skill and `asm-exec`, both installed; the `aws-core` secret hook is not.
 - **Sign-in:** `aws login` with profile `wgi`. There is no IAM user and there are no access keys.
 - **Who gets the profile:** Claude Code sessions receive `AWS_PROFILE=wgi` from
@@ -65,3 +65,20 @@ If AWS MCP calls still fail after that, reconnect the server from `/mcp` or star
 
 The placeholder `wgi-nonprod`, `wgi-prod-readonly` and `wgi-prod` SSO profiles in `~/.aws/config`
 are unused.
+
+## Agent rules
+
+- **IaC:** Use Terraform (per INIT-1), not AWS CDK or CloudFormation, and avoid direct mutating CLI
+  commands when Terraform owns the resource.
+- **AWS MCP & skills:** Prefer the `aws-mcp` server (`--profile wgi`) for auditability; fall back
+  to `aws … --profile wgi` if unavailable. Load relevant global AWS skills before non-trivial tasks
+  and verify unfamiliar API parameters against docs.
+- **Naming:** Do not use em dashes in AWS resource names or descriptions; use hyphens.
+
+### Secret safety
+
+Load the `aws-secrets-manager` skill first for any secret or credential task. Never call
+`secretsmanager get-secret-value` or `batch-get-secret-value` directly, and never hit the Secrets
+Manager Agent daemon directly. Use `{{resolve:secretsmanager:secret-id:SecretString:json-key}}`
+with `asm-exec` so secrets stay out of context. (`aws-core` PreToolUse hook is not installed, so
+agents enforce this directly.)
