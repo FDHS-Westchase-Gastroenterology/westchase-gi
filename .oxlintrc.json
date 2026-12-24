@@ -476,7 +476,7 @@
       }
     },
     {
-      "files": ["**/src/lib/db/**", "**/test/unit/db/**"],
+      "files": ["**/src/lib/db/**", "**/test/unit/db/**", "**/test/db/**"],
       "rules": {
         "no-restricted-imports": "off"
       }

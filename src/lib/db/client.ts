@@ -15,7 +15,7 @@ const TIMESTAMPTZ_OID = 1184;
  * PostgREST did, with `set_config(..., true)`, so it meets the same grants (no UPDATE or DELETE
  * on `staff_request_receipts`, for one) and the same limits. A local setting ends with the
  * transaction, so nothing leaks to the next one the pooler runs on this connection. No public
- * function reads `request.jwt.claims` or `auth.role()`; `test/unit/db/privilege.test.ts` fails if
+ * function reads `request.jwt.claims` or `auth.role()`; `test/db/privilege.test.ts` fails if
  * one starts to, since this would then need to set them too.
  */
 async function assumeServiceRole(sql: postgres.TransactionSql): Promise<void> {

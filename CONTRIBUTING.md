@@ -21,19 +21,15 @@ npm run dev                  # :3000; never seeds the database
 
 ### Standing gates (no credentials required)
 
-These mirror the CI `quality` job (`.github/workflows/ci.yml`) and run without `.env.local` or secrets:
+One command runs every credential-free check from the CI `quality` and `react-doctor` jobs, without `.env.local` or secrets:
 
 ```bash
-npm run local-only:check
-npm run local-only:verify
-npm run docs:check
-node --test .github/scripts/*.test.cjs
-npm run gates               # oxlint --deny-warnings, oxfmt --check, react-doctor (100), next build
-node scripts/verify-review-flyers.mjs
-npm run test:unit
+npm run gates
 ```
 
-CI also runs a Trivy secret scan using `.github/trivy-secret.yaml`. When `.env.local` is absent, `npm run gates` builds against the no-credentials placeholders in `scripts/gates.mjs`.
+It runs these in parallel, then `npm run build`, and reports every failure in one pass: `local-only:check`, `local-only:verify`, `docs:check`, the workflow-script tests (`.github/scripts/*.test.cjs`), `oxlint --deny-warnings`, `oxfmt --check`, the review-flyer check, `test:unit` (no skips), and `react-doctor` (100). Add a check to `scripts/gates.mjs` and `.github/workflows/ci.yml` together.
+
+CI also runs a Trivy secret scan using `.github/trivy-secret.yaml`. `package-lock.json` pins the React Doctor version for both. When `.env.local` is absent, `npm run gates` builds against the no-credentials placeholders in `scripts/gates.mjs`.
 
 - **React Doctor caveat:** Local scans include untracked `.next/` and `.next-e2e/` build output; findings under build dirs or `node_modules` are local noise—never edit generated files. The required score is **100** on a clean checkout.
 - **Honesty rule:** If you cannot reach a Preview database, run the credential-free checks above and explicitly report what did not run. Never imply a pass for unrun checks.
@@ -42,6 +38,7 @@ CI also runs a Trivy secret scan using `.github/trivy-secret.yaml`. When `.env.l
 
 ```bash
 node scripts/verify-schema.mjs --target branch   # schema, RLS, RPC, seed checks (Preview only)
+npm run test:db                                  # database tests, read-only (Preview or loopback)
 npm run db:parity                                # Drizzle vs PostgREST parity (Preview only)
 npm run demo:data -- check                       # offline fictional demo dataset validation
 npm run ui:reference:portal -- http://localhost:3000
@@ -55,7 +52,7 @@ npm run ui:reference:portal -- http://localhost:3000
 | --- | --- | --- |
 | Patient copy / locales | [ARCHITECTURE.md](ARCHITECTURE.md#localized-patient-reads) | `npm run build` (enforces 5-locale dictionary parity) |
 | Portal routes / actions / intake | [ARCHITECTURE.md](ARCHITECTURE.md#main-execution-paths) & owning `src/lib/portal/*/contracts.ts` | `npm run test:unit`, `supabase-integration` on exact head |
-| Migrations, RLS, RPCs, or seed | [ARCHITECTURE.md](ARCHITECTURE.md#state-and-persistence) | `verify-schema --target branch`, `npm run db:parity`, green `supabase-integration` |
+| Migrations, RLS, RPCs, or seed | [ARCHITECTURE.md](ARCHITECTURE.md#state-and-persistence) | `verify-schema --target branch`, `npm run test:db`, `npm run db:parity`, green `supabase-integration` |
 | Portal-visible tables/columns | [Portal demo data](#portal-demo-data) | Update `scripts/demo-data/`, run `npm run demo:data -- check` |
 | UI-visible change | [DESIGN.md](DESIGN.md) & [ui-reference/README.md](ui-reference/README.md) | Refresh covered `ui-reference/` PNGs; attach before/after screenshot or short clip in PR |
 | CI / dependency automation | `.github/workflows/` & `.github/scripts/` | `node --test .github/scripts/*.test.cjs` |

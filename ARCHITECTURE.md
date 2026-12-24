@@ -127,6 +127,7 @@ westchase-gi/
 ├── private/                    protected artifacts: the approved review-flyer files
 ├── supabase/                   migrations, their rollbacks, and seed data
 ├── test/unit/                  isolated tests, no database
+├── test/db/                    read-only tests against the Preview Branch or a local cluster
 ├── scripts/                    operational and verification commands
 ├── tools/                      development tooling
 ├── design-system/              concise design guides indexed by DESIGN.md
@@ -1034,7 +1035,8 @@ Tests pin the main contracts:
 | Contract | Primary proof |
 | --- | --- |
 | Dictionary parity and static route assembly | Typecheck / `npm run build` |
-| Portal domain logic, activity reads, DB helpers, verifier boundaries | `npm run test:unit` (`test/unit/`) |
+| Portal domain logic, DB helpers, verifier boundaries | `npm run test:unit` (`test/unit/`) |
+| Activity reads, RPC calls, session role and grants, pooler TLS, error scrubbing | `npm run test:db` (`test/db/`) |
 | Schema, grants, RLS, RPC definitions, and Preview write probes | `scripts/verify-schema.mjs` (read-only on Production; sign-in and write probes run on Preview only) |
 | Drizzle vs PostgREST RPC parity | `npm run db:parity` (`scripts/verify-drizzle-parity.mjs`) |
 | Destructive-test isolation from Production | `scripts/target-guard.ts` |
