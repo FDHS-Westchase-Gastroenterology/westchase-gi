@@ -135,7 +135,7 @@ export function useSheetResize() {
     /* Commit `before` as the transition's start: the read flushes the
        write, or the before-change style is the authored width fit() left
        behind and the transition jumps there first. */
-    void node.offsetWidth;
+    node.getBoundingClientRect();
     fitCleanup.current?.();
     node.dataset.fitting = "true";
     const clearFit = () => {

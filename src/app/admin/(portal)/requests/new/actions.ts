@@ -17,11 +17,10 @@ const requestIdSchema = z.uuid();
 const stringSchema = z.string();
 
 export async function createStaffRequest(
-  previousState: Readonly<CreateStaffRequestActionState>,
+  _previousState: Readonly<CreateStaffRequestActionState>,
   formData: FormData,
 ): Promise<CreateStaffRequestActionState> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  void previousState;
 
   const stringValue = (field: IntakeField): string => {
     const value = formData.get(field);
