@@ -35,10 +35,10 @@ jobs:
           EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}
         with:
           script: |
-            const automation = require(
-              "./.github/scripts/dependency-automation.cjs",
+            const verification = require(
+              "./.github/scripts/production-verification.cjs",
             );
-            await automation.verifyProduction({
+            await verification.verifyProduction({
               github,
               context,
               core,

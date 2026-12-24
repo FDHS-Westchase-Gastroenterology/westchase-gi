@@ -100,7 +100,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
         run: |
-          for attempt in {1..90}; do
+          for attempt in {1..180}; do
             check="$(
               gh api "repos/$REPOSITORY/commits/$HEAD_SHA/check-runs?per_page=100" \
                 --jq '[.check_runs[]
@@ -115,11 +115,11 @@ jobs:
               printf 'conclusion=%s\n' "$conclusion" >> "$GITHUB_OUTPUT"
               break
             fi
-            if [ "$attempt" = 90 ]; then
+            if [ "$attempt" = 180 ]; then
               echo "::error::Supabase Preview did not complete on $HEAD_SHA within 15 minutes."
               exit 1
             fi
-            sleep 10
+            sleep 5
           done
 
       - name: Install pinned Supabase CLI
@@ -154,21 +154,20 @@ jobs:
           printf 'branch_ref=%s\n' "$branch_ref" >> "$GITHUB_OUTPUT"
 
       # The locked job tests on the credentials it loads itself, so a mismatched
-      # Vercel Preview cannot change what it tests. A mismatch is fatal for the
-      # database owner and reported for a branch that inherits.
+      # Vercel Preview cannot change what it tests. Only the database owner's
+      # Preview is checked: a mismatch there is fatal. For a branch that
+      # inherits it could only ever warn, after a wait for the whole Vercel
+      # build, and the owner's run checks the same code once it merges.
       - name: Verify Vercel uses the matching Preview Branch
+        if: env.DB_ROLE == 'owner'
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           SUPABASE_BRANCH_PROJECT_REF: ${{ steps.branch.outputs.branch_ref }}
         run: |
           fail() {
-            if [ "$DB_ROLE" = "owner" ]; then
-              echo "::error::$1"
-              exit 1
-            fi
-            echo "::warning::$1"
-            exit 0
+            echo "::error::$1"
+            exit 1
           }
 
           for attempt in {1..90}; do
@@ -330,9 +329,20 @@ jobs:
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: "22"
-          cache: npm
+
+      # Restore-only: this job holds Preview database secrets, so it reuses the
+      # exact lockfile-keyed node_modules cache saved by the secret-free `ci.yml`
+      # job and never writes to the cache. On a cache miss it installs with
+      # `--ignore-scripts`. package-lock.json has zero install scripts.
+      - name: Restore locked node_modules
+        id: node_modules
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package-lock.json') }}
 
       - name: Install locked dependencies without lifecycle scripts
+        if: steps.node_modules.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Verify the database's migration lineage
@@ -360,14 +370,44 @@ jobs:
       - name: Seed Preview Branch Auth and portal fixtures
         run: node scripts/seed-portal.mjs --target branch
 
-      - name: Verify Preview Branch schema, RLS, RPCs, and seed
-        run: node scripts/verify-schema.mjs --target branch
+      # After seeding completes, the three remaining checks are read-only
+      # against the Preview Branch (schema catalogs, database tests whose
+      # refused writes match no rows and roll back, and STABLE/IMMUTABLE RPC
+      # parity checks), so they run together to shorten the shared database lock.
+      - name: Verify schema, run database tests, and check Drizzle parity in parallel
+        shell: bash
+        run: |
+          set -uo pipefail
+          log_dir="$(mktemp -d)"
+          trap 'rm -rf "$log_dir"' EXIT
+          declare -A names logs starts
 
-      # The data layer reads the branch over POSTGRES_URL (the transaction
-      # pooler), read-only: the tests that need a database, then the
-      # same calls through PostgREST and Drizzle compared result for result.
-      - name: Run database tests against the Preview Branch
-        run: npm run test:db
+          start() {
+            local id="$1"
+            local label="$2"
+            shift 2
+            ( "$@" ) > "$log_dir/$id" 2>&1 &
+            local pid=$!
+            names[$pid]="$label"
+            logs[$pid]="$log_dir/$id"
+            starts[$pid]="$SECONDS"
+          }
 
-      - name: Compare the Drizzle data layer with PostgREST
-        run: npm run db:parity
+          start schema "Verify Preview Branch schema, RLS, RPCs, and seed" node scripts/verify-schema.mjs --target branch
+          start test-db "Run database tests against the Preview Branch" npm run test:db
+          start parity "Compare the Drizzle data layer with PostgREST" npm run db:parity
+
+          failed=0
+          for _ in "${!names[@]}"; do
+            status=0
+            wait -n -p pid || status=$?
+            elapsed=$((SECONDS - starts[$pid]))
+            echo "::group::${names[$pid]} (exit $status, ${elapsed}s)"
+            cat "${logs[$pid]}"
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::${names[$pid]} failed with exit code $status"
+              failed=1
+            fi
+          done
+          exit "$failed"
