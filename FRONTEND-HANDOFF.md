@@ -72,9 +72,9 @@ browser storage. Use the defined opaque ID/cursor parameters for detail reads.
 
 ## Contact completion
 
-Entry point: [workflow-actions.ts](src/app/admin/(portal)/requests/workflow-actions.ts).
-Read [workflow contracts](src/lib/portal/workflow/contracts.ts) and the
-[completion input schema](src/lib/portal/workflow/contact-completion.ts).
+Entry point: [workflow-actions.ts](src/app/admin/(portal)/requests/_workflow/workflow-actions.ts).
+Read [workflow contracts](src/lib/portal/requests/workflow/contracts.ts) and the
+[completion input schema](src/lib/portal/requests/workflow/contact-completion.ts).
 
 The Home card uses this mapping from both New and Contacted requests:
 
@@ -99,7 +99,7 @@ This operation does not create, cancel, or change an appointment.
 The [Home completion browser regression](e2e/portal/home-contact-completion.spec.ts) exercises
 both contact outcomes from New and Contacted, including the disabled calendar, persisted closure
 and callback, one completion history decision, identical replay, stale input, and reload.
-[The card save model](src/app/admin/(portal)/(home)/record-card-save.ts) keeps both explicit
+[The card save model](src/app/admin/(portal)/requests/_workflow/record-card-save.ts) keeps both explicit
 callback mappings and the separate ordinary Close request action.
 
 ## Patients
@@ -183,7 +183,7 @@ still reads `availability`.
 per date with `past`, `open`, `booked`, `capacity`, and `providers`. Each provider entry lists its
 `open` starts (`startsAt`, `time`) at the request's location, or a `reason` of `booked_out`,
 `no_hours`, or `time_off` when it has none. The Home record card reads it through
-`readCardMonth` in `src/app/admin/(portal)/(home)/booking-actions.ts`, which also returns the
+`readCardMonth` in `src/app/admin/(portal)/requests/_booking/booking-actions.ts`, which also returns the
 active appointment types; a failed read is offered as Try again, never drawn as an empty month.
 
 Appointment types hold duration and before/after preparation buffers. A booking saves those values;
@@ -232,11 +232,11 @@ availability or configuration. A failed read must not display an apparently empt
 ### Schedule search and records
 
 The Schedule's toolbar search, the record sheets it opens, and the Add request it starts live in
-`src/app/admin/(portal)/schedule/` (`schedule-search.tsx`, `schedule-people.tsx`,
-`patient-record-sheet.tsx`, `request-record-sheet.tsx`). Every action below requires a staff
+`src/app/admin/(portal)/schedule/` (`_search/schedule-search.tsx`, `_search/schedule-people.tsx`,
+`_records/patient-record-sheet.tsx`, `_records/request-record-sheet.tsx`). Every action below requires a staff
 session; the database functions refuse an anonymous caller.
 
-| Server Function (`week-actions.ts`) | Input, result, and failures |
+| Server Function (`_appointments/week-actions.ts`) | Input, result, and failures |
 | --- | --- |
 | `findSchedulePeople(query)` | Up to 254 characters. The field searches from two characters (`SEARCH_MIN`). Matches a prefix of any word of the name, or two or more digits of the phone in any format, across registry patients and the open requests no patient is linked to (`portal_find_people`). Returns `anyone` (false on the portal's first day), `total`, and up to 20 `people`, patients first, each with `kind`, `id`, `name`, `phone`, and `status`: today's or the next appointment, the request's state, or none with the last visit. `{ ok: false }` is a failed search: say so and keep the typed text. |
 | `readSchedulePatient(patientId)` | The patient, their visits latest first without cancelled ones (`portal_read_patient`'s `appointments`), the latest linked request as Home's line, and the clinical notes and documents, read-only. `not_found` for an unknown or malformed ID; `unavailable` for a failed read, offered as Try again. A clinical list carries `forbidden` when the role cannot read it. |
@@ -267,11 +267,11 @@ patient, Book another, start a prefilled request, and a signed-out visit refused
 
 The Settings window's Schedule group does not call `POST /api/admin/scheduling`. Its server action
 `applySettingsCommand` in
-[settings/schedule-actions.ts](src/app/admin/(portal)/settings/schedule-actions.ts) takes one
+[settings/_actions/schedule-actions.ts](src/app/admin/(portal)/settings/_actions/schedule-actions.ts) takes one
 `SchedulingSettingsCommandInput` (`idempotencyKey` plus one granular `command`) from
 [scheduling/settings-contracts.ts](src/lib/portal/scheduling/settings-contracts.ts), and each pane
 reads `readSchedulingSettings` on the server. The client hook `useSettingsCommand` in
-[settings/use-settings-command.ts](src/app/admin/(portal)/settings/use-settings-command.ts) mints
+[settings/_shared/use-settings-command.ts](src/app/admin/(portal)/settings/_shared/use-settings-command.ts) mints
 the key, shows the result as a toast, and registers Undo by sending the inverse command.
 
 `expectedVersion` is the version of the part a command changes: a provider's `profileVersion`,
@@ -332,7 +332,7 @@ retiring and restoring against the database.
 ### Settings: Practice and About
 
 Staff access, Notifications and Software call the server actions in
-[settings/actions.ts](src/app/admin/(portal)/settings/actions.ts). Each requires an administrator
+[settings/_actions/actions.ts](src/app/admin/(portal)/settings/_actions/actions.ts). Each requires an administrator
 session; [settings/mutations/route.ts](src/app/admin/(portal)/settings/mutations/route.ts) is the
 same set behind one JSON `POST` with an `action` name. Every write lands one audit row.
 
@@ -345,7 +345,7 @@ same set behind one JSON `POST` with an `action` name. Every write lands one aud
 | Notifications | `addNotificationRecipient` (`recipient.add`), `removeNotificationRecipient` (`recipient.remove`) | `email`, optional `label` and `active`; removal takes `id`. |
 | Notifications | `toggleNotificationRecipient` (`recipient.toggle`), `updateRecipientLabel` | `recipientId` with `active` or `label`. Pausing an address offers Undo by sending the opposite `active`. |
 | Notifications | `sendTestNotification` (`recipient.test`) | Optional `{ recipientId }` sends to that one address, on or paused; with no input it sends to every address that is on. Returns `recipientCount` and the provider's `accepted` count. The audit row (`recipients.test_send`) records the count and recipient ids, never the addresses. |
-| Software | `inviteMaintainer`, `cancelMaintainerInvite`, `revokeMaintainer` (`maintainer.*`) | Unchanged; the facts on the pane come from [website-custody.ts](src/lib/portal/website-custody.ts). |
+| Software | `inviteMaintainer`, `cancelMaintainerInvite`, `revokeMaintainer` (`maintainer.*`) | Unchanged; the facts on the pane come from [website/website-custody.ts](src/lib/portal/website/website-custody.ts). |
 
 | Code | Status | Meaning |
 | --- | --- | --- |
@@ -373,7 +373,7 @@ database refusals.
 
 The Day view's Hours sheet (`day-hours-sheet.tsx`, admins only, today and later) changes a
 provider's hours for the day on screen, or for that weekday from the day on. Its Server Functions
-are in [schedule/day-hours-actions.ts](src/app/admin/(portal)/schedule/day-hours-actions.ts) and
+are in [schedule/_day/hours/day-hours-actions.ts](src/app/admin/(portal)/schedule/_day/hours/day-hours-actions.ts) and
 take the shapes in [scheduling/day-hours-contracts.ts](src/lib/portal/scheduling/day-hours-contracts.ts).
 Each refuses a staff session with `forbidden`, and the database refuses it again.
 
@@ -408,8 +408,8 @@ earlier weeks unchanged, a dry run that writes nothing, the staff refusal, and a
 ## Requests and appointments
 
 The home sheet calls `readFullRecord(requestId)` from
-`src/app/admin/(portal)/requests/record-actions.ts` with a UUID and receives
-`FullRecord` from `src/lib/portal/request-record/contracts.ts`. Null means the request no
+`src/app/admin/(portal)/requests/_record/record-actions.ts` with a UUID and receives
+`FullRecord` from `src/lib/portal/requests/record/contracts.ts`. Null means the request no
 longer exists; a rejection is a failed read to treat as `unavailable`: offer retry and do not
 render an empty record. Invalid IDs reject before any database access. This staff-authorized
 Server Function returns private, uncached responses by construction; the read adds no cache
@@ -470,7 +470,7 @@ An appointment that exists only in eCW is outside this application's conflict ch
 ## Worklists
 
 Use `POST /api/admin/request-worklist` and
-[request-worklist/contracts.ts](src/lib/portal/request-worklist/contracts.ts). The `page` action
+[requests/worklist/contracts.ts](src/lib/portal/requests/worklist/contracts.ts). The `page` action
 accepts search, statuses, attention buckets, location, received dates, offset, and limit. `neighbors`
 uses the same filters plus `requestId`. The server supplies one clock for attention ordering.
 
@@ -497,8 +497,8 @@ covers the complete-read integration in the current screens.
 ## Activity log
 
 The read is the Server Function `readActivityPage(filters, cursor)` in
-`src/app/admin/(portal)/audit/activity-actions.ts`; its contract is
-[activity-contracts.ts](src/lib/portal/activity-contracts.ts) and the database function is
+`src/app/admin/(portal)/audit/_activity/activity-actions.ts`; its contract is
+[activity/activity-contracts.ts](src/lib/portal/activity/activity-contracts.ts) and the database function is
 `portal_read_activity`. It requires a staff session (a signed-out call throws the usual 401) and
 takes the viewer's role from their staff profile in the database, never from the caller.
 
@@ -549,7 +549,7 @@ name, size and CRC against `private/review-flyers`.
 
 ## Help and tours
 
-The staff session (`resolveStaffAuthState` in [auth.ts](src/lib/portal/auth.ts)) carries
+The staff session (`resolveStaffAuthState` in [auth/auth.ts](src/lib/portal/auth/auth.ts)) carries
 `pendingTour`: the tour the portal layout's tour runner starts, or null. An unreadable record
 starts no tour. `pendingTourFor` picks it
 from the account's `staff_tours` records: a tour started from Help (`pending`) runs first, the
@@ -559,7 +559,7 @@ screen, so an admin's first tour opens on Settings › Providers; a run that beg
 for its first screen.
 Front desk takes `front_desk`; an admin takes `admin` by default and may take both
 (`toursForRole`). The steps, their screens and their targets live in
-[tours.ts](src/lib/portal/tours.ts).
+[onboarding/tours.ts](src/lib/portal/onboarding/tours.ts).
 
 | Server Function (`tour-actions.ts`) | Input, result, and failures |
 | --- | --- |
@@ -574,7 +574,7 @@ account. The single `portal_tour_dismissed_at` column they replaced is dropped; 
 became a record for the role's tour, `finished` when the old tour was completed and `skipped`
 otherwise.
 
-Help topics live in [help-topics.ts](src/lib/portal/help-topics.ts). Each has an id that is its
+Help topics live in [help/help-topics.ts](src/lib/portal/help/help-topics.ts). Each has an id that is its
 address (`helpTopicHref(id)`, `/admin/help#<id>`), a group, and a role; `helpTopicVisible` hides
 Practice settings topics from front desk. A screen adds help with
 `<HelpButton topic="<id>" />` from [help-button.tsx](src/components/ui/help-button.tsx): a tooltip

@@ -165,7 +165,7 @@ software topology (repositories, hosting projects, asset ledgers). The jobs:
   a state machine staff use to manage, advance, and eventually close
   incoming appointment requests. The machine itself — its states, transitions,
   operations, invariants, and its boundary with the practice's real scheduling
-  system — is defined in `src/lib/portal/workflow/contracts.ts`;
+  system — is defined in `src/lib/portal/requests/workflow/contracts.ts`;
   this charter claims the job while that module owns the mechanics.
 - Reprint a review QR flyer.
 - Choose who receives new-request notification emails.
@@ -282,7 +282,7 @@ Durable truths:
 - Deliberately not building: generic metric dashboards or vanity counts; kanban or
   bulk mutations; a CMS, flyer editor, or QR generator.
 
-Appointment-request workflow contract, defined in `src/lib/portal/workflow/contracts.ts`:
+Appointment-request workflow contract, defined in `src/lib/portal/requests/workflow/contracts.ts`:
 
 - The portal resolves appointment requests through NEW, CONTACTED, BOOKED, or CLOSED;
   contact attempts remain append-only evidence; booking handoff ends the portal's ownership

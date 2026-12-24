@@ -6,7 +6,7 @@ attached screenshots show it: one is the full dashboard with the card open over 
 other is the card cropped. Everything renders on the light theme.
 
 Where the relevant code lives:
-- src/app/admin/(portal)/(home)/line-list.tsx   the card's markup (.wgi-record-card and children)
+- src/app/admin/(portal)/(home)/_worklist/line-list.tsx   the card's markup (.wgi-record-card and children)
 - src/app/admin/(portal)/(home)/home.css        the card's styles
 - src/app/globals.css                           the brand tokens (@theme block) and the semantic bridge
 - DESIGN.md                                     the design system rules, including the color law and
