@@ -71,32 +71,30 @@ jobs:
           printf 'branch=%s\nrole=%s\n' "$owner" "$role" >> "$GITHUB_OUTPUT"
           printf 'Database owner: `%s` (%s)\n' "$owner" "$role" >> "$GITHUB_STEP_SUMMARY"
 
-  integration:
-    name: supabase-integration
+  # Waiting for hosted deployments holds no database lock, so a slow Preview
+  # never blocks or displaces another pull request's database run. This job
+  # only reads, and its outputs carry identifiers, never credentials.
+  readiness:
+    name: preview readiness
     needs: database
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    # A draft never queues for the shared database: its pushes would cancel the
-    # waiting run of a pull request that is ready. Marking it ready runs it.
+    timeout-minutes: 40
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    # Branches that share a database never run the destructive specs at once.
-    # GitHub keeps one waiting run per group; a third arrival cancels the
-    # waiting one, which then needs a re-run.
-    concurrency:
-      group: supabase-database-${{ needs.database.outputs.branch }}
-      cancel-in-progress: false
+    outputs:
+      branch_ref: ${{ steps.branch.outputs.branch_ref }}
+      preview_conclusion: ${{ steps.preview.outputs.conclusion }}
     env:
       DB_BRANCH: ${{ needs.database.outputs.branch }}
       DB_ROLE: ${{ needs.database.outputs.role }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      PORTAL_SEED_ADMIN_EMAIL: ${{ secrets.PORTAL_PREVIEW_ADMIN_EMAIL }}
-      PORTAL_SEED_ADMIN_PASSWORD: ${{ secrets.PORTAL_PREVIEW_ADMIN_PASSWORD }}
       SUPABASE_PARENT_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_ID }}
     steps:
       # Only a database this head owns is deployed from it. The migration
-      # lineage step below decides whether that deployment left the schema
-      # matching the code, so the Preview conclusion is reported, not gated.
+      # lineage step in the locked job decides whether that deployment left
+      # the schema matching the code, so the Preview conclusion is reported,
+      # not gated.
       - name: Wait for the Supabase Preview deployment
+        id: preview
         if: env.DB_ROLE == 'owner'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -114,7 +112,7 @@ jobs:
             echo "Supabase Preview: status=$status conclusion=${conclusion:-pending}"
 
             if [ "$status" = "completed" ]; then
-              printf 'PREVIEW_CONCLUSION=%s\n' "$conclusion" >> "$GITHUB_ENV"
+              printf 'conclusion=%s\n' "$conclusion" >> "$GITHUB_OUTPUT"
               break
             fi
             if [ "$attempt" = 90 ]; then
@@ -129,7 +127,9 @@ jobs:
         with:
           version: 2.113.0
 
-      - name: Load the matching Preview Branch credentials
+      # The branch's credentials stay inside the subshell that reads its URL.
+      - name: Resolve the Preview Branch project reference
+        id: branch
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
@@ -141,56 +141,26 @@ jobs:
           supabase branches get "$DB_BRANCH" \
             --project-ref "$SUPABASE_PARENT_PROJECT_REF" \
             --output env > "$branch_env"
-
-          set -a
-          . "$branch_env"
-          set +a
+          branch_url="$(. "$branch_env" && printf '%s' "$SUPABASE_URL")"
           rm -f "$branch_env"
 
-          branch_ref="${SUPABASE_URL#https://}"
+          branch_ref="${branch_url#https://}"
           branch_ref="${branch_ref%.supabase.co}"
           if ! [[ "$branch_ref" =~ ^[a-z0-9]{20}$ ]] ||
             [ "$branch_ref" = "$SUPABASE_PARENT_PROJECT_REF" ]; then
-            echo "Refusing a missing, malformed, or Production branch reference."
+            echo "::error::Refusing a missing, malformed, or Production branch reference."
             exit 1
           fi
+          printf 'branch_ref=%s\n' "$branch_ref" >> "$GITHUB_OUTPUT"
 
-          public_key="${SUPABASE_PUBLISHABLE_KEY:-${SUPABASE_ANON_KEY:-}}"
-          service_key="${SUPABASE_SERVICE_ROLE_KEY:-${SUPABASE_SECRET_KEY:-}}"
-          test -n "$public_key"
-          test -n "$service_key"
-          test -n "$POSTGRES_URL_NON_POOLING"
-
-          for value in \
-            "$public_key" \
-            "$service_key" \
-            "$POSTGRES_URL" \
-            "$POSTGRES_URL_NON_POOLING"; do
-            echo "::add-mask::$value"
-          done
-
-          {
-            printf 'NEXT_PUBLIC_SUPABASE_URL=%s\n' "$SUPABASE_URL"
-            printf 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\n' "$public_key"
-            printf 'SUPABASE_SERVICE_ROLE_KEY=%s\n' "$service_key"
-            printf 'POSTGRES_URL=%s\n' "$POSTGRES_URL"
-            printf 'POSTGRES_URL_NON_POOLING=%s\n' "$POSTGRES_URL_NON_POOLING"
-            printf 'SUPABASE_BRANCH_PROJECT_REF=%s\n' "$branch_ref"
-            printf 'SUPABASE_PROJECT_REF=%s\n' "$branch_ref"
-            printf 'PLAYWRIGHT_ALLOWED_SUPABASE_PROJECT_REF=%s\n' "$branch_ref"
-            printf 'SUPABASE_PROJECT_REF_PROD=%s\n' "$SUPABASE_PARENT_PROJECT_REF"
-            printf 'SUPABASE_URL_PROD=https://%s.supabase.co\n' \
-              "$SUPABASE_PARENT_PROJECT_REF"
-            printf 'SUPABASE_PREVIEW_BRANCH=1\n'
-          } >> "$GITHUB_ENV"
-
-      # The specs below drive a local server on the loaded credentials, so a
-      # mismatched Vercel Preview cannot change what they test. It is fatal
-      # for the database owner and reported for a branch that inherits.
+      # The locked job tests on the credentials it loads itself, so a mismatched
+      # Vercel Preview cannot change what it tests. A mismatch is fatal for the
+      # database owner and reported for a branch that inherits.
       - name: Verify Vercel uses the matching Preview Branch
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
+          SUPABASE_BRANCH_PROJECT_REF: ${{ steps.branch.outputs.branch_ref }}
         run: |
           fail() {
             if [ "$DB_ROLE" = "owner" ]; then
@@ -251,6 +221,108 @@ jobs:
             sleep 10
           done
 
+  integration:
+    name: supabase-integration
+    needs: [database, readiness]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # A draft never queues for the shared database: its pushes would cancel the
+    # waiting run of a pull request that is ready. Marking it ready runs it.
+    # `!cancelled()` runs this job after a failed dependency too: the first step
+    # then fails the check, where a skipped one would satisfy branch protection.
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
+    # Branches that share a database never write to it at once.
+    # GitHub keeps one waiting run per group; a third arrival cancels the
+    # waiting one, which then needs a re-run.
+    concurrency:
+      group: supabase-database-${{ needs.database.outputs.branch }}
+      cancel-in-progress: false
+    env:
+      DB_BRANCH: ${{ needs.database.outputs.branch }}
+      DB_ROLE: ${{ needs.database.outputs.role }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      PREVIEW_CONCLUSION: ${{ needs.readiness.outputs.preview_conclusion }}
+      PORTAL_SEED_ADMIN_EMAIL: ${{ secrets.PORTAL_PREVIEW_ADMIN_EMAIL }}
+      PORTAL_SEED_ADMIN_PASSWORD: ${{ secrets.PORTAL_PREVIEW_ADMIN_PASSWORD }}
+      SUPABASE_PARENT_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_ID }}
+    steps:
+      - name: Require a resolved database and a ready Preview
+        env:
+          DATABASE_RESULT: ${{ needs.database.result }}
+          READINESS_RESULT: ${{ needs.readiness.result }}
+        run: |
+          if [ "$DATABASE_RESULT" != "success" ] || [ "$READINESS_RESULT" != "success" ]; then
+            echo "::error::database owner: $DATABASE_RESULT, preview readiness: $READINESS_RESULT."
+            exit 1
+          fi
+
+      - name: Install pinned Supabase CLI
+        uses: supabase/setup-cli@3c2f5e2ae34c34e428e8e206e2c4d21fa2d20fbf # v2.1.1
+        with:
+          version: 2.113.0
+
+      - name: Load the matching Preview Branch credentials
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          READY_BRANCH_REF: ${{ needs.readiness.outputs.branch_ref }}
+        run: |
+          test -n "$SUPABASE_ACCESS_TOKEN"
+          test -n "$SUPABASE_PARENT_PROJECT_REF"
+          test -n "$DB_BRANCH"
+
+          branch_env="$RUNNER_TEMP/supabase-branch.env"
+          supabase branches get "$DB_BRANCH" \
+            --project-ref "$SUPABASE_PARENT_PROJECT_REF" \
+            --output env > "$branch_env"
+
+          set -a
+          . "$branch_env"
+          set +a
+          rm -f "$branch_env"
+
+          branch_ref="${SUPABASE_URL#https://}"
+          branch_ref="${branch_ref%.supabase.co}"
+          if ! [[ "$branch_ref" =~ ^[a-z0-9]{20}$ ]] ||
+            [ "$branch_ref" = "$SUPABASE_PARENT_PROJECT_REF" ]; then
+            echo "Refusing a missing, malformed, or Production branch reference."
+            exit 1
+          fi
+          # The wait for the lock can outlast a Preview Branch: one recreated
+          # meanwhile is not the database the readiness job checked.
+          if [ "$branch_ref" != "$READY_BRANCH_REF" ]; then
+            echo "::error::Preview Branch is now $branch_ref; readiness checked ${READY_BRANCH_REF:-none}."
+            exit 1
+          fi
+
+          public_key="${SUPABASE_PUBLISHABLE_KEY:-${SUPABASE_ANON_KEY:-}}"
+          service_key="${SUPABASE_SERVICE_ROLE_KEY:-${SUPABASE_SECRET_KEY:-}}"
+          test -n "$public_key"
+          test -n "$service_key"
+          test -n "$POSTGRES_URL_NON_POOLING"
+
+          for value in \
+            "$public_key" \
+            "$service_key" \
+            "$POSTGRES_URL" \
+            "$POSTGRES_URL_NON_POOLING"; do
+            echo "::add-mask::$value"
+          done
+
+          {
+            printf 'NEXT_PUBLIC_SUPABASE_URL=%s\n' "$SUPABASE_URL"
+            printf 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\n' "$public_key"
+            printf 'SUPABASE_SERVICE_ROLE_KEY=%s\n' "$service_key"
+            printf 'POSTGRES_URL=%s\n' "$POSTGRES_URL"
+            printf 'POSTGRES_URL_NON_POOLING=%s\n' "$POSTGRES_URL_NON_POOLING"
+            printf 'SUPABASE_BRANCH_PROJECT_REF=%s\n' "$branch_ref"
+            printf 'SUPABASE_PROJECT_REF=%s\n' "$branch_ref"
+            printf 'PLAYWRIGHT_ALLOWED_SUPABASE_PROJECT_REF=%s\n' "$branch_ref"
+            printf 'SUPABASE_PROJECT_REF_PROD=%s\n' "$SUPABASE_PARENT_PROJECT_REF"
+            printf 'SUPABASE_URL_PROD=https://%s.supabase.co\n' \
+              "$SUPABASE_PARENT_PROJECT_REF"
+            printf 'SUPABASE_PREVIEW_BRANCH=1\n'
+          } >> "$GITHUB_ENV"
+
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
           persist-credentials: false
@@ -268,6 +340,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
         run: node scripts/verify-migration-lineage.mjs
+
+      # Last step before the first write. A push during the wait for the lock,
+      # or a re-run of an old run, must not seed from a superseded commit.
+      - name: Confirm this commit is still the pull request head
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          current_sha="$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" --jq '.head.sha')"
+          if [ -z "$current_sha" ] || [ "$current_sha" != "$HEAD_SHA" ]; then
+            echo "::error::Pull request head is ${current_sha:-unknown}, not $HEAD_SHA. Refusing to write."
+            exit 1
+          fi
+          echo "Pull request #$PR_NUMBER is still at $HEAD_SHA."
 
       - name: Seed Preview Branch Auth and portal fixtures
         run: node scripts/seed-portal.mjs --target branch

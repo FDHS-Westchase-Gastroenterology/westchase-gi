@@ -418,18 +418,23 @@ above on every pull request:
 1. The `database owner` job walks the open pull-request chain from the head to the branch that
    merges into `main`. That branch owns the Preview database; every branch above it inherits.
    A base with no open pull request fails the job, because its database is unknown.
-2. `supabase-integration` runs one job per database at a time. GitHub keeps one waiting run per
-   database; a third arrival cancels the waiting one, which then needs a re-run.
-3. For the database owner it waits for `Supabase Preview` to complete on the exact head and
-   reports its conclusion. An inherited head does not wait for it.
-4. It loads the owner's credentials and verifies the Vercel Preview attestation. A mismatch
-   fails the owner's run and is a warning on an inherited run, because the specs drive a local
-   server on the loaded credentials.
+2. The `preview readiness` job waits without holding the database. For the database owner it
+   waits for `Supabase Preview` to complete on the exact head and reports its conclusion; an
+   inherited head does not wait for it. It then verifies the Vercel Preview attestation. A
+   mismatch fails the owner's run and is a warning on an inherited run, because the locked job
+   tests on credentials it loads itself. Its outputs carry the project reference and the
+   conclusion, never credentials.
+3. `supabase-integration` runs one job per database at a time. GitHub keeps one waiting run per
+   database; a third arrival cancels the waiting one, which then needs a re-run. When an earlier
+   job fails, this one runs and fails, so the required check is never skipped on a ready PR.
+4. It loads the owner's credentials and refuses a project reference that differs from the one
+   readiness checked. Immediately before the seed it confirms the commit is still the pull
+   request's head; a superseded commit fails there, and the newer head's run replaces it.
 5. `scripts/verify-migration-lineage.mjs` compares `supabase/migrations/` with the database's
    applied versions. Every local migration must be applied. A version only the database has
    passes when the owner's branch or an open pull request into it carries the file; anything
    else fails and names the version. The step summary lists both directions.
-6. Seed, schema verification, and the boundary and portal specs follow.
+6. Seed, schema verification, the unit tests, and the Drizzle/PostgREST parity check follow.
 
 `.github/scripts/dependency-automation.cjs` gates merges on `supabase-integration`, which
 carries the lineage verdict; `Supabase Preview` is setup evidence only.
