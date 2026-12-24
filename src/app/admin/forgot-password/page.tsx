@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
-import { AuthCard } from "@/app/admin/auth-card";
-import { getSessionUser } from "@/lib/portal/auth";
+import { AuthCard } from "@/app/admin/_auth/auth-card";
+import { getSessionUser } from "@/lib/portal/auth/auth";
 
 import { ResetRequestForm } from "./reset-request-form";
 

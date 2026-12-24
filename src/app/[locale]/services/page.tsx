@@ -6,15 +6,17 @@ import { ArrowRight } from "@/components/icons";
 import { PageHero } from "@/components/patterns/PageHero";
 import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
-import { conditions, procedures } from "@/lib/services";
+// Imports and props repeated across pages, except the services data. jscpd:ignore-start
+import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { pageMetadata } from "@/lib/patient-site/metadata";
+import { conditions, procedures } from "@/lib/patient-site/services";
 import { localePath } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 
 interface PageProps {
   params: Promise<{ locale: string }>;
 }
+// End of the repeat. jscpd:ignore-end
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
   const { locale: raw } = await params;

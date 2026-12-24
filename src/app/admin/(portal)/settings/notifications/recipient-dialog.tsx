@@ -6,12 +6,12 @@ import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from "react";
 import {
   addNotificationRecipient,
   updateRecipientLabel,
-} from "@/app/admin/(portal)/settings/actions";
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/open-dialog";
+} from "@/app/admin/(portal)/settings/_actions/actions";
+import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/_shared/open-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import type { DeliveryOutcome } from "@/lib/portal/email";
+import type { DeliveryOutcome } from "@/lib/portal/email/email";
 
 /* Add an address, or rename one (issue #355, Figma St6). Adding opens from
    the header through the address (?add=1), so Back closes it; the label is

@@ -1,12 +1,16 @@
-import { addDays, endMinute, practiceMinute } from "@/app/admin/(portal)/schedule/week-calendar";
+import {
+  addDays,
+  endMinute,
+  practiceMinute,
+} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import {
   clockRange,
   placeName,
   reasonLabel,
   WEEK_ORDER,
   weekRank,
-} from "@/app/admin/(portal)/settings/settings-model";
-import type { WeeklyWindow } from "@/app/admin/(portal)/settings/settings-model";
+} from "@/app/admin/(portal)/settings/_shared/settings-model";
+import type { WeeklyWindow } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import type {
   SettingsLocation,
   SettingsProvider,
@@ -51,11 +55,13 @@ function windowOf({
 
 /** The week in force on `date`: the rows valid that day, ordered by day and time. */
 export function weekOn(hours: readonly WeeklyWindow[], date: string): WeekWindow[] {
-  return ordered(
-    hours
-      .filter((row) => row.validFrom <= date && (row.validTo === null || row.validTo >= date))
-      .map(windowOf),
-  );
+  const week: WeekWindow[] = [];
+  for (const row of hours) {
+    if (row.validFrom <= date && (row.validTo === null || row.validTo >= date)) {
+      week.push(windowOf(row));
+    }
+  }
+  return ordered(week);
 }
 
 function weekKey(week: readonly WeekWindow[]): string {

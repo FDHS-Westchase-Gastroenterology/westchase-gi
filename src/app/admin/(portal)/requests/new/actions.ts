@@ -3,14 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { requireRole } from "@/lib/portal/auth";
+import { requireRole } from "@/lib/portal/auth/auth";
 import { INTAKE_FIELDS, staffRequestInputSchema } from "@/lib/portal/contracts";
 import type {
   CreateStaffRequestActionState,
   StaffRequestDraft,
   IntakeField,
 } from "@/lib/portal/contracts";
-import { serviceClient } from "@/lib/portal/server";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 
 const idempotencyKeySchema = z.uuid();
 const requestIdSchema = z.uuid();

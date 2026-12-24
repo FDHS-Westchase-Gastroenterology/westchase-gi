@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { requestWorklistOutcomeSchema } from "../../src/lib/portal/request-worklist/contracts";
+import { requestWorklistOutcomeSchema } from "../../src/lib/portal/requests/worklist/contracts";
 import { serviceDb } from "../harness/env";
 import { createStaffFixture, signIn } from "../harness/session";
 import { createWorklistRequests } from "../harness/worklist";

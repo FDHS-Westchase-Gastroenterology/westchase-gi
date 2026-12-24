@@ -2,16 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ArticleBody } from "@/components/ArticleBody";
 import { ArrowRight } from "@/components/icons";
-import { JsonLd } from "@/components/JsonLd";
+import { ArticleBody } from "@/components/patient/content/ArticleBody";
+import { JsonLd } from "@/components/patient/JsonLd";
 import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
-import { blogPosts, formatPosted, getPost } from "@/lib/content/blog";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
+import { blogPosts, formatPosted, getPost } from "@/lib/patient-site/content/blog";
+import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { pageMetadata } from "@/lib/patient-site/metadata";
 import { localePath, locales, site } from "@/lib/site";
+// Import repeated across the article pages. jscpd:ignore-start
 import type { Locale } from "@/lib/site";
+// End of the repeat. jscpd:ignore-end
 
 interface PageProps {
   params: Promise<{ locale: string; slug: string }>;

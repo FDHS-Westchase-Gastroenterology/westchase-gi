@@ -93,7 +93,7 @@ Local React Doctor scores include untracked build output (`.next/`, `.next-e2e/`
 
 ## Product, brand, and content rules
 
-Product identity, copy register, and brand constraints live in `PRODUCT.md` and the modules that already document them (`src/lib/providers.ts` for credentials; `src/lib/site.ts` and `src/lib/documents.ts` for fact provenance and honest document fallbacks; footer one-way partner link in `src/components/Footer.tsx`).
+Product identity, copy register, and brand constraints live in `PRODUCT.md` and the modules that already document them (`src/lib/patient-site/providers.ts` for credentials; `src/lib/site.ts` and `src/lib/patient-site/documents.ts` for fact provenance and honest document fallbacks; footer one-way partner link in `src/components/patient/navigation/Footer.tsx`).
 
 ## Frontend development
 
@@ -186,13 +186,13 @@ without the reconciliation procedure in CONTRIBUTING.md, and never let a preset'
 
 ### Intake, privacy, and portal security
 
-Never weaken the [trust boundaries](ARCHITECTURE.md#trust-boundaries), [main execution paths](ARCHITECTURE.md#main-execution-paths), [patient-data lifecycle](ARCHITECTURE.md#patient-request-data-lifecycle), or [external interfaces](ARCHITECTURE.md#external-interfaces). The executable sources are `src/lib/portal/intake.ts`, `src/lib/portal/contracts.ts`, and `src/lib/portal/auth.ts`.
+Never weaken the [trust boundaries](ARCHITECTURE.md#trust-boundaries), [main execution paths](ARCHITECTURE.md#main-execution-paths), [patient-data lifecycle](ARCHITECTURE.md#patient-request-data-lifecycle), or [external interfaces](ARCHITECTURE.md#external-interfaces). The executable sources are `src/lib/portal/requests/intake/intake.ts`, `src/lib/portal/contracts.ts`, and `src/lib/portal/auth/auth.ts`.
 
 ### Demo data
 
 Data that anyone reviews or demos in the staff portal meets the bar in
 [CONTRIBUTING.md "Portal demo data"](CONTRIBUTING.md#portal-demo-data). It names the practice's
-real staff from `src/lib/providers.ts`. Patients are fictional people with real-sounding names,
+real staff from `src/lib/patient-site/providers.ts`. Patients are fictional people with real-sounding names,
 `@mock.com` addresses and `555-01xx` phones. Notes read the way the clinic writes them, and every
 row is one the database could have written. `scripts/demo-data/checks.mjs` is the executable bar, run by `npm run demo:data -- check`.
 `npm run demo:data -- reset` is the shared Preview's baseline. `dev:patients` stages request
@@ -321,7 +321,7 @@ same recipe in the active repository checkout.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 

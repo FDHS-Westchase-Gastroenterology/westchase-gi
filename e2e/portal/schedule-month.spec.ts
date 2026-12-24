@@ -64,12 +64,14 @@ test("Page Up and Page Down move the month and keep the day", async ({ page }) =
 
   await page.keyboard.press("PageUp");
   await expect(page).toHaveURL(new RegExp(`month=${month}$`, "u"));
-  await expect.poll(async () => focusedDay(page)).toBe(dateIn(month, Number(landed.slice(8, 10))));
+  const returnedDay = Number(landed.slice(8, 10));
+  await expect.poll(async () => focusedDay(page)).toBe(dateIn(month, returnedDay));
 
+  /* Arrow keys stay within the month. Page Up can land on its last day. */
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => focusedDay(page)).toBe(dateIn(month, returnedDay - 1));
   await page.keyboard.press("ArrowRight");
-  await expect
-    .poll(async () => focusedDay(page))
-    .not.toBe(dateIn(month, Number(landed.slice(8, 10))));
+  await expect.poll(async () => focusedDay(page)).toBe(dateIn(month, returnedDay));
 
   /* The shortcuts list has no button in the month: ? opens it, and
      Escape gives focus back to the day it was asked from. */

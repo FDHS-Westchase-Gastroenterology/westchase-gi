@@ -75,7 +75,7 @@ one is a conversation with Jason, not a judgment call inside a feature.
   and an edge fade marks rows below the fold ([surfaces.md](surfaces.md#rules-and-scrolling)).
 - **Collapsible has two conversions.** `ui/collapsible.tsx` adopts `stock/collapsible.tsx` on the
   same Base UI parts for the Activity log's rows (`activity-log-row.tsx`); its panel height follows
-  Base UI's `--collapsible-panel-height` on the `motion` axis. `(home)/parts/collapsible.tsx` is the
+  Base UI's `--collapsible-panel-height` on the `motion` axis. `requests/_presentation/collapsible.tsx` is the
   staff home's earlier conversion for the full record's request details, painted and timed in
   `home.css` under `.wgi-disclosure`; it stays until the full record moves onto the recipe.
 - **Sonner is the portal's save feedback**, on the owner's explicit decision of 2026-09-15,

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import type { SettingsSend } from "@/app/admin/(portal)/settings/use-settings-command";
+import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import type { SegmentedControlOption } from "@/components/ui/segmented-control";
 import { clockMarks, intervalEvery } from "@/lib/portal/scheduling/booking-interval";

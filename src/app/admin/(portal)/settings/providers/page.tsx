@@ -1,11 +1,11 @@
 import Link from "next/link";
 
-import { PortalPageHeader } from "@/app/admin/(portal)/portal-page-header";
+import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
 import { ProvidersView } from "@/app/admin/(portal)/settings/providers/providers-view";
 import { Plus } from "@/components/icons";
-import { requireRole } from "@/lib/portal/auth";
+import { requireRole } from "@/lib/portal/auth/auth";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 import { readSchedulingSettings } from "@/lib/portal/scheduling/service";
-import { serviceClient } from "@/lib/portal/server";
 
 import "@/app/admin/(portal)/settings/settings.css";
 

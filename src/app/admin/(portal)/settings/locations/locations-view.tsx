@@ -5,10 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { initialsOf } from "@/app/admin/(portal)/schedule/week-calendar";
-import { ClosedDays } from "@/app/admin/(portal)/settings/locations/closed-days";
-import { LocationEditorDialog } from "@/app/admin/(portal)/settings/locations/location-editor-dialog";
-import { ConflictList, NeedsNewTime } from "@/app/admin/(portal)/settings/needs-new-time";
+import { initialsOf } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import { ConflictList, NeedsNewTime } from "@/app/admin/(portal)/settings/_shared/needs-new-time";
 import {
   appointmentCount,
   clockRange,
@@ -19,10 +17,12 @@ import {
   settingsFailureMessage,
   shortName,
   weekRank,
-} from "@/app/admin/(portal)/settings/settings-model";
-import { SettingsSheet } from "@/app/admin/(portal)/settings/settings-sheet";
-import { useSettingsCommand } from "@/app/admin/(portal)/settings/use-settings-command";
-import type { SettingsSend } from "@/app/admin/(portal)/settings/use-settings-command";
+} from "@/app/admin/(portal)/settings/_shared/settings-model";
+import { SettingsSheet } from "@/app/admin/(portal)/settings/_shared/settings-sheet";
+import { useSettingsCommand } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
+import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
+import { ClosedDays } from "@/app/admin/(portal)/settings/locations/closed-days";
+import { LocationEditorDialog } from "@/app/admin/(portal)/settings/locations/location-editor-dialog";
 import { Ellipsis, ExternalLink, MapPin } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/components/ui/menu";

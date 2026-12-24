@@ -6,7 +6,7 @@ export {
   PRIVATE_API_HEADERS as PATIENT_API_HEADERS,
   isPrivateRequestOrigin as isPatientRequestOrigin,
   readPrivateJson as readPatientJson,
-} from "@/lib/portal/private-json";
+} from "@/lib/portal/infrastructure/private-json";
 
 const failureStatuses = {
   unauthorized: 401,

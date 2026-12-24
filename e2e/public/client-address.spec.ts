@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-import { clientAddress } from "../../src/lib/portal/client-address";
+import { clientAddress } from "../../src/lib/portal/infrastructure/client-address";
 
 /* Intake and telemetry rate limits key on clientAddress, so a client that can
    choose the address can dodge them. Off Vercel, a load balancer in append

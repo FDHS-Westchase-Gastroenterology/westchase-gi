@@ -2,8 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { formatReceived } from "@/app/admin/(portal)/requests/format";
-import { initialsOf, practiceDate } from "@/app/admin/(portal)/schedule/week-calendar";
+import { initialsOf, practiceDate } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import { formatReceived } from "@/app/admin/(portal)/requests/_presentation/format";
 import {
   Table,
   TableBody,
@@ -12,27 +12,27 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { readActivity } from "@/lib/portal/activity";
-import { activityHref, parseActivitySearchParams } from "@/lib/portal/activity-contracts";
-import type { ActivityPage, ActivityUrlFilters } from "@/lib/portal/activity-contracts";
-import { requireRole } from "@/lib/portal/auth";
-import { PORTAL_RELEASE_BRIEFING } from "@/lib/portal/release-briefing-content";
-import { getPortalReleaseEngagement } from "@/lib/portal/release-engagement";
-import { parsePage } from "@/lib/portal/request-query";
+import { readActivity } from "@/lib/portal/activity/activity";
+import { activityHref, parseActivitySearchParams } from "@/lib/portal/activity/activity-contracts";
+import type { ActivityPage, ActivityUrlFilters } from "@/lib/portal/activity/activity-contracts";
+import { requireRole } from "@/lib/portal/auth/auth";
+import { displayNameOrEmail, fetchStaffNameMap } from "@/lib/portal/auth/staff-identity";
+import { database, serviceClient } from "@/lib/portal/infrastructure/server";
+import { PORTAL_RELEASE_BRIEFING } from "@/lib/portal/releases/release-briefing-content";
+import { getPortalReleaseEngagement } from "@/lib/portal/releases/release-engagement";
+import { parsePage } from "@/lib/portal/requests/worklist/request-query";
 import { executeSchedulingOperation } from "@/lib/portal/scheduling/service";
-import { database, serviceClient } from "@/lib/portal/server";
-import { displayNameOrEmail, fetchStaffNameMap } from "@/lib/portal/staff-identity";
 
-import { ActivityLog } from "./activity-log";
-import type { ActivityProvider } from "./activity-log";
-import { technicalRecordHref } from "./activity-model";
-import { ReleaseEngagementSection } from "./release-engagement";
-import { TechnicalRecordPager, TechnicalRecordSummary } from "./technical-record-pager";
+import { ActivityLog } from "./_activity/activity-log";
+import type { ActivityProvider } from "./_activity/activity-log";
+import { technicalRecordHref } from "./_activity/activity-model";
+import { ReleaseEngagementSection } from "./_releases/release-engagement";
+import { TechnicalRecordPager, TechnicalRecordSummary } from "./_technical/technical-record-pager";
 import {
   externalAuditSummary,
   parseAuditEntries,
   readExternalOutcomes,
-} from "./technical-record-rows";
+} from "./_technical/technical-record-rows";
 
 /* The Activity log (issue #357). Everyone on staff reads the log; the server
    decides which changes each role sees, and front desk never gets the

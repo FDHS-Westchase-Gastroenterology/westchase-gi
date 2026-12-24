@@ -9,16 +9,16 @@ owns labels, errors and saving.
 A date is a raw `<input type="date">`, not the `Input` recipe, practice-local, in the
 `YYYY-MM-DD` strings the portal passes around: the Received editor's custom range
 (`filter-bar.tsx`), whose inputs wear `.wgi-editor-range-fields` in `home.css`.
-`practiceLocalDay(offsetDays)` (`requests/appointment-input.ts`) gives a practice-local
+`practiceLocalDay(offsetDays)` (`requests/_workflow/appointment-input.ts`) gives a practice-local
 `min` or `max`. The Received editor pairs its Start and End inputs with a month grid; the staff
 home's grids are `HomeRangeCalendar` and `HomeDayCalendar` on the stock
 `Calendar` ([item 6](roadmap.md#6-the-calendar)). A new date control is a date input that copies the
 Received editor's.
 
 An instant — when a request arrived, when a follow-up is due — formats in `PRACTICE_TIME_ZONE`
-(`America/New_York`, `src/lib/portal/scheduling/time.ts`); `requests/format.ts` writes the same zone
+(`America/New_York`, `src/lib/portal/scheduling/time.ts`); `requests/_presentation/format.ts` writes the same zone
 into each of its formatters. A calendar day or a clock time has no instant behind it, so it formats
-in UTC from a UTC anchor, as `clockLabel` in `(home)/record-card-time.ts` does, and day math
+in UTC from a UTC anchor, as `clockLabel` in `requests/_workflow/record-card-time.ts` does, and day math
 anchors `${day}T00:00:00Z`. `format.ts` has no plain-day formatter; a new one follows `clockLabel`.
 
 ## Time
@@ -29,7 +29,7 @@ and motion axes live in `time-picker-variants.ts`.
 
 | Component | When | Real uses |
 | --- | --- | --- |
-| `TimePicker` `TimePickerColumn` | The wheel itself, composed with hour, minute and meridiem columns | `parts/time-picker.tsx` |
+| `TimePicker` `TimePickerColumn` | The wheel itself, composed with hour, minute and meridiem columns | `requests/_booking/time-picker.tsx` |
 
 `TimePicker` is the frame. It takes `size` and any `div` prop and has no role of its own, so the
 caller names it with `aria-label` (`aria-label="Start time"` in the staff home). `TimePickerColumn`
@@ -48,7 +48,7 @@ The staff home wraps the wheel for the record card: the wrapper supplies the Hou
 "AM or PM" columns at `size="sm"` and a full-width Done
 ([components.md](components.md#route-owned-compositions)), inside the start-time panel in
 [overlays.md](overlays.md#the-start-time-panel). Its columns are cut from `TIME_SLOTS`,
-every minute from `TIME_MIN` to `TIME_MAX`, in `(home)/record-card-time.ts`: `MERIDIEMS`,
+every minute from `TIME_MIN` to `TIME_MAX`, in `requests/_workflow/record-card-time.ts`: `MERIDIEMS`,
 `hourOptions(meridiem)` and `minuteOptions(meridiem, hour)` return strings that the wrapper's
 `labelled()` turns into options, and `joinTime` returns `""` for a time outside the slots. The
 model and the wrapper both belong to the staff home. A second time field composes the wheel from

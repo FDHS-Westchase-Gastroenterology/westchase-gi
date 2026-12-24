@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { REQUEST_LOCATIONS } from "@/lib/portal/contracts";
-import { REQUEST_STATES } from "@/lib/portal/workflow/contracts";
+import { REQUEST_STATES } from "@/lib/portal/requests/workflow/contracts";
 
 import type {
   canPlaceOutcomeSchema,

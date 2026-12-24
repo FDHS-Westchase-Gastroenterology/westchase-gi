@@ -2,13 +2,6 @@ import type { NextRequest } from "next/server";
 
 import { asJsonString, jsonObjectSchema } from "@/lib/json";
 import type { Json } from "@/lib/json";
-import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth";
-import type { MaintainerMutationResult } from "@/lib/portal/maintainer-operation";
-import {
-  cancelMaintainerInviteMutation,
-  inviteMaintainerMutation,
-  revokeMaintainerMutation,
-} from "@/lib/portal/maintainers";
 import {
   addNotificationRecipientMutation,
   changeStaffRoleMutation,
@@ -18,8 +11,15 @@ import {
   resendStaffInviteMutation,
   sendTestNotificationMutation,
   toggleNotificationRecipientMutation,
-} from "@/lib/portal/management";
-import type { ManagementFailure } from "@/lib/portal/management";
+} from "@/lib/portal/administration/management";
+import type { ManagementFailure } from "@/lib/portal/administration/management";
+import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth/auth";
+import type { MaintainerMutationResult } from "@/lib/portal/website/maintainer-operation";
+import {
+  cancelMaintainerInviteMutation,
+  inviteMaintainerMutation,
+  revokeMaintainerMutation,
+} from "@/lib/portal/website/maintainers";
 
 const JSON_HEADERS = {
   "Cache-Control": "private, no-store, max-age=0",

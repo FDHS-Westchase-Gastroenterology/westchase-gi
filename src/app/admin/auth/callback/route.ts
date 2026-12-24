@@ -5,8 +5,8 @@ import {
   clearPasswordAuthFlow,
   establishPasswordAuthFlow,
   resolveStaffAuthState,
-} from "@/lib/portal/auth";
-import { portalUrl, serverClient } from "@/lib/portal/server";
+} from "@/lib/portal/auth/auth";
+import { portalUrl, serverClient } from "@/lib/portal/infrastructure/server";
 
 function trustedRedirect(path: string): NextResponse {
   const target = portalUrl(path);

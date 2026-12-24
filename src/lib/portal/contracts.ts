@@ -10,7 +10,7 @@ import { z } from "zod";
 import { locales } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 
-import { RELEASE_AUDIT_ACTIONS } from "./release-state";
+import { RELEASE_AUDIT_ACTIONS } from "./releases/release-state";
 
 const mailboxSchema = z.email().max(254);
 

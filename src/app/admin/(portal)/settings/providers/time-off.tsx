@@ -4,11 +4,7 @@ import { CalendarOffIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { endMinute, practiceMinute } from "@/app/admin/(portal)/schedule/week-calendar";
-import {
-  timeOffDetail,
-  upcomingTimeOff,
-} from "@/app/admin/(portal)/settings/providers/providers-model";
+import { endMinute, practiceMinute } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import {
   QUARTER_HOUR,
   appointmentCount,
@@ -18,8 +14,12 @@ import {
   datesBetween,
   reasonLabel,
   timeOffDays,
-} from "@/app/admin/(portal)/settings/settings-model";
-import type { SettingsSend } from "@/app/admin/(portal)/settings/use-settings-command";
+} from "@/app/admin/(portal)/settings/_shared/settings-model";
+import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
+import {
+  timeOffDetail,
+  upcomingTimeOff,
+} from "@/app/admin/(portal)/settings/providers/providers-model";
 import { ChevronDown, Ellipsis, Plus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { CalendarSpan } from "@/components/ui/calendar";

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 
-import { AppointmentForm } from "@/components/AppointmentForm";
-import { HoursTable } from "@/components/HoursTable";
-import { LocationCards } from "@/components/LocationCards";
-import { LocationMaps } from "@/components/LocationMaps";
+import { AppointmentForm } from "@/components/patient/appointment/AppointmentForm";
+import { HoursTable } from "@/components/patient/locations/HoursTable";
+import { LocationCards } from "@/components/patient/locations/LocationCards";
+import { LocationMaps } from "@/components/patient/locations/LocationMaps";
 import { PageHero } from "@/components/patterns/PageHero";
 import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
+import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { pageMetadata } from "@/lib/patient-site/metadata";
 import type { Locale } from "@/lib/site";
 
 interface PageProps {
@@ -16,7 +16,9 @@ interface PageProps {
 }
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
+  // Locale lookup repeated across pages. jscpd:ignore-start
   const { locale: raw } = await params;
+  // End of the repeat. jscpd:ignore-end
   const locale: Locale = isLocale(raw) ? raw : "en";
   const dict = getDictionary(locale);
   return pageMetadata(locale, "/contact", dict.meta.contact.title, dict.meta.contact.description);

@@ -4,7 +4,7 @@ import { Search } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Kbd } from "@/components/ui/kbd";
 import { Switch } from "@/components/ui/switch";
-import type { HelpSampleId } from "@/lib/portal/help-topics";
+import type { HelpSampleId } from "@/lib/portal/help/help-topics";
 
 /* The live samples beside each Help topic (issue #358, Figma U4): the
    control the answer is about, drawn small in the screen's own paint from

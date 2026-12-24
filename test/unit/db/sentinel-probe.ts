@@ -12,7 +12,7 @@ import postgres from "postgres";
 import { openDatabase } from "@/lib/db/client";
 import { DatabaseFailure, databaseError } from "@/lib/db/failure";
 import { rpc } from "@/lib/db/rpc";
-import { readActivity } from "@/lib/portal/activity";
+import { readActivity } from "@/lib/portal/activity/activity";
 
 const sentinel = process.env.SCRUB_SENTINEL ?? "";
 const postgresUrl = process.env.POSTGRES_URL?.trim() ?? "";

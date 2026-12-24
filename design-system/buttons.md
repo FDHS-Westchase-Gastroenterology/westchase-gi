@@ -53,7 +53,7 @@ if (!begin()) {
 publish({ source: FEEDBACK_SOURCE, tone: "status", message });
 ```
 
-A patient-site download exists only when the documents registry (`src/lib/documents.ts`) holds a
+A patient-site download exists only when the documents registry (`src/lib/patient-site/documents.ts`) holds a
 real file; `public/documents/` holds only `.gitkeep`. Until then the slot offers the practice's text
 line: an `outline` anchor on `site.textLine.href` in `patient-education/[slug]/page.tsx:90-102`, or
 a mint pill in `DocumentList.tsx:56-83`. The real anchor reads `dict.common.docs.download`;

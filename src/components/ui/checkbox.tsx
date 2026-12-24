@@ -10,7 +10,7 @@ import { Check, Minus } from "@/components/icons";
 /*
  * Brand adaptation of the shadcn Checkbox, adopted from
  * src/components/stock/checkbox.tsx for the Print sheet's request list
- * ((home)/print-sheet-body.tsx). Base UI renders a `role="checkbox"` control
+ * (requests/print/_selection/print-sheet-body.tsx). Base UI renders a `role="checkbox"` control
  * with a hidden native input beside it, so a wrapping FieldLabel and
  * Playwright's `.check()` both work.
  *
@@ -33,7 +33,7 @@ import { Check, Minus } from "@/components/icons";
  *
  * Mixed (`indeterminate`) wears the checked paint with a dash in place of
  * the tick, for a select-all box over a partly chosen list (the Home Print
- * sheet, (home)/print-requests-sheet.tsx).
+ * sheet, requests/print/_selection/print-requests-sheet.tsx).
  */
 const checkboxVariants = cva(
   [

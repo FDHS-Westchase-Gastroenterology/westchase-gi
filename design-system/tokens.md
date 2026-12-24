@@ -47,7 +47,7 @@ like `--font-size-17` stops being true the first time the value is tuned.
 | `--color-*` hues, `--font-display`, `--font-body`, `--radius-*`, `--shadow-*`, `--ease-*`, `--motion-*`, `--z-*`, `--step-*` | Brand: the `@theme` block |
 | `--background`, `--primary`, `--ring`, `--chart-*`, `--sidebar-*` and the other roles | shadcn: `:root` and `.dark` in the bridge |
 | `--color-*` role utilities (`--color-primary`), `--font-sans`, `--font-heading` | shadcn: `@theme inline` in the bridge |
-| `--font-lato`, `--font-trocchi` and the locale face variables | next/font: `src/lib/fonts.ts` (patient site, review hub), `src/lib/portal-fonts.ts` (portal) |
+| `--font-lato`, `--font-trocchi` and the locale face variables | next/font: `src/lib/fonts/fonts.ts` (patient site, review hub), `src/lib/fonts/portal-fonts.ts` (portal) |
 | `--portal-*`, `--pt-*`, `--ps-*`, `--pm-*` | Staff portal: `.portal-scope` in `globals.css` |
 | `--wgi-*` | Staff home: `.wgi-home` and its portaled `.wgi-record-card` and `.wgi-sheet` in `home.css` |
 | `--btn-*` | Button recipe knobs, read with fallbacks in `button-variants.ts`. `.portal-scope` assigns eight: radius, both paddings, lift, hover shadow, press scale, duration and ease. The `commit` motion's `--btn-press-*`, `--btn-commit-*` and `--btn-release-duration` are assigned nowhere, so their fallbacks are the values |

@@ -172,14 +172,27 @@ function useSidebarFocus(sidebar: RefObject<HTMLElement | null>) {
 
   useEffect(() => {
     const element = sidebar.current;
-    if (element === null || wasOpen.current === open) return;
+    if (element === null || wasOpen.current === open) return undefined;
     wasOpen.current = open;
+    const reason = closedBy.current;
+    closedBy.current = null;
     if (open) {
       firstStop(element)?.focus({ preventScroll: true });
-    } else if (closedBy.current !== "blur" && focusIsAdrift(element)) {
+    } else if (reason !== "blur" && focusIsAdrift(element)) {
       triggerRef.current?.focus({ preventScroll: true });
     }
-    closedBy.current = null;
+    if (open || reason !== "outside") return undefined;
+
+    /* The press can move focus to the body after collapse. Only the closed
+       sidebar should restore it, and only if no other control took focus. */
+    const timer = window.setTimeout(() => {
+      if (document.activeElement === document.body) {
+        triggerRef.current?.focus({ preventScroll: true });
+      }
+    });
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [open, sidebar, closedBy, triggerRef]);
 }
 
@@ -187,7 +200,7 @@ function useSidebarFocus(sidebar: RefObject<HTMLElement | null>) {
    focusable leaves focus on the body once the press lands, so the trigger
    takes it back then. */
 function useSidebarDismissal(sidebar: RefObject<HTMLElement | null>) {
-  const { open, close, triggerRef } = useSidebar();
+  const { open, close } = useSidebar();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -201,13 +214,6 @@ function useSidebarDismissal(sidebar: RefObject<HTMLElement | null>) {
         return;
       }
       close("outside", false);
-      /* Not cleared on cleanup: the collapse this press causes runs the
-         cleanup before the press lands. */
-      window.setTimeout(() => {
-        if (document.activeElement === document.body) {
-          triggerRef.current?.focus({ preventScroll: true });
-        }
-      });
     }
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown);
@@ -215,7 +221,7 @@ function useSidebarDismissal(sidebar: RefObject<HTMLElement | null>) {
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [open, close, sidebar, triggerRef]);
+  }, [open, close, sidebar]);
 }
 
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly

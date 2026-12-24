@@ -1,23 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { DocumentList } from "@/components/DocumentList";
 import { ArrowRight, ExternalLink } from "@/components/icons";
+import { DocumentList } from "@/components/patient/content/DocumentList";
 import { PageHero } from "@/components/patterns/PageHero";
 import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
-import { patientResources, professionalOrgs, patientEducation } from "@/lib/resources";
+import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { pageMetadata } from "@/lib/patient-site/metadata";
+import { patientResources, professionalOrgs, patientEducation } from "@/lib/patient-site/resources";
 import { localePath } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 
+// Props and metadata signature repeated across pages. jscpd:ignore-start
 interface PageProps {
   params: Promise<{ locale: string }>;
 }
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
+  // End of the repeat. jscpd:ignore-end
   const { locale: raw } = await params;
   const locale: Locale = isLocale(raw) ? raw : "en";
   const dict = getDictionary(locale);

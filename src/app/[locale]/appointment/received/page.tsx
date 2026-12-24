@@ -3,8 +3,8 @@ import { connection } from "next/server";
 
 import { Check, MessageSquare, Phone } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { consumeRequestReceipt } from "@/lib/portal/intake";
+import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { consumeRequestReceipt } from "@/lib/portal/requests/intake/intake";
 import { site } from "@/lib/site";
 
 export const runtime = "nodejs";

@@ -3,16 +3,16 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 
-import { Footer } from "@/components/Footer";
-import { Header } from "@/components/Header";
-import { JsonLd } from "@/components/JsonLd";
-import { LanguageChooser } from "@/components/LanguageChooser";
-import { NoticeBanner } from "@/components/NoticeBanner";
-import { fontVariables } from "@/lib/fonts";
-import { getDictionary, isLocale } from "@/lib/i18n";
+import { JsonLd } from "@/components/patient/JsonLd";
+import { Footer } from "@/components/patient/navigation/Footer";
+import { Header } from "@/components/patient/navigation/Header";
+import { LanguageChooser } from "@/components/patient/navigation/LanguageChooser";
+import { NoticeBanner } from "@/components/patient/NoticeBanner";
+import { fontVariables } from "@/lib/fonts/fonts";
+import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { site, localePath, localeDir, locales, BANNER_KEY } from "@/lib/site";
 import type { Locale } from "@/lib/site";
-import { TelemetryReporter } from "@/lib/telemetry-client";
+import { TelemetryReporter } from "@/lib/telemetry/telemetry-client";
 
 import "@/app/globals.css";
 

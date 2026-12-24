@@ -69,7 +69,7 @@ Everything after it (the eCW connection, the booking rules engine) builds on the
   - Extensions: `btree_gist` (powers the double-booking guard), `pg_trgm` and `unaccent`.
   - Grants reference Supabase's `anon` / `authenticated` / `service_role` about 377 times.
   - `staff_profiles.user_id` points at `auth.users`.
-- **Vercel.** `@vercel/analytics`, `@vercel/speed-insights`, `VERCEL_ENV`, `VERCEL_GIT_COMMIT_SHA`, the `/api/preview-environment` route, and a shared preview-password sign-in in `src/app/admin/actions.ts`.
+- **Vercel.** `@vercel/analytics`, `@vercel/speed-insights`, `VERCEL_ENV`, `VERCEL_GIT_COMMIT_SHA`, the `/api/preview-environment` route, and a shared preview-password sign-in in `src/app/admin/_auth/actions.ts`.
 - **Email.** Resend handles staff notifications and portal email.
 - **The best part of this codebase: the database is the authority.** Version checks, idempotency keys, exclusion constraints against double-booking, audit rows kept 6 years, and functions with an empty search path. None of it depends on Supabase, and all of it has to survive the move.
 
@@ -91,13 +91,13 @@ These are settled with Jason. Build on them rather than reopening them.
   - Deactivation takes effect on the next request.
   - Previews and staging keep a preset developer sign-in for seeded staff accounts, held only in the non-production Cognito pool.
     - Why it's allowed: the Security Rule applies only to ePHI ([164.302](https://www.ecfr.gov/current/title-45/section-164.302)), and unique user IDs and authentication are required only for systems "that maintain electronic protected health information" ([164.312](https://www.ecfr.gov/current/title-45/section-164.312)). Fictional data isn't PHI ([160.103](https://www.ecfr.gov/current/title-45/section-160.103)). AWS's BAA only restricts where PHI goes ([AWS HIPAA FAQ](https://aws.amazon.com/compliance/hipaa-compliance/)). The MFA mandate is still a [proposed rule](https://www.govinfo.gov/content/pkg/FR-2025-01-06/html/2024-30983.htm).
-    - This holds only while non-production has no real data, so production data never goes there. The login fails closed: off Vercel it needs `PORTAL_DEV_SIGN_IN=enabled`, and it never works when `APP_ENV` is `production` (`src/lib/portal/dev-sign-in.ts`). Note the scoping in the risk assessment.
+    - This holds only while non-production has no real data, so production data never goes there. The login fails closed: off Vercel it needs `PORTAL_DEV_SIGN_IN=enabled`, and it never works when `APP_ENV` is `production` (`src/lib/portal/auth/dev-sign-in.ts`). Note the scoping in the risk assessment.
 - **Email.** Resend stays. No email may contain patient information, because Resend has no BAA.
   - Why it can stay: AWS's BAA covers only AWS's own services and doesn't dictate the email vendor ([AWS HIPAA FAQ](https://aws.amazon.com/compliance/hipaa-compliance/)). HIPAA requires a BAA only with vendors that create, receive, maintain or transmit PHI for us ([45 CFR 164.502(e)](https://www.ecfr.gov/current/title-45/section-164.502#p-164.502(e))). Resend "cannot sign a Business Associate Agreement" ([Resend security FAQ](https://resend.com/security/gdpr.md)), so it may only ever carry email that holds no PHI.
   - What it sends today (checked in code 2026-10-09), none of which carries PHI:
-    - the new-request alert: fixed text plus a link to `/admin`, with no patient name, contact, reason or request link (`src/lib/portal/intake-notification.ts`)
+    - the new-request alert: fixed text plus a link to `/admin`, with no patient name, contact, reason or request link (`src/lib/portal/requests/intake/intake-notification.ts`)
     - its `[Test]` variant
-    - the notification-recipient confirmation and the staff invite (`src/lib/portal/management-email.ts`)
+    - the notification-recipient confirmation and the staff invite (`src/lib/portal/administration/management-email.ts`)
   - Cognito sends the sign-in emails (password reset, MFA codes, temporary passwords) itself unless a [custom email sender Lambda trigger](https://docs.aws.amazon.com/cognito/latest/developerguide/user-pool-lambda-custom-email-sender.html) routes them to a third party. Use that trigger to send them through Resend. (*TAG: Jason, today 5 - put the Resend API key in Secrets Manager in `wgi`, one secret per environment, and the Supabase database connection string in production's secret, so the agent can wire up email and the data copy without ever seeing the values.*)
   - Guardrails: never add a patient field or a request-specific link to an email template. List Resend in `docs/compliance/` as a vendor with no BAA that receives no PHI. If an email ever needs to name a patient or go to a patient, it moves to SES (HIPAA-eligible) or a vendor that signs a BAA.
 - **Environments.**

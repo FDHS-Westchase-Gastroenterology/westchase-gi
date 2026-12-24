@@ -3,14 +3,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { MessageSquare, Phone } from "@/components/icons";
+import { PrepBody } from "@/components/patient/content/PrepBody";
+import { PrintButton } from "@/components/patient/content/PrintButton";
 import { TextBand } from "@/components/patterns/TextBand";
-import { PrepBody } from "@/components/PrepBody";
-import { PrintButton } from "@/components/PrintButton";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { getPrep, prepDocs } from "@/lib/content/preps";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
+import { getPrep, prepDocs } from "@/lib/patient-site/content/preps";
+import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { pageMetadata } from "@/lib/patient-site/metadata";
+// Import repeated across the article pages. jscpd:ignore-start
 import { localePath, locales, site } from "@/lib/site";
+// End of the repeat. jscpd:ignore-end
 import type { Locale } from "@/lib/site";
 
 interface PageProps {

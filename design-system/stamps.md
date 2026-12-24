@@ -4,10 +4,10 @@ A stamp is a status badge: it carries words beside its color. Its paint follows 
 glass gradient in [color.md](color.md#the-glass-gradient); this guide maps statuses to stamps.
 
 `Badge` (`src/components/ui/badge.tsx`) makes the roles executable. A request's status renders
-through `LineStatusBadge` (`src/app/admin/(portal)/(home)/parts/badge.tsx`), a `<span>` that wears
+through `LineStatusBadge` (`src/app/admin/(portal)/requests/_presentation/badge.tsx`), a `<span>` that wears
 each status's paint under `.wgi-badge-*` with the status word as its words; use it for a request.
 An appointment's status on the Schedule wears `Badge` itself: `statusBadge()` in
-`schedule/week-card-model.ts` picks the variant and label, and `BADGE_PAINT` lays the same
+`schedule/_appointments/week-card-model.ts` picks the variant and label, and `BADGE_PAINT` lays the same
 `.wgi-badge-*` paint over it. A new stamp wears `Badge` and picks its variant by role, never by
 paint.
 
@@ -17,7 +17,7 @@ meaning is not a stamp.
 
 Four lowercase `RequestStatus` keys drive a request's stamp — `new`, `contacted`, `scheduled`,
 `closed` (`workflow/contracts.ts`). `LineStatusBadge` maps each to its paint and `STATUS_WORDS`
-(`src/lib/portal/filters/status.ts`) supplies the word, so no call site writes either; a durable
+(`src/lib/portal/requests/filters/status.ts`) supplies the word, so no call site writes either; a durable
 `RequestState` of `booked` becomes `scheduled` first, through `presentationStatus`.
 
 | Status | Variant | Paint | Words |

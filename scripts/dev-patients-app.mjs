@@ -2,13 +2,13 @@ import { readFileSync } from "node:fs";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { requestWorklistOutcomeSchema } from "../src/lib/portal/request-worklist/contracts.ts";
-import { readRequestWorklist } from "../src/lib/portal/request-worklist/service.ts";
 import {
   presentationStatus,
   normalizeRequestState,
   REQUEST_STATUSES,
-} from "../src/lib/portal/workflow/contracts.ts";
+} from "../src/lib/portal/requests/workflow/contracts.ts";
+import { requestWorklistOutcomeSchema } from "../src/lib/portal/requests/worklist/contracts.ts";
+import { readRequestWorklist } from "../src/lib/portal/requests/worklist/service.ts";
 import { digest } from "./dev-patients-store.mjs";
 import { loopbackOrigin } from "./dev-patients-target.mjs";
 

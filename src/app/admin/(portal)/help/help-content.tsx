@@ -23,8 +23,8 @@ import {
   HELP_TOPIC_ALIASES,
   helpTopicText,
   helpTopicVisible,
-} from "@/lib/portal/help-topics";
-import type { HelpGroup, HelpTopic } from "@/lib/portal/help-topics";
+} from "@/lib/portal/help/help-topics";
+import type { HelpGroup, HelpTopic } from "@/lib/portal/help/help-topics";
 
 import { HelpSample } from "./help-samples";
 

@@ -1,14 +1,14 @@
 import Link from "next/link";
 
-import { PortalPageHeader } from "@/app/admin/(portal)/portal-page-header";
+import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
 import {
   cancelMaintainerInvite,
   inviteMaintainer,
   revokeMaintainer,
-} from "@/app/admin/(portal)/settings/actions";
+} from "@/app/admin/(portal)/settings/_actions/actions";
 import { Check, ChevronRight, Plus } from "@/components/icons";
-import { requireRole } from "@/lib/portal/auth";
-import { getMaintainerAccessModel } from "@/lib/portal/maintainers";
+import { requireRole } from "@/lib/portal/auth/auth";
+import { getMaintainerAccessModel } from "@/lib/portal/website/maintainers";
 import {
   ATTENTION_HEADING,
   MAINTAINER_ACCESS_ROW,
@@ -24,7 +24,7 @@ import {
   WEBSITE_MAINTAINER_SERVICES,
   websiteAttentionItems,
   websiteProviderLink,
-} from "@/lib/portal/website-custody";
+} from "@/lib/portal/website/website-custody";
 
 import { MaintainerAccess } from "./maintainer-access";
 

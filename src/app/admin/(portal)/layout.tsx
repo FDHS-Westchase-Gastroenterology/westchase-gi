@@ -1,24 +1,27 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { logoutAction } from "@/app/admin/actions";
+import { logoutAction } from "@/app/admin/_auth/actions";
 import { ExternalLink, LogOut, Users } from "@/components/icons";
 import { SidebarMenuButton } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { getSessionUser } from "@/lib/portal/auth";
-import { getPortalReleaseState } from "@/lib/portal/release-briefing";
+import { getSessionUser } from "@/lib/portal/auth/auth";
+import { getPortalReleaseState } from "@/lib/portal/releases/release-briefing";
 import {
   isPortalReleaseEligible,
   PORTAL_RELEASE_BRIEFING,
-} from "@/lib/portal/release-briefing-content";
+} from "@/lib/portal/releases/release-briefing-content";
 
-import { PortalAccountLinks, PortalNav } from "./portal-nav";
-import { PortalReleaseProvider, PortalReleaseUtility } from "./portal-release-briefing";
-import { PortalSidebar, SidebarToggle } from "./portal-sidebar";
-import { TourProvider } from "./tour-runner";
+import { PortalAccountLinks, PortalNav } from "./_shell/navigation/portal-nav";
+import { PortalSidebar, SidebarToggle } from "./_shell/navigation/portal-sidebar";
+import { TourProvider } from "./_shell/onboarding/tour-runner";
+import {
+  PortalReleaseProvider,
+  PortalReleaseUtility,
+} from "./_shell/releases/portal-release-briefing";
 
-import "./wgi-paints.css";
+import "./_shell/wgi-paints.css";
 
 // The Front Desk Ledger: a persistent desktop index of the four work pages,
 // With Settings and Help in its account footer, becomes four thumb-reachable

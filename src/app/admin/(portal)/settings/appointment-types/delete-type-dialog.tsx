@@ -3,8 +3,8 @@
 import { useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/open-dialog";
-import type { SettingsSend } from "@/app/admin/(portal)/settings/use-settings-command";
+import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/_shared/open-dialog";
+import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { Button } from "@/components/ui/button";
 import type { SettingsType } from "@/lib/portal/scheduling/settings-contracts";
 

@@ -66,7 +66,7 @@ import { arrive } from "@/lib/motion";
  * under the band, `teal` the field recipe's focus ring.
  *
  * Consumers: the staff record card's start time
- * (src/app/admin/(portal)/(home)/parts/time-picker.tsx).
+ * (src/app/admin/(portal)/requests/_booking/time-picker.tsx).
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TimePicker({ className, size, children, ...props }: TimePickerProps) {

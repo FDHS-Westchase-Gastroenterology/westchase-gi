@@ -78,8 +78,8 @@ substituting: `font-extrabold` on a heading draws a synthetic bold of Trocchi 40
 
 | Register | Loaded faces | Loaded by |
 | --- | --- | --- |
-| Patient site | Lato 400, 700, 900; Trocchi 400; Be Vietnam Pro 400, 700, 900; Aleo 400; the Noto families | `src/lib/fonts.ts` |
-| Staff portal | Lato 400, 500, 600, 700, self-hosted; Trocchi 400 for the brand mark | `src/lib/portal-fonts.ts` |
+| Patient site | Lato 400, 700, 900; Trocchi 400; Be Vietnam Pro 400, 700, 900; Aleo 400; the Noto families | `src/lib/fonts/fonts.ts` |
+| Staff portal | Lato 400, 500, 600, 700, self-hosted; Trocchi 400 for the brand mark | `src/lib/fonts/portal-fonts.ts` |
 
 The portal's four weights follow the selected
 [calmer Lato treatment](https://www.figma.com/design/GrBLYZSAxioZ8syWPHChlb?node-id=44-260).

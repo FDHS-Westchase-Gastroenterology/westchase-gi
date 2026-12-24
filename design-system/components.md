@@ -38,7 +38,7 @@ the roadmap item beside each adopts it into `ui/`; a new consumer waits for that
 
 | Component | When | Real uses |
 | --- | --- | --- |
-| `Calendar` | The Received editor's custom range and the record card's callback or appointment day, through `HomeRangeCalendar` and `HomeDayCalendar`; the record card's booking month with open-time discs, through `BookingCalendar` ([item 6](roadmap.md#6-the-calendar)) | `parts/calendar.tsx`, `parts/booking-calendar.tsx` |
+| `Calendar` | The Received editor's custom range and the record card's callback or appointment day, through `HomeRangeCalendar` and `HomeDayCalendar`; the record card's booking month with open-time discs, through `BookingCalendar` ([item 6](roadmap.md#6-the-calendar)) | `parts/calendar.tsx`, `requests/_booking/booking-calendar.tsx` |
 | `RadioGroup` `RadioGroupItem` `ToggleGroup` `ToggleGroupItem` | The record card's outcome rows and follow-up choices, until [item 3](roadmap.md#3-choice-lists) moves them onto `ui/radio-group`, which new choice lists use | `record-card.tsx` |
 
 ## Route-owned compositions
@@ -59,10 +59,12 @@ below.
 | `PrintSeveralMenu` | Choosing which flyers to print together | `review-flyer-printer.tsx` |
 | `PortalFeedbackProvider` `PortalFeedbackMessage` | A result with no promise to follow, or one that has to outlive a toast; the settings managers report inline instead ([forms.md](forms.md#reporting-a-result)) | `home-workbench.tsx`, `print-controls.tsx`, `review-flyer-printer.tsx` |
 
-The staff home keeps its converted registry parts in `(home)/parts/`, repainted in `home.css`
-under `.wgi-*`. They are route-owned: outside the staff home, only the Schedule's person records
-import them (`patient-record-sheet.tsx`, `patient-booking-card.tsx`), because they are Home's
-full-record sheet and record card opened from the Schedule.
+The staff home's converted registry parts live with the shared request functionality, repainted
+in `home.css` under `.wgi-*`: `requests/_presentation/` holds the sheet, badge, collapsible and
+glyphs, and `requests/_booking/` holds the booking calendar and time picker. They are route-owned:
+outside the staff home and the request routes, only the Schedule's person records import them
+(`patient-record-sheet.tsx`, `patient-booking-card.tsx`), because they are Home's full-record
+sheet and record card opened from the Schedule.
 
 | Component | When | Real uses |
 | --- | --- | --- |
@@ -72,7 +74,7 @@ full-record sheet and record card opened from the Schedule.
 | `HomeCollapsible` `HomeCollapsibleTrigger` `HomeCollapsiblePanel` | The full record's request details ([overlays.md](overlays.md#the-full-record-sheet)) | `full-record-sheet-body.tsx` |
 | `HomeRangeCalendar` `HomeDayCalendar` | A custom received range; a callback or appointment day | `filter-bar.tsx`, `record-card.tsx` |
 | `PhoneGlyph` `ChevronGlyph` `CloseGlyph` | Home's stroke glyphs at the design's weights | `line-row.tsx`, `record-card.tsx`, `record-sheet-frame.tsx`, `full-record-sheet-body.tsx`, `patient-booking-card.tsx` |
-| `TimePicker` in `parts/time-picker.tsx` | The record card's start time, wrapping `ui/time-picker.tsx` ([dates-and-times.md](dates-and-times.md#time)) | `record-card.tsx` |
+| `TimePicker` in `requests/_booking/time-picker.tsx` | The record card's start time, wrapping `ui/time-picker.tsx` ([dates-and-times.md](dates-and-times.md#time)) | `record-card.tsx` |
 
 ## Patterns
 

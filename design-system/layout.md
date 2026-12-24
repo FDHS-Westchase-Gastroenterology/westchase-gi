@@ -59,7 +59,7 @@ the bottom of the screen. Work sits in `.portal-content`, 92rem wide at most, as
 (`--portal-surface`) on `--portal-canvas`, divided by hairlines.
 
 **Every portal page opens with a heading block.** `PortalPageHeader`
-(`src/app/admin/(portal)/portal-page-header.tsx`) is the shared one: `title` renders the `<h1>`,
+(`src/app/admin/(portal)/_shell/portal-page-header.tsx`) is the shared one: `title` renders the `<h1>`,
 while `description`, `meta`, `actions` and `back` (`{ href, label }`) each render only when
 passed. It is the only file that writes `.portal-page-header`, `.portal-page-title`,
 `.portal-page-description`, `.portal-page-meta` and `.portal-page-actions`, and it marks the back

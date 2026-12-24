@@ -3,8 +3,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { z } from "zod";
 
-import { devSignInEnabled } from "../../src/lib/portal/dev-sign-in";
-import { signInIdentifierField } from "../../src/lib/portal/staff-language";
+import { devSignInEnabled } from "../../src/lib/portal/auth/dev-sign-in";
+import { signInIdentifierField } from "../../src/lib/portal/help/staff-language";
 import { expectDenied, requireDecoded, requireText } from "../harness/assert";
 import { deleteAuditRows } from "../harness/audit-fixtures";
 import { publishableDb, seedAdmin, serviceDb } from "../harness/env";

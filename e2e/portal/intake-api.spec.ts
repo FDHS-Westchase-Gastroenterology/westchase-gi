@@ -2,7 +2,7 @@ import { createHash, createHmac, randomUUID } from "node:crypto";
 
 import { test, expect } from "@playwright/test";
 
-import { en } from "../../src/lib/dictionaries/en";
+import { en } from "../../src/lib/patient-site/localization/dictionaries/en";
 import {
   INTAKE_RATE_LIMIT,
   REQUEST_FIELD_LIMITS,

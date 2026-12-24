@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import type { ReactNode } from "react";
 
-import { ScheduleNavigation } from "./schedule-navigation";
-import { SchedulePeople } from "./schedule-people";
+import { ScheduleNavigation } from "./_navigation/schedule-navigation";
+import { SchedulePeople } from "./_search/schedule-people";
 
 import "@/app/admin/(portal)/(home)/home.css";
 

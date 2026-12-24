@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { openDatabase } from "@/lib/db/client";
 import type { Database } from "@/lib/db/client";
-import { readActivity } from "@/lib/portal/activity";
+import { readActivity } from "@/lib/portal/activity/activity";
 
 void describe("readActivity without a database", () => {
   void it("reports an unreachable database as unavailable", async () => {

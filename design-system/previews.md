@@ -18,7 +18,7 @@ popover temperament, and `data-instant` skips the motion.
 
 ## Hover previews
 
-The Schedule's day preview (`schedule/schedule-month.tsx` and `schedule-day.tsx`,
+The Schedule's day preview (`schedule/_month/schedule-month.tsx` and `schedule-day.tsx`,
 `.wgi-day-preview`) is the pattern:
 
 - **One root.** `Popover.createHandle()` serves every trigger, and the popup renders from the

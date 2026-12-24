@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { ConflictList } from "@/app/admin/(portal)/settings/needs-new-time";
+import { ConflictList } from "@/app/admin/(portal)/settings/_shared/needs-new-time";
 import {
   QUARTER_HOUR,
   WEEK_ORDER,
@@ -13,12 +13,12 @@ import {
   settingsFailureMessage,
   shortName,
   weekdayList,
-} from "@/app/admin/(portal)/settings/settings-model";
-import { SettingsSheet } from "@/app/admin/(portal)/settings/settings-sheet";
+} from "@/app/admin/(portal)/settings/_shared/settings-model";
+import { SettingsSheet } from "@/app/admin/(portal)/settings/_shared/settings-sheet";
 import type {
   SettingsSend,
   SettingsUndo,
-} from "@/app/admin/(portal)/settings/use-settings-command";
+} from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";

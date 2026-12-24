@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ArticleBody } from "@/components/ArticleBody";
 import { ArrowRight, Download, FileText, MessageSquare } from "@/components/icons";
+import { ArticleBody } from "@/components/patient/content/ArticleBody";
 import { TextBand } from "@/components/patterns/TextBand";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { educationTopics, getTopic } from "@/lib/content/education";
-import { documents } from "@/lib/documents";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
+import { educationTopics, getTopic } from "@/lib/patient-site/content/education";
+import { documents } from "@/lib/patient-site/documents";
+import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { pageMetadata } from "@/lib/patient-site/metadata";
 import { localePath, locales, site } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 

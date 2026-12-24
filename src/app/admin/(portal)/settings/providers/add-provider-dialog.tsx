@@ -3,11 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import {
+  clockRange,
+  dayRuns,
+  placeName,
+} from "@/app/admin/(portal)/settings/_shared/settings-model";
+import { SettingsSheet } from "@/app/admin/(portal)/settings/_shared/settings-sheet";
+import { useSettingsCommand } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { officeWeek } from "@/app/admin/(portal)/settings/providers/providers-model";
 import type { WeekWindow } from "@/app/admin/(portal)/settings/providers/providers-model";
-import { clockRange, dayRuns, placeName } from "@/app/admin/(portal)/settings/settings-model";
-import { SettingsSheet } from "@/app/admin/(portal)/settings/settings-sheet";
-import { useSettingsCommand } from "@/app/admin/(portal)/settings/use-settings-command";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";

@@ -46,7 +46,7 @@ or hooks, GraphQL, a browser-side Supabase client, Vercel cron, Vercel Edge runt
 
 Production's ledger holds 20 versions, `20260713074105` to `20260729172311`, with 6 tables and
 21 functions in `public`. `main` carries 21 migrations; `20260802005123_atomic_notification_recipient_mutations`
-is on `main` but not applied (the app tolerates it: `src/lib/portal/recipient-compatibility.ts`).
+is on `main` but not applied (the app tolerates it: `src/lib/portal/administration/recipient-compatibility.ts`).
 PR #224 carries 55. Production also lacks `btree_gist`, `pg_trgm` and `unaccent`, which only
 the later migrations create.
 
@@ -101,7 +101,7 @@ All in the server; there is no browser Supabase client.
 
 | Piece | Where | Replaces with |
 | --- | --- | --- |
-| Client construction | `src/lib/portal/server.ts`: `serverClient()` (cookie-bound, publishable key, 12 call sites) and `serviceClient()` (service-role key, 67 call sites) | Drizzle client with the app role |
+| Client construction | `src/lib/portal/infrastructure/server.ts`: `serverClient()` (cookie-bound, publishable key, 12 call sites) and `serviceClient()` (service-role key, 67 call sites) | Drizzle client with the app role |
 | `.rpc()` | 46 calls in 16 files, 50 distinct functions (41 literal names, 9 chosen at runtime in `scheduling/service.ts:104`, `:318` and `release-briefing.ts:53`) | Drizzle `sql` calls to the same functions |
 | `.from()` | 58 calls on 9 tables: `staff_profiles` 15, `notification_recipients` 12, `requests` 9, `audit_log` 7, `request_events` 5, `request_transitions` 4, `notification_outbox` 3, `portal_release_states` 2, `request_command_receipts` 1; plus the embedded `staff_tours` read in `auth.ts` | Drizzle queries |
 | Importers | 23 files in `src` (`src/proxy.ts`, 3 route files, 19 under `src/lib/portal/`) | — |
@@ -113,14 +113,14 @@ All in the server; there is no browser Supabase client.
 
 | Piece | Where | Replaces with |
 | --- | --- | --- |
-| Password sign-in, sign-out | `signInWithPassword`, `signOut({scope:"local"})` in `src/app/admin/actions.ts` | Cognito |
+| Password sign-in, sign-out | `signInWithPassword`, `signOut({scope:"local"})` in `src/app/admin/_auth/actions.ts` | Cognito |
 | Set or change password | `updateUser({password})` in `actions.ts:158` | Cognito |
 | Password reset request | `resetPasswordForEmail(email, {redirectTo: /admin/auth/confirm})` in `actions.ts:313` | Cognito forgot-password |
 | Link confirmation | `verifyOtp({token_hash, type})` in `actions.ts:350`, `:468`; pages under `src/app/admin/auth/confirm/` read `token_hash` from the URL fragment | Cognito confirmation codes or links |
 | PKCE callback | `exchangeCodeForSession` in `src/app/admin/auth/callback/route.ts:32` | Cognito, if hosted UI is used; otherwise removed |
 | Session check on each request | `getClaims()` in `src/proxy.ts:162`; public paths `/admin/login`, `/admin/forgot-password`, `/admin/auth/confirm`, `/admin/auth/callback` and review-flyer assets; fails closed | Cognito token check in the proxy |
-| Staff identity read | `getUser` in `src/lib/portal/auth.ts:168`; authorization comes from `staff_profiles`, not the JWT | Same lookup keyed by Cognito `sub` |
-| Invites | `admin.createUser` + `admin.generateLink({type:"invite"})` in `src/lib/portal/management.ts:496`, `:510`; the link is mailed through Resend, not Supabase | Cognito `AdminCreateUser` with the email sent through Resend |
+| Staff identity read | `getUser` in `src/lib/portal/auth/auth.ts:168`; authorization comes from `staff_profiles`, not the JWT | Same lookup keyed by Cognito `sub` |
+| Invites | `admin.createUser` + `admin.generateLink({type:"invite"})` in `src/lib/portal/administration/management.ts:496`, `:510`; the link is mailed through Resend, not Supabase | Cognito `AdminCreateUser` with the email sent through Resend |
 | Deactivation | `admin.updateUserById(..., {ban_duration:"876000h"})` in `management.ts:166`, `:745` | Cognito `AdminDisableUser` plus global sign-out |
 | Role in `app_metadata` | `management.ts:499`, `:814`–`:849` | Cognito group or custom attribute |
 | Delete, look up, list | `admin.deleteUser` (`:174`), `admin.getUserById` (`:587`, `:808`), `admin.listUsers` (`staff-identity.ts:69`); error codes `email_exists`, `user_already_exists` (`:140`) | Cognito admin APIs |
@@ -128,7 +128,7 @@ All in the server; there is no browser Supabase client.
 | Recovery email template | `supabase/templates/recovery.html` | Cognito custom email sender Lambda → Resend |
 | Local Auth settings | `supabase/config.toml` `[auth]`: JWT 3600 s, refresh rotation, signup off, 12-character passwords, OTP 3600 s, 60 s resend, rate limits | Cognito pool settings; INIT-1 sets 8 h idle and 24 h absolute sessions, MFA, lockout |
 | Hosted Auth settings (dashboard only) | Site URL, redirect allowlist, recovery template, OTP expiry, resend cooldown, custom SMTP, signup off, per environment (CONTRIBUTING.md "Shipping to production" item 5) | Cognito pool settings in Terraform |
-| Preview sign-in alias | `PORTAL_PREVIEW_USERNAME`/`PASSWORD` mapped to the seed admin when `devSignInEnabled()` (`src/lib/portal/dev-sign-in.ts`): on for `VERCEL_ENV` preview or development, or `PORTAL_DEV_SIGN_IN=enabled`; off whenever `APP_ENV` or `VERCEL_ENV` is production, and off when none is set | Preset developer sign-in in non-production only, behind the explicit flag (INIT-1) |
+| Preview sign-in alias | `PORTAL_PREVIEW_USERNAME`/`PASSWORD` mapped to the seed admin when `devSignInEnabled()` (`src/lib/portal/auth/dev-sign-in.ts`): on for `VERCEL_ENV` preview or development, or `PORTAL_DEV_SIGN_IN=enabled`; off whenever `APP_ENV` or `VERCEL_ENV` is production, and off when none is set | Preset developer sign-in in non-production only, behind the explicit flag (INIT-1) |
 | Users to carry over | 10 rows in Production `auth.users` | Recreated in Cognito; staff set a new password and enrol MFA (INIT-1) |
 
 The SMTP provider behind Supabase's recovery email is a dashboard setting that is not in the
@@ -146,9 +146,9 @@ Today these live in the Vercel environment store (Production and Preview) and `.
 | `WORKFLOW_COMMAND_HMAC_KEY` | `patients/commands.ts:21`, `scheduling/service.ts:59`, `clinical/service.ts:29`, `billing/service.ts:35`, `workflow/commands.ts:157`; **falls back to the service-role key when unset** | Secrets Manager, required |
 | `RESEND_API_KEY`, `RESEND_FROM` | `email-provider.ts` | Secrets Manager (INIT-1) |
 | `PORTAL_BASE_URL` | Redirect and invite URLs | Task environment |
-| `PORTAL_GITHUB_APP_ID`, `_INSTALLATION_ID`, `_PRIVATE_KEY` | `src/lib/portal/integrations.ts` | Secrets Manager |
+| `PORTAL_GITHUB_APP_ID`, `_INSTALLATION_ID`, `_PRIVATE_KEY` | `src/lib/portal/website/integrations.ts` | Secrets Manager |
 | `PORTAL_PREVIEW_USERNAME`/`PASSWORD`, `PORTAL_SEED_ADMIN_*`, `PORTAL_PROD_ADMIN_*` | Preview alias, seed and verification scripts, CI | Non-production secrets only |
-| `VERCEL_ENV`, `VERCEL_GIT_COMMIT_SHA` | Injected by Vercel; read in `src/lib/portal/dev-sign-in.ts` and `/api/preview-environment` | `APP_ENV` and `PORTAL_DEV_SIGN_IN` (already read by `dev-sign-in.ts`) and the image's commit SHA |
+| `VERCEL_ENV`, `VERCEL_GIT_COMMIT_SHA` | Injected by Vercel; read in `src/lib/portal/auth/dev-sign-in.ts` and `/api/preview-environment` | `APP_ENV` and `PORTAL_DEV_SIGN_IN` (already read by `dev-sign-in.ts`) and the image's commit SHA |
 | Script/CI-only: `SUPABASE_URL`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_SECRET_KEY`, `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `SUPABASE_DISPOSABLE_WORKDIR`, `PLAYWRIGHT_ALLOWED_SUPABASE_PROJECT_REF`, the `*_PROD` family, `SUPABASE_DEV_*`, `DEV_SEED_ALLOWED_PROJECT_REF` | `scripts/`, `e2e/`, workflows | Database URLs for each environment; the guard variables are rewritten for RDS hosts |
 
 **The service-role key doubles as four HMAC secrets.** Besides opening the database, it signs
@@ -176,14 +176,14 @@ password flows and rate-limit buckets, which is harmless at cut-over.
 | Build output | `next.config.ts` has no `output: "standalone"`; `distDir` from `NEXT_DIST_DIR` | Container image; `standalone` output is the usual route |
 | Files the server reads at runtime | `outputFileTracingIncludes` adds `./private/review-flyers/**/*` for the review-flyer routes | Copied into the image |
 | Image optimisation | `next/image` with the default loader in 12 files; no `images` config | Next's built-in optimiser in the container (needs `sharp`) |
-| Fonts | `next/font/google` in `src/lib/fonts.ts`, `portal-fonts.ts`, fetched at build time | The image build needs outbound network, or self-host the fonts |
-| Client IP | `clientAddress` in `src/lib/portal/client-address.ts`, used by the intake and telemetry rate limits: on Vercel (`VERCEL=1`) the first `x-vercel-forwarded-for` entry; elsewhere the `X-Forwarded-For` entry `TRUSTED_PROXY_HOPS` (default 1) from the right, ignoring `x-vercel-forwarded-for` | The load balancer stays in its default `append` mode with `routing.http.xff_client_port.enabled` off, and is the only way in to the tasks. With CloudFront in front, `TRUSTED_PROXY_HOPS=2` and the load balancer accepts only CloudFront |
+| Fonts | `next/font/google` in `src/lib/fonts/fonts.ts`, `portal-fonts.ts`, fetched at build time | The image build needs outbound network, or self-host the fonts |
+| Client IP | `clientAddress` in `src/lib/portal/infrastructure/client-address.ts`, used by the intake and telemetry rate limits: on Vercel (`VERCEL=1`) the first `x-vercel-forwarded-for` entry; elsewhere the `X-Forwarded-For` entry `TRUSTED_PROXY_HOPS` (default 1) from the right, ignoring `x-vercel-forwarded-for` | The load balancer stays in its default `append` mode with `routing.http.xff_client_port.enabled` off, and is the only way in to the tasks. With CloudFront in front, `TRUSTED_PROXY_HOPS=2` and the load balancer accepts only CloudFront |
 | Response headers | `headers()` in `next.config.ts` sends `Strict-Transport-Security: max-age=63072000; includeSubDomains`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'` and a `Permissions-Policy` denying camera, microphone and geolocation; `src/proxy.ts` then sets `Cache-Control: private, no-store` and `Referrer-Policy: no-referrer` on admin responses | Unchanged: Next sends them from the container too, except on the `next.config.ts` redirects, which carry none of them on `next start`; the load balancer inserts HSTS and `nosniff` on those. INIT-1 still adds a full Content-Security-Policy |
 | Redirects, `revalidatePath` (19 calls), `generateStaticParams`, `robots.ts`, `sitemap.ts` | Standard Next.js; `site.url` is `https://westchasegi.com` | Work the same in a long-running container; the in-memory cache is per task |
 | Preview attestation | `src/app/api/preview-environment/route.ts`: 404 unless `VERCEL_ENV === "preview"`; checks the Supabase ref, the client key and two columns; returns `{ok, projectRef, gitCommitSha, clientKeySafe, schemaCompatible}` for CI | Rebuilt for the new preview flow or removed |
-| Vercel host on paper | `src/lib/review-targets.json`: the master review QR flyer points at `https://westchase-gi.vercel.app/review`; the PDFs and QR images under `private/review-flyers/` are hash-pinned (`scripts/verify-review-flyers.mjs`) | Vercel project kept as a redirect only ([Settled defaults](#settled-defaults)) |
+| Vercel host on paper | `src/lib/reviews/review-targets.json`: the master review QR flyer points at `https://westchase-gi.vercel.app/review`; the PDFs and QR images under `private/review-flyers/` are hash-pinned (`scripts/verify-review-flyers.mjs`) | Vercel project kept as a redirect only ([Settled defaults](#settled-defaults)) |
 | Other Vercel host references | `scripts/capture-ui-reference.mjs:44` (`*.vercel.app` preview detection); `e2e/portal/review-flyers.spec.ts:533` (forbids `wgi-review-qr.vercel.app` and `/storage/v1/`) | Updated |
-| Staff-visible copy naming the providers | `src/lib/portal/website-custody.ts` ("Hosting = Vercel", links to the Vercel and Supabase dashboards, Porkbun, GitHub); asserted by `e2e/portal/website.spec.ts` | Rewritten for AWS |
+| Staff-visible copy naming the providers | `src/lib/portal/website/website-custody.ts` ("Hosting = Vercel", links to the Vercel and Supabase dashboards, Porkbun, GitHub); asserted by `e2e/portal/website.spec.ts` | Rewritten for AWS |
 | DNS | Porkbun | Route 53 (INIT-1) |
 | **Vercel analytics** (removal deferred) | `@vercel/analytics`, `@vercel/speed-insights` in `package.json`; mounted at `src/app/[locale]/layout.tsx:1`–`2`, `:152`–`153`; patient site only | Not rebuilt |
 
@@ -231,7 +231,7 @@ database and Auth directly.
 
 ## 10. Other third parties
 
-Unchanged by the move unless noted: Resend; the GitHub App (`src/lib/portal/integrations.ts`,
+Unchanged by the move unless noted: Resend; the GitHub App (`src/lib/portal/website/integrations.ts`,
 used by `maintainers.ts`); Porkbun (registrar, and DNS until Route 53); Google Fonts at build
 time; patient-facing links to eCW/healow, Hushforms, Google Maps and reviews, Facebook,
 Healthgrades. No error tracking, product analytics, CAPTCHA or payment SDK is installed.
@@ -255,7 +255,7 @@ Listed so nobody rebuilds them on AWS. Leave them in place until their own remov
 `20260906231144_patient_billing_ledger.sql` (tables `patient_billing_accounts`,
 `patient_billing_entries`, `patient_billing_receipts`; functions
 `portal_execute_billing_command`, `portal_read_patient_billing`) and its rollback; demo-data
-and `verify-schema.mjs` coverage. `src/lib/dictionaries/en.ts:339` "Insurance and Billing" is
+and `verify-schema.mjs` coverage. `src/lib/patient-site/localization/dictionaries/en.ts:339` "Insurance and Billing" is
 patient-site copy, not the feature.
 
 **Vercel analytics.** The two packages and the two mounts in `src/app/[locale]/layout.tsx`.
@@ -263,7 +263,7 @@ patient-site copy, not the feature.
 **First-party patient analytics** is separate from Vercel analytics and runs on our own
 database: migration `20260728223000_add_patient_analytics_daily.sql` (`private.analytics_daily`,
 `portal_record_analytics_event`), `/api/telemetry`, `src/lib/telemetry*.ts`,
-`src/lib/portal/telemetry.ts`, the `<TelemetryReporter>` mount, emitters in
+`src/lib/telemetry/server.ts`, the `<TelemetryReporter>` mount, emitters in
 `AppointmentForm`, `DocumentList`, `LanguageChooser`, `NoticeBanner`, and
 `e2e/portal/telemetry.spec.ts`. It carries over to RDS
 ([Settled defaults](#settled-defaults)). The staff release-briefing telemetry

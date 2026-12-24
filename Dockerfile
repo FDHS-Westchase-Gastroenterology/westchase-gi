@@ -14,7 +14,7 @@
 # to the two VOLUME paths at the end of this file.
 
 # Node 22 matches .nvmrc and CI. The digest pins the multi-platform index.
-FROM node:22.23.3-trixie-slim@sha256:154ba2f4d6fec323d28e4f4bb86bba4677f1223391a1979cf521304e03a98dfa AS base
+FROM node:22.24.0-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS base
 ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS deps

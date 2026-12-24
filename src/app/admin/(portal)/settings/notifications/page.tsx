@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { z } from "zod";
 
-import { PortalPageHeader } from "@/app/admin/(portal)/portal-page-header";
+import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
 import { NotificationsView } from "@/app/admin/(portal)/settings/notifications/notifications-view";
 import type { Recipient } from "@/app/admin/(portal)/settings/notifications/notifications-view";
 import { Plus } from "@/components/icons";
-import { requireRole } from "@/lib/portal/auth";
-import { portalSenderName } from "@/lib/portal/email-provider";
-import { NOTIFICATION_SUBJECT, notificationText } from "@/lib/portal/intake-notification";
-import { portalUrl, serviceClient } from "@/lib/portal/server";
+import { requireRole } from "@/lib/portal/auth/auth";
+import { portalSenderName } from "@/lib/portal/email/email-provider";
+import { portalUrl, serviceClient } from "@/lib/portal/infrastructure/server";
+import {
+  NOTIFICATION_SUBJECT,
+  notificationText,
+} from "@/lib/portal/requests/intake/intake-notification";
 
 import "@/app/admin/(portal)/settings/settings.css";
 

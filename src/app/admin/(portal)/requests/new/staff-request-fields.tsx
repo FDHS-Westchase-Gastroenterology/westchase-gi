@@ -2,7 +2,7 @@
 
 import type { FocusEvent, ReactNode } from "react";
 
-import { LOCATION_CHOICES, TIME_CHOICES } from "@/app/admin/(portal)/requests/format";
+import { LOCATION_CHOICES, TIME_CHOICES } from "@/app/admin/(portal)/requests/_presentation/format";
 import { CircleAlert } from "@/components/icons";
 import {
   Field,

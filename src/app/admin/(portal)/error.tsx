@@ -6,7 +6,7 @@ import { Activity } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 
-import { PortalPageHeader } from "./portal-page-header";
+import { PortalPageHeader } from "./_shell/portal-page-header";
 
 // Failures stay inside the authenticated workbench. We intentionally do not
 // Render or log the Error object here: upstream messages can contain sensitive

@@ -46,7 +46,7 @@ and every `role="alert"`. No hand-built pager remains for `Pagination` (`stock/p
 
 **Ready.** `(home)/parts/calendar.tsx` wraps `stock/calendar.tsx` twice, an approved exception:
 `HomeRangeCalendar` for the Received editor's range and `HomeDayCalendar` for the record card's
-callback or appointment day. `(home)/parts/booking-calendar.tsx` wraps it a third time as
+callback or appointment day. `requests/_booking/booking-calendar.tsx` wraps it a third time as
 `BookingCalendar`, the record card's booking month with open-time discs and day popovers. Adopt
 `Calendar` into `ui/`, keeping all three uses' behavior and paint.
 
@@ -93,7 +93,7 @@ a recorded exception. Its icons are part of it: the recipe asks 14px but they re
 
 ## 12. Portal type weights and heading family
 
-**Jason decides.** The portal loads Lato 400 to 700 and Trocchi 400 (`src/lib/portal-fonts.ts`) with
+**Jason decides.** The portal loads Lato 400 to 700 and Trocchi 400 (`src/lib/fonts/portal-fonts.ts`) with
 synthesis off, so 92 weight requests outside 400–700 in 13 files render at the nearest loaded
 weight, mostly 700: `.portal-page-title` and `.portal-auth-title` ask for 900
 ([typography.md](typography.md#recorded-drift)).

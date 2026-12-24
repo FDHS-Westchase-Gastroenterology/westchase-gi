@@ -140,7 +140,7 @@ export const buttonVariants = cva(
         /* Kept from the upstream registry as vocabulary; no consumer today. */
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]",
-        /* The booking strip's text actions ((home)/parts/booking-strip.tsx),
+        /* The booking strip's text actions (requests/_booking/booking-strip.tsx),
            whose paint home.css restates. */
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
@@ -148,7 +148,7 @@ export const buttonVariants = cva(
            wears it under data-glass="destructive". */
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20",
-        /* The week card's Open full record (schedule/week-appointment-card.tsx).
+        /* The week card's Open full record (schedule/_appointments/week-appointment-card.tsx).
            Cancels the wgi hover lift on purpose. */
         link: "text-primary underline-offset-4 hover:translate-y-0 hover:underline",
       },

@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 
-import { AuthCard } from "@/app/admin/auth-card";
-import { getSessionUser } from "@/lib/portal/auth";
-import { devSignInEnabled } from "@/lib/portal/dev-sign-in";
+import { AuthCard } from "@/app/admin/_auth/auth-card";
+import { getSessionUser } from "@/lib/portal/auth/auth";
+import { devSignInEnabled } from "@/lib/portal/auth/dev-sign-in";
 
 import { LoginForm } from "./login-form";
 

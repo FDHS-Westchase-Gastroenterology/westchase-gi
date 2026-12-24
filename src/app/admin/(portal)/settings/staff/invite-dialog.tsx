@@ -3,15 +3,15 @@
 import { useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
-import { inviteStaff } from "@/app/admin/(portal)/settings/actions";
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/open-dialog";
+import { inviteStaff } from "@/app/admin/(portal)/settings/_actions/actions";
+import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/_shared/open-dialog";
 import { ROLE_NAMES, ROLE_REACH } from "@/app/admin/(portal)/settings/staff/staff-model";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import type { InviteStaffResult } from "@/lib/portal/administration/management";
 import type { StaffRole } from "@/lib/portal/contracts";
-import type { InviteStaffResult } from "@/lib/portal/management";
 
 /* Invite someone (issue #355, Figma St4): the header's Invite opens this
    modal through the address (?invite=1), so Back closes it. One email and a

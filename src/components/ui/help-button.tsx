@@ -11,8 +11,8 @@ import {
   helpSegments,
   helpTopic,
   helpTopicHref,
-} from "@/lib/portal/help-topics";
-import type { HelpText, HelpTopic } from "@/lib/portal/help-topics";
+} from "@/lib/portal/help/help-topics";
+import type { HelpText, HelpTopic } from "@/lib/portal/help/help-topics";
 
 import { buttonVariants } from "./button-variants";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "./popover";
@@ -21,7 +21,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 /*
  * A help button (issue #358, Figma U4 "Help button on Hours"): a round "?"
  * beside the control it explains, for a step that is hard to guess. It
- * takes a topic id from src/lib/portal/help-topics.ts, the list the Help
+ * takes a topic id from src/lib/portal/help/help-topics.ts, the list the Help
  * page reads, so the answer is the same in both places.
  *
  * Composed from ui/ recipes: the trigger is the Button recipe's outline

@@ -40,9 +40,9 @@ is given where one exists. When a guide and this list disagree, fix the guide.
 - **Tier** — where a component lives and what that implies: `stock/` (registry source kept for
   the local bundle), `ui/` (brand recipes), `patterns/` (brand compositions), domain (colocated
   with a route). See [components.md](components.md#component-tiers).
-- **Route-owned part** — a component that lives beside the one route that renders it and is
-  not a tier of its own: the staff home's `parts/` folder holds `HomePopover`, `HomeSheet`,
-  `LineStatusBadge`, `HomeDayCalendar` and its `TimePicker` wrapper.
+- **Route-owned part** — a component that lives with the routes that render it and is not a tier
+  of its own: `requests/_presentation/` holds `HomeSheet`, `HomeCollapsible` and
+  `LineStatusBadge`, and `requests/_booking/` holds the `TimePicker` wrapper.
 - **Recorded exception** — a place the code departs from a rule on purpose, written down with
   its reason in the guide that owns the rule. A departure that no guide records is drift.
 - **Drift** — code that breaks a rule without a recorded exception. Drift is fixed or added to the

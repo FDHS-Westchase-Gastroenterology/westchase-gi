@@ -17,7 +17,9 @@ const PROVIDER_IDS = {
   mendoza: "alfredo-mendoza",
   taylor: "taylor-emmerman",
 };
-const manifestPath = fileURLToPath(new URL("../src/lib/review-targets.json", import.meta.url));
+const manifestPath = fileURLToPath(
+  new URL("../src/lib/reviews/review-targets.json", import.meta.url),
+);
 const assetDirectory = fileURLToPath(new URL("../private/review-flyers/", import.meta.url));
 
 const flyerAssetSchema = z.object({

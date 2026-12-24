@@ -2,21 +2,30 @@
 
 This document explains how the repository is put together, what runs during a request, where
 state lives, and which files own each behavior. It is for maintainers who need a correct map
-before changing code.
+before changing code. Someone new to the repository should be able to start at a control on a
+screen and follow it here to the database row it changes.
 
 For setup, verification, pull requests, and release procedure, use
-[`CONTRIBUTING.md`](CONTRIBUTING.md). Product truth lives in `PRODUCT.md`, design rules in
-`DESIGN.md`, hard agent rules in `AGENTS.md`, and custody facts in `README.md`. The staff-facing
-appointment-request states and commands are owned by `src/lib/portal/workflow/contracts.ts`.
-
-For staff-portal frontend integration, use [FRONTEND-HANDOFF.md](FRONTEND-HANDOFF.md). It connects
-the contracts below to staff controls, error handling, and the remaining UI acceptance work.
+[`CONTRIBUTING.md`](CONTRIBUTING.md). Design rules live in [`DESIGN.md`](DESIGN.md), hard agent
+rules in [`AGENTS.md`](AGENTS.md), and custody facts in [`README.md`](README.md). The
+staff-facing appointment-request states and commands are owned by
+`src/lib/portal/requests/workflow/contracts.ts`.
 
 This file records intended design. Executable contracts show current behavior. If they disagree,
 treat the disagreement as a defect and fix both in the same change. Neither source is
 automatically right.
 
+Find your way around:
+
 - [System in one page](#system-in-one-page) names the surfaces, layers, and external systems.
+- [Source tree](#source-tree) is the annotated directory map, with the rule for placing a module.
+- [Features and their owners](#features-and-their-owners) says which directories own each feature,
+  which services stand behind each staff workspace, and how the business entities relate.
+- [Interfaces](#interfaces) lists every HTTP interface and Server Action.
+- [Common starting points](#common-starting-points) maps a change to the file to open first.
+
+Understand how it runs:
+
 - [Assembly and request execution](#assembly-and-request-execution) explains build-time assembly
   and request dispatch.
 - [Main execution paths](#main-execution-paths) follows patient reads, intake, and staff work.
@@ -25,7 +34,6 @@ automatically right.
 - [Behavior-owning subsystems](#behavior-owning-subsystems) covers Auth, email, telemetry, and
   protected artifacts.
 - [Proof map](#proof-map) shows where the architecture is tested.
-- [Common starting points](#common-starting-points) maps changes to their owning files.
 
 ## System in one page
 
@@ -83,6 +91,323 @@ Application deploys and database promotions are separate. Merging `main` deploys
 application. A committed migration reaches Production only through a separate, explicit
 decision.
 
+## Source tree
+
+A directory names the responsibility of the code inside it. A folder that starts with `_` is a
+Next.js private folder: it holds implementation and never becomes a URL. A folder in parentheses
+groups routes without adding to the path. Every other folder under `src/app` is part of a URL.
+
+### Directory map
+
+```text
+westchase-gi/
+├── src/                        application source
+│   ├── proxy.ts                locale redirect, legacy-query scrubbing, admin session refresh
+│   ├── app/                    routes
+│   │   ├── [locale]/           patient website, five languages
+│   │   ├── review/             public review hub, the target of the printed QR code
+│   │   ├── admin/              staff portal (expanded below)
+│   │   ├── api/                HTTP interfaces
+│   │   └── globals.css · robots.ts · sitemap.ts
+│   ├── components/
+│   │   ├── patient/            patient-website components
+│   │   │   ├── navigation/     header, footer, language chooser
+│   │   │   ├── appointment/    the appointment request form
+│   │   │   ├── locations/      office cards, hours, maps
+│   │   │   ├── physicians/     physician profile card viewer
+│   │   │   ├── content/        articles, prep instructions, documents, print button
+│   │   │   └── JsonLd · NoticeBanner · TestimonialRail
+│   │   ├── ui/                 brand recipes, used by both products
+│   │   ├── patterns/           brand compositions two or more surfaces share
+│   │   ├── icons/              icon components
+│   │   └── stock/              registry source, kept as input to the design bundle
+│   ├── lib/                    application logic and infrastructure (expanded below)
+│   └── assets/                 font files
+├── public/                     public static assets
+├── private/                    protected artifacts: the approved review-flyer files
+├── supabase/                   migrations, their rollbacks, and seed data
+├── test/unit/                  isolated tests, no database
+├── e2e/                        public/ · portal/ · boundaries/ · harness/
+├── scripts/                    operational and verification commands
+├── tools/                      development tooling
+├── design-system/              the design-system guides DESIGN.md indexes
+├── ui-reference/               visual regression reference
+└── docs/                       compliance, initiative, and migration records
+```
+
+The staff portal:
+
+```text
+src/app/admin/
+├── layout.tsx · portal-workbench.css
+├── login/ · forgot-password/ · set-password/ · auth/     signed-out and account-setup routes
+├── _auth/                      the card those screens share, and the Auth Server Actions
+└── (portal)/                   signed-in routes; layout.tsx requires a session
+    ├── _shell/                 everything around a workspace
+    │   ├── navigation/         sidebar, mobile bar, Settings panes
+    │   ├── onboarding/         first-sign-in tours
+    │   ├── releases/           release announcement and its engagement actions
+    │   ├── feedback/           save toasts and the one current result on a page
+    │   └── portal-page-header.tsx · wgi-paints.css
+    ├── _shared/                helpers several workspaces use, owned by none of them
+    │   ├── calendar/           practice-local dates, weeks, and display names
+    │   ├── output/             guard for a control that hands a file to the browser
+    │   └── records/            the open record's address, ?request= and ?patient=
+    ├── (home)/                 /admin — the front desk's working list
+    │   ├── _dashboard/         assembles the page: workbench, list, sheet, dialogs
+    │   ├── _worklist/          the table, a row, and the card that detaches from it
+    │   ├── _filters/           filter bar, suggestions, filter editing, empty state
+    │   └── home.css            styles for Home and for the request surfaces it introduced
+    ├── requests/               one appointment request, wherever it is opened
+    │   ├── _queue/             reads requests and turns them into display lines
+    │   ├── _record/            the full record: sheet, frame, sections, history
+    │   ├── _workflow/          the record card; contact, booking-handoff, close, and note actions
+    │   ├── _booking/           availability and booking from a record
+    │   ├── _presentation/      request badges, glyphs, formatting, sheet and collapsible parts
+    │   ├── new/                adding a request for a caller (a dialog, not a route)
+    │   └── print/              /admin/requests/print; _selection/ chooses what to print
+    ├── schedule/               /admin/schedule — the calendar
+    │   ├── _navigation/        Day/Week/Month switch, toolbar, shortcuts, minute clock
+    │   ├── _month/ · _week/    those two views
+    │   ├── _day/               the Day view and dragging; hours/ is its Hours sheet
+    │   ├── _grid/              grid calculations Day and Week share
+    │   ├── _appointments/      appointment cards and the Schedule's Server Actions
+    │   ├── _search/            finding a person and opening what was found
+    │   └── _records/           a patient's record and a request's record, opened here
+    ├── settings/               /admin/settings
+    │   ├── providers/ · locations/ · appointment-types/     scheduling configuration
+    │   ├── staff/ · notifications/                          accounts and recipients
+    │   ├── software/           repository maintainers and website custody
+    │   ├── _shared/            editor sheet, settings command hook, failure copy
+    │   ├── _actions/           the Server Actions every pane saves through
+    │   └── mutations/          the same administration operations over HTTP
+    ├── audit/                  /admin/audit — Activity
+    │   └── _activity/ · _technical/ · _releases/
+    ├── review-flyers/          /admin/review-flyers
+    │   ├── _cards/ · _downloads/ · _printing/
+    │   └── assets/[filename]/ · zip/[key]/                  protected file routes
+    ├── help/                   /admin/help
+    └── registry/               permanent redirect to settings/software
+```
+
+Application logic:
+
+```text
+src/lib/
+├── portal/                     staff-portal and intake logic, grouped by business responsibility
+│   ├── requests/               appointment requests
+│   │   ├── intake/             validate, throttle, store, notify; one-time receipts
+│   │   ├── worklist/           the paged queue read and the attention order
+│   │   ├── workflow/           states, commands, transition policy, history read
+│   │   ├── record/             the whole record, for the sheet and the printed page
+│   │   ├── filters/            filter definitions and their URL form
+│   │   ├── printing/           print selection and the audited packet
+│   │   └── business-time.ts    practice-local time for request timestamps
+│   ├── patients/               registry commands, reads, and registering a requester
+│   ├── scheduling/             appointments, availability, hours, scheduling configuration
+│   ├── clinical/               clinical notes and document references
+│   ├── billing/                the patient ledger
+│   ├── activity/               the activity read and the audit writer
+│   ├── administration/         staff accounts and notification recipients
+│   ├── website/                GitHub maintainer access and website custody facts
+│   ├── releases/ · onboarding/ · help/     announcement, tour, and Help content and state
+│   ├── auth/                   sessions, requireRole, staff names, dev sign-in gate
+│   ├── email/                  the email interface and its Resend adapter
+│   ├── infrastructure/         server clients, private JSON requests, client address
+│   ├── contracts.ts            vocabulary several features share: intake, staff, auth, audit
+│   └── rows.ts                 row shapes several features share
+├── patient-site/               patient-website content and rules
+│   ├── localization/           locale guard, dictionaries, remembered language
+│   ├── content/                blog, education, and procedure-prep articles
+│   └── documents · metadata · providers · resources · services · testimonials
+├── telemetry/                  event contract, browser reporter, transport, server.ts
+├── reviews/                    flyer manifest, flyer lookup, archive builder
+├── fonts/                      patient-site and portal font loaders
+├── db/                         the direct Postgres client and generated schema
+└── site.ts · json.ts · motion.ts · utils.ts     facts and helpers both products use
+```
+
+### Where a module goes
+
+1. Code one route uses lives in that route's folder, in the private folder named for its job.
+2. Request code that Home and Schedule both use lives in `requests/`, never in either workspace.
+   Scheduling code that Day and Week both use lives in `schedule/_grid/` or
+   `schedule/_appointments/`.
+3. A helper with no feature of its own that several workspaces use goes in `_shared/`. Something
+   the frame around every workspace needs goes in `_shell/`.
+4. Business rules, database access, and calls to other systems go in `src/lib/portal/<feature>/`.
+   A route folder holds the screen and the Server Action that connects it to the service.
+5. A component both products use follows the tiers in
+   [components.md](design-system/components.md#component-tiers).
+
+Files under `src/lib/portal/` follow one naming convention. A feature has only the files it needs.
+
+| File | Holds |
+| --- | --- |
+| `contracts.ts` | Accepted inputs, outputs, types, and validation schemas; safe to import in the browser |
+| `commands.ts` | Operations that change durable state |
+| `reads.ts` | Reads, and the assembly of what they return |
+| `service.ts` | One entry point that dispatches a feature's operations to their database functions |
+| `rows.ts` | Decoding of database results |
+| `http.ts` | Mapping from outcomes to HTTP statuses |
+| `machine.ts` | The pure decision about which transition is legal |
+
+Under `src/app`, `actions.ts` and `*-actions.ts` are Server Actions.
+
+Imports use `./` inside a folder and `@/` everywhere else; `../` is a lint error. Import the
+module that defines a thing: there are no barrel files that re-export a directory.
+
+### Modules that serve more than one owner
+
+These modules cross a boundary on purpose. Check every consumer before changing one.
+
+| Module | Lives with | Also used by |
+| --- | --- | --- |
+| `(home)/home.css` | Home | The record, record card, booking controls, and print sheet under `requests/` wear classes only this file defines, and none of them imports it. The route that shows them must: Home does, and so do the Schedule layout, Day, and Week |
+| `schedule/_week/schedule-week.css` | Week view | `schedule/_day/schedule-day.tsx` imports it before its own stylesheet, because Day opens the same appointment card |
+| `settings/settings.css` | Settings | Each of the six pane pages imports it: providers, locations, appointment types, staff, notifications, and software. The Settings layout does not, so a new pane must |
+| `(home)/_worklist/panel-lane.ts` | Home's detaching card | `requests/_record/full-record-sheet-geometry.ts`, so the sheet leaves room for the card |
+| `(home)/_filters/` | Home's filter bar | `requests/print/_selection/print-sheet-body.tsx`, which filters the same lines |
+| `requests/_presentation/format.ts` | Request presentation | Activity's page, sentences, and release history, for status labels and received times; the Schedule's appointment cards and search, for phone numbers |
+| `requests/_record/sheet-coexistence.ts` | The record sheet | Home's row, lane, and card detaching, which share its dismissal rules |
+| `schedule/_appointments/week-actions.ts` | Schedule appointments | Every Schedule area. It carries appointment commands, availability, people search, and the patient record read, and serves Day as well as Week |
+| `settings/_shared/settings-model.ts`, `settings/providers/providers-model.ts` | Settings | The Schedule's Hours sheet, search, and patient record, for shared labels and hours arithmetic |
+| `_shared/calendar/week-calendar.ts` | Shared calendar | Schedule, Settings, and Activity. Its name predates the other two |
+| `review-flyers/_cards/flyer-files.ts` | Flyer cards | Downloads and printing, for a file's address |
+| `src/lib/portal/contracts.ts` | Portal root | Intake, staff, Auth, and audit code, and the patient form |
+
+## Features and their owners
+
+`P/` stands for `src/app/admin/(portal)/` and `L/` for `src/lib/portal/` in the tables from here
+to [Interfaces](#interfaces).
+
+### Responsibilities
+
+| Feature | Owns | Screen and actions | Application logic | Durable state |
+| --- | --- | --- | --- | --- |
+| Patient website | Pages, copy, documents, languages | `src/app/[locale]/`, `src/components/patient/` | `src/lib/patient-site/`, `src/lib/site.ts` | None; content is in source |
+| Website intake | Accepting a request from the public form | `src/components/patient/appointment/AppointmentForm.tsx`, `src/app/api/requests/` | `L/requests/intake/` | `requests`, `request_events`, `notification_outbox` |
+| Request worklist | Which requests need attention, in what order | `P/(home)/`, `P/requests/_queue/` | `L/requests/worklist/`, `L/requests/filters/` | `requests` |
+| Request record | One request in full, and its history | `P/requests/_record/` | `L/requests/record/`, `L/requests/workflow/reads.ts` | `requests`, `request_transitions`, `request_events` |
+| Request workflow | Contact attempts, follow-ups, handoffs, closing | `P/requests/_workflow/` | `L/requests/workflow/` | `requests`, `request_transitions`, `request_command_receipts` |
+| Staff-added requests | A request taken over the phone or at the desk | `P/requests/new/` | `L/contracts.ts` (fields); the action calls its database function directly | `requests`, `staff_request_receipts` |
+| Request printing | The audited packet | `P/requests/print/` | `L/requests/printing/` | Reads only, plus one `audit_log` row |
+| Patients | Lasting identity, demographics, request links | `P/schedule/_search/`, `P/schedule/_records/` | `L/patients/` | `patients`, `patient_request_links`, `patient_revisions`, `patient_command_receipts` |
+| Appointments | Booking, moving, cancelling, visit status | `P/schedule/`, `P/requests/_booking/` | `L/scheduling/` | `appointments`, `scheduling_changes`, `scheduling_command_receipts` |
+| Scheduling configuration | Providers, offices, visit types, hours, time off | `P/settings/{providers,locations,appointment-types}/`, `P/schedule/_day/hours/` | `L/scheduling/` | `scheduling_providers`, `scheduling_locations`, `appointment_types`, `provider_hours`, `provider_time_exceptions` |
+| Clinical records | Notes, document references, signing | Read-only lists in `P/schedule/_records/patient-record-sheet.tsx` | `L/clinical/` | `patient_clinical_records`, `patient_clinical_revisions`, `clinical_signers`, `clinical_command_receipts` |
+| Billing | Charges, payments, refunds, balances | No screen yet; `POST /api/admin/billing` only | `L/billing/` | `patient_billing_accounts`, `patient_billing_entries`, `patient_billing_receipts` |
+| Administration | Staff accounts and notification recipients | `P/settings/{staff,notifications}/` | `L/administration/` | Supabase Auth, `staff_profiles`, `notification_recipients` |
+| Website administration | Repository maintainers, custody facts | `P/settings/software/` | `L/website/` | GitHub; attempts are in `audit_log` |
+| Activity | Who did what | `P/audit/` | `L/activity/` | `audit_log` |
+| Review flyers | Approved flyers, printing, downloads | `P/review-flyers/` | `src/lib/reviews/` | `private/review-flyers/` |
+| Review hub | The page the printed master QR code opens | `src/app/review/` | `src/lib/site.ts`, from `src/lib/reviews/review-targets.json` | None; destinations are in source |
+| Shell | Navigation, tours, announcements, feedback | `P/_shell/`, `P/layout.tsx`, `P/help/` | `L/onboarding/`, `L/releases/`, `L/help/` | `portal_release_states`, `staff_tours` |
+| Staff sign-in | Identity, sessions, passwords | `src/app/admin/_auth/` and the Auth routes | `L/auth/` | Supabase Auth, `staff_profiles` |
+| Patient-site telemetry | Anonymous counts | `src/app/[locale]/layout.tsx` | `src/lib/telemetry/` | `private.analytics_daily` |
+
+### Staff workspaces and their services
+
+| Workspace | Reads on load | Changes state through |
+| --- | --- | --- |
+| Home, `/admin` | `P/requests/_queue/queue.ts` → `L/requests/worklist/service.ts`; staff names from `L/auth/staff-identity.ts` | Record card: `P/requests/_workflow/workflow-actions.ts` → `L/requests/workflow/`. Booking: `P/requests/_booking/booking-actions.ts` → `L/patients/register.ts`, `L/scheduling/service.ts`. Add request: `P/requests/new/actions.ts` |
+| Full-record sheet, on Home | `P/requests/_record/record-actions.ts` → `L/requests/record/reads.ts` | Nothing; it reads beside the record card |
+| Schedule, `/admin/schedule` | `L/scheduling/service.ts` for the view being shown | `P/schedule/_appointments/week-actions.ts` → `L/scheduling/service.ts`; hours: `P/schedule/_day/hours/day-hours-actions.ts` → the same service |
+| Records opened on the Schedule | `week-actions.ts` → `L/patients/reads.ts`, `L/clinical/service.ts`, `P/requests/_queue/` | The same record card and booking actions as Home; notes: `P/requests/_workflow/actions.ts` |
+| Settings: providers, locations, appointment types | `readSchedulingSettings` in `L/scheduling/service.ts` | `P/settings/_shared/use-settings-command.ts` → `P/settings/_actions/schedule-actions.ts` → `L/scheduling/service.ts` |
+| Settings: staff, notifications | `staff_profiles` and `notification_recipients`, read by the page | `P/settings/_actions/actions.ts` → `L/administration/management.ts` |
+| Settings: software | `L/website/maintainers.ts`, `L/website/website-custody.ts` | `P/settings/_actions/actions.ts` → `L/website/maintainers.ts` → GitHub |
+| Activity, `/admin/audit` | `L/activity/activity.ts`, `L/releases/release-engagement.ts` | Nothing |
+| Print requests | `L/requests/printing/request-print.ts` | One audit row, before anything prints |
+| Review flyers | `src/lib/reviews/review-flyers.ts` | Nothing |
+| Help | `L/help/`, `L/onboarding/tours.ts` | Replaying a tour: `P/_shell/onboarding/tour-actions.ts` |
+
+### How the business entities relate
+
+```text
+Appointment request ──── may be linked to one ───► Patient
+        │                                             │
+        │ may be the source of                        ├─► Appointments       many
+        └────────────► Appointment                    ├─► Clinical records   optional; may cite an appointment
+                                                      └─► Billing ledger     optional; may cite an appointment
+```
+
+| Entity | What it is | Owner |
+| --- | --- | --- |
+| Appointment request | Someone asking for an appointment: contact attempts, follow-up, notes, outcome | `L/requests/` |
+| Patient | A lasting identity, with demographics and request links | `L/patients/` |
+| Appointment | A reserved visit with a provider, office, and time | `L/scheduling/` |
+| Clinical record | A note or document reference, with revisions and a signature | `L/clinical/` |
+| Billing entry | A charge, payment, adjustment, refund, or reversal on a patient's ledger | `L/billing/` |
+| Staff member | A person who can sign in, and their role | `L/auth/`, `L/administration/` |
+| Audit record | Evidence of a staff operation, without patient text | `L/activity/` |
+
+- A request needs no patient. A request belongs to at most one patient; a patient can have several
+  requests.
+- A patient needs no request, appointment, clinical record, or bill.
+- An appointment always belongs to one patient. Its source request is optional and must be linked
+  to that same patient.
+- Clinical records and billing entries belong to a patient. Any appointment they cite must be that
+  patient's.
+- **A booking handoff is not an appointment.** `confirmBookingHandoff` records on the request that
+  a visit was booked, with the time staff entered. `bookFromCard` reserves a slot, creates the
+  appointment, and marks the request Booked in one transaction.
+- Each entity has its own lifetime. Deleting an expired request removes its links and leaves the
+  patient, appointments, clinical records, and ledger in place
+  ([Patient-request data lifecycle](#patient-request-data-lifecycle)).
+
+## Interfaces
+
+Staff screens change state through Server Actions. The `/api/admin/**` interfaces expose the same
+services to an active, onboarded staff session over private same-origin JSON; no screen in this
+repository calls them today. An interface existing does not mean a control for it does.
+
+### HTTP interfaces
+
+| Interface | Handler | Delegates to | Caller |
+| --- | --- | --- | --- |
+| `POST /api/requests` | `src/app/api/requests/route.ts` | `L/requests/intake/intake.ts` | The appointment form |
+| `POST /api/requests/form` | `src/app/api/requests/form/route.ts` | `L/requests/intake/intake.ts`, then a `303` to the receipt page | The same form without JavaScript |
+| `POST /api/telemetry` | `src/app/api/telemetry/route.ts` | `src/lib/telemetry/server.ts` | The patient-site reporter |
+| `GET /api/health` | `src/app/api/health/route.ts` | Nothing | Liveness checks |
+| `GET /api/preview-environment` | `src/app/api/preview-environment/route.ts` | `L/infrastructure/server.ts` | CI, to confirm which database a Preview uses |
+| `POST /api/admin/request-worklist` | `src/app/api/admin/request-worklist/route.ts` | `L/requests/worklist/service.ts` | Staff session |
+| `POST /api/admin/patients` | `src/app/api/admin/patients/route.ts` | `L/patients/commands.ts` | Staff session |
+| `GET /api/admin/patients/[id]` | `src/app/api/admin/patients/[id]/route.ts` | `L/patients/reads.ts` | Staff session |
+| `POST /api/admin/patients/search` | `src/app/api/admin/patients/search/route.ts` | `L/patients/reads.ts` | Staff session |
+| `POST /api/admin/scheduling` | `src/app/api/admin/scheduling/route.ts` | `L/scheduling/service.ts` | Staff session |
+| `POST /api/admin/clinical` | `src/app/api/admin/clinical/route.ts` | `L/clinical/service.ts` | Staff session |
+| `POST /api/admin/billing` | `src/app/api/admin/billing/route.ts` | `L/billing/service.ts` | Staff session |
+| `GET /admin/auth/callback` | `src/app/admin/auth/callback/route.ts` | `L/auth/auth.ts` | Supabase Auth's PKCE return; invite and recovery links open `/admin/auth/confirm` |
+| `POST /admin/settings/mutations` | `P/settings/mutations/route.ts` | `L/administration/management.ts`, `L/website/maintainers.ts`; each mutation requires an administrator | Staff session; the authorization specs use it |
+| `GET /admin/review-flyers/assets/[filename]` | `P/review-flyers/assets/[filename]/route.ts` | `src/lib/reviews/review-flyers.ts` | Flyer previews, printing, single-file downloads |
+| `GET /admin/review-flyers/zip/[key]` | `P/review-flyers/zip/[key]/route.ts` | `src/lib/reviews/store-zip.ts` | A flyer's "All three, as one .zip" |
+
+### Server Actions
+
+Every action that touches protected data calls `requireRole` before it reads or writes. The
+database function rechecks the actor, version, and retry key wherever a command can conflict.
+
+| File | Actions | Called from | Reaches |
+| --- | --- | --- | --- |
+| `src/app/admin/_auth/actions.ts` | `loginAction`, `logoutAction`, `requestPasswordResetAction`, `confirmAuthLinkAction`, `setPasswordAction`, `recoverPasswordAction` | The Auth screens; the portal layout, to sign out | Supabase Auth, `portal_complete_staff_onboarding`, `portal_record_staff_password_reset` |
+| `P/requests/_workflow/workflow-actions.ts` | `recordContactAttempt`, `recordContactAndClose`, `confirmBookingHandoff`, `closeRequest` | The record card, through `use-record-commit.ts` | `L/requests/workflow/commands.ts` → `portal_execute_request_command` |
+| `P/requests/_workflow/actions.ts` | `addRequestNote` | The note composer on the Schedule's patient and request records | `portal_add_request_note` |
+| `P/requests/_booking/booking-actions.ts` | `readCardMonth`, `bookFromCard` | The booking calendar, on Home and on the Schedule | `L/scheduling/service.ts` → `portal_schedule_month_availability`, `portal_execute_appointment_command` |
+| `P/requests/_record/record-actions.ts` | `readFullRecord` | The full-record sheet and the print preview | `L/requests/record/reads.ts` |
+| `P/requests/new/actions.ts` | `createStaffRequest` | The Add request dialog | `portal_create_staff_request` |
+| `P/schedule/_appointments/week-actions.ts` | `readWeekAppointment`, `weekAppointmentCommand`, `undoAppointmentChange`, `readRescheduleTimes`, `canPlaceAppointment` | Appointment cards and Day dragging | `L/scheduling/service.ts` → `portal_read_appointment`, `portal_execute_appointment_command`, `portal_available_appointment_slots`, `portal_can_place_appointment` |
+| the same file | `readOpenTimeTypes`, `readOpenTimeFit`, `searchWeekPatients`, `bookOpenTime` | The card on an open time | `L/scheduling/service.ts`, `L/patients/reads.ts` |
+| the same file | `findSchedulePeople`, `readWeekRecordLine`, `readSchedulePatient` | Search and the records it opens | `L/patients/reads.ts` → `portal_find_people`, `portal_read_patient`; `L/clinical/service.ts` |
+| the same file | `rememberWeekProvider` | The Week view's provider choice | `portal_remember_week_provider` |
+| `P/schedule/_day/hours/day-hours-actions.ts` | `readDayHoursFor`, `setDayHours`, `undoDayHours` | The Day view's Hours sheet | `L/scheduling/service.ts` → `portal_day_hours`, `portal_set_provider_day_hours`, `portal_undo_provider_day_hours` |
+| `P/settings/_actions/schedule-actions.ts` | `applySettingsCommand` (administrators) | Providers, locations, and appointment types, through `use-settings-command.ts` | `L/scheduling/service.ts` → `portal_save_scheduling_settings`, `portal_set_booking_interval` |
+| `P/settings/_actions/actions.ts` | `addNotificationRecipient`, `toggleNotificationRecipient`, `updateRecipientLabel`, `removeNotificationRecipient`, `sendTestNotification`, `inviteStaff`, `resendStaffInvite`, `deactivateStaff`, `changeStaffRole` (administrators) | Settings: notifications and staff | `L/administration/management.ts` |
+| the same file | `inviteMaintainer`, `cancelMaintainerInvite`, `revokeMaintainer` (administrators) | Settings: software | `L/website/maintainers.ts` → GitHub |
+| `P/audit/_activity/activity-actions.ts` | `readActivityPage` | The Activity feed as it scrolls | `L/activity/activity.ts` → `portal_read_activity` |
+| `P/_shell/onboarding/tour-actions.ts` | `startTourAction`, `endTourAction` | The tour, and Help | `portal_set_staff_tour` |
+| `P/_shell/releases/release-briefing-actions.ts` | `openPortalReleaseAction`, `acknowledgePortalReleaseAction`, `hidePortalReleaseAction`, `recordPortalReleaseGuideOpenAction`, `recordPortalReleaseDismissAction` | The release announcement | `L/releases/release-briefing.ts` → `portal_*_staff_release*` |
+
 ## Assembly and request execution
 
 ### Build-time assembly
@@ -92,8 +417,9 @@ decision.
 - `src/app/[locale]/layout.tsx` fixes the patient route set through `generateStaticParams` and
   `dynamicParams = false`. It installs the patient shell, metadata base, structured data,
   language handling, notice, and patient-site telemetry.
-- `src/lib/dictionaries/en.ts` defines the dictionary type. `src/lib/i18n.ts` requires ES, VI, KO,
-  and AR to satisfy the same shape, so missing patient copy fails the build.
+- `src/lib/patient-site/localization/dictionaries/en.ts` defines the dictionary type.
+  `src/lib/patient-site/localization/i18n.ts` requires ES, VI, KO, and AR to satisfy the same shape,
+  so missing patient copy fails the build.
 - `src/app/admin/layout.tsx`, `src/app/[locale]/layout.tsx`, and `src/app/review/layout.tsx` are
   separate root layouts. The portal and review hub do not inherit patient chrome.
 - Database structure is not assembled by the Next.js build. Timestamped migrations under
@@ -120,19 +446,134 @@ own input even when the browser and proxy have already checked it.
 
 ## Main execution paths
 
+### From a control to its durable state
+
+Six paths cover most of the application. Each starts at something visible and ends at the rows it
+changes. `P/` is `src/app/admin/(portal)/` and `L/` is `src/lib/portal/`; the sections after this
+one hold the contracts and guarantees behind each path.
+
+**A patient sends the appointment form.**
+
+```text
+src/components/patient/appointment/AppointmentForm.tsx
+  └─ POST /api/requests                              src/app/api/requests/route.ts
+      └─ processIntake()                             L/requests/intake/intake.ts
+          ├─ portal_check_intake_rate_limit          throttle
+          ├─ portal_create_request_with_outbox  ───► requests, request_events, notification_outbox
+          └─ createAppointmentNotificationEvents()   L/requests/intake/intake-notification.ts ─► email
+```
+
+Without JavaScript the form posts to `/api/requests/form`, which calls the same `processIntake`
+and answers with a one-time receipt. The new request appears on Home at its next read.
+
+**Staff open Home.**
+
+```text
+/admin                                               P/(home)/page.tsx, after requireRole
+  ├─ fetchAttentiveOpenRows()                        P/requests/_queue/queue.ts
+  │   ├─ readRequestWorklist()                       L/requests/worklist/service.ts
+  │   │   └─ portal_read_request_worklist  ◄──────── requests
+  │   └─ orderQueueRows()                            L/requests/worklist/queue-attention.ts
+  ├─ fetchClosedRows()                               the recent closed window, read separately
+  └─ lineFor()                                       P/requests/_queue/home-line-for.ts
+      └─ HomeWorkbench ─► HomeDashboard ─► LineList ─► LineRow
+```
+
+A link to a request outside both windows is read by itself through `fetchWorkedRow`. A failed
+read shows as a failure, never as an empty list.
+
+**Staff record a contact attempt and press Save.**
+
+```text
+RecordCard                                           P/requests/_workflow/record-card.tsx
+  └─ useRecordCommit()                               P/requests/_workflow/use-record-commit.ts
+      └─ saveCardCommand()                           P/requests/_workflow/record-card-save.ts
+          └─ recordContactAttempt()                  P/requests/_workflow/workflow-actions.ts, requireRole
+              └─ executeRequestCommand()             L/requests/workflow/commands.ts, looks for a saved receipt
+                  ├─ resolveRequestCommand()         L/requests/workflow/command-intent.ts
+                  ├─ decide()                        L/requests/workflow/machine.ts
+                  └─ portal_execute_request_command ► requests, request_transitions, request_events,
+                                                      audit_log, request_command_receipts
+```
+
+No call, Booked by hand, and Not actionable take the same path through `recordContactAndClose`,
+`confirmBookingHandoff`, and `closeRequest`.
+
+**Staff book an appointment from a record.**
+
+```text
+BookingStrip / booking calendar                      P/requests/_booking/, on Home and on the Schedule
+  ├─ useCardMonth() ─► readCardMonth()               portal_schedule_month_availability
+  └─ useCardBooking() ─► bookFromCard()              P/requests/_booking/booking-actions.ts, requireRole
+      ├─ patientForRequest()                         L/patients/register.ts, when no patient is known
+      │   └─ portal_execute_patient_command  ──────► patients, patient_request_links
+      └─ executeSchedulingOperation()                L/scheduling/service.ts
+          └─ portal_execute_appointment_command  ──► appointments, scheduling_changes, audit_log,
+                                                      scheduling_command_receipts, and the source request
+```
+
+Registering the requester and booking are two commands. If the booking is refused, the patient
+stays registered and linked, and trying again books that patient. Booking another visit for a
+known patient takes the same path with no source request. Booking an open time on the grid uses
+`bookOpenTime` in `P/schedule/_appointments/week-actions.ts` and the same service.
+
+**Staff look up a patient on the Schedule.**
+
+```text
+Schedule search                                      P/schedule/_search/schedule-search.tsx
+  └─ findSchedulePeople()                            P/schedule/_appointments/week-actions.ts, requireRole
+      └─ findPeople() ─► portal_find_people          L/patients/reads.ts
+          │
+          ├─ a patient ─► PatientRecordSheet         P/schedule/_records/patient-record-sheet.tsx
+          │    └─ readSchedulePatient()
+          │        ├─ portal_read_patient            demographics, visits, linked requests
+          │        ├─ portal_list_patient_clinical_records     notes, then document references
+          │        └─ fetchWorkedRow()               the latest linked request, as a Home line
+          │
+          └─ a request only ─► RequestRecordSheet    P/schedule/_records/request-record-sheet.tsx
+               └─ readWeekRecordLine()               the line Home would show, with the same RecordCard
+```
+
+`P/schedule/_search/schedule-people.tsx` holds the open record in the address as `?patient=` or
+`?request=`, so reload and Back work. The search text never enters the address.
+
+**An administrator changes a setting.**
+
+```text
+Providers · Locations · Appointment types            P/settings/{providers,locations,appointment-types}/
+  └─ useSettingsCommand()                            P/settings/_shared/use-settings-command.ts
+      └─ applySettingsCommand()                      P/settings/_actions/schedule-actions.ts, administrators
+          └─ executeSchedulingSettingsCommand()      L/scheduling/service.ts
+              └─ portal_save_scheduling_settings ──► scheduling_providers, scheduling_locations,
+                                                      appointment_types, provider_hours, …
+
+Staff · Notifications                                P/settings/{staff,notifications}/
+  └─ inviteStaff(), addNotificationRecipient(), …    P/settings/_actions/actions.ts, administrators
+      └─ inviteStaffMutation(), …                    L/administration/management.ts
+          └────────────────────────────────────────► Supabase Auth, staff_profiles,
+                                                      notification_recipients, audit_log
+
+Software                                             P/settings/software/
+  └─ inviteMaintainer(), …                           P/settings/_actions/actions.ts, administrators
+      └─ inviteMaintainerMutation(), …               L/website/maintainers.ts
+          └─ runMaintainerOperation()                L/website/maintainer-operation.ts
+              ├─ pending, then resolved  ──────────► audit_log
+              └─ GitHub App API  ──────────────────► GitHub
+```
+
 ### Localized patient reads
 
 A route under `src/app/[locale]/` validates its locale, loads the typed dictionary, and combines
-it with source-owned facts or long-form content from `src/lib/`. Patient pages do not read their
-copy from Postgres. Metadata helpers, sitemap generation, legacy redirects, and page links share
-the canonical apex origin from `src/lib/site.ts`.
+it with source-owned facts from `src/lib/site.ts` or content from `src/lib/patient-site/`. Patient
+pages do not read their copy from Postgres. Metadata helpers, sitemap generation, legacy redirects,
+and page links share the canonical apex origin from `src/lib/site.ts`.
 
 The patient layout reports only allowlisted, aggregate telemetry. `/admin` and `/review` live
 outside that layout and do not report patient-site events.
 
 ### Patient appointment intake
 
-Both browser paths enter the same service:
+Both browser paths enter the same service, `src/lib/portal/requests/intake/intake.ts`:
 
 ```text
 AppointmentForm.tsx ─► POST /api/requests ─────────┐
@@ -160,7 +601,7 @@ native form ─────────► POST /api/requests/form ────�
 ### Portal identity, authorization, and reads
 
 The proxy refreshes the Supabase session, but every protected page, handler, and Server Action
-authorizes again through `requireRole` in `src/lib/portal/auth.ts`.
+authorizes again through `requireRole` in `src/lib/portal/auth/auth.ts`.
 
 `requireRole` verifies the cookie-bound Auth user, then reads `public.staff_profiles` with the
 server-only service client. The profile supplies active state and role. User-editable Auth
@@ -188,7 +629,7 @@ window. A frontend that adds server paging can use the same API without changing
 The staff workflow has a read side and a command side:
 
 ```text
-workflow/contracts.ts ─► legal controls rendered by the UI
+L/requests/workflow/contracts.ts ─► legal controls rendered by the UI
 
 Server Action
   └─► requireRole()
@@ -211,8 +652,8 @@ The database Undo command appends a compensating transition and restores a saved
 snapshot only when the target is still the latest eligible transition. It never deletes history.
 No portal surface issues a request Undo; history still renders past Undo events.
 
-Read `src/lib/portal/workflow/contracts.ts` and `machine.ts` before changing states, commands,
-queue ordering, history, Undo, staff-facing labels, or workflow controls.
+Read `src/lib/portal/requests/workflow/contracts.ts` and `machine.ts` before changing states,
+commands, queue ordering, history, Undo, staff-facing labels, or workflow controls.
 
 Contact completion uses the explicit `recordContactAndClose` Server Action. It accepts a request
 ID, expected version, idempotency key, contact result (`reached`, `voicemail`, or `no_answer`),
@@ -228,7 +669,8 @@ classification commands, since those commands do not record the required contact
 
 ### Staff-authored appointment intake
 
-The Add request dialog on Home (`requests/new/staff-request-form.tsx`) uses the patient field contract but has a separate atomic write path.
+The Add request dialog (`requests/new/staff-request-form.tsx`), opened from Home and from the
+Schedule's search, uses the patient field contract but has a separate atomic write path.
 `portal_create_staff_request` binds an opaque idempotency key to the actor and payload, then writes
 the request, staff-origin creation event, metadata-only audit row, and receipt together. Exact
 retries return the original request. Reusing the key with different details conflicts without
@@ -428,8 +870,11 @@ None is authoritative business state.
 ### Atomicity and uncertain external outcomes
 
 Operations that would become misleading if partly applied use one Postgres RPC. This includes
-intake, staff-authored intake, workflow commands, recipient and staff changes, release engagement,
-legal holds, and deletion.
+intake, staff-authored intake, workflow commands, patient, scheduling, clinical, and billing
+commands, recipient changes, release engagement, legal holds, and deletion.
+
+A staff-account change spans Supabase Auth and `staff_profiles`, which one transaction cannot cover.
+`src/lib/portal/administration/management.ts` undoes the earlier step when a later one fails.
 
 GitHub cannot participate in a Postgres transaction. A maintainer mutation therefore writes a
 `pending` audit row before the provider call, then resolves it as `succeeded`, `failed`, or
@@ -438,9 +883,9 @@ GitHub cannot participate in a Postgres transaction. A maintainer mutation there
 The print packet follows the same honesty rule at a different boundary. It is read-only: the
 route (`src/app/admin/(portal)/requests/print/page.tsx`) prepares either every request in the
 chosen statuses or exactly the chosen request ids (`ids` wins over `status`) through
-`src/lib/portal/request-print.ts`. That reads full records in one batched pass
+`src/lib/portal/requests/printing/request-print.ts`. That reads full records in one batched pass
 (`fetchFullRecords` and `fetchFullRecordsByStoredStatus` in
-`src/lib/portal/request-record/reads.ts`): requests, then their transitions and events by request
+`src/lib/portal/requests/record/reads.ts`): requests, then their transitions and events by request
 id, in chunks of 100 ids and pages checked against an exact count, so the Data API's row cap
 cannot truncate a record. The server re-checks every record against the choice, orders them oldest
 first (`created_at`, then `id`), and fails the whole packet when a read fails or a chosen id is
@@ -469,12 +914,13 @@ Preview Branch procedure, seed commands, verification, and Production promotion 
   Never authorize from user-editable metadata.
 - **RLS is closed to clients.** Application tables have no anonymous access and no authenticated
   writes. Privileged data access stays in server-only service-role code.
-- **Patient data stays inside protected portal records.** Patient fields never enter notification emails, URLs,
-  logs, audit metadata, analytics, GitHub, or provider diagnostics.
+- **Patient data stays inside protected portal records.** Patient fields never enter notification
+  emails, URLs, logs, audit metadata, analytics, GitHub, or provider diagnostics.
 - **Success follows durable persistence.** Intake and portal actions never present a saved state
   before the database confirms it. Failure and unknown remain distinct.
 - **Staff work is accountable.** Staff-initiated state changes write metadata-only audit evidence.
-  Patient text belongs to protected request, patient, clinical, or billing records and their history, not `audit_log`.
+  Patient text belongs to protected request, patient, clinical, or billing records and their
+  history, not `audit_log`.
 - **Secrets remain server-only.** Only the Supabase URL and publishable key may use
   `NEXT_PUBLIC_*`. Service-role, email, workflow-HMAC, GitHub App, and operator credentials must
   not reach client modules.
@@ -504,7 +950,7 @@ separately; the operator checklist lives in
 
 ### Email
 
-`src/lib/portal/email.ts` defines one provider-neutral, text-only application interface.
+`src/lib/portal/email/email.ts` defines one provider-neutral, text-only application interface.
 `email-provider.ts` adapts it to Resend. New-request pings, recipient confirmation, and staff setup
 use this interface. Supabase Auth recovery uses hosted SMTP instead.
 
@@ -523,9 +969,9 @@ timestamp, or visitor identity. Counts are directional aggregates, not a forensi
 ### Protected review artifacts
 
 Approved review-flyer binaries stay under `private/review-flyers/`.
-`src/lib/review-targets.json` is the destination, filename, and hash manifest. Authenticated asset
-routes serve the bytes after their own authorization: one file at a time, or one flyer's PDF, SVG
-and PNG as a stored .zip built on request from the same files, so no archive is kept. Do not move
+`src/lib/reviews/review-targets.json` is the destination, filename, and hash manifest. Authenticated
+asset routes serve the bytes after their own authorization: one file at a time, or one flyer's PDF,
+SVG and PNG as a stored .zip built on request from the same files, so no archive is kept. Do not move
 the files to `public/` or regenerate an approved PDF as a routine edit.
 
 ## Patient-request data lifecycle
@@ -604,53 +1050,83 @@ The exact command set and change-type check matrix live in
 
 Start from the owner of the behavior, then follow its imports toward the route and its calls toward
 the adapter or database. The matching change-type check matrix is
-[`CONTRIBUTING.md`](CONTRIBUTING.md#by-change-type).
+[`CONTRIBUTING.md`](CONTRIBUTING.md#by-change-type). `P/` is `src/app/admin/(portal)/` and `L/` is
+`src/lib/portal/`.
 
-- **Patient copy and facts:** `src/lib/dictionaries/`, `src/lib/site.ts`, `src/lib/providers.ts`,
-  `src/lib/services.ts`, `src/lib/resources.ts`, and `src/lib/testimonials.ts`.
-- **Patient pages and long-form content:** `src/app/[locale]/`, `src/lib/documents.ts`, and
-  `src/lib/content/preps/`, `src/lib/content/blog/`, and `src/lib/content/education/`. Include
-  sitemap, metadata, and redirects when discovery changes.
+### Patient website
+
+| To change | Open first | Then |
+| --- | --- | --- |
+| Wording on a page | `src/lib/patient-site/localization/dictionaries/en.ts` | The other four languages; the build fails until they match |
+| Practice facts, office hours, phone numbers | `src/lib/site.ts` | `src/lib/patient-site/providers.ts`, `services.ts`, `resources.ts`, `testimonials.ts` beside it |
+| A page's layout | The route under `src/app/[locale]/` | `src/components/patient/`, `src/components/patterns/` |
+| Articles, prep instructions, documents | `src/lib/patient-site/content/` | `src/lib/patient-site/documents.ts`, `src/app/sitemap.ts` |
+| Language detection or the chooser | `src/proxy.ts` | `src/lib/patient-site/localization/locale-preference.ts`, `src/components/patient/navigation/LanguageChooser.tsx` |
+| SEO, canonical URLs, redirects | `src/lib/patient-site/metadata.ts` | `src/lib/site.ts`, `src/app/sitemap.ts`, `src/app/robots.ts`, `next.config.ts` |
+| Telemetry | `src/lib/telemetry/telemetry.ts` | `telemetry-client.ts`, `telemetry-transport.ts`, `server.ts`, then the analytics database function |
+
+### Appointment requests
+
+| To change | Open first | Then |
+| --- | --- | --- |
+| Intake fields or persistence | `L/contracts.ts` | `AppointmentForm.tsx`, both handlers under `src/app/api/requests/`, `L/requests/intake/intake.ts`, `intake-notification.ts`, the owning database function |
+| States, commands, or what a status is called | `L/requests/workflow/contracts.ts` | `machine.ts`, `commands.ts`, `P/requests/_workflow/workflow-actions.ts`, `portal_execute_request_command` |
+| The record card's questions and Save | `P/requests/_workflow/record-card-model.ts` | `record-card.tsx`, `use-record-commit.ts`, `record-card-save.ts` |
+| Queue order and attention groups | `L/requests/worklist/queue-attention.ts` | `P/requests/_queue/queue.ts`, `portal_read_request_worklist` |
+| What a line says | `P/requests/_queue/home-line-for.ts` | `P/requests/_queue/home-line.ts`, `P/requests/_presentation/format.ts` |
+| Home's list, rows, or detached card | `P/(home)/_worklist/` | `P/(home)/_dashboard/home-dashboard.tsx` |
+| Filters | `L/requests/filters/index.ts` | `P/(home)/_filters/`, which the print sheet also uses |
+| The full-record sheet or its history | `P/requests/_record/record-sections.ts`, `request-history.ts` | `full-record-sheet.tsx`, `L/requests/record/reads.ts`; the printed page renders the same sections |
+| Booking from a record | `P/requests/_booking/use-record-booking.ts` | `booking-actions.ts`, `L/patients/register.ts`, `L/scheduling/service.ts` |
+| Adding a request | `P/requests/new/staff-request-form.tsx` | `P/requests/new/actions.ts`, `portal_create_staff_request` |
+| Printing requests | `L/requests/printing/request-print.ts` | `P/requests/print/page.tsx`, `P/requests/print/_selection/` |
+
+### Schedule, patients, and records
+
+| To change | Open first | Then |
+| --- | --- | --- |
+| Booking rules, availability, appointment commands | `L/scheduling/contracts.ts` | `L/scheduling/service.ts`, the owning database function |
+| What Day and Week draw | `P/schedule/_grid/schedule-week-model.ts` | `P/schedule/_day/`, `P/schedule/_week/`, `L/scheduling/grid-contracts.ts` |
+| The Month view | `P/schedule/_month/schedule-model.ts` | `schedule-month.tsx`, `L/scheduling/read-contracts.ts` |
+| Appointment cards, reschedule, cancel, Undo | `P/schedule/_appointments/week-card-model.ts` | `week-appointment-card.tsx`, `week-actions.ts` |
+| Dragging an appointment | `P/schedule/_day/day-drag-model.ts` | `day-drag.tsx`, `canPlaceAppointment` in `week-actions.ts` |
+| Hours for one day | `P/schedule/_day/hours/day-hours-model.ts` | `day-hours-actions.ts`, `L/scheduling/day-hours-contracts.ts` |
+| Keyboard shortcuts | `L/help/schedule-shortcut-list.ts` | `P/schedule/_navigation/schedule-shortcuts.tsx`; Help prints the same list |
+| Finding people | `P/schedule/_search/schedule-search-model.ts` | `schedule-search.tsx`, `schedule-people.tsx`, `L/patients/reads.ts` |
+| A patient's record | `P/schedule/_records/patient-record-model.ts` | `patient-record-sheet.tsx`, `readSchedulePatient` in `week-actions.ts` |
+| Patient identity, demographics, linking | `L/patients/contracts.ts` | `L/patients/commands.ts`, `src/app/api/admin/patients/` |
+| Clinical notes and document references | `L/clinical/contracts.ts` | `L/clinical/service.ts`, `src/app/api/admin/clinical/route.ts` |
+| The billing ledger | `L/billing/contracts.ts` | `L/billing/service.ts`, `src/app/api/admin/billing/route.ts` |
+
+### Administration and the rest of the portal
+
+| To change | Open first | Then |
+| --- | --- | --- |
+| Providers, offices, visit types, weekly hours | `L/scheduling/settings-contracts.ts` | `P/settings/_shared/use-settings-command.ts`, the pane under `P/settings/` |
+| Staff accounts and notification recipients | `L/administration/management.ts` | `P/settings/_actions/actions.ts`, `P/settings/staff/`, `P/settings/notifications/` |
+| Repository maintainers | `L/website/maintainers.ts` | `integrations.ts`, `maintainer-operation.ts`, `P/settings/software/` |
+| Sign-in, sessions, authorization | `L/auth/auth.ts` | `L/infrastructure/server.ts`, `src/proxy.ts`, `src/app/admin/_auth/actions.ts`, `staff_profiles` |
+| Navigation and the page frame | `P/layout.tsx` | `P/_shell/navigation/` |
+| Tours | `L/onboarding/tours.ts` | `P/_shell/onboarding/`, `P/help/page.tsx` |
+| The release announcement | `L/releases/release-briefing-content.ts` | `P/_shell/releases/` |
+| Activity sentences and filters | `P/audit/_activity/audit-sentences.ts`, `L/activity/activity-contracts.ts` | `L/activity/activity.ts` (the read, scoped by role), `P/audit/_activity/activity-model.ts` |
+| The administrator's Technical record | `P/audit/_technical/technical-record-rows.ts` | `P/audit/page.tsx` |
+| Review flyers | `src/lib/reviews/review-targets.json` | `src/lib/reviews/review-flyers.ts`, `P/review-flyers/`, `private/review-flyers/`, `scripts/verify-review-flyers.mjs` |
+| Email | `L/requests/intake/intake-notification.ts` or `L/administration/management-email.ts` for the words | `L/email/email.ts` for the interface, `L/email/email-provider.ts` for the adapter |
+
+### Across both products
+
+- **A new portal page or mutation:** the route under `src/app/admin/`, `requireRole` at the
+  protected interface, a Server Action in the owning private folder, the matching `src/lib/portal/` service,
+  and an atomic database function when records must agree. The page contract is in
+  [modules.md](design-system/modules.md#the-portal-route-contract).
+- **A table, column, RLS policy, database function, or fixture:** a timestamped migration and its
+  rollback sibling, `scripts/verify-schema.mjs`, seed files when fixtures change, and every reader
+  or writer of the changed interface.
 - **JSON boundary decoding:** `src/lib/json.ts` owns the `Json` value type and the Zod helpers
   used before route or portal code branches on untrusted data.
-- **Intake fields or persistence:** `src/lib/portal/contracts.ts` → `AppointmentForm.tsx` → both
-  request handlers → `src/lib/portal/intake.ts` and `intake-notification.ts` → the owning RPC.
-- **Appointment-request workflow:** `src/lib/portal/workflow/contracts.ts` (states, staff-facing
-  statuses, commands, rejections) and `machine.ts` → `requests/workflow-actions.ts` →
-  `workflow/commands.ts` → `portal_execute_request_command`. Staff record outcomes on Home's
-  record card (`(home)/record-card-model.ts`, `use-record-commit.ts`); `requests/request-history.ts`
-  turns a request's history into the ledger lines the full-record sheet and printed page render.
-- **Clinical notes and document references:** `src/lib/portal/clinical/` and `/api/admin/clinical` → patient-owned clinical records, revisions, signer permissions, and command receipts.
-- **Portal authorization and sessions:** `src/lib/portal/auth.ts`, `server.ts`, `src/proxy.ts`,
-  Auth entry routes, and `staff_profiles`.
-- **Portal route or mutation:** the route under `src/app/admin/`, `requireRole` at the protected
-  interface, its colocated action, the matching `src/lib/portal/` service, and an atomic RPC when
-  records must agree.
-- **Portal reads and queue attention:** `src/lib/portal/workflow/reads.ts`,
-  `src/lib/portal/request-record/reads.ts` (whole record for read-only surfaces),
-  `src/lib/portal/request-query.ts`, and `src/app/admin/(portal)/requests/queue.ts`.
-- **Table, column, RLS policy, RPC, or fixture:** a timestamped migration and rollback sibling,
-  `scripts/verify-schema.mjs`, seed files when fixtures change, and every reader or writer of the
-  changed interface.
-- **Email:** `intake-notification.ts` or `management-email.ts` for composition, `email.ts` for the
-  interface, and `email-provider.ts` for the adapter.
-- **Telemetry:** `src/lib/telemetry.ts` → `src/lib/telemetry-client.ts` →
-  `src/lib/portal/telemetry.ts` → the route and analytics RPC.
-- **Website and GitHub:** `src/app/admin/(portal)/settings/software/`, `integrations.ts`,
-  `maintainer-operation.ts`, and `maintainers.ts`.
-- **Activity log:** `src/lib/portal/activity-contracts.ts` (filters, rows, address) and
-  `activity.ts` (the read, scoped by role) → `audit/activity-actions.ts` → `audit/page.tsx`, with
-  `activity-log.tsx`, `activity-log-parts.tsx`, `activity-log-row.tsx` and `activity-model.ts`
-  for the screen and `audit-sentences.ts` for each row's sentence. The administrator's Technical
-  record is the table and pager at the foot of `audit/page.tsx`.
-- **Review flyers:** `private/review-flyers/`, `review-targets.json`, `review-flyers.ts`, the
-  protected asset route `review-flyers/assets/[filename]`, the one-flyer archive route
-  `review-flyers/zip/[key]` with `src/lib/portal/store-zip.ts`, the page's cards and menus beside
-  `review-flyers/page.tsx`, and `scripts/verify-review-flyers.mjs`.
-- **SEO, canonical URLs, locale routing, and legacy scrubbing:** `metadata.ts`, `site.ts`,
-  `sitemap.ts`, `robots.ts`, `next.config.ts`, and `src/proxy.ts`.
-- **Design and shared UI:** `src/app/globals.css`, `fonts.ts`, route and component modules,
-  `DESIGN.md`, and the affected `ui-reference/` surfaces.
+- **Design and shared UI:** `DESIGN.md`, `src/app/globals.css`, `src/components/ui/`,
+  `src/components/patterns/`, `src/lib/fonts/`, and the affected `ui-reference/` surfaces.
 - **CI and dependency automation:** `.github/workflows/` and
   `.github/scripts/dependency-automation.cjs`; executable policy and its regression test
   change together.

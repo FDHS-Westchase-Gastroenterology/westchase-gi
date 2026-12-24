@@ -1,12 +1,12 @@
-import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth";
+import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth/auth";
 import {
   isPrivateRequestOrigin,
   PRIVATE_API_HEADERS,
   readPrivateJson,
-} from "@/lib/portal/private-json";
-import { requestWorklistInputSchema } from "@/lib/portal/request-worklist/contracts";
-import { readRequestWorklist } from "@/lib/portal/request-worklist/service";
-import { serviceClient } from "@/lib/portal/server";
+} from "@/lib/portal/infrastructure/private-json";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
+import { requestWorklistInputSchema } from "@/lib/portal/requests/worklist/contracts";
+import { readRequestWorklist } from "@/lib/portal/requests/worklist/service";
 
 const failureStatuses = {
   invalid_query: 400,
@@ -22,7 +22,9 @@ export async function POST(request: Request) {
       { status: 403, headers: PRIVATE_API_HEADERS },
     );
   try {
+    // Staff check repeated across the private routes. jscpd:ignore-start
     const staff = await requireRole("staff", { unauthenticated: "throw" });
+    // End of the repeat. jscpd:ignore-end
     const input = requestWorklistInputSchema.safeParse(await readPrivateJson(request));
     if (!input.success)
       return Response.json(

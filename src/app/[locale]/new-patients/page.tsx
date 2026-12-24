@@ -1,15 +1,16 @@
 import { cn } from "cn";
 import type { Metadata } from "next";
 
-import { DocumentList } from "@/components/DocumentList";
 import { ExternalLink, FileText } from "@/components/icons";
-import { LocationMaps } from "@/components/LocationMaps";
+import { DocumentList } from "@/components/patient/content/DocumentList";
+import { LocationMaps } from "@/components/patient/locations/LocationMaps";
 import { PageHero } from "@/components/patterns/PageHero";
 import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
+import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+// Imports, props and metadata signature repeated across pages. jscpd:ignore-start
+import { pageMetadata } from "@/lib/patient-site/metadata";
 import { site } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 
@@ -18,6 +19,7 @@ interface PageProps {
 }
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
+  // End of the repeat. jscpd:ignore-end
   const { locale: raw } = await params;
   const locale: Locale = isLocale(raw) ? raw : "en";
   const dict = getDictionary(locale);

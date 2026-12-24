@@ -22,7 +22,7 @@ optional; approval there is not a contribution or merge requirement.
 2. Read the matching execution path, source-of-truth entry, and trust boundary. Do not infer
    authorization, atomicity, or failure behavior from the UI.
 3. For appointment-request states, commands, queue behavior, history, notifications, printing,
-   or workflow controls, also read `src/lib/portal/workflow/contracts.ts`, which owns the state vocabulary and
+   or workflow controls, also read `src/lib/portal/requests/workflow/contracts.ts`, which owns the state vocabulary and
    normalization rules.
 4. For user-visible work, read `PRODUCT.md`, `DESIGN.md`, and
    [`ui-reference/README.md`](ui-reference/README.md).
@@ -43,7 +43,7 @@ npm run dev:mission          # the E2E stack's server on :3100
 `npm run dev` and `npm run dev:mission` set `PORTAL_DEV_SIGN_IN=enabled` unless the shell
 already set it, so the shared preview username and password sign in as the seeded admin.
 Playwright sets the same default for its runner and the server it starts. Dev sign-in fails
-closed everywhere else: `src/lib/portal/dev-sign-in.ts` turns it on only for Vercel Preview and
+closed everywhere else: `src/lib/portal/auth/dev-sign-in.ts` turns it on only for Vercel Preview and
 Development or that flag, and never when `APP_ENV` or `VERCEL_ENV` is `production`. Run
 `PORTAL_DEV_SIGN_IN=off npm run dev` to see the closed sign-in form.
 
@@ -62,7 +62,7 @@ it. A generator change that fails it is below the bar.
 The bar, as properties a reviewer can see:
 
 - **Staff are the practice's staff.** Clinicians, providers, note authors and signers come from
-  `src/lib/providers.ts`, so they always match the website. Clinician accounts use
+  `src/lib/patient-site/providers.ts`, so they always match the website. Clinician accounts use
   `@preview.westchase.test` addresses.
 - **Patients read as people.** Each patient has a unique first and last name, a `@mock.com`
   address, and a fictional `555-01xx` phone number. No patient shares a staff member's surname.
@@ -444,7 +444,7 @@ The checks below are added to the standing gates.
 | --- | --- | --- |
 | Patient copy / locale content | [Localized patient reads](ARCHITECTURE.md#localized-patient-reads) and [trust boundaries](ARCHITECTURE.md#trust-boundaries) | `test:e2e:public`; `e2e/portal/intake-form.spec.ts` when form behavior shifts |
 | Intake form / API / persistence | [Patient appointment intake](ARCHITECTURE.md#patient-appointment-intake) | `e2e/portal/intake-api.spec.ts`, `e2e/portal/intake-form.spec.ts` |
-| Portal page, route, or action | [Portal identity, authorization, and reads](ARCHITECTURE.md#portal-identity-authorization-and-reads); add `src/lib/portal/workflow/contracts.ts` for queue work | The `e2e/portal/` spec for the route (`requests.spec.ts`, `lifecycle.spec.ts` for the work panel) |
+| Portal page, route, or action | [Portal identity, authorization, and reads](ARCHITECTURE.md#portal-identity-authorization-and-reads); add `src/lib/portal/requests/workflow/contracts.ts` for queue work | The `e2e/portal/` spec for the route (`requests.spec.ts`, `lifecycle.spec.ts` for the work panel) |
 | Migration, RLS, RPC, or seed | [State and persistence](ARCHITECTURE.md#state-and-persistence) and [trust boundaries](ARCHITECTURE.md#trust-boundaries) | `verify-schema --target branch` and `test:e2e:boundaries`; documented migration deployment to the selected database and green `supabase-integration` on the exact head |
 | Portal demo data, or a migration adding a table or column the portal shows | [Portal demo data](#portal-demo-data) | `npm run demo:data -- check`; after a coordinated `reset`, `npm run demo:data -- audit` on the branch |
 | Email paths | [Email](ARCHITECTURE.md#email) | `e2e/portal/intake-api.spec.ts` and `e2e/boundaries/recipients.spec.ts` |
@@ -495,7 +495,7 @@ verification with evidence (paste output or CI links; check only what actually r
 screenshots — or a workflow video — in the PR conversation for visible changes (or an
 explicit N/A), medical/content provenance when
 compliance-sensitive text changes (provider credentials are verbatim — see
-`src/lib/providers.ts`), risk/rollback, and deployment impact.
+`src/lib/patient-site/providers.ts`), risk/rollback, and deployment impact.
 
 Keep PRs small and single-purpose. Link the issue. Anything unverified (links, facts,
 locales) stays out until verified — see `PRODUCT.md` design principle 1.
@@ -707,7 +707,7 @@ node scripts/verify-review-flyers.mjs             # QR destinations + artifact f
 ## Common tasks
 
 - **Add a patient PDF:** drop the file in `public/documents/`, set that entry's `file` in
-  `src/lib/documents.ts` — the row (and, for disease sheets, the education page's take-home
+  `src/lib/patient-site/documents.ts` — the row (and, for disease sheets, the education page's take-home
   box) switches to a download link in all five languages. A slot with no real file keeps its
   honest fallback; never point at a path that does not exist.
 - **Everything else** — provider updates, preps, blog posts, education topics, portal pages,

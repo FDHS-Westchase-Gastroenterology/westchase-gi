@@ -6,13 +6,13 @@ import { useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { toast } from "sonner";
 
-import { initialsOf } from "@/app/admin/(portal)/schedule/week-calendar";
+import { initialsOf } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import {
   changeStaffRole,
   deactivateStaff,
   resendStaffInvite,
-} from "@/app/admin/(portal)/settings/actions";
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/open-dialog";
+} from "@/app/admin/(portal)/settings/_actions/actions";
+import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/_shared/open-dialog";
 import { InviteDialog } from "@/app/admin/(portal)/settings/staff/invite-dialog";
 import type { SentInvite } from "@/app/admin/(portal)/settings/staff/invite-dialog";
 import {
@@ -32,9 +32,9 @@ import {
   MenuTrigger,
 } from "@/components/ui/menu";
 import { showUndoToast } from "@/components/ui/undo-toast";
+import type { InviteStaffResult } from "@/lib/portal/administration/management";
 import { parseStaffRole, STAFF_ROLES } from "@/lib/portal/contracts";
 import type { StaffRole } from "@/lib/portal/contracts";
-import type { InviteStaffResult } from "@/lib/portal/management";
 
 /* Staff access (issue #355, Figma St4): everyone who can sign in to the
    portal, their role, and when they last signed in. An admin invites from

@@ -49,9 +49,9 @@
       "error",
       {
         "owners": [
-          "src/lib/portal/workflow/contracts.ts",
+          "src/lib/portal/requests/workflow/contracts.ts",
           "src/lib/portal/contracts.ts",
-          "src/lib/portal/queue-attention.ts",
+          "src/lib/portal/requests/worklist/queue-attention.ts",
           "src/lib/site.ts"
         ]
       }

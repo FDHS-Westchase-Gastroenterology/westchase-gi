@@ -1,4 +1,5 @@
-import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth";
+import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth/auth";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 import { executePatientCommand } from "@/lib/portal/patients/commands";
 import { patientCommandInputSchema } from "@/lib/portal/patients/contracts";
 import {
@@ -7,7 +8,6 @@ import {
   patientFailureStatus,
   readPatientJson,
 } from "@/lib/portal/patients/http";
-import { serviceClient } from "@/lib/portal/server";
 
 export async function POST(request: Request) {
   if (!isPatientRequestOrigin(request))

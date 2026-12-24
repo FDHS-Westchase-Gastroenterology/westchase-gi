@@ -27,7 +27,7 @@ const legacy: [string, string][] = [
   ["/STAFperson3urlslug", "/en/physicians"],
 ];
 
-// The old blog's 16 live posts (ported 1:1; see src/lib/content/blog).
+// The old blog's 16 live posts (ported 1:1; see src/lib/patient-site/content/blog).
 // Older archive URLs fall through to the blog index below.
 const legacyBlogPosts: [string, string][] = [
   [
@@ -91,7 +91,7 @@ const legacyBlogPosts: [string, string][] = [
 ];
 
 // The old ASGE-library categories -> the on-site education pages
-// (ported 1:1 by topic; see src/lib/content/education).
+// (ported 1:1 by topic; see src/lib/patient-site/content/education).
 const legacyEducation: [string, string][] = [
   ["48148", "colorectal-cancer-screening"],
   ["48149", "ibs-with-diarrhea"],

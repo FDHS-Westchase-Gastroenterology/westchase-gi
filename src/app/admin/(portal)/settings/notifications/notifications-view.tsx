@@ -10,10 +10,10 @@ import {
   removeNotificationRecipient,
   sendTestNotification,
   toggleNotificationRecipient,
-} from "@/app/admin/(portal)/settings/actions";
+} from "@/app/admin/(portal)/settings/_actions/actions";
+import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/_shared/open-dialog";
 import { RecipientDialog } from "@/app/admin/(portal)/settings/notifications/recipient-dialog";
 import type { Recipient } from "@/app/admin/(portal)/settings/notifications/recipient-dialog";
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/open-dialog";
 import { Ellipsis, Mail } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,9 +26,9 @@ import {
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Switch } from "@/components/ui/switch";
 import { showUndoToast } from "@/components/ui/undo-toast";
-import type { DeliveryOutcome } from "@/lib/portal/email";
-import type { TestNotificationResult } from "@/lib/portal/management";
-import { RECIPIENTS_INTRO } from "@/lib/portal/staff-language";
+import type { TestNotificationResult } from "@/lib/portal/administration/management";
+import type { DeliveryOutcome } from "@/lib/portal/email/email";
+import { RECIPIENTS_INTRO } from "@/lib/portal/help/staff-language";
 
 /* Notifications (issue #355, Figma St6): the addresses that get an email
    when a patient sends a request from the website. An admin adds one from

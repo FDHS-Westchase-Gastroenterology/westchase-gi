@@ -1,6 +1,6 @@
 import { jsonSchema } from "@/lib/json";
 import type { Json } from "@/lib/json";
-import { processTelemetry } from "@/lib/portal/telemetry";
+import { processTelemetry } from "@/lib/telemetry/server";
 
 export const runtime = "nodejs";
 
