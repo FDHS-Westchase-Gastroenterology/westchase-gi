@@ -447,6 +447,7 @@ const PROJECT_REF = /^[a-z0-9]{20}$/;
 /* No quote or backslash can pass, so an address that matches is safe inside a SQL literal. */
 const ADMIN_EMAIL = /^[a-z0-9._%+-]+@[a-z0-9.-]+$/;
 const PRODUCTION_REF_NAMES = ["SUPABASE_PROD_PROJECT_REF", "SUPABASE_PROJECT_REF_PROD"];
+const PRODUCTION_URL_NAMES = ["SUPABASE_PROD_URL", "SUPABASE_URL_PROD"];
 
 function parseTarget(args) {
   let targets;
@@ -486,7 +487,7 @@ function assertProjectUrls(ref, ...names) {
     const value = process.env[name];
     assert(
       !value || (URL.canParse(value) && new URL(value).origin === `https://${ref}.supabase.co`),
-      `Conflicting target configuration: ${name} does not belong to the target project`,
+      `Conflicting target configuration: ${name} does not belong to its configured project`,
     );
   }
 }
@@ -497,6 +498,7 @@ function assertProjectUrls(ref, ...names) {
  */
 function assertPreviewTarget({ ref, url }) {
   const productionRef = requireProjectRef(...PRODUCTION_REF_NAMES);
+  assertProjectUrls(productionRef, ...PRODUCTION_URL_NAMES);
   assert(
     process.env.SUPABASE_PREVIEW_BRANCH === "1" &&
       PROJECT_REF.test(ref) &&
@@ -537,7 +539,7 @@ function productionConfig() {
     ref !== process.env.SUPABASE_BRANCH_PROJECT_REF,
     "Conflicting target configuration: the Production and Preview Branch references are the same",
   );
-  assertProjectUrls(ref, "SUPABASE_PROD_URL", "SUPABASE_URL_PROD");
+  assertProjectUrls(ref, ...PRODUCTION_URL_NAMES);
   const email = requireEnv("PORTAL_PROD_ADMIN_EMAIL").trim().toLowerCase();
   assert(ADMIN_EMAIL.test(email), "PORTAL_PROD_ADMIN_EMAIL is not a plain email address");
   return { ref, accessToken: requireEnv("SUPABASE_ACCESS_TOKEN"), email };

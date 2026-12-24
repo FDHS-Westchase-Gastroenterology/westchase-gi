@@ -367,6 +367,34 @@ void describe("verify-schema target configuration", { concurrency: 4 }, () => {
       },
       /Preview-Branch-only/,
     ],
+    [
+      "branch with SUPABASE_URL_PROD pointed at the Preview Branch",
+      branch,
+      {
+        ...PREVIEW_ENV,
+        SUPABASE_URL_PROD: `https://${PREVIEW_REF}.supabase.co`,
+      },
+      conflict,
+    ],
+    [
+      "branch with SUPABASE_PROD_URL pointed at the Preview Branch",
+      branch,
+      {
+        ...PREVIEW_ENV,
+        SUPABASE_PROD_URL: `https://${PREVIEW_REF}.supabase.co`,
+      },
+      conflict,
+    ],
+    [
+      "branch with conflicting Production URL aliases",
+      branch,
+      {
+        ...PREVIEW_ENV,
+        SUPABASE_PROD_URL: `https://${PRODUCTION_REF}.supabase.co`,
+        SUPABASE_URL_PROD: `https://${PREVIEW_REF}.supabase.co`,
+      },
+      conflict,
+    ],
   ];
   for (const [name, args, env, message] of refusals) {
     void it(`refuses ${name} before any request`, async () => {
@@ -396,5 +424,14 @@ void describe("verify-schema target configuration", { concurrency: 4 }, () => {
     const run = await verify(prod, PRODUCTION_ENV, { script });
     assert.equal(run.status, 0, run.stderr);
     assert.match(run.stdout, /^Verified prod admin rows: /m);
+  });
+
+  void it("allows branch verification when Production URL aliases match the Production reference", async () => {
+    const run = await verify(branch, {
+      ...PREVIEW_ENV,
+      SUPABASE_PROD_URL: `https://${PRODUCTION_REF}.supabase.co`,
+      SUPABASE_URL_PROD: `https://${PRODUCTION_REF}.supabase.co`,
+    });
+    assert.equal(run.status, 0, run.stderr);
   });
 });
