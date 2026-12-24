@@ -11,7 +11,7 @@ import type { InputMotion } from "./input";
  * keys walking the list while focus stays in the field, Return picking
  * the highlighted item — the week's open-time card picks its patient this
  * way (issue #360), and the Schedule's toolbar finds a person (issue
- * #356). Adapted from the shadcn Combobox (src/components/stock/combobox.tsx)
+ * #356). Adapted from the shadcn Combobox (base-nova registry `combobox`)
  * on the same Base UI parts.
  *
  * Changes from the registry:

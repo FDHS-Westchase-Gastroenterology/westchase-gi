@@ -11,7 +11,7 @@ import type { DateRange, DayButton } from "react-day-picker";
  * A month of days to pick from: the staff home's Received range and the
  * record card's return day, the booking month (issue #344) and the
  * Schedule's month (issue #343), each adopted here by issue #360.
- * Adapted from the shadcn Calendar (src/components/stock/calendar.tsx) on
+ * Adapted from the shadcn Calendar (base-nova registry `calendar`) on
  * the same react-day-picker parts and class map. A consumer restyles it
  * through its own class on the root (`wgi-editor-cal` and the surfaces
  * that extend it in home.css) and replaces whole parts through

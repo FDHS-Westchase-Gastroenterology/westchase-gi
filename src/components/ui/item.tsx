@@ -8,8 +8,7 @@ import type { ComponentProps } from "react";
 import { Separator } from "@/components/ui/separator";
 
 /*
- * Upstream shadcn Item (base-nova, registry source in
- * src/components/stock/item.tsx). Adopted verbatim apart from the repo's
+ * Upstream shadcn Item (base-nova registry `item`). Adopted verbatim apart from the repo's
  * import and lint conventions and one repoint: `ItemSeparator` renders the
  * brand `Separator` from ui/ rather than the registry copy.
  *

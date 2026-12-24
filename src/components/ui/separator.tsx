@@ -4,8 +4,7 @@ import { Separator as SeparatorPrimitive } from "@base-ui/react/separator";
 import { cn } from "cn";
 
 /*
- * Upstream shadcn Separator (base-nova, registry source in
- * src/components/stock/separator.tsx). Adopted verbatim apart from the
+ * Upstream shadcn Separator (base-nova registry `separator`). Adopted verbatim apart from the
  * repo's import and lint conventions: Base UI's Separator primitive with the
  * registry's orientation classes and its data-attribute sizing.
  *

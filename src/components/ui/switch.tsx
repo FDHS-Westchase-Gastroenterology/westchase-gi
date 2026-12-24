@@ -6,8 +6,7 @@ import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
 /*
- * Brand adoption of the shadcn Switch (base-nova, registry source in
- * src/components/stock/switch.tsx) for a setting that applies the moment it
+ * Brand adoption of the shadcn Switch (base-nova registry `switch`) for a setting that applies the moment it
  * changes: Settings' "Takes appointments" on a provider and "In use" on an
  * appointment type (issue #352, Figma St1 and St3). HIG Toggles: a switch
  * manages one on/off state, labeled by the row it sits in, and its states

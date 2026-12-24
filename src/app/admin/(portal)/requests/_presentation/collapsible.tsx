@@ -3,8 +3,8 @@
 import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
 import { cn } from "cn";
 
-/* Fresh conversion of the stock registry Collapsible
-   (src/components/stock/collapsible.tsx) for the full record's request
+/* Fresh conversion of the shadcn Collapsible (base-nova registry
+   `collapsible`) for the full record's request
    details: the same Base UI skeleton, with this surface's paint and motion
    in home.css under `.wgi-disclosure`. The panel's height animates through
    Base UI's `--collapsible-panel-height`, and a closed panel stays

@@ -2,8 +2,7 @@ import { cn } from "cn";
 import type { ComponentProps } from "react";
 
 /*
- * Upstream shadcn Card (base-nova, registry source in
- * src/components/stock/card.tsx). Adopted verbatim: every class string here
+ * Upstream shadcn Card (base-nova registry `card`). Adopted verbatim: every class string here
  * matches the registry, including the `size` axis, whose `sm` value tightens
  * the padding; only the repo's import and lint conventions differ.
  *

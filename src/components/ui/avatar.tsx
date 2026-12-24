@@ -6,7 +6,7 @@ import { cn } from "cn";
 /*
  * An avatar: a person's initials in a disc — the week's provider menu
  * (issue #345), adopted here by issue #360. Adapted from the shadcn Avatar
- * (src/components/stock/avatar.tsx) on the same Base UI parts.
+ * (base-nova registry `avatar`) on the same Base UI parts.
  *
  * Changes from the registry:
  * - Initials are the brand's: navy-900 bold on navy-100, the portal's

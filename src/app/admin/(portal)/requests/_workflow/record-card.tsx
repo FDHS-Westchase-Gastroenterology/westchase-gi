@@ -18,9 +18,9 @@ import {
 import { prefersText } from "@/app/admin/(portal)/requests/_queue/home-line";
 import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import { Phone, PhoneOff } from "@/components/icons";
-import { RadioGroup, RadioGroupItem } from "@/components/stock/radio-group";
 import { CalendarDay } from "@/components/ui/calendar";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { practiceLocalDay } from "./appointment-input";

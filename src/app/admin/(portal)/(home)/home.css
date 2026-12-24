@@ -1590,9 +1590,8 @@ a.appt-phone {
 
 /* The frame's radio, drawn as strokes: a hairline in the muted ink at
    rest, and chosen, a 5px navy ring around the surface — no dot, no fill.
-   The registry's indicator dot is hidden. */
+   ui/radio-group renders the inset ring without an indicator child. */
 .wgi-answer [data-slot="radio-group-item"] {
-  --tw-ring-shadow: 0 0 #0000;
   width: 1rem;
   height: 1rem;
   border: 0;
@@ -1603,10 +1602,6 @@ a.appt-phone {
 .wgi-answer [data-slot="radio-group-item"][data-checked] {
   background: var(--wgi-surface);
   box-shadow: inset 0 0 0 5px var(--wgi-cmd-primary);
-}
-
-.wgi-answer [data-slot="radio-group-indicator"] {
-  display: none;
 }
 
 /* The surface: the editor's calendar (same class, same component) at the
@@ -2035,7 +2030,7 @@ a.appt-phone {
   font-weight: 700;
 }
 
-/* The selects: the registry's native-select shape (stock/native-select.tsx),
+/* The selects: the registry's native-select shape (shadcn base-nova native-select),
    a native control with its own arrow cleared and a chevron drawn over the
    end of it, in the frame's chip: a hairline in the chip stroke, 8px
    corners, semibold name ink. */

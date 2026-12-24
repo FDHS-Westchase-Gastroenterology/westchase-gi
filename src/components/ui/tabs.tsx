@@ -5,7 +5,7 @@ import { cn } from "cn";
 
 /*
  * Tabs: one panel of several shown at a time, chosen from a row of
- * labels above it. Adopted from the shadcn Tabs (src/components/stock/tabs.tsx),
+ * labels above it. Adopted from the shadcn Tabs (base-nova registry `tabs`),
  * so it is Base UI's tabs underneath: `role="tablist"`, one tab stop, the
  * arrow keys move between tabs and choose as they go, Home and End reach
  * the ends, and each panel is labelled by its tab.

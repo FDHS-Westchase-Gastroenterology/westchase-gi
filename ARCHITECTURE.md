@@ -119,8 +119,7 @@ westchase-gi/
 │   │   │   └── JsonLd · NoticeBanner · TestimonialRail
 │   │   ├── ui/                 brand recipes, used by both products
 │   │   ├── patterns/           brand compositions two or more surfaces share
-│   │   ├── icons/              icon components
-│   │   └── stock/              registry source, kept as input to the design bundle
+│   │   └── icons/              icon components
 │   ├── lib/                    application logic and infrastructure (expanded below)
 │   └── assets/                 font files
 ├── public/                     public static assets

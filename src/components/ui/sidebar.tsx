@@ -22,7 +22,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
  * A sidebar: the portal's persistent index of destinations, which folds to
  * a rail of icons when the window narrows and lays itself back over the
  * canvas from the sidebar button (issue #351; adopted here by issue #360).
- * Adapted from the shadcn Sidebar (src/components/stock/sidebar.tsx) in
+ * Adapted from the shadcn Sidebar (base-nova registry `sidebar`) in
  * its `collapsible="icon"` mode.
  *
  * Changes from the registry:

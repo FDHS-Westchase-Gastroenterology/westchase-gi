@@ -10,8 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 
 /*
- * Upstream shadcn Field family (base-nova, registry source in
- * src/components/stock/field.tsx). Reused unchanged: the orientation axis,
+ * Upstream shadcn Field family (base-nova registry `field`). Reused unchanged: the orientation axis,
  * the `data-invalid` and `data-disabled` wiring every part reads, the
  * de-duplication of repeated messages in `FieldError`, and each part's
  * layout.

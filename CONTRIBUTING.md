@@ -94,7 +94,7 @@ Any migration adding a portal-visible table or column must update `scripts/demo-
 3. Check for `--color-*` collisions (e.g., `--color-muted` is shadcn's surface tint; brand secondary ink is `--color-muted-ink`).
 4. Rerun `npm run gates` and verify visually.
 
-**Local Claude Design bundle regeneration** (optional, machine-local and gitignored via `local-only-paths.json`):
+**Local Claude Design bundle regeneration** (optional, machine-local and gitignored via `local-only-paths.json`; the former in-repo `stock` registry mirror is retired, and any future local Claude Design bundle inputs live outside `src/` and `package.json` `dependencies`):
 
 ```bash
 node .design-sync/ds/build-ds.mjs

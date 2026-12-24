@@ -4,8 +4,7 @@ import { cn } from "cn";
 import type { ComponentProps } from "react";
 
 /*
- * Brand adoption of the shadcn Label (base-nova, registry source in
- * src/components/stock/label.tsx). Reused unchanged: the `<label>` element,
+ * Brand adoption of the shadcn Label (base-nova registry `label`). Reused unchanged: the `<label>` element,
  * the disabled and peer-disabled states, and the flex row that lets a label
  * hold an icon beside its text.
  *

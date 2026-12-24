@@ -10,7 +10,7 @@ import { Check } from "@/components/icons";
 /*
  * A pull-down menu: a short list of choices opened from a button, such as
  * which provider the schedule's week shows (issue #345). Adapted from the
- * shadcn DropdownMenu (src/components/stock/dropdown-menu.tsx) on the same
+ * shadcn DropdownMenu (base-nova registry `dropdown-menu`) on the same
  * Base UI Menu parts, without the submenu and shortcut parts no product
  * surface uses yet. A menu holds commands and choices only; a
  * preview read beside its source is a popover (design-system/overlays.md).

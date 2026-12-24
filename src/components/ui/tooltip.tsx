@@ -11,7 +11,7 @@ import { PopoverContainer } from "./popover-behavior";
 /*
  * A tooltip: a short label for a control that cannot say it itself, such
  * as why it is unavailable. Adapted from the shadcn Tooltip
- * (src/components/stock/tooltip.tsx) on the same Base UI parts. It never
+ * (base-nova registry `tooltip`) on the same Base UI parts. It never
  * holds anything to press; a preview that is read beside its source is a
  * popover (design-system/overlays.md).
  *
