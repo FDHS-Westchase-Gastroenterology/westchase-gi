@@ -54,7 +54,7 @@ npm run ui:reference:portal -- http://localhost:3000
 | Portal routes / actions / intake | [ARCHITECTURE.md](ARCHITECTURE.md#main-execution-paths) & owning `src/lib/portal/*/contracts.ts` | `npm run test:unit`, `supabase-integration` on exact head |
 | Migrations, RLS, RPCs, or seed | [ARCHITECTURE.md](ARCHITECTURE.md#state-and-persistence) | `verify-schema --target branch`, `npm run test:db`, `npm run db:parity`, green `supabase-integration` |
 | Portal-visible tables/columns | [Portal demo data](#portal-demo-data) | Update `scripts/demo-data/`, run `npm run demo:data -- check` |
-| UI-visible change | [DESIGN.md](DESIGN.md) & [ui-reference/README.md](ui-reference/README.md) | Refresh covered `ui-reference/` PNGs; attach before/after screenshot or short clip in PR |
+| UI-visible change | [DESIGN.md](DESIGN.md) & [ui-reference/README.md](ui-reference/README.md) | Generate local `ui-reference/` PNGs on demand when comparing surfaces; attach before/after screenshot or short clip in PR |
 | CI / dependency automation | `.github/workflows/` & `.github/scripts/` | `node --test .github/scripts/*.test.cjs` |
 
 ## Supabase Preview Branch workflow

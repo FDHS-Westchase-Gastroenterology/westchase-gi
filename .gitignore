@@ -71,4 +71,6 @@ next-env.d.ts
 !/docs/initiatives/
 !/docs/migration/
 !/docs/compliance/
+/ui-reference/*
+!/ui-reference/README.md
 # END generated from local-only-paths.json
