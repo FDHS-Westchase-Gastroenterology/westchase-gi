@@ -3,7 +3,9 @@ name: CI
 on:
   pull_request:
   push:
-    branches: ["main"]
+    # Warms the base-branch node_modules and .next/cache entries so child PRs
+    # (and restore-only supabase-integration) get warm cache hits on push #1.
+    branches: ["main", "portal/appointment-workflow-experience"]
   workflow_dispatch:
 
 permissions:
