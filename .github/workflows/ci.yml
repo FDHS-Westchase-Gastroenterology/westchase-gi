@@ -22,6 +22,20 @@ jobs:
         with:
           persist-credentials: false
 
+      # Scans the clean checkout, before npm adds files, and fails on any finding
+      # at any severity. The action is pinned to its immutable v0.36.0 release.
+      # The image scan in container-image.yml uses the same rules and proves
+      # that each one fires on a planted key.
+      - name: Scan the repository for secrets
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_SECRET_CONFIG: .github/trivy-secret.yaml
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret
+          exit-code: "1"
+
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: "22"
@@ -44,14 +58,30 @@ jobs:
       - name: Verify dependency automation policy
         run: node --test .github/scripts/dependency-automation.test.cjs
 
-      # Oxlint and anti-slop stay in the local config (`npm run lint`).
-      # CI does not run them until a dedicated findings PR lands.
+      - name: Lint
+        run: npm run lint -- --deny-warnings
+
+      - name: Check formatting
+        run: npm run fmt:check
+
+      - name: Verify review flyers
+        run: node scripts/verify-review-flyers.mjs
 
       # Unit tests need no credentials. The ones that need a database skip
       # here and run against the Preview Branch in the Supabase-integration
       # workflow.
       - name: Run unit tests
         run: npm run test:unit
+
+      # Turbopack keeps its build cache here. An unchanged source tree gets an
+      # exact hit; otherwise the newest cache for the same lockfile warms the build.
+      - name: Restore the Next.js build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
 
       - name: Build
         env:
