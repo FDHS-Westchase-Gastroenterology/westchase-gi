@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { z } from "zod";
 
@@ -24,6 +25,20 @@ const LONG_DAY = new Intl.DateTimeFormat("en-US", {
 
 type Box = Readonly<{ x: number; y: number; width: number; height: number }>;
 
+/* The popover can open on either side of the calendar. Pick a Wednesday
+   with open neighbors on both sides, even across a month or DST change. */
+function crossingDay(today: string): string {
+  const date = new Date(`${today}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 2);
+  date.setUTCDate(date.getUTCDate() + ((3 - date.getUTCDay() + 7) % 7));
+  const tomorrow = new Date(date);
+  tomorrow.setUTCDate(date.getUTCDate() + 1);
+  if (date.getUTCDate() === 1 || tomorrow.getUTCDate() === 1) {
+    date.setUTCDate(date.getUTCDate() + 7);
+  }
+  return date.toISOString().slice(0, 10);
+}
+
 function inBox(point: readonly [number, number], box: Box): boolean {
   return (
     point[0] >= box.x &&
@@ -38,6 +53,46 @@ function clockTime(label: string): string {
   if (match === null) throw new Error(`Unexpected start label ${label}`);
   const hour = (Number(match[1]) % 12) + (match[3] === "PM" ? 12 : 0);
   return `${String(hour).padStart(2, "0")}:${match[2]}`;
+}
+
+type BookingFixture = Readonly<{
+  staff: Readonly<Awaited<ReturnType<typeof createSchedulingFixture>>["staff"]>;
+  dispose: () => Promise<void>;
+  patientIds: readonly string[];
+  typeId: string;
+}>;
+
+async function cleanUpBooking(
+  db: ReturnType<typeof serviceDb>,
+  fixture: BookingFixture,
+  requestId: string,
+) {
+  expect(
+    (await db.from("appointments").delete().eq("created_by", fixture.staff.userId)).error,
+  ).toBeNull();
+  expect((await db.from("requests").delete().eq("id", requestId)).error).toBeNull();
+  await fixture.dispose();
+}
+
+async function openBookingDay(page: Page, fixture: BookingFixture, name: string) {
+  await signIn(page, fixture.staff);
+  await page.goto("/admin?status=any");
+  await page.getByRole("button", { name: `Open request for ${name}`, exact: true }).click();
+  const card = page.locator(".wgi-record-card");
+  await card.getByRole("radio", { name: "Appointment scheduled" }).click();
+  await expect(card.getByLabel("Visit type")).toBeVisible();
+  await card.getByLabel("Visit type").selectOption(fixture.typeId);
+
+  const today = PRACTICE_DAY.format(new Date());
+  const day = crossingDay(today);
+  if (day.slice(0, 7) !== today.slice(0, 7))
+    await card.getByRole("button", { name: /next month/iu }).click();
+  /* The day's name carries its open count once the month has been read. */
+  const dayButton = card.getByRole("button", {
+    name: new RegExp(`^${LONG_DAY.format(new Date(`${day}T12:00:00Z`))}, \\d+ open times?$`, "u"),
+  });
+  await expect(dayButton).toBeVisible();
+  return { card, day, dayButton };
 }
 
 test("an unlinked Home request shows live openings and books its chosen time", async ({ page }) => {
@@ -71,20 +126,7 @@ test("an unlinked Home request shows live openings and books its chosen time", a
       ).error,
     ).toBeNull();
 
-    await signIn(page, fixture.staff);
-    await page.goto("/admin?status=any");
-    await page.getByRole("button", { name: `Open request for ${name}`, exact: true }).click();
-    const card = page.locator(".wgi-record-card");
-    await card.getByRole("radio", { name: "Appointment scheduled" }).click();
-    await expect(card.getByLabel("Visit type")).toBeVisible();
-    await card.getByLabel("Visit type").selectOption(fixture.typeId);
-    const day = PRACTICE_DAY.format(new Date(Date.now() + 2 * 86_400_000));
-    if (day.slice(0, 7) !== PRACTICE_DAY.format(new Date()).slice(0, 7))
-      await card.getByRole("button", { name: /next month/iu }).click();
-    const dayButton = card.getByRole("button", {
-      name: new RegExp(`^${LONG_DAY.format(new Date(`${day}T12:00:00Z`))}, \\d+ open times?$`, "u"),
-    });
-    await expect(dayButton).toBeVisible();
+    const { card, dayButton } = await openBookingDay(page, fixture, name);
     // Availability is visible as a disc and also included in the day's accessible name.
     await expect(dayButton).toHaveCSS("font-weight", "700");
     await dayButton.focus();
@@ -117,13 +159,47 @@ test("an unlinked Home request shows live openings and books its chosen time", a
         .parse(links.data)
         .map((link) => link.patient_id),
     );
-    expect(
-      (await db.from("appointments").delete().eq("created_by", fixture.staff.userId)).error,
-    ).toBeNull();
-    expect((await db.from("requests").delete().eq("id", requestId)).error).toBeNull();
-    await fixture.dispose();
+    await cleanUpBooking(db, fixture, requestId);
   }
 });
+
+async function openLinkedBooking(
+  page: Page,
+  db: ReturnType<typeof serviceDb>,
+  fixture: BookingFixture,
+  requestId: string,
+  name: string,
+  prefix: string,
+) {
+  const patient = await db
+    .from("patients")
+    .select("version")
+    .eq("id", fixture.patientIds[0])
+    .single();
+  expect(patient.error).toBeNull();
+  expect(
+    await savePatient(db, fixture.staff.userId, {
+      kind: "link_request",
+      patientId: fixture.patientIds[0],
+      expectedVersion: z.object({ version: z.number() }).parse(patient.data).version,
+      requestId,
+    }),
+  ).toMatchObject({ ok: true });
+
+  const { card, day, dayButton } = await openBookingDay(page, fixture, name);
+  const popover = page.locator(".wgi-day-popover");
+  /* A pointer resting on a day opens it; the card may still be settling
+     under the pointer, so rest on it again until the popover is up. */
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await dayButton.hover();
+    await expect(popover).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  const starts = popover.getByRole("group", {
+    name: `TEST ${prefix} First, TEST ${prefix} First`,
+  });
+  return { card, day, dayButton, popover, starts };
+}
 
 test("Home Book recovers a start taken before it lands and books the nearest one", async ({
   page,
@@ -152,48 +228,14 @@ test("Home Book recovers a start taken before it lands and books the nearest one
       source_path: `/e2e/card-booking/${runId}`,
     });
     expect(staged.error).toBeNull();
-    const patient = await db
-      .from("patients")
-      .select("version")
-      .eq("id", fixture.patientIds[0])
-      .single();
-    expect(patient.error).toBeNull();
-    expect(
-      await savePatient(db, fixture.staff.userId, {
-        kind: "link_request",
-        patientId: fixture.patientIds[0],
-        expectedVersion: z.object({ version: z.number() }).parse(patient.data).version,
-        requestId,
-      }),
-    ).toMatchObject({ ok: true });
-
-    await signIn(page, fixture.staff);
-    await page.goto("/admin?status=any");
-    await page.getByRole("button", { name: `Open request for ${name}`, exact: true }).click();
-    const card = page.locator(".wgi-record-card");
-    await card.getByRole("radio", { name: "Appointment scheduled" }).click();
-    await card.getByLabel("Visit type").selectOption(fixture.typeId);
-
-    const today = PRACTICE_DAY.format(new Date());
-    const day = PRACTICE_DAY.format(new Date(Date.now() + 2 * 86_400_000));
-    if (day.slice(0, 7) !== today.slice(0, 7))
-      await card.getByRole("button", { name: /next month/iu }).click();
-    /* The day's name carries its open count once the month has been read. */
-    const dayButton = card.getByRole("button", {
-      name: new RegExp(`^${LONG_DAY.format(new Date(`${day}T12:00:00Z`))}, \\d+ open times?$`, "u"),
-    });
-    await expect(dayButton).toBeVisible();
-    const popover = page.locator(".wgi-day-popover");
-    /* A pointer resting on a day opens it; the card may still be settling
-       under the pointer, so rest on it again until the popover is up. */
-    await expect(async () => {
-      await page.mouse.move(0, 0);
-      await dayButton.hover();
-      await expect(popover).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 20_000 });
-    const starts = popover.getByRole("group", {
-      name: `TEST ${prefix} First, TEST ${prefix} First`,
-    });
+    const { card, day, dayButton, popover, starts } = await openLinkedBooking(
+      page,
+      db,
+      fixture,
+      requestId,
+      name,
+      prefix,
+    );
     const tile = starts.getByRole("button").first();
     await expect(tile).toBeVisible();
     const title = popover.getByRole("heading", {
@@ -282,11 +324,7 @@ test("Home Book recovers a start taken before it lands and books the nearest one
     expect(booked.error).toBeNull();
     expect(booked.data).toEqual([{ provider_id: fixture.providerIds[0], status: "scheduled" }]);
   } finally {
-    expect(
-      (await db.from("appointments").delete().eq("created_by", fixture.staff.userId)).error,
-    ).toBeNull();
-    expect((await db.from("requests").delete().eq("id", requestId)).error).toBeNull();
-    await fixture.dispose();
+    await cleanUpBooking(db, fixture, requestId);
   }
 });
 
@@ -319,45 +357,14 @@ test("Home Book explains a request booked elsewhere and reloads instead of retry
       source_path: `/e2e/card-booking/${runId}`,
     });
     expect(staged.error).toBeNull();
-    const patient = await db
-      .from("patients")
-      .select("version")
-      .eq("id", fixture.patientIds[0])
-      .single();
-    expect(patient.error).toBeNull();
-    expect(
-      await savePatient(db, fixture.staff.userId, {
-        kind: "link_request",
-        patientId: fixture.patientIds[0],
-        expectedVersion: z.object({ version: z.number() }).parse(patient.data).version,
-        requestId,
-      }),
-    ).toMatchObject({ ok: true });
-
-    await signIn(page, fixture.staff);
-    await page.goto("/admin?status=any");
-    await page.getByRole("button", { name: `Open request for ${name}`, exact: true }).click();
-    const card = page.locator(".wgi-record-card");
-    await card.getByRole("radio", { name: "Appointment scheduled" }).click();
-    await card.getByLabel("Visit type").selectOption(fixture.typeId);
-
-    const today = PRACTICE_DAY.format(new Date());
-    const day = PRACTICE_DAY.format(new Date(Date.now() + 2 * 86_400_000));
-    if (day.slice(0, 7) !== today.slice(0, 7))
-      await card.getByRole("button", { name: /next month/iu }).click();
-    const dayButton = card.getByRole("button", {
-      name: new RegExp(`^${LONG_DAY.format(new Date(`${day}T12:00:00Z`))}, \\d+ open times?$`, "u"),
-    });
-    await expect(dayButton).toBeVisible();
-    const popover = page.locator(".wgi-day-popover");
-    await expect(async () => {
-      await page.mouse.move(0, 0);
-      await dayButton.hover();
-      await expect(popover).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 20_000 });
-    const starts = popover.getByRole("group", {
-      name: `TEST ${prefix} First, TEST ${prefix} First`,
-    });
+    const { card, day, starts } = await openLinkedBooking(
+      page,
+      db,
+      fixture,
+      requestId,
+      name,
+      prefix,
+    );
     await expect(starts.getByRole("button").nth(1)).toBeVisible();
     const elsewhere = (await starts.getByRole("button").nth(1).textContent()) ?? "";
     await starts.getByRole("button").first().click();
@@ -398,10 +405,6 @@ test("Home Book explains a request booked elsewhere and reloads instead of retry
     expect(appointments.error).toBeNull();
     expect(appointments.data).toEqual([{ status: "scheduled" }]);
   } finally {
-    expect(
-      (await db.from("appointments").delete().eq("created_by", fixture.staff.userId)).error,
-    ).toBeNull();
-    expect((await db.from("requests").delete().eq("id", requestId)).error).toBeNull();
-    await fixture.dispose();
+    await cleanUpBooking(db, fixture, requestId);
   }
 });
