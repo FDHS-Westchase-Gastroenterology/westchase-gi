@@ -26,8 +26,7 @@ jobs:
 
       # Scans the clean checkout, before npm adds files, and fails on any finding
       # at any severity. The action is pinned to its immutable v0.36.0 release.
-      # The image scan in container-image.yml uses the same rules and proves
-      # that each one fires on a planted key.
+      # The image scan in container-image.yml uses the same rules.
       - name: Scan the repository for secrets
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         env:
@@ -39,6 +38,14 @@ jobs:
           cache-dir: ${{ runner.temp }}/trivy
           scanners: secret
           exit-code: "1"
+
+      # Proves the scan above can fail: it plants a key for every rule and
+      # requires each to be reported. container-image.yml runs the same check,
+      # but only when it builds. The scan step puts trivy on the PATH.
+      - name: Check the secret scan against planted keys
+        env:
+          TRIVY_SECRET_CONFIG: .github/trivy-secret.yaml
+        run: node .github/scripts/check-trivy-secret-canary.cjs
 
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
