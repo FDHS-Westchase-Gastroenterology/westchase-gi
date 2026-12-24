@@ -27,7 +27,7 @@ One command runs every credential-free check from the CI `quality` and `react-do
 npm run gates
 ```
 
-It runs these in parallel, then `npm run build`, and reports every failure in one pass: `local-only:check`, `local-only:verify`, `docs:check`, the workflow-script tests (`.github/scripts/*.test.cjs`), `oxlint --deny-warnings`, `oxfmt --check`, the review-flyer check, `test:unit` (no skips), and `react-doctor` (100). Add a check to `scripts/gates.mjs` and `.github/workflows/ci.yml` together.
+It runs these in parallel, then `npm run build`, and reports every failure in one pass: `local-only:check`, `local-only:verify`, `docs:check`, the workflow-script tests (`.github/scripts/*.test.cjs`), `oxlint --deny-warnings`, `oxfmt --check`, the review-flyer check, `test:unit` (no skips), and `react-doctor` (100). React Doctor and oxlint each need more than 1 GB, so they take turns. Add a check to `scripts/gates.mjs` and `.github/workflows/ci.yml` together.
 
 CI also scans the repository and the container image for secrets with Trivy, using `.github/trivy-secret.yaml`, then checks the scan against planted keys (`.github/scripts/check-trivy-secret-canary.cjs`). Add a key format to both files together. `local-only:check` rejects any tracked `.env.local` file or `secrets` directory. `package-lock.json` pins the React Doctor version for both. When `.env.local` is absent, `npm run gates` builds against the no-credentials placeholders in `scripts/gates.mjs`.
 
@@ -116,7 +116,7 @@ node .design-sync/ds/copy-assets.mjs
 - **Commits:** Imperative `type(scope): summary` with a brief why-focused body.
 - **PRs:** Fill out `.github/PULL_REQUEST_TEMPLATE.md` honestly (paste evidence, note N/A explicitly, include before/after screenshot or short clip for meaningful UI/workflow changes using fictional data only).
 - **Merging:** `main` is protected and deploys Production. Verify active GitHub branch protection (`quality`, `react-doctor`, `Vercel`, `supabase-integration`, plus `container-image` on the portal branch) and resolved conversations on the exact head. Never request a protection bypass for normal changes.
-- **Dependabot automation:** `.github/workflows/dependabot-automerge.yml` stays disabled unless repository variable `DEPENDABOT_AUTO_MERGE=on` is set. Policy and tests live in `.github/scripts/dependency-automation.{cjs,test.cjs}`; never use `pull_request_target`.
+- **Dependabot automation:** `.github/workflows/dependabot-automerge.yml` stays disabled unless repository variable `DEPENDABOT_AUTO_MERGE=on` is set. Controller policy and tests live in `.github/scripts/dependency-automation.{cjs,test.cjs}`; never use `pull_request_target`. Production deployment verification is standalone in `.github/workflows/production-verification.yml` and `.github/scripts/production-verification.{cjs,test.cjs}`.
 
 ## Shipping to production
 
