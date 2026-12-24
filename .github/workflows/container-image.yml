@@ -70,130 +70,186 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # Runs the image the way ECS will: as its own user, on a read-only root
-      # filesystem, configured only by environment. The placeholders point
-      # Supabase at an address with no server, so pages that need the database
-      # are not exercised here. Then it stops the container the way ECS does.
-      - name: Run the image and check its routes
-        if: steps.scope.outputs.should_build != 'false'
-        run: |
-          set -euo pipefail
-          docker run --detach --name app --publish 3000:3000 --read-only \
-            --env NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 \
-            --env NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-public-placeholder \
-            --env SUPABASE_SERVICE_ROLE_KEY=ci-server-placeholder \
-            --env PORTAL_BASE_URL=http://localhost:3000 \
-            "$IMAGE"
-          # The container's output goes to this job's log, which is public. Pass
-          # this job placeholder values only, never a real secret.
-          trap 'docker logs app; docker rm --force --volumes app > /dev/null' EXIT
-
-          base=http://127.0.0.1:3000
-          for _ in $(seq 1 30); do
-            curl --silent --fail --output /dev/null "$base/api/health" && break
-            sleep 1
-          done
-
-          # expect PATH STATUS [CONTENT-TYPE PREFIX] [ACCEPT]
-          expect() {
-            local result
-            result=$(curl --silent --output /dev/null --header "Accept: ${4:-*/*}" \
-              --write-out '%{http_code} %{content_type}' "$base$1")
-            echo "$1 -> $result"
-            [[ "${result%% *}" == "$2" ]] || { echo "::error::$1 returned ${result%% *}, expected $2"; exit 1; }
-            [[ -z "${3:-}" || "${result#* }" == "$3"* ]] || { echo "::error::$1 returned ${result#* }, expected $3"; exit 1; }
-          }
-
-          expect /api/health 200 application/json
-          [[ "$(curl --silent "$base/api/health")" == '{"status":"ok"}' ]]
-          expect / 307
-          expect /en 200 text/html
-          expect /es/contact 200 text/html
-          expect /admin 307
-          expect /admin/login 200 text/html
-          grep --quiet 'Staff sign in' <<< "$(curl --silent "$base/admin/login")"
-          expect /images/brand/header-logo-fdhs.webp 200 image/webp
-          home=$(curl --silent "$base/en")
-          stylesheets=$(grep --only-matching '/_next/static/[^"]*\.css' <<< "$home")
-          stylesheet=${stylesheets%%$'\n'*}
-          expect "$stylesheet" 200 text/css
-          # A resized image proves sharp loads inside the image.
-          expect '/_next/image?url=%2Fimages%2Fbrand%2Fheader-logo-fdhs.webp&w=384&q=75' 200 image/webp 'image/webp,*/*'
-
-          # The build's deployment ID marks the page and its asset URLs. The
-          # container gets no NEXT_DEPLOYMENT_ID, so the value comes from the build.
-          grep --quiet "data-dpl-id=\"$GITHUB_SHA\"" <<< "$home" || { echo "::error::/en has no data-dpl-id for this commit"; exit 1; }
-          grep --quiet "dpl=$GITHUB_SHA" <<< "$home" || { echo "::error::/en asset URLs carry no dpl=$GITHUB_SHA"; exit 1; }
-
-          [[ "$(docker exec app id -u)" != "0" ]] || { echo "::error::the server runs as root"; exit 1; }
-          ! docker exec app sh -c 'command -v npm' || { echo "::error::npm is present in the image"; exit 1; }
-
-          # Only the two volumes are writable. The image optimizer's cache
-          # holds the resized image from above; the server writes it after
-          # responding, so the check allows a few seconds.
-          [[ "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' app)" == true ]] || { echo "::error::the root filesystem is writable"; exit 1; }
-          docker exec app sh -c 'touch /tmp/probe /app/.next/cache/probe && rm /tmp/probe /app/.next/cache/probe'
-          for _ in $(seq 1 10); do
-            docker exec app test -d /app/.next/cache/images && break
-            sleep 1
-          done
-          docker exec app test -d /app/.next/cache/images || { echo "::error::the image optimizer wrote no cache"; exit 1; }
-          if denied=$(docker exec app sh -c 'touch /home/node/probe' 2>&1); then
-            echo "::error::the root filesystem accepted a write"; exit 1
-          fi
-          grep --quiet 'Read-only file system' <<< "$denied" || { echo "::error::unexpected write failure: $denied"; exit 1; }
-
-          for _ in $(seq 1 30); do
-            [[ "$(docker inspect --format '{{.State.Health.Status}}' app)" == healthy ]] && break
-            sleep 2
-          done
-          [[ "$(docker inspect --format '{{.State.Health.Status}}' app)" == healthy ]] || { echo "::error::HEALTHCHECK did not report healthy"; exit 1; }
-
-          # ECS stops a task with SIGTERM and sends SIGKILL after the 30 s stop
-          # timeout. The server exits on SIGTERM with status 143; 137 means it
-          # was killed. This times an idle server, not one with requests in
-          # flight.
-          start=$SECONDS
-          docker stop --time 30 app > /dev/null
-          elapsed=$((SECONDS - start))
-          status=$(docker inspect --format '{{.State.ExitCode}}' app)
-          echo "docker stop: exit status $status after ${elapsed}s"
-          [[ "$status" == 143 && "$elapsed" -lt 30 ]] || { echo "::error::the server did not exit on SIGTERM within 30 s"; exit 1; }
-          if docker logs app 2>&1 | grep -E 'EROFS|EACCES|EPERM'; then
-            echo "::error::the server failed to write a file"; exit 1
-          fi
-
-      # Fails on any CRITICAL or HIGH vulnerability that has a fixed version.
-      # The action is pinned to the commit of its immutable v0.36.0 release. Its
-      # cache stays outside the workspace, apart from ci.yml's secret-only one,
-      # which holds no vulnerability database.
-      - name: Scan the image for vulnerabilities
+      # Installs Trivy once, matching the version and pinned setup-trivy commit
+      # aquasecurity/trivy-action@v0.36.0 wraps internally. The vulnerability DB
+      # cache is restored once for the vuln scan; the secret scan needs no DB.
+      - name: Install Trivy
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.36.0
         with:
-          image-ref: ${{ env.IMAGE }}
-          cache-dir: ${{ runner.temp }}/trivy-image
-          scanners: vuln
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: "1"
+          version: v0.70.0
+          cache: true
 
-      # Fails on any secret in the image, at every severity. Trivy's built-in
-      # rules cover private keys, JWTs, and AWS and GitHub credentials;
-      # .github/trivy-secret.yaml adds the formats they miss.
-      - name: Scan the image for secrets
+      - name: Get Trivy cache date
+        id: trivy-date
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        run: echo "date=$(date -u +'%Y-%m-%d')" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Trivy vulnerability database cache
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/trivy-image
+          key: cache-trivy-${{ steps.trivy-date.outputs.date }}
+          restore-keys: |
+            cache-trivy-
+
+      # Runs the three read-only checks against the built image at once:
+      # 1. Container route, header, non-root, read-only fs, health, and SIGTERM checks.
+      # 2. Trivy vulnerability scan (CRITICAL/HIGH with fixes only).
+      # 3. Trivy secret scan (every severity, shared .github/trivy-secret.yaml).
+      # Exporting the image once lets both Trivy scans read the tarball directly
+      # instead of calling `docker save` twice in sequence.
+      - name: Verify image routes and run Trivy scans in parallel
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           TRIVY_SECRET_CONFIG: .github/trivy-secret.yaml
-        with:
-          image-ref: ${{ env.IMAGE }}
-          cache-dir: ${{ runner.temp }}/trivy-image
-          scanners: secret
-          exit-code: "1"
+        run: |
+          set -uo pipefail
+          log_dir="$(mktemp -d)"
+          image_tar="$RUNNER_TEMP/image.tar"
+          trap 'rm -rf "$log_dir" "$image_tar"; docker rm --force --volumes app > /dev/null 2>&1 || true' EXIT
+
+          docker save --output "$image_tar" "$IMAGE"
+
+          declare -A names logs starts
+          start() {
+            local id="$1"
+            local label="$2"
+            shift 2
+            ( "$@" ) > "$log_dir/$id" 2>&1 &
+            local pid=$!
+            names[$pid]="$label"
+            logs[$pid]="$log_dir/$id"
+            starts[$pid]="$SECONDS"
+          }
+
+          # Runs the image the way ECS will: as its own user, on a read-only
+          # root filesystem, configured only by environment. The placeholders
+          # point Supabase at an address with no server, so pages that need the
+          # database are not exercised here. Then stops the container the way
+          # ECS does.
+          route_checks() {
+            set -euo pipefail
+            docker run --detach --name app --publish 3000:3000 --read-only \
+              --env NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 \
+              --env NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-public-placeholder \
+              --env SUPABASE_SERVICE_ROLE_KEY=ci-server-placeholder \
+              --env PORTAL_BASE_URL=http://localhost:3000 \
+              "$IMAGE"
+            # The container's output goes to this job's log, which is public.
+            # Pass placeholder values only, never a real secret.
+            trap 'docker logs app; docker rm --force --volumes app > /dev/null' RETURN
+
+            base=http://127.0.0.1:3000
+            for _ in $(seq 1 30); do
+              curl --silent --fail --output /dev/null "$base/api/health" && break
+              sleep 1
+            done
+
+            # expect PATH STATUS [CONTENT-TYPE PREFIX] [ACCEPT]
+            expect() {
+              local result
+              result=$(curl --silent --output /dev/null --header "Accept: ${4:-*/*}" \
+                --write-out '%{http_code} %{content_type}' "$base$1")
+              echo "$1 -> $result"
+              [[ "${result%% *}" == "$2" ]] || { echo "::error::$1 returned ${result%% *}, expected $2"; exit 1; }
+              [[ -z "${3:-}" || "${result#* }" == "$3"* ]] || { echo "::error::$1 returned ${result#* }, expected $3"; exit 1; }
+            }
+
+            expect /api/health 200 application/json
+            [[ "$(curl --silent "$base/api/health")" == '{"status":"ok"}' ]]
+            expect / 307
+            expect /en 200 text/html
+            expect /es/contact 200 text/html
+            expect /admin 307
+            expect /admin/login 200 text/html
+            grep --quiet 'Staff sign in' <<< "$(curl --silent "$base/admin/login")"
+            expect /images/brand/header-logo-fdhs.webp 200 image/webp
+            home=$(curl --silent "$base/en")
+            stylesheets=$(grep --only-matching '/_next/static/[^"]*\.css' <<< "$home")
+            stylesheet=${stylesheets%%$'\n'*}
+            expect "$stylesheet" 200 text/css
+            # A resized image proves sharp loads inside the image.
+            expect '/_next/image?url=%2Fimages%2Fbrand%2Fheader-logo-fdhs.webp&w=384&q=75' 200 image/webp 'image/webp,*/*'
+
+            # The build's deployment ID marks the page and its asset URLs. The
+            # container gets no NEXT_DEPLOYMENT_ID, so the value comes from the build.
+            grep --quiet "data-dpl-id=\"$GITHUB_SHA\"" <<< "$home" || { echo "::error::/en has no data-dpl-id for this commit"; exit 1; }
+            grep --quiet "dpl=$GITHUB_SHA" <<< "$home" || { echo "::error::/en asset URLs carry no dpl=$GITHUB_SHA"; exit 1; }
+
+            [[ "$(docker exec app id -u)" != "0" ]] || { echo "::error::the server runs as root"; exit 1; }
+            ! docker exec app sh -c 'command -v npm' || { echo "::error::npm is present in the image"; exit 1; }
+
+            # Only the two volumes are writable. The image optimizer's cache
+            # holds the resized image from above; the server writes it after
+            # responding, so the check allows a few seconds.
+            [[ "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' app)" == true ]] || { echo "::error::the root filesystem is writable"; exit 1; }
+            docker exec app sh -c 'touch /tmp/probe /app/.next/cache/probe && rm /tmp/probe /app/.next/cache/probe'
+            for _ in $(seq 1 10); do
+              docker exec app test -d /app/.next/cache/images && break
+              sleep 1
+            done
+            docker exec app test -d /app/.next/cache/images || { echo "::error::the image optimizer wrote no cache"; exit 1; }
+            if denied=$(docker exec app sh -c 'touch /home/node/probe' 2>&1); then
+              echo "::error::the root filesystem accepted a write"; exit 1
+            fi
+            grep --quiet 'Read-only file system' <<< "$denied" || { echo "::error::unexpected write failure: $denied"; exit 1; }
+
+            for _ in $(seq 1 30); do
+              [[ "$(docker inspect --format '{{.State.Health.Status}}' app)" == healthy ]] && break
+              sleep 2
+            done
+            [[ "$(docker inspect --format '{{.State.Health.Status}}' app)" == healthy ]] || { echo "::error::HEALTHCHECK did not report healthy"; exit 1; }
+
+            # ECS stops a task with SIGTERM and sends SIGKILL after the 30 s stop
+            # timeout. The server exits on SIGTERM with status 143; 137 means it
+            # was killed. This times an idle server, not one with requests in
+            # flight.
+            start_s=$SECONDS
+            docker stop --time 30 app > /dev/null
+            elapsed=$((SECONDS - start_s))
+            status=$(docker inspect --format '{{.State.ExitCode}}' app)
+            echo "docker stop: exit status $status after ${elapsed}s"
+            [[ "$status" == 143 && "$elapsed" -lt 30 ]] || { echo "::error::the server did not exit on SIGTERM within 30 s"; exit 1; }
+            if docker logs app 2>&1 | grep -E 'EROFS|EACCES|EPERM'; then
+              echo "::error::the server failed to write a file"; exit 1
+            fi
+          }
+
+          start routes "Run the image and check its routes" route_checks
+          start vuln "Scan the image for vulnerabilities" trivy image \
+            --input "$image_tar" \
+            --cache-dir "$RUNNER_TEMP/trivy-image" \
+            --scanners vuln \
+            --severity CRITICAL,HIGH \
+            --ignore-unfixed \
+            --exit-code 1
+          # Fails on any secret in the image, at every severity (no --severity
+          # filter). .github/trivy-secret.yaml adds the formats Trivy misses.
+          start secret "Scan the image for secrets" trivy image \
+            --input "$image_tar" \
+            --cache-dir "$RUNNER_TEMP/trivy-image-secret" \
+            --scanners secret \
+            --exit-code 1
+
+          failed=0
+          for _ in "${!names[@]}"; do
+            status=0
+            wait -n -p pid || status=$?
+            elapsed=$((SECONDS - starts[$pid]))
+            echo "::group::${names[$pid]} (exit $status, ${elapsed}s)"
+            cat "${logs[$pid]}"
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::${names[$pid]} failed with exit code $status"
+              failed=1
+            fi
+          done
+          exit "$failed"
 
       # Proves the secret scan reports a planted key for every rule, with the
-      # same script ci.yml runs. The scan steps above put trivy on the PATH.
+      # same script ci.yml runs. The setup step above put trivy on the PATH.
       - name: Check the secret scan against planted keys
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
