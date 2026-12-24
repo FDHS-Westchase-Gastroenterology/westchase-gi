@@ -309,22 +309,31 @@ against the no-credentials placeholders below.
 
 ### What to run — without credentials
 
-This set is exactly the CI `quality` job (`.github/workflows/ci.yml`). It needs no
+This set mirrors the CI `quality` job (`.github/workflows/ci.yml`). It needs no
 `.env.local`, no Supabase project, and no secrets, so it is the complete verification
 surface available to an agent or contributor working in a clean container:
 
 ```bash
 npm ci --no-audit --no-fund
+npm run local-only:check
+npm run local-only:verify
+node --test .github/scripts/dependency-automation.test.cjs
+npm run lint -- --deny-warnings
+npm run fmt:check
+node scripts/verify-review-flyers.mjs
+npm run test:unit
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 \
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-public-placeholder \
   SUPABASE_SERVICE_ROLE_KEY=ci-server-placeholder \
+  PORTAL_BASE_URL=http://localhost:3100 \
   npm run build
-npx playwright install --with-deps chromium
-npm run test:e2e:public
 ```
 
+CI also scans the checkout for secrets with Trivy and the rules in
+`.github/trivy-secret.yaml`, and restores `.next/cache` before the build.
+
 `npm run lint` (`oxlint` from the repository root) is the repository's sole linter command.
-It is local-only until a dedicated findings PR lands; the `quality` job does not run it.
+The `quality` job runs it with warnings denied.
 Oxlint recursively checks owned JavaScript and TypeScript files in every subdirectory — `src/`,
 `e2e/`, `scripts/`, `.github/scripts/`, and root configs — with the migrated Next.js, React,
 accessibility, import, and TypeScript rules plus the vendored anti-slop rules. Dependencies,
@@ -334,8 +343,8 @@ extension uses the same `.oxlintrc.json` for the whole workspace.
 `npm run fmt` (`oxfmt`) is the repository formatter; `npm run fmt:check` reports drift
 without writing. House rules live in `.oxfmtrc.json`: 100 columns, double quotes, semicolons,
 trailing commas, preserved object wrapping, grouped imports, and Tailwind class order from
-`src/app/globals.css`. Markdown and generated trees are left alone. Like oxlint, format
-check is local-only until a dedicated findings PR lands.
+`src/app/globals.css`. Markdown and generated trees are left alone. The
+`quality` job runs the format check.
 
 `npm run doctor` and `node scripts/verify-no-secrets.mjs` also run with no credentials.
 
