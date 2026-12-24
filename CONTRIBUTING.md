@@ -659,8 +659,12 @@ migration-changing, or otherwise untrusted PRs are rejected before review. Execu
    Preview.
 5. **Password-recovery configuration:** verify Preview Branch and Production independently
    in Supabase Auth. Each needs its intended Site URL, the exact
-   `/admin/auth/confirm` redirect allowlist, the repository recovery template, a one-hour OTP
-   expiry, a 60-second same-user resend cooldown, custom SMTP, and disabled public signup.
+   `/admin/auth/confirm` redirect allowlist, a one-hour OTP expiry, a 60-second same-user
+   resend cooldown, and disabled public signup. Production also needs custom SMTP and the
+   template in `supabase/templates/recovery.html`, both set in its Auth settings;
+   `supabase/config.toml` does not deploy the template. Preview uses Supabase's default
+   recovery email, whose link `/admin/auth/confirm` does not accept, so test recovery there
+   with a generated link, as `e2e/portal/auth.spec.ts` does.
    Inspect provider/Auth evidence without copying recipient addresses, email bodies, or
    bearer links. A code deploy does not prove these hosted settings.
 
