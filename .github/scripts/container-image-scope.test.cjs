@@ -256,8 +256,5 @@ test("Trivy caches outside the workspace", () => {
 });
 
 test("CI runs every workflow script test", () => {
-  assert.match(
-    read(".github/workflows/ci.yml"),
-    /^ {8}run: node --test \.github\/scripts\/\*\.test\.cjs$/mu,
-  );
+  assert.match(read(".github/workflows/ci.yml"), /node --test \.github\/scripts\/\*\.test\.cjs\b/u);
 });

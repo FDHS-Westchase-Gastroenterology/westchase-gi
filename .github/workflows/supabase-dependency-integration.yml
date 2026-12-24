@@ -154,21 +154,20 @@ jobs:
           printf 'branch_ref=%s\n' "$branch_ref" >> "$GITHUB_OUTPUT"
 
       # The locked job tests on the credentials it loads itself, so a mismatched
-      # Vercel Preview cannot change what it tests. A mismatch is fatal for the
-      # database owner and reported for a branch that inherits.
+      # Vercel Preview cannot change what it tests. Only the database owner's
+      # Preview is checked: a mismatch there is fatal. For a branch that
+      # inherits it could only ever warn, after a wait for the whole Vercel
+      # build, and the owner's run checks the same code once it merges.
       - name: Verify Vercel uses the matching Preview Branch
+        if: env.DB_ROLE == 'owner'
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           SUPABASE_BRANCH_PROJECT_REF: ${{ steps.branch.outputs.branch_ref }}
         run: |
           fail() {
-            if [ "$DB_ROLE" = "owner" ]; then
-              echo "::error::$1"
-              exit 1
-            fi
-            echo "::warning::$1"
-            exit 0
+            echo "::error::$1"
+            exit 1
           }
 
           for attempt in {1..90}; do
