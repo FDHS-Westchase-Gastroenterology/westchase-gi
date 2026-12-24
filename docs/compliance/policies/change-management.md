@@ -77,8 +77,13 @@ production database migrations are applied separately after a production decisio
 
 ## Database migrations
 
-- Migrations are reviewed SQL. Every new schema-changing migration ships with a rollback script
-  (in place: `supabase/rollbacks/`).
+- Migrations are reviewed SQL and follow expand-and-contract, forward-only evolution: make schema
+  changes backward compatible before rolling out application changes, and fix defects with a new
+  forward corrective migration rather than destructive down-scripts. Recovery from data loss or bad
+  changes uses verified backups and point-in-time recovery (automated RDS backups with PITR land
+  in INIT-1 step 3; do not assume RDS PITR is live before then). The former `supabase/rollbacks/`
+  directory was retired after a local PostgreSQL 17 logical backup-and-restore rehearsal (W5-02),
+  and all 43 historical files remain recoverable in Git history.
 - The pipeline dry-runs each migration on the pull request (step 4).
 - Production migrations run as a one-off task inside the VPC, started by the pipeline after
   approval (step 4). They are never run from a workstation or an agent session.

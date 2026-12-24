@@ -124,7 +124,7 @@ westchase-gi/
 │   └── assets/                 font files
 ├── public/                     public static assets
 ├── private/                    protected artifacts: the approved review-flyer files
-├── supabase/                   migrations, their rollbacks, and seed data
+├── supabase/                   migrations and seed data (retired rollbacks in Git history)
 ├── test/unit/                  isolated tests, no database
 ├── test/db/                    read-only tests against the Preview Branch or a local cluster
 ├── scripts/                    operational and verification commands
@@ -740,7 +740,7 @@ Reads return the balance and up to 100 entries, newest account version first, wi
 older entries and an exact total. Responses use `no-store`; patient identifiers, descriptions,
 and filters stay in the private request body. Anonymous and signed-in browser database roles
 have no access to the tables or RPCs. The intake cleanup scheduler does not remove billing
-records. The migration rollback refuses a ledger containing recorded entries. Frontend billing
+records. The retired migration rollback in Git history refused a ledger containing recorded entries. Frontend billing
 controls compose this API; payment processing, insurance claims, imported balances, and billing
 retention require their own contracts.
 
@@ -775,7 +775,7 @@ patient ownership and signed content even if another server writer bypasses the 
 Patient lists return up to 100 summaries without note text. Detail history pages contain up to
 20 revisions to bound large clinical-text responses, with a cursor for all older revisions.
 Browser database roles cannot read or write the clinical tables or execute their RPCs. The
-rollback refuses populated records or signer permissions. Clinical retention, source-document
+retired rollback in Git history refused populated records or signer permissions. Clinical retention, source-document
 custody, practice adoption, and Production rollout remain explicit operational decisions.
 
 ### Appointment scheduling
@@ -901,10 +901,14 @@ dialog causes no database mutation. The live queue remains authoritative after t
 
 ### Schema evolution
 
-Migrations are forward-only and timestamped in `supabase/migrations/`. Each schema-changing
-migration has a rollback sibling in `supabase/rollbacks/`. When old and new application versions
-can overlap, change the schema first and keep the deployed interface backward compatible until
-the new application is live.
+Migrations are forward-only and timestamped in `supabase/migrations/`. Schema changes follow
+expand-and-contract discipline: when old and new application versions can overlap, add backward-compatible
+schema changes first, deploy the application, and contract later in a follow-up migration. Recovery
+relies on forward corrective migrations plus verified database backups/point-in-time recovery (owner-preserving,
+so `SECURITY DEFINER` ownership such as `audit_retention` on `private.portal_delete_expired_audits`
+stays intact). The former `supabase/rollbacks/` scripts were retired in W5-02 after a local
+PostgreSQL 17 backup-and-restore rehearsal; all 43 historical files remain recoverable in Git
+history. Cloud RDS backups and PITR arrive in INIT-1 step 3.
 
 Preview Branch procedure, seed commands, verification, and Production promotion live in
 [`CONTRIBUTING.md`](CONTRIBUTING.md#supabase-preview-branch-workflow).
@@ -1127,8 +1131,8 @@ the adapter or database. The matching change-type check matrix is
   protected interface, a Server Action in the owning private folder, the matching `src/lib/portal/`
   service (`contracts.ts` defines its public input/output contract), and an atomic database function
   when records must agree.
-- **A table, column, RLS policy, database function, or fixture:** a timestamped migration and its
-  rollback sibling, `scripts/verify-schema.mjs`, seed files when fixtures change, and every reader
+- **A table, column, RLS policy, database function, or fixture:** a forward-compatible timestamped
+  migration, `scripts/verify-schema.mjs`, seed files when fixtures change, and every reader
   or writer of the changed interface.
 - **JSON boundary decoding:** `src/lib/json.ts` owns the `Json` value type and the Zod helpers
   used before route or portal code branches on untrusted data.

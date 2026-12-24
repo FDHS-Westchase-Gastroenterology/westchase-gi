@@ -72,7 +72,7 @@ is about five minutes, set by RDS's transaction-log interval.
 | --- | --- |
 | Rows deleted or corrupted (bad migration, mistaken action, malicious change) | Restore to a point in time just before the event, into a new instance. RDS leaves the original instance intact. Compare the two, then either point the application at the restored instance through a pipeline change or copy the affected rows back with a reviewed migration |
 | Availability Zone failure (the database is single-AZ; risk R-12) | Restore to the latest restorable time into a new instance in another zone of us-east-2, then point the application at it through the pipeline |
-| A bad deploy | Redeploy the previous image through the pipeline. A schema change is reversed by its rollback script, or by a point-in-time restore when the data changed too |
+| A bad deploy | Redeploy the previous image through the pipeline. Schema changes are expand-and-contract and forward-only (`supabase/rollbacks/` was retired after a local PostgreSQL 17 restore rehearsal; all 43 historical files remain in Git history): fix forward with a corrective migration, or use a point-in-time restore when the data changed too |
 | KMS key scheduled for deletion or disabled | Cancel the deletion or re-enable the key during the waiting period. Investigate under [incident response](incident-response.md) |
 | Account compromise or ransomware | Follow [incident response](incident-response.md) first: contain, preserve evidence, then restore from a point in time before the compromise |
 | Region-wide outage of us-east-2 | Run in emergency mode until the Region recovers. No copy of the data exists in another Region |
@@ -104,6 +104,17 @@ where it changes production configuration, and is recorded as an incident or a r
 
 164.308(a)(7)(ii)(D), addressable, implemented.
 
+- **Local logical rehearsal completed (2026-12-24, W5-02).** On an isolated loopback PostgreSQL
+  17.11 cluster, all 56 migrations replayed cleanly (1.81s), `supabase/seed.sql` plus fictional
+  sentinel rows were dumped with `pg_dump -Fc` (598,331 bytes, 0.11s), and restored into a fresh
+  database with owner-preserving `pg_restore --exit-on-error` (0.18s). Exact parity matched across
+  38 tables, 89 functions, 13 triggers, 267 constraints (including 2 exclusion constraints), 35/35
+  RLS-enabled public tables (0 policies), 6 extensions, ACLs, row counts, sentinel rows, and
+  append-only `42501` refusals as `service_role`; `npm run test:db` exited 0 (15 passed, 0 failed,
+  2 onboarded-staff reads skipped). Rehearsal caveat: `--no-owner` reassigned `SECURITY DEFINER`
+  function `private.portal_delete_expired_audits` from `audit_retention` to `postgres`, so real
+  restores must recreate roles and preserve ownership. **Not yet exercised:** cloud physical
+  snapshots and PITR (RDS backups do not exist until INIT-1 step 3).
 - **Before cut-over (step 5).** A restore of the staging database is rehearsed: a point-in-time
   restore into a new instance, the application pointed at it, and the row counts and the portal
   checked. The write-up records the measured restore time, the gaps found and the fixes. INIT-1
