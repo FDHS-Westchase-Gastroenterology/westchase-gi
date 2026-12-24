@@ -32,6 +32,12 @@
       "whyItLeaked": "Never given an ignore rule at all in two months. Still tracked on origin/main: 149 files."
     },
     {
+      "path": ".claude/",
+      "gitignore": "/.claude/",
+      "reason": "Deleted by owner decision; kept out of Git so project-level Claude Code configuration, hooks, rules, and worktrees are not re-committed.",
+      "firstTracked": "a6d3fe7e 2026-08-30"
+    },
+    {
       "path": ".codex/skills/",
       "gitignore": "/.codex/skills/",
       "reason": "Local Codex skill definitions.",
@@ -46,7 +52,7 @@
     {
       "path": ".design-sync/",
       "gitignore": "/.design-sync/",
-      "reason": "Machine-local Claude Design pipeline source, configuration, component metadata, previews, and build output.",
+      "reason": "Deleted by owner decision (2026-12-24); kept out of Git so the retired Claude Design pipeline directory is not re-committed.",
       "firstTracked": "823b332 2026-08-30",
       "ignoreRuleAdded": "596d410 2026-08-30 (narrow) / ec71662 2026-09-02 (broad)",
       "whyItLeaked": "Fourteen narrow rules landed the same day but matched none of the files actually generated; a rule that worked took three more days."
@@ -54,7 +60,7 @@
     {
       "path": ".ds-sync/",
       "gitignore": "/.ds-sync/",
-      "reason": "Machine-local toolchain that builds, validates, and captures the Claude Design bundle.",
+      "reason": "Deleted by owner decision (2026-12-24); kept out of Git so the retired Claude Design sync toolchain is not re-committed.",
       "firstTracked": null
     },
     {
@@ -94,7 +100,7 @@
     {
       "path": "ds-bundle/",
       "gitignore": "/ds-bundle/",
-      "reason": "Generated Claude Design bundle for review and sync; rebuilt from the local pipeline and repository components.",
+      "reason": "Generated output of the retired Claude Design sync pipeline (.design-sync/ and .ds-sync/, deleted 2026-12-24); kept out of Git so it is not re-committed.",
       "firstTracked": null
     },
     {
@@ -146,7 +152,7 @@
     },
     {
       "path": ".github/",
-      "reason": "CI workflow definitions and the dependency-automation scripts that ci.yml tests."
+      "reason": "CI workflow definitions and the workflow scripts under .github/scripts/ that ci.yml tests."
     },
     {
       "path": "src/",
@@ -167,10 +173,6 @@
     {
       "path": "private/",
       "reason": "Review-flyer PDFs and QR codes verified by scripts/verify-review-flyers.mjs."
-    },
-    {
-      "path": ".claude/",
-      "reason": "Shared Claude Code launch configuration and repository rules are tracked by owner instruction. Skills live in the global skill directories."
     }
   ]
 }

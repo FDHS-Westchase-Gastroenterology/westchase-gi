@@ -98,8 +98,9 @@ production database migrations are applied separately after a production decisio
   `terraform apply` against production state from a shell.
 - Non-production state may be applied by the pipeline or by a workforce member working on
   staging or a preview.
-- The repository's destructive-command guard asks for approval before an agent destroys
-  infrastructure or deletes cloud resources or data ([access control](access-control.md#ai-coding-agents)).
+- Agents must get explicit owner approval before destroying infrastructure or deleting cloud
+  resources or data (procedural rule; the former in-repo `.claude/` hook was removed — see
+  [access control](access-control.md#ai-coding-agents)).
 
 ## Dependencies and malicious software
 

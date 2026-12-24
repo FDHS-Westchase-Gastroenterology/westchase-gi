@@ -15,7 +15,3 @@
 - **Full-record sheet** (`FullRecordSheet`) is the one Base UI Dialog, running **non-modal** (`modal={false}`, `disablePointerDismissal`) beside the record card so both surfaces can stay open together.
 - **Scroll regions** keep native scrollbars except the two staff-home `ScrollArea` surfaces that need keyboard focus and scroll listeners.
 - **No chat widgets or carousels on the patient hero** (the practice's differentiator is a staffed human line).
-
-## Local Claude Design bundle
-
-Claude Design is optional and never gates implementation, review, or merge. Any future local Claude Design bundle inputs live outside `src/` and `package.json` `dependencies`. To regenerate the local untracked bundle (`ds-bundle/`), see [CONTRIBUTING.md](../CONTRIBUTING.md#shadcn-registry-procedure).
