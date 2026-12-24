@@ -82,8 +82,10 @@ Left as they are, because they sort correctly and no file sorts between them and
 
 - **`supabase/migrations/`**: the 13 files, plus two header comments that name a sibling by
   version.
-- **`supabase/rollbacks/`**: the 13 `<from>_to_<to>.sql` files, renamed on both sides of `_to_`,
-  and their header comments. No rollback writes the ledger.
+- **`supabase/rollbacks/`** (historical; retired in W5-02 and preserved in Git history): the 13
+  `<from>_to_<to>.sql` files were renamed on both sides of `_to_`, along with their header
+  comments. No rollback wrote the ledger. Schema evolution now uses expand-and-contract forward
+  migrations plus verified backups/PITR.
 - **The Preview ledgers.** Supabase Branching treats a renamed file as a new, unapplied
   migration and runs it again. Several cannot run twice: `staff_tours` creates a table without
   `if not exists`, `drop_portal_tour_dismissed_at` drops a column that is already gone, and

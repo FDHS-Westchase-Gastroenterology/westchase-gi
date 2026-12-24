@@ -64,7 +64,7 @@ the proven minimum that lets all 55 apply on plain Postgres 17
 
 | Piece | Where it is assumed | Replaces with |
 | --- | --- | --- |
-| Roles `anon`, `authenticated`, `service_role` (and `authenticator`) | Grants and revokes in 43 migrations: `anon` 117 mentions, `authenticated` 129, `service_role` 131; 25 more in rollbacks | Migration owner, least-privilege app role, read-only reporting role (INIT-1). Every grant is rewritten. |
+| Roles `anon`, `authenticated`, `service_role` (and `authenticator`) | Grants and revokes in 43 migrations: `anon` 117 mentions, `authenticated` 129, `service_role` 131; 25 more in historical rollbacks (since retired) | Migration owner, least-privilege app role, read-only reporting role (INIT-1). Every grant is rewritten. |
 | `auth.users` table | `staff_profiles.user_id ... references auth.users(id) on delete cascade` (`20260713074105_portal_schema.sql:64`) | A local user table keyed by the Cognito `sub`, or drop the FK |
 | `auth.jwt()`, `auth.uid()` | 10 RLS policies in the first two migrations. All 10 are dropped by `20260714224219_close_portal_data_api_and_atomic_audits.sql`, so none is live | Nothing; the history only needs them to exist while replaying |
 | `extensions` schema with `pgcrypto`, `uuid-ossp` | `extensions.digest(...)` in `20260817153511`; no migration creates pgcrypto | `create extension pgcrypto` in the first custom migration |
@@ -80,9 +80,9 @@ the proven minimum that lets all 55 apply on plain Postgres 17
   `security invoker` with `set search_path`; none is `security definer`.
 - RLS is enabled on every table with zero policies, so all reads and writes go through
   `service_role` today. The app role on RDS takes that place.
-- `notify pgrst, 'reload schema'` appears in 17 migrations and 16 rollbacks. It reloads
+- `notify pgrst, 'reload schema'` appears in 17 migrations and 16 historical rollbacks (since retired). It reloads
   PostgREST's cache and is a harmless no-op on RDS once PostgREST is gone.
-- 42 rollback files in `supabase/rollbacks/` (convention since `20260725170000`).
+- `supabase/rollbacks/` held 42 rollback files at the 2026-10-13 snapshot (43 total after `20261013221033`; convention since `20260725170000`). Retired in W5-02 after a local PostgreSQL 17 backup-and-restore rehearsal; all 43 files remain in Git history. Forward-only expand-and-contract migrations plus snapshots/PITR govern schema evolution.
 - `supabase/seed.sql`: fictional `requests` and `request_events` rows only.
 
 ### Ledger and migration runner
@@ -254,7 +254,7 @@ Listed so nobody rebuilds them on AWS. Leave them in place until their own remov
 `e2e/portal/billing.spec.ts`, `e2e/harness/billing.ts`; migration
 `20260906231144_patient_billing_ledger.sql` (tables `patient_billing_accounts`,
 `patient_billing_entries`, `patient_billing_receipts`; functions
-`portal_execute_billing_command`, `portal_read_patient_billing`) and its rollback; demo-data
+`portal_execute_billing_command`, `portal_read_patient_billing`) and its historical rollback (retired in W5-02); demo-data
 and `verify-schema.mjs` coverage. `src/lib/patient-site/localization/dictionaries/en.ts:339` "Insurance and Billing" is
 patient-site copy, not the feature.
 

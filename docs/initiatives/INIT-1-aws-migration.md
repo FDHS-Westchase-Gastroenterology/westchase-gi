@@ -65,7 +65,7 @@ Everything after it (the eCW connection, the booking rules engine) builds on the
 - **The Supabase client.** It appears in 23 source files (`@supabase/supabase-js`, `@supabase/ssr`), making 46 database-function calls (`.rpc`) and 58 table calls (`.from`). Scripts and end-to-end tests reference Supabase in 24 more files.
 - **Supabase Auth for staff.** Covers password sign-in, magic and recovery links, invites and admin user management. Email templates are in `supabase/templates`.
 - **Postgres.**
-  - 55 SQL migrations, 126 functions, rollback scripts and `seed.sql`.
+  - 55 SQL migrations (56 as of `20261013221033`), 126 functions, rollback scripts (retired in W5-02, preserved in Git history), and `seed.sql`.
   - Extensions: `btree_gist` (powers the double-booking guard), `pg_trgm` and `unaccent`.
   - Grants reference Supabase's `anon` / `authenticated` / `service_role` about 377 times.
   - `staff_profiles.user_id` points at `auth.users`.
