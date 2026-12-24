@@ -122,7 +122,9 @@ for (const file of [".github/workflows/ci.yml", ".github/workflows/container-ima
   test(`${file} scans with the shared rules, then runs the shared canary`, () => {
     const workflow = read(file);
     const steps = stepsOf(workflow);
-    const scan = steps.findIndex((step) => /^ {10}scanners: secret$/mu.test(step));
+    const scan = steps.findIndex(
+      (step) => /^ {10}scanners: secret$/mu.test(step) || /--scanners secret\b/u.test(step),
+    );
     const canary = steps.findIndex((step) => step.includes(`run: node ${CANARY}\n`));
     assert.notEqual(scan, -1);
     assert.equal(canary, scan + 1);
@@ -130,9 +132,19 @@ for (const file of [".github/workflows/ci.yml", ".github/workflows/container-ima
       assert.match(step, /^ {10}TRIVY_SECRET_CONFIG: \.github\/trivy-secret\.yaml$/mu);
       assert.doesNotMatch(step, /continue-on-error/u);
     }
-    assert.match(steps[scan], /^ {10}exit-code: "1"$/mu);
-    for (const step of steps.filter((text) => text.includes("aquasecurity/trivy-action@"))) {
-      assert.match(step, /^ {10}cache-dir: \$\{\{ runner\.temp \}\}\//mu);
+    if (steps[scan].includes("aquasecurity/trivy-action@")) {
+      assert.match(steps[scan], /^ {10}exit-code: "1"$/mu);
+      for (const step of steps.filter((text) => text.includes("aquasecurity/trivy-action@"))) {
+        assert.match(step, /^ {10}cache-dir: \$\{\{ runner\.temp \}\}\//mu);
+      }
+    } else {
+      assert.match(workflow, /uses: aquasecurity\/setup-trivy@[0-9a-f]{40}\b/u);
+      const secretCall = steps[scan].match(
+        /start secret "[^"]+" trivy image[\s\S]*?--exit-code 1/u,
+      );
+      assert.ok(secretCall, "expected a trivy secret scan command with --exit-code 1");
+      assert.doesNotMatch(secretCall[0], /--severity/u);
+      assert.match(secretCall[0], /--cache-dir "\$RUNNER_TEMP\//u);
     }
     assert.doesNotMatch(workflow, /\$\{\{[^}]*\bsecrets\b/u);
     assert.doesNotMatch(workflow, /^\s+[\w-]+: write$/mu);

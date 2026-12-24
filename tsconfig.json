@@ -40,7 +40,6 @@
     ".design-sync",
     ".ds-sync",
     "ds-bundle",
-    "plans",
-    ".claude/worktrees"
+    "plans"
   ]
 }
