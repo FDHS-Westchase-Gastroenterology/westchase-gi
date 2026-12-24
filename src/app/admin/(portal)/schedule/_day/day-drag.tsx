@@ -84,7 +84,6 @@ export interface DayDrag {
   readonly lifted: Lifted | null;
   readonly target: DropTarget | null;
   readonly cardRef: RefObject<HTMLDivElement | null>;
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM events carry framework member types that cannot be made readonly
   readonly onPointerDown: (event: ReactPointerEvent<HTMLElement>, cell: DayAppointmentCell) => void;
   readonly onClickCapture: (event: ReactMouseEvent<HTMLElement>) => void;
 }
@@ -289,7 +288,6 @@ export function useDayDrag({
     latest.current.onDrop(cell, landing, read);
   }
 
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM events carry framework member types that cannot be made readonly
   function onPointerDown(event: ReactPointerEvent<HTMLElement>, cell: DayAppointmentCell) {
     swallowClick.current = false;
     if (!cell.movable || event.button !== 0 || event.pointerType === "touch") return;
@@ -301,7 +299,6 @@ export function useDayDrag({
     const { pointerId, clientX: startX, clientY: startY } = event;
     let dragging = false;
 
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM events carry framework member types that cannot be made readonly
     const move = (moved: PointerEvent) => {
       if (moved.pointerId !== pointerId) return;
       if (!dragging) {
@@ -312,7 +309,6 @@ export function useDayDrag({
       moved.preventDefault();
       follow(moved.clientX, moved.clientY);
     };
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM events carry framework member types that cannot be made readonly
     const up = (released: PointerEvent) => {
       if (released.pointerId !== pointerId) return;
       if (!dragging) {

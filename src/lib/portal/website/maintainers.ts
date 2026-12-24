@@ -91,13 +91,11 @@ async function openSession(): Promise<GitHubMaintainerSession | MaintainerMutati
 }
 
 function isFailure(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
   value: Readonly<GitHubMaintainerSession | MaintainerMutationResult>,
 ): value is MaintainerMutationResult {
   return "ok" in value;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 async function execute({
   actorEmail,
   action,
@@ -116,7 +114,6 @@ async function execute({
   session: GitHubMaintainerSession;
   perform(): Promise<number>;
   desired(
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
     snapshot: Readonly<
       GitHubMaintainerSnapshot & {
         invitations: NonNullable<GitHubMaintainerSnapshot["invitations"]>;

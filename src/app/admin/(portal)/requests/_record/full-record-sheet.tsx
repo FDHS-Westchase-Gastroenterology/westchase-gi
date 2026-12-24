@@ -76,7 +76,6 @@ type RequestSheetHeadProps = Readonly<{
    the email. The name, status and phone are the list's line until the
    record arrives, so a slow or failed read never hides them; the email
    waits for the record, a placeholder while it loads. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 export function RequestSheetHead({
   line,
   record,

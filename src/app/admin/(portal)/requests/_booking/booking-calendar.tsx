@@ -56,7 +56,6 @@ function parseDay(day: string): Date {
   return new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DayPicker passes DOM button props that cannot be made readonly
 function BookingDayButton({ day, modifiers, ...props }: DayButtonProps) {
   const context = use(BookingDayContext);
   const ref = useRef<HTMLButtonElement>(null);
@@ -95,7 +94,6 @@ function BookingDayButton({ day, modifiers, ...props }: DayButtonProps) {
       aria-label={name}
       data-open-times={dayIsOpen(read) || undefined}
       data-selected-single={selected || undefined}
-      // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React focus events carry DOM member types that cannot be made readonly
       onFocus={(event: FocusEvent<HTMLButtonElement>) => {
         onFocus?.(event);
         if (event.currentTarget.matches(":focus-visible")) popover.openNow(date);
@@ -124,7 +122,6 @@ function BookingDayButton({ day, modifiers, ...props }: DayButtonProps) {
 const BOOKING_COMPONENTS = { DayButton: BookingDayButton };
 const TODAY_CLASS = { today: getDefaultClassNames().today };
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the popover handle and the actions carry Base UI and callback members that cannot be made readonly
 export function BookingCalendar({
   month,
   day,
@@ -165,7 +162,6 @@ export function BookingCalendar({
 
   /* Focus leaving the month for anywhere but the popover closes a popover
      that focus opened. */
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React focus events carry DOM member types that cannot be made readonly
   function onBlur(event: FocusEvent<HTMLElement>) {
     if (!popover.intent.keyed || !popover.handle.isOpen) return;
     const next = event.relatedTarget;

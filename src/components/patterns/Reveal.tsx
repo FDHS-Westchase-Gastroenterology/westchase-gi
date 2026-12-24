@@ -19,7 +19,6 @@ interface RevealProps {
  * (see globals.css `html.js .reveal`). A failsafe timeout guarantees content
  * is never left hidden on headless renders or missing IntersectionObserver.
  */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 export function Reveal({
   children,
   as: Tag = "div",

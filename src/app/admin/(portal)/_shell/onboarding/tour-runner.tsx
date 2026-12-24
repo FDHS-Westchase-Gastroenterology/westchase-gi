@@ -180,7 +180,6 @@ interface Measure {
   readonly found: boolean;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM nodes carry platform member types that cannot be made readonly
 function shown(element: Element): boolean {
   if (element.closest("[data-ending-style]") !== null) return false;
   const rect = element.getBoundingClientRect();
@@ -195,7 +194,6 @@ function resolveTargets(targets: readonly string[]): Element[] {
   return [];
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM nodes carry platform member types that cannot be made readonly
 function unionBox(elements: readonly Element[]): Box {
   let top = Infinity;
   let left = Infinity;
@@ -231,7 +229,6 @@ function useTourTarget(step: Readonly<TourStep>, enabled: boolean): Measure | nu
     const observed = new Set<Element>();
     const resize = new ResizeObserver(schedule);
 
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM nodes carry platform member types that cannot be made readonly
     function settle(elements: readonly Element[], found: boolean) {
       const box = unionBox(elements);
       setMeasure((previous) =>
@@ -385,7 +382,6 @@ function TourTip({ state }: Readonly<{ state: TourState }>) {
     if (!tourStepMatches(next, pathname, view)) router.push(next.href);
   }
 
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI event details carry DOM members that cannot be made readonly
   function onOpenChange(next: boolean, details: PopoverChangeDetails) {
     if (next) return;
     /* The tip stays while people look around and work the screen it is

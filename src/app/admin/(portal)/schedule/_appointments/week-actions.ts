@@ -118,7 +118,6 @@ export type WeekCommandOutcome =
     }
   | Failure;
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the scheduling outcome is the service's zod output, whose nested members cannot be made readonly
 function landed(outcome: SchedulingOutcome): WeekCommandOutcome {
   if (!outcome.ok) return { ok: false, code: outcome.code };
   if (!("version" in outcome) || !("entity" in outcome)) return { ok: false, code: "unavailable" };
@@ -377,7 +376,6 @@ export type SchedulePatientOutcome =
   | { readonly ok: true; readonly record: SchedulePatientRecord }
   | { readonly ok: false; readonly code: "not_found" | "unavailable" };
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the clinical outcome carries record rows whose nested types cannot be made readonly
 function clinicalList(outcome: ClinicalOutcome): ScheduleClinicalList {
   if (!outcome.ok) return { ok: false, forbidden: outcome.code === "forbidden" };
   if (!("records" in outcome)) return { ok: false, forbidden: false };

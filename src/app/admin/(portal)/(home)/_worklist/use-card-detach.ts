@@ -63,7 +63,6 @@ function travelTo(
   popup: HTMLElement,
   next: Offset,
   travel: Travel,
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React refs are mutable by design
   refs: { offset: RefObject<Offset>; cleanup: RefObject<(() => void) | null> },
 ): void {
   refs.cleanup.current?.();
@@ -77,7 +76,6 @@ function travelTo(
       window.clearTimeout(fallback);
       if (refs.cleanup.current === clear) refs.cleanup.current = null;
     };
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM event objects carry platform member types that cannot be made readonly
     const onEnd = (endEvent: TransitionEvent) => {
       if (endEvent.target === popup && endEvent.propertyName === "translate") clear();
     };
@@ -228,7 +226,6 @@ export function useCardDetach({
     };
   }, [detached, sheetOpen]);
 
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React event objects carry framework member types that cannot be made readonly
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>): void {
     if (event.button !== 0) return;
     if (!window.matchMedia(SIDEBAR_LAYOUT).matches) return;
@@ -267,7 +264,6 @@ export function useCardDetach({
        holds it still for the drag's life. */
     let base: DOMRect | null = null;
 
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM event objects carry platform member types that cannot be made readonly
     const move = (moveEvent: PointerEvent) => {
       if (moveEvent.pointerId !== pointerId) return;
       const dx = moveEvent.clientX - startX;
@@ -298,7 +294,6 @@ export function useCardDetach({
       popup.style.translate = `${x}px ${y}px`;
     };
 
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM event objects carry platform member types that cannot be made readonly
     const up = (upEvent: PointerEvent) => {
       if (upEvent.pointerId !== pointerId) return;
       if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);

@@ -16,12 +16,10 @@ const kbdClasses = [
   "font-sans text-[0.6875rem] leading-none font-bold text-ink",
 ];
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry DOM member types that cannot be made readonly
 function Kbd({ className, ...props }: ComponentProps<"kbd">) {
   return <kbd data-slot="kbd" className={cn(kbdClasses, className)} {...props} />;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry DOM member types that cannot be made readonly
 function KbdGroup({ className, ...props }: ComponentProps<"kbd">) {
   return (
     <kbd

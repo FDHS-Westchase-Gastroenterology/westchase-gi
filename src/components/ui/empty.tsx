@@ -16,7 +16,6 @@ import type { ComponentProps } from "react";
  * gap, padding and type in its route CSS. No motion.
  */
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function Empty({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -30,7 +29,6 @@ function Empty({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function EmptyHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -56,7 +54,6 @@ const emptyMediaVariants = cva(
   },
 );
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function EmptyMedia({
   className,
   variant = "default",
@@ -72,7 +69,6 @@ function EmptyMedia({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function EmptyTitle({ className, ...props }: ComponentProps<"h2">) {
   return (
     <h2
@@ -83,7 +79,6 @@ function EmptyTitle({ className, ...props }: ComponentProps<"h2">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function EmptyDescription({ className, ...props }: ComponentProps<"p">) {
   return (
     <p
@@ -97,7 +92,6 @@ function EmptyDescription({ className, ...props }: ComponentProps<"p">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function EmptyContent({ className, ...props }: ComponentProps<"div">) {
   return (
     <div

@@ -38,7 +38,6 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
 
 /** Print-only letterhead so the printed page reads as a practice handout,
  *  not a webpage. Practice name + both offices + the numbers patients need. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function PrintLetterhead({
   locale,
   t,

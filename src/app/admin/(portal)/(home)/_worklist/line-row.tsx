@@ -37,14 +37,12 @@ function onControl(event: ReactMouseEvent<HTMLTableRowElement>): boolean {
 
 /** True when the click ends a text selection inside the row: staff copying
    a phone number, not opening the record. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM nodes carry platform member types that cannot be made readonly
 function selecting(row: HTMLTableRowElement): boolean {
   const selection = window.getSelection();
   return selection !== null && !selection.isCollapsed && selection.containsNode(row, true);
 }
 
 /** The side with more room below or above the row, ties going below. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM nodes carry platform member types that cannot be made readonly
 function preferredSide(row: HTMLTableRowElement | null): "top" | "bottom" {
   if (row === null) return "bottom";
   const rect = row.getBoundingClientRect();

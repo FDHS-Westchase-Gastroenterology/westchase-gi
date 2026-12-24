@@ -51,7 +51,6 @@ const LIST_CLASS = {
   avoid: "list-avoid",
 } as const satisfies Record<PrepListStyle, string>;
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function Block({ block }: Readonly<{ block: PrepBlock }>) {
   switch (block.kind) {
     case "p":
@@ -147,7 +146,6 @@ function Block({ block }: Readonly<{ block: PrepBlock }>) {
 /** Content-derived section keys: heading (or first block's text), made
  *  unique with a counter only on collision. Stable across renders because
  *  the content itself is immutable module data. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Prep section trees are module data
 function sectionKeyBase(section: PrepSection): string {
   if (section.heading !== undefined && section.heading !== "") {
     return section.heading;
@@ -162,7 +160,6 @@ function sectionKeyBase(section: PrepSection): string {
   return first.kind;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function sectionKeys(sections: readonly PrepSection[]): string[] {
   const seen = new Map<string, number>();
   return sections.map((section) => {
@@ -174,7 +171,6 @@ function sectionKeys(sections: readonly PrepSection[]): string[] {
 }
 
 /** Renders one locale's section tree of a prep handout. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 export function PrepBody({ sections }: Readonly<{ sections: PrepSection[] }>) {
   const keys = sectionKeys(sections);
   return (

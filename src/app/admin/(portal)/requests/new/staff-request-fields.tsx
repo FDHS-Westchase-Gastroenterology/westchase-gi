@@ -78,7 +78,6 @@ interface TextFieldProps {
 /** True when focus is leaving for the sheet's own way out: Cancel, or the
     discard question. A fix shown then would flash under a sheet that is
     closing, so the check waits for the next blur or the submit. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React events carry DOM member types that cannot be made readonly
 function leavingForExit(event: FocusEvent<HTMLElement>): boolean {
   const next = event.relatedTarget;
   return next instanceof Element && next.closest("[data-request-exit]") !== null;

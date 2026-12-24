@@ -302,7 +302,6 @@ export function AppointmentForm({ locale, dict }: Readonly<AppointmentFormProps>
     setStatus(state);
   }
 
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React submit events expose a mutable currentTarget
   async function handleSubmit(e: { preventDefault(): void; currentTarget: HTMLFormElement }) {
     e.preventDefault();
     if (submittingRef.current) return;

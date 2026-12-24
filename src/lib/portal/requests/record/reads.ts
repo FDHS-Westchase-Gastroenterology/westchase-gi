@@ -55,7 +55,6 @@ const requestIdRowSchema = z.object({ request_id: z.string() });
     columns, its work surface and the staff name map. */
 function composeFullRecord(
   row: RecordRow,
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the work surface carries workflow history entries whose types cannot be made readonly
   surface: RequestWorkSurface,
   staffNames: ReadonlyMap<string, string>,
 ): FullRecord {

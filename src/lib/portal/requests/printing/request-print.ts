@@ -66,7 +66,6 @@ function compareOldestFirst(a: Readonly<OrderKey>, b: Readonly<OrderKey>): numbe
 /* Oldest first by `created_at` to the microsecond, then `id`: the order the
    database's own `order by created_at, id` gives. Null when a timestamp is
    unreadable or an id repeats, so a packet never prints a guessed order. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 function oldestFirst(records: readonly FullRecord[]): FullRecord[] | null {
   const keys: OrderKey[] = [];
   const ids = new Set<string>();

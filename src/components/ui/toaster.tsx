@@ -73,7 +73,6 @@ const TOASTER_STYLE = {
   fontFamily: "var(--font-sans)",
 } as React.CSSProperties;
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Sonner props carry framework member types that cannot be made readonly
 export function Toaster({ toastOptions, ...props }: ToasterProps) {
   return (
     <Sonner

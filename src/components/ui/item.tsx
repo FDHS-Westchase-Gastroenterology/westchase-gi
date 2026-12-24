@@ -21,7 +21,6 @@ import { Separator } from "@/components/ui/separator";
  * (design-system/surfaces.md "Lists").
  */
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ItemGroup({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -37,7 +36,6 @@ function ItemGroup({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ItemSeparator({ className, ...props }: ComponentProps<typeof Separator>) {
   return (
     <Separator
@@ -71,7 +69,6 @@ const itemVariants = cva(
   },
 );
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function Item({
   className,
   variant = "default",
@@ -113,7 +110,6 @@ const itemMediaVariants = cva(
   },
 );
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ItemMedia({
   className,
   variant = "default",
@@ -129,7 +125,6 @@ function ItemMedia({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ItemContent({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -143,7 +138,6 @@ function ItemContent({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ItemTitle({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -157,7 +151,6 @@ function ItemTitle({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ItemDescription({ className, ...props }: ComponentProps<"p">) {
   return (
     <p
@@ -171,14 +164,12 @@ function ItemDescription({ className, ...props }: ComponentProps<"p">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ItemActions({ className, ...props }: ComponentProps<"div">) {
   return (
     <div data-slot="item-actions" className={cn("flex items-center gap-2", className)} {...props} />
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ItemHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -189,7 +180,6 @@ function ItemHeader({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ItemFooter({ className, ...props }: ComponentProps<"div">) {
   return (
     <div

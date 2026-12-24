@@ -10,7 +10,6 @@ import type { RecordBooking } from "./use-record-booking";
    (issue #344; Figma 09d–09f): the booking month with its open-time discs,
    the strip that says what Book sends, and Book itself. */
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the booking carries Base UI handles and callbacks that cannot be made readonly
 export function RecordBookingMain({
   booking,
   today,
@@ -77,7 +76,6 @@ export function RecordBookingMain({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the booking carries Base UI handles and callbacks that cannot be made readonly
 export function BookButton({
   booking,
   locked,

@@ -92,7 +92,6 @@ type ToggleVariants = VariantProps<typeof toggleItemVariants>;
 
 const ToggleGroupContext = createContext<ToggleVariants>({ variant: "default", size: "default" });
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ToggleGroup({
   className,
   variant = "default",
@@ -118,7 +117,6 @@ function ToggleGroup({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ToggleGroupItem({ className, ...props }: TogglePrimitive.Props) {
   const { variant, size } = use(ToggleGroupContext);
   return (

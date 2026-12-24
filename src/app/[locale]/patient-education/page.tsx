@@ -30,7 +30,6 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TopicList({ topics, locale }: Readonly<{ topics: EducationTopic[]; locale: Locale }>) {
   return (
     <ul className="mt-7 divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">

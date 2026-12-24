@@ -32,7 +32,6 @@ import { Separator } from "@/components/ui/separator";
  * AppointmentForm (design-system/forms.md "Fields").
  */
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function FieldSet({ className, ...props }: ComponentProps<"fieldset">) {
   return (
     <fieldset
@@ -46,7 +45,6 @@ function FieldSet({ className, ...props }: ComponentProps<"fieldset">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function FieldLegend({
   className,
   variant = "legend",
@@ -65,7 +63,6 @@ function FieldLegend({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function FieldGroup({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -94,7 +91,6 @@ const fieldVariants = cva("group/field flex w-full gap-2 data-[invalid=true]:tex
   },
 });
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function Field({
   className,
   orientation = "vertical",
@@ -111,7 +107,6 @@ function Field({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function FieldContent({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -122,7 +117,6 @@ function FieldContent({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
   return (
     <Label
@@ -137,7 +131,6 @@ function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function FieldTitle({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -170,7 +163,6 @@ const fieldDescriptionVariants = cva(
   },
 );
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function FieldDescription({
   className,
   size,
@@ -185,7 +177,6 @@ function FieldDescription({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function FieldSeparator({ children, className, ...props }: ComponentProps<"div">) {
   const hasContent = children !== undefined && children !== null;
   return (
@@ -224,7 +215,6 @@ const fieldErrorVariants = cva("text-destructive", {
   },
 });
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function FieldError({
   className,
   children,

@@ -143,7 +143,6 @@ export function LatestNoteBlock({ note }: Readonly<{ note: LatestNote }>) {
 /* The request as submitted: last in the tab and closed by default, its
    one-line summary standing in for it (HIG Disclosure controls: the
    chevron points at the content it hides, and turns down when open). */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 function RequestDetails({ record }: Readonly<{ record: FullRecord }>) {
   const origin = originLabel(record);
   return (
@@ -187,7 +186,6 @@ function RequestDetails({ record }: Readonly<{ record: FullRecord }>) {
 
 type RecordBodyProps = Readonly<{ record: FullRecord; sections: RecordSections }>;
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 function RecordBody({ record, sections }: RecordBodyProps) {
   const body = useReleasedHistory();
   const message = record.message !== null ? record.message.trim() : "";
@@ -212,7 +210,6 @@ type SheetBodyProps = Readonly<{
 /* The body in its four states. The header above already carries what the
    list knows — the name, the status, the phone — so a slow or failed read
    never hides the number. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 export function SheetBody({ outcome, sections, onRetry }: SheetBodyProps) {
   if (outcome === null) {
     return (

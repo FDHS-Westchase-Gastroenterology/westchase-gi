@@ -144,7 +144,6 @@ function MaintainerFeedback({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 export function MaintainerAccess({
   model,
   isAdmin,

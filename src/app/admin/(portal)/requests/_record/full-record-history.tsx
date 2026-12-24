@@ -230,14 +230,12 @@ export function RecordHistory({
     handle.open(triggerId);
   }
 
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React events carry DOM member types that cannot be made readonly
   function onFocus(event: FocusEvent<HTMLButtonElement>) {
     if (event.currentTarget.matches(":focus-visible")) openFor(event.currentTarget.id);
   }
 
   /* Focus leaving the list for anywhere but the popover closes a popover
      that focus opened. */
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React events carry DOM member types that cannot be made readonly
   function onBlur(event: FocusEvent<HTMLElement>) {
     const next = event.relatedTarget;
     if (!byFocus.current || !handle.isOpen) return;

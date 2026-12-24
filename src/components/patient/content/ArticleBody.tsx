@@ -7,7 +7,6 @@ interface ArticleBodyProps {
 }
 
 /** Shared long-form renderer for blog posts and education topics. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 export function ArticleBody({ sections, locale }: Readonly<ArticleBodyProps>) {
   return (
     <div className="grid gap-7">

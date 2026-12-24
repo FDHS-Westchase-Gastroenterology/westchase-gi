@@ -134,7 +134,6 @@ type RequestRecordBodyProps = Readonly<{
   onRetry: () => void;
 }>;
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 function RequestRecordBody({ outcome, record, sections, onRetry }: RequestRecordBodyProps) {
   if (outcome === null) {
     return (
@@ -208,7 +207,6 @@ function RequestRecordFoot({
   const [shownCard, setShownCard] = useState(card);
   if (card !== null && card !== shownCard) setShownCard(card);
 
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element carries platform member types that cannot be made readonly
   function open(answer: CardAnswer | null, button: HTMLButtonElement, keyed: boolean): void {
     setCard({ answer, keyed, from: button });
   }

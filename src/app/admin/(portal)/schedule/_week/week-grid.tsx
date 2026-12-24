@@ -60,7 +60,6 @@ function cellDomId(baseId: string, cell: Readonly<WeekCell>): string {
 
 /* ---- The grid: the hour gutter, then a column per day ---- */
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI handles carry store member types that cannot be made readonly
 export function WeekGrid({ grid }: Readonly<{ grid: Grid }>) {
   const { view } = grid;
   const now = useMinuteClock();
@@ -105,7 +104,6 @@ export function WeekGrid({ grid }: Readonly<{ grid: Grid }>) {
 }
 
 /* A day without hours folds to a strip; resting on it names the day. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI handles carry store member types that cannot be made readonly
 function WeekStrip({
   grid,
   column,
@@ -126,7 +124,6 @@ function WeekStrip({
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI handles carry store member types that cannot be made readonly
 function WeekDay({
   grid,
   column,
@@ -217,7 +214,6 @@ function WeekDay({
 
 /* In compare mode a lane label names its provider; a click shows that
    provider's week alone. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI handles carry store member types that cannot be made readonly
 function LaneLabel({ grid, lane }: Readonly<{ grid: Grid; lane: WeekLane }>) {
   return (
     <Tooltip.Trigger
@@ -240,7 +236,6 @@ function LaneLabel({ grid, lane }: Readonly<{ grid: Grid; lane: WeekLane }>) {
 }
 
 /* Every cell opens the one card through the shared handle. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI handles carry store member types that cannot be made readonly
 function WeekCellTrigger({ grid, cell }: Readonly<{ grid: Grid; cell: WeekCell }>) {
   const recordOpen = useOpenRecordVisits();
   const shared = {

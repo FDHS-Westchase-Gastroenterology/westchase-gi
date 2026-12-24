@@ -10,7 +10,6 @@ import { cn } from "cn";
    Base UI's `--collapsible-panel-height`, and a closed panel stays
    mounted-but-hidden only while it animates out. */
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function HomeCollapsible({ className, ...props }: CollapsiblePrimitive.Root.Props) {
   return (
     <CollapsiblePrimitive.Root
@@ -21,7 +20,6 @@ function HomeCollapsible({ className, ...props }: CollapsiblePrimitive.Root.Prop
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function HomeCollapsibleTrigger({ className, ...props }: CollapsiblePrimitive.Trigger.Props) {
   return (
     <CollapsiblePrimitive.Trigger
@@ -32,7 +30,6 @@ function HomeCollapsibleTrigger({ className, ...props }: CollapsiblePrimitive.Tr
   );
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function HomeCollapsiblePanel({ className, ...props }: CollapsiblePrimitive.Panel.Props) {
   return (
     <CollapsiblePrimitive.Panel

@@ -95,7 +95,6 @@ export function useScheduleShortcuts(targets: Readonly<ShortcutTargets>, onHelp:
 
 export interface ShortcutsListProps {
   readonly open: boolean;
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI event details carry platform member types that cannot be made readonly
   readonly onOpenChange: (open: boolean, details: PopoverChangeDetails) => void;
   /** Ties the list to a visible trigger, where the view has one. */
   readonly handle?: PopoverHandle<undefined>;
@@ -106,7 +105,6 @@ export interface ShortcutsListProps {
   readonly keyed: boolean;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Base UI handles carry store member types that cannot be made readonly
 export function ShortcutsList({
   open,
   onOpenChange,

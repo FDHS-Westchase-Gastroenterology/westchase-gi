@@ -75,7 +75,6 @@ export function usePreviewRead(
   return { read: key === null ? null : (reads.get(key) ?? null), retry };
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the request record carries workflow history entries whose types cannot be made readonly
 export function PrintPreview({
   line,
   read,
