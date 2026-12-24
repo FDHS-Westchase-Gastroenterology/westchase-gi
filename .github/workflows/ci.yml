@@ -60,8 +60,8 @@ jobs:
       - name: Check Markdown links
         run: npm run docs:check
 
-      - name: Verify dependency automation policy
-        run: node --test .github/scripts/dependency-automation.test.cjs
+      - name: Test the workflow scripts
+        run: node --test .github/scripts/*.test.cjs
 
       - name: Lint
         run: npm run lint -- --deny-warnings

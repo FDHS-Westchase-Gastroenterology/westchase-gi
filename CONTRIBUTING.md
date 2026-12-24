@@ -27,7 +27,7 @@ These mirror the CI `quality` job (`.github/workflows/ci.yml`) and run without `
 npm run local-only:check
 npm run local-only:verify
 npm run docs:check
-node --test .github/scripts/dependency-automation.test.cjs
+node --test .github/scripts/*.test.cjs
 npm run gates               # oxlint --deny-warnings, oxfmt --check, react-doctor (100), next build
 node scripts/verify-review-flyers.mjs
 npm run test:unit
@@ -58,7 +58,7 @@ npm run ui:reference:portal -- http://localhost:3000
 | Migrations, RLS, RPCs, or seed | [ARCHITECTURE.md](ARCHITECTURE.md#state-and-persistence) | `verify-schema --target branch`, `npm run db:parity`, green `supabase-integration` |
 | Portal-visible tables/columns | [Portal demo data](#portal-demo-data) | Update `scripts/demo-data/`, run `npm run demo:data -- check` |
 | UI-visible change | [DESIGN.md](DESIGN.md) & [ui-reference/README.md](ui-reference/README.md) | Refresh covered `ui-reference/` PNGs; attach before/after screenshot or short clip in PR |
-| CI / dependency automation | `.github/workflows/` & `.github/scripts/dependency-automation.cjs` | `node --test .github/scripts/dependency-automation.test.cjs` |
+| CI / dependency automation | `.github/workflows/` & `.github/scripts/` | `node --test .github/scripts/*.test.cjs` |
 
 ## Supabase Preview Branch workflow
 
