@@ -98,8 +98,8 @@ export function HomeWorkbench({
         <p data-testid="delivery-failure-warning" className="portal-sheet-alert">
           <strong>
             {deliveryFailureCount === 1
-              ? "A notification email had trouble sending in the last 24 hours."
-              : `${deliveryFailureCount} notification emails had trouble sending in the last 24 hours.`}
+              ? "A notification email from the last 24 hours was not confirmed as sent."
+              : `${deliveryFailureCount} notification emails from the last 24 hours were not confirmed as sent.`}
           </strong>{" "}
           The queue remains the system of record.{" "}
           <Link href="/admin/help#something-wrong">See what to check</Link>

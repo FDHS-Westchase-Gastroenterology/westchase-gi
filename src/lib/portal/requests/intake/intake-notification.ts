@@ -116,3 +116,13 @@ export async function sendTestNotifications(
     ),
   );
 }
+
+/* A send settles within seconds of the request: the provider gets 8. A row still `pending`
+   after this long lost its server before the send, or before the outcome was saved. */
+const PENDING_GRACE_MS = 5 * 60_000;
+
+/** The PostgREST `or` filter for outbox rows whose email staff cannot count on. */
+export function deliveryTroubleFilter(now: Date): string {
+  const overdue = new Date(now.getTime() - PENDING_GRACE_MS).toISOString();
+  return `status.in.(failed,retry_pending,exhausted),and(status.eq.pending,created_at.lt.${overdue})`;
+}

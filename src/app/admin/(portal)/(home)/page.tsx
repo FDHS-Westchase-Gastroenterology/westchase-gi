@@ -16,6 +16,7 @@ import { requireRole } from "@/lib/portal/auth/auth";
 import { fetchStaffNameMap } from "@/lib/portal/auth/staff-identity";
 import { staffGreeting } from "@/lib/portal/help/staff-language";
 import { serviceClient } from "@/lib/portal/infrastructure/server";
+import { deliveryTroubleFilter } from "@/lib/portal/requests/intake/intake-notification";
 import { availableQueueCount } from "@/lib/portal/requests/worklist/request-query";
 
 import { HomeWorkbench } from "./_dashboard/home-workbench";
@@ -111,7 +112,7 @@ export default async function AdminHomePage({
     db
       .from("notification_outbox")
       .select("id", { count: "exact", head: true })
-      .in("status", ["failed", "retry_pending", "exhausted"])
+      .or(deliveryTroubleFilter(now))
       .gte("updated_at", new Date(now.getTime() - DAY_MS).toISOString()),
   ]);
 

@@ -465,7 +465,8 @@ src/components/patient/appointment/AppointmentForm.tsx
       └─ processIntake()                             L/requests/intake/intake.ts
           ├─ portal_check_intake_rate_limit          throttle
           ├─ portal_create_request_with_outbox  ───► requests, request_events, notification_outbox
-          └─ createAppointmentNotificationEvents()   L/requests/intake/intake-notification.ts ─► email
+          └─ after the reply:
+             createAppointmentNotificationEvents()   L/requests/intake/intake-notification.ts ─► email
 ```
 
 Without JavaScript the form posts to `/api/requests/form`, which calls the same `processIntake`
@@ -595,11 +596,13 @@ native form ─────────► POST /api/requests/form ────�
 4. `portal_create_request_with_outbox` atomically writes the durable request and the intended
    notification recipients.
 5. Only after the RPC succeeds may the application return success.
-6. The application attempts PHI-free notification delivery through the email interface, records
-   one outcome per recipient, and updates the outbox. Delivery failure never removes or downgrades
-   the accepted queue record.
-7. The no-JavaScript path issues a one-time receipt, then returns `303` to a localized receipt
+6. The no-JavaScript path issues a one-time receipt, then returns `303` to a localized receipt
    page. The URL contains only an opaque token; its hash lives in `request_events`.
+7. Once the reply has been sent, `after()` from `next/server` attempts PHI-free notification
+   delivery through the email interface, records one outcome per recipient, and updates the outbox.
+   Delivery failure never removes or downgrades the accepted queue record. A graceful stop
+   finishes this work first; a server killed before it finishes leaves the outbox rows `pending`,
+   and Home's delivery warning counts any row still `pending` after five minutes.
 
 `public.requests` remains authoritative even when email delivery is ambiguous or fails.
 
