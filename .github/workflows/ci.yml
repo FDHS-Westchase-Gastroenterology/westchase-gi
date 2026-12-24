@@ -26,10 +26,22 @@ jobs:
         with:
           persist-credentials: false
 
+      # The pull request that ships the portal trunk does not repeat this job
+      # while its push run verifies (and caches) the exact same tree. That
+      # choice stays inside the job so the required `quality` check still reports.
+      - name: Decide whether this run needs the quality suite
+        id: scope
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { runQualityScope } = require("./.github/scripts/trunk-push-scope.cjs");
+            await runQualityScope({ github, context, core });
+
       # Scans the clean checkout, before npm adds files, and fails on any finding
       # at any severity. The action is pinned to its immutable v0.36.0 release.
       # The image scan in container-image.yml uses the same rules.
       - name: Scan the repository for secrets
+        if: steps.scope.outputs.should_run != 'false'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         env:
           TRIVY_SECRET_CONFIG: .github/trivy-secret.yaml
@@ -45,11 +57,13 @@ jobs:
       # requires each to be reported. container-image.yml runs the same check,
       # but only when it builds. The scan step puts trivy on the PATH.
       - name: Check the secret scan against planted keys
+        if: steps.scope.outputs.should_run != 'false'
         env:
           TRIVY_SECRET_CONFIG: .github/trivy-secret.yaml
         run: node .github/scripts/check-trivy-secret-canary.cjs
 
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        if: steps.scope.outputs.should_run != 'false'
         with:
           node-version: "22"
 
@@ -60,13 +74,14 @@ jobs:
       # `npm ci`, while any lockfile change still runs a clean `npm ci`.
       - name: Cache locked node_modules
         id: node_modules
+        if: steps.scope.outputs.should_run != 'false'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
           key: node-modules-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package-lock.json') }}
 
       - name: Install locked dependencies
-        if: steps.node_modules.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.should_run != 'false' && steps.node_modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
 
       # Run the 8 read-only checks together on the 4-vCPU runner, then run
@@ -77,6 +92,7 @@ jobs:
       # all read-only checks. Every check runs to completion so one CI run
       # reports every failure.
       - name: Run read-only quality checks in parallel
+        if: steps.scope.outputs.should_run != 'false'
         shell: bash
         run: |
           set -uo pipefail
@@ -126,6 +142,7 @@ jobs:
       # Turbopack keeps its build cache here. An unchanged source tree gets an
       # exact hit; otherwise the newest cache for the same lockfile warms the build.
       - name: Restore the Next.js build cache
+        if: steps.scope.outputs.should_run != 'false'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .next/cache
@@ -134,6 +151,7 @@ jobs:
             nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
 
       - name: Build
+        if: steps.scope.outputs.should_run != 'false'
         env:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-public-placeholder
