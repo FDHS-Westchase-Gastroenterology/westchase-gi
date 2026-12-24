@@ -240,9 +240,9 @@ Healthgrades. No error tracking, product analytics, CAPTCHA or payment SDK is in
 
 CONTRIBUTING.md (Preview Branch workflow, shipping to production, credential rotation,
 password-recovery configuration), ARCHITECTURE.md (trust boundaries, hosting and linked
-services, schema evolution, staff authentication, email), AGENTS.md (Supabase guidance and
-dependency contract, tools, branch protection), README.md "Who owns what",
-FRONTEND-HANDOFF.md, `test/README.md`, `ui-reference/README.md`, and
+services, schema evolution, staff authentication, email), AGENTS.md (Supabase guidance,
+tools, branch protection), README.md "Who owns what",
+`test/README.md`, `ui-reference/README.md`, and
 `.github/PULL_REQUEST_TEMPLATE.md`.
 
 ## 12. Removal deferred: billing and analytics

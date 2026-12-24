@@ -127,10 +127,9 @@ westchase-gi/
 ├── private/                    protected artifacts: the approved review-flyer files
 ├── supabase/                   migrations, their rollbacks, and seed data
 ├── test/unit/                  isolated tests, no database
-├── e2e/                        public/ · portal/ · boundaries/ · harness/
 ├── scripts/                    operational and verification commands
 ├── tools/                      development tooling
-├── design-system/              the design-system guides DESIGN.md indexes
+├── design-system/              concise design guides indexed by DESIGN.md
 ├── ui-reference/               visual regression reference
 └── docs/                       compliance, initiative, and migration records
 ```
@@ -238,7 +237,7 @@ src/lib/
 4. Business rules, database access, and calls to other systems go in `src/lib/portal/<feature>/`.
    A route folder holds the screen and the Server Action that connects it to the service.
 5. A component both products use follows the tiers in
-   [components.md](design-system/components.md#component-tiers).
+   [components-and-overlays.md](design-system/components-and-overlays.md#component-tiers--adoption).
 
 Files under `src/lib/portal/` follow one naming convention. A feature has only the files it needs.
 
@@ -902,7 +901,7 @@ can overlap, change the schema first and keep the deployed interface backward co
 the new application is live.
 
 Preview Branch procedure, seed commands, verification, and Production promotion live in
-[`CONTRIBUTING.md`](CONTRIBUTING.md#how-to-contribute-with-a-supabase-preview-branch).
+[`CONTRIBUTING.md`](CONTRIBUTING.md#supabase-preview-branch-workflow).
 
 ## Trust boundaries
 
@@ -1034,14 +1033,14 @@ Tests pin the main contracts:
 
 | Contract | Primary proof |
 | --- | --- |
-| Dictionary parity and static route assembly | Typecheck/build, `e2e/public/` |
-| Intake contract (field caps, phone, mailbox, source path, response shapes) | `e2e/portal/intake-api.spec.ts` at the application layer; `e2e/boundaries/` at the database |
-| Patient-site routes, locale negotiation, and privacy hygiene | `e2e/public/` (no credentials) |
-| Staff-portal journeys: intake, contact attempt, booking handoff, call-again, settings, printing | `e2e/portal/` against the Preview Branch |
-| Schema, grants, RLS, RPC atomicity, throttling, lifecycle, and PostgREST relations | `scripts/verify-schema.mjs` (read-only on Production; its sign-in and write probes run on Preview only) and `e2e/boundaries/` |
-| Destructive-test isolation from Production | `e2e/harness/target-guard.ts` |
+| Dictionary parity and static route assembly | Typecheck / `npm run build` |
+| Portal domain logic, activity reads, DB helpers, verifier boundaries | `npm run test:unit` (`test/unit/`) |
+| Schema, grants, RLS, RPC definitions, and Preview write probes | `scripts/verify-schema.mjs` (read-only on Production; sign-in and write probes run on Preview only) |
+| Drizzle vs PostgREST RPC parity | `npm run db:parity` (`scripts/verify-drizzle-parity.mjs`) |
+| Destructive-test isolation from Production | `scripts/target-guard.ts` |
 | One declaration per contract vocabulary; product files an agent can load whole | `anti-slop/no-contract-vocabulary-redeclaration` (oxlint) |
 | Review-flyer destination and byte integrity | `scripts/verify-review-flyers.mjs` |
+| Markdown link and anchor integrity | `npm run docs:check` (`scripts/check-docs-links.mjs`) |
 
 The exact command set and change-type check matrix live in
 [`CONTRIBUTING.md`](CONTRIBUTING.md#verification).
@@ -1117,9 +1116,9 @@ the adapter or database. The matching change-type check matrix is
 ### Across both products
 
 - **A new portal page or mutation:** the route under `src/app/admin/`, `requireRole` at the
-  protected interface, a Server Action in the owning private folder, the matching `src/lib/portal/` service,
-  and an atomic database function when records must agree. The page contract is in
-  [modules.md](design-system/modules.md#the-portal-route-contract).
+  protected interface, a Server Action in the owning private folder, the matching `src/lib/portal/`
+  service (`contracts.ts` defines its public input/output contract), and an atomic database function
+  when records must agree.
 - **A table, column, RLS policy, database function, or fixture:** a timestamped migration and its
   rollback sibling, `scripts/verify-schema.mjs`, seed files when fixtures change, and every reader
   or writer of the changed interface.

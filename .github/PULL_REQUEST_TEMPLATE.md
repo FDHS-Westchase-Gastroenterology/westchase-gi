@@ -4,46 +4,35 @@
 
 ## Scope
 
-<!-- Routes, components, locales, content areas, or config touched. ARCHITECTURE.md §14 lists what
-each kind of change usually touches. Link parity or strategy docs when relevant. -->
+<!-- Routes, components, locales, content areas, or config touched. ARCHITECTURE.md "Common starting points" lists module owners. -->
 
 ## Verification
 
-These need no credentials and mirror the required CI checks. Run all of them:
+No-credentials checks mirroring CI `quality`:
 
-- [ ] `npm run build`
-- [ ] `npm run doctor` — local React Doctor standard is 100; inspect the report, not just the status
-- [ ] `npm run test:e2e:public`
+- [ ] `npm run gates` (`oxlint`, `oxfmt --check`, `react-doctor` at 100, `npm run build`)
+- [ ] `npm run test:unit`
+- [ ] `npm run local-only:check && npm run local-only:verify && npm run docs:check`
 
-Record the selected Preview database and actual verification outcome. Follow CONTRIBUTING.md
-for shared database setup and automation limitations. “Not run” is acceptable before checks
-complete; silently implying a pass is not:
+Preview database checks (when applicable; "Not run" is acceptable, never imply a pass):
 
 - Database owner / project reference / intended merge destination:
-- Branch setup: new database setup evidence or inherited owner setup evidence (link):
-- `Supabase Preview` — required only for new remote branch setup; inherited / already established / result:
-- [ ] `supabase-integration` — selected database schema + credentialed E2E passed on the exact head:
-- [ ] `Vercel` — exact-head Preview uses the selected database project reference:
-- [ ] `node scripts/verify-schema.mjs --target branch` — included in the hosted gate; manual rerun / N/A:
+- [ ] `supabase-integration` passed on the exact head
+- [ ] `Vercel` Preview uses the selected database project reference
 
 <!-- Paste command output, CI links, or manual checks that back the boxes above. -->
 
 ## UI screenshots
 
-<!-- Required for visible changes. Post before/after evidence in the PR conversation, not only
-here. A new workflow or multi-step feature needs a video of the authored path. Refresh
-ui-reference/ when a covered surface changed. N/A for non-UI work — say so explicitly. -->
+<!-- Include before/after screenshot(s) — or a short clip for multi-step workflows — for meaningful visible UI changes (fictional identity only, never Production or the sign-in form). Refresh covered ui-reference/ images when needed. N/A for non-UI work. -->
 
 ## Medical / content provenance
 
-<!-- When copy, credentials, hours, prep instructions, or compliance-sensitive text changes: cite
-the source (meeting decision, client-provided asset, recon evidence). Provider credentials are
-verbatim; see AGENTS.md hard rule 1. N/A otherwise. -->
+<!-- When copy, credentials, hours, prep instructions, or compliance-sensitive text changes: cite the source. Provider credentials are verbatim (src/lib/patient-site/providers.ts). N/A otherwise. -->
 
 ## Risk / rollback
 
-<!-- What could break, how to detect it, and the rollback path (revert commit, redeploy prior
-Vercel deployment, rollback migration in supabase/rollbacks/). -->
+<!-- What could break, how to detect it, and the rollback path. -->
 
 ## Deployment impact
 
