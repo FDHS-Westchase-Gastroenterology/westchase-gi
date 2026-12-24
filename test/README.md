@@ -1,35 +1,15 @@
 # Tests: what runs where, and how to add one
 
-The suite has four tiers. The folder a test lives in says what it needs.
+The automated test suite lives under `test/unit/` and runs with Node's built-in test runner.
 
-| Tier | Where | Needs | Runs in | Command |
+| Suite | Where | Needs | Runs in | Command |
 | --- | --- | --- | --- | --- |
 | Unit | `test/unit/` | Nothing; the database suites need `POSTGRES_URL` | CI `quality`, and `supabase-integration` with the database | `npm run test:unit` |
-| Public browser | `e2e/public/` | A dev server, no credentials | CI `quality` | `npm run test:e2e:public` |
-| Portal browser | `e2e/portal/` | The Supabase Preview Branch, the seed admin | CI `supabase-integration` | `npm run test:e2e:portal` |
-| Boundaries | `e2e/boundaries/` | The Preview Branch, service and publishable keys | CI `supabase-integration` | `npm run test:e2e:boundaries` |
+| Drizzle parity | `scripts/verify-drizzle-parity.mjs` | The Supabase Preview Branch, `POSTGRES_URL` and keys | CI `supabase-integration` | `npm run db:parity` |
 
-Nothing ever runs against Production. `e2e/harness/target-guard.ts` binds the project
+Nothing ever runs against Production. `scripts/target-guard.ts` binds the project
 reference to the URL, requires the Preview Branch marker, and rejects the Production reference
 before the first database call.
-
-## Browser tiers
-
-- Specs import from `e2e/harness/` and declare no helper the harness already has: `env.ts`
-  (`serviceDb`, `publishableDb`, `seedAdmin`, `runId`, `clientIps`), `session.ts` (`signIn`,
-  `attemptSignIn`, `createStaffFixture`), `assert.ts` (`requireDecoded`, `requireText`,
-  `expectDenied`).
-- Every fixture address is on the reserved `.test` TLD (`*@example.test`); global setup sweeps
-  those rows and disables notification recipients for the run, and teardown restores them.
-- Projects are `chromium` and `no-js`; specs skip by reading `testInfo.project.name`. Select
-  by path, never by renaming a project.
-- Locally, `.env.local` targets the Preview Branch and `SUPABASE_PREVIEW_BRANCH=1` must be set
-  on the command line. Never run two Playwright processes against the branch at once, and not
-  while CI's integration job is running on the same pull request.
-- The specs that issue raw SQL through `supabase db query` (`e2e/portal/telemetry.spec.ts`, and
-  the boundary specs that use `e2e/boundaries/support.ts` for it) need the branch's direct Postgres
-  URL in `POSTGRES_URL` or `POSTGRES_URL_NON_POOLING`; without it they refuse, by design, rather
-  than run against the wrong database.
 
 ## Unit tier
 
@@ -44,4 +24,4 @@ before the first database call.
   so it can read every byte the process writes.
 - `npm run db:parity` (`scripts/verify-drizzle-parity.mjs`) calls the same functions through
   PostgREST and through the Drizzle `rpc()` helper and requires equal results and errors. It
-  refuses any target but the allowlisted Preview Branch, through `e2e/harness/target-guard.ts`.
+  refuses any target but the allowlisted Preview Branch, through `scripts/target-guard.ts`.
