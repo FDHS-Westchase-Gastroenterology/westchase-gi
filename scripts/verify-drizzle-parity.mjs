@@ -9,7 +9,7 @@
  *
  * Read-only. Every function it calls must be STABLE or IMMUTABLE in the database, where
  * PostgreSQL refuses writes; that is checked before the first call. Runs only against the
- * allowlisted Preview Branch (`e2e/harness/target-guard.ts`), with a `POSTGRES_URL` for the
+ * allowlisted Preview Branch (`scripts/target-guard.ts`), with a `POSTGRES_URL` for the
  * same project, and prints no row values.
  *
  *   node --import ./test/register.mjs scripts/verify-drizzle-parity.mjs
@@ -25,7 +25,7 @@ import { parsePostgresUrl, supabaseProjectRef } from "@/lib/db/connection";
 import { databaseFunctions } from "@/lib/db/functions";
 import { rpc } from "@/lib/db/rpc";
 
-import { assertSafeE2ETarget } from "../e2e/harness/target-guard.ts";
+import { assertSafeE2ETarget } from "./target-guard.ts";
 
 function requireEnv(...names) {
   for (const name of names) {

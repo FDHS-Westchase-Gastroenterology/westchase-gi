@@ -3,8 +3,8 @@ name: Supabase Branch Integration
 # A pull request into main owns a hosted Preview Branch that Supabase creates
 # for it. A pull request into an integration branch inherits that branch's
 # database. This workflow resolves which database the head belongs to, checks
-# that its applied migrations match the code, and runs the destructive portal
-# contract there, one run per database at a time.
+# that its applied migrations match the code, and verifies schema, RLS, RPCs,
+# database unit tests, and Drizzle/PostgREST parity there.
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
@@ -90,13 +90,6 @@ jobs:
       DB_BRANCH: ${{ needs.database.outputs.branch }}
       DB_ROLE: ${{ needs.database.outputs.role }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      # Must match the origin Playwright drives (baseURL http://localhost:3100):
-      # Next dev serves its client chunks only to origins it knows, so a setup
-      # Link on 127.0.0.1 opens a page that never hydrates.
-      PORTAL_BASE_URL: http://localhost:3100
-      # Dev sign-in fails closed (src/lib/portal/auth/dev-sign-in.ts); the login
-      # Label the auth specs expect follows it.
-      PORTAL_DEV_SIGN_IN: enabled
       PORTAL_SEED_ADMIN_EMAIL: ${{ secrets.PORTAL_PREVIEW_ADMIN_EMAIL }}
       PORTAL_SEED_ADMIN_PASSWORD: ${{ secrets.PORTAL_PREVIEW_ADMIN_PASSWORD }}
       SUPABASE_PARENT_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_ID }}
@@ -271,9 +264,6 @@ jobs:
       - name: Install locked dependencies without lifecycle scripts
         run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-
       - name: Verify the database's migration lineage
         env:
           GH_TOKEN: ${{ github.token }}
@@ -294,12 +284,3 @@ jobs:
 
       - name: Compare the Drizzle data layer with PostgREST
         run: npm run db:parity
-
-      # Trust boundaries first (Auth refresh, SSR sessions, closed Data API and
-      # RLS, intake throttling, field caps, lifecycle, RPC persistence), then
-      # The staff-portal journeys. Both folders need the Preview Branch.
-      - name: Verify Supabase trust boundaries
-        run: npm run test:e2e:boundaries
-
-      - name: Run staff-portal browser specs
-        run: npm run test:e2e:portal

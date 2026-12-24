@@ -152,10 +152,6 @@
       "reason": "Application source."
     },
     {
-      "path": "e2e/",
-      "reason": "Playwright specs and the target guard they import."
-    },
-    {
       "path": "supabase/",
       "reason": "Database migrations."
     },

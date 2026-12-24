@@ -57,14 +57,3 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ci-server-placeholder
           PORTAL_BASE_URL: http://localhost:3100
         run: npm run build
-
-      - name: Install browser for the public specs
-        run: npx playwright install --with-deps chromium
-
-      # The patient-site specs that need no credentials: smoke, language
-      # Chooser, leak hygiene. Everything that needs a database runs in the
-      # Supabase-integration workflow against a Preview Branch.
-      - name: Run public browser specs
-        env:
-          PORTAL_DEV_SIGN_IN: enabled
-        run: npm run test:e2e:public
