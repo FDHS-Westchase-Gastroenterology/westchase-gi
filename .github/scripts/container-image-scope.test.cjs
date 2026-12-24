@@ -1,0 +1,261 @@
+"use strict";
+
+/* oxlint-disable typescript/no-require-imports -- node:test and the CommonJS workflow module intentionally use require(). */
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const {
+  MAX_LISTED_FILES,
+  isBuildInput,
+  resolveScope,
+  run,
+  scopeForFiles,
+} = require("./container-image-scope.cjs");
+
+const ROOT = path.join(__dirname, "..", "..");
+const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
+const workflow = read(".github/workflows/container-image.yml");
+
+const BUILDS = [
+  "Dockerfile",
+  ".dockerignore",
+  "package.json",
+  "package-lock.json",
+  "next.config.ts",
+  "next.config.mjs",
+  "tsconfig.json",
+  "postcss.config.mjs",
+  "src/app/api/health/route.ts",
+  "src/app/globals.css",
+  "public/images/brand/header-logo-fdhs.webp",
+  "private/review-flyers/any-flyer.pdf",
+  ".github/workflows/container-image.yml",
+  ".github/scripts/container-image-scope.cjs",
+  ".github/trivy-secret.yaml",
+  ".trivyignore",
+  "trivy.yaml",
+];
+
+const SKIPS = [
+  "README.md",
+  "AGENTS.md",
+  "docs/initiatives/AWS-ACCESS.md",
+  "docs/src/example.ts",
+  "docs/package.json",
+  "supabase/migrations/20260101000000_example.sql",
+  "scripts/verify-schema.mjs",
+  "test/unit/db/rpc.test.ts",
+  "infra/Dockerfile",
+  "ui-reference/README.md",
+  ".github/workflows/ci.yml",
+  ".github/scripts/container-image-scope.test.cjs",
+];
+
+const listed = (...names) => names.map((filename) => ({ filename }));
+
+function pullRequest(files, changedFiles = files.length) {
+  const calls = [];
+  const listFiles = () => {};
+  return {
+    calls,
+    context: {
+      eventName: "pull_request",
+      repo: { owner: "owner", repo: "repo" },
+      payload: { pull_request: { number: 7, changed_files: changedFiles } },
+    },
+    github: {
+      rest: { pulls: { listFiles } },
+      async paginate(endpoint, options) {
+        assert.equal(endpoint, listFiles);
+        calls.push(options);
+        return files;
+      },
+    },
+  };
+}
+
+function fakeCore() {
+  const written = { outputs: {}, summary: "" };
+  const summary = {
+    addRaw(text) {
+      written.summary += text;
+      return summary;
+    },
+    async write() {},
+  };
+  return {
+    written,
+    core: {
+      setOutput: (name, value) => {
+        written.outputs[name] = value;
+      },
+      info: () => {},
+      summary,
+    },
+  };
+}
+
+/** The lines nested under a top-level workflow key. */
+function section(key) {
+  const lines = workflow.split("\n");
+  const start = lines.indexOf(`${key}:`);
+  assert.notEqual(start, -1, `${key} is missing`);
+  const length = lines.slice(start + 1).findIndex((line) => /^\S/u.test(line));
+  return lines.slice(start + 1, length === -1 ? undefined : start + 1 + length).join("\n");
+}
+
+/** Each step of the job, as text. */
+const steps = () =>
+  section("jobs")
+    .split(/^ {4}steps:\n/mu)[1]
+    .split(/^ {6}- /mu)
+    .slice(1);
+
+for (const file of BUILDS) {
+  test(`${file} runs the full pipeline`, () => {
+    assert.equal(isBuildInput(file), true);
+    assert.equal(scopeForFiles(listed("README.md", file), 2).shouldBuild, true);
+  });
+}
+
+for (const file of SKIPS) {
+  test(`${file} does not need an image build`, () => {
+    assert.equal(isBuildInput(file), false);
+    assert.equal(scopeForFiles(listed(file), 1).shouldBuild, false);
+  });
+}
+
+test("a file moved out of a build input still builds", () => {
+  const files = [{ filename: "docs/old.ts", previous_filename: "src/lib/old.ts" }];
+  assert.equal(scopeForFiles(files, 1).shouldBuild, true);
+});
+
+test("files Next.js traces from outside src are build inputs", () => {
+  const traced = [...read("next.config.ts").matchAll(/\["\.\/([^"*]+)\*\*\/\*"\]/gu)];
+  assert.ok(traced.length > 0);
+  for (const [, directory] of traced) assert.equal(isBuildInput(`${directory}file`), true);
+});
+
+test("an empty, truncated, incomplete or malformed list builds", () => {
+  const docs = (count) => Array.from({ length: count }, (_, i) => ({ filename: `docs/${i}.md` }));
+  assert.equal(scopeForFiles(docs(MAX_LISTED_FILES - 1), MAX_LISTED_FILES - 1).shouldBuild, false);
+  assert.equal(scopeForFiles(docs(MAX_LISTED_FILES), MAX_LISTED_FILES).shouldBuild, true);
+  assert.equal(scopeForFiles([], 0).shouldBuild, true);
+  assert.equal(scopeForFiles(undefined, 1).shouldBuild, true);
+  assert.equal(scopeForFiles(docs(2), 3).shouldBuild, true);
+  assert.equal(scopeForFiles(docs(2), undefined).shouldBuild, true);
+  assert.equal(scopeForFiles([{}], 1).shouldBuild, true);
+});
+
+test("a pull request lists its own files, with pagination", async () => {
+  const { github, context, calls } = pullRequest(listed("README.md"));
+  assert.equal((await resolveScope({ github, context })).shouldBuild, false);
+  assert.deepEqual(calls, [{ owner: "owner", repo: "repo", pull_number: 7, per_page: 100 }]);
+});
+
+test("a failed listing builds", async () => {
+  const { github, context } = pullRequest(listed("README.md"));
+  github.paginate = async () => {
+    throw Object.assign(new Error("request details"), { status: 502 });
+  };
+  const scope = await resolveScope({ github, context });
+  assert.equal(scope.shouldBuild, true);
+  assert.match(scope.reason, /HTTP 502/u);
+  assert.doesNotMatch(scope.reason, /request details/u);
+});
+
+test("a pull request event without its payload builds", async () => {
+  const { github } = pullRequest([]);
+  const context = { eventName: "pull_request", repo: {}, payload: {} };
+  assert.equal((await resolveScope({ github, context })).shouldBuild, true);
+});
+
+test("push and manual runs build without listing files", async () => {
+  for (const eventName of ["push", "workflow_dispatch"]) {
+    const { github, calls } = pullRequest(listed("README.md"));
+    const scope = await resolveScope({ github, context: { eventName, payload: {} } });
+    assert.equal(scope.shouldBuild, true);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test("the step reports its decision and reason", async () => {
+  for (const [file, output, heading] of [
+    ["README.md", "false", /Image build skipped/u],
+    ["src/proxy.ts", "true", /src\/proxy\.ts/u],
+  ]) {
+    const { core, written } = fakeCore();
+    await run({ ...pullRequest(listed(file)), core });
+    assert.deepEqual(written.outputs, { should_build: output });
+    assert.match(written.summary, heading);
+  }
+});
+
+test("a hostile file name cannot add lines or Markdown to the summary", async () => {
+  const { core, written } = fakeCore();
+  await run({ ...pullRequest(listed("src/a`\n::error::<img>")), core });
+  assert.equal(written.outputs.should_build, "true");
+  assert.doesNotMatch(written.summary, /\n|::|<|a`/u);
+});
+
+test("the workflow always reports the required check", () => {
+  const triggers = section("on");
+  assert.match(triggers, /^ {2}pull_request:$/mu);
+  assert.match(triggers, /^ {2}workflow_dispatch:$/mu);
+  assert.match(
+    triggers,
+    /^ {2}push:\n {4}branches: \["main", "portal\/appointment-workflow-experience"\]$/mu,
+  );
+  // A workflow filtered out by path never reports, so the check stays pending.
+  assert.doesNotMatch(triggers, /paths(?:-ignore)?:/u);
+  // `pull_request:` stays bare: the next line is another trigger.
+  assert.match(triggers, /^ {2}pull_request:\n {2}\w/mu);
+
+  const jobs = section("jobs");
+  assert.deepEqual(jobs.match(/^ {2}[\w-]+:$/gmu), ["  container-image:"]);
+  // No job-level name (it would rename the check) and no job-level condition.
+  assert.doesNotMatch(jobs, /^ {4}(?:name|if):/mu);
+});
+
+test("the workflow is read-only and receives no secrets", () => {
+  assert.equal(section("permissions").trim(), "contents: read\n  pull-requests: read");
+  assert.doesNotMatch(workflow, /\$\{\{[^}]*\bsecrets\b/u);
+});
+
+test("only a false scope result skips the pipeline", () => {
+  const [checkout, scope, ...pipeline] = steps();
+  assert.match(checkout, /^uses: actions\/checkout@/u);
+  assert.match(scope, /^ {8}id: scope$/mu);
+  assert.match(scope, /container-image-scope\.cjs/u);
+  assert.doesNotMatch(scope, /^ {8}(?:if|continue-on-error):/mu);
+  assert.equal(pipeline.length, 6);
+
+  // The scans run even when the route check fails, so they wait on the build
+  // Itself, which is skipped with the rest.
+  const [buildx, build, routes, ...scans] = pipeline;
+  for (const step of [buildx, build, routes]) {
+    assert.match(step, /^ {8}if: steps\.scope\.outputs\.should_build != 'false'$/mu);
+  }
+  assert.match(build, /^ {8}id: build$/mu);
+  for (const step of scans) {
+    assert.match(
+      step,
+      /^ {8}if: \$\{\{ !cancelled\(\) && steps\.build\.outcome == 'success' \}\}$/mu,
+    );
+  }
+});
+
+test("Trivy caches outside the workspace", () => {
+  const scans = steps().filter((step) => step.includes("aquasecurity/trivy-action@"));
+  assert.equal(scans.length, 2);
+  for (const step of scans) assert.match(step, /^ {10}cache-dir: \$\{\{ runner\.temp \}\}\//mu);
+});
+
+test("CI runs every workflow script test", () => {
+  assert.match(
+    read(".github/workflows/ci.yml"),
+    /^ {8}run: node --test \.github\/scripts\/\*\.test\.cjs$/mu,
+  );
+});
