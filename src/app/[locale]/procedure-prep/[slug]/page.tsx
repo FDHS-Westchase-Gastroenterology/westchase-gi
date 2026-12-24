@@ -1,4 +1,3 @@
-// Repeated by design. jscpd:ignore-start
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,9 +10,10 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { getPrep, prepDocs } from "@/lib/patient-site/content/preps";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
+// Import repeated across the article pages. jscpd:ignore-start
 import { localePath, locales, site } from "@/lib/site";
+// End of the repeat. jscpd:ignore-end
 import type { Locale } from "@/lib/site";
-// End of the repeated block. jscpd:ignore-end
 
 interface PageProps {
   params: Promise<{ locale: string; slug: string }>;

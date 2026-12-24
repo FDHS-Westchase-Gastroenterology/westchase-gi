@@ -11,15 +11,15 @@ import { executeSchedulingOperation } from "@/lib/portal/scheduling/service";
 
 // Calendar filters and patient identifiers stay inside the private request body.
 export async function POST(request: Request) {
-  // Repeated by design. jscpd:ignore-start
   if (!isPrivateRequestOrigin(request))
     return Response.json(
       { ok: false, code: "forbidden" },
       { status: 403, headers: PRIVATE_API_HEADERS },
     );
-  // End of the repeated block. jscpd:ignore-end
   try {
+    // Staff check repeated across the private routes. jscpd:ignore-start
     const staff = await requireRole("staff", { unauthenticated: "throw" });
+    // End of the repeat. jscpd:ignore-end
     const parsed = schedulingInputSchema.safeParse(await readPrivateJson(request, 65_536));
     if (!parsed.success)
       return Response.json(

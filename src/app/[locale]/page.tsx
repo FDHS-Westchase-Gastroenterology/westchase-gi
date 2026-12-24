@@ -26,8 +26,10 @@ interface PageProps {
   params: Promise<{ locale: string }>;
 }
 
+// Metadata opening repeated across pages. jscpd:ignore-start
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
   const { locale: raw } = await params;
+  // End of the repeat. jscpd:ignore-end
   const locale: Locale = isLocale(raw) ? raw : "en";
   const dict = getDictionary(locale);
   const meta = pageMetadata(locale, "/", dict.meta.home.title, dict.meta.home.description);

@@ -15,12 +15,13 @@ import { pageMetadata } from "@/lib/patient-site/metadata";
 import { site, localePath } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 
-// Repeated by design. jscpd:ignore-start
 interface PageProps {
   params: Promise<{ locale: string }>;
 }
 
+// Metadata opening repeated across pages. jscpd:ignore-start
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
+  // End of the repeat. jscpd:ignore-end
   const { locale: raw } = await params;
   const locale: Locale = isLocale(raw) ? raw : "en";
   const dict = getDictionary(locale);
@@ -31,7 +32,6 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
     dict.meta.procedurePrep.description,
   );
 }
-// End of the repeated block. jscpd:ignore-end
 
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function PrepList({ docs, locale }: Readonly<{ docs: PrepDoc[]; locale: Locale }>) {

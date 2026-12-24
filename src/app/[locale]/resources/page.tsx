@@ -13,12 +13,13 @@ import { patientResources, professionalOrgs, patientEducation } from "@/lib/pati
 import { localePath } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 
-// Repeated by design. jscpd:ignore-start
+// Props and metadata signature repeated across pages. jscpd:ignore-start
 interface PageProps {
   params: Promise<{ locale: string }>;
 }
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
+  // End of the repeat. jscpd:ignore-end
   const { locale: raw } = await params;
   const locale: Locale = isLocale(raw) ? raw : "en";
   const dict = getDictionary(locale);
@@ -29,7 +30,6 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
     dict.meta.resources.description,
   );
 }
-// End of the repeated block. jscpd:ignore-end
 
 export default async function ResourcesPage({ params }: Readonly<PageProps>) {
   const { locale: raw } = await params;

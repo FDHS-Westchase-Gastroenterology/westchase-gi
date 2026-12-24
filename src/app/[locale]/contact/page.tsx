@@ -11,18 +11,18 @@ import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
 import type { Locale } from "@/lib/site";
 
-// Repeated by design. jscpd:ignore-start
 interface PageProps {
   params: Promise<{ locale: string }>;
 }
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
+  // Locale lookup repeated across pages. jscpd:ignore-start
   const { locale: raw } = await params;
+  // End of the repeat. jscpd:ignore-end
   const locale: Locale = isLocale(raw) ? raw : "en";
   const dict = getDictionary(locale);
   return pageMetadata(locale, "/contact", dict.meta.contact.title, dict.meta.contact.description);
 }
-// End of the repeated block. jscpd:ignore-end
 
 export default async function ContactPage({ params }: Readonly<PageProps>) {
   const { locale: raw } = await params;

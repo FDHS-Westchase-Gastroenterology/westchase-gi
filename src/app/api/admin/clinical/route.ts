@@ -10,13 +10,13 @@ import {
 import { serviceClient } from "@/lib/portal/infrastructure/server";
 
 export async function POST(request: Request) {
-  // Repeated by design. jscpd:ignore-start
+  // Origin check repeated across the private routes. jscpd:ignore-start
   if (!isPrivateRequestOrigin(request))
     return Response.json(
       { ok: false, code: "forbidden" },
       { status: 403, headers: PRIVATE_API_HEADERS },
     );
-  // End of the repeated block. jscpd:ignore-end
+  // End of the repeat. jscpd:ignore-end
   try {
     const staff = await requireRole("staff", { unauthenticated: "throw" });
     const parsed = clinicalInputSchema.safeParse(await readPrivateJson(request, 96 * 1024));

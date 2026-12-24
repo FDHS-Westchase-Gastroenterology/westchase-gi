@@ -10,11 +10,13 @@ import { pageMetadata } from "@/lib/patient-site/metadata";
 import { site } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 
+// Props and metadata signature repeated across pages. jscpd:ignore-start
 interface PageProps {
   params: Promise<{ locale: string }>;
 }
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
+  // End of the repeat. jscpd:ignore-end
   const { locale: raw } = await params;
   const locale: Locale = isLocale(raw) ? raw : "en";
   const dict = getDictionary(locale);

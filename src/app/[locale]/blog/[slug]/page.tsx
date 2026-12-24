@@ -11,7 +11,9 @@ import { blogPosts, formatPosted, getPost } from "@/lib/patient-site/content/blo
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
 import { localePath, locales, site } from "@/lib/site";
+// Import repeated across the article pages. jscpd:ignore-start
 import type { Locale } from "@/lib/site";
+// End of the repeat. jscpd:ignore-end
 
 interface PageProps {
   params: Promise<{ locale: string; slug: string }>;

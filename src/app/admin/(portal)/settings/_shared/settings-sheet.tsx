@@ -14,7 +14,6 @@ import { showModalWithInitialFocus } from "./open-dialog";
    asks `onClose` unless the sheet is busy. A keyboard open or close skips the
    rise; a pointer one plays it. */
 
-// Repeated by design. jscpd:ignore-start
 function keepFocusInSheet(event: ReactKeyboardEvent<HTMLDialogElement>) {
   if (event.key !== "Tab" || event.defaultPrevented) return;
   const controls = Array.from(
@@ -25,6 +24,7 @@ function keepFocusInSheet(event: ReactKeyboardEvent<HTMLDialogElement>) {
   const first = controls.at(0);
   const last = controls.at(-1);
   if (first === undefined || last === undefined) return;
+  // Tab wrap copied in eight portal dialogs, not yet shared. jscpd:ignore-start
   if (event.shiftKey && document.activeElement === first) {
     event.preventDefault();
     last.focus();
@@ -32,8 +32,8 @@ function keepFocusInSheet(event: ReactKeyboardEvent<HTMLDialogElement>) {
     event.preventDefault();
     first.focus();
   }
+  // End of the repeat. jscpd:ignore-end
 }
-// End of the repeated block. jscpd:ignore-end
 
 export function SettingsSheet({
   title,

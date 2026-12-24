@@ -11,15 +11,15 @@ import { searchPatients } from "@/lib/portal/patients/reads";
 
 // Search terms and name cursors belong in the private body, never in URLs.
 export async function POST(request: Request) {
-  // Repeated by design. jscpd:ignore-start
   if (!isPatientRequestOrigin(request))
     return Response.json(
       { ok: false, code: "forbidden" },
       { status: 403, headers: PATIENT_API_HEADERS },
     );
-  // End of the repeated block. jscpd:ignore-end
   try {
+    // Staff check repeated across the private routes. jscpd:ignore-start
     const staff = await requireRole("staff", { unauthenticated: "throw" });
+    // End of the repeat. jscpd:ignore-end
     const parsed = patientSearchInputSchema.safeParse(await readPatientJson(request));
     if (!parsed.success)
       return Response.json(

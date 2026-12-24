@@ -263,9 +263,12 @@ These modules cross a boundary on purpose. Check every consumer before changing 
 
 | Module | Lives with | Also used by |
 | --- | --- | --- |
-| `(home)/home.css` | Home | The Schedule layout, Day, and Week import it, because request records and booking controls opened there wear its styles |
+| `(home)/home.css` | Home | The record, record card, booking controls, and print sheet under `requests/` wear classes only this file defines, and none of them imports it. The route that shows them must: Home does, and so do the Schedule layout, Day, and Week |
+| `schedule/_week/schedule-week.css` | Week view | `schedule/_day/schedule-day.tsx` imports it before its own stylesheet, because Day opens the same appointment card |
+| `settings/settings.css` | Settings | Each of the six pane pages imports it: providers, locations, appointment types, staff, notifications, and software. The Settings layout does not, so a new pane must |
 | `(home)/_worklist/panel-lane.ts` | Home's detaching card | `requests/_record/full-record-sheet-geometry.ts`, so the sheet leaves room for the card |
 | `(home)/_filters/` | Home's filter bar | `requests/print/_selection/print-sheet-body.tsx`, which filters the same lines |
+| `requests/_presentation/format.ts` | Request presentation | Activity's page, sentences, and release history, for status labels and received times; the Schedule's appointment cards and search, for phone numbers |
 | `requests/_record/sheet-coexistence.ts` | The record sheet | Home's row, lane, and card detaching, which share its dismissal rules |
 | `schedule/_appointments/week-actions.ts` | Schedule appointments | Every Schedule area. It carries appointment commands, availability, people search, and the patient record read, and serves Day as well as Week |
 | `settings/_shared/settings-model.ts`, `settings/providers/providers-model.ts` | Settings | The Schedule's Hours sheet, search, and patient record, for shared labels and hours arithmetic |

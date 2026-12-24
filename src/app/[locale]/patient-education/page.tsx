@@ -10,14 +10,15 @@ import type { EducationTopic } from "@/lib/patient-site/content/types";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
 import { localePath } from "@/lib/site";
+// Imports, props and metadata signature repeated across pages. jscpd:ignore-start
 import type { Locale } from "@/lib/site";
 
-// Repeated by design. jscpd:ignore-start
 interface PageProps {
   params: Promise<{ locale: string }>;
 }
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
+  // End of the repeat. jscpd:ignore-end
   const { locale: raw } = await params;
   const locale: Locale = isLocale(raw) ? raw : "en";
   const dict = getDictionary(locale);
@@ -28,7 +29,6 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
     dict.meta.patientEducation.description,
   );
 }
-// End of the repeated block. jscpd:ignore-end
 
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TopicList({ topics, locale }: Readonly<{ topics: EducationTopic[]; locale: Locale }>) {

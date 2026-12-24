@@ -16,15 +16,15 @@ const failureStatuses = {
 } as const;
 
 export async function POST(request: Request) {
-  // Repeated by design. jscpd:ignore-start
   if (!isPrivateRequestOrigin(request))
     return Response.json(
       { ok: false, code: "forbidden" },
       { status: 403, headers: PRIVATE_API_HEADERS },
     );
-  // End of the repeated block. jscpd:ignore-end
   try {
+    // Staff check repeated across the private routes. jscpd:ignore-start
     const staff = await requireRole("staff", { unauthenticated: "throw" });
+    // End of the repeat. jscpd:ignore-end
     const input = requestWorklistInputSchema.safeParse(await readPrivateJson(request));
     if (!input.success)
       return Response.json(

@@ -1,4 +1,3 @@
-// Repeated by design. jscpd:ignore-start
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -7,6 +6,7 @@ import { ArrowRight } from "@/components/icons";
 import { PageHero } from "@/components/patterns/PageHero";
 import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
+// Imports and props repeated across pages, except the services data. jscpd:ignore-start
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
 import { conditions, procedures } from "@/lib/patient-site/services";
@@ -16,6 +16,7 @@ import type { Locale } from "@/lib/site";
 interface PageProps {
   params: Promise<{ locale: string }>;
 }
+// End of the repeat. jscpd:ignore-end
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
   const { locale: raw } = await params;
@@ -28,7 +29,6 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
     dict.meta.services.description,
   );
 }
-// End of the repeated block. jscpd:ignore-end
 
 export default async function ServicesPage({ params }: Readonly<PageProps>) {
   const { locale: raw } = await params;

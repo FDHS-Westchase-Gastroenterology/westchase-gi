@@ -1,4 +1,3 @@
-// Repeated by design. jscpd:ignore-start
 import type { Metadata } from "next";
 import Image from "next/image";
 
@@ -29,7 +28,6 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
     dict.meta.gallery.description,
   );
 }
-// End of the repeated block. jscpd:ignore-end
 
 export default async function GalleryPage({ params }: Readonly<PageProps>) {
   const { locale: raw } = await params;
