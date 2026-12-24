@@ -1,9 +1,14 @@
+import {
+  cardDay,
+  practiceDate,
+  practiceTime,
+  timeRange,
+} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { originLabel } from "@/app/admin/(portal)/requests/record-sections";
 import { shortName } from "@/app/admin/(portal)/settings/settings-model";
 import type { PatientVisit } from "@/lib/portal/patients/contracts";
 import type { FullRecord } from "@/lib/portal/requests/record/contracts";
 
-import { cardDay, practiceDate, practiceTime, timeRange } from "./week-calendar";
 import { statusBadge } from "./week-card-model";
 import type { StatusBadge } from "./week-card-model";
 

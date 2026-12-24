@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { startTourAction } from "@/app/admin/(portal)/tour-actions";
+import { startTourAction } from "@/app/admin/(portal)/_shell/onboarding/tour-actions";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { requireRole } from "@/lib/portal/auth/auth";

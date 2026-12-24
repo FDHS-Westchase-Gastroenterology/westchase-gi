@@ -102,7 +102,7 @@ Access authorization and access establishment and modification
 
 - Each clinic staff member has their own portal account (in place), moving to their own
   Cognito user in the production pool (step 3). Shared or role accounts are not created.
-- The shared preview sign-in (`src/app/admin/actions.ts`) fails closed
+- The shared preview sign-in (`src/app/admin/_auth/actions.ts`) fails closed
   (`src/lib/portal/auth/dev-sign-in.ts`): `APP_ENV=production` or `VERCEL_ENV=production` turns it off,
   and off Vercel Preview and Development it needs `PORTAL_DEV_SIGN_IN=enabled`. Step 3 moves it to
   a preset developer sign-in that exists only in the non-production user pool; production's pool

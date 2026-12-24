@@ -3,8 +3,8 @@
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
-import { usePortalFeedback } from "@/app/admin/(portal)/portal-feedback";
-import { useOutputGuard } from "@/components/output-feedback";
+import { useOutputGuard } from "@/app/admin/(portal)/_shared/output/output-feedback";
+import { usePortalFeedback } from "@/app/admin/(portal)/_shell/feedback/portal-feedback";
 import { Button } from "@/components/ui/button";
 
 import type { PrintTarget } from "./print-marks";

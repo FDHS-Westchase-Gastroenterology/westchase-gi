@@ -4,8 +4,8 @@ import { cn } from "cn";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 
-import { confirmAuthLinkAction } from "@/app/admin/actions";
-import type { ConfirmAuthActionState } from "@/app/admin/actions";
+import { confirmAuthLinkAction } from "@/app/admin/_auth/actions";
+import type { ConfirmAuthActionState } from "@/app/admin/_auth/actions";
 import { PasswordForm } from "@/app/admin/set-password/password-form";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";

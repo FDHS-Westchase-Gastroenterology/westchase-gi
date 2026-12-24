@@ -4,7 +4,7 @@ import { CalendarOffIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { endMinute, practiceMinute } from "@/app/admin/(portal)/schedule/week-calendar";
+import { endMinute, practiceMinute } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import {
   timeOffDetail,
   upcomingTimeOff,

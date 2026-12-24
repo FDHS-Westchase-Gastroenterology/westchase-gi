@@ -1,8 +1,8 @@
+import { practiceTime, timeRange } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import type { PlacementRefusal } from "@/lib/portal/scheduling/grid-contracts";
 import { resolveAppointmentStart } from "@/lib/portal/scheduling/time";
 
 import type { DayAppointmentCell, DayCell, ScheduleDay } from "./schedule-day-model";
-import { practiceTime, timeRange } from "./week-calendar";
 
 /* Moving a visit by dragging it on the Day view (issue #354; Figma
    Ypf9ohpRcGWF5C9T9bSvWW, page 02, Ap3): where a drag would land, what the

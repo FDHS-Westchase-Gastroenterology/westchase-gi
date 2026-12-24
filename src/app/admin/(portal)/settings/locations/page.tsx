@@ -1,4 +1,4 @@
-import { PortalPageHeader } from "@/app/admin/(portal)/portal-page-header";
+import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
 import { LocationsView } from "@/app/admin/(portal)/settings/locations/locations-view";
 import { requireRole } from "@/lib/portal/auth/auth";
 import { serviceClient } from "@/lib/portal/infrastructure/server";

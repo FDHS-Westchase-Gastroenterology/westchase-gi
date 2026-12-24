@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
+import { dayHref, weekHref } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { ChevronDown, ChevronLeft, ChevronRight } from "@/components/icons";
 import { Popover } from "@/components/ui/popover";
 import { createPopoverHandle } from "@/components/ui/popover-behavior";
@@ -14,7 +15,6 @@ import { useSchedulePeople } from "./schedule-people";
 import { ScheduleArrow, ScheduleToolsWithShortcuts, usePendingSection } from "./schedule-toolbar";
 import type { ScheduleWeek, WeekProviderChoice } from "./schedule-week-model";
 import { rememberWeekProvider } from "./week-actions";
-import { dayHref, weekHref } from "./week-calendar";
 import { useUndoLanded } from "./week-card-parts";
 import { WeekCardPopup } from "./week-cards";
 import type { WeekCardPayload } from "./week-cards";

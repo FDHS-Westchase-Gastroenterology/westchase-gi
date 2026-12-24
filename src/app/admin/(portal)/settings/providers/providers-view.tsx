@@ -4,7 +4,7 @@ import { cn } from "cn";
 import Link from "next/link";
 import { useState } from "react";
 
-import { initialsOf } from "@/app/admin/(portal)/schedule/week-calendar";
+import { initialsOf } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { NeedsNewTime } from "@/app/admin/(portal)/settings/needs-new-time";
 import { AddProviderDialog } from "@/app/admin/(portal)/settings/providers/add-provider-dialog";
 import {

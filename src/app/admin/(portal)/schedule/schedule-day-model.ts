@@ -1,7 +1,3 @@
-import type { DayProvider, DaySchedule } from "@/lib/portal/scheduling/grid-contracts";
-
-import { countFor, listJoin } from "./schedule-week-model";
-import type { WeekAppointmentCell, WeekCount, WeekOpenCell } from "./schedule-week-model";
 import {
   addDays,
   appointmentAt,
@@ -12,7 +8,11 @@ import {
   timeRange,
   weekHref,
   weekStartOf,
-} from "./week-calendar";
+} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import type { DayProvider, DaySchedule } from "@/lib/portal/scheduling/grid-contracts";
+
+import { countFor, listJoin } from "./schedule-week-model";
+import type { WeekAppointmentCell, WeekCount, WeekOpenCell } from "./schedule-week-model";
 import { hourBounds, hourLabel, openUntil, place, shadesFor } from "./week-hours";
 import type { WeekSpan } from "./week-hours";
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { initialsOf } from "@/app/admin/(portal)/schedule/week-calendar";
+import { initialsOf } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { ClosedDays } from "@/app/admin/(portal)/settings/locations/closed-days";
 import { LocationEditorDialog } from "@/app/admin/(portal)/settings/locations/location-editor-dialog";
 import { ConflictList, NeedsNewTime } from "@/app/admin/(portal)/settings/needs-new-time";

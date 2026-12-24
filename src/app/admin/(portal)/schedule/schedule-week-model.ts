@@ -1,6 +1,3 @@
-import type { AppointmentTypeIcon } from "@/lib/portal/scheduling/contracts";
-import type { WeekDay, WeekSchedule } from "@/lib/portal/scheduling/grid-contracts";
-
 import {
   addDays,
   initialsOf,
@@ -12,7 +9,10 @@ import {
   timeRange,
   weekHref,
   weekRange,
-} from "./week-calendar";
+} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import type { AppointmentTypeIcon } from "@/lib/portal/scheduling/contracts";
+import type { WeekDay, WeekSchedule } from "@/lib/portal/scheduling/grid-contracts";
+
 import { hourBounds, hourLabel, openUntil, place, shadesFor } from "./week-hours";
 import type { WeekSpan } from "./week-hours";
 

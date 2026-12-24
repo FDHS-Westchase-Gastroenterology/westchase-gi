@@ -3,6 +3,10 @@
 import { cn } from "cn";
 import { startTransition, useEffect, useId, useState } from "react";
 
+import {
+  appointmentAt,
+  appointmentWhen,
+} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { formatPhoneForDisplay, telHref } from "@/app/admin/(portal)/requests/format";
 import { Check, ChevronRight, Clock, Ellipsis, MapPin, Phone, User } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +17,6 @@ import { PopoverTitle } from "@/components/ui/popover";
 import type { WeekAppointmentCell } from "./schedule-week-model";
 import { readWeekAppointment, weekAppointmentCommand } from "./week-actions";
 import type { WeekAppointmentOutcome } from "./week-actions";
-import { appointmentAt, appointmentWhen } from "./week-calendar";
 import { CancelFace, RescheduleFace } from "./week-card-faces";
 import {
   BADGE_PAINT,

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { PortalFeedbackProvider } from "@/app/admin/(portal)/portal-feedback";
-import { PortalPageHeader } from "@/app/admin/(portal)/portal-page-header";
+import { PortalFeedbackProvider } from "@/app/admin/(portal)/_shell/feedback/portal-feedback";
+import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
 import { STATUS_LABELS } from "@/app/admin/(portal)/requests/format";
 import { ArrowRight, Printer } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button-variants";

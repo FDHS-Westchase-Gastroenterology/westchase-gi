@@ -2,7 +2,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { followed, SETTLED_TOAST } from "@/app/admin/(portal)/toast-follow";
+import { followed, SETTLED_TOAST } from "@/app/admin/(portal)/_shell/feedback/toast-follow";
 
 import { bookFromCard } from "./booking-actions";
 import type { CardBookOutcome } from "./booking-actions";

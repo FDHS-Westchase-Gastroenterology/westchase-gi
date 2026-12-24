@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { addDays } from "@/app/admin/(portal)/schedule/week-calendar";
+import { addDays } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { ConflictList } from "@/app/admin/(portal)/settings/needs-new-time";
 import {
   dayProblem,

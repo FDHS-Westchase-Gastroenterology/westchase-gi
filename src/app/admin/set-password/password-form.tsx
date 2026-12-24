@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useActionState, useLayoutEffect } from "react";
 
-import { recoverPasswordAction, setPasswordAction } from "@/app/admin/actions";
-import type { SetPasswordActionState } from "@/app/admin/actions";
+import { recoverPasswordAction, setPasswordAction } from "@/app/admin/_auth/actions";
+import type { SetPasswordActionState } from "@/app/admin/_auth/actions";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";

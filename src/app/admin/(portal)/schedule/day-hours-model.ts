@@ -1,3 +1,4 @@
+import { endMinute, practiceMinute } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import type { MinuteSpan } from "@/app/admin/(portal)/settings/providers/providers-model";
 import {
   clockOf,
@@ -21,7 +22,6 @@ import type {
 } from "@/lib/portal/scheduling/day-hours-contracts";
 import { TIME_OFF_REASONS } from "@/lib/portal/scheduling/settings-contracts";
 
-import { endMinute, practiceMinute } from "./week-calendar";
 import { failureMessage } from "./week-card-model";
 
 /* The Day view's Hours sheet (issue #353): the words and window arithmetic behind it. Minutes

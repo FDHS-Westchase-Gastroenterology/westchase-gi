@@ -22,6 +22,11 @@ import type {
 } from "react";
 import type { DayProps, MonthGridProps } from "react-day-picker";
 
+import {
+  dayHref,
+  weekHref,
+  weekStartOf,
+} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
@@ -31,7 +36,6 @@ import type { PopoverHandle } from "@/components/ui/popover-behavior";
 import { CellBody, DayPreviewPopup, Legend } from "./month-day-preview";
 import type { DayPreview, ScheduleCell, ScheduleMonth } from "./schedule-model";
 import { ScheduleArrow, ScheduleToolsWithShortcuts, usePendingSection } from "./schedule-toolbar";
-import { dayHref, weekHref, weekStartOf } from "./week-calendar";
 
 /* The Schedule's month view (Figma Ypf9ohpRcGWF5C9T9bSvWW, section 08, S1;
    the day preview is H1, node 656:8201). Every practice day says how many

@@ -6,6 +6,7 @@ import { startTransition, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
+import { practiceTime } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { Popover } from "@/components/ui/popover";
 import { createPopoverHandle } from "@/components/ui/popover-behavior";
@@ -23,7 +24,6 @@ import type { ShortcutTargets } from "./schedule-shortcuts";
 import { ScheduleArrow, ScheduleTools, usePendingSection } from "./schedule-toolbar";
 import { weekAppointmentCommand } from "./week-actions";
 import type { WeekAppointmentOutcome } from "./week-actions";
-import { practiceTime } from "./week-calendar";
 import { checkedInDetail, failureMessage, movedFromDetail } from "./week-card-model";
 import { useUndoLanded } from "./week-card-parts";
 import { WeekCardPopup } from "./week-cards";

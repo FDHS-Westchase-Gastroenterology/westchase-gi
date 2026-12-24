@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { toast } from "sonner";
 
-import { initialsOf } from "@/app/admin/(portal)/schedule/week-calendar";
+import { initialsOf } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import {
   changeStaffRole,
   deactivateStaff,

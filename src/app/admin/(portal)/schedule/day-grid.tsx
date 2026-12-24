@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from "react";
 
+import { practiceTime } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { Check } from "@/components/icons";
 import { TypeIcon } from "@/components/patterns/type-icon";
 import { PopoverTrigger } from "@/components/ui/popover";
@@ -20,7 +21,6 @@ import type {
   ScheduleDay,
 } from "./schedule-day-model";
 import { useOpenRecordVisits } from "./schedule-people";
-import { practiceTime } from "./week-calendar";
 import type { WeekCardPayload } from "./week-cards";
 import { nowOffset } from "./week-hours";
 

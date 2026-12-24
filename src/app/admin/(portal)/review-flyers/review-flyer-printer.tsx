@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import {
   PortalFeedbackMessage,
   PortalFeedbackProvider,
-} from "@/app/admin/(portal)/portal-feedback";
+} from "@/app/admin/(portal)/_shell/feedback/portal-feedback";
 import type { ReviewFlyer, ReviewTargetKey } from "@/lib/reviews/review-flyers";
 
 import { FlyerCard } from "./flyer-card";

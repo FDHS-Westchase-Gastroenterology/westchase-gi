@@ -113,7 +113,7 @@ All in the server; there is no browser Supabase client.
 
 | Piece | Where | Replaces with |
 | --- | --- | --- |
-| Password sign-in, sign-out | `signInWithPassword`, `signOut({scope:"local"})` in `src/app/admin/actions.ts` | Cognito |
+| Password sign-in, sign-out | `signInWithPassword`, `signOut({scope:"local"})` in `src/app/admin/_auth/actions.ts` | Cognito |
 | Set or change password | `updateUser({password})` in `actions.ts:158` | Cognito |
 | Password reset request | `resetPasswordForEmail(email, {redirectTo: /admin/auth/confirm})` in `actions.ts:313` | Cognito forgot-password |
 | Link confirmation | `verifyOtp({token_hash, type})` in `actions.ts:350`, `:468`; pages under `src/app/admin/auth/confirm/` read `token_hash` from the URL fragment | Cognito confirmation codes or links |

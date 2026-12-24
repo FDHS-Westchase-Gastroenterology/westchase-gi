@@ -1,8 +1,11 @@
+import {
+  cardDay,
+  practiceDate,
+  practiceTime,
+} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import type { StaffRequestPrefill } from "@/app/admin/(portal)/requests/new/staff-request-draft";
 import { shortName } from "@/app/admin/(portal)/settings/settings-model";
 import type { PersonStanding } from "@/lib/portal/patients/contracts";
-
-import { cardDay, practiceDate, practiceTime } from "./week-calendar";
 
 /* What the Schedule's search (issue #356) says about the people it finds:
    the part of each name the query matched, the one line under the name

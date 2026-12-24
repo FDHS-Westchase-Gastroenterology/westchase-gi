@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 
-import { dayHref, endMinute, practiceMinute } from "@/app/admin/(portal)/schedule/week-calendar";
+import {
+  dayHref,
+  endMinute,
+  practiceMinute,
+} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import {
   appointmentCount,
   clockOf,

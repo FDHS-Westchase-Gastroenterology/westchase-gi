@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { addDays } from "@/app/admin/(portal)/schedule/week-calendar";
+import { addDays } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import {
   appointmentCount,
   bookedCount,

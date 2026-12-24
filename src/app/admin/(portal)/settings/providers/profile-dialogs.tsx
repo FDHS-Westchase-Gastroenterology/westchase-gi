@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { dayHref } from "@/app/admin/(portal)/schedule/week-calendar";
+import { dayHref } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { ConflictList } from "@/app/admin/(portal)/settings/needs-new-time";
 import {
   appointmentCount,

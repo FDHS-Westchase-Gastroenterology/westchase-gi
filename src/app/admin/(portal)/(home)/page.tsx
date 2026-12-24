@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { PortalReleaseHomeAnnouncement } from "@/app/admin/(portal)/portal-release-briefing";
+import { PortalReleaseHomeAnnouncement } from "@/app/admin/(portal)/_shell/releases/portal-release-briefing";
 import {
   fetchAttentiveOpenRows,
   fetchClosedRows,

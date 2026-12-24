@@ -1,4 +1,8 @@
-import { addDays, endMinute, practiceMinute } from "@/app/admin/(portal)/schedule/week-calendar";
+import {
+  addDays,
+  endMinute,
+  practiceMinute,
+} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import {
   clockRange,
   placeName,

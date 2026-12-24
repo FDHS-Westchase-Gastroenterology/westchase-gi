@@ -1,8 +1,7 @@
 import { z } from "zod";
 
+import { dayHref } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import type { MonthSummary, MonthSummaryDay } from "@/lib/portal/scheduling/read-contracts";
-
-import { dayHref } from "./week-calendar";
 
 /* The Schedule's month view (Figma Ypf9ohpRcGWF5C9T9bSvWW, section 08,
    S1), built on the server from one month summary so SSR and hydration

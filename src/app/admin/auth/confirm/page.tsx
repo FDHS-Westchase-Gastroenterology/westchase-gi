@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { AuthCard } from "@/app/admin/auth-card";
+import { AuthCard } from "@/app/admin/_auth/auth-card";
 
 import { ConfirmAuthForm } from "./confirm-form";
 

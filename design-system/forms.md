@@ -90,7 +90,7 @@ confirmed. `Toaster` (Sonner, from
 surface that started it; the patient site has none. Toasts sit bottom center, 26rem wide, on
 `--popover` paper with `--shadow-popover` and no `richColors`; they arrive on the spring, leave on
 leaving, follow a swipe, and under reduced motion fade over 120ms.
-`followed` (`(portal)/toast-follow.ts`) narrows that promise on a **type guard**, not a value; its
+`followed` (`(portal)/_shell/feedback/toast-follow.ts`) narrows that promise on a **type guard**, not a value; its
 module and full signature are in [modules.md](modules.md#portal-modules).
 
 | Component | When | Real uses |

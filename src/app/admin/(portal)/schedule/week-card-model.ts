@@ -1,5 +1,3 @@
-import type { SchedulingFailureCode, SchedulingInput } from "@/lib/portal/scheduling/contracts";
-
 import {
   addDays,
   cardDay,
@@ -7,7 +5,8 @@ import {
   practiceMinute,
   practiceTime,
   timeRange,
-} from "./week-calendar";
+} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import type { SchedulingFailureCode, SchedulingInput } from "@/lib/portal/scheduling/contracts";
 
 /* The week view's two click cards (issue #345; Figma section 08, H3 and
    H4): the appointment card, which reads one appointment and offers the

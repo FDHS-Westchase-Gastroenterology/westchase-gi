@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 
-import { useTourStep } from "@/app/admin/(portal)/tour-runner";
+import { useTourStep } from "@/app/admin/(portal)/_shell/onboarding/tour-runner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { POPOVER_SHIFT_ONLY } from "@/components/ui/popover-behavior";
 import { TableCell, TableRow } from "@/components/ui/table";

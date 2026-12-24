@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { initialsOf } from "@/app/admin/(portal)/schedule/week-calendar";
+import { initialsOf } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { BookingIntervalBand } from "@/app/admin/(portal)/settings/appointment-types/booking-interval";
 import { DeleteTypeDialog } from "@/app/admin/(portal)/settings/appointment-types/delete-type-dialog";
 import { TypeEditorDialog } from "@/app/admin/(portal)/settings/appointment-types/type-editor-dialog";

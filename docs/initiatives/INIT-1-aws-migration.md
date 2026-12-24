@@ -69,7 +69,7 @@ Everything after it (the eCW connection, the booking rules engine) builds on the
   - Extensions: `btree_gist` (powers the double-booking guard), `pg_trgm` and `unaccent`.
   - Grants reference Supabase's `anon` / `authenticated` / `service_role` about 377 times.
   - `staff_profiles.user_id` points at `auth.users`.
-- **Vercel.** `@vercel/analytics`, `@vercel/speed-insights`, `VERCEL_ENV`, `VERCEL_GIT_COMMIT_SHA`, the `/api/preview-environment` route, and a shared preview-password sign-in in `src/app/admin/actions.ts`.
+- **Vercel.** `@vercel/analytics`, `@vercel/speed-insights`, `VERCEL_ENV`, `VERCEL_GIT_COMMIT_SHA`, the `/api/preview-environment` route, and a shared preview-password sign-in in `src/app/admin/_auth/actions.ts`.
 - **Email.** Resend handles staff notifications and portal email.
 - **The best part of this codebase: the database is the authority.** Version checks, idempotency keys, exclusion constraints against double-booking, audit rows kept 6 years, and functions with an empty search path. None of it depends on Supabase, and all of it has to survive the move.
 

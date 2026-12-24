@@ -11,6 +11,7 @@ import type {
 } from "react";
 import { toast } from "sonner";
 
+import { endMinute, practiceTime } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import type { MinuteSpan } from "@/app/admin/(portal)/settings/providers/providers-model";
 import { rulerAt } from "@/app/admin/(portal)/settings/providers/providers-model";
 import {
@@ -82,7 +83,6 @@ import {
   worksAhead,
 } from "./day-hours-model";
 import type { HoursDraft, HoursWindow, RowCheck, SavedChange } from "./day-hours-model";
-import { endMinute, practiceTime } from "./week-calendar";
 
 /* The Day view's Hours sheet (issue #353; Figma page 02, H1–H4): every bookable provider's hours
    on the viewed day as bars on one ruler, for an admin to drag, switch on or off, and save for

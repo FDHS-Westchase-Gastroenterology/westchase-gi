@@ -4,6 +4,7 @@ import { Tooltip } from "@base-ui/react/tooltip";
 import Link from "next/link";
 import type { CSSProperties, KeyboardEvent } from "react";
 
+import { dayHref, dayTitle, weekHref } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { TypeIcon } from "@/components/patterns/type-icon";
 import { PopoverTrigger } from "@/components/ui/popover";
 import type { PopoverHandle } from "@/components/ui/popover-behavior";
@@ -19,7 +20,6 @@ import type {
   WeekOpenCell,
 } from "./schedule-week-model";
 import { rememberWeekProvider } from "./week-actions";
-import { dayHref, dayTitle, weekHref } from "./week-calendar";
 import type { WeekCardPayload } from "./week-cards";
 import { nowOffset } from "./week-hours";
 

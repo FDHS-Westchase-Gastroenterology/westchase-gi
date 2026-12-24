@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { CSSProperties } from "react";
 import { toast } from "sonner";
 
-import { addDays } from "@/app/admin/(portal)/schedule/week-calendar";
+import { addDays } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { HoursEditorDialog } from "@/app/admin/(portal)/settings/providers/hours-editor-dialog";
 import {
   dayLine,

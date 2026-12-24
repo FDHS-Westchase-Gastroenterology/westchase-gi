@@ -3,6 +3,13 @@
 import { startTransition, useEffect, useId, useRef, useState } from "react";
 
 import { dayHorizon } from "@/app/admin/(portal)/(home)/record-card-model";
+import {
+  addDays,
+  cardDay,
+  noon,
+  practiceDate,
+  practiceTime,
+} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { ChevronDown, CircleAlert } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { CalendarDay } from "@/components/ui/calendar";
@@ -12,7 +19,6 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { readRescheduleTimes } from "./week-actions";
-import { addDays, cardDay, noon, practiceDate, practiceTime } from "./week-calendar";
 import { CANCEL_REASONS, freedTime, nextCallAgainDay } from "./week-card-model";
 import type { CancelReason, WeekAppointmentDetail, WeekRescheduleTimes } from "./week-card-model";
 import { CardError } from "./week-card-parts";

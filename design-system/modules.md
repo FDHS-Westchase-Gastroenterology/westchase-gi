@@ -62,9 +62,9 @@ page maps over dictionary content rather than sorting or pushing to it.
 | Module | What it exports | A screen imports |
 | --- | --- | --- |
 | `src/components/icons/` | 42 hand-written icon components; the portal shell's live in `portal.tsx` | Every portal glyph |
-| `src/app/admin/(portal)/toast-follow.ts` | `followed` | The promise a save toast follows |
-| `src/app/admin/(portal)/portal-feedback.tsx` | `PortalFeedbackProvider`, `PortalFeedbackMessage`, `usePortalFeedback` | The one current result on a page |
-| `src/components/output-feedback.ts` | `useOutputGuard` | A control that hands a file to the browser |
+| `src/app/admin/(portal)/_shell/feedback/toast-follow.ts` | `followed` | The promise a save toast follows |
+| `src/app/admin/(portal)/_shell/feedback/portal-feedback.tsx` | `PortalFeedbackProvider`, `PortalFeedbackMessage`, `usePortalFeedback` | The one current result on a page |
+| `src/app/admin/(portal)/_shared/output/output-feedback.ts` | `useOutputGuard` | A control that hands a file to the browser |
 | `src/lib/portal/requests/workflow/contracts.ts` | `RequestStatus`, `StatusCounts`, the workflow shapes | The status a screen renders |
 | `src/app/admin/(portal)/requests/format.ts` | `STATUS_LABELS` and the display formatters | The words for a status key |
 

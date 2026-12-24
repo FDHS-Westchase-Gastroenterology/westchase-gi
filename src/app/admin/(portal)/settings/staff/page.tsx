@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { z } from "zod";
 
-import { PortalPageHeader } from "@/app/admin/(portal)/portal-page-header";
+import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
 import { StaffView } from "@/app/admin/(portal)/settings/staff/staff-view";
 import type { StaffMember } from "@/app/admin/(portal)/settings/staff/staff-view";
 import { Plus } from "@/components/icons";

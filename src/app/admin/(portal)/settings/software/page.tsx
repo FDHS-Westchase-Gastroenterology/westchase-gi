@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { PortalPageHeader } from "@/app/admin/(portal)/portal-page-header";
+import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
 import {
   cancelMaintainerInvite,
   inviteMaintainer,

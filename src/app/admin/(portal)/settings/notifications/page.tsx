@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { z } from "zod";
 
-import { PortalPageHeader } from "@/app/admin/(portal)/portal-page-header";
+import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
 import { NotificationsView } from "@/app/admin/(portal)/settings/notifications/notifications-view";
 import type { Recipient } from "@/app/admin/(portal)/settings/notifications/notifications-view";
 import { Plus } from "@/components/icons";

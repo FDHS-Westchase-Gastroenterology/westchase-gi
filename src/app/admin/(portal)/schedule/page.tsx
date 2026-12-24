@@ -1,5 +1,12 @@
 import type { Metadata } from "next";
 
+import {
+  parseDay,
+  parseWeekStart,
+  practiceDate,
+  practiceWeekStart,
+  weekProviderIds,
+} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { requireRole } from "@/lib/portal/auth/auth";
 import { serviceClient } from "@/lib/portal/infrastructure/server";
 import { executeSchedulingOperation } from "@/lib/portal/scheduling/service";
@@ -10,13 +17,6 @@ import { parseMonth, practiceMonth, scheduleMonthFor } from "./schedule-model";
 import { ScheduleMonthView } from "./schedule-month";
 import { ScheduleWeekView } from "./schedule-week";
 import { providerChoice, scheduleWeekFor } from "./schedule-week-model";
-import {
-  parseDay,
-  parseWeekStart,
-  practiceDate,
-  practiceWeekStart,
-  weekProviderIds,
-} from "./week-calendar";
 
 import "./schedule.css";
 

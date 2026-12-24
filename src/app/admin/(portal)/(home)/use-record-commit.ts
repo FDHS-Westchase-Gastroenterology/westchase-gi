@@ -2,13 +2,13 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { SETTLED_TOAST } from "@/app/admin/(portal)/_shell/feedback/toast-follow";
 import {
   closeRequest,
   confirmBookingHandoff,
   recordContactAttempt,
   recordContactAndClose,
 } from "@/app/admin/(portal)/requests/workflow-actions";
-import { SETTLED_TOAST } from "@/app/admin/(portal)/toast-follow";
 
 import type { HomeLine } from "./home-line";
 import { savedMessage } from "./record-card-model";

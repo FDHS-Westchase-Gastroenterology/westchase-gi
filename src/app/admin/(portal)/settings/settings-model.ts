@@ -1,4 +1,4 @@
-import { addDays, practiceDate } from "@/app/admin/(portal)/schedule/week-calendar";
+import { addDays, practiceDate } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import type { SchedulingFailureCode } from "@/lib/portal/scheduling/contracts";
 import type {
   SettingsLocation,

@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { PortalPageHeader } from "@/app/admin/(portal)/portal-page-header";
+import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
 import { ProvidersView } from "@/app/admin/(portal)/settings/providers/providers-view";
 import { Plus } from "@/components/icons";
 import { requireRole } from "@/lib/portal/auth/auth";

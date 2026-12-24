@@ -4,8 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { recordHref } from "@/app/admin/(portal)/record-address";
-import { useTourStep } from "@/app/admin/(portal)/tour-runner";
+import { recordHref } from "@/app/admin/(portal)/_shared/records/record-address";
+import { useTourStep } from "@/app/admin/(portal)/_shell/onboarding/tour-runner";
 import { useActiveFilters } from "@/lib/portal/requests/filters/use-filter-param";
 
 import { FilterBar } from "./filter-bar";

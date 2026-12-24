@@ -2,6 +2,11 @@
 
 import { startTransition, useEffect, useId, useState } from "react";
 
+import {
+  appointmentAt,
+  appointmentWhen,
+  practiceTime,
+} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { Clock, MapPin, Search, User } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,7 +28,6 @@ import {
   searchWeekPatients,
 } from "./week-actions";
 import type { OpenTimeFitOutcome } from "./week-actions";
-import { appointmentAt, appointmentWhen, practiceTime } from "./week-calendar";
 import { startClock } from "./week-card-model";
 import type { OpenTimeType, WeekPatient } from "./week-card-model";
 import { CardError, useCommand } from "./week-card-parts";

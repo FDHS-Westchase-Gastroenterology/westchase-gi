@@ -17,6 +17,7 @@ import {
   SheetTitleRow,
 } from "@/app/admin/(portal)/(home)/record-sheet-frame";
 import { useRecordRead } from "@/app/admin/(portal)/(home)/use-record-read";
+import { dayHref } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { recordSections } from "@/app/admin/(portal)/requests/record-sections";
 import { Calendar, ChevronRight } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +46,6 @@ import type {
   SchedulePatientOutcome,
   SchedulePatientRecord,
 } from "./week-actions";
-import { dayHref } from "./week-calendar";
 import { BADGE_PAINT } from "./week-card-model";
 import type { RecordHint } from "./week-card-parts";
 

@@ -2,8 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { initialsOf, practiceDate } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { formatReceived } from "@/app/admin/(portal)/requests/format";
-import { initialsOf, practiceDate } from "@/app/admin/(portal)/schedule/week-calendar";
 import {
   Table,
   TableBody,
