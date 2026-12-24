@@ -28,23 +28,14 @@
 .DS_Store
 *.pem
 
-# Local Cursor hooks/skills (machine-local; not part of the public product)
-.cursor/
-
-# Local backend coordination memos (not part of the public product)
-backend-memos/
-
-# Local QA evidence (parity screenshots, dev-server logs)
-.product-design-audit/
+# local Claude worktrees
+/.claude/worktrees/
 
 # debug
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
-
-# local runtime logs (dev server output for the QA harness)
-/.logs/
 
 # playwright artifacts
 /playwright-report/
@@ -53,9 +44,6 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 !.env.example
-
-# vercel
-.vercel
 
 # typescript
 *.tsbuildinfo

@@ -9,7 +9,6 @@
  *   .github/workflows/ci.yml     node scripts/check-local-only.mjs tracked
  *                                node scripts/check-local-only.mjs verify-generated
  *   .gitignore managed block     node scripts/check-local-only.mjs write
- *   .claude/rules/...md          node scripts/check-local-only.mjs write
  *
  * `verify-generated` is what makes the single-source-of-truth claim enforceable
  * rather than aspirational: CI regenerates the .gitignore managed block from the
@@ -17,7 +16,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -27,10 +26,6 @@ const MANIFEST = join(repoRoot, "local-only-paths.json");
 const BEGIN =
   "# BEGIN generated from local-only-paths.json -- edit that file, then run `npm run local-only:write`";
 const END = "# END generated from local-only-paths.json";
-const DOC_BEGIN = "<!-- BEGIN generated from local-only-paths.json -->";
-const DOC_END = "<!-- END generated from local-only-paths.json -->";
-
-const RULES_DOC = join(repoRoot, ".claude", "rules", "local-only-directories.md");
 
 /* ------------------------------------------------------------------ manifest */
 
@@ -139,21 +134,6 @@ export function renderGitignoreBlock(manifest) {
   return lines.join("\n");
 }
 
-export function renderRulesDoc(manifest) {
-  const list = (entries) => entries.map((e) => `\`${e.path}\``).join(", ");
-  return [
-    DOC_BEGIN,
-    "",
-    `Local-only (gitignored, never committed, even if a branch already carried them): ${list(manifest.localOnly)}.`,
-    "Reasons, first-tracked dates and leak history: `local-only-paths.json`.",
-    "",
-    `**Must stay tracked** (the guard refuses to run if the list above overlaps one): ${list(manifest.loadBearing)}.`,
-    "Reasons and incidents: `local-only-paths.json`.",
-    "",
-    DOC_END,
-  ].join("\n");
-}
-
 /** Replace the managed block in `text`, or append it if no block exists yet. */
 export function spliceBlock(text, block, begin, end) {
   const b = text.indexOf(begin);
@@ -238,18 +218,11 @@ function main(argv) {
       spliceBlock(readFileSync(gi, "utf8"), renderGitignoreBlock(manifest), BEGIN, END),
     );
     console.log("wrote .gitignore managed block");
-    mkdirSync(dirname(RULES_DOC), { recursive: true });
-    const existing = existsSync(RULES_DOC)
-      ? readFileSync(RULES_DOC, "utf8")
-      : "# Local-only directories\n\nGenerated from `local-only-paths.json`. Do not edit the block below by hand.\n";
-    writeFileSync(RULES_DOC, spliceBlock(existing, renderRulesDoc(manifest), DOC_BEGIN, DOC_END));
-    console.log(`wrote ${RULES_DOC.replace(repoRoot + "/", "")} managed block`);
     return 0;
   }
 
   if (mode === "verify-generated") {
     // Verify the generated ignore block against the manifest.
-    // The write command also refreshes the tracked Claude rules document.
     const gi = readFileSync(join(repoRoot, ".gitignore"), "utf8");
     const expected = renderGitignoreBlock(manifest);
     const b = gi.indexOf(BEGIN);

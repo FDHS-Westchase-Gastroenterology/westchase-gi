@@ -57,6 +57,9 @@ jobs:
       - name: Verify .gitignore matches local-only-paths.json
         run: npm run local-only:verify
 
+      - name: Check Markdown links
+        run: npm run docs:check
+
       - name: Verify dependency automation policy
         run: node --test .github/scripts/dependency-automation.test.cjs
 

@@ -2,7 +2,7 @@
 
 This directory supplies shadcn Base UI source and examples as inputs to the local design bundle.
 These files are not approved product design: the recipes in `src/components/ui/` are, and
-`design-system/adoption.md` "Workflow" owns their review.
+[components-and-overlays.md](../../../design-system/components-and-overlays.md) owns their review.
 
 - `*.tsx` contains registry components; `examples/` contains the source demos used by the local
   preview converter; `hooks/use-mobile.ts` supports Sidebar.
@@ -22,5 +22,5 @@ These files are not approved product design: the recipes in `src/components/ui/`
   solely on the absence of a product importer.
 
 The local pipeline derives exports, component families, and documentation from these inputs.
-Regenerate with the commands in `design-system/adoption.md` "Local bundle pipeline"; the pipeline source and
+Regenerate with the commands in [CONTRIBUTING.md](../../../CONTRIBUTING.md#shadcn-registry-procedure); the pipeline source and
 output stay untracked under `local-only-paths.json`.
