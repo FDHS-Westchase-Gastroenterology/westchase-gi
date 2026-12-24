@@ -41,6 +41,9 @@ jobs:
       - name: Verify .gitignore matches local-only-paths.json
         run: npm run local-only:verify
 
+      - name: Verify dependency automation policy
+        run: node --test .github/scripts/dependency-automation.test.cjs
+
       # Oxlint and anti-slop stay in the local config (`npm run lint`).
       # CI does not run them until a dedicated findings PR lands.
 

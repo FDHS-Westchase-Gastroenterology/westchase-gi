@@ -8,8 +8,7 @@ name: Supabase Branch Integration
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
-  # The dependency controller dispatches after token-authored branch refreshes,
-  # which GitHub deliberately does not emit as a pull_request event.
+  # Manual reruns remain available for the selected branch.
   workflow_dispatch:
 
 permissions:
