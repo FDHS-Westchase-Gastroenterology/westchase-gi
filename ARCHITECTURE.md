@@ -1038,7 +1038,7 @@ Tests pin the main contracts:
 | Intake contract (field caps, phone, mailbox, source path, response shapes) | `e2e/portal/intake-api.spec.ts` at the application layer; `e2e/boundaries/` at the database |
 | Patient-site routes, locale negotiation, and privacy hygiene | `e2e/public/` (no credentials) |
 | Staff-portal journeys: intake, contact attempt, booking handoff, call-again, settings, printing | `e2e/portal/` against the Preview Branch |
-| Schema, grants, RLS, RPC atomicity, throttling, lifecycle, and PostgREST relations | `scripts/verify-schema.mjs` and `e2e/boundaries/` |
+| Schema, grants, RLS, RPC atomicity, throttling, lifecycle, and PostgREST relations | `scripts/verify-schema.mjs` (read-only on Production; its sign-in and write probes run on Preview only) and `e2e/boundaries/` |
 | Destructive-test isolation from Production | `e2e/harness/target-guard.ts` |
 | One declaration per contract vocabulary; product files an agent can load whole | `anti-slop/no-contract-vocabulary-redeclaration` (oxlint) |
 | Review-flyer destination and byte integrity | `scripts/verify-review-flyers.mjs` |

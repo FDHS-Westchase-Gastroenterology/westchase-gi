@@ -643,7 +643,8 @@ migration-changing, or otherwise untrusted PRs are rejected before review. Execu
 2. **Migrations promote separately.** Keep the Supabase GitHub integration's **Deploy to
    production** switch off. A green Preview Branch and merged PR establish the exact
    migration lineage; apply that committed migration to Production only after the separate
-   Production decision, then run `verify-schema.mjs --target prod`. Every new
+   Production decision, then run the
+   [Production schema verification](#production-schema-verification). Every new
    schema-changing migration ships with a rollback sibling in `supabase/rollbacks/` (migrations
    before `20260725170000` predate the convention); after an
    approved hosted rollback, mark versions reverted in the migration ledger before any later
@@ -667,6 +668,35 @@ migration-changing, or otherwise untrusted PRs are rejected before review. Execu
    with a generated link, as `e2e/portal/auth.spec.ts` does.
    Inspect provider/Auth evidence without copying recipient addresses, email bodies, or
    bearer links. A code deploy does not prove these hosted settings.
+
+### Production schema verification
+
+An authorized operator runs this after a Production migration:
+
+```bash
+SUPABASE_PREVIEW_BRANCH=0 node scripts/verify-schema.mjs --target prod
+```
+
+It only observes. Every query goes to the Management API's
+`/database/query/read-only` endpoint, which runs as `supabase_read_only_user`; the first query
+confirms that role and a read-only transaction, and the run stops if either is missing.
+
+| Variable | Value |
+| --- | --- |
+| `SUPABASE_PROJECT_REF_PROD` | The Production project reference |
+| `SUPABASE_ACCESS_TOKEN` | A Supabase access token; a fine-grained one needs only `database_read` |
+| `PORTAL_PROD_ADMIN_EMAIL` | The admin whose profile, Auth account, tour and recipient rows are checked |
+
+It uses no password, API key or database URL. `SUPABASE_PREVIEW_BRANCH=0` is there because the
+script reads `.env.local`, which marks a workstation as Preview; Production verification refuses
+that marker, and any reference or URL that disagrees with another, before its first request.
+
+Both targets check migrations, tables, columns, constraints, triggers, row security, policies,
+grants and function definitions. Four behaviors need a sign-in or a write, so only
+`--target branch` proves them, and the Production output lists each as `Not run on prod`: the admin
+password sign-in, Data API denial for a signed-in user, rollback after a failed audit write, and
+staff request creation. Their Production evidence is the matching grants and definitions plus a
+green `supabase-integration` on the commit that carries the migration.
 
 ## Operating the system
 
@@ -702,8 +732,8 @@ handle and dispose of it under clinic rules.
 ```bash
 npm run build && npm run lint && npm run doctor   # build + lint + React Doctor (100 baseline)
 npx playwright test                               # full E2E contract
-node scripts/verify-schema.mjs --target branch    # Preview Branch schema/RLS/RPC/seed health
-node scripts/verify-schema.mjs --target prod      # authorized Production maintenance action
+node scripts/verify-schema.mjs --target branch    # Preview Branch schema/RLS/RPC/seed health; writes fictional rows
+SUPABASE_PREVIEW_BRANCH=0 node scripts/verify-schema.mjs --target prod   # authorized, read-only Production check
 node scripts/verify-no-secrets.mjs                # git history secret sweep
 node scripts/verify-review-flyers.mjs             # QR destinations + artifact fidelity
 ```

@@ -20,6 +20,10 @@ before the first database call.
   its transaction rolls back. Point it at a local cluster built from the migrations (the way
   `npm run db:generate` builds one) or at the Preview Branch; the suites that hold a lock run
   only against a loopback database, and the TLS suite only against the Supavisor pooler.
+- `test/unit/scripts/verify-schema.test.ts` runs the real `scripts/verify-schema.mjs` for both
+  targets with every way out of the process replaced (`verify-schema/outbound.mjs`), and proves the
+  Production run only reads. When a schema change adds a check to the verifier, add the rows it
+  expects to `verify-schema/catalog.mjs`.
 - `test/unit/db/sentinel-probe.ts` is not a suite. `failure.test.ts` runs it in a child process
   so it can read every byte the process writes.
 - `npm run db:parity` (`scripts/verify-drizzle-parity.mjs`) calls the same functions through

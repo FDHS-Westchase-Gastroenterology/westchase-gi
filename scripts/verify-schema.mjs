@@ -1,3 +1,19 @@
+/**
+ * Checks a hosted database against the schema, grants and RPC contracts this checkout expects.
+ *
+ *   node scripts/verify-schema.mjs --target branch   Preview Branch: the catalog checks, then the
+ *                                                    probes that sign in and write fictional rows
+ *   node scripts/verify-schema.mjs --target prod     Production: the catalog checks and the admin
+ *                                                    account, observed and never changed
+ *
+ * The target alone picks the transport. Production has one: the Management API's read-only SQL
+ * endpoint. Its configuration holds no project URL, API key or password, so nothing on that path
+ * can sign in, call an RPC or write a row. Every probe that does calls `assertPreviewTarget` first.
+ */
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+
 import { z } from "zod";
 
 import { asJsonObject, asJsonString, jsonSchema } from "../src/lib/json.ts";
@@ -34,15 +50,7 @@ const staffProfileRowSchema = z.object({
 const staffTourRowSchema = z.object({ tour: z.string(), status: z.string() });
 const uuidSchema = z.uuid();
 
-try {
-  process.loadEnvFile(".env.local");
-} catch (error) {
-  if (error?.code !== "ENOENT") {
-    throw error;
-  }
-}
-
-const TABLES = [
+export const TABLES = [
   "appointment_type_providers",
   "appointment_types",
   "appointments",
@@ -84,7 +92,7 @@ const RETIRED_TABLES = [["registry", "assets"].join("_"), ["registry", "grants"]
 
 const POLICIES = [];
 
-const RPC_SIGNATURES = {
+export const RPC_SIGNATURES = {
   portal_acknowledge_staff_release: "p_user_id uuid, p_release_id text",
   portal_add_notification_recipient:
     "p_actor_email text, p_email text, p_label text, p_active boolean",
@@ -220,7 +228,7 @@ const RETIRED_RPC_SIGNATURES = [
 ];
 
 const RPCS = Object.keys(RPC_SIGNATURES).sort();
-const RPC_RESULTS = {
+export const RPC_RESULTS = {
   portal_acknowledge_staff_release: "boolean",
   portal_add_notification_recipient: "uuid",
   portal_add_request_note: "uuid",
@@ -299,7 +307,7 @@ const RPC_RESULTS = {
   portal_update_recipient_label: "boolean",
   portal_update_request_status: "boolean",
 };
-const AUDIT_RPC_SOURCES = {
+export const AUDIT_RPC_SOURCES = {
   portal_acknowledge_staff_release: "staff",
   portal_add_notification_recipient: "staff",
   portal_add_request_note: "staff",
@@ -424,79 +432,115 @@ const QUEUE_INTEGRITY_CALL_AGAIN_MIGRATION = {
   name: "queue_integrity_call_again_authority",
 };
 
+/** Behavior only a fictional Preview Branch can prove, because proving it signs in or writes. */
+const PREVIEW_ONLY_CHECKS = {
+  signIn: "seed admin sign-in",
+  dataApiDenial: `authenticated Data API denial across ${TABLES.length} portal tables`,
+  auditRollback: "forced audit failure rolled back call-outcome request and event state",
+  staffRequest:
+    "staff request creation: one request, event and audit, exact replay, conflicting reuse rejected",
+};
+
 const TARGETS = new Set(["branch", "prod"]);
+const USAGE = "Usage: node scripts/verify-schema.mjs --target branch|prod";
+const PROJECT_REF = /^[a-z0-9]{20}$/;
+/* No quote or backslash can pass, so an address that matches is safe inside a SQL literal. */
+const ADMIN_EMAIL = /^[a-z0-9._%+-]+@[a-z0-9.-]+$/;
+const PRODUCTION_REF_NAMES = ["SUPABASE_PROD_PROJECT_REF", "SUPABASE_PROJECT_REF_PROD"];
 
 function parseTarget(args) {
-  const inline = args.find((arg) => arg.startsWith("--target="));
-  const flagIndex = args.indexOf("--target");
-  const value =
-    inline?.slice("--target=".length) ?? (flagIndex >= 0 ? args[flagIndex + 1] : undefined);
-
-  if (!value || !TARGETS.has(value)) {
-    throw new Error("Usage: node scripts/verify-schema.mjs --target branch|prod");
+  let targets;
+  try {
+    targets = parseArgs({ args, options: { target: { type: "string", multiple: true } } }).values
+      .target;
+  } catch {
+    throw new Error(USAGE);
+  }
+  if (targets?.length !== 1 || !TARGETS.has(targets[0])) {
+    throw new Error(USAGE);
   }
 
-  return value;
+  return targets[0];
 }
 
 function requireEnv(...names) {
-  for (const name of names) {
-    const value = process.env[name];
-    if (value) {
-      return value;
-    }
-  }
-
-  throw new Error(`Missing required environment variable: ${names.join(" or ")}`);
+  const name = names.find((candidate) => process.env[candidate]);
+  assert(name, `Missing required environment variable: ${names.join(" or ")}`);
+  return process.env[name];
 }
 
-function projectConfig(target) {
-  if (target === "branch") {
-    const ref = requireEnv("SUPABASE_BRANCH_PROJECT_REF", "SUPABASE_PROJECT_REF");
-    const url = requireEnv("SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL");
-    const productionRef = requireEnv("SUPABASE_PROD_PROJECT_REF", "SUPABASE_PROJECT_REF_PROD");
-    assert(
-      process.env.SUPABASE_PREVIEW_BRANCH === "1" &&
-        ref !== productionRef &&
-        new URL(url).origin === `https://${ref}.supabase.co`,
-      "Preview Branch verification refused a non-branch or Production target",
-    );
-    return {
-      ref,
-      url,
-      anonKey: requireEnv(
-        "SUPABASE_PUBLISHABLE_KEY",
-        "SUPABASE_ANON_KEY",
-        "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
-        "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-      ),
-      serviceKey: requireEnv("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY"),
-    };
-  }
+/** Reads a project reference and refuses aliases that name different projects. */
+function requireProjectRef(...names) {
+  const ref = requireEnv(...names);
+  assert(
+    names.every((name) => !process.env[name] || process.env[name] === ref),
+    `Conflicting target configuration: ${names.join(" and ")} name different projects`,
+  );
+  assert(PROJECT_REF.test(ref), `Invalid project reference in ${names.join(" or ")}`);
+  return ref;
+}
 
+/** Refuses a project URL, under any of its names, that does not belong to `ref`. */
+function assertProjectUrls(ref, ...names) {
+  for (const name of names) {
+    const value = process.env[name];
+    assert(
+      !value || (URL.canParse(value) && new URL(value).origin === `https://${ref}.supabase.co`),
+      `Conflicting target configuration: ${name} does not belong to the target project`,
+    );
+  }
+}
+
+/**
+ * The gate in front of everything that signs in or writes: a marked Preview Branch whose URL
+ * matches its reference, and whose reference is not Production's.
+ */
+function assertPreviewTarget({ ref, url }) {
+  const productionRef = requireProjectRef(...PRODUCTION_REF_NAMES);
+  assert(
+    process.env.SUPABASE_PREVIEW_BRANCH === "1" &&
+      PROJECT_REF.test(ref) &&
+      ref !== productionRef &&
+      URL.canParse(url) &&
+      new URL(url).origin === `https://${ref}.supabase.co`,
+    "Preview Branch verification refused a non-branch or Production target",
+  );
+}
+
+function previewConfig() {
+  const ref = requireProjectRef("SUPABASE_BRANCH_PROJECT_REF", "SUPABASE_PROJECT_REF");
+  const url = requireEnv("SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL");
+  assertPreviewTarget({ ref, url });
+  assertProjectUrls(ref, "SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL");
   return {
-    ref: requireEnv("SUPABASE_PROD_PROJECT_REF", "SUPABASE_PROJECT_REF_PROD"),
-    url: requireEnv("SUPABASE_PROD_URL", "SUPABASE_URL_PROD"),
+    ref,
+    url,
     anonKey: requireEnv(
-      "SUPABASE_PROD_ANON_KEY",
-      "SUPABASE_PROD_PUBLISHABLE_KEY",
-      "SUPABASE_ANON_KEY_PROD",
-      "SUPABASE_PUBLISHABLE_KEY_PROD",
+      "SUPABASE_PUBLISHABLE_KEY",
+      "SUPABASE_ANON_KEY",
+      "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
     ),
-    serviceKey: requireEnv("SUPABASE_PROD_SERVICE_ROLE_KEY", "SUPABASE_SERVICE_ROLE_KEY_PROD"),
+    serviceKey: requireEnv("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY"),
+    email: requireEnv("PORTAL_SEED_ADMIN_EMAIL").trim().toLowerCase(),
+    password: requireEnv("PORTAL_SEED_ADMIN_PASSWORD"),
   };
 }
 
-function adminCredentials(target) {
-  return target === "branch"
-    ? {
-        email: requireEnv("PORTAL_SEED_ADMIN_EMAIL"),
-        password: requireEnv("PORTAL_SEED_ADMIN_PASSWORD"),
-      }
-    : {
-        email: requireEnv("PORTAL_PROD_ADMIN_EMAIL"),
-        password: requireEnv("PORTAL_PROD_ADMIN_PASSWORD"),
-      };
+function productionConfig() {
+  assert(
+    ["", "0", "false"].includes(process.env.SUPABASE_PREVIEW_BRANCH ?? ""),
+    "Production verification refused a Preview Branch environment: run it with SUPABASE_PREVIEW_BRANCH=0",
+  );
+  const ref = requireProjectRef(...PRODUCTION_REF_NAMES);
+  assert(
+    ref !== process.env.SUPABASE_BRANCH_PROJECT_REF,
+    "Conflicting target configuration: the Production and Preview Branch references are the same",
+  );
+  assertProjectUrls(ref, "SUPABASE_PROD_URL", "SUPABASE_URL_PROD");
+  const email = requireEnv("PORTAL_PROD_ADMIN_EMAIL").trim().toLowerCase();
+  assert(ADMIN_EMAIL.test(email), "PORTAL_PROD_ADMIN_EMAIL is not a plain email address");
+  return { ref, accessToken: requireEnv("SUPABASE_ACCESS_TOKEN"), email };
 }
 
 function assert(condition, message) {
@@ -527,14 +571,14 @@ async function readResponse(response, operation) {
   return payload;
 }
 
-async function queryDatabase({ accessToken, ref, query }) {
-  if (process.env.SUPABASE_PREVIEW_BRANCH === "1") {
-    return queryBranchDatabase({ ref, query });
-  }
-
-  assert(accessToken, "SUPABASE_ACCESS_TOKEN is required for Production schema verification");
+/**
+ * Runs one query against Production as `supabase_read_only_user`: `pg_read_all_data`, no write
+ * grants, and transactions that start read-only. The sibling `/database/query` endpoint runs as
+ * the database owner and must not be used here.
+ */
+async function queryProductionReadOnly({ accessToken, ref, query }) {
   const response = await fetch(
-    `https://api.supabase.com/v1/projects/${encodeURIComponent(ref)}/database/query`,
+    `https://api.supabase.com/v1/projects/${encodeURIComponent(ref)}/database/query/read-only`,
     {
       method: "POST",
       headers: {
@@ -601,7 +645,8 @@ async function callServiceRpc({ url, serviceKey, name, body }) {
   return { response, payload: await parseResponse(response) };
 }
 
-async function assertStaffRequestCreation({ url, serviceKey, accessToken, ref }) {
+async function assertStaffRequestCreation({ url, serviceKey, ref }) {
+  assertPreviewTarget({ ref, url });
   const actorEmail = `verify-staff-request-${Date.now()}@example.test`;
   const idempotencyKey = crypto.randomUUID();
   const payload = {
@@ -727,8 +772,7 @@ async function assertStaffRequestCreation({ url, serviceKey, accessToken, ref })
          through the database owner. The id is checked as a uuid before it enters the SQL. */
       assert(uuidSchema.safeParse(requestId).success, "Staff request id is not a uuid");
       await Promise.all([
-        queryDatabase({
-          accessToken,
+        queryBranchDatabase({
           ref,
           query: `
             delete from public.audit_log
@@ -764,8 +808,9 @@ async function assertSelectDeniedAsUser({ url, anonKey, accessToken, table, quer
   );
 }
 
-async function assertAtomicAuditRollback({ target, url, serviceKey }) {
-  const marker = `verify-${target}-${Date.now()}@example.test`;
+async function assertAtomicAuditRollback({ ref, url, serviceKey }) {
+  assertPreviewTarget({ ref, url });
+  const marker = `verify-branch-${Date.now()}@example.test`;
   const createResponse = await fetch(`${url}/rest/v1/requests`, {
     method: "POST",
     headers: {
@@ -840,7 +885,8 @@ async function assertAtomicAuditRollback({ target, url, serviceKey }) {
   }
 }
 
-async function signIn({ url, anonKey, email, password }) {
+async function signIn({ ref, url, anonKey, email, password }) {
+  assertPreviewTarget({ ref, url });
   const response = await fetch(`${url}/auth/v1/token?grant_type=password`, {
     method: "POST",
     headers: {
@@ -865,7 +911,7 @@ async function signIn({ url, anonKey, email, password }) {
  * columns the expiry rule needs, add a row and delete one. Nothing the app signs in as may act
  * as it, and it may not change, truncate or own anything else.
  */
-async function verifyAuditExpiry(accessToken, ref) {
+async function verifyAuditExpiry({ queryDatabase, accessToken, ref }) {
   const roleRows = await queryDatabase({
     accessToken,
     ref,
@@ -991,13 +1037,33 @@ function sameValues(actual, expected) {
   );
 }
 
-async function main() {
-  const target = parseTarget(process.argv.slice(2));
-  const config = projectConfig(target);
-  const accessToken = process.env.SUPABASE_ACCESS_TOKEN || null;
-  const credentials = adminCredentials(target);
-  const email = credentials.email.trim().toLowerCase();
-  const password = credentials.password;
+/**
+ * Proves the read-only boundary before relying on it: the endpoint must have opened a read-only
+ * transaction as the read-only role.
+ */
+async function assertReadOnlySession({ accessToken, ref }) {
+  const [session] = await queryProductionReadOnly({
+    accessToken,
+    ref,
+    query: `
+      select
+        current_user::text as role_name,
+        pg_catalog.current_setting('transaction_read_only') as read_only;
+    `,
+  });
+  assert(
+    session?.role_name === "supabase_read_only_user" && session.read_only === "on",
+    "Production verification requires a read-only supabase_read_only_user session",
+  );
+}
+
+/** A rendered foreign key names `public.` only when the session does not search that schema. */
+function referencesTable(definition, target) {
+  return definition.replace("REFERENCES public.", "REFERENCES ").includes(`REFERENCES ${target}`);
+}
+
+/** The checks both targets run. They only read, through the `queryDatabase` the target supplies. */
+async function verifyCatalog({ target, queryDatabase, accessToken, config }) {
   const tableList = TABLES.map((name) => `'${name}'`).join(", ");
   const retiredTableList = RETIRED_TABLES.map((name) => `'${name}'`).join(", ");
   const rpcList = RPCS.map((name) => `'${name}'`).join(", ");
@@ -1847,6 +1913,9 @@ async function main() {
         pg_catalog.has_table_privilege('authenticated', c.oid, 'INSERT') as authenticated_insert,
         pg_catalog.has_table_privilege('authenticated', c.oid, 'UPDATE') as authenticated_update,
         pg_catalog.has_table_privilege('authenticated', c.oid, 'DELETE') as authenticated_delete,
+        pg_catalog.has_any_column_privilege('anon', c.oid, 'SELECT') as anon_column_select,
+        pg_catalog.has_any_column_privilege('authenticated', c.oid, 'SELECT')
+          as authenticated_column_select,
         pg_catalog.has_table_privilege('service_role', c.oid, 'SELECT') as service_select,
         pg_catalog.has_table_privilege('service_role', c.oid, 'INSERT') as service_insert,
         pg_catalog.has_table_privilege('service_role', c.oid, 'UPDATE') as service_update,
@@ -1874,6 +1943,10 @@ async function main() {
         !row.authenticated_update &&
         !row.authenticated_delete,
       `The authenticated role has portal table access on ${row.table_name}`,
+    );
+    assert(
+      row.anon_column_select === false && row.authenticated_column_select === false,
+      `A public API role can read columns of ${row.table_name}`,
     );
     if (
       [
@@ -1934,7 +2007,7 @@ async function main() {
       (row) =>
         row.contype === "f" &&
         row.definition.includes("FOREIGN KEY (source_request_id, patient_id)") &&
-        row.definition.includes("REFERENCES patient_request_links(request_id, patient_id)") &&
+        referencesTable(row.definition, "patient_request_links(request_id, patient_id)") &&
         row.definition.includes("ON DELETE SET NULL (source_request_id)"),
     ),
     "Intake cleanup must remove only the source link, preserving the appointment and patient",
@@ -1985,7 +2058,7 @@ async function main() {
         (row) =>
           row.contype === "f" &&
           row.definition.includes(`FOREIGN KEY (${column}, patient_id)`) &&
-          row.definition.includes(`REFERENCES ${target}`),
+          referencesTable(row.definition, target),
       ),
       `Billing ${column} must belong to the ledger patient`,
     );
@@ -2012,7 +2085,7 @@ async function main() {
         (row) =>
           row.contype === "f" &&
           row.definition.includes(`FOREIGN KEY (${column}, patient_id)`) &&
-          row.definition.includes(`REFERENCES ${target}`) &&
+          referencesTable(row.definition, target) &&
           row.definition.includes("ON DELETE RESTRICT"),
       ),
       `Clinical ${column} must preserve its patient relationship`,
@@ -2332,7 +2405,7 @@ async function main() {
     }
   }
 
-  await verifyAuditExpiry(accessToken, config.ref);
+  await verifyAuditExpiry({ queryDatabase, accessToken, ref: config.ref });
 
   const retiredRpcRows = await queryDatabase({
     accessToken,
@@ -2355,77 +2428,6 @@ async function main() {
   assert(
     retiredIdentities.length === 0,
     `Retired portal RPCs still exist: ${retiredIdentities.map((row) => row.proname).join(", ")}`,
-  );
-
-  const session = await signIn({
-    url: config.url,
-    anonKey: config.anonKey,
-    email,
-    password,
-  });
-  const { user } = session;
-  assert(user.email?.trim().toLowerCase() === email, "Seed admin sign-in returned the wrong user");
-
-  await Promise.all(
-    TABLES.map((table) =>
-      assertSelectDeniedAsUser({
-        url: config.url,
-        anonKey: config.anonKey,
-        accessToken: session.accessToken,
-        table,
-        query: "select=*&limit=1",
-      }),
-    ),
-  );
-
-  await assertAtomicAuditRollback({
-    target,
-    url: config.url,
-    serviceKey: config.serviceKey,
-  });
-  if (target === "branch") {
-    await assertStaffRequestCreation({
-      url: config.url,
-      serviceKey: config.serviceKey,
-      accessToken,
-      ref: config.ref,
-    });
-  }
-
-  const encodedEmail = encodeURIComponent(email);
-  const [staffRows, recipientRows] = await Promise.all([
-    selectRows({
-      url: config.url,
-      serviceKey: config.serviceKey,
-      table: "staff_profiles",
-      query: `select=id,user_id,email,role,active,onboarded_at,staff_tours(tour,status)&email=eq.${encodedEmail}`,
-    }),
-    selectRows({
-      url: config.url,
-      serviceKey: config.serviceKey,
-      table: "notification_recipients",
-      query: `select=id,email,active&email=eq.${encodedEmail}`,
-    }),
-  ]);
-
-  const staffRow = staffProfileRowSchema.safeParse(staffRows[0]);
-  assert(
-    staffRows.length === 1 &&
-      staffRow.success &&
-      staffRow.data.user_id === user.id &&
-      staffRow.data.role === "admin" &&
-      staffRow.data.active === true,
-    "Seed admin staff profile is missing or incorrect",
-  );
-  const seedTours = z.array(staffTourRowSchema).safeParse(staffRows[0]?.staff_tours);
-  assert(
-    seedTours.success &&
-      seedTours.data.some((row) => row.tour === "admin" && row.status === "finished"),
-    "Seed admin must have finished the admin tour so the suite's pages open without a tip",
-  );
-  assert(
-    recipientRows.length === 1 && recipientRows[0].active === true,
-    "Seed notification recipient is missing or inactive",
   );
 
   console.log(`Verified ${target} tables (${actualTables.length}): ${actualTables.join(", ")}`);
@@ -2520,19 +2522,164 @@ async function main() {
   console.log(
     `Verified ${target} retired portal objects absent: tables=${RETIRED_TABLES.length}, RPCs=${RETIRED_RPC_SIGNATURES.length}`,
   );
-  console.log(
-    `Verified ${target} authenticated Data API denial across ${TABLES.length} portal tables`,
-  );
-  console.log(
-    `Verified ${target} forced audit failure rolled back call-outcome request and event state`,
-  );
-  console.log(
-    `Verified ${target} seed rows: staff_profiles=${staffRows.length}, notification_recipients=${recipientRows.length}`,
-  );
-  console.log(`Verified ${target} seed admin sign-in`);
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : "Schema verification failed");
-  process.exitCode = 1;
-});
+/** Signs in and writes fictional rows, then removes them. Preview Branches only. */
+async function verifyPreviewBehavior(config) {
+  const { email } = config;
+  const session = await signIn(config);
+  const { user } = session;
+  assert(user.email?.trim().toLowerCase() === email, "Seed admin sign-in returned the wrong user");
+  console.log(`Verified branch ${PREVIEW_ONLY_CHECKS.signIn}`);
+
+  await Promise.all(
+    TABLES.map((table) =>
+      assertSelectDeniedAsUser({
+        url: config.url,
+        anonKey: config.anonKey,
+        accessToken: session.accessToken,
+        table,
+        query: "select=*&limit=1",
+      }),
+    ),
+  );
+  console.log(`Verified branch ${PREVIEW_ONLY_CHECKS.dataApiDenial}`);
+
+  await assertAtomicAuditRollback(config);
+  console.log(`Verified branch ${PREVIEW_ONLY_CHECKS.auditRollback}`);
+  await assertStaffRequestCreation(config);
+  console.log(`Verified branch ${PREVIEW_ONLY_CHECKS.staffRequest}`);
+
+  const encodedEmail = encodeURIComponent(email);
+  const [staffRows, recipientRows] = await Promise.all([
+    selectRows({
+      url: config.url,
+      serviceKey: config.serviceKey,
+      table: "staff_profiles",
+      query: `select=id,user_id,email,role,active,onboarded_at,staff_tours(tour,status)&email=eq.${encodedEmail}`,
+    }),
+    selectRows({
+      url: config.url,
+      serviceKey: config.serviceKey,
+      table: "notification_recipients",
+      query: `select=id,email,active&email=eq.${encodedEmail}`,
+    }),
+  ]);
+
+  const staffRow = staffProfileRowSchema.safeParse(staffRows[0]);
+  assert(
+    staffRows.length === 1 &&
+      staffRow.success &&
+      staffRow.data.user_id === user.id &&
+      staffRow.data.role === "admin" &&
+      staffRow.data.active === true,
+    "Seed admin staff profile is missing or incorrect",
+  );
+  const seedTours = z.array(staffTourRowSchema).safeParse(staffRows[0]?.staff_tours);
+  assert(
+    seedTours.success &&
+      seedTours.data.some((row) => row.tour === "admin" && row.status === "finished"),
+    "Seed admin must have finished the admin tour so the suite's pages open without a tip",
+  );
+  assert(
+    recipientRows.length === 1 && recipientRows[0].active === true,
+    "Seed notification recipient is missing or inactive",
+  );
+  console.log(
+    `Verified branch seed rows: staff_profiles=${staffRows.length}, notification_recipients=${recipientRows.length}`,
+  );
+}
+
+/** Reads the admin account the Preview run proves by signing in. No identity data comes back. */
+async function verifyProductionAdmin({ accessToken, ref, email }) {
+  const rows = await queryProductionReadOnly({
+    accessToken,
+    ref,
+    query: `
+      select
+        s.role,
+        s.active,
+        s.onboarded_at is not null as onboarded,
+        exists (
+          select 1 from auth.users as u
+          where u.id = s.user_id
+            and pg_catalog.lower(u.email) = '${email}'
+            and u.email_confirmed_at is not null
+            and u.deleted_at is null
+            and (u.banned_until is null or u.banned_until <= pg_catalog.now())
+        ) as auth_account_usable,
+        exists (
+          select 1 from public.staff_tours as t
+          where t.staff_user_id = s.user_id and t.tour = 'admin' and t.status = 'finished'
+        ) as admin_tour_finished,
+        (
+          select pg_catalog.count(*)::int from public.notification_recipients as r
+          where r.email = '${email}' and r.active
+        ) as active_recipients
+      from public.staff_profiles as s
+      where s.email = '${email}';
+    `,
+  });
+  const [admin] = rows;
+  assert(
+    rows.length === 1 &&
+      admin.role === "admin" &&
+      admin.active === true &&
+      admin.onboarded === true,
+    "Production admin staff profile is missing or incorrect",
+  );
+  assert(
+    admin.auth_account_usable === true,
+    "Production admin has no confirmed, active Auth account under the same address",
+  );
+  assert(admin.admin_tour_finished === true, "Production admin has not finished the admin tour");
+  assert(
+    admin.active_recipients === 1,
+    "Production admin notification recipient is missing or inactive",
+  );
+  console.log(
+    "Verified prod admin rows: active onboarded admin profile, confirmed Auth account, finished tour, active recipient",
+  );
+}
+
+async function verifyPreview() {
+  const config = previewConfig();
+  await verifyCatalog({ target: "branch", queryDatabase: queryBranchDatabase, config });
+  await verifyPreviewBehavior(config);
+}
+
+async function verifyProduction() {
+  const config = productionConfig();
+  await assertReadOnlySession(config);
+  console.log("Verified prod session: supabase_read_only_user in a read-only transaction");
+  await verifyCatalog({
+    target: "prod",
+    queryDatabase: queryProductionReadOnly,
+    accessToken: config.accessToken,
+    config,
+  });
+  await verifyProductionAdmin(config);
+  for (const check of Object.values(PREVIEW_ONLY_CHECKS)) {
+    console.log(`Not run on prod, Preview only: ${check}`);
+  }
+}
+
+async function main() {
+  const target = parseTarget(process.argv.slice(2));
+  try {
+    process.loadEnvFile(".env.local");
+  } catch (error) {
+    if (error?.code !== "ENOENT") {
+      throw error;
+    }
+  }
+  await (target === "prod" ? verifyProduction() : verifyPreview());
+}
+
+/* Resolved first: through a symlinked path the comparison would fail and skip every check. */
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : "Schema verification failed");
+    process.exitCode = 1;
+  });
+}
