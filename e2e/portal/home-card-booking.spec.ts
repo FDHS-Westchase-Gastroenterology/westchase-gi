@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { z } from "zod";
 
@@ -23,8 +23,6 @@ const LONG_DAY = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-type Box = Readonly<{ x: number; y: number; width: number; height: number }>;
-
 /* The popover can open on either side of the calendar. Pick a Wednesday
    with open neighbors on both sides, even across a month or DST change. */
 function crossingDay(today: string): string {
@@ -39,13 +37,50 @@ function crossingDay(today: string): string {
   return date.toISOString().slice(0, 10);
 }
 
-function inBox(point: readonly [number, number], box: Box): boolean {
-  return (
-    point[0] >= box.x &&
-    point[0] <= box.x + box.width &&
-    point[1] >= box.y &&
-    point[1] <= box.y + box.height
+/* Cross the row into the popup before heading to the first time. A direct
+   diagonal to a time near the top can miss the other days entirely. */
+async function crossToPopover(page: Page, dayButton: Locator, popover: Locator) {
+  const from = await dayButton.boundingBox();
+  const to = await popover.boundingBox();
+  if (from === null || to === null) throw new Error("The day or its popover has no box");
+  const x = from.x + from.width / 2;
+  const y = from.y + from.height / 2;
+  await page.mouse.move(x, y);
+  /* Count real pointer entries on other open days, independent of generated IDs. */
+  const crossing = await dayButton.evaluateHandle((origin) => {
+    const root = origin.closest(".wgi-record-card");
+    if (root === null) throw new Error("Missing booking card");
+    const buttons = root.querySelectorAll("button[data-open-times]");
+    const crossed = new Set<Element>();
+    const controller = new AbortController();
+    for (const button of buttons) {
+      if (button !== origin) {
+        button.addEventListener(
+          "pointerenter",
+          () => {
+            crossed.add(button);
+          },
+          {
+            signal: controller.signal,
+          },
+        );
+      }
+    }
+    return { crossed, controller };
+  });
+  const edge = to.x > x ? to.x + 12 : to.x + to.width - 12;
+  await page.mouse.move(edge, Math.max(to.y + 12, Math.min(y, to.y + to.height - 12)), {
+    steps: 20,
+  });
+  const count = await crossing.evaluate(({ crossed, controller }) => {
+    controller.abort();
+    return crossed.size;
+  });
+  await crossing.dispose();
+  expect(count, "The pointer must cross another open day on its way to the popup").toBeGreaterThan(
+    0,
   );
+  await expect(popover).toBeVisible();
 }
 
 function clockTime(label: string): string {
@@ -265,28 +300,9 @@ test("Home Book recovers a start taken before it lands and books the nearest one
 
     /* The way from the day to its popover crosses other days; they do not
        take the popover on the way, as a menu aims at its submenu. */
-    const from = await dayButton.boundingBox();
-    const to = await tile.boundingBox();
-    if (from === null || to === null) throw new Error("The day or its first start has no box");
-    const start = [from.x + from.width / 2, from.y + from.height / 2] as const;
-    const end = [to.x + to.width / 2, to.y + to.height / 2] as const;
-    /* The path does cross another day, or the check below proves nothing. */
-    const triggers = await card.locator('button[id*="-day-"]').evaluateAll((buttons) =>
-      buttons.map((button) => {
-        const rect = button.getBoundingClientRect();
-        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-      }),
-    );
-    const path = Array.from({ length: 21 }, (_, step) => {
-      const t = step / 20;
-      return [start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t] as const;
-    });
-    const crossed = triggers.filter(
-      (box) => !inBox(start, box) && path.some((point) => inBox(point, box)),
-    );
-    expect(crossed.length).toBeGreaterThan(0);
-    await page.mouse.move(...start);
-    await page.mouse.move(...end, { steps: 20 });
+    await crossToPopover(page, dayButton, popover);
+    await expect(title).toBeVisible();
+    await tile.hover();
     await expect(title).toBeVisible();
     const label = (await tile.textContent()) ?? "";
     await tile.click();
