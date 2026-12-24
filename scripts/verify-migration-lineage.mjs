@@ -17,7 +17,7 @@
 
 import { appendFileSync, readdirSync } from "node:fs";
 
-import { queryBranchDatabase } from "./branch-database.mjs";
+import { withBranchDatabase } from "./branch-database.mjs";
 
 const MIGRATION = /^(\d{14})_.+\.sql$/;
 
@@ -91,10 +91,9 @@ async function main() {
   const role = env("DB_ROLE");
 
   const local = versionsOf(readdirSync("supabase/migrations"));
-  const rows = queryBranchDatabase({
-    ref,
-    query: "select version from supabase_migrations.schema_migrations order by version;",
-  });
+  const rows = await withBranchDatabase(ref, (queryDatabase) =>
+    queryDatabase("select version from supabase_migrations.schema_migrations order by version;"),
+  );
   const remote = new Set(rows.map((row) => String(row.version)));
 
   const missing = [...local].filter((version) => !remote.has(version)).sort();

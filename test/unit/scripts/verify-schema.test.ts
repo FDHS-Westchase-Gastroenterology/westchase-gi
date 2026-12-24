@@ -9,10 +9,16 @@ import { fileURLToPath } from "node:url";
 
 import { z } from "zod";
 
+import { SUPABASE_ROOT_CA } from "@/lib/db/supabase-root-ca";
+
 import { TABLES } from "../../../scripts/verify-schema.mjs";
 import { CATALOG_ANSWERS } from "./verify-schema/catalog.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../../../scripts/verify-schema.mjs", import.meta.url));
+const LINEAGE_SCRIPT = fileURLToPath(
+  new URL("../../../scripts/verify-migration-lineage.mjs", import.meta.url),
+);
+const REPOSITORY = fileURLToPath(new URL("../../../", import.meta.url));
 const OUTBOUND = new URL("./verify-schema/outbound.mjs", import.meta.url).href;
 
 const PRODUCTION_REF = "productionrefaaaaaaa";
@@ -64,6 +70,8 @@ const attemptSchema = z.object({
   authorization: z.string().nullish(),
   body: z.string().default(""),
   query: z.string().default(""),
+  rejectUnauthorized: z.boolean().optional(),
+  ca: z.string().optional(),
 });
 const queryBodySchema = z.object({ query: z.string() });
 
@@ -227,8 +235,94 @@ void describe("verify-schema --target branch", { concurrency: 4 }, () => {
     });
     assert.equal(run.status, 1);
     assert.match(run.stderr, /survived a forced audit failure/);
-    assert.equal(run.attempts.at(-1)?.method, "DELETE");
+    assert.equal(run.attempts.findLast((attempt) => attempt.channel === "fetch")?.method, "DELETE");
+    assertOneConnection(run, `db.${PREVIEW_REF}.supabase.co:5432`);
     assert.doesNotMatch(run.stdout, /forced audit failure|staff request creation/);
+  });
+});
+
+type Run = Readonly<{ attempts: readonly Readonly<z.infer<typeof attemptSchema>>[] }>;
+const through = (run: Run, channel: string) =>
+  run.attempts.filter((attempt) => attempt.channel === channel);
+
+/** Fails unless the run made one connection, to `address` over verified TLS, and closed it. */
+function assertOneConnection(run: Run, address: string) {
+  assert.deepEqual(
+    through(run, "socket").map((attempt) => attempt.url),
+    [address],
+  );
+  assert.deepEqual(
+    through(run, "tls").map(({ url, rejectUnauthorized, ca }) => [url, rejectUnauthorized, ca]),
+    [[address.replace(/:\d+$/, ""), true, SUPABASE_ROOT_CA]],
+  );
+  assert.equal(through(run, "close").length, 1, "the connection was left open");
+}
+
+void describe("the Preview Branch connection", { concurrency: 4 }, () => {
+  const direct = `db.${PREVIEW_REF}.supabase.co:5432`;
+  const poolerHost = "aws-0-us-east-2.pooler.supabase.com";
+  const pooler = `${poolerHost}:5432`;
+  const poolerUrl = `postgres://postgres.${PREVIEW_REF}:fictional@${poolerHost}:6543/postgres?pgbouncer=true`;
+
+  for (const [name, url, address] of [
+    ["the direct host", PREVIEW_ENV.POSTGRES_URL, direct],
+    ["the pooler", poolerUrl, pooler],
+  ] as const) {
+    void it(`sends the same catalog SQL as Production over one verified connection to ${name}`, async () => {
+      const [preview, production] = await Promise.all([
+        verify(["--target", "branch"], { ...PREVIEW_ENV, POSTGRES_URL: url }),
+        verify(["--target", "prod"], PRODUCTION_ENV),
+      ]);
+      assert.equal(preview.status, 0, preview.stderr);
+      assertOneConnection(preview, address);
+      const [connected, ...sent] = through(preview, "sql").map((attempt) => attempt.query);
+      assert.equal(connected, "select 1;");
+      assert.match(sent.pop() ?? "", /delete from public\.audit_log/);
+      for (const query of sent) assertObservational(query);
+      // Production adds the session check before the catalog and the admin rows after it.
+      const observed = through(production, "fetch")
+        .slice(1, -1)
+        .map((attempt) => queryBodySchema.parse(JSON.parse(attempt.body)).query);
+      assert.deepEqual(sent.toSorted(), observed.toSorted());
+    });
+  }
+
+  for (const [fault, code] of [
+    ["database-error", "42P01"],
+    ["untrusted-certificate", "SELF_SIGNED_CERT_IN_CHAIN"],
+  ] as const) {
+    void it(`closes, exits and prints only the code after ${fault}`, async () => {
+      const started = performance.now();
+      const run = await verify(["--target", "branch"], {
+        ...PREVIEW_ENV,
+        VERIFY_SCHEMA_TEST_FAULT: fault,
+      });
+      assert.equal(run.status, 1);
+      assert.equal(run.stderr, `Preview Branch database verification query failed (${code})\n`);
+      assert.equal(run.stdout, "");
+      assertOneConnection(run, direct);
+      assert.ok(performance.now() - started < 10_000, "the process lingered after failing");
+      assert.equal(through(run, "fetch").length, 0);
+    });
+  }
+
+  void it("compares the migration lineage over one connection", async () => {
+    const run = await verify(
+      [],
+      {
+        ...PREVIEW_ENV,
+        POSTGRES_URL: poolerUrl,
+        DB_BRANCH: "portal/some-branch",
+        DB_ROLE: "owner",
+      },
+      { cwd: REPOSITORY, script: LINEAGE_SCRIPT },
+    );
+    assert.equal(run.status, 0, run.stderr);
+    assertOneConnection(run, pooler);
+    assert.deepEqual(
+      run.attempts.map((attempt) => attempt.channel),
+      ["socket", "tls", "sql", "sql", "close"],
+    );
   });
 });
 
