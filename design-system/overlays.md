@@ -56,7 +56,7 @@ inline ([forms.md](forms.md#reporting-a-result)).
 while a removal is in flight or a draft is dirty; `onCancel` runs its Close path. On a typed draft,
 Escape or Cancel turns the Add sheet's footer into the discard question; Escape again keeps editing.
 
-Copy `PrintRequestsSheet` (`(home)/print-requests-sheet.tsx`) and wrap Tab by hand, which it and
+Copy `PrintRequestsSheet` (`requests/print/_selection/print-requests-sheet.tsx`) and wrap Tab by hand, which it and
 `AddAppointmentDialog` lack (item 9). The first-sign-in tour's tip is a `ui/popover`, not a dialog.
 
 ```tsx
@@ -75,7 +75,7 @@ Copy `PrintRequestsSheet` (`(home)/print-requests-sheet.tsx`) and wrap Tab by ha
 
 ## Popovers
 
-`HomePopover`, `HomePopoverTrigger` and `HomePopoverContent` (`(home)/parts/popover.tsx`) wrap Base
+`HomePopover`, `HomePopoverTrigger` and `HomePopoverContent` (`ui/popover.tsx`) wrap Base
 UI Popover for the staff home's record card (`.wgi-record-card`) and filter editors (`.wgi-editor`;
 copy `filter-bar.tsx`). They open start-aligned, 8px from the anchor and the viewport, an editor
 below its trigger; `line-row.tsx` passes the card the whole row as `anchor` and the roomier `side`.
@@ -87,7 +87,7 @@ scheduled and closed lines use one column.
 
 Focus moves to the first tabbable element or a field marked `autoFocus`, and returns to the trigger.
 An outside press, Escape or focus leaving closes a popover, and the card has a close button in its
-head. `cardStaysOpen` (`(home)/sheet-coexistence.ts`) keeps the card open through a press on its row
+head. `cardStaysOpen` (`requests/_record/sheet-coexistence.ts`) keeps the card open through a press on its row
 or a toast, a press or focus move into the sheet, an Escape while a sheet is mounted and focus is
 outside the card, and, once detached, any outside press or focus move. In a table the popover sits
 in the row's last cell: its portal leaves focus guards by the trigger.
@@ -98,8 +98,8 @@ focus leaving instant, and an outside press animates.
 
 ## The full-record sheet
 
-`FullRecordSheet` (`(home)/full-record-sheet.tsx`), on `HomeSheet` and `HomeSheetContent`
-(`(home)/parts/sheet.tsx`), is the portal's one Base UI Dialog and its only non-modal one:
+`FullRecordSheet` (`requests/_record/full-record-sheet.tsx`), on `HomeSheet` and `HomeSheetContent`
+(`requests/_presentation/sheet.tsx`), is the portal's one Base UI Dialog and its only non-modal one:
 `modal={false}` and `disablePointerDismissal` leave no scrim, no scroll lock and nothing inert.
 
 **Companion surfaces.** The sheet is an undimmed, non-modal inspector. From 60rem it floats inside

@@ -140,7 +140,7 @@ export const buttonVariants = cva(
         /* Kept from the upstream registry as vocabulary; no consumer today. */
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]",
-        /* The booking strip's text actions ((home)/parts/booking-strip.tsx),
+        /* The booking strip's text actions (requests/_booking/booking-strip.tsx),
            whose paint home.css restates. */
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",

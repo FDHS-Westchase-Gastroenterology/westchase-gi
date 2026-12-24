@@ -122,7 +122,7 @@ stands alone between two sections of one surface is a `Separator`.
 
 The variants, the status each one stamps and the rule that color never speaks alone are in
 [stamps.md](stamps.md). A request's status renders through `LineStatusBadge`, a route-owned
-`<span>` in `(home)/parts/` that wears the same paints under `.wgi-badge*` in `home.css`, on the
+`<span>` in `requests/_presentation/` that wears the same paints under `.wgi-badge*` in `home.css`, on the
 staff home's rows, record card and sheet, its print sheet and the Schedule's person records. An
 appointment's status on the Schedule wears `Badge` itself, its variant and label from
 `statusBadge()` in `week-card-model.ts`. A new surface that shows request status imports

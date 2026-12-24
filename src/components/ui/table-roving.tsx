@@ -12,7 +12,7 @@ import { TableBody, TableRow } from "./table";
  * row, with that row's control the body's single tab stop. The pattern is
  * the WAI-ARIA roving tabindex of a listbox or grid, kept on a real table
  * so the column heads still label the cells. The Home Print sheet's rows
- * are the first consumer ((home)/print-sheet-body.tsx).
+ * are the first consumer (requests/print/_selection/print-sheet-body.tsx).
  *
  * TableRovingBody owns the keys and the focus: ArrowUp and ArrowDown move
  * the active row one step, Home and End to the ends, and the body skips

@@ -616,9 +616,9 @@ the adapter or database. The matching change-type check matrix is
 - **Intake fields or persistence:** `src/lib/portal/contracts.ts` → `AppointmentForm.tsx` → both
   request handlers → `src/lib/portal/requests/intake/intake.ts` and `intake-notification.ts` → the owning RPC.
 - **Appointment-request workflow:** `src/lib/portal/requests/workflow/contracts.ts` (states, staff-facing
-  statuses, commands, rejections) and `machine.ts` → `requests/workflow-actions.ts` →
+  statuses, commands, rejections) and `machine.ts` → `requests/_workflow/workflow-actions.ts` →
   `workflow/commands.ts` → `portal_execute_request_command`. Staff record outcomes on Home's
-  record card (`(home)/record-card-model.ts`, `use-record-commit.ts`); `requests/request-history.ts`
+  record card (`requests/_workflow/record-card-model.ts`, `use-record-commit.ts`); `requests/_record/request-history.ts`
   turns a request's history into the ledger lines the full-record sheet and printed page render.
 - **Clinical notes and document references:** `src/lib/portal/clinical/` and `/api/admin/clinical` → patient-owned clinical records, revisions, signer permissions, and command receipts.
 - **Portal authorization and sessions:** `src/lib/portal/auth/auth.ts`, `server.ts`, `src/proxy.ts`,
@@ -628,7 +628,7 @@ the adapter or database. The matching change-type check matrix is
   records must agree.
 - **Portal reads and queue attention:** `src/lib/portal/requests/workflow/reads.ts`,
   `src/lib/portal/requests/record/reads.ts` (whole record for read-only surfaces),
-  `src/lib/portal/requests/worklist/request-query.ts`, and `src/app/admin/(portal)/requests/queue.ts`.
+  `src/lib/portal/requests/worklist/request-query.ts`, and `src/app/admin/(portal)/requests/_queue/queue.ts`.
 - **Table, column, RLS policy, RPC, or fixture:** a timestamped migration and rollback sibling,
   `scripts/verify-schema.mjs`, seed files when fixtures change, and every reader or writer of the
   changed interface.

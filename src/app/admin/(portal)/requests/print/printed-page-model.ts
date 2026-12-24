@@ -6,7 +6,7 @@ import {
   TIME_LABELS,
   formatPhoneForDisplay,
   localeLabel,
-} from "@/app/admin/(portal)/requests/format";
+} from "@/app/admin/(portal)/requests/_presentation/format";
 import {
   actorLabel,
   dayOnlyLabel,
@@ -14,8 +14,8 @@ import {
   originLabel,
   recordSections,
   undoneAttemptIds,
-} from "@/app/admin/(portal)/requests/record-sections";
-import { historyLine } from "@/app/admin/(portal)/requests/request-history";
+} from "@/app/admin/(portal)/requests/_record/record-sections";
+import { historyLine } from "@/app/admin/(portal)/requests/_record/request-history";
 import { STATUS_WORDS } from "@/lib/portal/requests/filters/status";
 import type { FullRecord } from "@/lib/portal/requests/record/contracts";
 import { presentationStatus } from "@/lib/portal/requests/workflow/contracts";

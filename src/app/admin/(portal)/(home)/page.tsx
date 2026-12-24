@@ -4,21 +4,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { PortalReleaseHomeAnnouncement } from "@/app/admin/(portal)/_shell/releases/portal-release-briefing";
+import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
+import { lineFor } from "@/app/admin/(portal)/requests/_queue/home-line-for";
 import {
   fetchAttentiveOpenRows,
   fetchClosedRows,
   fetchWorkedRow,
-} from "@/app/admin/(portal)/requests/queue";
-import type { QueueRow, WorkedQueueRow } from "@/app/admin/(portal)/requests/queue";
+} from "@/app/admin/(portal)/requests/_queue/queue";
+import type { QueueRow, WorkedQueueRow } from "@/app/admin/(portal)/requests/_queue/queue";
 import { requireRole } from "@/lib/portal/auth/auth";
 import { fetchStaffNameMap } from "@/lib/portal/auth/staff-identity";
 import { staffGreeting } from "@/lib/portal/help/staff-language";
 import { serviceClient } from "@/lib/portal/infrastructure/server";
 import { availableQueueCount } from "@/lib/portal/requests/worklist/request-query";
 
-import type { HomeLine } from "./home-line";
-import { lineFor } from "./home-line-for";
-import { HomeWorkbench } from "./home-workbench";
+import { HomeWorkbench } from "./_dashboard/home-workbench";
 
 /* Home is the practice's call list, reshaped per the redesign brief: the
    header it always had, then a filter bar and one flat, attention-ordered

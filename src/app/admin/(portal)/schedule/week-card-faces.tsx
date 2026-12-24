@@ -2,7 +2,6 @@
 
 import { startTransition, useEffect, useId, useRef, useState } from "react";
 
-import { dayHorizon } from "@/app/admin/(portal)/(home)/record-card-model";
 import {
   addDays,
   cardDay,
@@ -10,6 +9,7 @@ import {
   practiceDate,
   practiceTime,
 } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import { dayHorizon } from "@/app/admin/(portal)/requests/_workflow/record-card-model";
 import { ChevronDown, CircleAlert } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { CalendarDay } from "@/components/ui/calendar";

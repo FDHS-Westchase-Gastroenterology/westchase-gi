@@ -7,7 +7,7 @@ import {
   STATUS_LABELS,
   followUpShortLabel,
   stateLabel,
-} from "@/app/admin/(portal)/requests/format";
+} from "@/app/admin/(portal)/requests/_presentation/format";
 import { asJsonBoolean, asJsonNumber, asJsonString } from "@/lib/json";
 import type { JsonObject } from "@/lib/json";
 import { parseStaffTour } from "@/lib/portal/contracts";

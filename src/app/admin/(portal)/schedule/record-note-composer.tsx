@@ -4,8 +4,8 @@ import { useActionState, useState } from "react";
 import { toast } from "sonner";
 
 import { followed } from "@/app/admin/(portal)/_shell/feedback/toast-follow";
-import { addRequestNote } from "@/app/admin/(portal)/requests/actions";
-import type { AddRequestNoteState } from "@/app/admin/(portal)/requests/actions";
+import { addRequestNote } from "@/app/admin/(portal)/requests/_workflow/actions";
+import type { AddRequestNoteState } from "@/app/admin/(portal)/requests/_workflow/actions";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";

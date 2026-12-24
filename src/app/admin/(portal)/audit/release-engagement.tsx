@@ -1,4 +1,4 @@
-import { formatReceived } from "@/app/admin/(portal)/requests/format";
+import { formatReceived } from "@/app/admin/(portal)/requests/_presentation/format";
 import {
   Table,
   TableBody,

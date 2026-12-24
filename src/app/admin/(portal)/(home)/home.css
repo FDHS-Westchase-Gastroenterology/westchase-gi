@@ -3505,7 +3505,7 @@ a.appt-phone {
 
 /* ---------- The booking day popover (issue #344; Figma 09d, 09e) ----------
    Beside the card, level with the day's row, never over the month: the
-   anchor is the card's width at that row (parts/booking-calendar.tsx).
+   anchor is the card's width at that row (requests/_booking/booking-calendar.tsx).
    Above the card. The header and the way to enter a time hold still and
    the providers scroll between them when the viewport is short. Opened
    from the keyboard, or reopened by a start lost to someone else, it

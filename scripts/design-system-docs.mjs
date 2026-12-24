@@ -728,8 +728,8 @@ function citedEntries(doc, cell) {
 
 function checkRealUses(repo, context, problems) {
   let exporters = null;
-  /* A row may name a module in its component cell (`parts/time-picker.tsx`) to mean that module's
-     export where several modules export the name; otherwise ui/ owns a shared name. */
+  /* A row may name a module in its component cell (`requests/_booking/time-picker.tsx`) to mean
+     that module's export where several modules export the name; otherwise ui/ owns a shared name. */
   const exportersOf = (wanted, within) => {
     if (exporters === null) {
       exporters = new Map();

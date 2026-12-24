@@ -3,15 +3,21 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 
-import { RequestSheetHead } from "@/app/admin/(portal)/(home)/full-record-sheet";
-import { LatestNoteBlock, MessageQuote } from "@/app/admin/(portal)/(home)/full-record-sheet-body";
-import type { HomeLine } from "@/app/admin/(portal)/(home)/home-line";
-import { RecordCard } from "@/app/admin/(portal)/(home)/record-card";
-import type { CardAnswer } from "@/app/admin/(portal)/(home)/record-card-model";
-import { RecordSheetFrame } from "@/app/admin/(portal)/(home)/record-sheet-frame";
-import { useRecordRead } from "@/app/admin/(portal)/(home)/use-record-read";
-import type { ReadOutcome, RecordSections } from "@/app/admin/(portal)/requests/record-sections";
-import { recordSections } from "@/app/admin/(portal)/requests/record-sections";
+import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
+import { RequestSheetHead } from "@/app/admin/(portal)/requests/_record/full-record-sheet";
+import {
+  LatestNoteBlock,
+  MessageQuote,
+} from "@/app/admin/(portal)/requests/_record/full-record-sheet-body";
+import type {
+  ReadOutcome,
+  RecordSections,
+} from "@/app/admin/(portal)/requests/_record/record-sections";
+import { recordSections } from "@/app/admin/(portal)/requests/_record/record-sections";
+import { RecordSheetFrame } from "@/app/admin/(portal)/requests/_record/record-sheet-frame";
+import { useRecordRead } from "@/app/admin/(portal)/requests/_record/use-record-read";
+import { RecordCard } from "@/app/admin/(portal)/requests/_workflow/record-card";
+import type { CardAnswer } from "@/app/admin/(portal)/requests/_workflow/record-card-model";
 import { Calendar, ChevronRight, Plus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent } from "@/components/ui/popover";

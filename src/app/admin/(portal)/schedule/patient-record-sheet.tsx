@@ -4,21 +4,21 @@ import { cn } from "cn";
 import Link from "next/link";
 import { startTransition, useEffect, useMemo, useState } from "react";
 
+import { dayHref } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import { LineStatusBadge } from "@/app/admin/(portal)/requests/_presentation/badge";
+import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import {
   LatestNoteBlock,
   PatientMessage,
-} from "@/app/admin/(portal)/(home)/full-record-sheet-body";
-import type { HomeLine } from "@/app/admin/(portal)/(home)/home-line";
-import { LineStatusBadge } from "@/app/admin/(portal)/(home)/parts/badge";
-import { phoneParts } from "@/app/admin/(portal)/(home)/record-contact";
+} from "@/app/admin/(portal)/requests/_record/full-record-sheet-body";
+import { phoneParts } from "@/app/admin/(portal)/requests/_record/record-contact";
+import { recordSections } from "@/app/admin/(portal)/requests/_record/record-sections";
 import {
   RecordSheetFrame,
   SheetContactRow,
   SheetTitleRow,
-} from "@/app/admin/(portal)/(home)/record-sheet-frame";
-import { useRecordRead } from "@/app/admin/(portal)/(home)/use-record-read";
-import { dayHref } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
-import { recordSections } from "@/app/admin/(portal)/requests/record-sections";
+} from "@/app/admin/(portal)/requests/_record/record-sheet-frame";
+import { useRecordRead } from "@/app/admin/(portal)/requests/_record/use-record-read";
 import { Calendar, ChevronRight } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

@@ -3,7 +3,7 @@
    phrased by describeAction in audit-sentences.ts, so every sentence the log already wrote reads
    the same. Browser-safe: the page and its rows both import it. */
 
-import { STATUS_LABELS } from "@/app/admin/(portal)/requests/format";
+import { STATUS_LABELS } from "@/app/admin/(portal)/requests/_presentation/format";
 import { asJsonArray, asJsonBoolean, asJsonNumber, asJsonObject, asJsonString } from "@/lib/json";
 import type { Json, JsonObject } from "@/lib/json";
 import type { ActivityRow, AppointmentAction } from "@/lib/portal/activity/activity-contracts";

@@ -46,7 +46,7 @@ and every `role="alert"`. No hand-built pager remains for `Pagination` (`stock/p
 
 **Ready.** `(home)/parts/calendar.tsx` wraps `stock/calendar.tsx` twice, an approved exception:
 `HomeRangeCalendar` for the Received editor's range and `HomeDayCalendar` for the record card's
-callback or appointment day. `(home)/parts/booking-calendar.tsx` wraps it a third time as
+callback or appointment day. `requests/_booking/booking-calendar.tsx` wraps it a third time as
 `BookingCalendar`, the record card's booking month with open-time discs and day popovers. Adopt
 `Calendar` into `ui/`, keeping all three uses' behavior and paint.
 

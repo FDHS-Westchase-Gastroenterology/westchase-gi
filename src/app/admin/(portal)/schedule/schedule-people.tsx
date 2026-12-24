@@ -15,10 +15,10 @@ import {
 import type { ReactNode, RefObject } from "react";
 import { toast } from "sonner";
 
-import type { HomeLine } from "@/app/admin/(portal)/(home)/home-line";
 import { recordHref } from "@/app/admin/(portal)/_shared/records/record-address";
-import { AddRequestDialog } from "@/app/admin/(portal)/add-appointment-dialog";
-import type { AddRequestDialogHandle } from "@/app/admin/(portal)/add-appointment-dialog";
+import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
+import { AddRequestDialog } from "@/app/admin/(portal)/requests/new/add-appointment-dialog";
+import type { AddRequestDialogHandle } from "@/app/admin/(portal)/requests/new/add-appointment-dialog";
 import type { FoundPerson } from "@/lib/portal/patients/contracts";
 
 import { PatientRecordSheet } from "./patient-record-sheet";

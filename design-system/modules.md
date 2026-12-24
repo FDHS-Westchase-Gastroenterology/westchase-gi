@@ -66,7 +66,7 @@ page maps over dictionary content rather than sorting or pushing to it.
 | `src/app/admin/(portal)/_shell/feedback/portal-feedback.tsx` | `PortalFeedbackProvider`, `PortalFeedbackMessage`, `usePortalFeedback` | The one current result on a page |
 | `src/app/admin/(portal)/_shared/output/output-feedback.ts` | `useOutputGuard` | A control that hands a file to the browser |
 | `src/lib/portal/requests/workflow/contracts.ts` | `RequestStatus`, `StatusCounts`, the workflow shapes | The status a screen renders |
-| `src/app/admin/(portal)/requests/format.ts` | `STATUS_LABELS` and the display formatters | The words for a status key |
+| `src/app/admin/(portal)/requests/_presentation/format.ts` | `STATUS_LABELS` and the display formatters | The words for a status key |
 
 **Icons are this repository's, not a package's.** `src/components/icons/` exports 42
 hand-written SVG components — `Phone`, `Download`, `Printer`, `Check`, `ChevronDown` and the rest
@@ -91,7 +91,7 @@ rejects with the described failure, which is what `toast.promise` renders
 
 **A status is a key; its words come from a label table.** `RequestStatus`
 (`src/lib/portal/requests/workflow/contracts.ts`) is the lowercase union the database stores — `new`,
-`contacted`, `scheduled`, `closed`. `STATUS_LABELS` (`requests/format.ts`) labels each for the
+`contacted`, `scheduled`, `closed`. `STATUS_LABELS` (`requests/_presentation/format.ts`) labels each for the
 Activity log; a request's stamp reads `STATUS_WORDS` (`src/lib/portal/requests/filters/status.ts`), where
 Contacted reads "Call again" ([stamps.md](stamps.md)). A screen that capitalizes a status itself has
 invented another label table.

@@ -11,7 +11,7 @@ import { cn } from "cn";
  * Adopted from the shadcn Collapsible (src/components/stock/collapsible.tsx)
  * on the same Base UI parts and slot names. The staff home's full-record
  * sheet converted the same source earlier into its own route part,
- * (home)/parts/collapsible.tsx, painted in home.css; that conversion stays
+ * requests/_presentation/collapsible.tsx, painted in home.css; that conversion stays
  * as it is.
  *
  * The root and trigger carry no paint: the consumer's row is the trigger,

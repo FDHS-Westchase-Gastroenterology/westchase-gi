@@ -7,7 +7,7 @@ import {
   appointmentAt,
   appointmentWhen,
 } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
-import { formatPhoneForDisplay, telHref } from "@/app/admin/(portal)/requests/format";
+import { formatPhoneForDisplay, telHref } from "@/app/admin/(portal)/requests/_presentation/format";
 import { Check, ChevronRight, Clock, Ellipsis, MapPin, Phone, User } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

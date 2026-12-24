@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { PortalFeedbackProvider } from "@/app/admin/(portal)/_shell/feedback/portal-feedback";
 import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
-import { STATUS_LABELS } from "@/app/admin/(portal)/requests/format";
+import { STATUS_LABELS } from "@/app/admin/(portal)/requests/_presentation/format";
 import { ArrowRight, Printer } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { recordAudit } from "@/lib/portal/activity/audit";
