@@ -1,10 +1,14 @@
 "use strict";
 
+/* oxlint-disable typescript/no-require-imports -- CommonJS workflow module intentionally uses require(). */
+
 // Decides whether the container-image job runs its full build, route checks and
 // Scans. Every push and manual run does. A pull request does when it changes a
 // File below, or when its file list cannot be trusted to be complete. The pull
 // Request that ships a trunk does not when the trunk's own push run builds the
 // Same tree.
+
+const { PUSH_BUILT_BRANCHES, pushRunBuildsSameTree } = require("./trunk-push-scope.cjs");
 
 // GitHub's list-files endpoint stops at this many files without saying so.
 const MAX_LISTED_FILES = 3000;
@@ -26,16 +30,13 @@ const BUILD_INPUTS = [
   /^private\/review-flyers\//u,
   /^\.github\/workflows\/container-image\.yml$/u,
   /^\.github\/scripts\/container-image-scope\.cjs$/u,
+  /^\.github\/scripts\/trunk-push-scope\.cjs$/u,
   /^\.github\/scripts\/check-trivy-secret-canary\.cjs$/u,
   /^\.github\/trivy-secret\.yaml$/u,
   // Trivy reads these from the working directory without being told to.
   /^\.trivyignore(?:\.yaml)?$/u,
   /^trivy\.yaml$/u,
 ];
-
-// Branches whose every push runs this job (container-image.yml `push:`) and
-// Which also ship through a pull request, so each commit would build twice.
-const PUSH_BUILT_BRANCHES = ["portal/appointment-workflow-experience"];
 
 const isBuildInput = (file) => BUILD_INPUTS.some((pattern) => pattern.test(file));
 
@@ -67,27 +68,6 @@ function scopeForFiles(files, expectedCount) {
   return input === undefined
     ? { shouldBuild: false, reason: `none of the ${files.length} changed files is a build input` }
     : { shouldBuild: true, reason: `${input} is a build input` };
-}
-
-/**
- * Whether the push run for this pull request's head builds the same tree. A
- * pull request run builds the head merged into its base, which equals the head
- * only while the base has nothing the head lacks. False when it cannot tell.
- */
-async function pushRunBuildsSameTree({ github, context }) {
-  try {
-    const { head, base } = context.payload.pull_request;
-    if (!PUSH_BUILT_BRANCHES.includes(head.ref)) return false;
-    if (head.repo.full_name !== base.repo.full_name) return false;
-    const { data } = await github.rest.repos.compareCommitsWithBasehead({
-      ...context.repo,
-      basehead: `${base.ref}...${head.sha}`,
-      per_page: 1,
-    });
-    return data.behind_by === 0;
-  } catch {
-    return false;
-  }
 }
 
 async function resolveScope({ github, context }) {
