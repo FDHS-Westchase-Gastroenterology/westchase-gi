@@ -148,7 +148,7 @@ export const buttonVariants = cva(
            wears it under data-glass="destructive". */
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20",
-        /* The week card's Open full record (schedule/week-appointment-card.tsx).
+        /* The week card's Open full record (schedule/_appointments/week-appointment-card.tsx).
            Cancels the wgi hover lift on purpose. */
         link: "text-primary underline-offset-4 hover:translate-y-0 hover:underline",
       },

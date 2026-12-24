@@ -3,6 +3,10 @@
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
 
+import type {
+  ScheduleWeek,
+  WeekProviderChoice,
+} from "@/app/admin/(portal)/schedule/_grid/schedule-week-model";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Menu,
@@ -16,8 +20,6 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@/components/ui/menu";
-
-import type { ScheduleWeek, WeekProviderChoice } from "./schedule-week-model";
 
 /* The week's title is a pull-down menu (issue #345, W1b): every active
    provider, the one shown checked, then "Compare providers…". That last

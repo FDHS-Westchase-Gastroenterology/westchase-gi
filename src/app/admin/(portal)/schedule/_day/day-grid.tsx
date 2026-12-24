@@ -4,6 +4,10 @@ import { useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from "react";
 
 import { practiceTime } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import type { WeekCardPayload } from "@/app/admin/(portal)/schedule/_appointments/week-cards";
+import { nowOffset } from "@/app/admin/(portal)/schedule/_grid/week-hours";
+import { useMinuteClock } from "@/app/admin/(portal)/schedule/_navigation/minute-clock";
+import { useOpenRecordVisits } from "@/app/admin/(portal)/schedule/_search/schedule-people";
 import { Check } from "@/components/icons";
 import { TypeIcon } from "@/components/patterns/type-icon";
 import { PopoverTrigger } from "@/components/ui/popover";
@@ -12,7 +16,6 @@ import type { PopoverHandle } from "@/components/ui/popover-behavior";
 import { DropMark, LiftedCard, useDayDrag } from "./day-drag";
 import type { DayDrag, DayDropHandler } from "./day-drag";
 import { moveFor, nextCell } from "./day-keyboard";
-import { useMinuteClock } from "./minute-clock";
 import type {
   DayAppointmentCell,
   DayCell,
@@ -20,9 +23,6 @@ import type {
   DayOpenCell,
   ScheduleDay,
 } from "./schedule-day-model";
-import { useOpenRecordVisits } from "./schedule-people";
-import type { WeekCardPayload } from "./week-cards";
-import { nowOffset } from "./week-hours";
 
 /* The day view's grid (issue #351; Figma Ypf9ohpRcGWF5C9T9bSvWW, page 02,
    S5, B6 and the keyboard frame): the hour gutter, then a column per

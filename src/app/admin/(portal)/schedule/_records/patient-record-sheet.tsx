@@ -19,6 +19,14 @@ import {
   SheetTitleRow,
 } from "@/app/admin/(portal)/requests/_record/record-sheet-frame";
 import { useRecordRead } from "@/app/admin/(portal)/requests/_record/use-record-read";
+import { readSchedulePatient } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
+import type {
+  ScheduleClinicalList,
+  SchedulePatientOutcome,
+  SchedulePatientRecord,
+} from "@/app/admin/(portal)/schedule/_appointments/week-actions";
+import { BADGE_PAINT } from "@/app/admin/(portal)/schedule/_appointments/week-card-model";
+import type { RecordHint } from "@/app/admin/(portal)/schedule/_appointments/week-card-parts";
 import { Calendar, ChevronRight } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,14 +48,6 @@ import {
   visitWord,
 } from "./patient-record-model";
 import type { VisitGroups } from "./patient-record-model";
-import { readSchedulePatient } from "./week-actions";
-import type {
-  ScheduleClinicalList,
-  SchedulePatientOutcome,
-  SchedulePatientRecord,
-} from "./week-actions";
-import { BADGE_PAINT } from "./week-card-model";
-import type { RecordHint } from "./week-card-parts";
 
 /* The Schedule's patient record (issue #356; Figma Ypf9ohpRcGWF5C9T9bSvWW,
    section 13, P2): Home's right sheet, undimmed and non-modal, so the

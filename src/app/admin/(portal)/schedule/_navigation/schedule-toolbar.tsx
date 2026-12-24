@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 
+import { ScheduleSearch } from "@/app/admin/(portal)/schedule/_search/schedule-search";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import type { SegmentedControlOption } from "@/components/ui/segmented-control";
 
 import { useScheduleNavigation } from "./schedule-navigation";
-import { ScheduleSearch } from "./schedule-search";
 import { ShortcutsList, useScheduleShortcuts } from "./schedule-shortcuts";
 import type { ShortcutTargets } from "./schedule-shortcuts";
 

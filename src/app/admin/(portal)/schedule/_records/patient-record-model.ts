@@ -5,12 +5,11 @@ import {
   timeRange,
 } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { originLabel } from "@/app/admin/(portal)/requests/_record/record-sections";
+import { statusBadge } from "@/app/admin/(portal)/schedule/_appointments/week-card-model";
+import type { StatusBadge } from "@/app/admin/(portal)/schedule/_appointments/week-card-model";
 import { shortName } from "@/app/admin/(portal)/settings/settings-model";
 import type { PatientVisit } from "@/lib/portal/patients/contracts";
 import type { FullRecord } from "@/lib/portal/requests/record/contracts";
-
-import { statusBadge } from "./week-card-model";
-import type { StatusBadge } from "./week-card-model";
 
 /* What the Schedule's patient record (issue #356) says: its visits in
    two groups, each visit's one line and the word on its right, the line

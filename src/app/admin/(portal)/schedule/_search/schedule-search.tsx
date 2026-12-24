@@ -3,6 +3,8 @@
 import { startTransition, useEffect, useRef, useState } from "react";
 
 import { formatPhoneForDisplay } from "@/app/admin/(portal)/requests/_presentation/format";
+import { findSchedulePeople } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
+import type { SchedulePeopleOutcome } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
 import { Plus, Search, User } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,8 +26,6 @@ import {
   standingLine,
   startOffer,
 } from "./schedule-search-model";
-import { findSchedulePeople } from "./week-actions";
-import type { SchedulePeopleOutcome } from "./week-actions";
 
 /* The Schedule's search (issue #356), in the toolbar on Day, Week and
    Month; / focuses it. From the second character it lists the people

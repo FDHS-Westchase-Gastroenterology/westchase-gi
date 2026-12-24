@@ -8,13 +8,13 @@ import {
   appointmentWhen,
 } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { formatPhoneForDisplay, telHref } from "@/app/admin/(portal)/requests/_presentation/format";
+import type { WeekAppointmentCell } from "@/app/admin/(portal)/schedule/_grid/schedule-week-model";
 import { Check, ChevronRight, Clock, Ellipsis, MapPin, Phone, User } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { PopoverTitle } from "@/components/ui/popover";
 
-import type { WeekAppointmentCell } from "./schedule-week-model";
 import { readWeekAppointment, weekAppointmentCommand } from "./week-actions";
 import type { WeekAppointmentOutcome } from "./week-actions";
 import { CancelFace, RescheduleFace } from "./week-card-faces";

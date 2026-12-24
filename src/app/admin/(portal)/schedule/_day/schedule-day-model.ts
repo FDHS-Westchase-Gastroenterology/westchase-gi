@@ -9,12 +9,21 @@ import {
   weekHref,
   weekStartOf,
 } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import { countFor, listJoin } from "@/app/admin/(portal)/schedule/_grid/schedule-week-model";
+import type {
+  WeekAppointmentCell,
+  WeekCount,
+  WeekOpenCell,
+} from "@/app/admin/(portal)/schedule/_grid/schedule-week-model";
+import {
+  hourBounds,
+  hourLabel,
+  openUntil,
+  place,
+  shadesFor,
+} from "@/app/admin/(portal)/schedule/_grid/week-hours";
+import type { WeekSpan } from "@/app/admin/(portal)/schedule/_grid/week-hours";
 import type { DayProvider, DaySchedule } from "@/lib/portal/scheduling/grid-contracts";
-
-import { countFor, listJoin } from "./schedule-week-model";
-import type { WeekAppointmentCell, WeekCount, WeekOpenCell } from "./schedule-week-model";
-import { hourBounds, hourLabel, openUntil, place, shadesFor } from "./week-hours";
-import type { WeekSpan } from "./week-hours";
 
 /* The Schedule's day view (issue #351; Figma Ypf9ohpRcGWF5C9T9bSvWW, page
    02, S5), built from one day read so SSR and hydration read the same

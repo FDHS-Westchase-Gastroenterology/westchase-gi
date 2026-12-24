@@ -13,7 +13,7 @@ import { cn } from "cn";
  * words beside its color.
  *
  * Importers: the Schedule's appointment statuses
- * (schedule/week-appointment-card.tsx and patient-record-sheet.tsx, over
+ * (schedule/_appointments/week-appointment-card.tsx and patient-record-sheet.tsx, over
  * Home's .wgi-badge paints) and Help's samples; the staff home has its own
  * wrapper. Current consumers of every variant are in
  * design-system/surfaces.md "Badges".

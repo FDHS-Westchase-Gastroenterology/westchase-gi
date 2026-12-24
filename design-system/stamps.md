@@ -7,7 +7,7 @@ glass gradient in [color.md](color.md#the-glass-gradient); this guide maps statu
 through `LineStatusBadge` (`src/app/admin/(portal)/requests/_presentation/badge.tsx`), a `<span>` that wears
 each status's paint under `.wgi-badge-*` with the status word as its words; use it for a request.
 An appointment's status on the Schedule wears `Badge` itself: `statusBadge()` in
-`schedule/week-card-model.ts` picks the variant and label, and `BADGE_PAINT` lays the same
+`schedule/_appointments/week-card-model.ts` picks the variant and label, and `BADGE_PAINT` lays the same
 `.wgi-badge-*` paint over it. A new stamp wears `Badge` and picks its variant by role, never by
 paint.
 

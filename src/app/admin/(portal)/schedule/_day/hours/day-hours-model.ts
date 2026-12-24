@@ -1,4 +1,5 @@
 import { endMinute, practiceMinute } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import { failureMessage } from "@/app/admin/(portal)/schedule/_appointments/week-card-model";
 import type { MinuteSpan } from "@/app/admin/(portal)/settings/providers/providers-model";
 import {
   clockOf,
@@ -21,8 +22,6 @@ import type {
   DayHoursScope,
 } from "@/lib/portal/scheduling/day-hours-contracts";
 import { TIME_OFF_REASONS } from "@/lib/portal/scheduling/settings-contracts";
-
-import { failureMessage } from "./week-card-model";
 
 /* The Day view's Hours sheet (issue #353): the words and window arithmetic behind it. Minutes
    count from the practice day's midnight. A provider's day is the list of windows they work,

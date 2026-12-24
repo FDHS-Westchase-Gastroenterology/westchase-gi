@@ -7,6 +7,7 @@ import {
   appointmentWhen,
   practiceTime,
 } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import type { WeekOpenCell } from "@/app/admin/(portal)/schedule/_grid/schedule-week-model";
 import { Clock, MapPin, Search, User } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,7 +21,6 @@ import { FieldLabel } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
 import { PopoverTitle } from "@/components/ui/popover";
 
-import type { WeekOpenCell } from "./schedule-week-model";
 import {
   bookOpenTime,
   readOpenTimeFit,

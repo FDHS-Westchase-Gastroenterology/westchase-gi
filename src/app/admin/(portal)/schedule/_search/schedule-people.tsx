@@ -19,13 +19,13 @@ import { recordHref } from "@/app/admin/(portal)/_shared/records/record-address"
 import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import { AddRequestDialog } from "@/app/admin/(portal)/requests/new/add-appointment-dialog";
 import type { AddRequestDialogHandle } from "@/app/admin/(portal)/requests/new/add-appointment-dialog";
+import { readWeekRecordLine } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
+import type { RecordHint } from "@/app/admin/(portal)/schedule/_appointments/week-card-parts";
+import { PatientRecordSheet } from "@/app/admin/(portal)/schedule/_records/patient-record-sheet";
+import { RequestRecordSheet } from "@/app/admin/(portal)/schedule/_records/request-record-sheet";
 import type { FoundPerson } from "@/lib/portal/patients/contracts";
 
-import { PatientRecordSheet } from "./patient-record-sheet";
-import { RequestRecordSheet } from "./request-record-sheet";
 import { requestPrefill } from "./schedule-search-model";
-import { readWeekRecordLine } from "./week-actions";
-import type { RecordHint } from "./week-card-parts";
 
 /* The people the Schedule opens (issue #356), shared by its three views:
    the full-record sheet and the Add request dialog live once here, in the

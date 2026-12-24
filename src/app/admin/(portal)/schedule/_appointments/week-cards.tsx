@@ -1,8 +1,11 @@
 "use client";
 
+import type {
+  WeekAppointmentCell,
+  WeekOpenCell,
+} from "@/app/admin/(portal)/schedule/_grid/schedule-week-model";
 import { PopoverArrow, PopoverContent } from "@/components/ui/popover";
 
-import type { WeekAppointmentCell, WeekOpenCell } from "./schedule-week-model";
 import { AppointmentCard } from "./week-appointment-card";
 import type { CardHandlers } from "./week-card-parts";
 import { OpenTimeCard } from "./week-open-card";

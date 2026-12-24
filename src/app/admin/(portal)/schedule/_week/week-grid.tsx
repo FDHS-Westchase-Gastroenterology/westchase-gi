@@ -5,12 +5,8 @@ import Link from "next/link";
 import type { CSSProperties, KeyboardEvent } from "react";
 
 import { dayHref, dayTitle, weekHref } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
-import { TypeIcon } from "@/components/patterns/type-icon";
-import { PopoverTrigger } from "@/components/ui/popover";
-import type { PopoverHandle } from "@/components/ui/popover-behavior";
-
-import { useMinuteClock } from "./minute-clock";
-import { useOpenRecordVisits } from "./schedule-people";
+import { rememberWeekProvider } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
+import type { WeekCardPayload } from "@/app/admin/(portal)/schedule/_appointments/week-cards";
 import type {
   ScheduleWeek,
   WeekAppointmentCell,
@@ -18,10 +14,13 @@ import type {
   WeekColumn,
   WeekLane,
   WeekOpenCell,
-} from "./schedule-week-model";
-import { rememberWeekProvider } from "./week-actions";
-import type { WeekCardPayload } from "./week-cards";
-import { nowOffset } from "./week-hours";
+} from "@/app/admin/(portal)/schedule/_grid/schedule-week-model";
+import { nowOffset } from "@/app/admin/(portal)/schedule/_grid/week-hours";
+import { useMinuteClock } from "@/app/admin/(portal)/schedule/_navigation/minute-clock";
+import { useOpenRecordVisits } from "@/app/admin/(portal)/schedule/_search/schedule-people";
+import { TypeIcon } from "@/components/patterns/type-icon";
+import { PopoverTrigger } from "@/components/ui/popover";
+import type { PopoverHandle } from "@/components/ui/popover-behavior";
 
 /* The week view's grid (issue #345): the hour gutter, then a column per
    day — a strip for a day without hours, lanes for each provider shown,

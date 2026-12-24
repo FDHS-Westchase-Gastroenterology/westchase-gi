@@ -9,13 +9,16 @@ import type {
 } from "react";
 import { createPortal } from "react-dom";
 
+import {
+  canPlaceAppointment,
+  readWeekAppointment,
+} from "@/app/admin/(portal)/schedule/_appointments/week-actions";
+import type { WeekAppointmentOutcome } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
 import { CalendarX, CircleAlert } from "@/components/icons";
 
 import { dropTargetAt, liftedLine, localVerdict, readoutFor, targetKey } from "./day-drag-model";
 import type { DropTarget, DropVerdict } from "./day-drag-model";
 import type { DayAppointmentCell, ScheduleDay } from "./schedule-day-model";
-import { canPlaceAppointment, readWeekAppointment } from "./week-actions";
-import type { WeekAppointmentOutcome } from "./week-actions";
 
 /* Dragging a visit to another time or provider on the Day view (issue #354;
    Figma Ypf9ohpRcGWF5C9T9bSvWW, page 02, Ap3). HIG Drag and drop: the item

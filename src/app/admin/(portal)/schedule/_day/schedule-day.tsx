@@ -7,6 +7,27 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { practiceTime } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import { weekAppointmentCommand } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
+import type { WeekAppointmentOutcome } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
+import {
+  checkedInDetail,
+  failureMessage,
+  movedFromDetail,
+} from "@/app/admin/(portal)/schedule/_appointments/week-card-model";
+import { useUndoLanded } from "@/app/admin/(portal)/schedule/_appointments/week-card-parts";
+import { WeekCardPopup } from "@/app/admin/(portal)/schedule/_appointments/week-cards";
+import type { WeekCardPayload } from "@/app/admin/(portal)/schedule/_appointments/week-cards";
+import {
+  ShortcutsList,
+  useScheduleShortcuts,
+} from "@/app/admin/(portal)/schedule/_navigation/schedule-shortcuts";
+import type { ShortcutTargets } from "@/app/admin/(portal)/schedule/_navigation/schedule-shortcuts";
+import {
+  ScheduleArrow,
+  ScheduleTools,
+  usePendingSection,
+} from "@/app/admin/(portal)/schedule/_navigation/schedule-toolbar";
+import { useSchedulePeople } from "@/app/admin/(portal)/schedule/_search/schedule-people";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { Popover } from "@/components/ui/popover";
 import { createPopoverHandle } from "@/components/ui/popover-behavior";
@@ -16,21 +37,11 @@ import { withMove } from "./day-drag-model";
 import { DayEmpty } from "./day-empty";
 import { DayFoot } from "./day-foot";
 import { DayGrid } from "./day-grid";
-import { HoursButton } from "./day-hours-sheet";
+import { HoursButton } from "./hours/day-hours-sheet";
 import type { DayAppointmentCell, ScheduleDay } from "./schedule-day-model";
-import { useSchedulePeople } from "./schedule-people";
-import { ShortcutsList, useScheduleShortcuts } from "./schedule-shortcuts";
-import type { ShortcutTargets } from "./schedule-shortcuts";
-import { ScheduleArrow, ScheduleTools, usePendingSection } from "./schedule-toolbar";
-import { weekAppointmentCommand } from "./week-actions";
-import type { WeekAppointmentOutcome } from "./week-actions";
-import { checkedInDetail, failureMessage, movedFromDetail } from "./week-card-model";
-import { useUndoLanded } from "./week-card-parts";
-import { WeekCardPopup } from "./week-cards";
-import type { WeekCardPayload } from "./week-cards";
 
 import "@/app/admin/(portal)/(home)/home.css";
-import "./schedule-week.css";
+import "@/app/admin/(portal)/schedule/_week/schedule-week.css";
 import "./schedule-day.css";
 
 /* The Schedule's day view (issue #351; Figma Ypf9ohpRcGWF5C9T9bSvWW, page
