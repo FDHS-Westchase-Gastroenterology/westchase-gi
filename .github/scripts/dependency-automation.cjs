@@ -2,14 +2,16 @@
 
 const STATUS_CONTEXT = "Dependabot Auto-Merge";
 const BLOCKED_LABEL = "dependencies:blocked";
-// Every label under this prefix belongs to the controller, including the ones
-// Retired with the Codex review, so stale ones are cleared from open updates.
+// Every label under this prefix belongs to the controller, including legacy
+// Labels still present on open updates (for example #453), so stale ones are
+// Cleared automatically.
 const LABEL_PREFIX = "dependencies:";
 const BRANCH_PREFIX = "dependabot/npm_and_yarn/";
 const ALLOWED_CHANGED_FILES = new Set(["package.json", "package-lock.json"]);
-// The deterministic Actions gates every pull request must clear, with the
-// Workflow that reports each one. The controller only ever reads these results:
-// It never starts, posts, or restates one on a pull request.
+// The deterministic Actions gates every pull request into main must clear,
+// With the workflow that reports each one. `container-image` is not required
+// On main yet; add it here when #224 ships to main. The controller only ever
+// Reads these results: it never starts, posts, or restates one on a PR.
 const PR_CHECK_WORKFLOWS = {
   quality: "ci.yml",
   "react-doctor": "react-doctor.yml",
@@ -33,12 +35,6 @@ const REJECTION_STATUSES = new Set([405, 409, 422]);
 // Dependabot-automerge.yml must stay above this budget.
 const MAIN_WAIT_MS = 12 * 60_000;
 const POLL_MS = 30_000;
-// Production verification starts no attempt after this, so it reports its own
-// Failure before the 15-minute job timeout can cut it off.
-const VERIFY_WAIT_MS = 12 * 60_000;
-const REQUEST_TIMEOUT_MS = 20_000;
-const CANONICAL_ORIGIN = "https://westchasegi.com";
-const HSTS_MIN_SECONDS = 63_072_000;
 // `unstable` means that only checks protection does not require are unclean. The
 // Gate judges those itself. Every other state, `blocked` and `behind` included,
 // Is GitHub withholding the merge.
@@ -314,10 +310,6 @@ async function admitCandidate({ github, owner, repo, core }, pullNumber) {
   return null;
 }
 
-function isRejection(error) {
-  return REJECTION_STATUSES.has(Number(error?.status));
-}
-
 // Returns one update when its current head is verified and contains main, or
 // Null to move on. Dependabot moves its own branches. A refresh pushed with
 // GITHUB_TOKEN would produce a head whose required checks wait for a person's
@@ -385,7 +377,7 @@ async function mergeCandidate(run, verified) {
     if (data.merged) return data.sha;
     core.warning(`GitHub did not merge PR #${pull.number}: ${sanitizeText(data.message, 300)}`);
   } catch (error) {
-    if (!isRejection(error)) throw error;
+    if (!REJECTION_STATUSES.has(Number(error?.status))) throw error;
     core.warning(`GitHub refused to merge PR #${pull.number}: ${sanitizeText(error.message, 300)}`);
   }
   await setAutomationLabels(github, owner, repo, pull, [BLOCKED_LABEL]);
@@ -478,198 +470,12 @@ async function mergeNextDependabot({ github, context, core, clock = systemClock 
   core.notice("No Dependabot update is ready to merge.");
 }
 
-async function productionDeploymentState(github, owner, repo, sha) {
-  const deployments = await github.rest.repos.listDeployments({
-    owner,
-    repo,
-    sha,
-    environment: "Production",
-    per_page: 20,
-  });
-  if (!deployments.data.length) return { state: "pending" };
-
-  const deployment = deployments.data[0];
-  const statuses = await github.rest.repos.listDeploymentStatuses({
-    owner,
-    repo,
-    deployment_id: deployment.id,
-    per_page: 100,
-  });
-  const latest = statuses.data[0];
-  return {
-    state: latest?.state || "pending",
-    environmentUrl: latest?.environment_url || "",
-  };
-}
-
-const directives = (value, separator) =>
-  (value || "")
-    .toLowerCase()
-    .split(separator)
-    .map((item) => item.trim())
-    .filter(Boolean);
-
-// The security headers next.config.ts sends on every response. A header set by
-// Both the config and a route may arrive twice, joined by commas.
-function securityHeaderFailures(headers) {
-  const everyValueIs = (name, expected) => {
-    const values = directives(headers.get(name), ",");
-    return values.length > 0 && values.every((value) => value === expected);
-  };
-  const hsts = directives(headers.get("strict-transport-security"), ";");
-  const maxAge = hsts.find((item) => /^max-age=\d+$/.test(item));
-  const framingRefused = directives(headers.get("content-security-policy"), ",").some(
-    (policy) =>
-      directives(policy, ";").find((item) => /^frame-ancestors(\s|$)/.test(item)) ===
-      "frame-ancestors 'none'",
-  );
-  return [
-    (!maxAge ||
-      Number(maxAge.slice("max-age=".length)) < HSTS_MIN_SECONDS ||
-      !hsts.includes("includesubdomains")) &&
-      "missing or weak Strict-Transport-Security",
-    !everyValueIs("x-content-type-options", "nosniff") && "X-Content-Type-Options is not nosniff",
-    !everyValueIs("x-frame-options", "deny") && "X-Frame-Options is not DENY",
-    !framingRefused && "Content-Security-Policy does not refuse framing",
-  ].filter(Boolean);
-}
-
-// Each `failure` returns a fixed description, never response content: JSON.parse
-// Errors, for one, quote the body.
-const PRODUCTION_ROUTES = [
-  {
-    path: "/en",
-    failure: async (response) =>
-      !(await response.text()).includes("Digestive health, in caring hands") &&
-      "English homepage heading missing",
-  },
-  {
-    path: "/api/health",
-    failure: async (response) => {
-      if (!/^application\/json\s*(;|$)/i.test(response.headers.get("content-type") || "")) {
-        return "response is not JSON";
-      }
-      const body = await response.text();
-      try {
-        return JSON.parse(body)?.status !== "ok" && "health status is not ok";
-      } catch {
-        return "malformed JSON";
-      }
-    },
-  },
-  {
-    // Headers only: the sign-in form is never downloaded or submitted.
-    path: "/admin/login",
-    method: "HEAD",
-    failure: (response) => {
-      const cache = directives(response.headers.get("cache-control"), ",");
-      const missing = ["private", "no-store"].filter((item) => !cache.includes(item));
-      return missing.length > 0 && `Cache-Control lacks ${missing.join(" and ")}`;
-    },
-  },
-  {
-    // The page's own language and heading. Spanish text elsewhere proves nothing:
-    // The language chooser puts some on every locale's page.
-    path: "/es/contact",
-    failure: async (response) => {
-      const body = await response.text();
-      if (!/<html\b[^>]*\slang="es"/.test(body)) return "document language is not Spanish";
-      return !/<h1\b[^>]*>\s*Contáctenos\s*<\/h1>/.test(body) && "Spanish contact heading missing";
-    },
-  },
-];
-
-async function routeFailures({ path, method = "GET", failure }) {
-  const url = `${CANONICAL_ORIGIN}${path}`;
-  try {
-    const response = await fetch(url, {
-      method,
-      redirect: "manual",
-      headers: { "user-agent": "westchase-gi-production-verifier/1" },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-    if (response.redirected || response.url !== url) return [`${path}: unexpected destination`];
-    if (response.status >= 300 && response.status < 400) {
-      return [`${path}: unexpected redirect (HTTP ${response.status})`];
-    }
-    if (response.status !== 200) return [`${path}: HTTP ${response.status}`];
-    return [await failure(response), ...securityHeaderFailures(response.headers)]
-      .filter(Boolean)
-      .map((reason) => `${path}: ${reason}`);
-  } catch (error) {
-    return [`${path}: ${error?.name === "TimeoutError" ? "timed out" : "network error"}`];
-  }
-}
-
-async function verifyProduction({ github, context, core, clock = systemClock }) {
-  const deadline = clock.now() + VERIFY_WAIT_MS;
-  const { owner, repo } = context.repo;
-  const { data: main } = await github.rest.repos.getBranch({
-    owner,
-    repo,
-    branch: "main",
-  });
-  const expectedSha = process.env.EXPECTED_SHA || main.commit.sha;
-  if (main.commit.sha !== expectedSha) {
-    throw new Error(
-      `Production verification expected ${expectedSha}, but main is ${main.commit.sha}`,
-    );
-  }
-
-  const attempts = 20;
-  let lastState = "pending";
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    const deployment = await productionDeploymentState(github, owner, repo, expectedSha);
-    lastState = `deployment ${deployment.state}`;
-    if (["error", "failure"].includes(deployment.state)) {
-      throw new Error(`Vercel Production deployment ended in ${deployment.state}`);
-    }
-
-    const statusResponse = await github.rest.repos.getCombinedStatusForRef({
-      owner,
-      repo,
-      ref: expectedSha,
-      per_page: 100,
-    });
-    const vercel = latestStatus(statusResponse.data.statuses, "Vercel");
-    if (deployment.state === "success" && vercel?.state !== "success") {
-      lastState = `Vercel status ${vercel?.state || "missing"}`;
-    } else if (deployment.state === "success") {
-      const failures = (await Promise.all(PRODUCTION_ROUTES.map(routeFailures))).flat();
-      if (!failures.length) {
-        await core.summary
-          .addHeading("Production verified")
-          .addTable([
-            [
-              { data: "Check", header: true },
-              { data: "Result", header: true },
-            ],
-            ["Commit", expectedSha],
-            ["Vercel Production", deployment.state],
-            ...PRODUCTION_ROUTES.map(({ path }) => [`${CANONICAL_ORIGIN}${path}`, "verified"]),
-          ])
-          .write();
-        return;
-      }
-      lastState = failures.join("; ");
-    }
-
-    if (attempt === attempts || clock.now() + POLL_MS >= deadline) break;
-    await clock.sleep(POLL_MS);
-  }
-
-  throw new Error(`Production did not become verifiably healthy for ${expectedSha} (${lastState})`);
-}
-
 module.exports = {
   BLOCKED_LABEL,
   MAIN_WAIT_MS,
   PR_CHECK_WORKFLOWS,
   PRODUCTION_REQUIRED_CHECKS,
-  REQUEST_TIMEOUT_MS,
-  VERIFY_WAIT_MS,
   classifyDependabot,
   evaluateGate,
   mergeNextDependabot,
-  verifyProduction,
 };

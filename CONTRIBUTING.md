@@ -107,7 +107,7 @@ node .design-sync/ds/copy-assets.mjs
 - **Commits:** Imperative `type(scope): summary` with a brief why-focused body.
 - **PRs:** Fill out `.github/PULL_REQUEST_TEMPLATE.md` honestly (paste evidence, note N/A explicitly, include before/after screenshot or short clip for meaningful UI/workflow changes using fictional data only).
 - **Merging:** `main` is protected and deploys Production. Verify active GitHub branch protection (`quality`, `react-doctor`, `Vercel`, `supabase-integration`, plus `container-image` on the portal branch) and resolved conversations on the exact head. Never request a protection bypass for normal changes.
-- **Dependabot automation:** `.github/workflows/dependabot-automerge.yml` stays disabled unless repository variable `DEPENDABOT_AUTO_MERGE=on` is set. Policy and tests live in `.github/scripts/dependency-automation.{cjs,test.cjs}`; never use `pull_request_target`.
+- **Dependabot automation:** `.github/workflows/dependabot-automerge.yml` stays disabled unless repository variable `DEPENDABOT_AUTO_MERGE=on` is set. Controller policy and tests live in `.github/scripts/dependency-automation.{cjs,test.cjs}`; never use `pull_request_target`. Production deployment verification is standalone in `.github/workflows/production-verification.yml` and `.github/scripts/production-verification.{cjs,test.cjs}`.
 
 ## Shipping to production
 

@@ -1139,7 +1139,7 @@ the adapter or database. The matching change-type check matrix is
 - **Design and shared UI:** `DESIGN.md`, `src/app/globals.css`, `src/components/ui/`,
   `src/components/patterns/`, `src/lib/fonts/`, and the affected `ui-reference/` capture surfaces
   (generated on demand).
-- **CI and dependency automation:** `.github/workflows/` and
-  `.github/scripts/dependency-automation.cjs`; executable policy and its regression test
-  change together.
+- **CI and dependency automation:** `.github/workflows/`,
+  `.github/scripts/dependency-automation.cjs`, and `.github/scripts/production-verification.cjs`;
+  each executable policy and its regression test change together.
 - **Lint and format:** `.oxlintrc.json` and `.oxfmtrc.json`.
