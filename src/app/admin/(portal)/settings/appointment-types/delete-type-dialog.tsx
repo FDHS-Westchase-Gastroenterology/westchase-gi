@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/_shared/open-dialog";
+import {
+  keepTabInDialog,
+  showModalWithInitialFocus,
+} from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { Button } from "@/components/ui/button";
 import type { SettingsType } from "@/lib/portal/scheduling/settings-contracts";
@@ -12,23 +14,6 @@ import type { SettingsType } from "@/lib/portal/scheduling/settings-contracts";
    used can be deleted — one that has been used is turned off instead, so
    its appointments keep their type — and a delete has no Undo, so it asks
    first, Cancel focused. */
-
-function keepFocusInDialog(event: ReactKeyboardEvent<HTMLDialogElement>) {
-  if (event.key !== "Tab") return;
-  const controls = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>("button:not([disabled])"),
-  );
-  const first = controls.at(0);
-  const last = controls.at(-1);
-  if (first === undefined || last === undefined) return;
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
-}
 
 export function DeleteTypeDialog({
   type,
@@ -65,7 +50,7 @@ export function DeleteTypeDialog({
       aria-describedby="delete-type-copy"
       data-testid="delete-type-dialog"
       className="portal-confirm-dialog"
-      onKeyDown={keepFocusInDialog}
+      onKeyDown={keepTabInDialog}
       onClickCapture={(event) => {
         event.currentTarget.toggleAttribute("data-instant", event.detail === 0);
       }}

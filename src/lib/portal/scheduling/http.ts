@@ -1,15 +1,10 @@
+import { COMMON_FAILURE_STATUSES } from "@/lib/portal/infrastructure/failure-status";
+
 import type { SchedulingFailureCode } from "./contracts";
 
 const failureStatuses = {
-  invalid_command: 400,
+  ...COMMON_FAILURE_STATUSES,
   invalid_local_time: 400,
-  unauthorized: 401,
-  forbidden: 403,
-  not_found: 404,
-  patient_not_found: 404,
-  unavailable: 503,
-  stale_version: 409,
-  idempotency_conflict: 409,
   schedule_in_use: 409,
   location_unavailable: 409,
   provider_unavailable: 409,

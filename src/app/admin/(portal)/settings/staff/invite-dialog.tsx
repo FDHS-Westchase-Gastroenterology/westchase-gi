@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
+import {
+  keepTabInDialog,
+  showModalWithInitialFocus,
+} from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
 import { inviteStaff } from "@/app/admin/(portal)/settings/_actions/actions";
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/_shared/open-dialog";
 import { ROLE_NAMES, ROLE_REACH } from "@/app/admin/(portal)/settings/staff/staff-model";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -23,25 +25,6 @@ const ROLE_OPTIONS = [
   { value: "staff", label: ROLE_NAMES.staff },
   { value: "admin", label: ROLE_NAMES.admin },
 ] as const;
-
-function keepFocusInDialog(event: ReactKeyboardEvent<HTMLDialogElement>) {
-  if (event.key !== "Tab") return;
-  const controls = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>(
-      "button:not([disabled]), input:not([disabled]):not([tabindex='-1'])",
-    ),
-  ).filter((control) => control.tabIndex >= 0);
-  const first = controls.at(0);
-  const last = controls.at(-1);
-  if (first === undefined || last === undefined) return;
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
-}
 
 export interface SentInvite {
   readonly email: string;
@@ -98,7 +81,7 @@ export function InviteDialog({
       aria-describedby="invite-staff-lead"
       data-testid="invite-staff-dialog"
       className="portal-confirm-dialog"
-      onKeyDown={keepFocusInDialog}
+      onKeyDown={keepTabInDialog}
       onClickCapture={(event) => {
         event.currentTarget.toggleAttribute("data-instant", event.detail === 0);
       }}

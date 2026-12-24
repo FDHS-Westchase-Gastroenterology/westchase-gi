@@ -1,13 +1,16 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from "react";
+import type { RefObject } from "react";
 
+import {
+  keepTabInDialog,
+  showModalWithInitialFocus,
+} from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
 import {
   addNotificationRecipient,
   updateRecipientLabel,
 } from "@/app/admin/(portal)/settings/_actions/actions";
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/_shared/open-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -36,25 +39,6 @@ const SUBMIT_LABEL = {
   add: { idle: "Add email", pending: "Adding…" },
   rename: { idle: "Save", pending: "Saving…" },
 } as const;
-
-function keepFocusInDialog(event: ReactKeyboardEvent<HTMLDialogElement>) {
-  if (event.key !== "Tab") return;
-  const controls = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>(
-      "button:not([disabled]), input:not([disabled])",
-    ),
-  );
-  const first = controls.at(0);
-  const last = controls.at(-1);
-  if (first === undefined || last === undefined) return;
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
-}
 
 export function RecipientDialog({
   editing,
@@ -134,7 +118,7 @@ export function RecipientDialog({
       aria-describedby="recipient-dialog-lead"
       data-testid="recipient-dialog"
       className="portal-confirm-dialog"
-      onKeyDown={keepFocusInDialog}
+      onKeyDown={keepTabInDialog}
       onClickCapture={(event) => {
         event.currentTarget.toggleAttribute("data-instant", event.detail === 0);
       }}

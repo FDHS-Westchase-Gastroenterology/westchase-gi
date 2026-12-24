@@ -1,7 +1,12 @@
 import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth/auth";
+import {
+  portalErrorResponse,
+  portalFailureResponse,
+  portalOutcomeResponse,
+} from "@/lib/portal/infrastructure/command-route";
 import { serviceClient } from "@/lib/portal/infrastructure/server";
 import { patientReadInputSchema } from "@/lib/portal/patients/contracts";
-import { PATIENT_API_HEADERS, patientFailureStatus } from "@/lib/portal/patients/http";
+import { patientFailureStatus } from "@/lib/portal/patients/http";
 import { readPatient } from "@/lib/portal/patients/reads";
 
 export async function GET(
@@ -18,19 +23,10 @@ export async function GET(
       historyBefore: before === null ? null : Number(before),
       linksAfter: query.get("linksAfter"),
     });
-    if (!parsed.success)
-      return Response.json(
-        { ok: false, code: "invalid_command" },
-        { status: 400, headers: PATIENT_API_HEADERS },
-      );
+    if (!parsed.success) return portalFailureResponse("invalid_command");
     const outcome = await readPatient(serviceClient(), staff.id, parsed.data);
-    return Response.json(outcome, {
-      status: outcome.ok ? 200 : patientFailureStatus(outcome.code),
-      headers: PATIENT_API_HEADERS,
-    });
+    return portalOutcomeResponse(outcome, patientFailureStatus);
   } catch (error) {
-    const status = error instanceof PortalAuthorizationError ? error.status : 503;
-    const code = status === 401 ? "unauthorized" : status === 403 ? "forbidden" : "unavailable";
-    return Response.json({ ok: false, code }, { status, headers: PATIENT_API_HEADERS });
+    return portalErrorResponse(error instanceof PortalAuthorizationError ? error : null);
   }
 }

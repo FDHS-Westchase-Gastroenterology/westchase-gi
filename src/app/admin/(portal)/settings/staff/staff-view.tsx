@@ -3,16 +3,18 @@
 import { cn } from "cn";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { toast } from "sonner";
 
 import { initialsOf } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import {
+  keepTabInDialog,
+  showModalWithInitialFocus,
+} from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
 import {
   changeStaffRole,
   deactivateStaff,
   resendStaffInvite,
 } from "@/app/admin/(portal)/settings/_actions/actions";
-import { showModalWithInitialFocus } from "@/app/admin/(portal)/settings/_shared/open-dialog";
 import { InviteDialog } from "@/app/admin/(portal)/settings/staff/invite-dialog";
 import type { SentInvite } from "@/app/admin/(portal)/settings/staff/invite-dialog";
 import {
@@ -481,23 +483,6 @@ function lastSignedIn(
   return person.lastSignInAt === null ? "Not yet" : signedInLabel(person.lastSignInAt, now);
 }
 
-function keepFocusInDialog(event: ReactKeyboardEvent<HTMLDialogElement>) {
-  if (event.key !== "Tab") return;
-  const controls = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>("button:not([disabled])"),
-  );
-  const first = controls.at(0);
-  const last = controls.at(-1);
-  if (first === undefined || last === undefined) return;
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
-}
-
 /* Deactivating and cancelling an invite have no Undo, so they ask first,
    Cancel focused. */
 function ConfirmStaffDialog({
@@ -543,7 +528,7 @@ function ConfirmStaffDialog({
       aria-describedby="confirm-staff-copy"
       data-testid="confirm-staff-dialog"
       className="portal-confirm-dialog"
-      onKeyDown={keepFocusInDialog}
+      onKeyDown={keepTabInDialog}
       onClickCapture={(event) => {
         event.currentTarget.toggleAttribute("data-instant", event.detail === 0);
       }}

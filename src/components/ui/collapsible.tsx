@@ -9,10 +9,9 @@ import { cn } from "cn";
  * A disclosure: a summary that opens in place to show what it holds — the
  * Activity log's rows, which open to their before and after (issue #357).
  * Adopted from the shadcn Collapsible (base-nova registry `collapsible`)
- * on the same Base UI parts and slot names. The staff home's full-record
- * sheet converted the same source earlier into its own route part,
- * requests/_presentation/collapsible.tsx, painted in home.css; that conversion stays
- * as it is.
+ * on the same Base UI parts and slot names. The full-record sheet wears it
+ * through requests/_presentation/collapsible.tsx, which adds the paint and
+ * the panel motion from home.css.
  *
  * The root and trigger carry no paint: the consumer's row is the trigger,
  * and Base UI marks it `data-panel-open` for its chevron to read. The
@@ -23,8 +22,10 @@ import { cn } from "cn";
  *   the fast one, both on --motion-standard, the timing of Home's
  *   disclosure. Reduced motion: the blanket reset in globals.css opens and
  *   closes it at once, with no travel.
- * - `none`: the panel opens and closes at once.
- * Consumers: audit/_activity/activity-log-row.tsx (wgi).
+ * - `none`: no motion of its own; the panel opens and closes at once unless
+ *   the consumer's class moves it.
+ * Consumers: audit/_activity/activity-log-row.tsx (wgi),
+ * requests/_presentation/collapsible.tsx (none).
  */
 const collapsiblePanelVariants = cva(["overflow-hidden"], {
   variants: {
