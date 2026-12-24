@@ -176,27 +176,44 @@ changes never request a bypass.
 
 ## Dependency updates
 
-Dependabot PRs travel a guarded automatic lane with three independent boundaries:
+Dependabot npm PRs travel a guarded automatic lane. The merge controller
+(`.github/workflows/dependabot-automerge.yml`) runs trusted `main` code only and never checks
+out a PR. On each run it:
 
-1. **Deterministic PR gates** (no-secret runner: clean install, policy self-test,
-   build, public smoke) — authoritative.
-2. **Best-effort read-only Codex review** of verified, manifest-only Dependabot commits. It
-   can veto; it cannot override deterministic policy, and an unavailable or malformed
-   response falls back to the deterministic gates rather than becoming a human gate.
-3. **Trusted merge controller** — rechecks the exact SHA, changed paths, CI, React Doctor's
-   exact-head result, Vercel preview, the automation decision, and mergeability; skips a
-   failing candidate without stalling green siblings; updates behind branches through
-   GitHub's API; merges at most one PR; then pauses until post-merge CI, React Doctor, the
-   matching Vercel Production deployment, and a canonical live-site smoke succeed.
+1. **Stops** when no Dependabot PR is open, or when current `main` has not passed CI, React
+   Doctor, the Vercel Production deployment, and the canonical live-site smoke.
+2. **Applies the admission policy** to each PR's current head: opened by Dependabot against
+   `main` from this repository, every commit signed by Dependabot or GitHub Actions, only root
+   `package.json` / `package-lock.json` changed, readable Dependabot metadata, and no npm
+   maintainer change. Package name, SemVer class, and grouping do not matter.
+3. **Requires the exact-head gates**: `quality`, `react-doctor`, `supabase-integration`, `Vercel`,
+   a React Doctor result with no errors, and `Supabase Preview` where it reports. A missing,
+   pending, skipped, stale, or failed gate withholds the merge.
+4. **Refreshes** a green PR that is behind `main`, dispatches its checks, and waits for them.
+5. **Merges at most one PR**, then dispatches post-merge verification. If other updates are open
+   it queues one follow-up run, which starts again at step 1.
 
-Every verified, manifest-only root npm update may enter the queue regardless of package
-name/type, SemVer class, grouping, or tool ownership. Maintainer-modified, source-changing,
-migration-changing, or otherwise untrusted PRs are rejected before review. Executable policy
+A PR that fails the admission policy stays open for a person, with the `dependencies:blocked`
+label and a failed `Dependabot Auto-Merge` status that gives the reason. Merge it by hand or
+close it. To hold an eligible PR, convert it to a draft. A PR that conflicts with `main` waits
+for a Dependabot rebase; Dependabot will not rebase a branch the controller has refreshed, so
+comment `@dependabot recreate` on it.
 
-- regression tests: `.github/scripts/dependency-automation.cjs` and
-  `.github/scripts/dependency-automation.test.cjs` (they change together). SOP:
-  `.github/codex/dependabot-sop-and-examples.md`. `OPENAI_API_KEY` is a repository Actions
-  secret; never copy it into source, logs, PR text, Dependabot secrets, or an agent workspace.
+The controller starts when CI, React Doctor, or the Supabase integration completes on a
+`dependabot/**` branch, once a day at 21:17 UTC, and on demand:
+
+```bash
+gh workflow run dependabot-automerge.yml --ref main
+```
+
+Checks started with `GITHUB_TOKEN` emit no completion event, so a run waits for the checks it
+dispatches (up to 12 minutes for `main`, 20 for PR heads). The daily run picks up anything later,
+such as a delayed Vercel status or a rerun of a failed check on `main`.
+
+Policy, workflow subscriptions, and regression tests change together:
+`.github/scripts/dependency-automation.cjs` and `.github/scripts/dependency-automation.test.cjs`.
+The tests fail if a subscribed workflow is renamed without updating the controller. Do not use
+`pull_request_target`: GitHub blocks it on public repositories by default.
 
 ## Shipping to production
 

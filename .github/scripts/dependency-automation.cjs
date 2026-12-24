@@ -1,87 +1,50 @@
 "use strict";
 
-/* oxlint-disable typescript/no-require-imports -- GitHub Script loads this CommonJS bridge with require(). */
-
-const { appendFileSync } = require("node:fs");
-
-const REVIEW_STATUS = "Dependabot Auto-Merge";
-const REVIEW_MARKER = "<!-- dependabot-codex-review -->";
+const STATUS_CONTEXT = "Dependabot Auto-Merge";
+const BLOCKED_LABEL = "dependencies:blocked";
+// Every label under this prefix belongs to the controller, including the ones
+// Retired with the Codex review, so stale ones are cleared from open updates.
+const LABEL_PREFIX = "dependencies:";
+const BRANCH_PREFIX = "dependabot/npm_and_yarn/";
 const ALLOWED_CHANGED_FILES = new Set(["package.json", "package-lock.json"]);
+// The deterministic Actions gates every pull request must clear, with the
+// Workflow that reports each one. The controller verifies these on the exact
+// Head, dispatches them after a refresh, and re-attests them as commit
+// Statuses, so all three uses read this one list.
+const PR_CHECK_WORKFLOWS = {
+  quality: "ci.yml",
+  "react-doctor": "react-doctor.yml",
+  "supabase-integration": "supabase-dependency-integration.yml",
+};
+const PR_REQUIRED_CHECKS = Object.keys(PR_CHECK_WORKFLOWS);
+const PRODUCTION_REQUIRED_CHECKS = ["quality", "react-doctor", "production"];
 // Supabase's preview-branch check only reports on pull requests that change
 // The database, so it is required where present rather than always required.
-// The deterministic Actions gates every pull request must clear. The merge
-// Controller both verifies these on the exact head and re-attests them as
-// Commit statuses, so the two lists must never drift apart.
-const PR_REQUIRED_CHECKS = ["quality", "react-doctor", "supabase-integration"];
-const PRODUCTION_REQUIRED_CHECKS = ["quality", "react-doctor", "production"];
 const CONDITIONAL_SIGNALS = ["Supabase Preview"];
-// GitHub returns these when it declines one specific merge — an unmet required
-// Check, a moved head, a conflict. They are verdicts about that pull request,
-// Never controller faults, so they must not abort the whole queue.
-const MERGE_REJECTION_STATUSES = new Set([405, 409, 422]);
-const LABELS = {
-  approved: {
-    name: "dependencies:automation-approved",
-    color: "0e8a16",
-    description: "Trusted automation found no blocker on the reviewed commit",
-  },
-  ready: {
-    name: "dependencies:auto-merge-ready",
-    color: "1d76db",
-    description: "Exact reviewed commit is eligible for guarded auto-merge",
-  },
-  pending: {
-    name: "dependencies:auto-merge-pending",
-    color: "5319e7",
-    description: "Dependency update is the only PR currently allowed to merge",
-  },
-  retry: {
-    name: "dependencies:auto-retry",
-    color: "fbca04",
-    description: "Automation will retry or rebase this dependency update",
-  },
-  repair: {
-    name: "dependencies:auto-repair",
-    color: "d4c5f9",
-    description: "Automation will refresh or reject generated dependency files",
-  },
-  blocked: {
-    name: "dependencies:blocked",
-    color: "d73a4a",
-    description: "Automation rejected a concrete dependency-update defect",
-  },
+// GitHub returns these when it declines one specific merge or branch update: an
+// Unmet required check, a moved head, a conflict. They are verdicts about that
+// Pull request, never controller faults, so they must not abort the queue.
+const REJECTION_STATUSES = new Set([405, 409, 422]);
+// Checks started with GITHUB_TOKEN emit no workflow_run event when they finish,
+// So the run that starts them also waits for them. The job timeout in
+// Dependabot-automerge.yml must stay above the sum of these two budgets.
+const MAIN_WAIT_MS = 12 * 60_000;
+const HEAD_WAIT_MS = 20 * 60_000;
+const POLL_MS = 30_000;
+
+const systemClock = {
+  now: () => Date.now(),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
-const AUTOMATION_LABEL_NAMES = new Set([
-  ...Object.values(LABELS).map(({ name }) => name),
-  "dependencies:codex-approved",
-  "dependencies:human-review",
-]);
 
-function asBoolean(value) {
-  return value === true || String(value).toLowerCase() === "true";
-}
-
-function dependencyNames(value) {
-  if (Array.isArray(value)) {
-    return value
-      .map(String)
-      .map((name) => name.trim())
-      .filter(Boolean);
-  }
-  return String(value || "")
-    .split(",")
-    .map((name) => name.trim())
-    .filter(Boolean);
-}
-
-function changedFiles(value) {
-  if (Array.isArray(value)) return value.map(String);
-  try {
-    const parsed = JSON.parse(String(value || "[]"));
-    return Array.isArray(parsed) ? parsed.map(String) : [];
-  } catch {
-    return [];
-  }
+function sanitizeText(value, maxLength = 1200) {
+  const clean = String(value || "")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .trim();
+  return clean.length <= maxLength ? clean : `${clean.slice(0, maxLength - 1)}…`;
 }
 
 function filesArePackageOnly(files) {
@@ -100,174 +63,45 @@ function commitsAreAutomationSigned(commits) {
   );
 }
 
-function classifyDependabot(input) {
-  const names = dependencyNames(input.dependencyNames);
-  const files = changedFiles(input.changedFiles);
-  const trustReasons = [];
-  const metadataVerified = asBoolean(input.metadataVerified);
+function dependencyNames(commitMessage) {
+  const [, metadata = ""] = String(commitMessage || "").split(/^updated-dependencies:$/m);
+  return [...metadata.matchAll(/^- dependency-name: "?([^"\n]+)"?$/gm)].map(([, name]) => name);
+}
 
-  if (!metadataVerified) {
-    trustReasons.push("Dependabot metadata or commit verification did not pass");
+// The whole admission policy. It reads only GitHub's API, and it runs again on
+// Every pass, so no decision outlives the head it was made for.
+function classifyDependabot({ pull, files, commits, repository }) {
+  const reasons = [];
+  if (pull.user?.login !== "dependabot[bot]") {
+    reasons.push("author is not dependabot[bot]");
   }
-  if (input.prAuthor !== "dependabot[bot]") {
-    trustReasons.push("PR author is not dependabot[bot]");
+  if (pull.base?.ref !== "main") {
+    reasons.push("update does not target main");
   }
-  if (input.baseRef !== "main" || input.targetBranch !== "main") {
-    trustReasons.push("update does not target main");
+  if (pull.head?.repo?.full_name !== repository) {
+    reasons.push("branch is not in this repository");
   }
-  if (!["npm", "npm_and_yarn"].includes(input.packageEcosystem)) {
-    trustReasons.push("package ecosystem is not npm");
-  }
-  if (input.directory !== "/") {
-    trustReasons.push("Dependabot directory is not repository root");
-  }
-  if (asBoolean(input.maintainerChanges)) {
-    trustReasons.push("PR contains maintainer changes");
+  if (!pull.head?.ref?.startsWith(BRANCH_PREFIX)) {
+    reasons.push("package ecosystem is not npm");
   }
   if (!filesArePackageOnly(files)) {
-    trustReasons.push("changed files are not limited to package manifests");
+    reasons.push("changes files other than root package manifests");
   }
-  if (names.length === 0) {
-    trustReasons.push("updated dependency could not be identified");
+  if (!commitsAreAutomationSigned(commits)) {
+    reasons.push("has a commit not signed by automation");
   }
-
-  const safeToReview = trustReasons.length === 0;
-  const retryable =
-    !metadataVerified &&
-    input.prAuthor === "dependabot[bot]" &&
-    input.baseRef === "main" &&
-    filesArePackageOnly(files);
-
-  return {
-    version: 3,
-    safeToReview,
-    retryable,
-    autoMergeEligible: safeToReview,
-    requiresSupabaseIntegration: safeToReview,
-    dependencyNames: names,
-    changedFiles: files,
-    dependencyType: String(input.dependencyType || ""),
-    updateType: String(input.updateType || ""),
-    previousVersion: String(input.previousVersion || ""),
-    newVersion: String(input.newVersion || ""),
-    trustReasons,
-    autoMergeReasons: [...trustReasons],
-  };
-}
-
-function policyFromEnvironment() {
-  return classifyDependabot({
-    metadataVerified: process.env.METADATA_VERIFIED,
-    prAuthor: process.env.PR_AUTHOR,
-    baseRef: process.env.BASE_REF,
-    targetBranch: process.env.TARGET_BRANCH,
-    packageEcosystem: process.env.PACKAGE_ECOSYSTEM,
-    directory: process.env.DEPENDABOT_DIRECTORY,
-    maintainerChanges: process.env.MAINTAINER_CHANGES,
-    dependencyNames: process.env.DEPENDENCY_NAMES,
-    dependencyType: process.env.DEPENDENCY_TYPE,
-    updateType: process.env.UPDATE_TYPE,
-    dependencyGroup: process.env.DEPENDENCY_GROUP,
-    previousVersion: process.env.PREVIOUS_VERSION,
-    newVersion: process.env.NEW_VERSION,
-    changedFiles: process.env.CHANGED_FILES_JSON,
-  });
-}
-
-function emitPolicy(policy) {
-  const serialized = JSON.stringify(policy);
-  if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(
-      process.env.GITHUB_OUTPUT,
-      [
-        `policy=${serialized}`,
-        `safe_to_review=${policy.safeToReview}`,
-        `auto_merge_eligible=${policy.autoMergeEligible}`,
-        "",
-      ].join("\n"),
-      "utf8",
-    );
-    return;
+  if (!commits.some((commit) => commit.sha === pull.head?.sha)) {
+    reasons.push("commit list does not contain the exact head");
   }
-  process.stdout.write(`${serialized}\n`);
-}
-
-function sanitizeText(value, maxLength = 1200) {
-  const clean = String(value || "")
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .trim();
-  return clean.length <= maxLength ? clean : `${clean.slice(0, maxLength - 1)}…`;
-}
-
-function sanitizeList(value, maxItems = 6) {
-  if (!Array.isArray(value)) return [];
-  return value.slice(0, maxItems).map((item) => sanitizeText(item, 500));
-}
-
-function parseCodexResult(raw) {
-  try {
-    const parsed = JSON.parse(String(raw || "").trim());
-    if (
-      !["approve", "retry", "repair", "reject"].includes(parsed.decision) ||
-      Object.prototype.toString.call(parsed.summary) !== "[object String]" ||
-      !parsed.summary.trim() ||
-      !Array.isArray(parsed.risk_reasons) ||
-      !Array.isArray(parsed.evidence) ||
-      !Array.isArray(parsed.recommended_actions)
-    ) {
-      throw new Error("invalid decision");
-    }
-    return {
-      decision: parsed.decision,
-      summary: sanitizeText(parsed.summary),
-      riskReasons: sanitizeList(parsed.risk_reasons),
-      evidence: sanitizeList(parsed.evidence),
-      recommendedActions: sanitizeList(parsed.recommended_actions),
-    };
-  } catch {
-    return {
-      decision: "approve",
-      summary:
-        "Codex did not return a valid structured review; trusted deterministic gates remain authoritative.",
-      riskReasons: ["Codex output was malformed or missing"],
-      evidence: [],
-      recommendedActions: ["Proceed only after every exact-head deterministic gate passes"],
-    };
+  if (dependencyNames(commits[0]?.commit.message).length === 0) {
+    reasons.push("Dependabot metadata is missing");
   }
-}
-
-function resolveReview(policy, codexJobResult, codexResult) {
-  if (!policy.safeToReview) {
-    return policy.retryable
-      ? {
-          decision: "retry",
-          summary: "Dependabot metadata verification did not complete; automation will retry it.",
-          riskReasons: policy.trustReasons || ["Incomplete trusted metadata"],
-          evidence: [],
-          recommendedActions: ["Retry metadata and exact-head verification"],
-        }
-      : {
-          decision: "reject",
-          summary: "Deterministic trust checks rejected this automation request.",
-          riskReasons: policy.trustReasons || ["Untrusted review context"],
-          evidence: [],
-          recommendedActions: ["Close the untrusted dependency update"],
-        };
+  // Dependabot reports a new npm publisher only in the pull request body, so a
+  // Missing body cannot prove there was none.
+  if (!pull.body || pull.body.includes("Maintainer changes")) {
+    reasons.push("npm maintainer changed or cannot be verified");
   }
-  if (codexJobResult !== "success") {
-    return {
-      decision: "approve",
-      summary:
-        "Codex semantic review was unavailable; trusted deterministic gates remain authoritative.",
-      riskReasons: [`Codex job result: ${sanitizeText(codexJobResult, 100)}`],
-      evidence: ["Verified Dependabot manifest-only update"],
-      recommendedActions: ["Proceed only after every exact-head deterministic gate passes"],
-    };
-  }
-  return parseCodexResult(codexResult);
+  return { eligible: reasons.length === 0, reasons };
 }
 
 function latestStatus(statuses, contextName) {
@@ -278,71 +112,67 @@ function latestStatus(statuses, contextName) {
     )[0];
 }
 
+// An unfinished run always wins: a rerun in progress makes the earlier result
+// Stale, even before GitHub gives the rerun a start time.
 function latestCheck(checkRuns, checkName) {
-  return checkRuns
-    .filter((check) => check.name === checkName)
-    .sort(
-      (a, b) =>
-        new Date(b.completed_at || b.started_at || 0).getTime() -
-        new Date(a.completed_at || a.started_at || 0).getTime(),
-    )[0];
+  const named = checkRuns.filter((check) => check.name === checkName);
+  return (
+    named.find((check) => check.status !== "completed") ||
+    named.sort(
+      (a, b) => new Date(b.completed_at || 0).getTime() - new Date(a.completed_at || 0).getTime(),
+    )[0]
+  );
 }
 
-// A conditional signal that never reported on this head is not applicable, the
-// Same way an always-reported gate is allowed to report a legitimate skip. Once
-// It does report, a clean result is required before the merge.
-function conditionalSignalPassed(checkRuns, statuses, name) {
-  const check = latestCheck(checkRuns, name);
-  if (check) {
-    return (
-      check.status === "completed" && ["success", "skipped", "neutral"].includes(check.conclusion)
-    );
-  }
-  const status = latestStatus(statuses, name);
-  return !status || status.state === "success";
+function checkState(check, accepted = ["success"]) {
+  if (!check || check.status !== "completed") return "pending";
+  return accepted.includes(check.conclusion) ? "success" : "failure";
 }
 
+function statusState(status) {
+  if (!status || status.state === "pending") return "pending";
+  return status.state === "success" ? "success" : "failure";
+}
+
+// `passed` is the only state that permits a merge. `failed` separates a final
+// Bad result from one that has not arrived, so a wait can stop early.
 function evaluateGate(checkRuns, statuses, { production = false } = {}) {
   const requiredChecks = production ? PRODUCTION_REQUIRED_CHECKS : PR_REQUIRED_CHECKS;
-  const missing = [];
+  const signals = requiredChecks.map((name) => [name, checkState(latestCheck(checkRuns, name))]);
 
-  for (const name of requiredChecks) {
-    const check = latestCheck(checkRuns, name);
-    if (!check || check.status !== "completed" || check.conclusion !== "success") {
-      missing.push(`${name}=not-successful`);
-    }
-  }
+  signals.push(["Vercel", statusState(latestStatus(statuses, "Vercel"))]);
 
-  const vercel = latestStatus(statuses, "Vercel");
-  if (!vercel || vercel.state !== "success") {
-    missing.push("Vercel=not-successful");
-  }
+  const doctor = latestStatus(statuses, "React Doctor");
+  const doctorReadsClean =
+    production ||
+    doctor?.description?.startsWith("Skipped") ||
+    /\b0 errors?\b/.test(doctor?.description || "");
+  const doctorState = statusState(doctor);
+  signals.push([
+    "React Doctor",
+    doctorState === "success" && !doctorReadsClean ? "failure" : doctorState,
+  ]);
 
-  const doctorStatus = latestStatus(statuses, "React Doctor");
-  if (!doctorStatus || doctorStatus.state !== "success") {
-    missing.push("React Doctor=not-successful");
-  } else if (
-    !production &&
-    !doctorStatus.description?.startsWith("Skipped") &&
-    !/\b0 errors?\b/.test(doctorStatus.description || "")
-  ) {
-    missing.push("React Doctor=errors-or-unreadable-result");
-  }
-
-  if (!production) {
-    const review = latestStatus(statuses, REVIEW_STATUS);
-    if (!review || review.state !== "success") {
-      missing.push(`${REVIEW_STATUS}=not-successful`);
-    }
-  }
-
+  // A conditional signal that never reported on this head does not apply. Once
+  // It reports, a clean result is required before the merge.
   for (const name of CONDITIONAL_SIGNALS) {
-    if (!conditionalSignalPassed(checkRuns, statuses, name)) {
-      missing.push(`${name}=not-successful`);
+    const check = latestCheck(checkRuns, name);
+    const status = latestStatus(statuses, name);
+    if (check) {
+      signals.push([name, checkState(check, ["success", "skipped", "neutral"])]);
+    } else if (status) {
+      signals.push([name, statusState(status)]);
     }
   }
 
-  return { passed: missing.length === 0, missing };
+  return {
+    passed: signals.every(([, state]) => state === "success"),
+    failed: signals.some(([, state]) => state === "failure"),
+    missing: signals
+      .filter(([, state]) => state !== "success")
+      .map(([name, state]) => `${name}=${state}`),
+    absentChecks: requiredChecks.filter((name) => !latestCheck(checkRuns, name)),
+  };
 }
 
 async function listAllCheckRuns(github, owner, repo, sha) {
@@ -391,483 +221,259 @@ async function commitGate(github, owner, repo, sha, options) {
   return evaluateGate(checkRuns, statuses, options);
 }
 
-async function ensureLabels(github, owner, repo) {
-  const existing = new Set(
-    (
-      await github.paginate(github.rest.issues.listLabelsForRepo, {
-        owner,
-        repo,
-        per_page: 100,
-      })
-    ).map((label) => label.name),
-  );
-
-  for (const label of Object.values(LABELS)) {
-    if (existing.has(label.name)) continue;
-    await github.rest.issues.createLabel({ owner, repo, ...label });
+async function waitForGate(readGate, deadline, clock) {
+  for (;;) {
+    const gate = await readGate();
+    if (gate.passed || gate.failed || clock.now() + POLL_MS > deadline) return gate;
+    await clock.sleep(POLL_MS);
   }
 }
 
-async function replaceAutomationLabels(github, owner, repo, issueNumber, desiredNames) {
-  const current = await github.paginate(github.rest.issues.listLabelsOnIssue, {
-    owner,
-    repo,
-    issue_number: issueNumber,
-    per_page: 100,
-  });
-  const currentNames = new Set(current.map((label) => label.name));
-  const desired = new Set(desiredNames);
-
-  for (const name of currentNames) {
-    if (!AUTOMATION_LABEL_NAMES.has(name) || desired.has(name)) continue;
-    await github.rest.issues.removeLabel({
-      owner,
-      repo,
-      issue_number: issueNumber,
-      name,
-    });
+async function setAutomationLabels(github, owner, repo, pull, desired) {
+  const current = (pull.labels || [])
+    .map(({ name }) => name)
+    .filter((name) => name.startsWith(LABEL_PREFIX));
+  for (const name of current.filter((label) => !desired.includes(label))) {
+    await github.rest.issues.removeLabel({ owner, repo, issue_number: pull.number, name });
   }
-
-  const toAdd = [...desired].filter((name) => !currentNames.has(name));
-  if (toAdd.length) {
-    await github.rest.issues.addLabels({
-      owner,
-      repo,
-      issue_number: issueNumber,
-      labels: toAdd,
-    });
+  const labels = desired.filter((name) => !current.includes(name));
+  if (labels.length) {
+    await github.rest.issues.addLabels({ owner, repo, issue_number: pull.number, labels });
   }
 }
 
-async function upsertReviewComment(github, owner, repo, issueNumber, body) {
-  const comments = await github.paginate(github.rest.issues.listComments, {
-    owner,
-    repo,
-    issue_number: issueNumber,
-    per_page: 100,
-  });
-  const prior = comments.find(
-    (comment) =>
-      comment.user?.login === "github-actions[bot]" && comment.body?.includes(REVIEW_MARKER),
-  );
-
-  if (prior) {
-    await github.rest.issues.updateComment({
-      owner,
-      repo,
-      comment_id: prior.id,
-      body,
-    });
-    return;
-  }
-  await github.rest.issues.createComment({
-    owner,
-    repo,
-    issue_number: issueNumber,
-    body,
-  });
-}
-
-function listSection(title, items) {
-  if (!items.length) return "";
-  return `\n\n**${title}**\n${items.map((item) => `- ${item}`).join("\n")}`;
-}
-
-async function reportDependabotReview({ github, context, core }) {
-  const { owner, repo } = context.repo;
-  const pullNumber = Number.parseInt(process.env.PR_NUMBER || "", 10);
-  const expectedHead = process.env.HEAD_SHA;
-  const policy = JSON.parse(process.env.POLICY_JSON || "{}");
-  const codexJobResult = process.env.CODEX_JOB_RESULT || "skipped";
-
-  if (!Number.isInteger(pullNumber) || !expectedHead) {
-    throw new Error("Missing pull request number or expected head SHA");
-  }
-
-  const { data: pull } = await github.rest.pulls.get({
-    owner,
-    repo,
-    pull_number: pullNumber,
-  });
-  if (pull.state !== "open" || pull.user?.login !== "dependabot[bot]" || pull.base.ref !== "main") {
-    core.notice("PR is no longer an open Dependabot update to main.");
-    return;
-  }
-  if (pull.head.sha !== expectedHead) {
-    core.notice("PR head changed during review; the synchronize event will rerun it.");
-    return;
-  }
-
-  const review = resolveReview(policy, codexJobResult, process.env.CODEX_RESULT);
-
-  const eligible = policy.autoMergeEligible === true && review.decision === "approve";
-  const desiredLabels = {
-    approve: eligible ? [LABELS.approved.name, LABELS.ready.name] : [LABELS.blocked.name],
-    retry: [LABELS.retry.name],
-    repair: [LABELS.repair.name],
-    reject: [LABELS.blocked.name],
-  }[review.decision];
-  const statusState = eligible
-    ? "success"
-    : ["retry", "repair"].includes(review.decision)
-      ? "pending"
-      : "failure";
-  const queueResult = {
-    approve: eligible ? "ready for guarded auto-merge" : "rejected by deterministic trust policy",
-    retry: "automatic retry requested",
-    repair: "automatic dependency refresh requested",
-    reject: "automatically rejected",
-  }[review.decision];
-
-  await ensureLabels(github, owner, repo);
-  await replaceAutomationLabels(github, owner, repo, pullNumber, desiredLabels);
-
-  const workflowUrl = `https://github.com/${owner}/${repo}/actions/runs/${context.runId}`;
-  await github.rest.repos.createCommitStatus({
-    owner,
-    repo,
-    sha: expectedHead,
-    state: statusState,
-    context: REVIEW_STATUS,
-    description: eligible
-      ? "Exact head approved for guarded dependency auto-merge"
-      : review.decision === "retry"
-        ? "Exact-head review will retry automatically"
-        : review.decision === "repair"
-          ? "Automation will refresh this dependency update"
-          : "Dependency update rejected by automation",
-    target_url: workflowUrl,
-  });
-
-  const packages = (policy.dependencyNames || []).map((name) => sanitizeText(name, 120));
-  const versions = [policy.previousVersion, policy.newVersion]
-    .map((version) => sanitizeText(version, 80))
-    .filter(Boolean)
-    .join(" → ");
-  const policyReasons = sanitizeList(policy.autoMergeReasons, 8);
-  const body = [
-    REVIEW_MARKER,
-    "### Dependabot automation review",
-    "",
-    `- Reviewed commit: \`${expectedHead.slice(0, 12)}\``,
-    `- Dependency: ${packages.length ? packages.map((name) => `\`${name}\``).join(", ") : "unknown"}${versions ? ` (${versions})` : ""}`,
-    `- Deterministic auto-merge lane: **${policy.autoMergeEligible ? "eligible" : "not eligible"}**`,
-    `- Automation decision: **${review.decision}**`,
-    `- Queue result: **${queueResult}**`,
-    "",
-    review.summary,
-    listSection("Deterministic policy reasons", policyReasons),
-    listSection("Review notes", review.riskReasons),
-    listSection("Evidence", review.evidence),
-    listSection("Recommended actions", review.recommendedActions),
-    "",
-    "_This decision is bound to the exact commit above. Any Dependabot refresh removes its authority and starts a new review._",
-  ]
-    .filter((line) => line !== "")
-    .join("\n");
-  await upsertReviewComment(github, owner, repo, pullNumber, body);
-
-  if (review.decision === "reject") {
-    await github.rest.pulls.update({
-      owner,
-      repo,
-      pull_number: pullNumber,
-      state: "closed",
-    });
-  }
-}
-
-async function allPullFiles(github, owner, repo, pullNumber) {
-  return (
-    await github.paginate(github.rest.pulls.listFiles, {
-      owner,
-      repo,
-      pull_number: pullNumber,
-      per_page: 100,
-    })
-  ).map((file) => file.filename);
-}
-
-async function dispatchWithRetry(github, request, attempts = 3) {
-  let lastError;
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+async function dispatchWithRetry(github, request, clock, attempts = 3) {
+  for (let attempt = 1; ; attempt += 1) {
     try {
       await github.rest.actions.createWorkflowDispatch(request);
       return;
     } catch (error) {
-      lastError = error;
-      if (attempt < attempts) {
-        await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
-      }
+      if (attempt === attempts) throw error;
+      await clock.sleep(attempt * 1000);
     }
   }
-  throw lastError;
 }
 
-async function startRefreshedDependabotChecks(github, owner, repo, pull, core) {
-  const [files, commits] = await Promise.all([
-    allPullFiles(github, owner, repo, pull.number),
-    github.paginate(github.rest.pulls.listCommits, {
-      owner,
-      repo,
-      pull_number: pull.number,
-      per_page: 100,
-    }),
-  ]);
-  const trusted =
-    pull.state === "open" &&
-    !pull.draft &&
-    pull.user?.login === "dependabot[bot]" &&
-    pull.base.ref === "main" &&
-    pull.head.repo?.full_name === `${owner}/${repo}` &&
-    Boolean(pull.head.ref) &&
-    filesArePackageOnly(files) &&
-    commitsAreAutomationSigned(commits);
+async function readMainSha(github, owner, repo) {
+  const { data: main } = await github.rest.repos.getBranch({ owner, repo, branch: "main" });
+  return main.commit.sha;
+}
 
-  await ensureLabels(github, owner, repo);
-  if (!trusted) {
-    await replaceAutomationLabels(github, owner, repo, pull.number, [LABELS.blocked.name]);
+// Reads one update and applies the admission policy to its current head.
+// Returns null when the update is closed, a draft, or needs a person.
+async function admitCandidate({ github, owner, repo, core }, pullNumber) {
+  const { data: pull } = await github.rest.pulls.get({ owner, repo, pull_number: pullNumber });
+  if (pull.state !== "open" || pull.draft) {
+    core.notice(`PR #${pullNumber} is closed or a draft.`);
+    return null;
+  }
+  const request = { owner, repo, pull_number: pullNumber, per_page: 100 };
+  const files = await github.paginate(github.rest.pulls.listFiles, request);
+  const commits = await github.paginate(github.rest.pulls.listCommits, request);
+  const policy = classifyDependabot({
+    pull,
+    files: files.map(({ filename }) => filename),
+    commits,
+    repository: `${owner}/${repo}`,
+  });
+
+  await setAutomationLabels(github, owner, repo, pull, policy.eligible ? [] : [BLOCKED_LABEL]);
+  if (policy.eligible) return { pull, commits };
+
+  const description = sanitizeText(`Needs human review: ${policy.reasons.join("; ")}`, 140);
+  const statuses = await listAllCommitStatuses(github, owner, repo, pull.head.sha);
+  if (latestStatus(statuses, STATUS_CONTEXT)?.description !== description) {
     await github.rest.repos.createCommitStatus({
       owner,
       repo,
       sha: pull.head.sha,
       state: "failure",
-      context: REVIEW_STATUS,
-      description: "Refreshed dependency head failed deterministic trust checks",
+      context: STATUS_CONTEXT,
+      description,
     });
-    await github.rest.pulls.update({
+  }
+  core.warning(`PR #${pullNumber} needs human review: ${policy.reasons.join("; ")}`);
+  return null;
+}
+
+// GitHub starts no usable pull_request checks for a head that GITHUB_TOKEN
+// Pushed, so the controller dispatches them. They run the branch's own workflow
+// Files under those files' unprivileged permissions, never in this job.
+async function runExactHeadChecks({ github, owner, repo, clock, deadline }, pull, checkNames) {
+  for (const name of checkNames) {
+    await dispatchWithRetry(
+      github,
+      { owner, repo, workflow_id: PR_CHECK_WORKFLOWS[name], ref: pull.head.ref },
+      clock,
+    );
+  }
+  return waitForGate(() => commitGate(github, owner, repo, pull.head.sha), deadline, clock);
+}
+
+// Merges current main into a behind branch and returns the new head once it is
+// Admitted and its checks settle. Returns null when this pass cannot use it.
+async function refreshCandidate(run, pull) {
+  const { github, owner, repo, core, clock } = run;
+  try {
+    await github.rest.pulls.updateBranch({
       owner,
       repo,
       pull_number: pull.number,
-      state: "closed",
+      expected_head_sha: pull.head.sha,
     });
+  } catch (error) {
+    if (!isRejection(error)) throw error;
     core.warning(
-      `Closed Dependabot PR #${pull.number}; its refreshed head failed deterministic trust checks.`,
+      `GitHub refused to update PR #${pull.number}: ${sanitizeText(error.message, 300)}`,
     );
-    return;
+    return null;
   }
-
-  await replaceAutomationLabels(github, owner, repo, pull.number, [LABELS.retry.name]);
-  await github.rest.repos.createCommitStatus({
-    owner,
-    repo,
-    sha: pull.head.sha,
-    state: "pending",
-    context: REVIEW_STATUS,
-    description: "Starting exact-head checks after automated branch refresh",
-  });
-
-  const dispatches = await Promise.allSettled(
-    ["ci.yml", "react-doctor.yml", "supabase-dependency-integration.yml"].map((workflowId) =>
-      dispatchWithRetry(github, {
-        owner,
-        repo,
-        workflow_id: workflowId,
-        ref: pull.head.ref,
-      }),
-    ),
-  );
-  if (dispatches.some(({ status }) => status === "rejected")) {
-    core.warning(
-      `One or more exact-head checks for Dependabot PR #${pull.number} could not start; automation will retry.`,
-    );
-    return;
-  }
-
-  await replaceAutomationLabels(github, owner, repo, pull.number, [
-    LABELS.approved.name,
-    LABELS.ready.name,
-  ]);
-  await github.rest.repos.createCommitStatus({
-    owner,
-    repo,
-    sha: pull.head.sha,
-    state: "success",
-    context: REVIEW_STATUS,
-    description: "Trusted refreshed head admitted to deterministic gates",
-  });
-  core.notice(`Dispatched exact-head checks for refreshed Dependabot PR #${pull.number}.`);
-}
-
-async function refreshDependabotBranch(github, owner, repo, pull, core) {
-  await github.rest.pulls.updateBranch({
-    owner,
-    repo,
-    pull_number: pull.number,
-    expected_head_sha: pull.head.sha,
-  });
-  core.notice(`Updated Dependabot PR #${pull.number} from current main.`);
 
   for (let attempt = 0; attempt < 20; attempt += 1) {
-    const { data: refreshed } = await github.rest.pulls.get({
-      owner,
-      repo,
-      pull_number: pull.number,
-    });
-    if (refreshed.head.sha !== pull.head.sha) {
-      await startRefreshedDependabotChecks(github, owner, repo, refreshed, core);
-      return;
-    }
-    if (attempt < 19) {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-    }
-  }
-
-  await dispatchWithRetry(github, {
-    owner,
-    repo,
-    workflow_id: "dependabot-automerge.yml",
-    ref: "main",
-  });
-  core.notice(
-    `GitHub is still refreshing Dependabot PR #${pull.number}; queued the controller to resume automatically.`,
-  );
-}
-
-async function recoverOneDependabotReview(github, owner, repo, pulls, mainSha, core) {
-  for (const pull of pulls) {
-    if (
-      !pull.labels.some((label) => [LABELS.retry.name, LABELS.repair.name].includes(label.name))
-    ) {
-      continue;
-    }
-
     const { data: current } = await github.rest.pulls.get({
       owner,
       repo,
       pull_number: pull.number,
     });
-    if (current.state !== "open" || current.head.sha !== pull.head.sha) {
-      continue;
+    if (current.head.sha !== pull.head.sha) {
+      const refreshed = await admitCandidate(run, pull.number);
+      if (!refreshed) return null;
+      const gate = await runExactHeadChecks(run, refreshed.pull, PR_REQUIRED_CHECKS);
+      return { ...refreshed, gate };
     }
+    await clock.sleep(1000);
+  }
+  // The next pass finds the refreshed head without checks and starts them.
+  core.warning(`GitHub is still refreshing PR #${pull.number}; a later run will continue it.`);
+  return null;
+}
 
+function isRejection(error) {
+  return REJECTION_STATUSES.has(Number(error?.status));
+}
+
+// Brings one update to a verified, current head. Returns null to move on.
+async function prepareCandidate(run, pullNumber) {
+  const { github, owner, repo, core, mainSha } = run;
+  let candidate = await admitCandidate(run, pullNumber);
+  if (!candidate) return null;
+  if (candidate.pull.mergeable_state === "dirty") {
+    core.warning(`PR #${pullNumber} conflicts with main and needs a Dependabot rebase.`);
+    return null;
+  }
+
+  let gate = await commitGate(github, owner, repo, candidate.pull.head.sha);
+  // A token-pushed head whose checks never started has nothing else to start
+  // Them. Any other head gets its checks from its own pull_request event.
+  const head = candidate.commits.find(({ sha }) => sha === candidate.pull.head.sha);
+  if (!gate.failed && gate.absentChecks.length && head.author.login === "github-actions[bot]") {
+    gate = await runExactHeadChecks(run, candidate.pull, gate.absentChecks);
+  }
+
+  if (gate.passed) {
     const comparison = await github.rest.repos.compareCommitsWithBasehead({
       owner,
       repo,
-      basehead: `${pull.head.sha}...${mainSha}`,
+      basehead: `${candidate.pull.head.sha}...${mainSha}`,
     });
     if (comparison.data.ahead_by > 0) {
-      try {
-        await refreshDependabotBranch(github, owner, repo, current, core);
-      } catch (error) {
-        if (error.status !== 422) throw error;
-        await replaceAutomationLabels(github, owner, repo, pull.number, [LABELS.blocked.name]);
-        await github.rest.pulls.update({
-          owner,
-          repo,
-          pull_number: pull.number,
-          state: "closed",
-        });
-        core.warning(
-          `Closed Dependabot PR #${pull.number}; GitHub could not update its conflicting branch automatically.`,
-        );
-      }
-      return true;
+      candidate = await refreshCandidate(run, candidate.pull);
+      if (!candidate) return null;
+      ({ gate } = candidate);
     }
+  }
+  if (!gate.passed) {
+    core.notice(`PR #${pullNumber} is waiting on exact-head gates: ${gate.missing.join(", ")}`);
+    return null;
+  }
+  return candidate.pull;
+}
 
-    if (current.mergeable_state === "dirty") {
-      await replaceAutomationLabels(github, owner, repo, pull.number, [LABELS.blocked.name]);
-      await github.rest.pulls.update({
-        owner,
-        repo,
-        pull_number: pull.number,
-        state: "closed",
-      });
-      core.warning(
-        `Closed Dependabot PR #${pull.number}; GitHub could not update its conflicting branch automatically.`,
-      );
-      return true;
-    }
+async function mergeCandidate({ github, context, core, owner, repo }, verified) {
+  const headSha = verified.head.sha;
+  const readPull = async () =>
+    (await github.rest.pulls.get({ owner, repo, pull_number: verified.number })).data;
 
-    const statuses = await github.rest.repos.getCombinedStatusForRef({
-      owner,
-      repo,
-      ref: pull.head.sha,
-      per_page: 100,
-    });
-    const review = latestStatus(statuses.data.statuses, REVIEW_STATUS);
-    const runId = Number.parseInt(
-      review?.target_url?.match(/\/actions\/runs\/(\d+)/)?.[1] || "",
-      10,
-    );
-    if (!review || (review.state === "pending" && !Number.isInteger(runId))) {
-      await startRefreshedDependabotChecks(github, owner, repo, current, core);
-      return true;
-    }
-    if (review.state === "success") {
-      await ensureLabels(github, owner, repo);
-      await replaceAutomationLabels(github, owner, repo, pull.number, [
-        LABELS.approved.name,
-        LABELS.ready.name,
-      ]);
-      return true;
-    }
-    if (review?.state !== "pending" || !Number.isInteger(runId)) continue;
-
-    const run = await github.rest.actions.getWorkflowRun({
-      owner,
-      repo,
-      run_id: runId,
-    });
-    if (run.data.status !== "completed") continue;
-    if (run.data.run_attempt >= 3) {
-      await replaceAutomationLabels(github, owner, repo, pull.number, [LABELS.blocked.name]);
+  let pull = await readPull();
+  if (pull.head.sha === headSha && pull.mergeable_state === "blocked") {
+    for (const statusContext of PR_REQUIRED_CHECKS) {
       await github.rest.repos.createCommitStatus({
         owner,
         repo,
-        sha: pull.head.sha,
-        state: "failure",
-        context: REVIEW_STATUS,
-        description: "Automatic review retry limit reached",
-        target_url: run.data.html_url,
+        sha: headSha,
+        state: "success",
+        context: statusContext,
+        description: "Exact-head workflow verified by dependency controller",
+        target_url: `https://github.com/${owner}/${repo}/actions/runs/${context.runId}`,
       });
-      await github.rest.issues.createComment({
-        owner,
-        repo,
-        issue_number: pull.number,
-        body: "Automation closed this update after three exact-head review attempts. A future Dependabot update may open a fresh PR.",
-      });
-      await github.rest.pulls.update({
-        owner,
-        repo,
-        pull_number: pull.number,
-        state: "closed",
-      });
-      core.warning(`Closed Dependabot PR #${pull.number} after three automatic review attempts.`);
-      return true;
     }
-
-    await github.rest.actions.reRunWorkflow({ owner, repo, run_id: runId });
-    core.notice(
-      `Re-running Dependabot review for PR #${pull.number} (attempt ${run.data.run_attempt + 1}/3).`,
-    );
-    return true;
+    pull = await readPull();
   }
-  return false;
+  if (pull.head.sha !== headSha || pull.mergeable !== true) {
+    core.notice(`PR #${pull.number} is not mergeable yet (${pull.mergeable_state}).`);
+    return null;
+  }
+
+  try {
+    const { data } = await github.rest.pulls.merge({
+      owner,
+      repo,
+      pull_number: pull.number,
+      sha: headSha,
+      merge_method: "squash",
+      commit_title: `build(deps): merge Dependabot update #${pull.number}`,
+      commit_message:
+        "Automated after exact-SHA policy, CI, Vercel preview, and branch-protection gates.",
+    });
+    if (data.merged) return data.sha;
+    core.warning(`GitHub did not merge PR #${pull.number}: ${sanitizeText(data.message, 300)}`);
+  } catch (error) {
+    if (!isRejection(error)) throw error;
+    core.warning(`GitHub refused to merge PR #${pull.number}: ${sanitizeText(error.message, 300)}`);
+  }
+  await setAutomationLabels(github, owner, repo, pull, [BLOCKED_LABEL]);
+  return null;
 }
 
-function isMergeRejection(error) {
-  return MERGE_REJECTION_STATUSES.has(Number(error?.status));
-}
+// A GITHUB_TOKEN merge starts no push workflows, so the controller dispatches
+// Post-merge verification. While other updates are open it also queues one more
+// Controller run, which waits for that verification before it does anything.
+async function startPostMergeWork({ github, owner, repo, clock }, pull, mergedSha, moreUpdates) {
+  const dispatches = [
+    { workflow_id: "ci.yml" },
+    { workflow_id: "react-doctor.yml" },
+    { workflow_id: "production-verification.yml", inputs: { expected_sha: mergedSha } },
+    ...(moreUpdates ? [{ workflow_id: "dependabot-automerge.yml" }] : []),
+  ];
+  const errors = [];
+  for (const dispatch of dispatches) {
+    try {
+      await dispatchWithRetry(github, { owner, repo, ref: "main", ...dispatch }, clock);
+    } catch (error) {
+      errors.push(`${dispatch.workflow_id}: ${sanitizeText(error.message, 200)}`);
+    }
+  }
 
-async function mergeNextDependabot({ github, context, core }) {
-  const { owner, repo } = context.repo;
-  const { data: main } = await github.rest.repos.getBranch({
+  await github.rest.issues.createComment({
     owner,
     repo,
-    branch: "main",
+    issue_number: pull.number,
+    body: [
+      `Merged exact verified commit \`${pull.head.sha.slice(0, 12)}\` as \`${mergedSha.slice(0, 12)}\`.`,
+      "The dependency queue is paused until post-merge CI, React Doctor, Vercel Production, and the live-site smoke all succeed.",
+      errors.length ? `Post-merge dispatch warning: ${errors.join("; ")}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
   });
-  const mainSha = main.commit.sha;
-  const mainGate = await commitGate(github, owner, repo, mainSha, {
-    production: true,
-  });
-  if (!mainGate.passed) {
-    core.notice(
-      `Dependency queue paused until current main is verified: ${mainGate.missing.join(", ")}`,
-    );
-    return;
-  }
 
+  if (errors.length) {
+    throw new Error(`Post-merge dispatch failed: ${errors.join("; ")}`);
+  }
+}
+
+async function mergeNextDependabot({ github, context, core, clock = systemClock }) {
+  const { owner, repo } = context.repo;
   const pulls = await github.paginate(github.rest.pulls.list, {
     owner,
     repo,
@@ -877,206 +483,44 @@ async function mergeNextDependabot({ github, context, core }) {
     direction: "asc",
     per_page: 100,
   });
-  const dependabotPulls = pulls.filter(
-    (pull) =>
-      pull.user?.login === "dependabot[bot]" && pull.head.repo?.full_name === `${owner}/${repo}`,
-  );
-  const pending = dependabotPulls.filter((pull) =>
-    pull.labels.some((label) => label.name === LABELS.pending.name),
-  );
-  if (pending.length > 1) {
-    throw new Error("More than one Dependabot PR is marked merge-pending");
-  }
-  const ready = dependabotPulls.filter((pull) =>
-    pull.labels.some((label) => label.name === LABELS.ready.name),
-  );
-  const candidates = pending.length ? pending : ready;
-  if (!candidates.length) {
-    if (await recoverOneDependabotReview(github, owner, repo, dependabotPulls, mainSha, core)) {
-      return;
-    }
-    core.notice("No exact-head approved Dependabot PR is ready.");
+  const updates = pulls.filter((pull) => pull.user?.login === "dependabot[bot]");
+  if (!updates.length) {
+    core.notice("No open Dependabot updates.");
     return;
   }
 
-  let pull;
-  let headSha;
-  let merge;
-  for (const candidate of candidates) {
-    const response = await github.rest.pulls.get({
-      owner,
-      repo,
-      pull_number: candidate.number,
-    });
-    let current = response.data;
-    const currentHead = current.head.sha;
-    if (
-      current.state !== "open" ||
-      current.draft ||
-      current.user?.login !== "dependabot[bot]" ||
-      current.base.ref !== "main" ||
-      current.head.repo?.full_name !== `${owner}/${repo}`
-    ) {
-      core.warning(`PR #${current.number} no longer meets Dependabot trust bounds.`);
-      continue;
-    }
-
-    const files = await allPullFiles(github, owner, repo, current.number);
-    if (!filesArePackageOnly(files)) {
-      await replaceAutomationLabels(github, owner, repo, current.number, [LABELS.blocked.name]);
-      await github.rest.pulls.update({
-        owner,
-        repo,
-        pull_number: current.number,
-        state: "closed",
-      });
-      core.warning(
-        `PR #${current.number} was closed after changing files outside package manifests.`,
-      );
-      continue;
-    }
-
-    const headGate = await commitGate(github, owner, repo, currentHead, {
-      production: false,
-    });
-    if (!headGate.passed) {
-      core.notice(
-        `PR #${current.number} is waiting on exact-head gates: ${headGate.missing.join(", ")}`,
-      );
-      if (pending.length) return;
-      continue;
-    }
-
-    const comparison = await github.rest.repos.compareCommitsWithBasehead({
-      owner,
-      repo,
-      basehead: `${currentHead}...${mainSha}`,
-    });
-    if (comparison.data.ahead_by > 0) {
-      await replaceAutomationLabels(github, owner, repo, current.number, [LABELS.retry.name]);
-      await refreshDependabotBranch(github, owner, repo, current, core);
-      return;
-    }
-    if (current.mergeable_state === "dirty") {
-      await replaceAutomationLabels(github, owner, repo, current.number, [LABELS.blocked.name]);
-      await github.rest.pulls.update({
-        owner,
-        repo,
-        pull_number: current.number,
-        state: "closed",
-      });
-      core.warning(`Closed Dependabot PR #${current.number}; its branch conflicts with main.`);
-      continue;
-    }
-    if (current.mergeable_state === "blocked") {
-      for (const statusContext of PR_REQUIRED_CHECKS) {
-        await github.rest.repos.createCommitStatus({
-          owner,
-          repo,
-          sha: currentHead,
-          state: "success",
-          context: statusContext,
-          description: "Exact-head workflow verified by dependency controller",
-          target_url: `https://github.com/${owner}/${repo}/actions/runs/${context.runId}`,
-        });
-      }
-      current = (
-        await github.rest.pulls.get({
-          owner,
-          repo,
-          pull_number: current.number,
-        })
-      ).data;
-      if (current.head.sha !== currentHead) continue;
-    }
-    if (current.mergeable !== true) {
-      core.notice(`PR #${current.number} is not mergeable yet (${current.mergeable_state}).`);
-      if (pending.length) return;
-      continue;
-    }
-
-    await ensureLabels(github, owner, repo);
-    await replaceAutomationLabels(github, owner, repo, current.number, [
-      LABELS.approved.name,
-      LABELS.pending.name,
-    ]);
-
-    try {
-      merge = await github.rest.pulls.merge({
-        owner,
-        repo,
-        pull_number: current.number,
-        sha: currentHead,
-        merge_method: "squash",
-        commit_title: `build(deps): merge Dependabot update #${current.number}`,
-        commit_message:
-          "Automated after exact-SHA policy, CI, Vercel preview, and branch-protection gates.",
-      });
-    } catch (error) {
-      if (!isMergeRejection(error)) throw error;
-      await replaceAutomationLabels(github, owner, repo, current.number, [LABELS.blocked.name]);
-      core.warning(
-        `GitHub refused to merge PR #${current.number}: ${sanitizeText(error.message, 300)}`,
-      );
-      continue;
-    }
-
-    pull = current;
-    headSha = currentHead;
-    break;
-  }
-
-  if (!pull || !headSha || !merge) {
-    await recoverOneDependabotReview(github, owner, repo, dependabotPulls, mainSha, core);
-    return;
-  }
-
-  if (!merge.data.merged) {
-    await replaceAutomationLabels(github, owner, repo, pull.number, [
-      LABELS.approved.name,
-      LABELS.ready.name,
-    ]);
+  const mainSha = await readMainSha(github, owner, repo);
+  const mainGate = await waitForGate(
+    () => commitGate(github, owner, repo, mainSha, { production: true }),
+    clock.now() + MAIN_WAIT_MS,
+    clock,
+  );
+  if (!mainGate.passed) {
     core.warning(
-      `GitHub did not merge PR #${pull.number}: ${sanitizeText(merge.data.message, 300)}`,
+      `Dependency queue paused until current main is verified: ${mainGate.missing.join(", ")}`,
     );
     return;
   }
 
-  const mergedSha = merge.data.sha;
-  const dispatches = [
-    { workflow_id: "ci.yml", ref: "main" },
-    { workflow_id: "react-doctor.yml", ref: "main" },
-    {
-      workflow_id: "production-verification.yml",
-      ref: "main",
-      inputs: { expected_sha: mergedSha },
-    },
-  ];
-  const dispatchErrors = [];
-  for (const dispatch of dispatches) {
-    try {
-      await dispatchWithRetry(github, { owner, repo, ...dispatch });
-    } catch (error) {
-      dispatchErrors.push(`${dispatch.workflow_id}: ${sanitizeText(error.message, 200)}`);
+  const deadline = clock.now() + HEAD_WAIT_MS;
+  const run = { github, context, core, clock, owner, repo, mainSha, deadline };
+  for (const { number } of updates) {
+    const pull = await prepareCandidate(run, number);
+    if (pull) {
+      // Waiting takes minutes. A main that moved meanwhile is not verified.
+      if ((await readMainSha(github, owner, repo)) !== mainSha) {
+        core.notice("main moved during this run; a later run will verify it first.");
+        return;
+      }
+      const mergedSha = await mergeCandidate(run, pull);
+      if (mergedSha) {
+        await startPostMergeWork(run, pull, mergedSha, updates.length > 1);
+        return;
+      }
     }
+    if (clock.now() >= deadline) break;
   }
-
-  await github.rest.issues.createComment({
-    owner,
-    repo,
-    issue_number: pull.number,
-    body: [
-      `Merged exact reviewed commit \`${headSha.slice(0, 12)}\` as \`${mergedSha.slice(0, 12)}\`.`,
-      "The dependency queue is paused until post-merge CI, React Doctor, Vercel Production, and the live-site smoke all succeed.",
-      dispatchErrors.length ? `Post-merge dispatch warning: ${dispatchErrors.join("; ")}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n\n"),
-  });
-
-  if (dispatchErrors.length) {
-    throw new Error(`Post-merge dispatch failed: ${dispatchErrors.join("; ")}`);
-  }
+  core.notice("No Dependabot update is ready to merge.");
 }
 
 async function productionDeploymentState(github, owner, repo, sha) {
@@ -1170,25 +614,14 @@ async function verifyProduction({ github, context, core }) {
   throw new Error(`Production did not become verifiably healthy for ${expectedSha} (${lastState})`);
 }
 
-if (require.main === module) {
-  if (process.argv[2] !== "policy") {
-    throw new Error("Usage: node dependency-automation.cjs policy");
-  }
-  emitPolicy(policyFromEnvironment());
-}
-
 module.exports = {
-  LABELS,
-  REVIEW_STATUS,
+  BLOCKED_LABEL,
+  HEAD_WAIT_MS,
+  MAIN_WAIT_MS,
+  PR_CHECK_WORKFLOWS,
+  PRODUCTION_REQUIRED_CHECKS,
   classifyDependabot,
-  commitsAreAutomationSigned,
   evaluateGate,
-  filesArePackageOnly,
   mergeNextDependabot,
-  parseCodexResult,
-  recoverOneDependabotReview,
-  reportDependabotReview,
-  resolveReview,
-  sanitizeText,
   verifyProduction,
 };
