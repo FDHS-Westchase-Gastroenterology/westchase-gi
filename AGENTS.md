@@ -93,7 +93,7 @@ Local React Doctor scores include untracked build output (`.next/`, `.next-e2e/`
 
 ## Product, brand, and content rules
 
-Product identity, copy register, and brand constraints live in `PRODUCT.md` and the modules that already document them (`src/lib/providers.ts` for credentials; `src/lib/site.ts` and `src/lib/documents.ts` for fact provenance and honest document fallbacks; footer one-way partner link in `src/components/Footer.tsx`).
+Product identity, copy register, and brand constraints live in `PRODUCT.md` and the modules that already document them (`src/lib/patient-site/providers.ts` for credentials; `src/lib/site.ts` and `src/lib/patient-site/documents.ts` for fact provenance and honest document fallbacks; footer one-way partner link in `src/components/patient/navigation/Footer.tsx`).
 
 ## Frontend development
 
@@ -192,7 +192,7 @@ Never weaken the [trust boundaries](ARCHITECTURE.md#trust-boundaries), [main exe
 
 Data that anyone reviews or demos in the staff portal meets the bar in
 [CONTRIBUTING.md "Portal demo data"](CONTRIBUTING.md#portal-demo-data). It names the practice's
-real staff from `src/lib/providers.ts`. Patients are fictional people with real-sounding names,
+real staff from `src/lib/patient-site/providers.ts`. Patients are fictional people with real-sounding names,
 `@mock.com` addresses and `555-01xx` phones. Notes read the way the clinic writes them, and every
 row is one the database could have written. `scripts/demo-data/checks.mjs` is the executable bar, run by `npm run demo:data -- check`.
 `npm run demo:data -- reset` is the shared Preview's baseline. `dev:patients` stages request

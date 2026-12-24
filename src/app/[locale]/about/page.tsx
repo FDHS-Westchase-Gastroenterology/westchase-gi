@@ -6,8 +6,8 @@ import { ArrowRight } from "@/components/icons";
 import { PageHero } from "@/components/patterns/PageHero";
 import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
+import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { pageMetadata } from "@/lib/patient-site/metadata";
 import { localePath } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 

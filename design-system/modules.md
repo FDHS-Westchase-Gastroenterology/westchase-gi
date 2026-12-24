@@ -2,7 +2,7 @@
 
 The other guides name components; this one names the **import specifier** a surface writes before
 it can compose one. Every guide in this set says what a part does and where it lives, and a file
-path is not an import path — that gap is what sends a new screen to `@/lib/dictionaries` or
+path is not an import path — that gap is what sends a new screen to `@/lib/patient-site/localization/dictionaries` or
 `../followed`, modules that do not exist. The counts below are across tracked source on this
 branch.
 
@@ -25,15 +25,15 @@ import { FlyerDownloadMenu } from "./flyer-download-menu";
 
 | Module | What it exports | A page imports |
 | --- | --- | --- |
-| `src/lib/i18n.ts` | `getDictionary`, `isLocale`, the `Dictionary` type | The dictionary and the locale guard |
+| `src/lib/patient-site/localization/i18n.ts` | `getDictionary`, `isLocale`, the `Dictionary` type | The dictionary and the locale guard |
 | `src/lib/site.ts` | `site`, `localePath`, `locales`, `localeDir`, `formatOfficeHours`, `directionsUrl`, `mapEmbedUrl`, the `Locale` type | Practice facts and every internal href. `site.affiliations` names the surgery centers; each `site.locations[]` entry carries a `mapsQuery` that `directionsUrl(query)` and `mapEmbedUrl(query, locale)` turn into links |
-| `src/lib/metadata.ts` | `pageMetadata` | The metadata contract ([patient-site.md](patient-site.md)) |
+| `src/lib/patient-site/metadata.ts` | `pageMetadata` | The metadata contract ([patient-site.md](patient-site.md)) |
 | `src/components/patterns/` | `PageHero`, `TextBand`, `Reveal`, `revealDelay` | The page rhythm ([components.md](components.md)) |
 | `src/components/icons/` | 42 icon components; each renders `aria-hidden` unless a prop overrides it | Any glyph on a patient page; the words beside it carry the meaning |
 
 **The two locale modules divide by kind, not by subject.** `src/lib/site.ts` owns the *type* —
 `Locale`, the `locales` tuple, `localeSet` — because the practice's facts are keyed by it.
-`src/lib/i18n.ts` owns the *behavior*: `isLocale` narrows a route param, `getDictionary` returns
+`src/lib/patient-site/localization/i18n.ts` owns the *behavior*: `isLocale` narrows a route param, `getDictionary` returns
 the copy. A route contract needs both, and neither name is in the other file.
 
 **Every pattern is a named export.** `export function PageHero`, `export function TextBand`,
@@ -51,7 +51,7 @@ import { TextBand } from "@/components/patterns/TextBand";
 (`src/lib/site.ts`) prefixes the active locale; a bare `href="/appointment"` drops the reader into
 English. `site.phone.href`, `site.textLine.href` and the audited `site.links` carry the external ones.
 
-**`Dictionary` is a closed generated type.** `src/lib/dictionaries/en.ts` declares
+**`Dictionary` is a closed generated type.** `src/lib/patient-site/localization/dictionaries/en.ts` declares
 `export type Dictionary = DeepReadonly<typeof en>`, and the four translations satisfy it. So the
 English file is the schema: a new copy key is five edits, one per locale, and TypeScript names the
 four that are missing. `DeepReadonly` also makes every nested array `readonly`, which is why a

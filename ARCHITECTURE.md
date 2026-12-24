@@ -92,7 +92,7 @@ decision.
 - `src/app/[locale]/layout.tsx` fixes the patient route set through `generateStaticParams` and
   `dynamicParams = false`. It installs the patient shell, metadata base, structured data,
   language handling, notice, and patient-site telemetry.
-- `src/lib/dictionaries/en.ts` defines the dictionary type. `src/lib/i18n.ts` requires ES, VI, KO,
+- `src/lib/patient-site/localization/dictionaries/en.ts` defines the dictionary type. `src/lib/patient-site/localization/i18n.ts` requires ES, VI, KO,
   and AR to satisfy the same shape, so missing patient copy fails the build.
 - `src/app/admin/layout.tsx`, `src/app/[locale]/layout.tsx`, and `src/app/review/layout.tsx` are
   separate root layouts. The portal and review hub do not inherit patient chrome.
@@ -606,10 +606,10 @@ Start from the owner of the behavior, then follow its imports toward the route a
 the adapter or database. The matching change-type check matrix is
 [`CONTRIBUTING.md`](CONTRIBUTING.md#by-change-type).
 
-- **Patient copy and facts:** `src/lib/dictionaries/`, `src/lib/site.ts`, `src/lib/providers.ts`,
-  `src/lib/services.ts`, `src/lib/resources.ts`, and `src/lib/testimonials.ts`.
-- **Patient pages and long-form content:** `src/app/[locale]/`, `src/lib/documents.ts`, and
-  `src/lib/content/preps/`, `src/lib/content/blog/`, and `src/lib/content/education/`. Include
+- **Patient copy and facts:** `src/lib/patient-site/localization/dictionaries/`, `src/lib/site.ts`, `src/lib/patient-site/providers.ts`,
+  `src/lib/patient-site/services.ts`, `src/lib/patient-site/resources.ts`, and `src/lib/patient-site/testimonials.ts`.
+- **Patient pages and long-form content:** `src/app/[locale]/`, `src/lib/patient-site/documents.ts`, and
+  `src/lib/patient-site/content/preps/`, `src/lib/patient-site/content/blog/`, and `src/lib/patient-site/content/education/`. Include
   sitemap, metadata, and redirects when discovery changes.
 - **JSON boundary decoding:** `src/lib/json.ts` owns the `Json` value type and the Zod helpers
   used before route or portal code branches on untrusted data.

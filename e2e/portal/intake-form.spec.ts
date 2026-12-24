@@ -6,12 +6,12 @@ import { resolve } from "node:path";
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { ar } from "../../src/lib/dictionaries/ar";
-import { en } from "../../src/lib/dictionaries/en";
-import { es } from "../../src/lib/dictionaries/es";
-import { ko } from "../../src/lib/dictionaries/ko";
-import { vi } from "../../src/lib/dictionaries/vi";
-import type { Dictionary } from "../../src/lib/i18n";
+import { ar } from "../../src/lib/patient-site/localization/dictionaries/ar";
+import { en } from "../../src/lib/patient-site/localization/dictionaries/en";
+import { es } from "../../src/lib/patient-site/localization/dictionaries/es";
+import { ko } from "../../src/lib/patient-site/localization/dictionaries/ko";
+import { vi } from "../../src/lib/patient-site/localization/dictionaries/vi";
+import type { Dictionary } from "../../src/lib/patient-site/localization/i18n";
 import { locales } from "../../src/lib/site";
 import type { Locale } from "../../src/lib/site";
 import { clientIps, runId, serviceDb } from "../harness/env";

@@ -62,7 +62,7 @@ it. A generator change that fails it is below the bar.
 The bar, as properties a reviewer can see:
 
 - **Staff are the practice's staff.** Clinicians, providers, note authors and signers come from
-  `src/lib/providers.ts`, so they always match the website. Clinician accounts use
+  `src/lib/patient-site/providers.ts`, so they always match the website. Clinician accounts use
   `@preview.westchase.test` addresses.
 - **Patients read as people.** Each patient has a unique first and last name, a `@mock.com`
   address, and a fictional `555-01xx` phone number. No patient shares a staff member's surname.
@@ -495,7 +495,7 @@ verification with evidence (paste output or CI links; check only what actually r
 screenshots — or a workflow video — in the PR conversation for visible changes (or an
 explicit N/A), medical/content provenance when
 compliance-sensitive text changes (provider credentials are verbatim — see
-`src/lib/providers.ts`), risk/rollback, and deployment impact.
+`src/lib/patient-site/providers.ts`), risk/rollback, and deployment impact.
 
 Keep PRs small and single-purpose. Link the issue. Anything unverified (links, facts,
 locales) stays out until verified — see `PRODUCT.md` design principle 1.
@@ -707,7 +707,7 @@ node scripts/verify-review-flyers.mjs             # QR destinations + artifact f
 ## Common tasks
 
 - **Add a patient PDF:** drop the file in `public/documents/`, set that entry's `file` in
-  `src/lib/documents.ts` — the row (and, for disease sheets, the education page's take-home
+  `src/lib/patient-site/documents.ts` — the row (and, for disease sheets, the education page's take-home
   box) switches to a download link in all five languages. A slot with no real file keeps its
   honest fallback; never point at a path that does not exist.
 - **Everything else** — provider updates, preps, blog posts, education topics, portal pages,

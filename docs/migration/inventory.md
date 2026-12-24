@@ -255,7 +255,7 @@ Listed so nobody rebuilds them on AWS. Leave them in place until their own remov
 `20260906231144_patient_billing_ledger.sql` (tables `patient_billing_accounts`,
 `patient_billing_entries`, `patient_billing_receipts`; functions
 `portal_execute_billing_command`, `portal_read_patient_billing`) and its rollback; demo-data
-and `verify-schema.mjs` coverage. `src/lib/dictionaries/en.ts:339` "Insurance and Billing" is
+and `verify-schema.mjs` coverage. `src/lib/patient-site/localization/dictionaries/en.ts:339` "Insurance and Billing" is
 patient-site copy, not the feature.
 
 **Vercel analytics.** The two packages and the two mounts in `src/app/[locale]/layout.tsx`.

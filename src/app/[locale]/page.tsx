@@ -10,15 +10,15 @@ import {
   MessageSquare,
   Phone,
 } from "@/components/icons";
-import { LocationCards } from "@/components/LocationCards";
+import { LocationCards } from "@/components/patient/locations/LocationCards";
+import { TestimonialRail } from "@/components/patient/TestimonialRail";
 import { Reveal } from "@/components/patterns/Reveal";
 import { revealDelay } from "@/components/patterns/reveal-delay";
 import { TextBand } from "@/components/patterns/TextBand";
-import { TestimonialRail } from "@/components/TestimonialRail";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
-import { physicians, nursePractitioners, infusionNurse } from "@/lib/providers";
+import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { pageMetadata } from "@/lib/patient-site/metadata";
+import { physicians, nursePractitioners, infusionNurse } from "@/lib/patient-site/providers";
 import { site, localePath } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 

@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
 }
 ```
 
-`pageMetadata` (`src/lib/metadata.ts`) builds the canonical URL, an hreflang alternate per locale,
+`pageMetadata` (`src/lib/patient-site/metadata.ts`) builds the canonical URL, an hreflang alternate per locale,
 `x-default` and the Open Graph block; hand-written metadata publishes none of that. Fifteen of the
 seventeen route files follow the contract; the two below are deliberate, because a page that must
 not be indexed must not advertise a canonical URL:
@@ -39,7 +39,7 @@ page (`[locale]/layout.tsx`), so a page returns a fragment of bands. A new route
 - its path in `paths` in `src/app/sitemap.ts`;
 - its path in `STATIC_ROUTE_TEMPLATES` in `src/lib/telemetry.ts`, the server's page-view allowlist;
 - `meta.<camelRoute>` (`title`, `description`) and a `<camelRoute>` copy block in each of the five
-  dictionaries (`src/lib/dictionaries/`), typed by `en`, so a missing key fails the build.
+  dictionaries (`src/lib/patient-site/localization/dictionaries/`), typed by `en`, so a missing key fails the build.
 
 ## The page rhythm
 
@@ -99,8 +99,8 @@ call site adds columns or `gap-x-*` on the `ul`. Five of the six uses add `font-
 `text-[var(--color-ink)]` (on each `li`, or on the `ul` in `physicians/page.tsx`); the `--amber`
 twin on navy sets `text-[0.97rem]` and on-dark muted ink.
 
-Prep handouts render through `PrepBody` (`src/components/PrepBody.tsx`) from typed blocks
-(`src/lib/content/preps/types.ts`), so the counts above miss their classes. A list block's `style`
+Prep handouts render through `PrepBody` (`src/components/patient/content/PrepBody.tsx`) from typed blocks
+(`src/lib/patient-site/content/preps/types.ts`), so the counts above miss their classes. A list block's `style`
 picks `.list-plain` (teal dots), `.list-steps` (a navy-numbered `<ol>`), `.list-check` or
 `.list-avoid` (a red cross); a `note` is `.prep-note`, amber-soft under `ink`; `.prep-schedule*` and
 `.prep-table*` lay out dosing and food tables. Another page's numbered sequence reuses
@@ -138,12 +138,12 @@ What is the note?
   `week-appointment-card.tsx` and `patient-record-sheet.tsx`, and Help's `help-samples.tsx`.
 - **No toast.** Only the portal layout mounts `Toaster`. The appointment form answers in place: a
   `role="status"` region on success, a `role="alert"` block on failure, and a `FieldError` under the
-  field that refused (`src/components/AppointmentForm.tsx`).
+  field that refused (`src/components/patient/appointment/AppointmentForm.tsx`).
 
 ## Recorded drift
 
 | Drift | Evidence | Disposition |
 | --- | --- | --- |
 | A second body size no token names: `text-[0.95rem]`, 15.2px, under the 17px floor [typography.md](typography.md) states | 32 uses in 16 files, every one of them secondary — a sentence under a heading, card meta, a back link, footer copy, a `dd` value | Documentation behind code: one consistent value used as a step, not an accident. It needs a `--step-*` token and a name before it can be enforced, which is a brand call, not a fix. |
-| `font-extrabold` on a heading asks for 800 from a serif loaded only at 400 | 14 `h2`/`h3` across ten files, from `src/app/[locale]/services/page.tsx#L76` to the three `src/components/Footer.tsx` column heads. The patient site leaves `font-synthesis` at its default, so the browser fakes the weight rather than substituting a loaded one: at 17px a measured line widened from 203.61px to 204.73px, with visibly thicker stems. The identical class on the two `h4` outside the base rule (`src/components/HoursTable.tsx#L24`, `src/app/[locale]/physicians/page.tsx#L301`) reaches Lato and its real 900 face, 164.27px to 169.82px | Jason decides: one authored weight, two rendered results. Loading a heavier display face, dropping the weight, and moving those headings to `font-body` each repaint patient pages, so bring rendered comparisons rather than a change. |
+| `font-extrabold` on a heading asks for 800 from a serif loaded only at 400 | 14 `h2`/`h3` across ten files, from `src/app/[locale]/services/page.tsx#L76` to the three `src/components/patient/navigation/Footer.tsx` column heads. The patient site leaves `font-synthesis` at its default, so the browser fakes the weight rather than substituting a loaded one: at 17px a measured line widened from 203.61px to 204.73px, with visibly thicker stems. The identical class on the two `h4` outside the base rule (`src/components/patient/locations/HoursTable.tsx#L24`, `src/app/[locale]/physicians/page.tsx#L301`) reaches Lato and its real 900 face, 164.27px to 169.82px | Jason decides: one authored weight, two rendered results. Loading a heavier display face, dropping the weight, and moving those headings to `font-body` each repaint patient pages, so bring rendered comparisons rather than a change. |
 | Three `.heading-tick` headings inside one band | `src/app/[locale]/new-patients/page.tsx#L105`, `#L109` and `#L113` are the three columns of the `lg:grid-cols-3` band opened at `#L103` | Code against the rule its own CSS comment states. Narrow: one band in one file out of 26 uses. Dropping the three ticks is a visible change and needs before/after evidence. |

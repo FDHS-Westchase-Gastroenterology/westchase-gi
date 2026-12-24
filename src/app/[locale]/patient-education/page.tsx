@@ -5,13 +5,14 @@ import { ArrowRight } from "@/components/icons";
 import { PageHero } from "@/components/patterns/PageHero";
 import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
-import { educationByGroup } from "@/lib/content/education";
-import type { EducationTopic } from "@/lib/content/types";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
+import { educationByGroup } from "@/lib/patient-site/content/education";
+import type { EducationTopic } from "@/lib/patient-site/content/types";
+import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { pageMetadata } from "@/lib/patient-site/metadata";
 import { localePath } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 
+// Repeated by design. jscpd:ignore-start
 interface PageProps {
   params: Promise<{ locale: string }>;
 }
@@ -27,6 +28,7 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
     dict.meta.patientEducation.description,
   );
 }
+// End of the repeated block. jscpd:ignore-end
 
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TopicList({ topics, locale }: Readonly<{ topics: EducationTopic[]; locale: Locale }>) {

@@ -54,7 +54,7 @@ The security official owns this list.
 
 - **Patient-facing links and map embeds.** The website links to the clinic's patient portal and
   forms (eCW/healow, Hushforms), Google reviews, Facebook and Healthgrades, and embeds Google Maps
-  on its location pages (`src/components/LocationMaps.tsx`). The visitor's browser reaches those
+  on its location pages (`src/components/patient/locations/LocationMaps.tsx`). The visitor's browser reaches those
   services directly; the business associate sends them nothing, and the map embeds send no
   referrer. The covered entity's own arrangements govern those services.
 - **Not installed:** error tracking, product analytics beyond Vercel's, CAPTCHA and payment

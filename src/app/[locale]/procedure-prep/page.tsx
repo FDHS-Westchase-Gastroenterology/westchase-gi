@@ -8,13 +8,14 @@ import { revealDelay } from "@/components/patterns/reveal-delay";
 import type { RevealDelay } from "@/components/patterns/reveal-delay";
 import { TextBand } from "@/components/patterns/TextBand";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { prepGroups } from "@/lib/content/preps";
-import type { PrepDoc, PrepGroup } from "@/lib/content/preps";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
+import { prepGroups } from "@/lib/patient-site/content/preps";
+import type { PrepDoc, PrepGroup } from "@/lib/patient-site/content/preps";
+import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { pageMetadata } from "@/lib/patient-site/metadata";
 import { site, localePath } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 
+// Repeated by design. jscpd:ignore-start
 interface PageProps {
   params: Promise<{ locale: string }>;
 }
@@ -30,6 +31,7 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
     dict.meta.procedurePrep.description,
   );
 }
+// End of the repeated block. jscpd:ignore-end
 
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function PrepList({ docs, locale }: Readonly<{ docs: PrepDoc[]; locale: Locale }>) {

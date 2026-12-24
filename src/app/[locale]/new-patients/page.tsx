@@ -1,18 +1,19 @@
 import { cn } from "cn";
 import type { Metadata } from "next";
 
-import { DocumentList } from "@/components/DocumentList";
 import { ExternalLink, FileText } from "@/components/icons";
-import { LocationMaps } from "@/components/LocationMaps";
+import { DocumentList } from "@/components/patient/content/DocumentList";
+import { LocationMaps } from "@/components/patient/locations/LocationMaps";
 import { PageHero } from "@/components/patterns/PageHero";
 import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
+import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { pageMetadata } from "@/lib/patient-site/metadata";
 import { site } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 
+// Repeated by design. jscpd:ignore-start
 interface PageProps {
   params: Promise<{ locale: string }>;
 }
@@ -28,6 +29,7 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
     dict.meta.newPatients.description,
   );
 }
+// End of the repeated block. jscpd:ignore-end
 
 export default async function NewPatientsPage({ params }: Readonly<PageProps>) {
   const { locale: raw } = await params;

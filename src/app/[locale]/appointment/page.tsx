@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 
-import { AppointmentForm } from "@/components/AppointmentForm";
-import { HoursTable } from "@/components/HoursTable";
 import { MessageSquare, Phone } from "@/components/icons";
+import { AppointmentForm } from "@/components/patient/appointment/AppointmentForm";
+import { HoursTable } from "@/components/patient/locations/HoursTable";
 import { PageHero } from "@/components/patterns/PageHero";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
+import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { pageMetadata } from "@/lib/patient-site/metadata";
 import { site } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 
