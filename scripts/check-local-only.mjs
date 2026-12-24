@@ -13,6 +13,10 @@
  * `verify-generated` is what makes the single-source-of-truth claim enforceable
  * rather than aspirational: CI regenerates the .gitignore managed block from the
  * manifest and fails if what is committed differs.
+ *
+ * The `staged` and `tracked` modes also refuse secret stores (SECRET_PATHS below)
+ * at any depth. .gitignore cannot do that: `git add -f` passes it, and it has no
+ * effect on a file git already tracks.
  */
 
 import { spawnSync } from "node:child_process";
@@ -86,15 +90,29 @@ function matches(pattern, path) {
   return path === pattern;
 }
 
+/* -------------------------------------------------------------- secret paths */
+
+/**
+ * Paths that hold credentials. They are not manifest entries: an entry there is a
+ * root-anchored prefix that yields to loadBearing, while these apply at any depth,
+ * load-bearing directories included. `.env.example` is the committed template.
+ */
+const SECRET_PATHS = [
+  { path: ".env.local", pattern: /(?:^|\/)\.env\.local$/ },
+  { path: "secrets/", pattern: /(?:^|\/)secrets(?:\/|$)/ },
+];
+
 /* ---------------------------------------------------------------- classifier */
 
 /**
- * Pure. Returns the violating manifest entry for a path, or null when the path is
- * clean. Load-bearing paths are checked first and always win, so a load-bearing
- * path can never be reported as a violation.
+ * Pure. Returns the violating secret path or manifest entry for a path, or null when
+ * the path is clean. Secret paths are checked first. Load-bearing paths come next, so
+ * a manifest entry can never report one of them.
  */
 export function classifyPath(path, manifest) {
   const normalised = String(path).replace(/^\.\//, "").replace(/\\/g, "/");
+  const secret = SECRET_PATHS.find(({ pattern }) => pattern.test(normalised));
+  if (secret) return secret;
   for (const keep of manifest.loadBearing) {
     if (matches(keep.path, normalised)) return null;
   }
@@ -146,14 +164,15 @@ export function spliceBlock(text, block, begin, end) {
 
 /* ----------------------------------------------------------------------- git */
 
-function git(args) {
+/** The paths a git command lists. `-z` keeps git from quoting non-ASCII names. */
+function gitPaths(args) {
   const r = spawnSync("git", args, {
     cwd: repoRoot,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   });
   if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${r.stderr}`);
-  return r.stdout.split("\n").filter(Boolean);
+  return r.stdout.split("\0").filter(Boolean);
 }
 
 /* -------------------------------------------------------------------- report */
@@ -175,15 +194,24 @@ function report(violations, what) {
     for (const p of paths.slice(0, 5)) console.error(`      ${p}`);
     if (paths.length > 5) console.error(`      ... and ${paths.length - 5} more`);
   }
+  const secretPaths = violations.filter((v) => SECRET_PATHS.includes(v.entry)).map((v) => v.path);
+  const localPaths = [...byEntry.keys()].filter((p) => !SECRET_PATHS.some((s) => s.path === p));
   console.error(`
 Nothing has been deleted from your working tree. To untrack these, keeping the
 files on disk:
 
-  git rm -r --cached ${[...byEntry.keys()].join(" ")}
-
-If one of these paths is actually required, add it to "loadBearing" in
+  git rm -r --cached -- ${[...localPaths, ...secretPaths].map((p) => JSON.stringify(p)).join(" ")}
+`);
+  if (secretPaths.length) {
+    console.error(`.env.local files and "secrets" directories hold credentials and are never committed.
+If a commit that holds one has been pushed, rotate every credential in it.
+`);
+  }
+  if (localPaths.length) {
+    console.error(`If a machine-local path is actually required, add it to "loadBearing" in
 local-only-paths.json with the reason, and run: npm run local-only:write
 `);
+  }
   return 1;
 }
 
@@ -194,12 +222,12 @@ function main(argv) {
   const manifest = loadManifest();
 
   if (mode === "staged") {
-    const staged = git(["diff", "--cached", "--name-only", "--diff-filter=ACMR"]);
+    const staged = gitPaths(["diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR"]);
     return report(findViolations(staged, manifest), "staged file(s)");
   }
 
   if (mode === "tracked") {
-    return report(findViolations(git(["ls-files"]), manifest), "tracked file(s)");
+    return report(findViolations(gitPaths(["ls-files", "-z"]), manifest), "tracked file(s)");
   }
 
   if (mode === "classify") {

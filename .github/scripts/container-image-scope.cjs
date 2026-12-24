@@ -24,6 +24,7 @@ const BUILD_INPUTS = [
   /^private\/review-flyers\//u,
   /^\.github\/workflows\/container-image\.yml$/u,
   /^\.github\/scripts\/container-image-scope\.cjs$/u,
+  /^\.github\/scripts\/check-trivy-secret-canary\.cjs$/u,
   /^\.github\/trivy-secret\.yaml$/u,
   // Trivy reads these from the working directory without being told to.
   /^\.trivyignore(?:\.yaml)?$/u,

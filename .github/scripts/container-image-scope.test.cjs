@@ -33,6 +33,7 @@ const BUILDS = [
   "private/review-flyers/any-flyer.pdf",
   ".github/workflows/container-image.yml",
   ".github/scripts/container-image-scope.cjs",
+  ".github/scripts/check-trivy-secret-canary.cjs",
   ".github/trivy-secret.yaml",
   ".trivyignore",
   "trivy.yaml",
@@ -51,6 +52,7 @@ const SKIPS = [
   "ui-reference/README.md",
   ".github/workflows/ci.yml",
   ".github/scripts/container-image-scope.test.cjs",
+  ".github/scripts/secret-scanning.test.cjs",
 ];
 
 const listed = (...names) => names.map((filename) => ({ filename }));

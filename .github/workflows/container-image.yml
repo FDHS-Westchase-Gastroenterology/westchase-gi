@@ -180,7 +180,7 @@ jobs:
 
       # Fails on any secret in the image, at every severity. Trivy's built-in
       # rules cover private keys, JWTs, and AWS and GitHub credentials;
-      # .github/trivy-secret.yaml adds the Supabase and Resend key formats.
+      # .github/trivy-secret.yaml adds the formats they miss.
       - name: Scan the image for secrets
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -192,37 +192,10 @@ jobs:
           scanners: secret
           exit-code: "1"
 
-      # Proves the secret scan fails on a planted key and that every custom
-      # rule loads: one key in each custom format, plus a PEM private key for
-      # the built-in rules. The keys are assembled at run time, so none is
-      # committed. Trivy reads the rules from TRIVY_SECRET_CONFIG, as in the
-      # image scan. The scan steps above put trivy on the PATH.
+      # Proves the secret scan reports a planted key for every rule, with the
+      # same script ci.yml runs. The scan steps above put trivy on the PATH.
       - name: Check the secret scan against planted keys
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           TRIVY_SECRET_CONFIG: .github/trivy-secret.yaml
-        run: |
-          set -euo pipefail
-          canary="$RUNNER_TEMP/secret-canary"
-          report="$RUNNER_TEMP/secret-canary.json"
-          mkdir -p "$canary"
-          fill() { printf "%${2}s" "" | tr ' ' "$1"; }
-          begin=$(printf -- '-----BEGIN %s-----' 'PRIVATE KEY')
-          end=$(printf -- '-----END %s-----' 'PRIVATE KEY')
-          {
-            printf 'SUPABASE_SECRET_KEY=sb_%s_%s_%s\n' secret "$(fill A 22)" "$(fill B 8)"
-            printf 'SUPABASE_ACCESS_TOKEN=sbp_%s\n' "$(fill c 40)"
-            printf 'RESEND_API_KEY=re_%s_%s\n' "$(fill D 8)" "$(fill E 24)"
-            printf 'PRIVATE_KEY_BASE64=%s\n' "$(printf '%s\n%s\n%s\n' "$begin" "$(fill F 64)" "$end" | base64 --wrap=0)"
-            printf '%s\n%s\n%s\n' "$begin" "$(fill G 64)" "$end"
-          } > "$canary/server.js"
-
-          if trivy fs --scanners secret --exit-code 1 --format json \
-            --output "$report" "$canary"; then
-            echo "::error::the secret scan passed a file of planted keys"; exit 1
-          fi
-          found=$(jq --raw-output '[.Results[]?.Secrets[]?.RuleID] | unique | join(" ")' "$report")
-          echo "Rules that reported: $found"
-          for rule in supabase-secret-key supabase-access-token resend-api-key base64-private-key private-key; do
-            [[ " $found " == *" $rule "* ]] || { echo "::error::the secret scan missed $rule"; exit 1; }
-          done
+        run: node .github/scripts/check-trivy-secret-canary.cjs
