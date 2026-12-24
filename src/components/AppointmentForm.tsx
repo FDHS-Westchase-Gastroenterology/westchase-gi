@@ -154,6 +154,10 @@ function serverFieldErrors(
   return next;
 }
 
+function hasMessage(message: string | undefined): message is string {
+  return message !== undefined && message !== "";
+}
+
 function AppointmentFields({
   f,
   locale,
@@ -179,13 +183,11 @@ function AppointmentFields({
           autoComplete="name"
           required
           maxLength={REQUEST_FIELD_LIMITS.name}
-          aria-invalid={errors.name !== undefined && errors.name !== "" ? "true" : undefined}
-          aria-describedby={
-            errors.name !== undefined && errors.name !== "" ? "err-name" : undefined
-          }
+          aria-invalid={hasMessage(errors.name) ? "true" : undefined}
+          aria-describedby={hasMessage(errors.name) ? "err-name" : undefined}
           className="field-input"
         />
-        {errors.name !== undefined && errors.name !== "" && (
+        {hasMessage(errors.name) && (
           <p id="err-name" className="field-error">
             {errors.name}
           </p>
@@ -206,13 +208,11 @@ function AppointmentFields({
           autoComplete="tel"
           required
           maxLength={REQUEST_FIELD_LIMITS.phone}
-          aria-invalid={errors.phone !== undefined && errors.phone !== "" ? "true" : undefined}
-          aria-describedby={
-            errors.phone !== undefined && errors.phone !== "" ? "err-phone" : undefined
-          }
+          aria-invalid={hasMessage(errors.phone) ? "true" : undefined}
+          aria-describedby={hasMessage(errors.phone) ? "err-phone" : undefined}
           className="field-input"
         />
-        {errors.phone !== undefined && errors.phone !== "" && (
+        {hasMessage(errors.phone) && (
           <p id="err-phone" className="field-error">
             {errors.phone}
           </p>
@@ -229,13 +229,11 @@ function AppointmentFields({
           type="email"
           autoComplete="email"
           maxLength={REQUEST_FIELD_LIMITS.email}
-          aria-invalid={errors.email !== undefined && errors.email !== "" ? "true" : undefined}
-          aria-describedby={
-            errors.email !== undefined && errors.email !== "" ? "err-email" : undefined
-          }
+          aria-invalid={hasMessage(errors.email) ? "true" : undefined}
+          aria-describedby={hasMessage(errors.email) ? "err-email" : undefined}
           className="field-input"
         />
-        {errors.email !== undefined && errors.email !== "" && (
+        {hasMessage(errors.email) && (
           <p id="err-email" className="field-error">
             {errors.email}
           </p>

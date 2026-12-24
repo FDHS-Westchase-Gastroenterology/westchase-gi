@@ -13,6 +13,41 @@ const INITIAL_STATE: SetPasswordActionState = {
 const inputClassName =
   "mt-2 w-full rounded-[var(--radius)] border border-[var(--color-line-2)] bg-white px-3.5 py-3 text-base text-[var(--color-ink)] outline-none transition-colors focus:border-[var(--color-teal-ink)]";
 
+function PasswordField({
+  id,
+  name,
+  label,
+  pending,
+  hasError,
+}: Readonly<{
+  id: string;
+  name: string;
+  label: string;
+  pending: boolean;
+  hasError: boolean;
+}>) {
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-bold text-[var(--color-ink)]">
+        {label}
+      </label>
+      <input
+        id={id}
+        name={name}
+        type="password"
+        autoComplete="new-password"
+        minLength={12}
+        maxLength={1024}
+        required
+        disabled={pending}
+        aria-invalid={hasError ? true : undefined}
+        aria-describedby={hasError ? "password-policy password-error" : "password-policy"}
+        className={inputClassName}
+      />
+    </div>
+  );
+}
+
 export function PasswordForm({
   mode,
   recoveryTokenHash,
@@ -42,45 +77,20 @@ export function PasswordForm({
       <p id="password-policy" className="text-sm text-[var(--color-muted)]">
         Use at least 12 characters. Password managers and pasted passwords are supported.
       </p>
-      <div>
-        <label htmlFor="new-password" className="block text-sm font-bold text-[var(--color-ink)]">
-          New password
-        </label>
-        <input
-          id="new-password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          minLength={12}
-          maxLength={1024}
-          required
-          disabled={pending}
-          aria-invalid={hasError ? true : undefined}
-          aria-describedby={hasError ? "password-policy password-error" : "password-policy"}
-          className={inputClassName}
-        />
-      </div>
-      <div>
-        <label
-          htmlFor="confirm-password"
-          className="block text-sm font-bold text-[var(--color-ink)]"
-        >
-          Confirm password
-        </label>
-        <input
-          id="confirm-password"
-          name="passwordConfirmation"
-          type="password"
-          autoComplete="new-password"
-          minLength={12}
-          maxLength={1024}
-          required
-          disabled={pending}
-          aria-invalid={hasError ? true : undefined}
-          aria-describedby={hasError ? "password-policy password-error" : "password-policy"}
-          className={inputClassName}
-        />
-      </div>
+      <PasswordField
+        id="new-password"
+        name="password"
+        label="New password"
+        pending={pending}
+        hasError={hasError}
+      />
+      <PasswordField
+        id="confirm-password"
+        name="passwordConfirmation"
+        label="Confirm password"
+        pending={pending}
+        hasError={hasError}
+      />
       {hasError ? (
         <p
           id="password-error"

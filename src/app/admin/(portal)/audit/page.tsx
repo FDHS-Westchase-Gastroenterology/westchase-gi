@@ -19,6 +19,8 @@ import { ReleaseEngagementSection } from "./release-engagement";
 
 const PAGE_SIZE = 100;
 
+type StaffNameMap = Awaited<ReturnType<typeof fetchStaffNameMap>>;
+
 const auditEntrySchema = z.object({
   id: z.string(),
   actor_email: z.string(),
@@ -53,6 +55,136 @@ function externalAuditSummary(detail: Json): ExternalAuditSummary | null {
   const outcome =
     outcomeValue === "succeeded" || outcomeValue === "failed" ? outcomeValue : "unconfirmed";
   return { target, outcome };
+}
+
+function profileNamesById(rows: readonly unknown[]): Map<string, string> {
+  const namesByProfileId = new Map<string, string>();
+  for (const row of rows) {
+    const parsed = profileNameSchema.safeParse(row);
+    if (!parsed.success) continue;
+    const name = parsed.data.display_name.trim();
+    if (name.length === 0) continue;
+    namesByProfileId.set(parsed.data.id, name);
+  }
+  return namesByProfileId;
+}
+
+function recipientEmailsById(rows: readonly unknown[]): Map<string, string> {
+  const recipientsById = new Map<string, string>();
+  for (const row of rows) {
+    const parsed = recipientEmailSchema.safeParse(row);
+    if (!parsed.success) continue;
+    recipientsById.set(parsed.data.id, parsed.data.email);
+  }
+  return recipientsById;
+}
+
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
+function TechnicalRecord({
+  entries,
+  nameMap,
+}: Readonly<{ entries: AuditEntry[]; nameMap: StaffNameMap }>) {
+  return (
+    <section aria-labelledby="technical-record-heading" className="mt-10">
+      <h2
+        id="technical-record-heading"
+        className="text-[1.05rem] font-black text-[var(--color-ink)]"
+      >
+        Technical record
+      </h2>
+      <p className="mt-1.5 max-w-[65ch] text-[0.9rem] leading-relaxed text-[var(--color-muted)]">
+        The exact actions behind the entries above, for administrators.
+      </p>
+      <div className="mt-4 overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-white">
+        <table data-testid="audit-table" className="w-full min-w-[640px] text-left">
+          <thead>
+            <tr className="border-b border-[var(--color-line)] text-[0.8rem] tracking-[0.06em] text-[var(--color-muted)] uppercase">
+              <th scope="col" className="px-5 py-3.5 font-bold">
+                When
+              </th>
+              <th scope="col" className="px-5 py-3.5 font-bold">
+                Who
+              </th>
+              <th scope="col" className="px-5 py-3.5 font-bold">
+                Action
+              </th>
+              <th scope="col" className="px-5 py-3.5 font-bold">
+                Entity
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--color-line)]">
+            {entries.map((entry) => {
+              const external = externalAuditSummary(entry.detail);
+              return (
+                <tr key={entry.id} className="text-[0.9rem]">
+                  <td className="px-5 py-3 whitespace-nowrap text-[var(--color-muted)]">
+                    {formatReceived(entry.at, true)}
+                  </td>
+                  <td className="px-5 py-3 font-bold text-[var(--color-ink)]">
+                    {displayNameOrEmail(nameMap, entry.actor_email)}
+                  </td>
+                  <td className="px-5 py-3">
+                    <code className="rounded bg-[var(--color-mint)] px-2 py-0.5 text-[0.85rem] text-[var(--color-teal-ink)]">
+                      {entry.action}
+                    </code>
+                  </td>
+                  <td className="px-5 py-3 text-[var(--color-body)]">
+                    {entry.entity}
+                    {entry.entity_id !== null && entry.entity_id !== "" ? (
+                      <span className="ml-1.5 text-[0.8rem] text-[var(--color-muted)]">
+                        {entry.entity_id.slice(0, 8)}…
+                      </span>
+                    ) : null}
+                    {external ? (
+                      <span className="mt-0.5 block text-[0.8rem] text-[var(--color-muted)]">
+                        {external.target} · Outcome {external.outcome}
+                      </span>
+                    ) : null}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function AuditPager({
+  page,
+  totalPages,
+  summary,
+}: Readonly<{ page: number; totalPages: number; summary: string }>) {
+  return (
+    <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+      <p data-testid="audit-page-summary" className="text-[0.9rem] text-[var(--color-muted)]">
+        {summary}
+      </p>
+      {totalPages > 1 ? (
+        <nav aria-label="Activity log pages" className="flex items-center gap-3">
+          {page > 1 ? (
+            <Link
+              href={`/admin/audit${page > 2 ? `?page=${page - 1}` : ""}`}
+              rel="prev"
+              className="btn btn-outline"
+            >
+              Previous
+            </Link>
+          ) : null}
+          <span className="text-[0.9rem] font-bold text-[var(--color-body)]">
+            Page {page} of {totalPages}
+          </span>
+          {page < totalPages ? (
+            <Link href={`/admin/audit?page=${page + 1}`} rel="next" className="btn btn-outline">
+              Next
+            </Link>
+          ) : null}
+        </nav>
+      ) : null}
+    </div>
+  );
 }
 
 export default async function AdminAuditPage({
@@ -92,24 +224,10 @@ export default async function AdminAuditPage({
     throw new Error("Audit read failed: invalid");
   }
   const entries = parsedEntries.data;
-  const namesByProfileId = new Map<string, string>();
-  for (const row of profileRows.data ?? []) {
-    const parsed = profileNameSchema.safeParse(row);
-    if (!parsed.success) continue;
-    const name = parsed.data.display_name.trim();
-    if (name.length === 0) continue;
-    namesByProfileId.set(parsed.data.id, name);
-  }
-  const recipientsById = new Map<string, string>();
-  for (const row of recipientRows.data ?? []) {
-    const parsed = recipientEmailSchema.safeParse(row);
-    if (!parsed.success) continue;
-    recipientsById.set(parsed.data.id, parsed.data.email);
-  }
   const recentItems = toRecentWorkItems(entries, {
     namesByEmail: nameMap,
-    namesByProfileId,
-    recipientsById,
+    namesByProfileId: profileNamesById(profileRows.data ?? []),
+    recipientsById: recipientEmailsById(recipientRows.data ?? []),
     now,
   });
   const total = count ?? entries.length;
@@ -117,8 +235,6 @@ export default async function AdminAuditPage({
   if (page > totalPages) {
     redirect(`/admin/audit${totalPages > 1 ? `?page=${totalPages}` : ""}`);
   }
-  const firstShown = total === 0 ? 0 : from + 1;
-  const lastShown = from + entries.length;
 
   return (
     <section aria-labelledby="audit-heading">
@@ -157,100 +273,16 @@ export default async function AdminAuditPage({
         <>
           <RecentWorkSection items={recentItems} now={now} />
 
-          <section aria-labelledby="technical-record-heading" className="mt-10">
-            <h2
-              id="technical-record-heading"
-              className="text-[1.05rem] font-black text-[var(--color-ink)]"
-            >
-              Technical record
-            </h2>
-            <p className="mt-1.5 max-w-[65ch] text-[0.9rem] leading-relaxed text-[var(--color-muted)]">
-              The exact actions behind the entries above, for administrators.
-            </p>
-            <div className="mt-4 overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-white">
-              <table data-testid="audit-table" className="w-full min-w-[640px] text-left">
-                <thead>
-                  <tr className="border-b border-[var(--color-line)] text-[0.8rem] tracking-[0.06em] text-[var(--color-muted)] uppercase">
-                    <th scope="col" className="px-5 py-3.5 font-bold">
-                      When
-                    </th>
-                    <th scope="col" className="px-5 py-3.5 font-bold">
-                      Who
-                    </th>
-                    <th scope="col" className="px-5 py-3.5 font-bold">
-                      Action
-                    </th>
-                    <th scope="col" className="px-5 py-3.5 font-bold">
-                      Entity
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--color-line)]">
-                  {entries.map((entry) => {
-                    const external = externalAuditSummary(entry.detail);
-                    return (
-                      <tr key={entry.id} className="text-[0.9rem]">
-                        <td className="px-5 py-3 whitespace-nowrap text-[var(--color-muted)]">
-                          {formatReceived(entry.at, true)}
-                        </td>
-                        <td className="px-5 py-3 font-bold text-[var(--color-ink)]">
-                          {displayNameOrEmail(nameMap, entry.actor_email)}
-                        </td>
-                        <td className="px-5 py-3">
-                          <code className="rounded bg-[var(--color-mint)] px-2 py-0.5 text-[0.85rem] text-[var(--color-teal-ink)]">
-                            {entry.action}
-                          </code>
-                        </td>
-                        <td className="px-5 py-3 text-[var(--color-body)]">
-                          {entry.entity}
-                          {entry.entity_id !== null && entry.entity_id !== "" ? (
-                            <span className="ml-1.5 text-[0.8rem] text-[var(--color-muted)]">
-                              {entry.entity_id.slice(0, 8)}…
-                            </span>
-                          ) : null}
-                          {external ? (
-                            <span className="mt-0.5 block text-[0.8rem] text-[var(--color-muted)]">
-                              {external.target} · Outcome {external.outcome}
-                            </span>
-                          ) : null}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
+          <TechnicalRecord entries={entries} nameMap={nameMap} />
         </>
       )}
 
       {total > 0 ? (
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <p data-testid="audit-page-summary" className="text-[0.9rem] text-[var(--color-muted)]">
-            Showing {firstShown}–{lastShown} of {total}
-          </p>
-          {totalPages > 1 ? (
-            <nav aria-label="Activity log pages" className="flex items-center gap-3">
-              {page > 1 ? (
-                <Link
-                  href={`/admin/audit${page > 2 ? `?page=${page - 1}` : ""}`}
-                  rel="prev"
-                  className="btn btn-outline"
-                >
-                  Previous
-                </Link>
-              ) : null}
-              <span className="text-[0.9rem] font-bold text-[var(--color-body)]">
-                Page {page} of {totalPages}
-              </span>
-              {page < totalPages ? (
-                <Link href={`/admin/audit?page=${page + 1}`} rel="next" className="btn btn-outline">
-                  Next
-                </Link>
-              ) : null}
-            </nav>
-          ) : null}
-        </div>
+        <AuditPager
+          page={page}
+          totalPages={totalPages}
+          summary={`Showing ${from + 1}–${from + entries.length} of ${total}`}
+        />
       ) : null}
     </section>
   );
