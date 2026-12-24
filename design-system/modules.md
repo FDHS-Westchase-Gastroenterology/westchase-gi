@@ -10,8 +10,8 @@ branch.
 
 `@/*` resolves to `src/*` (`tsconfig.json`). A module imports a sibling in its own directory as
 `./name`; everything else, including a route-owned module one directory away, uses the alias.
-Under `src/app` that is 154 `./` specifiers and 82 `@/app/…` ones against a single `../` import,
-in a test file. A parent-relative specifier in a component is drift.
+Under `src/app` that is 231 `./` specifiers and 362 `@/app/…` ones, and no `../` import. A
+parent-relative specifier is drift.
 
 ```tsx
 // Correct (flyer-card.tsx): sibling relative, everything else aliased
