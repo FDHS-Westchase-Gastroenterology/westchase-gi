@@ -1,12 +1,11 @@
+import { isFictionalPhone, isMockEmail } from "../fixtures/fictional.mjs";
 import { nyDate, nyMinute, weekday } from "./context.mjs";
-import { MOCK_EMAIL_DOMAIN } from "./people.mjs";
 /* The demo-data bar, as checks over a generated dataset. `checkDemoData(data)` returns a list
    of problems; an empty list means the dataset may go on a shared Preview branch.
    Integrity checks mirror the database's own constraints and the portal's write paths.
    Quality checks hold the content to what a demo audience would believe. */
 import { STAFF_EMAIL_DOMAIN } from "./roster.mjs";
 
-const FICTIONAL_PHONE = /^\d{3}55501\d{2}$/;
 // Clinical text legitimately says "testing" and "sample"; filler and fixture vocabulary does not.
 const PLACEHOLDER =
   /\b(seed|seeded|example|lorem|ipsum|fictional|placeholder|dummy|fake|foo|asdf|qwerty|todo|tbd|xxx)\b|\btest (patient|user|request|note|data|account)\b/i;
@@ -174,9 +173,8 @@ function quality({ rows, staff }, problem) {
   const emails = rows.patients.map((p) => p.email).filter(Boolean);
   if (new Set(emails).size !== emails.length) problem("two patients share an email");
   for (const p of people) {
-    if (p.email && !p.email.endsWith(`@${MOCK_EMAIL_DOMAIN}`))
-      problem(`${p.name} has a non-mock email ${p.email}`);
-    if (p.phone && !FICTIONAL_PHONE.test(p.phone))
+    if (p.email && !isMockEmail(p.email)) problem(`${p.name} has a non-mock email ${p.email}`);
+    if (p.phone && !isFictionalPhone(p.phone))
       problem(`${p.name} has a phone outside 555-0100–0199`);
     if (!/^[\p{Lu}][\p{L}'’-]+( [\p{Lu}][\p{L}'’-]+)+$/u.test(p.name))
       problem(`"${p.name}" does not read as a real name`);

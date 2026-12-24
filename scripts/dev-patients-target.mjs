@@ -3,26 +3,12 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
 
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
-
-export function safeOrigin(value) {
-  let url;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new Error("Invalid target URL");
-  }
-  if (
-    !["http:", "https:"].includes(url.protocol) ||
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash ||
-    url.pathname !== "/"
-  )
-    throw new Error("Target must be an HTTP origin without credentials, path, or query");
-  return url;
-}
+import {
+  isLoopback,
+  productionExclusions,
+  refuseProduction,
+  safeOrigin,
+} from "./fixtures/targets.mjs";
 
 export function resolveDevTarget(env) {
   const value = env.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL;
@@ -35,19 +21,11 @@ export function resolveDevTarget(env) {
     safeOrigin(env.SUPABASE_URL).origin !== url.origin
   )
     throw new Error("Public and server Supabase URLs disagree");
-  const local = LOOPBACK.has(url.hostname);
+  const local = isLoopback(url);
   const ref = env.SUPABASE_BRANCH_PROJECT_REF || env.SUPABASE_PROJECT_REF;
-  const productionRefs = [env.SUPABASE_PROD_PROJECT_REF, env.SUPABASE_PROJECT_REF_PROD].filter(
-    Boolean,
-  );
-  const productionUrls = [env.SUPABASE_PROD_URL, env.SUPABASE_URL_PROD].filter(Boolean);
-  if (
-    productionRefs.includes(ref) ||
-    productionUrls.some((item) => safeOrigin(item).hostname === url.hostname)
-  ) {
-    throw new Error("Refusing Production target");
-  }
+  refuseProduction(url, ref, env);
   if (!local) {
+    const production = productionExclusions(env);
     const marker = env.SUPABASE_PREVIEW_BRANCH;
     const allowed = env.DEV_SEED_ALLOWED_PROJECT_REF || env.PLAYWRIGHT_ALLOWED_SUPABASE_PROJECT_REF;
     if (
@@ -57,8 +35,8 @@ export function resolveDevTarget(env) {
       url.port ||
       !marker ||
       ["0", "false"].includes(marker) ||
-      !productionRefs.length ||
-      !productionUrls.length ||
+      !production.refs.length ||
+      !production.urls.length ||
       allowed !== ref
     )
       throw new Error(
@@ -128,7 +106,6 @@ export function checkoutInfo(cwd) {
 
 export function loopbackOrigin(value) {
   const url = safeOrigin(value);
-  if (!LOOPBACK.has(url.hostname))
-    throw new Error("App HTTP verification only accepts a loopback origin");
+  if (!isLoopback(url)) throw new Error("App HTTP verification only accepts a loopback origin");
   return url.origin;
 }

@@ -2,65 +2,28 @@
 import postgres from "postgres";
 
 import { SUPABASE_ROOT_CA } from "../src/lib/db/supabase-root-ca.ts";
+import { previewDatabase } from "./fixtures/targets.mjs";
 
 /** The SQLSTATE or driver code of a failure, the only part of it that is safe to print. */
 function failureCode(error) {
   return /^[A-Z0-9_]+$/.test(error?.code ?? "") ? ` (${error.code})` : "";
 }
 
-/** Reads the URL without letting Node's parse error, which keeps the password, escape. */
-function parseDatabaseUrl(value) {
-  try {
-    const url = new URL(value);
-    return {
-      url,
-      username: decodeURIComponent(url.username),
-      password: decodeURIComponent(url.password),
-      database: decodeURIComponent(url.pathname.slice(1)) || "postgres",
-    };
-  } catch {
-    throw new Error("The Preview Branch database URL is not a valid URL");
-  }
-}
-
 /**
- * The postgres.js options for the hosted Preview Branch `ref`, from `POSTGRES_URL` or
- * `POSTGRES_URL_NON_POOLING`.
- *
- * Refuses anything but a branch-scoped connection for `ref`: the direct host
- * `db.<ref>.supabase.co`, or the shared pooler with the `postgres.<ref>` user. The server must
- * present a certificate that chains to Supabase's root, whatever `sslmode` the URL asks for;
- * `disable` is refused. The pooler gets no prepared statements, as in `src/lib/db/connection.ts`,
- * and its transaction port (6543) is moved to session mode (5432): these scripts send many queries
- * down one connection without waiting, so one database session has to answer all of them.
+ * The postgres.js options for the hosted Preview Branch `ref`, from the URL `previewDatabase`
+ * accepts. The server must present a certificate that chains to Supabase's root, whatever
+ * `sslmode` the URL asks for. The pooler gets no prepared statements, as in
+ * `src/lib/db/connection.ts`. These scripts send many queries down one connection without waiting,
+ * so one database session has to answer all of them.
  *
  * @param {string} ref
  * @param {Readonly<Record<string, string | undefined>>} env
  */
 export function branchConnectionOptions(ref, env = process.env) {
-  const databaseUrl = env.POSTGRES_URL || env.POSTGRES_URL_NON_POOLING;
-  if (!databaseUrl) {
-    throw new Error(
-      "Missing required environment variable: POSTGRES_URL or POSTGRES_URL_NON_POOLING",
-    );
-  }
-  const { url, username, password, database } = parseDatabaseUrl(databaseUrl);
-  const direct = url.hostname === `db.${ref}.supabase.co`;
-  const pooler = url.hostname.endsWith(".pooler.supabase.com") && username === `postgres.${ref}`;
-  if (
-    env.SUPABASE_PREVIEW_BRANCH !== "1" ||
-    !["postgres:", "postgresql:"].includes(url.protocol) ||
-    !(direct || pooler)
-  ) {
-    throw new Error("Database verification is Preview-Branch-only");
-  }
-  if (url.searchParams.getAll("sslmode").includes("disable")) {
-    throw new Error("The Preview Branch database URL may not turn TLS off");
-  }
-
+  const { url, username, password, database, pooler } = previewDatabase(ref, env);
   return {
     host: url.hostname,
-    port: url.port === "" || (pooler && url.port === "6543") ? 5432 : Number(url.port),
+    port: url.port === "" ? 5432 : Number(url.port),
     database,
     username,
     password,

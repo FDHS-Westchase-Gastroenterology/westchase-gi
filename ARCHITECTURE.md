@@ -1039,6 +1039,7 @@ Tests pin the main contracts:
 | Schema, grants, RLS, RPC definitions, and Preview write probes | `scripts/verify-schema.mjs` (read-only on Production; sign-in and write probes run on Preview only) |
 | Drizzle vs PostgREST RPC parity | `npm run db:parity` (`scripts/verify-drizzle-parity.mjs`) |
 | Destructive-test isolation from Production | `scripts/target-guard.ts` |
+| Fixture-script isolation from Production, Auth admin calls, and fictional-data marks | `scripts/fixtures/`, proved by `test/unit/scripts/fixtures.test.ts` |
 | One declaration per contract vocabulary; product files an agent can load whole | `anti-slop/no-contract-vocabulary-redeclaration` (oxlint) |
 | Review-flyer destination and byte integrity | `scripts/verify-review-flyers.mjs` |
 | Markdown link and anchor integrity | `npm run docs:check` (`scripts/check-docs-links.mjs`) |
