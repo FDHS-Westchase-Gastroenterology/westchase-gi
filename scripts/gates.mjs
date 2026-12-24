@@ -16,6 +16,8 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { trunkWithSameBuild } from "./build-scope.mjs";
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
@@ -128,7 +130,15 @@ function runGate(gate) {
 
 const started = Date.now();
 const results = await Promise.all(READ_ONLY_GATES.map(runGate));
-results.push(await runGate(BUILD_GATE));
+const sameBuild = process.argv.includes("--build") ? null : trunkWithSameBuild(repoRoot);
+if (sameBuild === null) {
+  results.push(await runGate(BUILD_GATE));
+} else {
+  console.log(
+    `gates: build NOT RUN: only docs and workflow files differ from ${sameBuild}. ` +
+      "CI builds the pull request; `npm run gates -- --build` builds here.",
+  );
+}
 
 const failed = results.filter((name) => name !== null);
 const tail = failed.length > 0 ? `; failed: ${failed.join(", ")}` : "";

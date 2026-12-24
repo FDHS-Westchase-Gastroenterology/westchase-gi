@@ -31,6 +31,8 @@ It runs these in parallel, then `npm run build`, and reports every failure in on
 
 CI also scans the repository and the container image for secrets with Trivy, using `.github/trivy-secret.yaml`, then checks the scan against planted keys (`.github/scripts/check-trivy-secret-canary.cjs`). Add a key format to both files together. `local-only:check` rejects any tracked `.env.local` file or `secrets` directory. `package-lock.json` pins the React Doctor version for both. When `.env.local` is absent, `npm run gates` builds against the no-credentials placeholders in `scripts/gates.mjs`.
 
+The build does not run when the checkout differs from its trunk only in `docs/`, `.github/` and root Markdown files (`scripts/build-scope.mjs`). The output says so, CI still builds the pull request, and `npm run gates -- --build` builds locally.
+
 - **React Doctor caveat:** Local scans include untracked `.next/` and `.next-e2e/` build output; findings under build dirs or `node_modules` are local noise—never edit generated files. The required score is **100** on a clean checkout.
 - **Honesty rule:** If you cannot reach a Preview database, run the credential-free checks above and explicitly report what did not run. Never imply a pass for unrun checks.
 
