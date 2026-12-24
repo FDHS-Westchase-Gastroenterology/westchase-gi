@@ -232,12 +232,12 @@ test("only a false scope result skips the pipeline", () => {
   assert.match(scope, /^ {8}id: scope$/mu);
   assert.match(scope, /container-image-scope\.cjs/u);
   assert.doesNotMatch(scope, /^ {8}(?:if|continue-on-error):/mu);
-  assert.equal(pipeline.length, 6);
+  assert.equal(pipeline.length, 5);
 
   // The scans run even when the route check fails, so they wait on the build
   // Itself, which is skipped with the rest.
-  const [buildx, build, routes, ...scans] = pipeline;
-  for (const step of [buildx, build, routes]) {
+  const [build, routes, ...scans] = pipeline;
+  for (const step of [build, routes]) {
     assert.match(step, /^ {8}if: steps\.scope\.outputs\.should_build != 'false'$/mu);
   }
   assert.match(build, /^ {8}id: build$/mu);
