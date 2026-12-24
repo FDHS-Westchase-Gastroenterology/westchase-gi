@@ -270,6 +270,139 @@ function QueueRowLink({
   );
 }
 
+function QueueSearchForm({
+  search,
+  filter,
+}: Readonly<{ search: string; filter: RequestStatus | "all" }>) {
+  return (
+    <form
+      action="/admin/requests"
+      method="get"
+      role="search"
+      className="mt-6 flex max-w-2xl flex-wrap items-end gap-3"
+    >
+      {filter !== "all" ? <input type="hidden" name="status" value={filter} /> : null}
+      <label
+        htmlFor="request-search"
+        className="min-w-64 flex-1 text-sm font-bold text-[var(--color-ink)]"
+      >
+        Search requests
+        <input
+          id="request-search"
+          name="q"
+          type="search"
+          defaultValue={search}
+          maxLength={REQUEST_SEARCH_MAX_LENGTH}
+          placeholder="Name, phone, or email"
+          className="mt-2 min-h-11 w-full rounded-[var(--radius)] border border-[var(--color-line-2)] bg-white px-3.5 text-[0.95rem] font-normal transition-colors outline-none focus:border-[var(--color-teal-ink)]"
+        />
+      </label>
+      <button type="submit" className="btn btn-navy">
+        Search
+      </button>
+      {search ? (
+        <Link href={requestsHref({ search: "", status: filter })} className="btn btn-outline">
+          Clear
+        </Link>
+      ) : null}
+    </form>
+  );
+}
+
+function EmptyQueue({
+  search,
+  filter,
+}: Readonly<{ search: string; filter: RequestStatus | "all" }>) {
+  return (
+    <div className="mt-8 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-white p-8 text-center sm:p-12">
+      <h2 className="text-[1.1rem] font-black text-[var(--color-ink)]">
+        {search
+          ? "No appointment requests match that search"
+          : filter === "all"
+            ? "No appointment requests yet"
+            : `Nothing marked ${STATUS_LABELS[filter].toLowerCase()}`}
+      </h2>
+      <p className="mx-auto mt-2 max-w-[52ch] text-[0.95rem] leading-relaxed text-[var(--color-body)]">
+        {search
+          ? "Try a name, phone number, or email address."
+          : filter === "all"
+            ? "When a patient submits the appointment form on the website, the appointment request appears here instantly and everyone on the notification list gets a notification email."
+            : "Appointment requests move between statuses from their detail page — open one from another filter to triage it."}
+      </p>
+    </div>
+  );
+}
+
+function QueuePager({
+  page,
+  totalPages,
+  search,
+  filter,
+  summary,
+}: Readonly<{
+  page: number;
+  totalPages: number;
+  search: string;
+  filter: RequestStatus | "all";
+  summary: string;
+}>) {
+  return (
+    <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+      <p data-testid="request-page-summary" className="text-[0.9rem] text-[var(--color-muted)]">
+        {summary}
+      </p>
+      {totalPages > 1 ? (
+        <nav aria-label="Appointment request pages" className="flex items-center gap-3">
+          {page > 1 ? (
+            <Link
+              href={requestsHref({
+                page: page - 1,
+                search,
+                status: filter,
+              })}
+              rel="prev"
+              className="btn btn-outline"
+            >
+              Previous
+            </Link>
+          ) : null}
+          <span className="text-[0.9rem] font-bold text-[var(--color-body)]">
+            Page {page} of {totalPages}
+          </span>
+          {page < totalPages ? (
+            <Link
+              href={requestsHref({
+                page: page + 1,
+                search,
+                status: filter,
+              })}
+              rel="next"
+              className="btn btn-outline"
+            >
+              Next
+            </Link>
+          ) : null}
+        </nav>
+      ) : null}
+    </div>
+  );
+}
+
+function openStatusesFor(filter: RequestStatus | "all") {
+  if (filter === "all") return OPEN_STATUSES;
+  return filter === "closed" ? [] : [filter];
+}
+
+// Results arrive in REQUEST_STATUSES order, one count per status.
+function countsByStatus(countResults: readonly Readonly<{ count: number | null }>[]) {
+  return {
+    new: countResults[0].count ?? 0,
+    contacted: countResults[1].count ?? 0,
+    scheduled: countResults[2].count ?? 0,
+    closed: countResults[3].count ?? 0,
+  } as const satisfies Record<RequestStatus, number>;
+}
+
 export default async function AdminRequestsPage({
   searchParams,
 }: Readonly<{
@@ -297,7 +430,7 @@ export default async function AdminRequestsPage({
   });
 
   const wantsClosed = filter === "all" || filter === "closed";
-  const openStatuses = filter === "all" ? OPEN_STATUSES : filter === "closed" ? [] : [filter];
+  const openStatuses = openStatusesFor(filter);
   const [orderedOpen, closedCountProbe, ...countResults] = await Promise.all([
     openStatuses.length > 0
       ? fetchAttentiveOpenRows(db, { statuses: openStatuses, searchFilter, now })
@@ -314,12 +447,7 @@ export default async function AdminRequestsPage({
   if (countError) {
     throw new Error(`Queue read failed: ${countError.code}`);
   }
-  const counts = {
-    new: countResults[0].count ?? 0,
-    contacted: countResults[1].count ?? 0,
-    scheduled: countResults[2].count ?? 0,
-    closed: countResults[3].count ?? 0,
-  } as const satisfies Record<RequestStatus, number>;
+  const counts = countsByStatus(countResults);
   const total = REQUEST_STATUSES.reduce((sum, status) => sum + counts[status], 0);
 
   // The page window — open slice, closed-tail range, display totals, and the
@@ -384,57 +512,12 @@ export default async function AdminRequestsPage({
         </a>
       </div>
 
-      <form
-        action="/admin/requests"
-        method="get"
-        role="search"
-        className="mt-6 flex max-w-2xl flex-wrap items-end gap-3"
-      >
-        {filter !== "all" ? <input type="hidden" name="status" value={filter} /> : null}
-        <label
-          htmlFor="request-search"
-          className="min-w-64 flex-1 text-sm font-bold text-[var(--color-ink)]"
-        >
-          Search requests
-          <input
-            id="request-search"
-            name="q"
-            type="search"
-            defaultValue={search}
-            maxLength={REQUEST_SEARCH_MAX_LENGTH}
-            placeholder="Name, phone, or email"
-            className="mt-2 min-h-11 w-full rounded-[var(--radius)] border border-[var(--color-line-2)] bg-white px-3.5 text-[0.95rem] font-normal transition-colors outline-none focus:border-[var(--color-teal-ink)]"
-          />
-        </label>
-        <button type="submit" className="btn btn-navy">
-          Search
-        </button>
-        {search ? (
-          <Link href={requestsHref({ search: "", status: filter })} className="btn btn-outline">
-            Clear
-          </Link>
-        ) : null}
-      </form>
+      <QueueSearchForm search={search} filter={filter} />
 
       <FilterChips filters={filters} active={filter} search={search} />
 
       {requests.length === 0 ? (
-        <div className="mt-8 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-white p-8 text-center sm:p-12">
-          <h2 className="text-[1.1rem] font-black text-[var(--color-ink)]">
-            {search
-              ? "No appointment requests match that search"
-              : filter === "all"
-                ? "No appointment requests yet"
-                : `Nothing marked ${STATUS_LABELS[filter].toLowerCase()}`}
-          </h2>
-          <p className="mx-auto mt-2 max-w-[52ch] text-[0.95rem] leading-relaxed text-[var(--color-body)]">
-            {search
-              ? "Try a name, phone number, or email address."
-              : filter === "all"
-                ? "When a patient submits the appointment form on the website, the appointment request appears here instantly and everyone on the notification list gets a notification email."
-                : "Appointment requests move between statuses from their detail page — open one from another filter to triage it."}
-          </p>
-        </div>
+        <EmptyQueue search={search} filter={filter} />
       ) : (
         <ul data-testid="request-list" className="mt-8 space-y-3">
           {requests.map((request) => {
@@ -456,44 +539,13 @@ export default async function AdminRequestsPage({
       )}
 
       {filteredTotal > 0 ? (
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <p data-testid="request-page-summary" className="text-[0.9rem] text-[var(--color-muted)]">
-            Showing {firstShown}–{lastShown} of {filteredTotal}
-          </p>
-          {totalPages > 1 ? (
-            <nav aria-label="Appointment request pages" className="flex items-center gap-3">
-              {page > 1 ? (
-                <Link
-                  href={requestsHref({
-                    page: page - 1,
-                    search,
-                    status: filter,
-                  })}
-                  rel="prev"
-                  className="btn btn-outline"
-                >
-                  Previous
-                </Link>
-              ) : null}
-              <span className="text-[0.9rem] font-bold text-[var(--color-body)]">
-                Page {page} of {totalPages}
-              </span>
-              {page < totalPages ? (
-                <Link
-                  href={requestsHref({
-                    page: page + 1,
-                    search,
-                    status: filter,
-                  })}
-                  rel="next"
-                  className="btn btn-outline"
-                >
-                  Next
-                </Link>
-              ) : null}
-            </nav>
-          ) : null}
-        </div>
+        <QueuePager
+          page={page}
+          totalPages={totalPages}
+          search={search}
+          filter={filter}
+          summary={`Showing ${firstShown}–${lastShown} of ${filteredTotal}`}
+        />
       ) : null}
     </section>
   );

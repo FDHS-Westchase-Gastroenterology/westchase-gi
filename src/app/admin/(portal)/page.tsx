@@ -63,6 +63,7 @@ const newestPreviewSchema = z.object({
   name: z.string(),
   created_at: z.string(),
 });
+type NewestPreview = z.infer<typeof newestPreviewSchema>;
 const oldestPreviewSchema = z.object({
   created_at: z.string(),
 });
@@ -106,6 +107,122 @@ function headlineFor(newCount: number): React.ReactNode {
     <>
       <strong className="font-black text-[var(--color-amber-deep)]">{newCount}</strong> new
       appointment {newCount === 1 ? "request is" : "requests are"} waiting.
+    </>
+  );
+}
+
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
+function QueueStatus({
+  newCount,
+  oldestWaiting,
+  newest,
+}: Readonly<{ newCount: number | null; oldestWaiting: string | null; newest: NewestPreview[] }>) {
+  if (newCount === null) {
+    return (
+      <div data-testid="queue-overview-unavailable">
+        <p
+          data-testid="queue-overview-headline"
+          className="mt-3 max-w-[26ch] text-[1.4rem] leading-snug font-bold text-[var(--color-ink)]"
+        >
+          The request count is unavailable right now.
+        </p>
+        <p className="mt-3 rounded-[var(--radius-sm)] bg-[var(--color-amber-soft)] px-4 py-3 text-[0.92rem] leading-relaxed text-[var(--color-ink)]">
+          This does not mean the queue is empty — this page could not check it. Refresh in a moment,
+          or open the queue below to see every request.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <>
+      <p
+        data-testid="queue-overview-headline"
+        className="mt-3 max-w-[26ch] text-[1.4rem] leading-snug font-bold text-[var(--color-ink)]"
+      >
+        {headlineFor(newCount)}
+      </p>
+
+      {oldestWaiting !== null && oldestWaiting !== "" ? (
+        <p
+          data-testid="queue-overview-oldest"
+          className="mt-2 text-[0.92rem] text-[var(--color-body)]"
+        >
+          {newCount === 1 ? "It has been waiting since " : "The oldest has been waiting since "}
+          <strong className="font-bold text-[var(--color-amber-deep)]">{oldestWaiting}</strong>.
+        </p>
+      ) : null}
+
+      {newest.length > 0 ? (
+        <ul
+          data-testid="queue-overview-preview"
+          className="mt-5 divide-y divide-[var(--color-line)] border-t border-[var(--color-line)]"
+        >
+          {newest.map((request) => (
+            <li key={request.id}>
+              <Link
+                href={`/admin/requests/${request.id}`}
+                className="group flex min-h-11 items-center justify-between gap-4 py-3"
+              >
+                <span className="truncate font-bold text-[var(--color-ink)] underline-offset-2 group-hover:underline group-hover:decoration-[var(--color-teal-ink)]">
+                  {request.name}
+                </span>
+                <span className="flex-none text-[0.88rem] text-[var(--color-muted)]">
+                  {formatReceived(request.created_at)}
+                  {arrivedOutsideOfficeHours(request.created_at) ? " · after hours" : ""}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-[0.92rem] text-[var(--color-muted)]">
+          New website submissions appear here the moment they arrive.
+        </p>
+      )}
+    </>
+  );
+}
+
+function DeliveryWarnings({
+  noActiveRecipients,
+  failureCount,
+}: Readonly<{ noActiveRecipients: boolean; failureCount: number | null }>) {
+  return (
+    <>
+      {noActiveRecipients ? (
+        <p
+          data-testid="no-recipients-warning"
+          className="mt-5 rounded-[var(--radius-sm)] bg-[var(--color-amber-soft)] px-4 py-3 text-[0.92rem] leading-relaxed text-[var(--color-ink)]"
+        >
+          No one is getting notification emails right now. New requests still land here, but no
+          email goes out when one arrives.{" "}
+          <Link
+            href="/admin/settings#notifications"
+            className="font-bold underline underline-offset-2"
+          >
+            Manage notification emails
+          </Link>
+        </p>
+      ) : null}
+
+      {failureCount !== null && failureCount !== 0 ? (
+        <p
+          data-testid="delivery-failure-warning"
+          className="mt-5 rounded-[var(--radius-sm)] bg-[var(--color-amber-soft)] px-4 py-3 text-[0.92rem] leading-relaxed text-[var(--color-ink)]"
+        >
+          {failureCount === 1
+            ? "A notification email failed to send in the last 24 hours."
+            : `${failureCount} notification emails failed to send in the last 24 hours.`}{" "}
+          Requests still land here — the queue is always the system of record — but notification
+          emails may not be reaching anyone.{" "}
+          <Link
+            href="/admin/help#something-wrong"
+            className="font-bold underline underline-offset-2"
+          >
+            See what to check
+          </Link>
+        </p>
+      ) : null}
     </>
   );
 }
@@ -209,107 +326,12 @@ export default async function AdminHomePage() {
           >
             Appointment requests
           </h2>
-          {availableNewCount === null ? (
-            <div data-testid="queue-overview-unavailable">
-              <p
-                data-testid="queue-overview-headline"
-                className="mt-3 max-w-[26ch] text-[1.4rem] leading-snug font-bold text-[var(--color-ink)]"
-              >
-                The request count is unavailable right now.
-              </p>
-              <p className="mt-3 rounded-[var(--radius-sm)] bg-[var(--color-amber-soft)] px-4 py-3 text-[0.92rem] leading-relaxed text-[var(--color-ink)]">
-                This does not mean the queue is empty — this page could not check it. Refresh in a
-                moment, or open the queue below to see every request.
-              </p>
-            </div>
-          ) : (
-            <>
-              <p
-                data-testid="queue-overview-headline"
-                className="mt-3 max-w-[26ch] text-[1.4rem] leading-snug font-bold text-[var(--color-ink)]"
-              >
-                {headlineFor(availableNewCount)}
-              </p>
+          <QueueStatus newCount={availableNewCount} oldestWaiting={oldestWaiting} newest={newest} />
 
-              {oldestWaiting !== null && oldestWaiting !== "" ? (
-                <p
-                  data-testid="queue-overview-oldest"
-                  className="mt-2 text-[0.92rem] text-[var(--color-body)]"
-                >
-                  {availableNewCount === 1
-                    ? "It has been waiting since "
-                    : "The oldest has been waiting since "}
-                  <strong className="font-bold text-[var(--color-amber-deep)]">
-                    {oldestWaiting}
-                  </strong>
-                  .
-                </p>
-              ) : null}
-
-              {newest.length > 0 ? (
-                <ul
-                  data-testid="queue-overview-preview"
-                  className="mt-5 divide-y divide-[var(--color-line)] border-t border-[var(--color-line)]"
-                >
-                  {newest.map((request) => (
-                    <li key={request.id}>
-                      <Link
-                        href={`/admin/requests/${request.id}`}
-                        className="group flex min-h-11 items-center justify-between gap-4 py-3"
-                      >
-                        <span className="truncate font-bold text-[var(--color-ink)] underline-offset-2 group-hover:underline group-hover:decoration-[var(--color-teal-ink)]">
-                          {request.name}
-                        </span>
-                        <span className="flex-none text-[0.88rem] text-[var(--color-muted)]">
-                          {formatReceived(request.created_at)}
-                          {arrivedOutsideOfficeHours(request.created_at) ? " · after hours" : ""}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-2 text-[0.92rem] text-[var(--color-muted)]">
-                  New website submissions appear here the moment they arrive.
-                </p>
-              )}
-            </>
-          )}
-
-          {noActiveRecipients ? (
-            <p
-              data-testid="no-recipients-warning"
-              className="mt-5 rounded-[var(--radius-sm)] bg-[var(--color-amber-soft)] px-4 py-3 text-[0.92rem] leading-relaxed text-[var(--color-ink)]"
-            >
-              No one is getting notification emails right now. New requests still land here, but no
-              email goes out when one arrives.{" "}
-              <Link
-                href="/admin/settings#notifications"
-                className="font-bold underline underline-offset-2"
-              >
-                Manage notification emails
-              </Link>
-            </p>
-          ) : null}
-
-          {deliveryFailureCount !== null && deliveryFailureCount !== 0 ? (
-            <p
-              data-testid="delivery-failure-warning"
-              className="mt-5 rounded-[var(--radius-sm)] bg-[var(--color-amber-soft)] px-4 py-3 text-[0.92rem] leading-relaxed text-[var(--color-ink)]"
-            >
-              {deliveryFailureCount === 1
-                ? "A notification email failed to send in the last 24 hours."
-                : `${deliveryFailureCount} notification emails failed to send in the last 24 hours.`}{" "}
-              Requests still land here — the queue is always the system of record — but notification
-              emails may not be reaching anyone.{" "}
-              <Link
-                href="/admin/help#something-wrong"
-                className="font-bold underline underline-offset-2"
-              >
-                See what to check
-              </Link>
-            </p>
-          ) : null}
+          <DeliveryWarnings
+            noActiveRecipients={noActiveRecipients}
+            failureCount={deliveryFailureCount}
+          />
 
           <div className="mt-6">
             <Link href="/admin/requests" className="btn btn-amber">

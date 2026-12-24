@@ -140,6 +140,16 @@ const ERROR_COPY = {
     "Something went wrong saving that. Nothing may have been recorded — try again, and check the request before repeating anything.",
 } as const;
 
+const UNDO_ERROR_COPY = {
+  stale:
+    "Undo is unavailable because the appointment request changed after this save. The current appointment request status is shown.",
+  not_found:
+    "This save is no longer available to undo. The current appointment request status is shown.",
+  invalid: "Undo is unavailable. Nothing changed.",
+  unavailable:
+    "Undo did not complete. Check the current appointment request status before trying again.",
+} as const;
+
 // Practice-local "today" for the date input's min/max bounds, rendered as
 // YYYY-MM-DD. The server re-validates the resolved day; these bounds only
 // Guide the picker.
@@ -414,6 +424,62 @@ function FollowUpFieldset({
 }
 
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
+function OutcomeFieldset({
+  legend,
+  options,
+  selected,
+  pending,
+  dispatch,
+}: Readonly<{
+  legend: string;
+  options: OutcomeOption[];
+  selected: CallOutcomeId | null;
+  pending: boolean;
+  dispatch: React.Dispatch<ComposerAction>;
+}>) {
+  return (
+    <fieldset className="mt-5" disabled={pending}>
+      <legend className="text-sm font-bold text-[var(--color-ink)]">{legend}</legend>
+      <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+        {options.map((option) => (
+          <OutcomeRow
+            key={option.id}
+            option={option}
+            checked={selected === option.id}
+            disabled={pending}
+            onSelect={(id) => {
+              dispatch({ type: "select_outcome", outcome: id });
+            }}
+          />
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function ClosedNote({
+  closureOutcome,
+  closedAtLabel,
+}: Readonly<{ closureOutcome: RequestClosureOutcome | null; closedAtLabel: string | null }>) {
+  return (
+    <p
+      data-testid={closureOutcome ? "composer-closed-note" : "legacy-lifecycle-warning"}
+      className={`mt-4 rounded-[var(--radius-sm)] px-4 py-3 text-[0.9rem] leading-relaxed text-[var(--color-ink)] ${
+        closureOutcome ? "bg-[var(--color-mint)]" : "bg-[var(--color-amber-soft)] font-bold"
+      }`}
+    >
+      {closureOutcome
+        ? `This request is closed${
+            closedAtLabel !== null && closedAtLabel !== "" ? ` (${closedAtLabel})` : ""
+          } — ${
+            closureOutcome === "converted" ? "appointment booked" : "no appointment booked"
+          }. Choose Contacted or Scheduled to reopen it.`
+        : "Closed before outcomes were recorded. Choose Contacted or Scheduled to reopen it."}
+    </p>
+  );
+}
+
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function ComposerFeedback({
   feedback,
   nextHref,
@@ -458,6 +524,20 @@ function ComposerFeedback({
   );
 }
 
+// Callers key this by its label, so a changed label remounts and animates.
+function ActionLabel({
+  label,
+  confirmed,
+  animate,
+}: Readonly<{ label: string; confirmed: boolean; animate: boolean }>) {
+  return (
+    <span data-confirmed={confirmed} data-animate={animate} className="request-status-action-label">
+      {confirmed ? <Check aria-hidden="true" className="h-4 w-4" /> : null}
+      {label}
+    </span>
+  );
+}
+
 function StatusActions({
   pending,
   saveDisabled,
@@ -493,17 +573,12 @@ function StatusActions({
         }}
         className="btn btn-navy min-h-11 disabled:opacity-60"
       >
-        <span
+        <ActionLabel
           key={saveLabel}
-          data-confirmed={saveConfirmed && operation !== "save"}
-          data-animate={confirmationMotion}
-          className="request-status-action-label"
-        >
-          {saveConfirmed && operation !== "save" ? (
-            <Check aria-hidden="true" className="h-4 w-4" />
-          ) : null}
-          {saveLabel}
-        </span>
+          label={saveLabel}
+          confirmed={saveConfirmed && operation !== "save"}
+          animate={confirmationMotion}
+        />
       </button>
       {undoAvailable || undoConfirmed ? (
         <button
@@ -515,17 +590,12 @@ function StatusActions({
           }}
           className="btn btn-outline min-h-11 disabled:opacity-60"
         >
-          <span
+          <ActionLabel
             key={undoLabel}
-            data-confirmed={undoConfirmed && operation !== "undo"}
-            data-animate={confirmationMotion}
-            className="request-status-action-label"
-          >
-            {undoConfirmed && operation !== "undo" ? (
-              <Check aria-hidden="true" className="h-4 w-4" />
-            ) : null}
-            {undoLabel}
-          </span>
+            label={undoLabel}
+            confirmed={undoConfirmed && operation !== "undo"}
+            animate={confirmationMotion}
+          />
         </button>
       ) : null}
       <p className="text-[0.85rem] text-[var(--color-muted)]">
@@ -575,15 +645,6 @@ export function CallOutcomeComposer({
       window.clearTimeout(timeout);
     };
   }, [undoConfirmed]);
-
-  const outcomeRowProps = (option: Readonly<OutcomeOption>) => ({
-    option,
-    checked: selected === option.id,
-    disabled: pending,
-    onSelect: (id: CallOutcomeId) => {
-      dispatch({ type: "select_outcome", outcome: id });
-    },
-  });
 
   function submit(animateConfirmation: boolean) {
     if (!selected || pending) return;
@@ -644,14 +705,7 @@ export function CallOutcomeComposer({
           }
           dispatch({
             type: "failed",
-            text:
-              result.code === "stale"
-                ? "Undo is unavailable because the appointment request changed after this save. The current appointment request status is shown."
-                : result.code === "not_found"
-                  ? "This save is no longer available to undo. The current appointment request status is shown."
-                  : result.code === "invalid"
-                    ? "Undo is unavailable. Nothing changed."
-                    : "Undo did not complete. Check the current appointment request status before trying again.",
+            text: UNDO_ERROR_COPY[result.code],
           });
           return;
         }
@@ -699,20 +753,7 @@ export function CallOutcomeComposer({
       </p>
 
       {status === "closed" ? (
-        <p
-          data-testid={closureOutcome ? "composer-closed-note" : "legacy-lifecycle-warning"}
-          className={`mt-4 rounded-[var(--radius-sm)] px-4 py-3 text-[0.9rem] leading-relaxed text-[var(--color-ink)] ${
-            closureOutcome ? "bg-[var(--color-mint)]" : "bg-[var(--color-amber-soft)] font-bold"
-          }`}
-        >
-          {closureOutcome
-            ? `This request is closed${
-                closedAtLabel !== null && closedAtLabel !== "" ? ` (${closedAtLabel})` : ""
-              } — ${
-                closureOutcome === "converted" ? "appointment booked" : "no appointment booked"
-              }. Choose Contacted or Scheduled to reopen it.`
-            : "Closed before outcomes were recorded. Choose Contacted or Scheduled to reopen it."}
-        </p>
+        <ClosedNote closureOutcome={closureOutcome} closedAtLabel={closedAtLabel} />
       ) : null}
 
       <ComposerFeedback feedback={feedback} nextHref={nextHref} feedbackRef={feedbackRef} />
@@ -738,14 +779,13 @@ export function CallOutcomeComposer({
       </fieldset>
 
       {destination === "contacted" ? (
-        <fieldset className="mt-5" disabled={pending}>
-          <legend className="text-sm font-bold text-[var(--color-ink)]">How did contact go?</legend>
-          <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-            {CONTACTED_OUTCOMES.map((option) => (
-              <OutcomeRow key={option.id} {...outcomeRowProps(option)} />
-            ))}
-          </div>
-        </fieldset>
+        <OutcomeFieldset
+          legend="How did contact go?"
+          options={CONTACTED_OUTCOMES}
+          selected={selected}
+          pending={pending}
+          dispatch={dispatch}
+        />
       ) : null}
 
       {destination === "scheduled" ? (
@@ -761,16 +801,13 @@ export function CallOutcomeComposer({
       ) : null}
 
       {destination === "closed" ? (
-        <fieldset className="mt-5" disabled={pending}>
-          <legend className="text-sm font-bold text-[var(--color-ink)]">
-            Why is this request closed?
-          </legend>
-          <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-            {CLOSED_OUTCOMES.map((option) => (
-              <OutcomeRow key={option.id} {...outcomeRowProps(option)} />
-            ))}
-          </div>
-        </fieldset>
+        <OutcomeFieldset
+          legend="Why is this request closed?"
+          options={CLOSED_OUTCOMES}
+          selected={selected}
+          pending={pending}
+          dispatch={dispatch}
+        />
       ) : null}
 
       {selected && allowsCallAgainDay(selected) ? (

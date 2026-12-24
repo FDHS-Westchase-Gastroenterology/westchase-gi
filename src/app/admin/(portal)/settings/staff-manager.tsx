@@ -24,6 +24,13 @@ interface MutationOutcome {
   fallbackSetupUrl?: string;
 }
 
+interface IssuedInvite {
+  email: string;
+  delivery: "accepted" | "failed";
+  fallbackSetupUrl?: string;
+  copied: boolean;
+}
+
 type StaffFailureCode = "invalid" | "conflict" | "not_found" | "unavailable";
 
 const FAILURE_COPY = {
@@ -226,6 +233,75 @@ function StaffList({
   );
 }
 
+function IssuedInvitePanel({
+  issued,
+  onCopied,
+  onCopyFailed,
+  onDismiss,
+}: Readonly<{
+  issued: Readonly<IssuedInvite>;
+  onCopied: () => void;
+  onCopyFailed: () => void;
+  onDismiss: () => void;
+}>) {
+  return (
+    <div
+      data-testid={
+        issued.delivery === "accepted" ? "invite-delivery-panel" : "invite-fallback-panel"
+      }
+      className="mt-4 rounded-[var(--radius)] border border-[var(--color-teal-ink)] bg-[var(--color-mint)] p-4"
+    >
+      <div role="status">
+        <p className="text-sm font-bold text-[var(--color-ink)]">
+          {issued.delivery === "accepted"
+            ? `Invitation accepted for delivery to ${issued.email}`
+            : `Invitation created for ${issued.email}`}
+        </p>
+        <p className="mt-1 text-[0.85rem] leading-relaxed text-[var(--color-body)]">
+          {issued.delivery === "accepted"
+            ? "They can use the one-time link in the email to choose their own password."
+            : "Email delivery could not be confirmed. Share this one-time setup link securely if they do not receive the message; it is shown only this once."}
+        </p>
+      </div>
+      {issued.delivery === "failed" &&
+        issued.fallbackSetupUrl !== undefined &&
+        issued.fallbackSetupUrl !== "" && (
+          <code
+            data-testid="fallback-setup-url"
+            className="mt-3 block rounded-[var(--radius-sm)] bg-white px-3 py-2 font-mono text-[0.8rem] leading-relaxed break-all text-[var(--color-ink)]"
+          >
+            {issued.fallbackSetupUrl}
+          </code>
+        )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {issued.delivery === "failed" &&
+          issued.fallbackSetupUrl !== undefined &&
+          issued.fallbackSetupUrl !== "" && (
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard
+                  .writeText(issued.fallbackSetupUrl ?? "")
+                  .then(onCopied)
+                  .catch(onCopyFailed);
+              }}
+              className="flex min-h-10 items-center rounded-[var(--radius-sm)] border border-[var(--color-teal-ink)] px-3.5 text-[0.85rem] font-bold text-[var(--color-teal-ink)]"
+            >
+              {issued.copied ? "Copied" : "Copy setup link"}
+            </button>
+          )}
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="flex min-h-10 items-center rounded-[var(--radius-sm)] px-3.5 text-[0.85rem] font-bold text-[var(--color-muted)]"
+        >
+          Dismiss
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 export function StaffManager({
   staff,
@@ -242,12 +318,7 @@ export function StaffManager({
   const [, startTransition] = useTransition();
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [issued, setIssued] = useState<{
-    email: string;
-    delivery: "accepted" | "failed";
-    fallbackSetupUrl?: string;
-    copied: boolean;
-  } | null>(null);
+  const [issued, setIssued] = useState<IssuedInvite | null>(null);
   const [roleDrafts, setRoleDrafts] = useState<Record<string, "admin" | "staff">>({});
 
   function run(key: string, action: () => Promise<MutationOutcome>) {
@@ -341,68 +412,18 @@ export function StaffManager({
       )}
 
       {issued && (
-        <div
-          data-testid={
-            issued.delivery === "accepted" ? "invite-delivery-panel" : "invite-fallback-panel"
-          }
-          className="mt-4 rounded-[var(--radius)] border border-[var(--color-teal-ink)] bg-[var(--color-mint)] p-4"
-        >
-          <div role="status">
-            <p className="text-sm font-bold text-[var(--color-ink)]">
-              {issued.delivery === "accepted"
-                ? `Invitation accepted for delivery to ${issued.email}`
-                : `Invitation created for ${issued.email}`}
-            </p>
-            <p className="mt-1 text-[0.85rem] leading-relaxed text-[var(--color-body)]">
-              {issued.delivery === "accepted"
-                ? "They can use the one-time link in the email to choose their own password."
-                : "Email delivery could not be confirmed. Share this one-time setup link securely if they do not receive the message; it is shown only this once."}
-            </p>
-          </div>
-          {issued.delivery === "failed" &&
-            issued.fallbackSetupUrl !== undefined &&
-            issued.fallbackSetupUrl !== "" && (
-              <code
-                data-testid="fallback-setup-url"
-                className="mt-3 block rounded-[var(--radius-sm)] bg-white px-3 py-2 font-mono text-[0.8rem] leading-relaxed break-all text-[var(--color-ink)]"
-              >
-                {issued.fallbackSetupUrl}
-              </code>
-            )}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {issued.delivery === "failed" &&
-              issued.fallbackSetupUrl !== undefined &&
-              issued.fallbackSetupUrl !== "" && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void navigator.clipboard
-                      .writeText(issued.fallbackSetupUrl ?? "")
-                      .then(() => {
-                        setIssued((current) =>
-                          current !== null ? { ...current, copied: true } : current,
-                        );
-                      })
-                      .catch(() => {
-                        setError("Could not copy the setup link. Select and copy it manually.");
-                      });
-                  }}
-                  className="flex min-h-10 items-center rounded-[var(--radius-sm)] border border-[var(--color-teal-ink)] px-3.5 text-[0.85rem] font-bold text-[var(--color-teal-ink)]"
-                >
-                  {issued.copied ? "Copied" : "Copy setup link"}
-                </button>
-              )}
-            <button
-              type="button"
-              onClick={() => {
-                setIssued(null);
-              }}
-              className="flex min-h-10 items-center rounded-[var(--radius-sm)] px-3.5 text-[0.85rem] font-bold text-[var(--color-muted)]"
-            >
-              Dismiss
-            </button>
-          </div>
-        </div>
+        <IssuedInvitePanel
+          issued={issued}
+          onCopied={() => {
+            setIssued((current) => (current !== null ? { ...current, copied: true } : current));
+          }}
+          onCopyFailed={() => {
+            setError("Could not copy the setup link. Select and copy it manually.");
+          }}
+          onDismiss={() => {
+            setIssued(null);
+          }}
+        />
       )}
 
       <StaffList

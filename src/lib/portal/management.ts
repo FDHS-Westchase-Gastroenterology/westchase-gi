@@ -263,7 +263,8 @@ export async function updateRecipientLabelMutation(
     return { ok: false, code: "invalid" };
   }
 
-  const { data, error } = await serviceClient()
+  // The RPC returns false when the label is unchanged; that is a success too.
+  const { error } = await serviceClient()
     .rpc("portal_update_recipient_label", {
       p_actor_email: actorEmail,
       p_recipient_id: parsed.data.recipientId,
@@ -281,8 +282,6 @@ export async function updateRecipientLabelMutation(
     return { ok: false, code: "unavailable" };
   }
 
-  // No-op (same label) returns false from the RPC; treat as success.
-  void data;
   revalidateManagementViews();
   return { ok: true };
 }
