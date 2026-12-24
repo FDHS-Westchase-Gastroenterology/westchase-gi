@@ -12,8 +12,7 @@ import { Toaster as Sonner } from "sonner";
 import type { ToasterProps } from "sonner";
 
 /*
- * Brand adoption of the shadcn Sonner toaster (base-nova, registry source in
- * src/components/stock/sonner.tsx): the staff portal's save feedback. Sonner
+ * Brand adoption of the shadcn Sonner toaster (base-nova registry `sonner`): the staff portal's save feedback. Sonner
  * is the project owner's explicit choice for this surface
  * (design-system/adoption.md "Standing findings"); the registry's Base UI
  * Toast stays unadopted. Every consumer follows one save with

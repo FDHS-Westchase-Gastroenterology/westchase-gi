@@ -12,8 +12,8 @@ import { createContext, use, useMemo } from "react";
  * the record card's follow-up choice (issue #332), the booking month's
  * open starts (issue #344) and the week card's reschedule times (issue
  * #345), each adopted here by issue #360. Adapted from the shadcn
- * ToggleGroup and Toggle (src/components/stock/toggle-group.tsx,
- * src/components/stock/toggle.tsx) on the same Base UI parts. A choice
+ * ToggleGroup and Toggle (base-nova registry `toggle-group`, `toggle`)
+ * on the same Base UI parts. A choice
  * that must post with a form is a segmented control (ui/segmented-control),
  * which is a radio group with a name; this one is not a form control.
  *

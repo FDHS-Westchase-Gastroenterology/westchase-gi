@@ -2,10 +2,9 @@
 
 ## Component tiers & adoption
 
-- **`src/components/ui/`** — Brand recipes (`cva` with decoupled `variant`, `size`, `motion` axes; `import { cn } from "cn";`). Every adopted file opens with a provenance comment naming its registry source and brand adaptations.
+- **`src/components/ui/`** — Brand recipes (`cva` with decoupled `variant`, `size`, `motion` axes; `import { cn } from "cn";`). Baseline registry provenance is upstream shadcn (`base-nova` style via `components.json` and the `shadcn` CLI): adopt needed primitives directly into `src/components/ui/`, and open every adopted file with a provenance comment naming its upstream shadcn (`base-nova`) component and brand adaptations.
 - **`src/components/patterns/`** — Reusable compositions shared by two or more surfaces.
 - **Route-local (`src/app/...`)** — UI owned by a single route or workspace.
-- **`src/components/stock/`** — Upstream shadcn (`base-nova`) registry source kept as Claude Design bundle input only. Do not import `stock/` in new product code; adopt needed primitives into `ui/`.
 
 ## Standing decisions (do not re-litigate)
 
@@ -19,4 +18,4 @@
 
 ## Local Claude Design bundle
 
-Claude Design is optional and never gates implementation, review, or merge. To regenerate the local untracked bundle (`ds-bundle/`), see [CONTRIBUTING.md](../CONTRIBUTING.md#shadcn-registry-procedure).
+Claude Design is optional and never gates implementation, review, or merge. Any future local Claude Design bundle inputs live outside `src/` and `package.json` `dependencies`. To regenerate the local untracked bundle (`ds-bundle/`), see [CONTRIBUTING.md](../CONTRIBUTING.md#shadcn-registry-procedure).

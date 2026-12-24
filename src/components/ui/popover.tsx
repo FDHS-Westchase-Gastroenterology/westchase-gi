@@ -13,7 +13,7 @@ import { PopoverContainer } from "./popover-behavior";
  * Schedule's keyboard shortcuts list (issue #351), the staff home's filter
  * editors and record card, the booking month's day, the month's day
  * preview and the week's appointment card (issue #360). Adapted from the
- * shadcn Popover (src/components/stock/popover.tsx) on the same Base UI
+ * shadcn Popover (base-nova registry `popover`) on the same Base UI
  * parts. The registry's Header and Description parts have no product
  * consumer yet and are left out; this adoption adds Close and Arrow, a
  * container context, hover intent, and passes the positioner's placement

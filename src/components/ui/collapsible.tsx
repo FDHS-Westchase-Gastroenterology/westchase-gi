@@ -8,7 +8,7 @@ import { cn } from "cn";
 /*
  * A disclosure: a summary that opens in place to show what it holds — the
  * Activity log's rows, which open to their before and after (issue #357).
- * Adopted from the shadcn Collapsible (src/components/stock/collapsible.tsx)
+ * Adopted from the shadcn Collapsible (base-nova registry `collapsible`)
  * on the same Base UI parts and slot names. The staff home's full-record
  * sheet converted the same source earlier into its own route part,
  * requests/_presentation/collapsible.tsx, painted in home.css; that conversion stays

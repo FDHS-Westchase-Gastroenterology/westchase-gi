@@ -6,8 +6,7 @@ import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
 /*
- * Brand adoption of the shadcn Slider (base-nova, registry source in
- * src/components/stock/slider.tsx). Its first consumer is a provider's weekly
+ * Brand adoption of the shadcn Slider (base-nova registry `slider`). Its first consumer is a provider's weekly
  * hours in Settings (issue #352, Figma St1): each working window is a
  * two-thumb range whose ends staff drag along an hour ruler, 15 minutes a
  * step. HIG Sliders: minimum on the leading side, the filled span between

@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 /*
  * A segmented control: two to four mutually exclusive choices shown at
  * once, one of them always chosen. Adapted from the shadcn RadioGroup
- * (src/components/stock/radio-group.tsx), so it is Base UI's radio group
+ * (base-nova registry `radio-group`), so it is Base UI's radio group
  * underneath: `role="radiogroup"`, one tab stop, arrow keys move the
  * choice, and each segment carries a hidden native radio named after the
  * group, so a plain form post submits `name=value` as a select did.

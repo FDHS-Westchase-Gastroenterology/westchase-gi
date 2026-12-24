@@ -6,8 +6,7 @@ import { useEffect, useState } from "react";
 import type { ComponentProps, PointerEvent as ReactPointerEvent } from "react";
 
 /*
- * Brand adoption of the shadcn ScrollArea (base-nova, registry source in
- * src/components/stock/scroll-area.tsx). The registry recipe hides the
+ * Brand adoption of the shadcn ScrollArea (base-nova registry `scroll-area`). The registry recipe hides the
  * viewport behind one opaque `ScrollArea` wrapper; this adoption exposes the
  * viewport as its own part with its props and ref, because the staff home
  * list needs the real scrolling element: an accessible name, keyboard focus,

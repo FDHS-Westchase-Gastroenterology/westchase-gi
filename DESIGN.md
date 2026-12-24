@@ -25,7 +25,6 @@ site (`/{en,es,vi,ko,ar}/**`) and the English-only staff portal (`/admin/**`).
 | A composition shared by 2+ surfaces | `src/components/patterns/` |
 | Single-route UI | Beside that route under `src/app/` |
 | Layout around an instance | `className` at the call site (layout only, not the component's paint) |
-| Registry reference / bundle input | `src/components/stock/` (do not import in new product code) |
 | Durable state or server rules | `src/lib/portal/` and Server Actions ([ARCHITECTURE.md](ARCHITECTURE.md)) |
 
 ## Brand anchors & floors

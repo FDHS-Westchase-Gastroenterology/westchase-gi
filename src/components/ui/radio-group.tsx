@@ -7,8 +7,8 @@ import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
 /*
- * Brand adoption of the shadcn Radio Group (base-nova, registry source in
- * src/components/stock/radio-group.tsx) for one choice among a few that are
+ * Brand adoption of the shadcn Radio Group (base-nova registry `radio-group`)
+ * for one choice among a few that are
  * all visible at once: the Schedule's cancel form, its reason and what
  * happens to the request afterwards (issue #354, Figma Ap4). HIG Toggles:
  * radio buttons choose one of a small mutually exclusive set, each labeled by

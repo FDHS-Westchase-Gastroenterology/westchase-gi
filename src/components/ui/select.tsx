@@ -6,7 +6,7 @@ import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
-/* Adopted from stock/select.tsx (shadcn base-nova). Appointment type Length
+/* Adopted from the shadcn Select (base-nova registry `select`). Appointment type Length
    is the first consumer. The registry's Root, trigger, list, options and
    scroll arrows retain Base UI's selection and keyboard behavior.
    Adaptations: 44px targets, the semantic brand bridge, registry motion,
