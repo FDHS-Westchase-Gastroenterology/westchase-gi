@@ -487,9 +487,9 @@ export function HoursEditorDialog({
           <StartField
             today={today}
             startsOn={startsOn}
-            replaces={plannedWeeks(provider.hours, today)
-              .filter((plan) => plan.from > startsOn)
-              .map((plan) => plan.from)}
+            replaces={plannedWeeks(provider.hours, today).flatMap(({ from }) =>
+              from > startsOn ? [from] : [],
+            )}
             onChange={setStartsOn}
           />
           <ul className="settings-hours-edit" aria-label="Days of the week">

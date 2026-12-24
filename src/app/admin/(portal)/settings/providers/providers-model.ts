@@ -55,11 +55,13 @@ function windowOf({
 
 /** The week in force on `date`: the rows valid that day, ordered by day and time. */
 export function weekOn(hours: readonly WeeklyWindow[], date: string): WeekWindow[] {
-  return ordered(
-    hours
-      .filter((row) => row.validFrom <= date && (row.validTo === null || row.validTo >= date))
-      .map(windowOf),
-  );
+  const week: WeekWindow[] = [];
+  for (const row of hours) {
+    if (row.validFrom <= date && (row.validTo === null || row.validTo >= date)) {
+      week.push(windowOf(row));
+    }
+  }
+  return ordered(week);
 }
 
 function weekKey(week: readonly WeekWindow[]): string {
