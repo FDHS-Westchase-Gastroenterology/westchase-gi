@@ -178,7 +178,7 @@ changes never request a bypass.
 
 Dependabot npm PRs travel a guarded automatic lane. The merge controller
 (`.github/workflows/dependabot-automerge.yml`) runs trusted `main` code only and never checks
-out a PR. On each run it:
+out a PR. It does nothing until the queue is [turned on](#turning-the-queue-on). On each run it:
 
 1. **Stops** when no Dependabot PR is open, or when current `main` has not passed CI, React
    Doctor, the Vercel Production deployment, and the canonical live-site smoke.
@@ -189,15 +189,20 @@ out a PR. On each run it:
 3. **Requires the exact-head gates**: `quality`, `react-doctor`, `supabase-integration`, `Vercel`,
    a React Doctor result with no errors, and `Supabase Preview` where it reports. A missing,
    pending, skipped, stale, or failed gate withholds the merge.
-4. **Refreshes** a green PR that is behind `main`, dispatches its checks, and waits for them.
-5. **Merges at most one PR**, then dispatches post-merge verification. If other updates are open
-   it queues one follow-up run, which starts again at step 1.
+   The first three count only as checks that GitHub Actions ran. A commit status posted under one
+   of those names fails the gate.
+4. **Leaves a PR that is behind `main`** for Dependabot, which rebases open PRs after each merge.
+   The rebased head must pass its own checks.
+5. **Merges at most one PR**, and only when GitHub itself reports it mergeable. The controller
+   never posts a passing result for a PR. It then dispatches post-merge verification, and if
+   other updates are open it queues one follow-up run, which starts again at step 1.
 
 A PR that fails the admission policy stays open for a person, with the `dependencies:blocked`
 label and a failed `Dependabot Auto-Merge` status that gives the reason. Merge it by hand or
-close it. To hold an eligible PR, convert it to a draft. A PR that conflicts with `main` waits
-for a Dependabot rebase; Dependabot will not rebase a branch the controller has refreshed, so
-comment `@dependabot recreate` on it.
+close it. To hold an eligible PR, convert it to a draft.
+
+If a PR stays behind or in conflict, comment `@dependabot rebase` on it. If its branch has commits
+from anyone but Dependabot, comment `@dependabot recreate`.
 
 The controller starts when CI, React Doctor, or the Supabase integration completes on a
 `dependabot/**` branch, once a day at 21:17 UTC, and on demand:
@@ -206,9 +211,23 @@ The controller starts when CI, React Doctor, or the Supabase integration complet
 gh workflow run dependabot-automerge.yml --ref main
 ```
 
-Checks started with `GITHUB_TOKEN` emit no completion event, so a run waits for the checks it
-dispatches (up to 12 minutes for `main`, 20 for PR heads). The daily run picks up anything later,
-such as a delayed Vercel status or a rerun of a failed check on `main`.
+Checks started with `GITHUB_TOKEN` emit no completion event, so a run waits up to 12 minutes for
+the ones dispatched on `main`. The daily run picks up anything later, such as a delayed Vercel
+status or a rerun of a failed check on `main`.
+
+### Turning the queue on
+
+Every controller job is skipped unless the `DEPENDABOT_AUTO_MERGE` repository variable is `on`.
+Merging a change to the controller does not start the queue. Each merge deploys to Production, so
+before turning it on, close, merge by hand, or convert to draft every open update that should not
+deploy by itself:
+
+```bash
+gh variable set DEPENDABOT_AUTO_MERGE --body on
+gh variable delete DEPENDABOT_AUTO_MERGE   # turns it off
+```
+
+A job that has already started finishes. Cancel it to stop a merge it has not made yet.
 
 Policy, workflow subscriptions, and regression tests change together:
 `.github/scripts/dependency-automation.cjs` and `.github/scripts/dependency-automation.test.cjs`.

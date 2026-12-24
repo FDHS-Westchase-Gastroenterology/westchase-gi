@@ -8,29 +8,35 @@ const LABEL_PREFIX = "dependencies:";
 const BRANCH_PREFIX = "dependabot/npm_and_yarn/";
 const ALLOWED_CHANGED_FILES = new Set(["package.json", "package-lock.json"]);
 // The deterministic Actions gates every pull request must clear, with the
-// Workflow that reports each one. The controller verifies these on the exact
-// Head, dispatches them after a refresh, and re-attests them as commit
-// Statuses, so all three uses read this one list.
+// Workflow that reports each one. The controller only ever reads these results:
+// It never starts, posts, or restates one on a pull request.
 const PR_CHECK_WORKFLOWS = {
   quality: "ci.yml",
   "react-doctor": "react-doctor.yml",
   "supabase-integration": "supabase-dependency-integration.yml",
 };
 const PR_REQUIRED_CHECKS = Object.keys(PR_CHECK_WORKFLOWS);
+// Branch protection pins the required checks to this app. Commit statuses posted
+// With GITHUB_TOKEN carry the same app, so protection alone cannot tell a posted
+// Status from a check that ran. The gate below can, and accepts only the check.
+const GITHUB_ACTIONS_APP_ID = 15368;
 const PRODUCTION_REQUIRED_CHECKS = ["quality", "react-doctor", "production"];
 // Supabase's preview-branch check only reports on pull requests that change
 // The database, so it is required where present rather than always required.
 const CONDITIONAL_SIGNALS = ["Supabase Preview"];
-// GitHub returns these when it declines one specific merge or branch update: an
+// GitHub returns these when it declines one specific merge: an
 // Unmet required check, a moved head, a conflict. They are verdicts about that
 // Pull request, never controller faults, so they must not abort the queue.
 const REJECTION_STATUSES = new Set([405, 409, 422]);
 // Checks started with GITHUB_TOKEN emit no workflow_run event when they finish,
-// So the run that starts them also waits for them. The job timeout in
-// Dependabot-automerge.yml must stay above the sum of these two budgets.
+// So a run waits for the post-merge checks on main. The job timeout in
+// Dependabot-automerge.yml must stay above this budget.
 const MAIN_WAIT_MS = 12 * 60_000;
-const HEAD_WAIT_MS = 20 * 60_000;
 const POLL_MS = 30_000;
+// `unstable` means that only checks protection does not require are unclean. The
+// Gate judges those itself. Every other state, `blocked` and `behind` included,
+// Is GitHub withholding the merge.
+const MERGEABLE_STATES = new Set(["clean", "has_hooks", "unstable"]);
 
 const systemClock = {
   now: () => Date.now(),
@@ -138,7 +144,14 @@ function statusState(status) {
 // Bad result from one that has not arrived, so a wait can stop early.
 function evaluateGate(checkRuns, statuses, { production = false } = {}) {
   const requiredChecks = production ? PRODUCTION_REQUIRED_CHECKS : PR_REQUIRED_CHECKS;
-  const signals = requiredChecks.map((name) => [name, checkState(latestCheck(checkRuns, name))]);
+  const actionsRuns = checkRuns.filter((check) => check.app?.id === GITHUB_ACTIONS_APP_ID);
+  const signals = requiredChecks.map((name) => [name, checkState(latestCheck(actionsRuns, name))]);
+
+  // The required checks are workflow jobs. A commit status under one of their
+  // Names was posted by something else, and it would satisfy branch protection.
+  for (const name of requiredChecks) {
+    if (latestStatus(statuses, name)) signals.push([`${name} posted as a status`, "failure"]);
+  }
 
   signals.push(["Vercel", statusState(latestStatus(statuses, "Vercel"))]);
 
@@ -171,7 +184,6 @@ function evaluateGate(checkRuns, statuses, { production = false } = {}) {
     missing: signals
       .filter(([, state]) => state !== "success")
       .map(([name, state]) => `${name}=${state}`),
-    absentChecks: requiredChecks.filter((name) => !latestCheck(checkRuns, name)),
   };
 }
 
@@ -278,7 +290,7 @@ async function admitCandidate({ github, owner, repo, core }, pullNumber) {
   });
 
   await setAutomationLabels(github, owner, repo, pull, policy.eligible ? [] : [BLOCKED_LABEL]);
-  if (policy.eligible) return { pull, commits };
+  if (policy.eligible) return pull;
 
   const description = sanitizeText(`Needs human review: ${policy.reasons.join("; ")}`, 140);
   const statuses = await listAllCommitStatuses(github, owner, repo, pull.head.sha);
@@ -296,121 +308,60 @@ async function admitCandidate({ github, owner, repo, core }, pullNumber) {
   return null;
 }
 
-// GitHub starts no usable pull_request checks for a head that GITHUB_TOKEN
-// Pushed, so the controller dispatches them. They run the branch's own workflow
-// Files under those files' unprivileged permissions, never in this job.
-async function runExactHeadChecks({ github, owner, repo, clock, deadline }, pull, checkNames) {
-  for (const name of checkNames) {
-    await dispatchWithRetry(
-      github,
-      { owner, repo, workflow_id: PR_CHECK_WORKFLOWS[name], ref: pull.head.ref },
-      clock,
-    );
-  }
-  return waitForGate(() => commitGate(github, owner, repo, pull.head.sha), deadline, clock);
-}
-
-// Merges current main into a behind branch and returns the new head once it is
-// Admitted and its checks settle. Returns null when this pass cannot use it.
-async function refreshCandidate(run, pull) {
-  const { github, owner, repo, core, clock } = run;
-  try {
-    await github.rest.pulls.updateBranch({
-      owner,
-      repo,
-      pull_number: pull.number,
-      expected_head_sha: pull.head.sha,
-    });
-  } catch (error) {
-    if (!isRejection(error)) throw error;
-    core.warning(
-      `GitHub refused to update PR #${pull.number}: ${sanitizeText(error.message, 300)}`,
-    );
-    return null;
-  }
-
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    const { data: current } = await github.rest.pulls.get({
-      owner,
-      repo,
-      pull_number: pull.number,
-    });
-    if (current.head.sha !== pull.head.sha) {
-      const refreshed = await admitCandidate(run, pull.number);
-      if (!refreshed) return null;
-      const gate = await runExactHeadChecks(run, refreshed.pull, PR_REQUIRED_CHECKS);
-      return { ...refreshed, gate };
-    }
-    await clock.sleep(1000);
-  }
-  // The next pass finds the refreshed head without checks and starts them.
-  core.warning(`GitHub is still refreshing PR #${pull.number}; a later run will continue it.`);
-  return null;
-}
-
 function isRejection(error) {
   return REJECTION_STATUSES.has(Number(error?.status));
 }
 
-// Brings one update to a verified, current head. Returns null to move on.
+// Returns one update when its current head is verified and contains main, or
+// Null to move on. Dependabot moves its own branches. A refresh pushed with
+// GITHUB_TOKEN would produce a head whose required checks wait for a person's
+// Approval, and Dependabot stops rebasing a branch that carries other commits.
 async function prepareCandidate(run, pullNumber) {
   const { github, owner, repo, core, mainSha } = run;
-  let candidate = await admitCandidate(run, pullNumber);
-  if (!candidate) return null;
-  if (candidate.pull.mergeable_state === "dirty") {
-    core.warning(`PR #${pullNumber} conflicts with main and needs a Dependabot rebase.`);
+  const pull = await admitCandidate(run, pullNumber);
+  if (!pull) return null;
+
+  const comparison = await github.rest.repos.compareCommitsWithBasehead({
+    owner,
+    repo,
+    basehead: `${pull.head.sha}...${mainSha}`,
+  });
+  if (pull.mergeable_state === "dirty" || comparison.data.ahead_by > 0) {
+    core.warning(
+      `PR #${pullNumber} is behind or conflicts with main and waits for a Dependabot rebase. If none arrives, comment "@dependabot rebase", or "@dependabot recreate" if the branch has commits from anyone else.`,
+    );
     return null;
   }
 
-  let gate = await commitGate(github, owner, repo, candidate.pull.head.sha);
-  // A token-pushed head whose checks never started has nothing else to start
-  // Them. Any other head gets its checks from its own pull_request event.
-  const head = candidate.commits.find(({ sha }) => sha === candidate.pull.head.sha);
-  if (!gate.failed && gate.absentChecks.length && head.author.login === "github-actions[bot]") {
-    gate = await runExactHeadChecks(run, candidate.pull, gate.absentChecks);
-  }
-
-  if (gate.passed) {
-    const comparison = await github.rest.repos.compareCommitsWithBasehead({
-      owner,
-      repo,
-      basehead: `${candidate.pull.head.sha}...${mainSha}`,
-    });
-    if (comparison.data.ahead_by > 0) {
-      candidate = await refreshCandidate(run, candidate.pull);
-      if (!candidate) return null;
-      ({ gate } = candidate);
-    }
-  }
+  const gate = await commitGate(github, owner, repo, pull.head.sha);
   if (!gate.passed) {
     core.notice(`PR #${pullNumber} is waiting on exact-head gates: ${gate.missing.join(", ")}`);
     return null;
   }
-  return candidate.pull;
+  return pull;
 }
 
-async function mergeCandidate({ github, context, core, owner, repo }, verified) {
-  const headSha = verified.head.sha;
-  const readPull = async () =>
-    (await github.rest.pulls.get({ owner, repo, pull_number: verified.number })).data;
-
-  let pull = await readPull();
-  if (pull.head.sha === headSha && pull.mergeable_state === "blocked") {
-    for (const statusContext of PR_REQUIRED_CHECKS) {
-      await github.rest.repos.createCommitStatus({
-        owner,
-        repo,
-        sha: headSha,
-        state: "success",
-        context: statusContext,
-        description: "Exact-head workflow verified by dependency controller",
-        target_url: `https://github.com/${owner}/${repo}/actions/runs/${context.runId}`,
-      });
-    }
-    pull = await readPull();
+// GitHub computes mergeability in the background and reports null until it is done.
+async function readMergeability({ github, owner, repo, clock }, pullNumber) {
+  for (let attempt = 1; ; attempt += 1) {
+    const { data: pull } = await github.rest.pulls.get({ owner, repo, pull_number: pullNumber });
+    if (pull.mergeable !== null || attempt === 5) return pull;
+    await clock.sleep(2000);
   }
-  if (pull.head.sha !== headSha || pull.mergeable !== true) {
-    core.notice(`PR #${pull.number} is not mergeable yet (${pull.mergeable_state}).`);
+}
+
+async function mergeCandidate(run, verified) {
+  const { github, core, owner, repo } = run;
+  const headSha = verified.head.sha;
+  const pull = await readMergeability(run, verified.number);
+  if (
+    pull.head.sha !== headSha ||
+    pull.mergeable !== true ||
+    !MERGEABLE_STATES.has(pull.mergeable_state)
+  ) {
+    core.warning(
+      `GitHub is withholding the merge of PR #${pull.number} (${pull.mergeable_state}).`,
+    );
     return null;
   }
 
@@ -502,12 +453,11 @@ async function mergeNextDependabot({ github, context, core, clock = systemClock 
     return;
   }
 
-  const deadline = clock.now() + HEAD_WAIT_MS;
-  const run = { github, context, core, clock, owner, repo, mainSha, deadline };
+  const run = { github, core, clock, owner, repo, mainSha };
   for (const { number } of updates) {
     const pull = await prepareCandidate(run, number);
     if (pull) {
-      // Waiting takes minutes. A main that moved meanwhile is not verified.
+      // Waiting for main takes minutes. A main that moved meanwhile is not verified.
       if ((await readMainSha(github, owner, repo)) !== mainSha) {
         core.notice("main moved during this run; a later run will verify it first.");
         return;
@@ -518,7 +468,6 @@ async function mergeNextDependabot({ github, context, core, clock = systemClock 
         return;
       }
     }
-    if (clock.now() >= deadline) break;
   }
   core.notice("No Dependabot update is ready to merge.");
 }
@@ -616,7 +565,6 @@ async function verifyProduction({ github, context, core }) {
 
 module.exports = {
   BLOCKED_LABEL,
-  HEAD_WAIT_MS,
   MAIN_WAIT_MS,
   PR_CHECK_WORKFLOWS,
   PRODUCTION_REQUIRED_CHECKS,

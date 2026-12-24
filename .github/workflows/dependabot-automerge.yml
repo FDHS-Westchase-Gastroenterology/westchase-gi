@@ -2,9 +2,7 @@ name: Dependabot Auto-Merge
 
 on:
   # Completed checks on Dependabot branches. The branch filter stops GitHub from
-  # creating a run for any other branch, whoever pushed it. Checks that the
-  # controller dispatches itself emit no workflow_run event, so the controller
-  # waits for those inside its own run.
+  # creating a run for any other branch, whoever pushed it.
   workflow_run:
     workflows:
       - CI
@@ -30,19 +28,23 @@ permissions:
 
 jobs:
   merge-next:
+    # The queue is off until a person sets the DEPENDABOT_AUTO_MERGE repository
+    # variable to "on". Merging a change to this file never starts it.
+    #
     # A check that did not succeed cannot advance an update, and a fork may name
     # its branch dependabot/*. Both skip the job before a runner starts.
     if: >-
-      github.event_name != 'workflow_run' ||
+      vars.DEPENDABOT_AUTO_MERGE == 'on' &&
+      (github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.full_name == github.repository)
+      github.event.workflow_run.head_repository.full_name == github.repository))
     # Set on the job, not the workflow, so a skipped run cannot displace a queued
     # run that has work to do.
     concurrency:
       group: dependabot-auto-merge
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
@@ -50,9 +52,8 @@ jobs:
           persist-credentials: false
 
       # This trusted controller never checks out or runs PR code. It merges at
-      # most one exact SHA without bypass, and explicitly dispatches exact-head
-      # checks after branch refreshes and post-merge checks because
-      # GITHUB_TOKEN-created events do not recursively start Actions workflows.
+      # most one exact SHA without bypass, and dispatches the post-merge checks
+      # on main because a GITHUB_TOKEN merge does not start them.
       - name: Merge the next fully verified dependency PR
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:

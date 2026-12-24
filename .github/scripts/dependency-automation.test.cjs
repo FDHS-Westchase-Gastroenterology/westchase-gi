@@ -9,7 +9,6 @@ const path = require("node:path");
 const vm = require("node:vm");
 const {
   BLOCKED_LABEL,
-  HEAD_WAIT_MS,
   MAIN_WAIT_MS,
   PR_CHECK_WORKFLOWS,
   PRODUCTION_REQUIRED_CHECKS,
@@ -33,8 +32,9 @@ const signedCommit = (sha, login = "dependabot[bot]") => ({
   },
 });
 
+const ACTIONS = { id: 15368 };
 const passingChecks = (names) =>
-  names.map((name) => ({ name, status: "completed", conclusion: "success" }));
+  names.map((name) => ({ name, status: "completed", conclusion: "success", app: ACTIONS }));
 
 const passingStatuses = () => [
   { context: "Vercel", state: "success" },
@@ -69,7 +69,7 @@ function update(number, overrides = {}) {
 
 // An in-memory GitHub. A dispatched check reports only after `clock.sleep`, and
 // Only when `onSleep` says so, which is how late results are modelled.
-function fakeGitHub({ pulls = [], mainChecks, onSleep = () => {}, mergeError, updateError } = {}) {
+function fakeGitHub({ pulls = [], mainChecks, onSleep = () => {}, mergeError } = {}) {
   const calls = [];
   const world = {
     calls,
@@ -122,20 +122,16 @@ function fakeGitHub({ pulls = [], mainChecks, onSleep = () => {}, mergeError, up
       pulls: {
         ...listMethods,
         get: record("getPull", ({ pull_number: number }) => structuredClone(find(number))),
-        updateBranch: record("updateBranch", ({ pull_number: number }) => {
-          if (updateError) throw updateError;
-          const pull = find(number);
-          const sha = `${pull.head.sha}-refreshed`;
-          pull.head.sha = sha;
-          pull.commits.push(signedCommit(sha, "github-actions[bot]"));
-          pull.behind = false;
-        }),
+        updateBranch: record("updateBranch"),
         merge: record("merge", ({ pull_number: number, sha }) => {
           if (mergeError?.number === number) throw mergeError;
           assert.equal(sha, find(number).head.sha);
           find(number).state = "closed";
           world.mainSha = `merged-${number}`;
-          for (const pull of pulls) pull.behind = true;
+          for (const pull of pulls) {
+            pull.behind = true;
+            pull.mergeable_state = "behind";
+          }
           return { merged: true, sha: world.mainSha };
         }),
       },
@@ -181,6 +177,21 @@ function fakeGitHub({ pulls = [], mainChecks, onSleep = () => {}, mergeError, up
 function reportSuccess(world, sha, names = HEAD_CHECKS) {
   world.checks[sha] = passingChecks(names);
   world.statuses[sha] = passingStatuses();
+}
+
+// Dependabot replaces its branch with one new signed commit on current main.
+function dependabotRebases(world, pull) {
+  const sha = `${pull.head.sha}-rebased`;
+  Object.assign(pull, {
+    head: { ...pull.head, sha },
+    commits: [signedCommit(sha)],
+    behind: false,
+    mergeable: true,
+    mergeable_state: "blocked",
+  });
+  world.checks[sha] = [];
+  world.statuses[sha] = [];
+  return sha;
 }
 
 const POST_MERGE = ["ci.yml@main", "react-doctor.yml@main", "production-verification.yml@main"];
@@ -291,7 +302,7 @@ test("only a completed success satisfies a required check", async (t) => {
     for (const [name, result] of Object.entries(bad)) {
       await t.test(`${required} ${name}`, async () => {
         const checks = passingChecks(HEAD_CHECKS).filter((check) => check.name !== required);
-        if (result) checks.push({ name: required, ...result });
+        if (result) checks.push({ name: required, app: ACTIONS, ...result });
         assert.equal(evaluateGate(checks, passingStatuses()).passed, false);
         const world = fakeGitHub({ pulls: [update(1, { checks })] });
         await world.run();
@@ -333,14 +344,13 @@ test("a rerun in progress makes the earlier success stale", () => {
       ...check,
       completed_at: "2026-01-02T00:00:00Z",
     })),
-    { name: "quality", status: "queued", started_at: null },
+    { name: "quality", status: "queued", started_at: null, app: ACTIONS },
   ];
   assert.deepEqual(evaluateGate(checks, passingStatuses()).missing, ["quality=pending"]);
 
   const newest = [
-    { name: "quality", status: "completed", conclusion: "success", completed_at: "2026-01-01" },
-    { name: "quality", status: "completed", conclusion: "failure", completed_at: "2026-01-02" },
-    ...passingChecks(HEAD_CHECKS.slice(1)),
+    ...passingChecks(HEAD_CHECKS).map((check) => ({ ...check, completed_at: "2026-01-01" })),
+    { ...passingChecks(["quality"])[0], conclusion: "failure", completed_at: "2026-01-02" },
   ];
   assert.deepEqual(evaluateGate(newest, passingStatuses()).missing, ["quality=failure"]);
 });
@@ -358,6 +368,36 @@ test("Supabase Preview gates only the heads it reports on", () => {
     evaluateGate(checks, [...passingStatuses(), { context: "Supabase Preview", state }]).passed;
   assert.equal(withStatus("success"), true);
   assert.equal(withStatus("pending"), false);
+});
+
+test("a required check counts only when GitHub Actions ran it", async (t) => {
+  for (const name of HEAD_CHECKS) {
+    const others = passingChecks(HEAD_CHECKS.filter((check) => check !== name));
+    const posted = { context: name, state: "success" };
+    const forged = {
+      "posted status, no check": [others, [...passingStatuses(), posted]],
+      "posted status beside a passing check": [
+        passingChecks(HEAD_CHECKS),
+        [...passingStatuses(), posted],
+      ],
+      "check from another app": [
+        [...others, { ...passingChecks([name])[0], app: { id: 8329 } }],
+        passingStatuses(),
+      ],
+      "check with no app": [
+        [...others, { ...passingChecks([name])[0], app: null }],
+        passingStatuses(),
+      ],
+    };
+    for (const [kind, [checks, statuses]] of Object.entries(forged)) {
+      await t.test(`${name}: ${kind}`, async () => {
+        assert.equal(evaluateGate(checks, statuses).passed, false);
+        const world = fakeGitHub({ pulls: [update(1, { checks, statuses })] });
+        await world.run();
+        assert.deepEqual(world.named("merge"), []);
+      });
+    }
+  }
 });
 
 // --- Queue progress ---------------------------------------------------------
@@ -385,15 +425,78 @@ test("an update merges at its exact head once its checks pass", async () => {
   assert.deepEqual(world.named("dispatch")[2].inputs, { expected_sha: "merged-1" });
 });
 
-test("a blocked head is re-attested in every required context, then merged", async () => {
+test("a head GitHub withholds is left alone and does not hold a green sibling", async (t) => {
+  for (const state of ["blocked", "behind", "draft", "unknown", "a state added later"]) {
+    await t.test(state, async () => {
+      const withheld = update(1, { mergeable_state: state });
+      const world = fakeGitHub({ pulls: [withheld, update(2)] });
+      await world.run();
+      assert.deepEqual(world.named("status"), [], "no result is posted to unblock it");
+      assert.deepEqual(
+        world.named("merge").map((call) => call.pull_number),
+        [2],
+      );
+      assert.ok(world.messages.some((message) => message.includes(`PR #1 (${state})`)));
+    });
+  }
+  for (const state of ["clean", "has_hooks", "unstable"]) {
+    await t.test(state, async () => {
+      const world = fakeGitHub({ pulls: [update(1, { mergeable_state: state })] });
+      await world.run();
+      assert.equal(world.named("merge").length, 1);
+    });
+  }
+});
+
+test("a blocked head merges on a later run, once GitHub itself unblocks it", async () => {
   const pull = update(1, { mergeable_state: "blocked" });
   const world = fakeGitHub({ pulls: [pull] });
   await world.run();
-  assert.deepEqual(
-    world.named("status").map(({ sha, state, context }) => [sha, state, context]),
-    HEAD_CHECKS.map((name) => ["head-1", "success", name]),
-  );
+  assert.deepEqual(world.named("merge"), []);
+  pull.mergeable_state = "clean";
+  await world.run();
   assert.equal(world.named("merge").length, 1);
+  assert.deepEqual(world.named("status"), []);
+});
+
+test("the only status the controller can post is its own failure", () => {
+  const source = fs.readFileSync(path.join(__dirname, "dependency-automation.cjs"), "utf8");
+  const posts = source.split("createCommitStatus(").slice(1);
+  assert.equal(posts.length, 1);
+  assert.match(posts[0].slice(0, 300), /state: "failure",\s+context: STATUS_CONTEXT,/);
+  assert.match(source, /^const STATUS_CONTEXT = "Dependabot Auto-Merge";$/m);
+  assert.doesNotMatch(source, /checks\.(?:create|update)|statuses\/|check-runs/);
+});
+
+test("a head that moves after verification is not merged", async () => {
+  const pull = update(1, { mergeable: null, mergeable_state: "unknown" });
+  const world = fakeGitHub({
+    pulls: [pull],
+    onSleep: (state) => {
+      dependabotRebases(state, pull);
+      pull.mergeable_state = "clean";
+    },
+  });
+  await world.run();
+  assert.deepEqual(world.named("merge"), []);
+  assert.deepEqual(pull.labels, []);
+});
+
+test("mergeability GitHub is still computing is waited for briefly", async () => {
+  const pull = update(1, { mergeable: null, mergeable_state: "unknown" });
+  const resolves = fakeGitHub({
+    pulls: [pull],
+    onSleep: () => Object.assign(pull, { mergeable: true, mergeable_state: "clean" }),
+  });
+  await resolves.run();
+  assert.equal(resolves.named("merge").length, 1);
+
+  const stuck = fakeGitHub({
+    pulls: [update(1, { mergeable: null, mergeable_state: "unknown" })],
+  });
+  await stuck.run();
+  assert.deepEqual(stuck.named("merge"), []);
+  assert.ok(stuck.elapsed <= 10_000, "the wait is bounded");
 });
 
 test("a failing older update does not hold a green sibling", async () => {
@@ -428,116 +531,50 @@ test("a rejected merge is labelled and skipped, then retried by a later run", as
   await assert.rejects(fault.run(), /server/);
 });
 
-test("a refreshed branch merges after the checks this run dispatched", async () => {
-  const pull = update(1, { behind: true });
-  const world = fakeGitHub({
-    pulls: [pull],
-    onSleep: (state) => {
-      if (state.dispatched().length === 3) reportSuccess(state, "head-1-refreshed");
+test("an update behind main is reported, not refreshed, and does not hold the queue", async (t) => {
+  const waiting = {
+    behind: { behind: true },
+    conflicting: { mergeable_state: "dirty", mergeable: false },
+    "refreshed by the previous controller": {
+      sha: "merge",
+      commits: [signedCommit("bump"), signedCommit("merge", "github-actions[bot]")],
+      behind: true,
+      checks: [],
     },
-  });
+  };
+  for (const [name, overrides] of Object.entries(waiting)) {
+    await t.test(name, async () => {
+      const pull = update(1, overrides);
+      const world = fakeGitHub({ pulls: [pull, update(2)] });
+      await world.run();
+      assert.deepEqual(world.named("updateBranch"), []);
+      assert.deepEqual(world.dispatched(), [...POST_MERGE, `${CONTROLLER_FILE}@main`]);
+      assert.deepEqual(pull.labels, []);
+      assert.equal(pull.state, "open");
+      assert.ok(world.messages.some((message) => /PR #1 .*@dependabot rebase/.test(message)));
+      assert.deepEqual(
+        world.named("merge").map((call) => call.pull_number),
+        [2],
+      );
+    });
+  }
+});
+
+test("a rebased update waits for its own checks, then merges at the new head", async () => {
+  const pull = update(1, { behind: true });
+  const world = fakeGitHub({ pulls: [pull] });
+  const sha = dependabotRebases(world, pull);
   await world.run();
-  assert.equal(world.named("updateBranch")[0].expected_head_sha, "head-1");
-  assert.deepEqual(world.dispatched(), [
-    ...Object.values(PR_CHECK_WORKFLOWS).map((file) => `${file}@${pull.head.ref}`),
-    ...POST_MERGE,
-  ]);
+  assert.deepEqual(world.named("merge"), [], "the old head's results do not carry over");
+  assert.deepEqual(world.dispatched(), []);
+
+  reportSuccess(world, sha);
+  pull.mergeable_state = "clean";
+  await world.run();
   assert.deepEqual(
     world.named("merge").map((call) => call.sha),
-    ["head-1-refreshed"],
+    [sha],
   );
-});
-
-test("a refreshed branch never merges on the old head's results", async () => {
-  const world = fakeGitHub({ pulls: [update(1, { behind: true })] });
-  await world.run();
-  assert.deepEqual(world.named("merge"), []);
-  assert.ok(world.elapsed <= HEAD_WAIT_MS, "the wait is bounded");
-});
-
-test("a refresh that picks up a foreign commit is flagged, not checked or merged", async () => {
-  const pull = update(1, { behind: true });
-  const world = fakeGitHub({ pulls: [pull] });
-  const { updateBranch } = world.github.rest.pulls;
-  world.github.rest.pulls.updateBranch = async (args) => {
-    await updateBranch(args);
-    pull.commits.push(signedCommit(pull.head.sha, "maintainer"));
-  };
-  await world.run();
-  assert.deepEqual(world.dispatched(), []);
-  assert.deepEqual(world.named("merge"), []);
-  assert.deepEqual(pull.labels, [{ name: BLOCKED_LABEL }]);
-});
-
-test("a refresh GitHub rejects does not hold the queue or close the update", async () => {
-  const pull = update(1, { behind: true });
-  const world = fakeGitHub({
-    pulls: [pull, update(2)],
-    updateError: Object.assign(new Error("merge conflict"), { status: 422 }),
-  });
-  await world.run();
-  assert.equal(pull.state, "open");
-  assert.deepEqual(
-    world.named("merge").map((call) => call.pull_number),
-    [2],
-  );
-});
-
-test("a server fault during a refresh fails the run instead of passing silently", async () => {
-  const world = fakeGitHub({
-    pulls: [update(1, { behind: true })],
-    updateError: Object.assign(new Error("server"), { status: 500 }),
-  });
-  await assert.rejects(world.run(), /server/);
-});
-
-test("a conflicting update is left for Dependabot to rebase", async () => {
-  const pull = update(1, { mergeable_state: "dirty", mergeable: false });
-  const world = fakeGitHub({ pulls: [pull] });
-  await world.run();
-  assert.equal(pull.state, "open");
-  assert.deepEqual(world.named("updateBranch"), []);
-  assert.deepEqual(world.named("merge"), []);
-});
-
-test("a check that outlasts one run is picked up by the next", async () => {
-  const pull = update(1, { behind: true });
-  const world = fakeGitHub({
-    pulls: [pull],
-    onSleep: (state) => {
-      reportSuccess(state, "head-1-refreshed");
-      state.statuses["head-1-refreshed"] = [
-        { context: "Vercel", state: "pending" },
-        passingStatuses()[1],
-      ];
-    },
-  });
-  await world.run();
-  assert.deepEqual(world.named("merge"), []);
-
-  reportSuccess(world, "head-1-refreshed");
-  await world.run();
-  assert.equal(world.named("merge").length, 1);
-  assert.equal(world.named("updateBranch").length, 1);
-});
-
-test("an interrupted refresh is resumed by starting only the checks that never ran", async () => {
-  const pull = update(1, {
-    sha: "merge",
-    commits: [signedCommit("bump"), signedCommit("merge", "github-actions[bot]")],
-    checks: passingChecks(["quality"]),
-  });
-  const world = fakeGitHub({
-    pulls: [pull],
-    onSleep: (state) => reportSuccess(state, "merge"),
-  });
-  await world.run();
-  assert.deepEqual(world.dispatched(), [
-    `react-doctor.yml@${pull.head.ref}`,
-    `supabase-dependency-integration.yml@${pull.head.ref}`,
-    ...POST_MERGE,
-  ]);
-  assert.equal(world.named("merge").length, 1);
 });
 
 test("missing checks on Dependabot's own head are not dispatched or waited for", async () => {
@@ -549,9 +586,10 @@ test("missing checks on Dependabot's own head are not dispatched or waited for",
 
 test("a main that moves during the wait stops the merge", async () => {
   const world = fakeGitHub({
-    pulls: [update(1, { behind: true })],
+    pulls: [update(1)],
+    mainChecks: [],
     onSleep: (state) => {
-      reportSuccess(state, "head-1-refreshed");
+      reportSuccess(state, "main-1", PRODUCTION_REQUIRED_CHECKS);
       state.mainSha = "main-2";
     },
   });
@@ -567,7 +605,7 @@ test("nothing merges until every post-merge check on main succeeds", async (t) =
       await t.test(`${name} ${conclusion}`, async () => {
         const mainChecks = [
           ...passingChecks(PRODUCTION_REQUIRED_CHECKS).filter((check) => check.name !== name),
-          { name, status: "completed", conclusion },
+          { name, status: "completed", conclusion, app: ACTIONS },
         ];
         const world = fakeGitHub({ pulls: [update(1)], mainChecks });
         await world.run();
@@ -598,16 +636,15 @@ test("each merge queues one follow-up that verifies main before the next merge",
   await world.run();
   assert.equal(world.named("merge").length, 1);
 
-  // Once main verifies, the sibling is refreshed, checked, and merged.
+  // Main verifies, and Dependabot rebases the sibling, whose own checks pass.
   reportSuccess(world, "merged-1", PRODUCTION_REQUIRED_CHECKS);
-  world.clock.sleep = async (ms) => {
-    world.elapsed += ms;
-    reportSuccess(world, "head-2-refreshed");
-  };
+  const rebased = dependabotRebases(world, pulls[1]);
+  reportSuccess(world, rebased);
+  pulls[1].mergeable_state = "clean";
   await world.run();
   assert.deepEqual(
     world.named("merge").map((call) => call.sha),
-    ["head-1", "head-2-refreshed"],
+    ["head-1", rebased],
   );
   assert.equal(
     world.dispatched().filter((call) => call.startsWith(CONTROLLER_FILE)).length,
@@ -680,9 +717,10 @@ test("only Dependabot branches create controller runs, at most one a day otherwi
 
 test("the job guard skips work that cannot advance an update, whoever triggered it", () => {
   const expression = controller.match(/^ {4}if: >-\n((?: {6}.+\n)+)/m)[1];
-  const runs = (github) =>
+  const runs = (github, vars = { DEPENDABOT_AUTO_MERGE: "on" }) =>
     vm.runInNewContext(expression.replaceAll("\n", " "), {
       github: { repository: REPOSITORY, ...github },
+      vars,
     });
   const completed = (conclusion, fullName = REPOSITORY, actor = "dependabot[bot]") =>
     runs({
@@ -699,16 +737,27 @@ test("the job guard skips work that cannot advance an update, whoever triggered 
   assert.equal(completed("success", "fork/repo"), false);
   assert.equal(runs({ event_name: "schedule", event: {} }), true);
   assert.equal(runs({ event_name: "workflow_dispatch", event: {} }), true);
+
+  // Off by default: no event starts the queue until a person turns it on.
+  const success = { conclusion: "success", head_repository: { full_name: REPOSITORY } };
+  for (const vars of [{}, { DEPENDABOT_AUTO_MERGE: "" }, { DEPENDABOT_AUTO_MERGE: "off" }]) {
+    assert.equal(runs({ event_name: "schedule", event: {} }, vars), false);
+    assert.equal(runs({ event_name: "workflow_dispatch", event: {} }, vars), false);
+    assert.equal(
+      runs({ event_name: "workflow_run", event: { workflow_run: success } }, vars),
+      false,
+    );
+  }
 });
 
-test("a skipped run cannot displace a queued one, and waits fit the job timeout", () => {
+test("a skipped run cannot displace a queued one, and the wait fits the job timeout", () => {
   assert.doesNotMatch(controller, /^concurrency:/m);
   assert.match(
     controller,
     /^ {4}concurrency:\n {6}group: dependabot-auto-merge\n {6}cancel-in-progress: false$/m,
   );
   const minutes = Number(controller.match(/timeout-minutes: (\d+)/)[1]);
-  assert.ok(minutes * 60_000 >= MAIN_WAIT_MS + HEAD_WAIT_MS + 5 * 60_000);
+  assert.ok(minutes * 60_000 >= MAIN_WAIT_MS + 5 * 60_000);
 });
 
 test("the privileged controller runs only trusted main code", () => {
