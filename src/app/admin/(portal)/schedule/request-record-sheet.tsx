@@ -15,7 +15,7 @@ import { recordSections } from "@/app/admin/(portal)/requests/record-sections";
 import { Calendar, ChevronRight, Plus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent } from "@/components/ui/popover";
-import type { FullRecord } from "@/lib/portal/request-record/contracts";
+import type { FullRecord } from "@/lib/portal/requests/record/contracts";
 
 import { cameToUs, notBookedText } from "./patient-record-model";
 import { RecordNoteComposer } from "./record-note-composer";

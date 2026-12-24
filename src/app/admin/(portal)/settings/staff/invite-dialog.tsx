@@ -10,8 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import type { InviteStaffResult } from "@/lib/portal/administration/management";
 import type { StaffRole } from "@/lib/portal/contracts";
-import type { InviteStaffResult } from "@/lib/portal/management";
 
 /* Invite someone (issue #355, Figma St4): the header's Invite opens this
    modal through the address (?invite=1), so Back closes it. One email and a

@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react";
 
-import { filterByKey, filterPills, withoutPill } from "@/lib/portal/filters";
-import type { ActiveFilter, FilterKey, FilterPill } from "@/lib/portal/filters";
+import { filterByKey, filterPills, withoutPill } from "@/lib/portal/requests/filters";
+import type { ActiveFilter, FilterKey, FilterPill } from "@/lib/portal/requests/filters";
 
 import { suggestFilters, suggestionId, suggestionRaw } from "./home-line";
 import type { FilterSuggestion, HomeLine } from "./home-line";

@@ -17,7 +17,7 @@ meaning is not a stamp.
 
 Four lowercase `RequestStatus` keys drive a request's stamp — `new`, `contacted`, `scheduled`,
 `closed` (`workflow/contracts.ts`). `LineStatusBadge` maps each to its paint and `STATUS_WORDS`
-(`src/lib/portal/filters/status.ts`) supplies the word, so no call site writes either; a durable
+(`src/lib/portal/requests/filters/status.ts`) supplies the word, so no call site writes either; a durable
 `RequestState` of `booked` becomes `scheduled` first, through `presentationStatus`.
 
 | Status | Variant | Paint | Words |

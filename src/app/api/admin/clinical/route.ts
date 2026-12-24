@@ -1,4 +1,4 @@
-import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth";
+import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth/auth";
 import { clinicalInputSchema } from "@/lib/portal/clinical/contracts";
 import { clinicalFailureStatus } from "@/lib/portal/clinical/http";
 import { executeClinicalOperation } from "@/lib/portal/clinical/service";
@@ -6,15 +6,17 @@ import {
   isPrivateRequestOrigin,
   PRIVATE_API_HEADERS,
   readPrivateJson,
-} from "@/lib/portal/private-json";
-import { serviceClient } from "@/lib/portal/server";
+} from "@/lib/portal/infrastructure/private-json";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 
 export async function POST(request: Request) {
+  // Repeated by design. jscpd:ignore-start
   if (!isPrivateRequestOrigin(request))
     return Response.json(
       { ok: false, code: "forbidden" },
       { status: 403, headers: PRIVATE_API_HEADERS },
     );
+  // End of the repeated block. jscpd:ignore-end
   try {
     const staff = await requireRole("staff", { unauthenticated: "throw" });
     const parsed = clinicalInputSchema.safeParse(await readPrivateJson(request, 96 * 1024));

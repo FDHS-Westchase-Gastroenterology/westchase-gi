@@ -11,8 +11,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { withoutPill } from "@/lib/portal/filters";
-import { useActiveFilters } from "@/lib/portal/filters/use-filter-param";
+import { withoutPill } from "@/lib/portal/requests/filters";
+import { useActiveFilters } from "@/lib/portal/requests/filters/use-filter-param";
 
 import { FilterBar } from "./filter-bar";
 import { PLACEHOLDER_SUGGESTIONS, suggestionRaw } from "./home-line";

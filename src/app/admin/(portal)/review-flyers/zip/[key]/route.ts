@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
-import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth";
+import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth/auth";
 import { reviewFlyerArchiveName, reviewFlyers } from "@/lib/reviews/review-flyers";
 import { storeZip } from "@/lib/reviews/store-zip";
 

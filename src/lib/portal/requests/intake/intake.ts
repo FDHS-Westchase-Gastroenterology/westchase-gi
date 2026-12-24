@@ -7,7 +7,6 @@ import { z } from "zod";
 
 import { asJsonObject, asJsonString } from "@/lib/json";
 import type { Json } from "@/lib/json";
-import { clientAddress } from "@/lib/portal/client-address";
 import {
   HONEYPOT_FIELD,
   INTAKE_RATE_LIMIT,
@@ -15,11 +14,13 @@ import {
   zodFieldErrors,
 } from "@/lib/portal/contracts";
 import type { IntakeResponse } from "@/lib/portal/contracts";
-import { sendPortalEmail } from "@/lib/portal/email-provider";
-import { createAppointmentNotificationEvents } from "@/lib/portal/intake-notification";
-import type { NotificationEvent } from "@/lib/portal/intake-notification";
-import { portalUrl, serviceClient, serviceRoleKey } from "@/lib/portal/server";
+import { sendPortalEmail } from "@/lib/portal/email/email-provider";
+import { clientAddress } from "@/lib/portal/infrastructure/client-address";
+import { portalUrl, serviceClient, serviceRoleKey } from "@/lib/portal/infrastructure/server";
 import type { Locale } from "@/lib/site";
+
+import { createAppointmentNotificationEvents } from "./intake-notification";
+import type { NotificationEvent } from "./intake-notification";
 
 interface IntakeResult {
   response: IntakeResponse;

@@ -7,23 +7,24 @@ import { z } from "zod";
 
 import { jsonObjectSchema } from "@/lib/json";
 import type { Json } from "@/lib/json";
-import { recordAudit } from "@/lib/portal/audit";
-import { requireRole } from "@/lib/portal/auth";
+import { recordAudit } from "@/lib/portal/activity/audit";
+import { requireRole } from "@/lib/portal/auth/auth";
 import { AUDIT_ACTIONS, NOTIFICATION_TEST_RATE_LIMIT, STAFF_ROLES } from "@/lib/portal/contracts";
 import type { PasswordAuthFlow } from "@/lib/portal/contracts";
-import type { DeliveryOutcome } from "@/lib/portal/email";
-import { sendPortalEmail } from "@/lib/portal/email-provider";
-import { sendTestNotifications } from "@/lib/portal/intake-notification";
-import { sendRecipientConfirmation, sendStaffSetupLink } from "@/lib/portal/management-email";
+import type { DeliveryOutcome } from "@/lib/portal/email/email";
+import { sendPortalEmail } from "@/lib/portal/email/email-provider";
+import { portalUrl, serviceClient, serviceRoleKey } from "@/lib/portal/infrastructure/server";
+import type { ServiceClient } from "@/lib/portal/infrastructure/server";
+import { sendTestNotifications } from "@/lib/portal/requests/intake/intake-notification";
+import type { StaffProfileRow } from "@/lib/portal/rows";
+
+import { sendRecipientConfirmation, sendStaffSetupLink } from "./management-email";
 import {
   addRecipientWithCompatibility,
   removeRecipientWithCompatibility,
   toggleRecipientWithCompatibility,
-} from "@/lib/portal/recipient-compatibility";
-import { recipientRpcFailureCode, runRecipientMutationTransport } from "@/lib/portal/recipient-rpc";
-import type { StaffProfileRow } from "@/lib/portal/rows";
-import { portalUrl, serviceClient, serviceRoleKey } from "@/lib/portal/server";
-import type { ServiceClient } from "@/lib/portal/server";
+} from "./recipient-compatibility";
+import { recipientRpcFailureCode, runRecipientMutationTransport } from "./recipient-rpc";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const STAFF_BAN_DURATION = "876000h";

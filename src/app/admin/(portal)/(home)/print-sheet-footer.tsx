@@ -3,7 +3,7 @@
 import type { RefObject } from "react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
-import { PRINT_ID_LIMIT, printPacketIdsHref } from "@/lib/portal/print-selection";
+import { PRINT_ID_LIMIT, printPacketIdsHref } from "@/lib/portal/requests/printing/print-selection";
 
 import { requestCount } from "./home-line";
 import type { HomeLine } from "./home-line";

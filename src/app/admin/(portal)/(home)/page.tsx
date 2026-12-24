@@ -10,11 +10,11 @@ import {
   fetchWorkedRow,
 } from "@/app/admin/(portal)/requests/queue";
 import type { QueueRow, WorkedQueueRow } from "@/app/admin/(portal)/requests/queue";
-import { requireRole } from "@/lib/portal/auth";
-import { availableQueueCount } from "@/lib/portal/request-query";
-import { serviceClient } from "@/lib/portal/server";
-import { fetchStaffNameMap } from "@/lib/portal/staff-identity";
-import { staffGreeting } from "@/lib/portal/staff-language";
+import { requireRole } from "@/lib/portal/auth/auth";
+import { fetchStaffNameMap } from "@/lib/portal/auth/staff-identity";
+import { staffGreeting } from "@/lib/portal/help/staff-language";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
+import { availableQueueCount } from "@/lib/portal/requests/worklist/request-query";
 
 import type { HomeLine } from "./home-line";
 import { lineFor } from "./home-line-for";

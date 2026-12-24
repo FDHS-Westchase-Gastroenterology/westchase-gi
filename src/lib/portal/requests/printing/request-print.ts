@@ -2,12 +2,16 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { requestIdSchema } from "@/lib/portal/requests/record/contracts";
+import type { FullRecord } from "@/lib/portal/requests/record/contracts";
+import {
+  fetchFullRecords,
+  fetchFullRecordsByStoredStatus,
+} from "@/lib/portal/requests/record/reads";
+import { presentationStatus, VIEW_DB_STATUSES } from "@/lib/portal/requests/workflow/contracts";
+import type { RequestStatus } from "@/lib/portal/requests/workflow/contracts";
+
 import { PRINT_ID_LIMIT } from "./print-selection";
-import { requestIdSchema } from "./request-record/contracts";
-import type { FullRecord } from "./request-record/contracts";
-import { fetchFullRecords, fetchFullRecordsByStoredStatus } from "./request-record/reads";
-import { presentationStatus, VIEW_DB_STATUSES } from "./workflow/contracts";
-import type { RequestStatus } from "./workflow/contracts";
 
 const POSTGRES_TIMESTAMP_RE =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.(\d{1,6}))?(?:Z|[+-]\d{2}:\d{2})$/;

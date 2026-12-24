@@ -21,8 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverArrow, PopoverContent, PopoverTitle } from "@/components/ui/popover";
 import type { PopoverChangeDetails } from "@/components/ui/popover-behavior";
 import type { StaffTour } from "@/lib/portal/contracts";
-import { TOUR_LABELS, TOUR_STEPS, tourStepMatches } from "@/lib/portal/tours";
-import type { TourIcon, TourStep } from "@/lib/portal/tours";
+import { TOUR_LABELS, TOUR_STEPS, tourStepMatches } from "@/lib/portal/onboarding/tours";
+import type { TourIcon, TourStep } from "@/lib/portal/onboarding/tours";
 
 import { endTourAction } from "./tour-actions";
 

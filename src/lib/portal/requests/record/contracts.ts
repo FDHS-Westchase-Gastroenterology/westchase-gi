@@ -1,7 +1,11 @@
 import { z } from "zod";
 
 import type { RequestLocation, RequestTime } from "@/lib/portal/contracts";
-import type { ClosureReason, HistoryEntry, RequestState } from "@/lib/portal/workflow/contracts";
+import type {
+  ClosureReason,
+  HistoryEntry,
+  RequestState,
+} from "@/lib/portal/requests/workflow/contracts";
 
 /**
  * One request, whole, for a read-only surface. Durable values only: ISO

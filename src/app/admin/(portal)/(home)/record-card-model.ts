@@ -1,15 +1,15 @@
 import { followUpShortLabel } from "@/app/admin/(portal)/requests/format";
 import type { AppointmentChoice } from "@/app/admin/(portal)/requests/workflow-actions";
-import type { FollowUpChoice } from "@/lib/portal/business-time";
-import type { ContactCompletionResult } from "@/lib/portal/workflow/contact-completion";
-import { legalActionsFor } from "@/lib/portal/workflow/contracts";
+import type { FollowUpChoice } from "@/lib/portal/requests/business-time";
+import type { ContactCompletionResult } from "@/lib/portal/requests/workflow/contact-completion";
+import { legalActionsFor } from "@/lib/portal/requests/workflow/contracts";
 import type {
   ManualClosureReason as ClosureReason,
   CommandRejection,
   ContactOutcome,
   RequestState,
   RequestStatus,
-} from "@/lib/portal/workflow/contracts";
+} from "@/lib/portal/requests/workflow/contracts";
 
 import { timeWithinDay } from "./record-card-time";
 

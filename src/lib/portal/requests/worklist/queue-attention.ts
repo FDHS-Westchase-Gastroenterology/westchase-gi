@@ -1,9 +1,10 @@
 import "server-only";
 
-import { previousBusinessMorningBoundary } from "./business-time";
+import { previousBusinessMorningBoundary } from "@/lib/portal/requests/business-time";
+import type { RequestStatus } from "@/lib/portal/requests/workflow/contracts";
+
 import { ATTENTION_BUCKETS } from "./queue-attention-contracts";
 import type { AttentionBucket } from "./queue-attention-contracts";
-import type { RequestStatus } from "./workflow/contracts";
 
 export { ATTENTION_BUCKETS } from "./queue-attention-contracts";
 export type { AttentionBucket } from "./queue-attention-contracts";

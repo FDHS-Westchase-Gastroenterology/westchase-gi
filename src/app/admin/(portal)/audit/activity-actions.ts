@@ -1,13 +1,13 @@
 "use server";
 
-import { readActivity } from "@/lib/portal/activity";
+import { readActivity } from "@/lib/portal/activity/activity";
 import type {
   ActivityCursor,
   ActivityFilters,
   ActivityPage,
-} from "@/lib/portal/activity-contracts";
-import { requireRole } from "@/lib/portal/auth";
-import { database } from "@/lib/portal/server";
+} from "@/lib/portal/activity/activity-contracts";
+import { requireRole } from "@/lib/portal/auth/auth";
+import { database } from "@/lib/portal/infrastructure/server";
 
 /* The Activity log's read (issue #357), for the page's filters and its
    infinite scroll. A POST, so the search stays out of addresses and logs;

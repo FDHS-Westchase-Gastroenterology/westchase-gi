@@ -8,8 +8,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TableRovingBody, TableRovingControl, TableRovingRow } from "@/components/ui/table-roving";
-import { readActiveFilters, withParam } from "@/lib/portal/filters";
-import type { ActiveFilter, FilterKey } from "@/lib/portal/filters";
+import { readActiveFilters, withParam } from "@/lib/portal/requests/filters";
+import type { ActiveFilter, FilterKey } from "@/lib/portal/requests/filters";
 
 import { FilterBar } from "./filter-bar";
 import { ClosedTailNote, FilterEmptyState } from "./filter-empty-state";

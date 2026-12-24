@@ -1,4 +1,4 @@
-import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth";
+import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth/auth";
 import { billingInputSchema } from "@/lib/portal/billing/contracts";
 import { billingFailureStatus } from "@/lib/portal/billing/http";
 import { executeBillingOperation } from "@/lib/portal/billing/service";
@@ -6,8 +6,8 @@ import {
   isPrivateRequestOrigin,
   PRIVATE_API_HEADERS,
   readPrivateJson,
-} from "@/lib/portal/private-json";
-import { serviceClient } from "@/lib/portal/server";
+} from "@/lib/portal/infrastructure/private-json";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 
 export async function POST(request: Request) {
   if (!isPrivateRequestOrigin(request))

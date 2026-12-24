@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 
 import { attemptsLabel, recordSections } from "@/app/admin/(portal)/requests/record-sections";
 import type { RecordSections } from "@/app/admin/(portal)/requests/record-sections";
-import type { FullRecord } from "@/lib/portal/request-record/contracts";
-import { presentationStatus } from "@/lib/portal/workflow/contracts";
+import type { FullRecord } from "@/lib/portal/requests/record/contracts";
+import { presentationStatus } from "@/lib/portal/requests/workflow/contracts";
 
 import { SheetBody } from "./full-record-sheet-body";
 import { prefersText } from "./home-line";

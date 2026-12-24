@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 
-import { requireRole } from "@/lib/portal/auth";
-import { serviceClient } from "@/lib/portal/server";
+import { requireRole } from "@/lib/portal/auth/auth";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 
 export type AddRequestNoteState =
   | { status: "idle" }

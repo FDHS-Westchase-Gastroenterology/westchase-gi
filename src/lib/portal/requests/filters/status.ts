@@ -1,5 +1,5 @@
-import { REQUEST_STATUSES } from "@/lib/portal/workflow/contracts";
-import type { RequestStatus } from "@/lib/portal/workflow/contracts";
+import { REQUEST_STATUSES } from "@/lib/portal/requests/workflow/contracts";
+import type { RequestStatus } from "@/lib/portal/requests/workflow/contracts";
 
 import { FOLLOW_UP_VALUES, FOLLOW_UP_WORDS } from "./follow-up";
 import type { FollowUpValue } from "./follow-up";

@@ -3,7 +3,7 @@
    as built (#351–#357) and keeps to what a person needs to finish the task. A topic's id is its
    URL fragment on the Help page (`/admin/help#<id>`). Browser-safe. */
 
-import type { StaffRole } from "./contracts";
+import type { StaffRole } from "@/lib/portal/contracts";
 
 export type HelpGroupId = "schedule" | "patients" | "settings";
 

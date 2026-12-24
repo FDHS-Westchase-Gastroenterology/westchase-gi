@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { z } from "zod";
 
 import { intakeResponseSchema } from "../../src/lib/portal/contracts";
-import { greetingName } from "../../src/lib/portal/staff-language";
+import { greetingName } from "../../src/lib/portal/help/staff-language";
 import { deleteAuditRows } from "../harness/audit-fixtures";
 import { clientIps, runId, seedAdmin, serviceDb } from "../harness/env";
 import { signIn } from "../harness/session";

@@ -6,12 +6,12 @@ import { ExternalLink, LogOut, Users } from "@/components/icons";
 import { SidebarMenuButton } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { getSessionUser } from "@/lib/portal/auth";
-import { getPortalReleaseState } from "@/lib/portal/release-briefing";
+import { getSessionUser } from "@/lib/portal/auth/auth";
+import { getPortalReleaseState } from "@/lib/portal/releases/release-briefing";
 import {
   isPortalReleaseEligible,
   PORTAL_RELEASE_BRIEFING,
-} from "@/lib/portal/release-briefing-content";
+} from "@/lib/portal/releases/release-briefing-content";
 
 import { PortalAccountLinks, PortalNav } from "./portal-nav";
 import { PortalReleaseProvider, PortalReleaseUtility } from "./portal-release-briefing";

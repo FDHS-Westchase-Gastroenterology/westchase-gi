@@ -1,7 +1,7 @@
 import type { Json } from "@/lib/json";
 import { isLocale } from "@/lib/patient-site/localization/i18n";
 import { HONEYPOT_FIELD, receiptPath } from "@/lib/portal/contracts";
-import { processIntake } from "@/lib/portal/intake";
+import { processIntake } from "@/lib/portal/requests/intake/intake";
 import type { Locale } from "@/lib/site";
 
 export const runtime = "nodejs";

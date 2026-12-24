@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import type { RequestWorklistInput } from "../../src/lib/portal/request-worklist/contracts";
-import { requestWorklistDatabaseSchema } from "../../src/lib/portal/request-worklist/rows";
+import type { RequestWorklistInput } from "../../src/lib/portal/requests/worklist/contracts";
+import { requestWorklistDatabaseSchema } from "../../src/lib/portal/requests/worklist/rows";
 import { expectDenied } from "../harness/assert";
 import { publishableDb, serviceDb } from "../harness/env";
 import { removePatients, savePatient } from "../harness/patients";

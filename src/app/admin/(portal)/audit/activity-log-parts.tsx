@@ -29,7 +29,7 @@ import {
   activityHref,
   APPOINTMENT_ACTION_LABELS,
   APPOINTMENT_ACTIONS,
-} from "@/lib/portal/activity-contracts";
+} from "@/lib/portal/activity/activity-contracts";
 import type {
   ActivityCategory,
   ActivityCursor,
@@ -37,7 +37,7 @@ import type {
   ActivityRow,
   ActivityUrlFilters,
   AppointmentAction,
-} from "@/lib/portal/activity-contracts";
+} from "@/lib/portal/activity/activity-contracts";
 
 import { ActivityDateRange } from "./activity-date-range";
 import { ActivityLogRow } from "./activity-log-row";

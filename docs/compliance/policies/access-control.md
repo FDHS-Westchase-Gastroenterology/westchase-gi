@@ -71,7 +71,7 @@ Access authorization and access establishment and modification
 - **Portal.** Two roles exist, `staff` and `admin` (`STAFF_ROLES` in
   `src/lib/portal/contracts.ts`). `staff_profiles` is the source of role and active state; every
   protected page, route handler and Server Action calls `requireRole`
-  (`src/lib/portal/auth.ts`), which reads the profile on the server (in place). Admins also
+  (`src/lib/portal/auth/auth.ts`), which reads the profile on the server (in place). Admins also
   manage staff, settings and the technical activity record.
 - **Granting portal access.** A portal admin invites the staff member from Settings at the
   Practice Manager's request, choosing the role. Role changes and deactivation are admin actions
@@ -103,7 +103,7 @@ Access authorization and access establishment and modification
 - Each clinic staff member has their own portal account (in place), moving to their own
   Cognito user in the production pool (step 3). Shared or role accounts are not created.
 - The shared preview sign-in (`src/app/admin/actions.ts`) fails closed
-  (`src/lib/portal/dev-sign-in.ts`): `APP_ENV=production` or `VERCEL_ENV=production` turns it off,
+  (`src/lib/portal/auth/dev-sign-in.ts`): `APP_ENV=production` or `VERCEL_ENV=production` turns it off,
   and off Vercel Preview and Development it needs `PORTAL_DEV_SIGN_IN=enabled`. Step 3 moves it to
   a preset developer sign-in that exists only in the non-production user pool; production's pool
   never has it (risk R-03).

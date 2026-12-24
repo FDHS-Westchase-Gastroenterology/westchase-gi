@@ -1,4 +1,4 @@
-import { serviceClient } from "@/lib/portal/server";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",

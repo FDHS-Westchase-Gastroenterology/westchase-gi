@@ -7,12 +7,10 @@ import { z } from "zod";
 
 import { asJsonArray, asJsonNumber, asJsonObject, asJsonString } from "@/lib/json";
 import type { Json } from "@/lib/json";
-import { GitHubApiError, readGitHubResponse } from "@/lib/portal/github-response";
-import { getMaintainerManagementState } from "@/lib/portal/maintainer-operation";
-import type {
-  InstallationAdministration,
-  MaintainerManagementState,
-} from "@/lib/portal/maintainer-operation";
+
+import { GitHubApiError, readGitHubResponse } from "./github-response";
+import { getMaintainerManagementState } from "./maintainer-operation";
+import type { InstallationAdministration, MaintainerManagementState } from "./maintainer-operation";
 
 const GITHUB_API = "https://api.github.com";
 const GITHUB_API_VERSION = "2026-03-10";

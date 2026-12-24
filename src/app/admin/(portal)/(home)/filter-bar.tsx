@@ -17,7 +17,7 @@ import {
   msToNyDay,
   nyEndOfDayMs,
   nyStartOfDayMs,
-} from "@/lib/portal/filters";
+} from "@/lib/portal/requests/filters";
 import type {
   ActiveFilter,
   DateFilterParam,
@@ -26,7 +26,7 @@ import type {
   FilterPill,
   MultiSelectFilterParam,
   TextFilterParam,
-} from "@/lib/portal/filters";
+} from "@/lib/portal/requests/filters";
 
 import { AnyRow, ChevronRightGlyph, MultiSelectRows, TickGlyph } from "./filter-options";
 import { suggestionId } from "./home-line";

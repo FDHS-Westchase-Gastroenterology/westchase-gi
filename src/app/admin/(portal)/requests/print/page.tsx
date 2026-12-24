@@ -6,9 +6,11 @@ import { PortalPageHeader } from "@/app/admin/(portal)/portal-page-header";
 import { STATUS_LABELS } from "@/app/admin/(portal)/requests/format";
 import { ArrowRight, Printer } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { recordAudit } from "@/lib/portal/audit";
-import { requireRole } from "@/lib/portal/auth";
+import { recordAudit } from "@/lib/portal/activity/audit";
+import { requireRole } from "@/lib/portal/auth/auth";
 import { AUDIT_ACTIONS } from "@/lib/portal/contracts";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
+import type { ServiceClient } from "@/lib/portal/infrastructure/server";
 import {
   formatStatusList,
   isNewOnlyPrintSelection,
@@ -16,14 +18,12 @@ import {
   parsePrintStatusSelection,
   printPacketHref,
   printPacketIdsHref,
-} from "@/lib/portal/print-selection";
+} from "@/lib/portal/requests/printing/print-selection";
 import {
   prepareIdRequestPrintPacket,
   prepareStatusRequestPrintPacket,
-} from "@/lib/portal/request-print";
-import { serviceClient } from "@/lib/portal/server";
-import type { ServiceClient } from "@/lib/portal/server";
-import type { RequestStatus } from "@/lib/portal/workflow/contracts";
+} from "@/lib/portal/requests/printing/request-print";
+import type { RequestStatus } from "@/lib/portal/requests/workflow/contracts";
 
 import { PrintPacketControls } from "./print-controls";
 import { RequestPrintPage } from "./request-print-page";

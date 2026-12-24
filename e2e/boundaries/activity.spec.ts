@@ -11,12 +11,12 @@ import {
   APPOINTMENT_ACTIONS,
   ACTIVITY_CATEGORIES,
   activityPageSchema,
-} from "../../src/lib/portal/activity-contracts";
+} from "../../src/lib/portal/activity/activity-contracts";
 import type {
   ActivityCursor,
   ActivityFilters,
   ActivityRow,
-} from "../../src/lib/portal/activity-contracts";
+} from "../../src/lib/portal/activity/activity-contracts";
 import type { SchedulingInput } from "../../src/lib/portal/scheduling/contracts";
 import { expectDenied } from "../harness/assert";
 import { deleteAuditRows } from "../harness/audit-fixtures";

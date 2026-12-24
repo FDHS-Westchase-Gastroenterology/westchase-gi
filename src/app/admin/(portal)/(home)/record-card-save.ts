@@ -4,7 +4,7 @@ import type {
   recordContactAndClose,
   recordContactAttempt,
 } from "@/app/admin/(portal)/requests/workflow-actions";
-import type { CommandOutcome, CommandSuccess } from "@/lib/portal/workflow/contracts";
+import type { CommandOutcome, CommandSuccess } from "@/lib/portal/requests/workflow/contracts";
 
 import { failureFor } from "./record-card-model";
 import type { CardCommand, CardFailure } from "./record-card-model";

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { fast } from "@/lib/motion";
-import { PRINT_ID_LIMIT } from "@/lib/portal/print-selection";
+import { PRINT_ID_LIMIT } from "@/lib/portal/requests/printing/print-selection";
 
 import type { HomeLine } from "./home-line";
 

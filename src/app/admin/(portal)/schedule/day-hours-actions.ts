@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 
-import { requireRole } from "@/lib/portal/auth";
+import { requireRole } from "@/lib/portal/auth/auth";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 import { dateSchema } from "@/lib/portal/scheduling/contracts";
 import type {
   DayHoursCommandInput,
@@ -16,7 +17,6 @@ import {
   readDayHours,
   undoDayHoursChange,
 } from "@/lib/portal/scheduling/service";
-import { serviceClient } from "@/lib/portal/server";
 
 /* The Day view's Hours sheet (issue #353) sets a provider's hours for one day, or for that
    weekday from the day on, and undoes the change from the toast. The scheduling service

@@ -2,13 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 
-import { requireRole } from "@/lib/portal/auth";
+import { requireRole } from "@/lib/portal/auth/auth";
 import type { RequestLocation } from "@/lib/portal/contracts";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 import { patientForRequest } from "@/lib/portal/patients/register";
 import type { SchedulingFailureCode } from "@/lib/portal/scheduling/contracts";
 import type { MonthAvailability } from "@/lib/portal/scheduling/read-contracts";
 import { executeSchedulingOperation } from "@/lib/portal/scheduling/service";
-import { serviceClient } from "@/lib/portal/server";
 
 import { defaultTypeId } from "./card-booking-model";
 import type { CardBookCommand, CardType } from "./card-booking-model";

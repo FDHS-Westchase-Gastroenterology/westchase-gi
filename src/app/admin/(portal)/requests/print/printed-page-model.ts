@@ -16,9 +16,9 @@ import {
   undoneAttemptIds,
 } from "@/app/admin/(portal)/requests/record-sections";
 import { historyLine } from "@/app/admin/(portal)/requests/request-history";
-import { STATUS_WORDS } from "@/lib/portal/filters/status";
-import type { FullRecord } from "@/lib/portal/request-record/contracts";
-import { presentationStatus } from "@/lib/portal/workflow/contracts";
+import { STATUS_WORDS } from "@/lib/portal/requests/filters/status";
+import type { FullRecord } from "@/lib/portal/requests/record/contracts";
+import { presentationStatus } from "@/lib/portal/requests/workflow/contracts";
 
 /* What one printed page says, derived from the full record alone so the
    print route, the record's own print button and the Print sheet's

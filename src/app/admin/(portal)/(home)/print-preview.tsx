@@ -4,7 +4,7 @@ import { startTransition, useEffect, useRef, useState } from "react";
 
 import { RequestPrintPage } from "@/app/admin/(portal)/requests/print/request-print-page";
 import { readFullRecord } from "@/app/admin/(portal)/requests/record-actions";
-import type { FullRecord } from "@/lib/portal/request-record/contracts";
+import type { FullRecord } from "@/lib/portal/requests/record/contracts";
 
 import type { HomeLine } from "./home-line";
 

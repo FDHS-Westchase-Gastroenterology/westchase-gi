@@ -4,7 +4,7 @@ import { test, expect } from "@playwright/test";
 import { z } from "zod";
 
 import { jsonSchema } from "../../src/lib/json";
-import { CONTACT_OUTCOMES } from "../../src/lib/portal/workflow/contracts";
+import { CONTACT_OUTCOMES } from "../../src/lib/portal/requests/workflow/contracts";
 import { requireDecoded, requireText } from "../harness/assert";
 import { deleteAuditRows } from "../harness/audit-fixtures";
 import { serviceDb } from "../harness/env";

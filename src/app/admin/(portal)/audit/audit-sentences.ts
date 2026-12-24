@@ -11,9 +11,12 @@ import {
 import { asJsonBoolean, asJsonNumber, asJsonString } from "@/lib/json";
 import type { JsonObject } from "@/lib/json";
 import { parseStaffTour } from "@/lib/portal/contracts";
+import { TOUR_LABELS } from "@/lib/portal/onboarding/tours";
+import {
+  normalizeRequestState,
+  parseRequestStatus,
+} from "@/lib/portal/requests/workflow/contracts";
 import type { AuditLogRow } from "@/lib/portal/rows";
-import { TOUR_LABELS } from "@/lib/portal/tours";
-import { normalizeRequestState, parseRequestStatus } from "@/lib/portal/workflow/contracts";
 
 import { printPacketSentence } from "./print-packet-sentence";
 

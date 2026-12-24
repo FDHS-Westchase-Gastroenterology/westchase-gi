@@ -1,12 +1,12 @@
 import type { RequestLocation, RequestTime } from "@/lib/portal/contracts";
-import type { ContactCompletionResult } from "@/lib/portal/workflow/contact-completion";
-import { presentationStatus } from "@/lib/portal/workflow/contracts";
+import type { ContactCompletionResult } from "@/lib/portal/requests/workflow/contact-completion";
+import { presentationStatus } from "@/lib/portal/requests/workflow/contracts";
 import type {
   ClosureReason,
   ContactOutcome,
   RequestState,
   RequestStatus,
-} from "@/lib/portal/workflow/contracts";
+} from "@/lib/portal/requests/workflow/contracts";
 import { locales } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 

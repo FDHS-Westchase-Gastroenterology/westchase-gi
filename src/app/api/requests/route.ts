@@ -1,6 +1,6 @@
 import { jsonSchema } from "@/lib/json";
 import type { Json } from "@/lib/json";
-import { processIntake } from "@/lib/portal/intake";
+import { processIntake } from "@/lib/portal/requests/intake/intake";
 
 export const runtime = "nodejs";
 

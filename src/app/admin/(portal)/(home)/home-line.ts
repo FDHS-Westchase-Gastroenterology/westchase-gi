@@ -5,12 +5,17 @@ import {
   filterValueLabel,
   statusLeaf,
   unionRaw,
-} from "@/lib/portal/filters";
-import type { ActiveFilter, FilterKey, FollowUpValue, StatusLeaf } from "@/lib/portal/filters";
+} from "@/lib/portal/requests/filters";
+import type {
+  ActiveFilter,
+  FilterKey,
+  FollowUpValue,
+  StatusLeaf,
+} from "@/lib/portal/requests/filters";
+import type { RequestStatus } from "@/lib/portal/requests/workflow/contracts";
 /* Type-only import: erased at compile time, so the server-only module never
    enters the client graph. */
-import type { AttentionBucket } from "@/lib/portal/queue-attention";
-import type { RequestStatus } from "@/lib/portal/workflow/contracts";
+import type { AttentionBucket } from "@/lib/portal/requests/worklist/queue-attention";
 
 /* One line of the flat list. Every display string is precomputed on the
    server against one `now`, so SSR and hydration read the same text; the raw

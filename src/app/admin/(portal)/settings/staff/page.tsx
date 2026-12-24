@@ -5,10 +5,10 @@ import { PortalPageHeader } from "@/app/admin/(portal)/portal-page-header";
 import { StaffView } from "@/app/admin/(portal)/settings/staff/staff-view";
 import type { StaffMember } from "@/app/admin/(portal)/settings/staff/staff-view";
 import { Plus } from "@/components/icons";
-import { requireRole } from "@/lib/portal/auth";
+import { requireRole } from "@/lib/portal/auth/auth";
+import { fetchLastSignInMap } from "@/lib/portal/auth/staff-identity";
 import { STAFF_ROLES } from "@/lib/portal/contracts";
-import { serviceClient } from "@/lib/portal/server";
-import { fetchLastSignInMap } from "@/lib/portal/staff-identity";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 
 import "@/app/admin/(portal)/settings/settings.css";
 

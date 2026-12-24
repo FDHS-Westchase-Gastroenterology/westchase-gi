@@ -1,6 +1,6 @@
-import { requestIdSchema } from "./request-record/contracts";
-import { parseRequestStatus } from "./workflow/contracts";
-import type { RequestStatus } from "./workflow/contracts";
+import { requestIdSchema } from "@/lib/portal/requests/record/contracts";
+import { parseRequestStatus } from "@/lib/portal/requests/workflow/contracts";
+import type { RequestStatus } from "@/lib/portal/requests/workflow/contracts";
 
 export const NEW_PRINT_PACKET_HREF = "/admin/requests/print";
 

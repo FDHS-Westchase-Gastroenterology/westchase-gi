@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import { storedRequestStateSchema } from "@/lib/portal/workflow/contracts";
+import { storedRequestStateSchema } from "@/lib/portal/requests/workflow/contracts";
 
 import {
   patientFailureSchema,

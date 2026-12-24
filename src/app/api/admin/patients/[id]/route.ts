@@ -1,8 +1,8 @@
-import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth";
+import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth/auth";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 import { patientReadInputSchema } from "@/lib/portal/patients/contracts";
 import { PATIENT_API_HEADERS, patientFailureStatus } from "@/lib/portal/patients/http";
 import { readPatient } from "@/lib/portal/patients/reads";
-import { serviceClient } from "@/lib/portal/server";
 
 export async function GET(
   request: Request,

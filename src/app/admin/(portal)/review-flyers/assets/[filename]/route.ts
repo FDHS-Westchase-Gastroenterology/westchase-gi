@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
-import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth";
+import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth/auth";
 import { reviewFlyerAssetByFilename } from "@/lib/reviews/review-flyers";
 
 const filenameParamsSchema = z.object({

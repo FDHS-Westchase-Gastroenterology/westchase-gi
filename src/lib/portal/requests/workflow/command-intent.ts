@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { resolveAppointmentAt, resolveFollowUpAt } from "@/lib/portal/business-time";
-import type { FollowUpChoice } from "@/lib/portal/business-time";
+import { resolveAppointmentAt, resolveFollowUpAt } from "@/lib/portal/requests/business-time";
+import type { FollowUpChoice } from "@/lib/portal/requests/business-time";
 
 import type { ContactOutcome } from "./contracts";
 import type { WorkflowCommand } from "./machine";

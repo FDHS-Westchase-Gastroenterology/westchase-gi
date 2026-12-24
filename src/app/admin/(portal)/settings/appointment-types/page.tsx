@@ -3,9 +3,9 @@ import Link from "next/link";
 import { PortalPageHeader } from "@/app/admin/(portal)/portal-page-header";
 import { TypesView } from "@/app/admin/(portal)/settings/appointment-types/types-view";
 import { Plus } from "@/components/icons";
-import { requireRole } from "@/lib/portal/auth";
+import { requireRole } from "@/lib/portal/auth/auth";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 import { readSchedulingSettings } from "@/lib/portal/scheduling/service";
-import { serviceClient } from "@/lib/portal/server";
 
 import "@/app/admin/(portal)/settings/settings.css";
 

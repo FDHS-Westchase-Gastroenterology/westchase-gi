@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-import { devSignInEnabled } from "../../src/lib/portal/dev-sign-in";
+import { devSignInEnabled } from "../../src/lib/portal/auth/dev-sign-in";
 
 /* Dev sign-in turns the shared preview username and password into the seeded
    admin's session, so it must stay off anywhere not explicitly marked as a

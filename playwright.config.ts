@@ -11,7 +11,7 @@ import { defineConfig, devices } from "@playwright/test";
    start while another checkout's server holds it, so tests never hit stale or
    foreign code. Credential-bearing runs retain no browser artifacts. */
 
-/* Dev sign-in fails closed (src/lib/portal/dev-sign-in.ts). The suite runs
+/* Dev sign-in fails closed (src/lib/portal/auth/dev-sign-in.ts). The suite runs
    with it on unless the caller already chose, and sets it here so the runner
    (which computes the expected login label), its workers and the webServer
    it starts all see the same value. A reused `npm run dev:mission` server

@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 import { REQUEST_LOCATIONS, REQUEST_TIMES } from "@/lib/portal/contracts";
-import { ATTENTION_BUCKETS } from "@/lib/portal/queue-attention-contracts";
-import { REQUEST_STATUSES } from "@/lib/portal/workflow/contracts";
+import { REQUEST_STATUSES } from "@/lib/portal/requests/workflow/contracts";
+
+import { ATTENTION_BUCKETS } from "./queue-attention-contracts";
 
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const timestamp = z.iso.datetime({ offset: true });

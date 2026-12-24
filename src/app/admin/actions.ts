@@ -5,7 +5,7 @@ import { timingSafeEqual } from "node:crypto";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { recordAudit } from "@/lib/portal/audit";
+import { recordAudit } from "@/lib/portal/activity/audit";
 import {
   clearPasswordAuthFlow,
   establishPasswordAuthFlow,
@@ -14,13 +14,13 @@ import {
   readPasswordAuthFlow,
   requireRole,
   resolveStaffAuthState,
-} from "@/lib/portal/auth";
-import type { PortalSessionUser, PortalStaffAuthState } from "@/lib/portal/auth";
+} from "@/lib/portal/auth/auth";
+import type { PortalSessionUser, PortalStaffAuthState } from "@/lib/portal/auth/auth";
+import { devSignInEnabled } from "@/lib/portal/auth/dev-sign-in";
 import { AUDIT_ACTIONS } from "@/lib/portal/contracts";
 import type { PasswordAuthFlow } from "@/lib/portal/contracts";
-import { devSignInEnabled } from "@/lib/portal/dev-sign-in";
-import { portalUrl, serverClient, serviceClient } from "@/lib/portal/server";
-import { landingHref } from "@/lib/portal/tours";
+import { portalUrl, serverClient, serviceClient } from "@/lib/portal/infrastructure/server";
+import { landingHref } from "@/lib/portal/onboarding/tours";
 
 export interface LoginActionState {
   error: string | null;

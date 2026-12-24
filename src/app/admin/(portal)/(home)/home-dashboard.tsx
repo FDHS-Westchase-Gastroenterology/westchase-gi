@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { recordHref } from "@/app/admin/(portal)/record-address";
 import { useTourStep } from "@/app/admin/(portal)/tour-runner";
-import { useActiveFilters } from "@/lib/portal/filters/use-filter-param";
+import { useActiveFilters } from "@/lib/portal/requests/filters/use-filter-param";
 
 import { FilterBar } from "./filter-bar";
 import { ClosedTailNote, FilterEmptyState } from "./filter-empty-state";

@@ -1,8 +1,8 @@
 import { PortalPageHeader } from "@/app/admin/(portal)/portal-page-header";
 import { LocationsView } from "@/app/admin/(portal)/settings/locations/locations-view";
-import { requireRole } from "@/lib/portal/auth";
+import { requireRole } from "@/lib/portal/auth/auth";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 import { readSchedulingSettings } from "@/lib/portal/scheduling/service";
-import { serviceClient } from "@/lib/portal/server";
 
 import "@/app/admin/(portal)/settings/settings.css";
 

@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { isMailbox, REQUEST_FIELD_LIMITS } from "@/lib/portal/contracts";
+import { REQUEST_STATES } from "@/lib/portal/requests/workflow/contracts";
 import { appointmentStatusSchema } from "@/lib/portal/scheduling/contracts";
-import { REQUEST_STATES } from "@/lib/portal/workflow/contracts";
 
 const versionSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const timestampSchema = z.iso.datetime({ offset: true });

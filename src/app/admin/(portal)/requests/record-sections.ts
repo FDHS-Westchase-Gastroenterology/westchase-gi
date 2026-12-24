@@ -4,8 +4,8 @@ import {
   localeLabel,
 } from "@/app/admin/(portal)/requests/format";
 import { historyLine } from "@/app/admin/(portal)/requests/request-history";
-import type { FullRecord } from "@/lib/portal/request-record/contracts";
-import type { HistoryEntry } from "@/lib/portal/workflow/contracts";
+import type { FullRecord } from "@/lib/portal/requests/record/contracts";
+import type { HistoryEntry } from "@/lib/portal/requests/workflow/contracts";
 
 /* What the full-record sheet and the printed page say about a record,
    derived from the record alone: the origin, an actor's name, the count

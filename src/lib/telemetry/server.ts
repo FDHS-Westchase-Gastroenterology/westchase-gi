@@ -6,8 +6,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import type { Json } from "@/lib/json";
-import { clientAddress } from "@/lib/portal/client-address";
-import { serviceClient, serviceRoleKey } from "@/lib/portal/server";
+import { clientAddress } from "@/lib/portal/infrastructure/client-address";
+import { serviceClient, serviceRoleKey } from "@/lib/portal/infrastructure/server";
 
 import {
   TELEMETRY_CLIENT_HASH_DOMAIN,

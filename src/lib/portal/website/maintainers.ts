@@ -4,30 +4,28 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import type { Json } from "@/lib/json";
-import { beginExternalAudit, finishExternalAudit } from "@/lib/portal/audit";
-import { requireRole } from "@/lib/portal/auth";
+import { beginExternalAudit, finishExternalAudit } from "@/lib/portal/activity/audit";
+import { requireRole } from "@/lib/portal/auth/auth";
 import { AUDIT_ACTIONS } from "@/lib/portal/contracts";
 import type { AuditAction } from "@/lib/portal/contracts";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
+
 import {
   GITHUB_OWNER_ID,
   GITHUB_REPOSITORY_ID,
   getGitHubMaintainerRead,
   gitHubProviderStatus,
   openGitHubMaintainerSession,
-} from "@/lib/portal/integrations";
-import type { GitHubMaintainerSession, GitHubMaintainerSnapshot } from "@/lib/portal/integrations";
+} from "./integrations";
+import type { GitHubMaintainerSession, GitHubMaintainerSnapshot } from "./integrations";
 import {
   invitationIsActive,
   invitationIsCancelled,
   maintainerIsRevoked,
   runMaintainerOperation,
-} from "@/lib/portal/maintainer-operation";
-import type {
-  MaintainerFailureCode,
-  MaintainerMutationResult,
-} from "@/lib/portal/maintainer-operation";
-import type { MaintainerAccessModel } from "@/lib/portal/maintainer-view";
-import { serviceClient } from "@/lib/portal/server";
+} from "./maintainer-operation";
+import type { MaintainerFailureCode, MaintainerMutationResult } from "./maintainer-operation";
+import type { MaintainerAccessModel } from "./maintainer-view";
 
 const usernameSchema = z.strictObject({
   username: z

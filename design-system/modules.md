@@ -65,7 +65,7 @@ page maps over dictionary content rather than sorting or pushing to it.
 | `src/app/admin/(portal)/toast-follow.ts` | `followed` | The promise a save toast follows |
 | `src/app/admin/(portal)/portal-feedback.tsx` | `PortalFeedbackProvider`, `PortalFeedbackMessage`, `usePortalFeedback` | The one current result on a page |
 | `src/components/output-feedback.ts` | `useOutputGuard` | A control that hands a file to the browser |
-| `src/lib/portal/workflow/contracts.ts` | `RequestStatus`, `StatusCounts`, the workflow shapes | The status a screen renders |
+| `src/lib/portal/requests/workflow/contracts.ts` | `RequestStatus`, `StatusCounts`, the workflow shapes | The status a screen renders |
 | `src/app/admin/(portal)/requests/format.ts` | `STATUS_LABELS` and the display formatters | The words for a status key |
 
 **Icons are this repository's, not a package's.** `src/components/icons/` exports 42
@@ -90,9 +90,9 @@ rejects with the described failure, which is what `toast.promise` renders
 ([forms.md](forms.md#saving)).
 
 **A status is a key; its words come from a label table.** `RequestStatus`
-(`src/lib/portal/workflow/contracts.ts`) is the lowercase union the database stores — `new`,
+(`src/lib/portal/requests/workflow/contracts.ts`) is the lowercase union the database stores — `new`,
 `contacted`, `scheduled`, `closed`. `STATUS_LABELS` (`requests/format.ts`) labels each for the
-Activity log; a request's stamp reads `STATUS_WORDS` (`src/lib/portal/filters/status.ts`), where
+Activity log; a request's stamp reads `STATUS_WORDS` (`src/lib/portal/requests/filters/status.ts`), where
 Contacted reads "Call again" ([stamps.md](stamps.md)). A screen that capitalizes a status itself has
 invented another label table.
 
@@ -124,10 +124,10 @@ The patient site's route contract is in [patient-site.md](patient-site.md); this
 - **An action returns a result, never field errors.** `settings/actions.ts` returns
   `MutationResult` — `{ ok: true }` or a `ManagementFailure` `{ ok: false, code, error }` — or a
   result that adds fields to the success side (`AddRecipientResult`, `InviteStaffResult`), all in
-  `src/lib/portal/management.ts`. `code` is `invalid`, `not_found`, `conflict` or `unavailable`.
+  `src/lib/portal/administration/management.ts`. `code` is `invalid`, `not_found`, `conflict` or `unavailable`.
   Each manager maps `code` to its own words in a `FAILURE_COPY` table, falls back to `unavailable`
   for a code it does not know, and never shows `error`. `software/maintainer-access.tsx` does the
-  same over `MaintainerFailureCode` (`src/lib/portal/maintainer-operation.ts`).
+  same over `MaintainerFailureCode` (`src/lib/portal/website/maintainer-operation.ts`).
 
 ### A settings page
 

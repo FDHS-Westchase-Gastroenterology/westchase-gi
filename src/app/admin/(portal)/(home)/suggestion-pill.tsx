@@ -1,6 +1,6 @@
 "use client";
 
-import { filterByKey, filterValueLabel } from "@/lib/portal/filters";
+import { filterByKey, filterValueLabel } from "@/lib/portal/requests/filters";
 
 import { suggestionLabel } from "./home-line";
 import type { FilterSuggestion } from "./home-line";

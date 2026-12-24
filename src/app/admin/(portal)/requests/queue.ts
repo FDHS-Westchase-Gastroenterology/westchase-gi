@@ -5,11 +5,14 @@ import { z } from "zod";
 
 import { REQUEST_LOCATIONS, REQUEST_TIMES } from "@/lib/portal/contracts";
 import type { RequestLocation, RequestTime } from "@/lib/portal/contracts";
-import { orderQueueRows } from "@/lib/portal/queue-attention";
-import type { AttentiveRow } from "@/lib/portal/queue-attention";
-import { readRequestWorklist } from "@/lib/portal/request-worklist/service";
-import { presentationStatus, storedRequestStateSchema } from "@/lib/portal/workflow/contracts";
-import type { RequestStatus } from "@/lib/portal/workflow/contracts";
+import {
+  presentationStatus,
+  storedRequestStateSchema,
+} from "@/lib/portal/requests/workflow/contracts";
+import type { RequestStatus } from "@/lib/portal/requests/workflow/contracts";
+import { orderQueueRows } from "@/lib/portal/requests/worklist/queue-attention";
+import type { AttentiveRow } from "@/lib/portal/requests/worklist/queue-attention";
+import { readRequestWorklist } from "@/lib/portal/requests/worklist/service";
 
 // Shared queue reads for Home's list and Schedule's worked-row refresh: one
 // Attention derivation, one fetch shape.

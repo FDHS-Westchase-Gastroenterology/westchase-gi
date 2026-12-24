@@ -7,7 +7,10 @@
 import { STATUS_LABELS } from "@/app/admin/(portal)/requests/format";
 import { asJsonNumber, asJsonString } from "@/lib/json";
 import type { JsonObject } from "@/lib/json";
-import { formatStatusList, parsePrintStatusSelection } from "@/lib/portal/print-selection";
+import {
+  formatStatusList,
+  parsePrintStatusSelection,
+} from "@/lib/portal/requests/printing/print-selection";
 
 function requestCount(count: number): string {
   return `${count} ${count === 1 ? "request" : "requests"}`;

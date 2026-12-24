@@ -12,7 +12,7 @@ import {
 } from "@/app/admin/(portal)/audit/technical-record-rows";
 import { asJsonObject, jsonSchema } from "@/lib/json";
 import type { Json, JsonObject } from "@/lib/json";
-import { beginExternalAudit, finishExternalAudit } from "@/lib/portal/audit";
+import { beginExternalAudit, finishExternalAudit } from "@/lib/portal/activity/audit";
 
 const BEGIN_ID = "6f9a3c2e-1b4d-4e8f-9a7c-2d5e8f1b3c4a";
 const OPEN_ID = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e";

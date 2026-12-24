@@ -2,13 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 
-import { requireRole } from "@/lib/portal/auth";
+import { requireRole } from "@/lib/portal/auth/auth";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 import { executeSchedulingSettingsCommand } from "@/lib/portal/scheduling/service";
 import type {
   SchedulingSettingsCommandInput,
   SettingsCommandOutcome,
 } from "@/lib/portal/scheduling/settings-contracts";
-import { serviceClient } from "@/lib/portal/server";
 
 /* The Settings window's Schedule group (issue #352) applies each change as it is made. One
    action carries every granular command: the scheduling service validates and signs it, and the

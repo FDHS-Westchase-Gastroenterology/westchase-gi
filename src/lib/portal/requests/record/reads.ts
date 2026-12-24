@@ -3,16 +3,16 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
+import { fetchStaffNameMap } from "@/lib/portal/auth/staff-identity";
 import { REQUEST_LOCATIONS, REQUEST_TIMES } from "@/lib/portal/contracts";
-import { fetchStaffNameMap } from "@/lib/portal/staff-identity";
-import type { RequestWorkSurface } from "@/lib/portal/workflow/contracts";
+import type { RequestWorkSurface } from "@/lib/portal/requests/workflow/contracts";
 import {
   REQUEST_EVENT_COLUMNS,
   REQUEST_TRANSITION_COLUMNS,
   REQUEST_WORK_COLUMNS,
   composeRequestWorkSurface,
   fetchRequestWorkSurface,
-} from "@/lib/portal/workflow/reads";
+} from "@/lib/portal/requests/workflow/reads";
 
 import type { FullRecord } from "./contracts";
 

@@ -22,7 +22,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import type { ActivityRow } from "@/lib/portal/activity-contracts";
+import type { ActivityRow } from "@/lib/portal/activity/activity-contracts";
 
 import {
   activityActor,

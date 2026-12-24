@@ -1,4 +1,5 @@
-import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth";
+import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth/auth";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 import { patientSearchInputSchema } from "@/lib/portal/patients/contracts";
 import {
   isPatientRequestOrigin,
@@ -7,15 +8,16 @@ import {
   readPatientJson,
 } from "@/lib/portal/patients/http";
 import { searchPatients } from "@/lib/portal/patients/reads";
-import { serviceClient } from "@/lib/portal/server";
 
 // Search terms and name cursors belong in the private body, never in URLs.
 export async function POST(request: Request) {
+  // Repeated by design. jscpd:ignore-start
   if (!isPatientRequestOrigin(request))
     return Response.json(
       { ok: false, code: "forbidden" },
       { status: 403, headers: PATIENT_API_HEADERS },
     );
+  // End of the repeated block. jscpd:ignore-end
   try {
     const staff = await requireRole("staff", { unauthenticated: "throw" });
     const parsed = patientSearchInputSchema.safeParse(await readPatientJson(request));

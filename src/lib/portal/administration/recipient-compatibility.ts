@@ -2,9 +2,9 @@ import "server-only";
 
 import { z } from "zod";
 
-import { recordAudit } from "@/lib/portal/audit";
+import { recordAudit } from "@/lib/portal/activity/audit";
 import { AUDIT_ACTIONS } from "@/lib/portal/contracts";
-import type { ServiceClient } from "@/lib/portal/server";
+import type { ServiceClient } from "@/lib/portal/infrastructure/server";
 
 export type AddRecipientCompatibilityResult =
   | { ok: true; recipientId: string }

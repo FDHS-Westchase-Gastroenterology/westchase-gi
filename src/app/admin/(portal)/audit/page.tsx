@@ -12,16 +12,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { readActivity } from "@/lib/portal/activity";
-import { activityHref, parseActivitySearchParams } from "@/lib/portal/activity-contracts";
-import type { ActivityPage, ActivityUrlFilters } from "@/lib/portal/activity-contracts";
-import { requireRole } from "@/lib/portal/auth";
-import { PORTAL_RELEASE_BRIEFING } from "@/lib/portal/release-briefing-content";
-import { getPortalReleaseEngagement } from "@/lib/portal/release-engagement";
-import { parsePage } from "@/lib/portal/request-query";
+import { readActivity } from "@/lib/portal/activity/activity";
+import { activityHref, parseActivitySearchParams } from "@/lib/portal/activity/activity-contracts";
+import type { ActivityPage, ActivityUrlFilters } from "@/lib/portal/activity/activity-contracts";
+import { requireRole } from "@/lib/portal/auth/auth";
+import { displayNameOrEmail, fetchStaffNameMap } from "@/lib/portal/auth/staff-identity";
+import { database, serviceClient } from "@/lib/portal/infrastructure/server";
+import { PORTAL_RELEASE_BRIEFING } from "@/lib/portal/releases/release-briefing-content";
+import { getPortalReleaseEngagement } from "@/lib/portal/releases/release-engagement";
+import { parsePage } from "@/lib/portal/requests/worklist/request-query";
 import { executeSchedulingOperation } from "@/lib/portal/scheduling/service";
-import { database, serviceClient } from "@/lib/portal/server";
-import { displayNameOrEmail, fetchStaffNameMap } from "@/lib/portal/staff-identity";
 
 import { ActivityLog } from "./activity-log";
 import type { ActivityProvider } from "./activity-log";

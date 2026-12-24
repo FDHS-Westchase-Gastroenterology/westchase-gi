@@ -22,7 +22,7 @@ import type {
   StaffTour,
   StaffTourStatus,
 } from "@/lib/portal/contracts";
-import { serverClient, serviceClient, serviceRoleKey } from "@/lib/portal/server";
+import { serverClient, serviceClient, serviceRoleKey } from "@/lib/portal/infrastructure/server";
 
 export interface PortalSessionUser {
   id: string;

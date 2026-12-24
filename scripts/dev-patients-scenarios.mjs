@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { orderQueueRows } from "../src/lib/portal/queue-attention.ts";
 import {
   REQUEST_STATES,
   normalizeRequestState,
   presentationStatus,
-} from "../src/lib/portal/workflow/contracts.ts";
+} from "../src/lib/portal/requests/workflow/contracts.ts";
+import { orderQueueRows } from "../src/lib/portal/requests/worklist/queue-attention.ts";
 import { PORTAL_REVIEW_COUNTS, countsFromEnv, generatePatients } from "./dev-patients.mjs";
 
 export function scenarioCounts(profile, env) {

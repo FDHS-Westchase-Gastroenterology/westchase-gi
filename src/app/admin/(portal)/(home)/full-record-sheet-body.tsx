@@ -19,7 +19,7 @@ import type {
   RecordSections,
 } from "@/app/admin/(portal)/requests/record-sections";
 import { Button } from "@/components/ui/button";
-import type { FullRecord } from "@/lib/portal/request-record/contracts";
+import type { FullRecord } from "@/lib/portal/requests/record/contracts";
 
 import { RecordHistory } from "./full-record-history";
 import { HomeCollapsible, HomeCollapsiblePanel, HomeCollapsibleTrigger } from "./parts/collapsible";

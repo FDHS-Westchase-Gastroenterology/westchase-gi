@@ -6,7 +6,7 @@ import type { RefObject } from "react";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Popover, PopoverClose, PopoverContent, PopoverTitle } from "@/components/ui/popover";
 import type { PopoverChangeDetails, PopoverHandle } from "@/components/ui/popover-behavior";
-import { SCHEDULE_SHORTCUTS, spokenKeys } from "@/lib/portal/schedule-shortcut-list";
+import { SCHEDULE_SHORTCUTS, spokenKeys } from "@/lib/portal/help/schedule-shortcut-list";
 
 import { useScheduleNavigation } from "./schedule-navigation";
 import type { ScheduleView } from "./schedule-toolbar";

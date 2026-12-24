@@ -5,11 +5,11 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import type { Json } from "@/lib/json";
-import { requireRole } from "@/lib/portal/auth";
+import { requireRole } from "@/lib/portal/auth/auth";
 import { STAFF_TOURS } from "@/lib/portal/contracts";
 import type { StaffTour, StaffTourStatus } from "@/lib/portal/contracts";
-import { serviceClient } from "@/lib/portal/server";
-import { tourStartHref } from "@/lib/portal/tours";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
+import { tourStartHref } from "@/lib/portal/onboarding/tours";
 
 const tourSchema = z.enum(STAFF_TOURS);
 const endTourSchema = z.object({

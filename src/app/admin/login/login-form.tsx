@@ -8,7 +8,7 @@ import { ResetRequestForm } from "@/app/admin/forgot-password/reset-request-form
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { signInIdentifierField } from "@/lib/portal/staff-language";
+import { signInIdentifierField } from "@/lib/portal/help/staff-language";
 
 const INITIAL_STATE: LoginActionState = { error: null };
 

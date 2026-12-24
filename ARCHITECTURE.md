@@ -7,7 +7,7 @@ before changing code.
 For setup, verification, pull requests, and release procedure, use
 [`CONTRIBUTING.md`](CONTRIBUTING.md). Product truth lives in `PRODUCT.md`, design rules in
 `DESIGN.md`, hard agent rules in `AGENTS.md`, and custody facts in `README.md`. The staff-facing
-appointment-request states and commands are owned by `src/lib/portal/workflow/contracts.ts`.
+appointment-request states and commands are owned by `src/lib/portal/requests/workflow/contracts.ts`.
 
 For staff-portal frontend integration, use [FRONTEND-HANDOFF.md](FRONTEND-HANDOFF.md). It connects
 the contracts below to staff controls, error handling, and the remaining UI acceptance work.
@@ -160,7 +160,7 @@ native form ─────────► POST /api/requests/form ────�
 ### Portal identity, authorization, and reads
 
 The proxy refreshes the Supabase session, but every protected page, handler, and Server Action
-authorizes again through `requireRole` in `src/lib/portal/auth.ts`.
+authorizes again through `requireRole` in `src/lib/portal/auth/auth.ts`.
 
 `requireRole` verifies the cookie-bound Auth user, then reads `public.staff_profiles` with the
 server-only service client. The profile supplies active state and role. User-editable Auth
@@ -211,7 +211,7 @@ The database Undo command appends a compensating transition and restores a saved
 snapshot only when the target is still the latest eligible transition. It never deletes history.
 No portal surface issues a request Undo; history still renders past Undo events.
 
-Read `src/lib/portal/workflow/contracts.ts` and `machine.ts` before changing states, commands,
+Read `src/lib/portal/requests/workflow/contracts.ts` and `machine.ts` before changing states, commands,
 queue ordering, history, Undo, staff-facing labels, or workflow controls.
 
 Contact completion uses the explicit `recordContactAndClose` Server Action. It accepts a request
@@ -438,9 +438,9 @@ GitHub cannot participate in a Postgres transaction. A maintainer mutation there
 The print packet follows the same honesty rule at a different boundary. It is read-only: the
 route (`src/app/admin/(portal)/requests/print/page.tsx`) prepares either every request in the
 chosen statuses or exactly the chosen request ids (`ids` wins over `status`) through
-`src/lib/portal/request-print.ts`. That reads full records in one batched pass
+`src/lib/portal/requests/printing/request-print.ts`. That reads full records in one batched pass
 (`fetchFullRecords` and `fetchFullRecordsByStoredStatus` in
-`src/lib/portal/request-record/reads.ts`): requests, then their transitions and events by request
+`src/lib/portal/requests/record/reads.ts`): requests, then their transitions and events by request
 id, in chunks of 100 ids and pages checked against an exact count, so the Data API's row cap
 cannot truncate a record. The server re-checks every record against the choice, orders them oldest
 first (`created_at`, then `id`), and fails the whole packet when a read fails or a chosen id is
@@ -504,7 +504,7 @@ separately; the operator checklist lives in
 
 ### Email
 
-`src/lib/portal/email.ts` defines one provider-neutral, text-only application interface.
+`src/lib/portal/email/email.ts` defines one provider-neutral, text-only application interface.
 `email-provider.ts` adapts it to Resend. New-request pings, recipient confirmation, and staff setup
 use this interface. Supabase Auth recovery uses hosted SMTP instead.
 
@@ -614,21 +614,21 @@ the adapter or database. The matching change-type check matrix is
 - **JSON boundary decoding:** `src/lib/json.ts` owns the `Json` value type and the Zod helpers
   used before route or portal code branches on untrusted data.
 - **Intake fields or persistence:** `src/lib/portal/contracts.ts` → `AppointmentForm.tsx` → both
-  request handlers → `src/lib/portal/intake.ts` and `intake-notification.ts` → the owning RPC.
-- **Appointment-request workflow:** `src/lib/portal/workflow/contracts.ts` (states, staff-facing
+  request handlers → `src/lib/portal/requests/intake/intake.ts` and `intake-notification.ts` → the owning RPC.
+- **Appointment-request workflow:** `src/lib/portal/requests/workflow/contracts.ts` (states, staff-facing
   statuses, commands, rejections) and `machine.ts` → `requests/workflow-actions.ts` →
   `workflow/commands.ts` → `portal_execute_request_command`. Staff record outcomes on Home's
   record card (`(home)/record-card-model.ts`, `use-record-commit.ts`); `requests/request-history.ts`
   turns a request's history into the ledger lines the full-record sheet and printed page render.
 - **Clinical notes and document references:** `src/lib/portal/clinical/` and `/api/admin/clinical` → patient-owned clinical records, revisions, signer permissions, and command receipts.
-- **Portal authorization and sessions:** `src/lib/portal/auth.ts`, `server.ts`, `src/proxy.ts`,
+- **Portal authorization and sessions:** `src/lib/portal/auth/auth.ts`, `server.ts`, `src/proxy.ts`,
   Auth entry routes, and `staff_profiles`.
 - **Portal route or mutation:** the route under `src/app/admin/`, `requireRole` at the protected
   interface, its colocated action, the matching `src/lib/portal/` service, and an atomic RPC when
   records must agree.
-- **Portal reads and queue attention:** `src/lib/portal/workflow/reads.ts`,
-  `src/lib/portal/request-record/reads.ts` (whole record for read-only surfaces),
-  `src/lib/portal/request-query.ts`, and `src/app/admin/(portal)/requests/queue.ts`.
+- **Portal reads and queue attention:** `src/lib/portal/requests/workflow/reads.ts`,
+  `src/lib/portal/requests/record/reads.ts` (whole record for read-only surfaces),
+  `src/lib/portal/requests/worklist/request-query.ts`, and `src/app/admin/(portal)/requests/queue.ts`.
 - **Table, column, RLS policy, RPC, or fixture:** a timestamped migration and rollback sibling,
   `scripts/verify-schema.mjs`, seed files when fixtures change, and every reader or writer of the
   changed interface.
@@ -638,7 +638,7 @@ the adapter or database. The matching change-type check matrix is
   `src/lib/telemetry/server.ts` → the route and analytics RPC.
 - **Website and GitHub:** `src/app/admin/(portal)/settings/software/`, `integrations.ts`,
   `maintainer-operation.ts`, and `maintainers.ts`.
-- **Activity log:** `src/lib/portal/activity-contracts.ts` (filters, rows, address) and
+- **Activity log:** `src/lib/portal/activity/activity-contracts.ts` (filters, rows, address) and
   `activity.ts` (the read, scoped by role) → `audit/activity-actions.ts` → `audit/page.tsx`, with
   `activity-log.tsx`, `activity-log-parts.tsx`, `activity-log-row.tsx` and `activity-model.ts`
   for the screen and `audit-sentences.ts` for each row's sentence. The administrator's Technical

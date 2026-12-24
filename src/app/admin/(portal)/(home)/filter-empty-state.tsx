@@ -1,7 +1,7 @@
 import Link from "next/link";
 
-import { isDefaultView } from "@/lib/portal/filters";
-import type { ActiveFilter } from "@/lib/portal/filters";
+import { isDefaultView } from "@/lib/portal/requests/filters";
+import type { ActiveFilter } from "@/lib/portal/requests/filters";
 
 import { emptyStateMessage, requestCount } from "./home-line";
 import type { HomeLine } from "./home-line";

@@ -5,7 +5,7 @@ import {
   followUpWhenLabel,
   stateLabel,
 } from "@/app/admin/(portal)/requests/format";
-import type { HistoryEntry } from "@/lib/portal/workflow/contracts";
+import type { HistoryEntry } from "@/lib/portal/requests/workflow/contracts";
 
 // Request history keeps each evidence kind distinct (spec §6): contact
 // Attempts, lifecycle transitions, Undo evidence, the legacy-review

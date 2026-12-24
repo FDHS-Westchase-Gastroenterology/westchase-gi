@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
-import { requireRole } from "@/lib/portal/auth";
+import { requireRole } from "@/lib/portal/auth/auth";
+import { serviceClient } from "@/lib/portal/infrastructure/server";
 import { executeSchedulingOperation } from "@/lib/portal/scheduling/service";
-import { serviceClient } from "@/lib/portal/server";
 
 import { ScheduleDayView } from "./schedule-day";
 import { scheduleDayFor } from "./schedule-day-model";

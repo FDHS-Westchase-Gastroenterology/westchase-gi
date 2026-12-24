@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 
 import type { PasswordAuthFlow } from "@/lib/portal/contracts";
-import type { DeliveryOutcome, SendPortalEmail } from "@/lib/portal/email";
-import { RECIPIENT_CONFIRMATION_BODY } from "@/lib/portal/staff-language";
+import type { DeliveryOutcome, SendPortalEmail } from "@/lib/portal/email/email";
+import { RECIPIENT_CONFIRMATION_BODY } from "@/lib/portal/help/staff-language";
 
 export type ManagementEmailDelivery =
   | { ok: true; delivery: "accepted" }

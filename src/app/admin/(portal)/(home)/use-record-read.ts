@@ -2,7 +2,7 @@ import { startTransition, useEffect, useState } from "react";
 
 import { readFullRecord } from "@/app/admin/(portal)/requests/record-actions";
 import type { ReadOutcome, ReadState } from "@/app/admin/(portal)/requests/record-sections";
-import type { FullRecord } from "@/lib/portal/request-record/contracts";
+import type { FullRecord } from "@/lib/portal/requests/record/contracts";
 
 import type { HomeLine } from "./home-line";
 

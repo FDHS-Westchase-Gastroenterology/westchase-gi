@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import type { FilterKey, MultiSelectFilterParam } from "@/lib/portal/filters";
+import type { FilterKey, MultiSelectFilterParam } from "@/lib/portal/requests/filters";
 
 /* The editor's option rows: the "Any …" escape row and the multi-select
    checkbox rows, shared by every multi-select dimension and by the Received

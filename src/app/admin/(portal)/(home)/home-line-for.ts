@@ -8,7 +8,7 @@ import {
   TIME_LABELS,
 } from "@/app/admin/(portal)/requests/format";
 import type { WorkedQueueRow } from "@/app/admin/(portal)/requests/queue";
-import { displayNameOrEmail } from "@/lib/portal/staff-identity";
+import { displayNameOrEmail } from "@/lib/portal/auth/staff-identity";
 
 import type { HomeLine } from "./home-line";
 
