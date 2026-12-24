@@ -33,6 +33,8 @@ jobs:
         with:
           scan-type: fs
           scan-ref: .
+          # Keep restored Trivy metadata outside the tree checked by Oxfmt.
+          cache-dir: ${{ runner.temp }}/trivy
           scanners: secret
           exit-code: "1"
 
