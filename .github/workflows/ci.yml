@@ -50,42 +50,76 @@ jobs:
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: "22"
-          cache: npm
 
       # This job intentionally receives no repository secrets. npm lifecycle
       # code and the PR itself therefore cannot reach deployment credentials.
+      # package-lock.json has zero install scripts, so restoring node_modules
+      # directly on an exact lockfile match skips both the ~/.npm tarball and
+      # `npm ci`, while any lockfile change still runs a clean `npm ci`.
+      - name: Cache locked node_modules
+        id: node_modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package-lock.json') }}
+
       - name: Install locked dependencies
+        if: steps.node_modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
 
-      # Fails the build if any machine-local path is tracked, and if the
-      # .gitignore managed block has drifted from local-only-paths.json.
-      # Runs before the heavy steps so a leak fails in seconds, not minutes.
-      - name: Verify no machine-local paths are tracked
-        run: npm run local-only:check
+      # Run the 8 read-only checks together on the 4-vCPU runner, then run
+      # `next build` uncontested. Run 1 on this PR showed that overlapping
+      # type-aware `oxlint` and `test:unit` with `next build` stretched
+      # compilation (14s -> 32s cold) and TypeScript (3.7s -> 13s warm, 22s
+      # cold); separating them avoids CPU contention while still overlapping
+      # all read-only checks. Every check runs to completion so one CI run
+      # reports every failure.
+      - name: Run read-only quality checks in parallel
+        shell: bash
+        run: |
+          set -uo pipefail
+          log_dir="$(mktemp -d)"
+          trap 'rm -rf "$log_dir"' EXIT
+          declare -A names logs starts
 
-      - name: Verify .gitignore matches local-only-paths.json
-        run: npm run local-only:verify
+          start() {
+            local id="$1"
+            local label="$2"
+            shift 2
+            ( "$@" ) > "$log_dir/$id" 2>&1 &
+            local pid=$!
+            names[$pid]="$label"
+            logs[$pid]="$log_dir/$id"
+            starts[$pid]="$SECONDS"
+          }
 
-      - name: Check Markdown links
-        run: npm run docs:check
+          # Fails the build if any machine-local path is tracked, and if the
+          # .gitignore managed block has drifted from local-only-paths.json.
+          start local-check "Verify no machine-local paths are tracked" npm run local-only:check
+          start local-verify "Verify .gitignore matches local-only-paths.json" npm run local-only:verify
+          start docs "Check Markdown links" npm run docs:check
+          start workflow-scripts "Test the workflow scripts" node --test .github/scripts/*.test.cjs
+          start lint "Lint" npm run lint -- --deny-warnings
+          start fmt "Check formatting" npm run fmt:check
+          start flyers "Verify review flyers" node scripts/verify-review-flyers.mjs
+          # Unit tests need no credentials and none of them skips. Database
+          # tests (`npm run test:db`) run in supabase-integration.
+          start unit "Run unit tests" npm run test:unit
 
-      - name: Test the workflow scripts
-        run: node --test .github/scripts/*.test.cjs
-
-      - name: Lint
-        run: npm run lint -- --deny-warnings
-
-      - name: Check formatting
-        run: npm run fmt:check
-
-      - name: Verify review flyers
-        run: node scripts/verify-review-flyers.mjs
-
-      # Unit tests need no credentials and none of them skips. The tests that
-      # need a database are `npm run test:db`, which the Supabase-integration
-      # workflow runs against the Preview Branch.
-      - name: Run unit tests
-        run: npm run test:unit
+          failed=0
+          for _ in "${!names[@]}"; do
+            status=0
+            wait -n -p pid || status=$?
+            elapsed=$((SECONDS - starts[$pid]))
+            echo "::group::${names[$pid]} (exit $status, ${elapsed}s)"
+            cat "${logs[$pid]}"
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::${names[$pid]} failed with exit code $status"
+              failed=1
+            fi
+          done
+          exit "$failed"
 
       # Turbopack keeps its build cache here. An unchanged source tree gets an
       # exact hit; otherwise the newest cache for the same lockfile warms the build.

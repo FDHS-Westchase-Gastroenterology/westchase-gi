@@ -3,9 +3,8 @@
 # package-manager credentials, dependencies and build output (the image
 # installs and builds its own), machine-local directories, and review material
 # the build and the server never read. The build stage copies the rest of the
-# context, and CI exports that stage to its layer cache (mode=max), so a file
-# missing from this list is stored there even though the final image never
-# copies it.
+# context, so a file missing from this list enters that stage, and any layer
+# cache a builder keeps, even though the final image never copies it.
 
 # Version control and CI
 .git
