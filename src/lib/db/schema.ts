@@ -373,6 +373,9 @@ export const request_transitions = pgTable(
     appointment_at: timestamp({ withTimezone: true, mode: "string" }),
   },
   (table) => [
+    index("request_transitions_compensates_idx")
+      .using("btree", table.compensates_transition_id.asc().nullsLast().op("uuid_ops"))
+      .where(sql`(compensates_transition_id IS NOT NULL)`),
     index("request_transitions_request_idx").using(
       "btree",
       table.request_id.asc().nullsLast().op("timestamptz_ops"),
