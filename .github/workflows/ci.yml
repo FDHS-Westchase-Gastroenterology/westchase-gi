@@ -67,22 +67,14 @@ jobs:
         if: steps.node_modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
 
-      # Turbopack keeps its build cache here. An unchanged source tree gets an
-      # exact hit; otherwise the newest cache for the same lockfile warms the build.
-      - name: Restore the Next.js build cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .next/cache
-          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json') }}
-          restore-keys: |
-            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-
-      # Run the credential-free checks and build together on the 4-vCPU runner.
-      # Both .oxlintrc.json and .oxfmtrc.json ignore `.next/**`, so nothing here
-      # races with `next build`. The placeholder env stays scoped to the build
-      # subshell. Logs are grouped and every check runs to completion so one CI
-      # run reports every failure.
-      - name: Run quality checks and build in parallel
+      # Run the 8 read-only checks together on the 4-vCPU runner, then run
+      # `next build` uncontested. Run 1 on this PR showed that overlapping
+      # type-aware `oxlint` and `test:unit` with `next build` stretched
+      # compilation (14s -> 32s cold) and TypeScript (3.7s -> 13s warm, 22s
+      # cold); separating them avoids CPU contention while still overlapping
+      # all read-only checks. Every check runs to completion so one CI run
+      # reports every failure.
+      - name: Run read-only quality checks in parallel
         shell: bash
         run: |
           set -uo pipefail
@@ -113,12 +105,6 @@ jobs:
           # Unit tests need no credentials and none of them skips. Database
           # tests (`npm run test:db`) run in supabase-integration.
           start unit "Run unit tests" npm run test:unit
-          start build "Build" env \
-            NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 \
-            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-public-placeholder \
-            SUPABASE_SERVICE_ROLE_KEY=ci-server-placeholder \
-            PORTAL_BASE_URL=http://localhost:3100 \
-            npm run build
 
           failed=0
           for _ in "${!names[@]}"; do
@@ -134,3 +120,21 @@ jobs:
             fi
           done
           exit "$failed"
+
+      # Turbopack keeps its build cache here. An unchanged source tree gets an
+      # exact hit; otherwise the newest cache for the same lockfile warms the build.
+      - name: Restore the Next.js build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      - name: Build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-public-placeholder
+          SUPABASE_SERVICE_ROLE_KEY: ci-server-placeholder
+          PORTAL_BASE_URL: http://localhost:3100
+        run: npm run build
