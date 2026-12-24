@@ -11,7 +11,7 @@ site (`/{en,es,vi,ko,ar}/**`) and the English-only staff portal (`/admin/**`).
 ## Reference guides
 
 - [Tokens & styling](design-system/tokens-and-styling.md) — brand `@theme`, `.portal-scope`, semantic bridge collisions, `globals.css` structure.
-- [Components & overlays](design-system/components-and-overlays.md) — tiers, shadcn adoption, standing exceptions (native `<dialog>`, `<nav>`, Sonner, non-modal sheet), bundle pipeline.
+- [Components & overlays](design-system/components-and-overlays.md) — tiers, shadcn adoption, standing exceptions (native `<dialog>`, `<nav>`, Sonner, non-modal sheet).
 - [Motion & accessibility](design-system/motion-and-accessibility.md) — motion registry (`globals.css` + `src/lib/motion.ts`), keyboard-instant rule, reduced motion, WCAG 2.1 AA floors.
 
 ## Where does this belong?
