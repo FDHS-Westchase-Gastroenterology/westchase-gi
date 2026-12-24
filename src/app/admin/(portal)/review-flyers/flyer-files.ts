@@ -1,4 +1,4 @@
-import type { ReviewAssetKind, ReviewFlyer, ReviewTargetKey } from "@/lib/review-flyers";
+import type { ReviewAssetKind, ReviewFlyer, ReviewTargetKey } from "@/lib/reviews/review-flyers";
 
 /* Where a review flyer's files are served (issue #357): each file through
    the staff-only assets route, and the three together as one .zip from the

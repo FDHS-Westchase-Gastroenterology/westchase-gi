@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 
-import { portalFontVariables } from "@/lib/portal-fonts";
+import { portalFontVariables } from "@/lib/fonts/portal-fonts";
 
 import "@/app/globals.css";
 import "./portal-workbench.css";

@@ -1,4 +1,4 @@
-import type { ReviewTargetKey } from "@/lib/review-flyers";
+import type { ReviewTargetKey } from "@/lib/reviews/review-flyers";
 
 /* What a Review flyers print marks (issue #357): the page's target on the
    body, and in Print several each chosen flyer. The print rules in

@@ -22,7 +22,7 @@ import {
 import type { IntakeResponse } from "@/lib/portal/contracts";
 import { site } from "@/lib/site";
 import type { Locale } from "@/lib/site";
-import { trackFormEvent, useFormViewTelemetry } from "@/lib/telemetry-client";
+import { trackFormEvent, useFormViewTelemetry } from "@/lib/telemetry/telemetry-client";
 
 interface AppointmentFormProps {
   locale: Locale;

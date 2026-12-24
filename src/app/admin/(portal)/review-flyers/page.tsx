@@ -2,8 +2,8 @@ import { access } from "node:fs/promises";
 import { join } from "node:path";
 
 import { requireRole } from "@/lib/portal/auth";
-import { reviewFlyers } from "@/lib/review-flyers";
-import type { ReviewAssetKind, ReviewFlyer } from "@/lib/review-flyers";
+import { reviewFlyers } from "@/lib/reviews/review-flyers";
+import type { ReviewAssetKind, ReviewFlyer } from "@/lib/reviews/review-flyers";
 
 import { ReviewFlyerPrinter } from "./review-flyer-printer";
 import type { ReviewFlyerFiles } from "./review-flyer-printer";

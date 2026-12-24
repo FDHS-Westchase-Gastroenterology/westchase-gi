@@ -14,7 +14,7 @@ import {
 } from "@/lib/patient-site/localization/locale-preference";
 import { localeNames, locales, pathInLocale } from "@/lib/site";
 import type { Locale } from "@/lib/site";
-import { routeTemplateFor, track } from "@/lib/telemetry-client";
+import { routeTemplateFor, track } from "@/lib/telemetry/telemetry-client";
 
 interface LanguageChooserProps {
   locale: Locale;

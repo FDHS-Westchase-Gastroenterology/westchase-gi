@@ -8,11 +8,12 @@ import { z } from "zod";
 import type { Json } from "@/lib/json";
 import { clientAddress } from "@/lib/portal/client-address";
 import { serviceClient, serviceRoleKey } from "@/lib/portal/server";
+
 import {
   TELEMETRY_CLIENT_HASH_DOMAIN,
   TELEMETRY_RATE_LIMIT,
   telemetryEventSchema,
-} from "@/lib/telemetry";
+} from "./telemetry";
 
 export type TelemetryStatus = 204 | 400 | 429 | 503;
 

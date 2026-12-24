@@ -7,7 +7,7 @@ import { useCallback } from "react";
 import { X } from "@/components/icons";
 import { BANNER_KEY } from "@/lib/site";
 import type { Locale } from "@/lib/site";
-import { routeTemplateFor, track } from "@/lib/telemetry-client";
+import { routeTemplateFor, track } from "@/lib/telemetry/telemetry-client";
 
 const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
 

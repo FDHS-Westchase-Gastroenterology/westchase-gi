@@ -7,7 +7,7 @@ import {
   PortalFeedbackMessage,
   PortalFeedbackProvider,
 } from "@/app/admin/(portal)/portal-feedback";
-import type { ReviewFlyer, ReviewTargetKey } from "@/lib/review-flyers";
+import type { ReviewFlyer, ReviewTargetKey } from "@/lib/reviews/review-flyers";
 
 import { FlyerCard } from "./flyer-card";
 import { assetUrl, flyerCodeFile } from "./flyer-files";

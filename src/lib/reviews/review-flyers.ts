@@ -1,4 +1,5 @@
-import { nursePractitioners, physicians } from "./patient-site/providers";
+import { nursePractitioners, physicians } from "@/lib/patient-site/providers";
+
 import reviewTargets from "./review-targets.json";
 
 const REVIEW_TARGET_KEYS = ["master", "practice", "awad", "chang", "mendoza", "taylor"] as const;

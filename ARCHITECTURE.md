@@ -523,7 +523,7 @@ timestamp, or visitor identity. Counts are directional aggregates, not a forensi
 ### Protected review artifacts
 
 Approved review-flyer binaries stay under `private/review-flyers/`.
-`src/lib/review-targets.json` is the destination, filename, and hash manifest. Authenticated asset
+`src/lib/reviews/review-targets.json` is the destination, filename, and hash manifest. Authenticated asset
 routes serve the bytes after their own authorization: one file at a time, or one flyer's PDF, SVG
 and PNG as a stored .zip built on request from the same files, so no archive is kept. Do not move
 the files to `public/` or regenerate an approved PDF as a routine edit.
@@ -634,8 +634,8 @@ the adapter or database. The matching change-type check matrix is
   changed interface.
 - **Email:** `intake-notification.ts` or `management-email.ts` for composition, `email.ts` for the
   interface, and `email-provider.ts` for the adapter.
-- **Telemetry:** `src/lib/telemetry.ts` → `src/lib/telemetry-client.ts` →
-  `src/lib/portal/telemetry.ts` → the route and analytics RPC.
+- **Telemetry:** `src/lib/telemetry/telemetry.ts` → `src/lib/telemetry/telemetry-client.ts` →
+  `src/lib/telemetry/server.ts` → the route and analytics RPC.
 - **Website and GitHub:** `src/app/admin/(portal)/settings/software/`, `integrations.ts`,
   `maintainer-operation.ts`, and `maintainers.ts`.
 - **Activity log:** `src/lib/portal/activity-contracts.ts` (filters, rows, address) and
@@ -645,7 +645,7 @@ the adapter or database. The matching change-type check matrix is
   record is the table and pager at the foot of `audit/page.tsx`.
 - **Review flyers:** `private/review-flyers/`, `review-targets.json`, `review-flyers.ts`, the
   protected asset route `review-flyers/assets/[filename]`, the one-flyer archive route
-  `review-flyers/zip/[key]` with `src/lib/portal/store-zip.ts`, the page's cards and menus beside
+  `review-flyers/zip/[key]` with `src/lib/reviews/store-zip.ts`, the page's cards and menus beside
   `review-flyers/page.tsx`, and `scripts/verify-review-flyers.mjs`.
 - **SEO, canonical URLs, locale routing, and legacy scrubbing:** `metadata.ts`, `site.ts`,
   `sitemap.ts`, `robots.ts`, `next.config.ts`, and `src/proxy.ts`.

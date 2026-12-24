@@ -15,7 +15,7 @@
 // Derived from the practice's own photo set (originals preserved in the
 // Project's assets archive).
 
-import reviewTargets from "@/lib/review-targets.json";
+import reviewTargets from "@/lib/reviews/review-targets.json";
 
 import type { Bi } from "./content/types";
 

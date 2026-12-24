@@ -16,7 +16,7 @@ in a test file. A parent-relative specifier in a component is drift.
 ```tsx
 // Correct (flyer-card.tsx): sibling relative, everything else aliased
 import { Printer } from "@/components/icons";
-import type { ReviewFlyer } from "@/lib/review-flyers";
+import type { ReviewFlyer } from "@/lib/reviews/review-flyers";
 
 import { FlyerDownloadMenu } from "./flyer-download-menu";
 ```

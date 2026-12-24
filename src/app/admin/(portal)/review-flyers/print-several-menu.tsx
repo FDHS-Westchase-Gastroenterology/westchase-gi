@@ -14,7 +14,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@/components/ui/menu";
-import type { ReviewFlyer, ReviewTargetKey } from "@/lib/review-flyers";
+import type { ReviewFlyer, ReviewTargetKey } from "@/lib/reviews/review-flyers";
 
 import { useFlyerPrint } from "./flyer-output";
 import type { PrintTarget } from "./print-marks";

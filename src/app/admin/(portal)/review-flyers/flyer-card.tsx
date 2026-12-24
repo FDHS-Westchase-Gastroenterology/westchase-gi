@@ -1,7 +1,7 @@
 import Image from "next/image";
 
 import { Printer } from "@/components/icons";
-import type { ReviewFlyer } from "@/lib/review-flyers";
+import type { ReviewFlyer } from "@/lib/reviews/review-flyers";
 
 import { FlyerDownloadMenu } from "./flyer-download-menu";
 import { assetUrl, flyerCodeFile } from "./flyer-files";

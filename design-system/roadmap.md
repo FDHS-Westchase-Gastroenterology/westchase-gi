@@ -93,7 +93,7 @@ a recorded exception. Its icons are part of it: the recipe asks 14px but they re
 
 ## 12. Portal type weights and heading family
 
-**Jason decides.** The portal loads Lato 400 to 700 and Trocchi 400 (`src/lib/portal-fonts.ts`) with
+**Jason decides.** The portal loads Lato 400 to 700 and Trocchi 400 (`src/lib/fonts/portal-fonts.ts`) with
 synthesis off, so 92 weight requests outside 400–700 in 13 files render at the nearest loaded
 weight, mostly 700: `.portal-page-title` and `.portal-auth-title` ask for 900
 ([typography.md](typography.md#recorded-drift)).

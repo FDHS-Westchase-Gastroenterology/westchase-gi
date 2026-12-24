@@ -12,8 +12,8 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@/components/ui/menu";
-import { reviewFlyerArchiveName } from "@/lib/review-flyers";
-import type { ReviewAssetKind, ReviewFlyer } from "@/lib/review-flyers";
+import { reviewFlyerArchiveName } from "@/lib/reviews/review-flyers";
+import type { ReviewAssetKind, ReviewFlyer } from "@/lib/reviews/review-flyers";
 
 import { archiveUrl, assetUrl } from "./flyer-files";
 import type { FlyerFiles } from "./flyer-files";
