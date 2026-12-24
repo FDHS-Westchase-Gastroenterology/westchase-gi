@@ -100,9 +100,9 @@ production database migrations are applied separately after a production decisio
 
 - Installs use the committed lockfile.
 - Dependabot opens update pull requests. A manifest-only update may merge through the guarded
-  automatic lane in `CONTRIBUTING.md` "Automated dependency updates": the deterministic checks
-  are authoritative, a read-only Codex review can veto, and a merge controller merges at most one
-  update at a time. From step 4, a merged update reaches production only after the security
+  process in `CONTRIBUTING.md` under "Automated dependency updates". When explicitly enabled,
+  the controller verifies admission rules and trusted checks on the current commit before
+  merging at most one update per run. From step 4, a merged update reaches production only after the security
   official approves the deploy.
 - The vulnerability scan runs on every pull request (step 4). GuardDuty watches the account for
   malicious activity (step 2); see [activity review](access-control.md#activity-review).

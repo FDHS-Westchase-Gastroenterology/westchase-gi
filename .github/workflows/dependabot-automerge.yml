@@ -1,16 +1,20 @@
 name: Dependabot Auto-Merge
 
 on:
+  # Completed checks on Dependabot branches. The branch filter stops GitHub from
+  # creating a run for any other branch, whoever pushed it.
   workflow_run:
     workflows:
       - CI
       - React Doctor
-      - Dependabot Codex Review
-      - Supabase Dependency Integration
-      - Production Verification
+      - Supabase Branch Integration
     types: [completed]
+    branches: ["dependabot/**"]
+  # Recovery for results that arrive with no event, such as a Vercel status that
+  # lands after the last check. Dependabot opens its weekly batch on Sunday at
+  # about 19:30 UTC, so this run follows it.
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17 21 * * *"
   workflow_dispatch:
 
 permissions:
@@ -22,25 +26,34 @@ permissions:
   pull-requests: write
   statuses: write
 
-concurrency:
-  group: dependabot-auto-merge
-  cancel-in-progress: false
-
 jobs:
   merge-next:
+    # The queue is off until a person sets the DEPENDABOT_AUTO_MERGE repository
+    # variable to "on". Merging a change to this file never starts it.
+    #
+    # A check that did not succeed cannot advance an update, and a fork may name
+    # its branch dependabot/*. Both skip the job before a runner starts.
+    if: >-
+      vars.DEPENDABOT_AUTO_MERGE == 'on' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
+    # Set on the job, not the workflow, so a skipped run cannot displace a queued
+    # run that has work to do.
+    concurrency:
+      group: dependabot-auto-merge
+      cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
           ref: main
           persist-credentials: false
 
-      # This trusted controller never checks out or runs PR code. It selects at
-      # most one exact SHA, asks GitHub to merge without bypass, and explicitly
-      # dispatches exact-head checks after branch refreshes and post-merge
-      # checks because GITHUB_TOKEN-created events do not recursively start
-      # Actions workflows.
+      # This trusted controller never checks out or runs PR code. It merges at
+      # most one exact SHA without bypass, and dispatches the post-merge checks
+      # on main because a GITHUB_TOKEN merge does not start them.
       - name: Merge the next fully verified dependency PR
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:

@@ -196,7 +196,7 @@ Nothing runs on a schedule in Supabase or Vercel today. What exists:
 | Data retention | `portal_run_data_lifecycle(p_actor_email, p_now)` and `portal_preview_data_lifecycle(p_now)` (from `20260725170000`; windows of 1 hour, 180 days, 1 year, 6 years for audit). **Nothing calls it**: no pg_cron, Vercel cron or GitHub schedule. ARCHITECTURE.md describes "the request lifecycle scheduler"; AGENTS.md says scheduler activation needs separate explicit authorization | EventBridge Scheduler running a one-off ECS task, created disabled ([Settled defaults](#settled-defaults)) |
 | Intake rate-limit cleanup | Inside the rate-limit RPC (`delete ... where expires_at <= p_now`) | Nothing to schedule |
 | Analytics roll-up | Per request, `/api/telemetry` → `portal_record_analytics_event` upserts into `private.analytics_daily`. `supabase/snippets/analytics-daily-rollup.sql` is read-only reporting queries, not a job | Nothing to schedule |
-| Dependabot auto-merge | `.github/workflows/dependabot-automerge.yml`, hourly cron in GitHub | Stays in GitHub; its required-check list changes ([§8](#8-previews-ci-and-deploys)) |
+| Dependabot auto-merge | `.github/workflows/dependabot-automerge.yml`, opt-in job on Dependabot check completions, daily at 21:17 UTC and on manual dispatch | Stays in GitHub; its required-check list changes ([§8](#8-previews-ci-and-deploys)) |
 
 ## 8. Previews, CI and deploys
 
