@@ -27,7 +27,7 @@ One command runs every credential-free check from the CI `quality` and `react-do
 npm run gates
 ```
 
-It runs these in parallel, then `npm run build`, and reports every failure in one pass: `local-only:check`, `local-only:verify`, `docs:check`, the dependency-automation tests, `oxlint --deny-warnings`, `oxfmt --check`, the review-flyer check, `test:unit` (no skips), and `react-doctor` (100). Add a check to `scripts/gates.mjs` and `.github/workflows/ci.yml` together.
+It runs these in parallel, then `npm run build`, and reports every failure in one pass: `local-only:check`, `local-only:verify`, `docs:check`, the workflow-script tests (`.github/scripts/*.test.cjs`), `oxlint --deny-warnings`, `oxfmt --check`, the review-flyer check, `test:unit` (no skips), and `react-doctor` (100). Add a check to `scripts/gates.mjs` and `.github/workflows/ci.yml` together.
 
 CI also runs a Trivy secret scan using `.github/trivy-secret.yaml`. `package-lock.json` pins the React Doctor version for both. When `.env.local` is absent, `npm run gates` builds against the no-credentials placeholders in `scripts/gates.mjs`.
 
@@ -55,7 +55,7 @@ npm run ui:reference:portal -- http://localhost:3000
 | Migrations, RLS, RPCs, or seed | [ARCHITECTURE.md](ARCHITECTURE.md#state-and-persistence) | `verify-schema --target branch`, `npm run test:db`, `npm run db:parity`, green `supabase-integration` |
 | Portal-visible tables/columns | [Portal demo data](#portal-demo-data) | Update `scripts/demo-data/`, run `npm run demo:data -- check` |
 | UI-visible change | [DESIGN.md](DESIGN.md) & [ui-reference/README.md](ui-reference/README.md) | Refresh covered `ui-reference/` PNGs; attach before/after screenshot or short clip in PR |
-| CI / dependency automation | `.github/workflows/` & `.github/scripts/dependency-automation.cjs` | `node --test .github/scripts/dependency-automation.test.cjs` |
+| CI / dependency automation | `.github/workflows/` & `.github/scripts/` | `node --test .github/scripts/*.test.cjs` |
 
 ## Supabase Preview Branch workflow
 

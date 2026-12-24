@@ -1,21 +1,27 @@
 name: Container image
 
-# Builds the production image from the Dockerfile on every pull request, runs
-# it, and scans it. Nothing is pushed and the job receives no secrets. Pushing
-# to ECR on merge, tagged with the commit SHA, adds an OIDC role assumption, an
-# ECR login and `push: true` to the build step once that repository and role
-# exist.
+# Builds the production image from the Dockerfile, runs it, and scans it, on
+# every trunk push, every manual run, and every pull request that changes a
+# build input. Other pull requests pass without a build. That choice is made
+# inside the job: a `paths:` filter here would leave the required check pending
+# forever. Nothing is pushed and the job receives no secrets. Pushing to ECR on
+# merge, tagged with the commit SHA, adds an OIDC role assumption, an ECR login
+# and `push: true` to the build step once that repository and role exist.
 
 on:
   pull_request:
+  push:
+    branches: ["main", "portal/appointment-workflow-experience"]
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: container-image-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A newer merge does not cancel a trunk build that has already started.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   container-image:
@@ -28,7 +34,18 @@ jobs:
         with:
           persist-credentials: false
 
+      # The script lists the build inputs. Anything but an explicit `false`,
+      # including a file list it cannot read in full, runs the whole job.
+      - name: Decide whether this change needs an image build
+        id: scope
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { run } = require("./.github/scripts/container-image-scope.cjs");
+            await run({ github, context, core });
+
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.scope.outputs.should_build != 'false'
 
       # The Supabase build arguments keep the Dockerfile's no-credentials
       # placeholders. The deployment ID is the commit SHA. Without provenance
@@ -36,6 +53,7 @@ jobs:
       # index, so the digest a later push records is the image itself.
       - name: Build the image
         id: build
+        if: steps.scope.outputs.should_build != 'false'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -57,6 +75,7 @@ jobs:
       # Supabase at an address with no server, so pages that need the database
       # are not exercised here. Then it stops the container the way ECS does.
       - name: Run the image and check its routes
+        if: steps.scope.outputs.should_build != 'false'
         run: |
           set -euo pipefail
           docker run --detach --name app --publish 3000:3000 --read-only \
@@ -145,12 +164,15 @@ jobs:
           fi
 
       # Fails on any CRITICAL or HIGH vulnerability that has a fixed version.
-      # The action is pinned to the commit of its immutable v0.36.0 release.
+      # The action is pinned to the commit of its immutable v0.36.0 release. Its
+      # cache stays outside the workspace, apart from ci.yml's secret-only one,
+      # which holds no vulnerability database.
       - name: Scan the image for vulnerabilities
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.IMAGE }}
+          cache-dir: ${{ runner.temp }}/trivy-image
           scanners: vuln
           severity: CRITICAL,HIGH
           ignore-unfixed: true
@@ -166,6 +188,7 @@ jobs:
           TRIVY_SECRET_CONFIG: .github/trivy-secret.yaml
         with:
           image-ref: ${{ env.IMAGE }}
+          cache-dir: ${{ runner.temp }}/trivy-image
           scanners: secret
           exit-code: "1"
 

@@ -54,9 +54,9 @@ const READ_ONLY_GATES = [
   { name: "local-only:verify", command: "npm", args: ["run", "local-only:verify"] },
   { name: "docs:check", command: "npm", args: ["run", "docs:check"] },
   {
-    name: "dependency-automation",
+    name: "workflow-scripts",
     command: "node",
-    args: ["--test", ".github/scripts/dependency-automation.test.cjs"],
+    args: ["--test", ".github/scripts/*.test.cjs"],
   },
   { name: "oxlint", command: installed("oxlint"), args: ["--deny-warnings"] },
   { name: "oxfmt --check", command: installed("oxfmt"), args: ["--check"] },
