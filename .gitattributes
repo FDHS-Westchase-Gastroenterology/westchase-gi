@@ -1,6 +1,4 @@
 
-# Machine-generated. Verify by regenerating, not by reading:
-#   ui-reference  ->  npm run ui:reference
-# This only collapses them in review. The files still ship, install and build.
+# Machine-generated. Verify by regenerating, not by reading.
+# This only collapses it in review. The file still ships, installs and builds.
 package-lock.json linguist-generated=true
-ui-reference/** linguist-generated=true

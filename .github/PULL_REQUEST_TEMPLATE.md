@@ -22,7 +22,7 @@ Preview database checks (when applicable; "Not run" is acceptable, never imply a
 
 ## UI screenshots
 
-<!-- Include before/after screenshot(s) — or a short clip for multi-step workflows — for meaningful visible UI changes (fictional identity only, never Production or the sign-in form). Refresh covered ui-reference/ images when needed. N/A for non-UI work. -->
+<!-- Include before/after screenshot(s) — or a short clip for multi-step workflows — for meaningful visible UI changes (fictional identity only, never Production or the sign-in form). Local ui-reference/ PNGs are generated on demand and gitignored. N/A for non-UI work. -->
 
 ## Medical / content provenance
 

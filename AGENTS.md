@@ -23,7 +23,7 @@ Hard rules, environment facts, and pointers to the single owner of each topic. T
 
 ## UI, visual evidence, and motion
 
-- **UI-visible changes:** Include before/after screenshot(s) (or a short clip for multi-step workflows) in the PR using fictional identity on a local or Preview origin—never Production, never real patient/staff data, never the sign-in form. Refresh covered `ui-reference/` images when their surfaces change.
+- **UI-visible changes:** Include before/after screenshot(s) (or a short clip for multi-step workflows) in the PR using fictional identity on a local or Preview origin—never Production, never real patient/staff data, never the sign-in form. Generate local `ui-reference/` baseline PNGs on demand (`npm run ui:reference` / `npm run ui:reference:portal`) instead of committing them to Git.
 - **Motion:** Read curves and durations from `src/app/globals.css` (`--motion-*`) and `src/lib/motion.ts`; never invent inline values. Run `review-animations` for newly authored or complex motion (sheets, popovers, springs, gestures), not trivial hover/press tints.
 
 ## Database, branches, and PRs

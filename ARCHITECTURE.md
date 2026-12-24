@@ -130,7 +130,7 @@ westchase-gi/
 ├── scripts/                    operational and verification commands
 ├── tools/                      development tooling
 ├── design-system/              concise design guides indexed by DESIGN.md
-├── ui-reference/               visual regression reference
+├── ui-reference/               on-demand visual baseline catalog (PNGs gitignored)
 └── docs/                       compliance, initiative, and migration records
 ```
 
@@ -1133,7 +1133,8 @@ the adapter or database. The matching change-type check matrix is
 - **JSON boundary decoding:** `src/lib/json.ts` owns the `Json` value type and the Zod helpers
   used before route or portal code branches on untrusted data.
 - **Design and shared UI:** `DESIGN.md`, `src/app/globals.css`, `src/components/ui/`,
-  `src/components/patterns/`, `src/lib/fonts/`, and the affected `ui-reference/` surfaces.
+  `src/components/patterns/`, `src/lib/fonts/`, and the affected `ui-reference/` capture surfaces
+  (generated on demand).
 - **CI and dependency automation:** `.github/workflows/` and
   `.github/scripts/dependency-automation.cjs`; executable policy and its regression test
   change together.

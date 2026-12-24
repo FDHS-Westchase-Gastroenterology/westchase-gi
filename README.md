@@ -94,4 +94,4 @@ covered in `CONTRIBUTING.md`.
 | `CONTRIBUTING.md`          | Developers       | Setup, verification, commit/PR/merge rules, shipping to production, operations |
 | `AGENTS.md` | AI coding agents | Hard rules and fast ramp-up for autonomous work |
 | `DESIGN.md` | Product + design | Product constraints and the shared design system |
-| `ui-reference/` | Developers | Checked-in screenshots: the visual baseline for UI work |
+| `ui-reference/` | Developers | On-demand visual baseline catalog; PNGs are gitignored |
