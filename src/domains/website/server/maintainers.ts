@@ -5,11 +5,11 @@ import { z } from "zod";
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
 import type { AuditAction } from "@/domains/activity/contract/audit-actions";
 import { beginExternalAudit, finishExternalAudit } from "@/domains/activity/server/audit";
+import type { ExternalAudit } from "@/domains/activity/server/audit";
 import {
   invitationIsActive,
   invitationIsCancelled,
   maintainerIsRevoked,
-  runMaintainerOperation,
 } from "@/domains/website/contract/maintainer-operation";
 import type {
   MaintainerFailureCode,
@@ -27,7 +27,7 @@ import {
   gitHubProviderStatus,
   openGitHubMaintainerSession,
 } from "./integrations";
-import type { GitHubMaintainerSession, GitHubMaintainerSnapshot } from "./integrations";
+import type { GitHubMaintainerSession } from "./integrations";
 
 const usernameSchema = z.strictObject({
   username: z
@@ -110,13 +110,7 @@ async function execute({
   invitationId?: number;
   session: GitHubMaintainerSession;
   perform(): Promise<number>;
-  desired(
-    snapshot: Readonly<
-      GitHubMaintainerSnapshot & {
-        invitations: NonNullable<GitHubMaintainerSnapshot["invitations"]>;
-      }
-    >,
-  ): boolean;
+  desired(snapshot: GitHubMaintainerSession["initial"]): boolean;
 }>): Promise<MaintainerMutationResult> {
   const detail = {
     provider: "github",
@@ -127,36 +121,60 @@ async function execute({
   };
   const auditDetail =
     invitationId === undefined ? detail : { ...detail, invitation_id: invitationId };
-  return runMaintainerOperation({
-    begin: async () =>
-      beginExternalAudit({
-        actorEmail,
-        action,
-        entity: "repository_maintainers",
-        entityId: null,
-        detail: auditDetail,
-      }),
-    perform,
-    refresh: async () => session.refresh(),
-    desired,
-    finish: async (audit, outcome, detail) => finishExternalAudit(audit, outcome, detail),
-    failureCode: (error, snapshot) => {
-      if (
-        operation === "cancel_invitation" &&
-        snapshot.maintainers.some(({ userId }) => userId === target.userId)
-      ) {
-        return "conflict";
-      }
-      if (
-        operation === "revoke" &&
-        snapshot.invitations.some(({ userId }) => userId === target.userId)
-      ) {
-        return "conflict";
-      }
-      return providerFailureCode(error, operation);
-    },
-    providerStatus: gitHubProviderStatus,
-  });
+
+  let audit: ExternalAudit;
+  try {
+    audit = await beginExternalAudit({
+      actorEmail,
+      action,
+      entity: "repository_maintainers",
+      entityId: null,
+      detail: auditDetail,
+    });
+  } catch {
+    return failure("unavailable");
+  }
+
+  let providerError: Error | undefined;
+  let status: number | null;
+  try {
+    status = await perform();
+  } catch (error) {
+    providerError = error instanceof Error ? error : undefined;
+    status = gitHubProviderStatus(providerError);
+  }
+
+  // What GitHub says now decides the outcome, whether or not the change reported an error.
+  let snapshot: GitHubMaintainerSession["initial"] | undefined;
+  let outcome: "succeeded" | "failed" | "unconfirmed";
+  try {
+    snapshot = await session.refresh();
+    outcome = desired(snapshot) ? "succeeded" : "failed";
+  } catch {
+    outcome = "unconfirmed";
+  }
+
+  try {
+    await finishExternalAudit(audit, outcome, status === null ? {} : { provider_status: status });
+  } catch {
+    outcome = "unconfirmed";
+  }
+
+  if (outcome === "succeeded") return { ok: true };
+  if (outcome === "unconfirmed" || snapshot === undefined) return failure("unconfirmed");
+  if (
+    operation === "cancel_invitation" &&
+    snapshot.maintainers.some(({ userId }) => userId === target.userId)
+  ) {
+    return failure("conflict");
+  }
+  if (
+    operation === "revoke" &&
+    snapshot.invitations.some(({ userId }) => userId === target.userId)
+  ) {
+    return failure("conflict");
+  }
+  return failure(providerFailureCode(providerError, operation));
 }
 
 export async function sendInvitation(actor: Actor, input: Json): Promise<MaintainerMutationResult> {

@@ -3,10 +3,12 @@ import type { WeekDay, WeekSchedule } from "@/domains/scheduling/contract/grid-c
 import { initialsOf, surnameOf } from "@/platform/text/names";
 import {
   addDays,
+  fullDate,
+  LONG_WEEKDAYS,
   monthOfWeek,
-  noon,
   practiceTime,
   shiftWeek,
+  SHORT_WEEKDAYS,
   timeRange,
   weekRange,
 } from "@/platform/time/week-calendar";
@@ -23,23 +25,6 @@ import type { WeekSpan } from "./week-hours";
    read's `observedAt`, never the browser's clock; only the now line moves
    with the clock. */
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-const WEEKDAY_NAMES = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-] as const;
-
-const DAY_HEADING = new Intl.DateTimeFormat("en-US", {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-  timeZone: "UTC",
-});
 /** A cell this short or shorter carries its status in place of its type. */
 const SHORT_MINUTES = 30;
 
@@ -64,14 +49,18 @@ interface Placed {
   readonly label: string;
 }
 
-export interface WeekAppointmentCell extends Placed {
+/** What the week and day views' blocks for a visit both carry. */
+export interface AppointmentCell extends Placed {
   readonly kind: "appointment";
   readonly id: string;
-  readonly state: WeekCellState;
   readonly name: string;
   readonly type: string;
   /** The type's icon, leading the type on the block. */
   readonly icon: AppointmentTypeIcon;
+}
+
+export interface WeekAppointmentCell extends AppointmentCell {
+  readonly state: WeekCellState;
   /** "Here" or "No-show": the statuses staff act on; null otherwise. */
   readonly status: string | null;
   readonly short: boolean;
@@ -140,8 +129,6 @@ export interface WeekProviderChoice {
 
 export interface ScheduleWeek {
   readonly weekStart: string;
-  readonly today: string;
-  readonly observedAt: string;
   readonly compare: boolean;
   readonly providers: readonly WeekProviderChoice[];
   readonly title: string;
@@ -237,8 +224,8 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
 
   const columns = Array.from({ length: 7 }, (_, index): WeekColumn => {
     const date = addDays(weekStart, index);
-    const weekday = WEEKDAYS[index];
-    const weekdayName = WEEKDAY_NAMES[index];
+    const weekday = SHORT_WEEKDAYS[index];
+    const weekdayName = LONG_WEEKDAYS[index];
     const days = schedule.providers.map(
       (provider) => provider.days.find((day) => day.date === date) ?? provider.days[index],
     );
@@ -248,7 +235,7 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
       day: Number(date.slice(8)),
       today: date === today,
     };
-    const heading = `${DAY_HEADING.format(noon(date))}${base.today ? ", today" : ""}`;
+    const heading = `${fullDate(date)}${base.today ? ", today" : ""}`;
     const idle = days.every((day) => day.working.length === 0 && day.appointments.length === 0);
     if (idle) {
       const hint = `No hours ${weekdayName}`;
@@ -339,8 +326,6 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
   const names = providers.map((provider) => provider.name);
   return {
     weekStart,
-    today,
-    observedAt,
     compare,
     providers,
     title: compare ? `${providers.length} providers` : providers[0].name,

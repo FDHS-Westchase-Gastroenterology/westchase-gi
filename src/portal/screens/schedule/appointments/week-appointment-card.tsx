@@ -1,9 +1,10 @@
 "use client";
 
 import { cn } from "cn";
-import { startTransition, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { Check, ChevronRight, Clock, Ellipsis, MapPin, Phone, User } from "@/design/icons";
+import { readWhileLive } from "@/design/live-read";
 import { Badge } from "@/design/ui/badge";
 import { Button } from "@/design/ui/button";
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
@@ -16,7 +17,7 @@ import type {
   WeekAppointmentDetail,
 } from "@/domains/scheduling/contract/appointment-card";
 import { appointmentAt, appointmentWhen } from "@/platform/time/week-calendar";
-import type { WeekAppointmentCell } from "@/portal/screens/schedule/grid/schedule-week-model";
+import type { AppointmentCell } from "@/portal/screens/schedule/grid/schedule-week-model";
 
 import { CancelFace, RescheduleFace } from "./week-card-faces";
 import {
@@ -45,26 +46,18 @@ export function AppointmentCard({
   face,
   onDone,
   onOpenRecord,
-}: Readonly<CardHandlers & { cell: WeekAppointmentCell; face?: "reschedule" }>) {
+}: Readonly<CardHandlers & { cell: Pick<AppointmentCell, "id" | "name">; face?: "reschedule" }>) {
   const titleId = useId();
   const [read, setRead] = useState<WeekAppointmentOutcome | null>(null);
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    let live = true;
-    startTransition(async () => {
-      try {
-        // react-doctor-disable-next-line react-doctor/async-defer-await -- the guard below is the staleness check, not a hoistable precondition: `live` is falsified only by this effect's cleanup, which runs while the read is in flight
-        const outcome = await readWeekAppointment(cell.id);
-        if (live) setRead(outcome);
-      } catch {
-        if (live) setRead({ ok: false, code: "unavailable" });
-      }
-    });
-    return () => {
-      live = false;
-    };
-  }, [cell.id, attempt]);
+  useEffect(
+    () =>
+      readWhileLive(readWeekAppointment, cell.id, (outcome) => {
+        setRead(outcome ?? { ok: false, code: "unavailable" });
+      }),
+    [cell.id, attempt],
+  );
 
   return (
     <section className="wgi-week-card-body" aria-labelledby={titleId}>

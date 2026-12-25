@@ -52,6 +52,9 @@ interface PortalReleaseContextValue {
   openGuide: (navigator: Readonly<PortalNavigator>) => void;
 }
 
+const OPEN_NOT_SAVED =
+  "The update is open, but the portal could not save that preference. It may appear as new again later.";
+
 const PortalReleaseContext = createContext<PortalReleaseContextValue | null>(null);
 
 function usePortalRelease(): PortalReleaseContextValue {
@@ -104,19 +107,26 @@ export function PortalReleaseProvider({
     };
   }, [pathname]);
 
+  /* Every action reports the same way: an error stands until the next action
+     starts, and a refusal reads the same as a call that never arrived.
+     `settled` runs after either. */
   const runAction = useCallback(
     (
-      action: () => Promise<PortalReleaseActionResult>,
-      failureMessage = "The update is open, but the portal could not save that preference. It may appear as new again later.",
+      action: (releaseId: string) => Promise<PortalReleaseActionResult>,
+      failureMessage: string,
+      settled?: (ok: boolean) => void,
     ) => {
       setActionError(null);
       startTransition(async () => {
+        let ok = false;
         try {
-          const result = await action();
-          setActionError(result.ok ? null : failureMessage);
+          const result = await action(PORTAL_RELEASE_BRIEFING.id);
+          ok = result.ok;
         } catch {
-          setActionError(failureMessage);
+          ok = false;
         }
+        setActionError(ok ? null : failureMessage);
+        settled?.(ok);
       });
     },
     [],
@@ -127,14 +137,14 @@ export function PortalReleaseProvider({
       setFirstOpenMotion(animate);
       setAvailable(true);
       setHomeOpen(true);
-      runAction(async () => openPortalReleaseAction(PORTAL_RELEASE_BRIEFING.id));
+      runAction(openPortalReleaseAction, OPEN_NOT_SAVED);
     },
     [runAction],
   );
 
   const recordDismiss = useCallback(() => {
     runAction(
-      async () => recordPortalReleaseDismissAction(PORTAL_RELEASE_BRIEFING.id),
+      recordPortalReleaseDismissAction,
       "The summary closed, but the portal could not record that dismissal.",
     );
   }, [runAction]);
@@ -147,53 +157,33 @@ export function PortalReleaseProvider({
 
   const acknowledge = useCallback(() => {
     setActionPending(true);
-    setActionError(null);
-    startTransition(async () => {
-      try {
-        const result = await acknowledgePortalReleaseAction(PORTAL_RELEASE_BRIEFING.id);
-        const message = result.ok
-          ? null
-          : "The portal could not save that preference. The update will stay available so nothing is lost.";
-        setActionError(message);
-        if (!message) {
-          setHomeOpen(false);
-          setQuickOpen(false);
-          requestAnimationFrame(() => quickButtonRef.current?.focus());
-        }
-      } catch {
-        setActionError(
-          "The portal could not save that preference. The update will stay available so nothing is lost.",
-        );
-      } finally {
+    runAction(
+      acknowledgePortalReleaseAction,
+      "The portal could not save that preference. The update will stay available so nothing is lost.",
+      (ok) => {
         setActionPending(false);
-      }
-    });
-  }, []);
+        if (!ok) return;
+        setHomeOpen(false);
+        setQuickOpen(false);
+        requestAnimationFrame(() => quickButtonRef.current?.focus());
+      },
+    );
+  }, [runAction]);
 
   const hide = useCallback(() => {
     setActionPending(true);
-    setActionError(null);
-    startTransition(async () => {
-      try {
-        const result = await hidePortalReleaseAction(PORTAL_RELEASE_BRIEFING.id);
-        const message = result.ok
-          ? null
-          : "The portal could not hide the update. It will remain available so the preference is not misrepresented.";
-        setActionError(message);
-        if (!message) {
-          setHidden(true);
-          setHomeOpen(false);
-          setQuickOpen(false);
-        }
-      } catch {
-        setActionError(
-          "The portal could not hide the update. It will remain available so the preference is not misrepresented.",
-        );
-      } finally {
+    runAction(
+      hidePortalReleaseAction,
+      "The portal could not hide the update. It will remain available so the preference is not misrepresented.",
+      (ok) => {
         setActionPending(false);
-      }
-    });
-  }, []);
+        if (!ok) return;
+        setHidden(true);
+        setHomeOpen(false);
+        setQuickOpen(false);
+      },
+    );
+  }, [runAction]);
 
   const toggleQuick = useCallback(
     (animate: boolean) => {
@@ -204,7 +194,7 @@ export function PortalReleaseProvider({
         return;
       }
       setQuickOpen(true);
-      runAction(async () => openPortalReleaseAction(PORTAL_RELEASE_BRIEFING.id));
+      runAction(openPortalReleaseAction, OPEN_NOT_SAVED);
     },
     [quickOpen, recordDismiss, runAction],
   );
@@ -215,25 +205,20 @@ export function PortalReleaseProvider({
     requestAnimationFrame(() => quickButtonRef.current?.focus());
   }, [recordDismiss]);
 
-  const openGuide = useCallback((navigator: Readonly<PortalNavigator>) => {
-    setGuidePending(true);
-    setActionError(null);
-    startTransition(async () => {
-      try {
-        const result = await recordPortalReleaseGuideOpenAction(PORTAL_RELEASE_BRIEFING.id);
-        setActionError(
-          result.ok
-            ? null
-            : "The guide is opening, but the portal could not record that selection.",
-        );
-      } catch {
-        setActionError("The guide is opening, but the portal could not record that selection.");
-      } finally {
-        setGuidePending(false);
-        navigator.push(PORTAL_RELEASE_BRIEFING.guideHref);
-      }
-    });
-  }, []);
+  const openGuide = useCallback(
+    (navigator: Readonly<PortalNavigator>) => {
+      setGuidePending(true);
+      runAction(
+        recordPortalReleaseGuideOpenAction,
+        "The guide is opening, but the portal could not record that selection.",
+        () => {
+          setGuidePending(false);
+          navigator.push(PORTAL_RELEASE_BRIEFING.guideHref);
+        },
+      );
+    },
+    [runAction],
+  );
 
   const handleEscape = useEffectEvent(() => {
     setQuickOpen(false);

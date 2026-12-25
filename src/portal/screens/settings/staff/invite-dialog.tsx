@@ -3,12 +3,12 @@
 import { useRef, useState } from "react";
 
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
-import { Input } from "@/design/ui/input";
 import { SegmentedControl } from "@/design/ui/segmented-control";
 import { inviteStaff } from "@/domains/staff/actions";
 import type { InviteStaffResult } from "@/domains/staff/contract/accounts";
 import type { StaffRole } from "@/platform/session/roles";
 import { FormDialog } from "@/portal/screens/settings/shared/settings-dialog";
+import { TextField } from "@/portal/screens/settings/shared/text-field";
 
 import { ROLE_NAMES, ROLE_REACH } from "./staff-model";
 
@@ -81,29 +81,28 @@ export function InviteDialog({
       }}
     >
       <FieldGroup>
-        <Field data-invalid={error !== null || undefined}>
-          <FieldLabel htmlFor="invite-email">Email</FieldLabel>
-          <Input
-            ref={emailRef}
-            id="invite-email"
-            type="email"
-            data-initial-focus
-            required
-            autoComplete="off"
-            maxLength={254}
-            placeholder="name@westchasegi.com"
-            data-ui-redact
-            value={email}
-            aria-invalid={error !== null || undefined}
-            aria-describedby={error === null ? undefined : "invite-email-error"}
-            disabled={pending}
-            onChange={(event) => {
-              setEmail(event.target.value);
-              if (error !== null) setError(null);
-            }}
-          />
+        <TextField
+          ref={emailRef}
+          id="invite-email"
+          label="Email"
+          type="email"
+          data-initial-focus
+          required
+          autoComplete="off"
+          maxLength={254}
+          placeholder="name@westchasegi.com"
+          data-ui-redact
+          value={email}
+          aria-invalid={error !== null || undefined}
+          aria-describedby={error === null ? undefined : "invite-email-error"}
+          disabled={pending}
+          onChange={(next) => {
+            setEmail(next);
+            if (error !== null) setError(null);
+          }}
+        >
           {error === null ? null : <FieldError id="invite-email-error">{error}</FieldError>}
-        </Field>
+        </TextField>
         <Field>
           <FieldLabel id="invite-role-label">Role</FieldLabel>
           <SegmentedControl

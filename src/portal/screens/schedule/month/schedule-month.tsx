@@ -27,7 +27,7 @@ import { Calendar } from "@/design/ui/calendar";
 import { Popover, PopoverTrigger } from "@/design/ui/popover";
 import { createPopoverHandle, usePopoverHoverIntent } from "@/design/ui/popover-behavior";
 import type { PopoverHandle } from "@/design/ui/popover-behavior";
-import { addDays, weekStartOf } from "@/platform/time/week-calendar";
+import { addDays, LONG_WEEKDAYS, weekStartOf } from "@/platform/time/week-calendar";
 import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
 import {
   ScheduleArrow,
@@ -67,16 +67,6 @@ import "@/portal/screens/schedule/schedule.css";
 
    One popover serves every day through a handle, so there is never more
    than one open. */
-
-const WEEKDAY_NAMES = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-] as const;
 
 /* How long a pointer rests on a day before its preview opens, and how
    long after one closes the next still opens at once. */
@@ -170,7 +160,7 @@ function Weekdays() {
   return (
     <div role="row" className="wgi-schedule-weekdays">
       {view.columns.map((column, index) => (
-        <div key={column.label} role="columnheader" aria-label={WEEKDAY_NAMES[index]}>
+        <div key={column.label} role="columnheader" aria-label={LONG_WEEKDAYS[index]}>
           {column.label}
         </div>
       ))}

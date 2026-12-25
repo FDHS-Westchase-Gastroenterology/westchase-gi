@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 import { Field, FieldGroup, FieldLabel } from "@/design/ui/field";
-import { Input } from "@/design/ui/input";
 import { Switch } from "@/design/ui/switch";
 import type {
   SettingsAdjusted,
@@ -16,6 +15,7 @@ import { ConflictList } from "@/portal/screens/settings/shared/needs-new-time";
 import { SettingsError } from "@/portal/screens/settings/shared/settings-error";
 import { appointmentCount, weekdayList } from "@/portal/screens/settings/shared/settings-model";
 import { SettingsSheet, SheetActions } from "@/portal/screens/settings/shared/settings-sheet";
+import { TextField } from "@/portal/screens/settings/shared/text-field";
 import { useLeaveAddress } from "@/portal/screens/settings/shared/use-leave-address";
 import type {
   SettingsSend,
@@ -75,22 +75,18 @@ function textField(
   extra: Readonly<{ initialFocus?: boolean; invalid?: boolean; numeric?: boolean }> = {},
 ) {
   return (
-    <Field data-invalid={extra.invalid === true || undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        data-initial-focus={extra.initialFocus === true || undefined}
-        required
-        maxLength={maxLength}
-        autoComplete="off"
-        inputMode={extra.numeric === true ? "numeric" : undefined}
-        aria-invalid={extra.invalid === true}
-        value={value}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
-    </Field>
+    <TextField
+      id={id}
+      label={label}
+      data-initial-focus={extra.initialFocus === true || undefined}
+      required
+      maxLength={maxLength}
+      autoComplete="off"
+      inputMode={extra.numeric === true ? "numeric" : undefined}
+      aria-invalid={extra.invalid === true}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 

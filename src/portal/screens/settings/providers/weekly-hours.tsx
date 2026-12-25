@@ -12,15 +12,9 @@ import type {
   SettingsLocation,
   SettingsProvider,
 } from "@/domains/scheduling/contract/settings-contracts";
-import {
-  dayRuns,
-  rulerAt,
-  settingsFailureMessage,
-  shortDate,
-  shortDay,
-} from "@/domains/scheduling/hours";
+import { dayRuns, rulerAt, settingsFailureMessage, shortDay } from "@/domains/scheduling/hours";
 import type { MinuteSpan } from "@/domains/scheduling/hours";
-import { addDays } from "@/platform/time/week-calendar";
+import { addDays, shortDate } from "@/platform/time/week-calendar";
 import { appointmentCount } from "@/portal/screens/settings/shared/settings-model";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 

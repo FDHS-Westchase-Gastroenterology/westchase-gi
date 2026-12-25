@@ -7,18 +7,9 @@ import {
   clinicalReadInputSchema,
   clinicalSignersInputSchema,
 } from "@/domains/clinical/contract";
-import type {
-  ClinicalCommandInput,
-  ClinicalCommandOutcome,
-  ClinicalListInput,
-  ClinicalListOutcome,
-  ClinicalReadInput,
-  ClinicalReadOutcome,
-  ClinicalSignersInput,
-  ClinicalSignersOutcome,
-} from "@/domains/clinical/contract";
-import { call } from "@/platform/database/call";
+import type { ClinicalCommandInput, ClinicalCommandOutcome } from "@/domains/clinical/contract";
 import type { CallConnection } from "@/platform/database/call";
+import { checkedCall } from "@/platform/database/checked-call";
 import { callCommand } from "@/platform/database/command";
 import type { Actor } from "@/platform/session/auth";
 
@@ -46,67 +37,42 @@ export async function executeClinicalCommand(
 }
 
 /** A patient's clinical records, newest first, without their contents. */
-export async function listClinicalRecords(
-  actor: Actor,
-  input: Readonly<ClinicalListInput>,
-  db?: CallConnection,
-): Promise<ClinicalListOutcome> {
-  const parsed = clinicalListInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
-  const { patientId, query, status, kind, limit, after } = parsed.data;
-  return call(
-    "portal_list_patient_clinical_records",
-    {
-      p_actor_id: actor.id,
-      p_patient_id: patientId,
-      p_query: query,
-      p_status: status,
-      p_record_kind: kind,
-      p_limit: limit,
-      p_after_created_at: after?.createdAt ?? null,
-      p_after_id: after?.id ?? null,
-    },
-    clinicalListDatabaseSchema,
-    db,
-  );
-}
+export const listClinicalRecords = checkedCall({
+  name: "portal_list_patient_clinical_records",
+  input: clinicalListInputSchema,
+  args: (actor, { patientId, query, status, kind, limit, after }) => ({
+    p_actor_id: actor.id,
+    p_patient_id: patientId,
+    p_query: query,
+    p_status: status,
+    p_record_kind: kind,
+    p_limit: limit,
+    p_after_created_at: after?.createdAt ?? null,
+    p_after_id: after?.id ?? null,
+  }),
+  reply: clinicalListDatabaseSchema,
+});
 
 /** One clinical record, with the revisions behind it. */
-export async function readClinicalRecord(
-  actor: Actor,
-  input: Readonly<ClinicalReadInput>,
-  db?: CallConnection,
-): Promise<ClinicalReadOutcome> {
-  const parsed = clinicalReadInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
-  return call(
-    "portal_read_clinical_record",
-    {
-      p_actor_id: actor.id,
-      p_record_id: parsed.data.recordId,
-      p_before_version: parsed.data.beforeVersion,
-    },
-    clinicalReadDatabaseSchema,
-    db,
-  );
-}
+export const readClinicalRecord = checkedCall({
+  name: "portal_read_clinical_record",
+  input: clinicalReadInputSchema,
+  args: (actor, input) => ({
+    p_actor_id: actor.id,
+    p_record_id: input.recordId,
+    p_before_version: input.beforeVersion,
+  }),
+  reply: clinicalReadDatabaseSchema,
+});
 
 /** The staff who may sign clinical records, and those who could be allowed to. */
-export async function listClinicalSigners(
-  actor: Actor,
-  input: Readonly<ClinicalSignersInput>,
-  db?: CallConnection,
-): Promise<ClinicalSignersOutcome> {
-  const parsed = clinicalSignersInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
-  return call(
-    "portal_list_clinical_signers",
-    {
-      p_actor_id: actor.id,
-      p_after_user_id: parsed.data.afterUserId,
-      p_limit: parsed.data.limit,
-    },
-    clinicalSignersDatabaseSchema,
-    db,
-  );
-}
+export const listClinicalSigners = checkedCall({
+  name: "portal_list_clinical_signers",
+  input: clinicalSignersInputSchema,
+  args: (actor, input) => ({
+    p_actor_id: actor.id,
+    p_after_user_id: input.afterUserId,
+    p_limit: input.limit,
+  }),
+  reply: clinicalSignersDatabaseSchema,
+});

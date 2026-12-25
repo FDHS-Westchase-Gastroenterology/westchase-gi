@@ -3,7 +3,6 @@
 import { requireRole } from "@/platform/session/auth";
 
 import { PORTAL_RELEASE_BRIEFING } from "./contract/release-briefing-content";
-import { parseSupportedPortalReleaseId } from "./contract/release-state";
 import { mutatePortalReleaseState } from "./server/release-briefing";
 import type { PortalReleaseMutation } from "./server/release-briefing";
 
@@ -16,15 +15,10 @@ async function runPortalReleaseAction(
   releaseId: string,
 ): Promise<PortalReleaseActionResult> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const parsedReleaseId = parseSupportedPortalReleaseId(releaseId, PORTAL_RELEASE_BRIEFING.id);
-  if (parsedReleaseId === null || parsedReleaseId === "") {
-    return { ok: false, code: "invalid" };
-  }
+  // The browser names the release, so only the current one is recorded.
+  if (releaseId !== PORTAL_RELEASE_BRIEFING.id) return { ok: false, code: "invalid" };
 
-  const recorded = await mutatePortalReleaseState(session, {
-    mutation,
-    releaseId: parsedReleaseId,
-  });
+  const recorded = await mutatePortalReleaseState(session, { mutation, releaseId });
   return recorded ? { ok: true } : { ok: false, code: "unavailable" };
 }
 

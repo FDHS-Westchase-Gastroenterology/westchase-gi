@@ -8,7 +8,7 @@ import { buttonVariants } from "@/design/ui/button-variants";
 import { PopoverContainer } from "@/design/ui/popover-behavior";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 
-import { PrintSheetBody } from "./print-sheet-body";
+import { PrintSheetBody, PrintSheetUnavailable } from "./print-sheet-body";
 
 import "@/portal/parts/shell/header-commands.css";
 import "./print-requests.css";
@@ -114,17 +114,21 @@ export function PrintRequestsSheet({
         </header>
         {seed === null ? null : (
           <PopoverContainer value={dialogRef}>
-            <PrintSheetBody
-              key={seed.count}
-              open={open}
-              lines={lines}
-              nowMs={nowMs}
-              closedCapped={closedCapped}
-              search={seed.search}
-              printedAt={seed.openedAt}
-              printedBy={printedBy}
-              onClose={close}
-            />
+            {lines === null ? (
+              <PrintSheetUnavailable key={seed.count} onClose={close} />
+            ) : (
+              <PrintSheetBody
+                key={seed.count}
+                open={open}
+                lines={lines}
+                nowMs={nowMs}
+                closedCapped={closedCapped}
+                search={seed.search}
+                printedAt={seed.openedAt}
+                printedBy={printedBy}
+                onClose={close}
+              />
+            )}
           </PopoverContainer>
         )}
       </dialog>

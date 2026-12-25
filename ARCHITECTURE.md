@@ -128,7 +128,8 @@ westchase-gi/
 │   │                           staff · notifications · website · releases · activity ·
 │   │                           telemetry · practice
 │   ├── platform/               database · session · email · http · time · text · json.ts
-│   ├── design/                 ui recipes, icons, fonts (one module per non-Latin script), motion, dialog focus
+│   ├── design/                 ui recipes, icons, fonts (one module per non-Latin script), motion, dialog focus,
+│   │                           reads that drop a stale answer
 │   └── proxy.ts                locale redirect, legacy-query scrubbing, admin session refresh
 ├── public/                     public static assets
 ├── private/                    protected artifacts: the approved review-flyer files
@@ -507,7 +508,7 @@ Notifications                                        portal/screens/settings/not
 Software                                             portal/screens/settings/software/
   └─ inviteMaintainer(), …                           domains/website/actions.ts, administrators
       └─ sendInvitation(), …                         domains/website/server/maintainers.ts
-          └─ runMaintainerOperation()                domains/website/contract/maintainer-operation.ts
+          └─ execute()                               domains/website/server/maintainers.ts
               ├─ pending, then resolved  ──────────► audit_log
               └─ GitHub App API  ──────────────────► GitHub
 ```
@@ -931,6 +932,8 @@ types. `function-types.ts` derives each call's TypeScript arguments from it.
 the same key with different work is refused. Stored signatures outlive a deploy: the bytes must not
 change, and `test/unit/db/command-signature.test.ts` holds them.
 `command.ts` signs and sends one command with `callCommand`.
+`checked-call.ts` makes a read, or an unsigned write, whose input is checked first. `checkedCall` takes
+the function's name, the input's schema, how the input becomes arguments, and the reply's schema.
 
 `from-row.ts` decodes a row with the contract it becomes: `fromRow(contract)` reads each
 `snake_case` column into the `camelCase` field of the same name, and takes a second argument for the

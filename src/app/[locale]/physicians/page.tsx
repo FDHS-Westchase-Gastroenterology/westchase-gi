@@ -16,22 +16,11 @@ import type { Dictionary } from "@/site/localization/dictionaries/en";
 export const generateMetadata = metadataFor("/physicians", "physicians");
 
 /** BCP-47 tags for each physician's published "fluent in" line. */
-const physicianLanguages = {
-  "john-chang": ["en", "ko"],
-  "amir-awad": ["en", "ar"],
-  "alfredo-mendoza": ["en", "es"],
-} as const;
-
-function knowsLanguage(id: string): readonly string[] | undefined {
-  switch (id) {
-    case "john-chang":
-    case "amir-awad":
-    case "alfredo-mendoza":
-      return physicianLanguages[id];
-    default:
-      return undefined;
-  }
-}
+const physicianLanguages = new Map<string, readonly string[]>([
+  ["john-chang", ["en", "ko"]],
+  ["amir-awad", ["en", "ar"]],
+  ["alfredo-mendoza", ["en", "es"]],
+]);
 
 /** Physician entities for search (the old site had none). Names, credentials,
  * and languages verbatim from the practice's own materials. */
@@ -43,7 +32,7 @@ function PhysicianSchema() {
       name: `${doc.name}, ${doc.credentials}`,
       image: `${site.url}${doc.headshot.src}`,
       medicalSpecialty: "Gastroenterologic",
-      knowsLanguage: knowsLanguage(doc.id),
+      knowsLanguage: physicianLanguages.get(doc.id),
       worksFor: { "@type": "MedicalClinic", name: site.name, url: site.url },
     })),
   };
@@ -106,6 +95,48 @@ function cardStrings(dict: Readonly<Dictionary>) {
   return { ...dict.physicians.card, close: dict.common.close };
 }
 
+/** Portrait, the facts under it, and the person's own card graphic. */
+function ProfileAside({
+  person,
+  facts,
+  locale,
+  dict,
+}: Readonly<{
+  person: Pick<Physician, "name" | "credentials" | "headshot" | "alt" | "card">;
+  facts: readonly { label: string; value: string }[];
+  locale: Locale;
+  dict: Dictionary;
+}>) {
+  return (
+    <>
+      <Image
+        src={person.headshot.src}
+        alt={person.alt[locale]}
+        width={person.headshot.width}
+        height={person.headshot.height}
+        sizes="(min-width: 1024px) 21rem, (min-width: 640px) 24rem, 100vw"
+        className="w-full max-w-sm rounded-[var(--radius-lg)] shadow-[var(--shadow-card)]"
+      />
+      <dl className="mt-7 max-w-sm divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
+        {facts.map((fact) => (
+          <div key={fact.label} className="flex items-baseline gap-4 py-3">
+            <dt className="w-32 flex-none text-[0.85rem] font-extrabold tracking-wide text-[var(--color-teal-ink)]">
+              {fact.label}
+            </dt>
+            <dd className="text-[0.95rem] font-semibold text-[var(--color-ink)]">{fact.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <ProfileCardViewer
+        image={person.card}
+        subject={`${person.name}, ${person.credentials}`}
+        t={cardStrings(dict)}
+        className="mt-5"
+      />
+    </>
+  );
+}
+
 function PhysicianProfile({
   doc,
   locale,
@@ -132,37 +163,17 @@ function PhysicianProfile({
       >
         {/* Portrait + facts: sticky so the facts stay in view through the bio. */}
         <Reveal className={`lg:sticky lg:top-24 ${flip ? "lg:order-2" : ""}`}>
-          <Image
-            src={doc.headshot.src}
-            alt={doc.alt[locale]}
-            width={doc.headshot.width}
-            height={doc.headshot.height}
-            sizes="(min-width: 1024px) 21rem, (min-width: 640px) 24rem, 100vw"
-            className="w-full max-w-sm rounded-[var(--radius-lg)] shadow-[var(--shadow-card)]"
-          />
-          <dl className="mt-7 max-w-sm divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
-            <div className="flex items-baseline gap-4 py-3">
-              <dt className="w-32 flex-none text-[0.85rem] font-extrabold tracking-wide text-[var(--color-teal-ink)]">
-                {t.boardCertifiedLabel}
-              </dt>
-              <dd className="text-[0.95rem] font-semibold text-[var(--color-ink)]">
-                {doc.boardCertified.map((b) => b[locale]).join(" · ")}
-              </dd>
-            </div>
-            <div className="flex items-baseline gap-4 py-3">
-              <dt className="w-32 flex-none text-[0.85rem] font-extrabold tracking-wide text-[var(--color-teal-ink)]">
-                {t.languagesLabel}
-              </dt>
-              <dd className="text-[0.95rem] font-semibold text-[var(--color-ink)]">
-                {doc.languagesSpoken[locale]}
-              </dd>
-            </div>
-          </dl>
-          <ProfileCardViewer
-            image={doc.card}
-            subject={`${doc.name}, ${doc.credentials}`}
-            t={cardStrings(dict)}
-            className="mt-5"
+          <ProfileAside
+            person={doc}
+            facts={[
+              {
+                label: t.boardCertifiedLabel,
+                value: doc.boardCertified.map((b) => b[locale]).join(" · "),
+              },
+              { label: t.languagesLabel, value: doc.languagesSpoken[locale] },
+            ]}
+            locale={locale}
+            dict={dict}
           />
         </Reveal>
 
@@ -305,29 +316,11 @@ export default async function PhysiciansPage({ params }: Readonly<PageProps>) {
       <section id="infusion">
         <div className="container-x section grid items-start gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,21rem)_1fr]">
           <Reveal className="lg:sticky lg:top-24">
-            <Image
-              src={inf.headshot.src}
-              alt={inf.alt[locale]}
-              width={inf.headshot.width}
-              height={inf.headshot.height}
-              sizes="(min-width: 1024px) 21rem, (min-width: 640px) 24rem, 100vw"
-              className="w-full max-w-sm rounded-[var(--radius-lg)] shadow-[var(--shadow-card)]"
-            />
-            <dl className="mt-7 max-w-sm divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
-              <div className="flex items-baseline gap-4 py-3">
-                <dt className="w-32 flex-none text-[0.85rem] font-extrabold tracking-wide text-[var(--color-teal-ink)]">
-                  {t.languagesLabel}
-                </dt>
-                <dd className="text-[0.95rem] font-semibold text-[var(--color-ink)]">
-                  {inf.languagesSpoken[locale]}
-                </dd>
-              </div>
-            </dl>
-            <ProfileCardViewer
-              image={inf.card}
-              subject={`${inf.name}, ${inf.credentials}`}
-              t={cardStrings(dict)}
-              className="mt-5"
+            <ProfileAside
+              person={inf}
+              facts={[{ label: t.languagesLabel, value: inf.languagesSpoken[locale] }]}
+              locale={locale}
+              dict={dict}
             />
           </Reveal>
 
@@ -347,27 +340,8 @@ export default async function PhysiciansPage({ params }: Readonly<PageProps>) {
               ))}
             </div>
 
-            <section className="mt-9">
-              <h3 className="text-[1.12rem] font-extrabold text-[var(--color-ink)]">
-                {inf.specialty.heading[locale]}
-              </h3>
-              <ul className="list-plain mt-5 gap-x-8 sm:grid-cols-2">
-                {inf.specialty.items.map((item) => (
-                  <li key={item.en}>{item[locale]}</li>
-                ))}
-              </ul>
-            </section>
-
-            <section className="mt-9">
-              <h3 className="text-[1.12rem] font-extrabold text-[var(--color-ink)]">
-                {inf.approach.heading[locale]}
-              </h3>
-              <ul className="list-plain mt-5 gap-x-8 sm:grid-cols-2">
-                {inf.approach.items.map((item) => (
-                  <li key={item.en}>{item[locale]}</li>
-                ))}
-              </ul>
-            </section>
+            <Section section={{ kind: "list", ...inf.specialty }} locale={locale} />
+            <Section section={{ kind: "list", ...inf.approach }} locale={locale} />
 
             <section className="mt-9">
               <h3 className="text-[1.12rem] font-extrabold text-[var(--color-ink)]">

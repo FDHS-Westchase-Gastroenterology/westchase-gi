@@ -10,15 +10,15 @@ import {
 } from "@/domains/requests/contract/format";
 import type { FullRecord } from "@/domains/requests/contract/record";
 import { presentationStatus } from "@/domains/requests/contract/workflow";
+import { cardDay } from "@/platform/time/week-calendar";
 import {
   actorLabel,
-  dayOnlyLabel,
   exactTimeLabel,
   originLabel,
   recordSections,
   undoneAttemptIds,
 } from "@/portal/parts/request-record/record-sections";
-import { historyLine } from "@/portal/parts/request-record/request-history";
+import { historyEvent } from "@/portal/parts/request-record/request-history";
 
 /* What one printed page says, derived from the full record alone so the
    print route, the record's own print button and the Print sheet's
@@ -80,20 +80,20 @@ function standingLine(record: FullRecord, attempts: number): string {
     parts.push(
       record.callAgainAt === null
         ? "No call-again day"
-        : `Next call ${dayOnlyLabel(record.callAgainAt)}`,
+        : `Next call ${cardDay(record.callAgainAt)}`,
     );
   } else if (status === "scheduled") {
     parts.push(
       record.appointmentAt !== null
-        ? `Appointment ${dayOnlyLabel(record.appointmentAt)}`
+        ? `Appointment ${cardDay(record.appointmentAt)}`
         : record.bookingConfirmedAt !== null
-          ? `Booked ${dayOnlyLabel(record.bookingConfirmedAt)}`
+          ? `Booked ${cardDay(record.bookingConfirmedAt)}`
           : "Appointment booked",
     );
   } else if (status === "closed") {
     const reason =
       record.closureReason === null ? null : CLOSURE_REASON_LABELS[record.closureReason];
-    const when = record.closedAt === null ? "Closed" : `Closed ${dayOnlyLabel(record.closedAt)}`;
+    const when = record.closedAt === null ? "Closed" : `Closed ${cardDay(record.closedAt)}`;
     parts.push(reason === null ? when : `${when} — ${reason}`);
   }
   parts.push(
@@ -105,8 +105,7 @@ function standingLine(record: FullRecord, attempts: number): string {
   );
   /* Before the first call the exact time it came in is what the caller
      weighs; after it, the day is enough. */
-  const received =
-    attempts === 0 ? exactTimeLabel(record.createdAt) : dayOnlyLabel(record.createdAt);
+  const received = attempts === 0 ? exactTimeLabel(record.createdAt) : cardDay(record.createdAt);
   const origin = originLabel(record);
   parts.push(
     origin === "Added by staff"
@@ -125,11 +124,11 @@ function historyRows(record: FullRecord): PrintedHistoryRow[] {
     if (entry.kind === "contact_attempt") {
       const next =
         entry.callAgainAt !== null && entry.callAgainAt !== ""
-          ? ` · call again ${dayOnlyLabel(entry.callAgainAt)}`
+          ? ` · call again ${cardDay(entry.callAgainAt)}`
           : " · no call-again day";
       rows.push({
         id: entry.id,
-        day: dayOnlyLabel(entry.at),
+        day: cardDay(entry.at),
         event: `${CONTACT_OUTCOME_LABELS[entry.outcome]}${next}`,
         who: actorLabel(record.actorNames, entry.actor),
         undone: isUndoneAttempt(entry.id),
@@ -138,14 +137,14 @@ function historyRows(record: FullRecord): PrintedHistoryRow[] {
     }
     if (entry.kind !== "contact_completed" && entry.kind !== "transition" && entry.kind !== "undo")
       continue;
-    const line = historyLine(entry);
-    if (line === null) continue;
+    const event = historyEvent(entry);
+    if (event === null) continue;
     rows.push({
-      id: line.id,
-      day: dayOnlyLabel(line.at),
-      event: line.text,
-      who: line.actor === null ? null : actorLabel(record.actorNames, line.actor),
-      undone: line.undone,
+      id: entry.id,
+      day: cardDay(entry.at),
+      event: event.text,
+      who: actorLabel(record.actorNames, entry.actor),
+      undone: "undone" in entry && entry.undone,
     });
   }
   return rows;

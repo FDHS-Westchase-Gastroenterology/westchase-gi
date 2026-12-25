@@ -16,11 +16,10 @@ import {
   placeName,
   reasonLabel,
   settingsFailureMessage,
-  shortDate,
   shortName,
 } from "@/domains/scheduling/hours";
 import type { MinuteSpan } from "@/domains/scheduling/hours";
-import { endMinute, practiceMinute } from "@/platform/time/week-calendar";
+import { endMinute, practiceMinute, shortDate } from "@/platform/time/week-calendar";
 import { failureMessage } from "@/portal/screens/schedule/appointments/week-card-model";
 
 /* The Day view's Hours sheet (issue #353): the words and window arithmetic behind it. Minutes
@@ -34,9 +33,6 @@ export interface HoursWindow {
   readonly openMinute: number;
   readonly closeMinute: number;
 }
-
-/** Each provider's windows, by provider id. */
-export type HoursDraft = Readonly<Record<string, readonly HoursWindow[]>>;
 
 /** What the server said about a row's change; an unchanged row has none. */
 export type RowCheck =

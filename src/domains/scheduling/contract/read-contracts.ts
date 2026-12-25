@@ -168,9 +168,6 @@ export const appointmentAvailabilityInputSchema = z
     appointmentId: z.uuid().nullable(),
   })
   .refine((input) => input.appointmentTypeId !== null || input.appointmentId !== null);
-export type AppointmentAvailabilityInput = Readonly<
-  z.input<typeof appointmentAvailabilityInputSchema>
->;
 export const appointmentAvailabilityOutcomeSchema = z.union([
   z.object({
     ok: z.literal(true),
@@ -194,7 +191,6 @@ export const appointmentAvailabilityOutcomeSchema = z.union([
   }),
   schedulingFailureSchema,
 ]);
-export type AppointmentAvailabilityOutcome = z.output<typeof appointmentAvailabilityOutcomeSchema>;
 
 // A practice month, YYYY-MM, within the years the summary reads.
 export const monthSchema = z.string().regex(/^2[01]\d{2}-(0[1-9]|1[0-2])$/);
@@ -261,7 +257,7 @@ export const monthSummaryOutcomeSchema = z.union([
   schedulingFailureSchema,
 ]);
 export type MonthSummaryDay = z.output<typeof monthSummaryDaySchema>;
-export type MonthSummaryOutcome = z.output<typeof monthSummaryOutcomeSchema>;
+type MonthSummaryOutcome = z.output<typeof monthSummaryOutcomeSchema>;
 export type MonthSummary = Extract<MonthSummaryOutcome, { ok: true }>;
 
 export const monthAvailabilityInputSchema = z.strictObject({
@@ -270,7 +266,6 @@ export const monthAvailabilityInputSchema = z.strictObject({
   location: z.enum(REQUEST_LOCATIONS),
   patientId: z.uuid().nullable(),
 });
-export type MonthAvailabilityInput = Readonly<z.input<typeof monthAvailabilityInputSchema>>;
 
 export const MONTH_AVAILABILITY_REASONS = ["booked_out", "no_hours", "time_off"] as const;
 export const monthAvailabilityEntrySchema = z
@@ -340,5 +335,5 @@ export const monthAvailabilityOutcomeSchema = z.union([
 ]);
 export type MonthAvailabilityReason = (typeof MONTH_AVAILABILITY_REASONS)[number];
 export type MonthAvailabilityDay = z.output<typeof monthAvailabilityDaySchema>;
-export type MonthAvailabilityOutcome = z.output<typeof monthAvailabilityOutcomeSchema>;
+type MonthAvailabilityOutcome = z.output<typeof monthAvailabilityOutcomeSchema>;
 export type MonthAvailability = Extract<MonthAvailabilityOutcome, { ok: true }>;

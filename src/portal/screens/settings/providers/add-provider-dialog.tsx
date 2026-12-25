@@ -3,11 +3,11 @@
 import { useState } from "react";
 
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
-import { Input } from "@/design/ui/input";
 import { NativeSelect } from "@/design/ui/native-select";
 import type { SettingsLocation } from "@/domains/scheduling/contract/settings-contracts";
 import { hoursByDays, placeName } from "@/domains/scheduling/hours";
 import { SettingsSheet, SheetActions } from "@/portal/screens/settings/shared/settings-sheet";
+import { TextField } from "@/portal/screens/settings/shared/text-field";
 import { useLeaveAddress } from "@/portal/screens/settings/shared/use-leave-address";
 import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";
 
@@ -74,34 +74,26 @@ export function AddProviderDialog({
       }
     >
       <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="provider-name-input">Name</FieldLabel>
-          <Input
-            id="provider-name-input"
-            data-initial-focus
-            required
-            maxLength={120}
-            autoComplete="off"
-            placeholder="Dr. Jane Rivera"
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-            }}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="provider-credentials-input">Credentials</FieldLabel>
-          <Input
-            id="provider-credentials-input"
-            maxLength={120}
-            autoComplete="off"
-            placeholder="MD, Gastroenterology"
-            value={credentials}
-            onChange={(event) => {
-              setCredentials(event.target.value);
-            }}
-          />
-        </Field>
+        <TextField
+          id="provider-name-input"
+          label="Name"
+          data-initial-focus
+          required
+          maxLength={120}
+          autoComplete="off"
+          placeholder="Dr. Jane Rivera"
+          value={name}
+          onChange={setName}
+        />
+        <TextField
+          id="provider-credentials-input"
+          label="Credentials"
+          maxLength={120}
+          autoComplete="off"
+          placeholder="MD, Gastroenterology"
+          value={credentials}
+          onChange={setCredentials}
+        />
         <Field>
           <FieldLabel htmlFor="provider-location-input">Works at</FieldLabel>
           <NativeSelect

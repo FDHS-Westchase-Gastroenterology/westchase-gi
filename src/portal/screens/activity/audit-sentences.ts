@@ -2,7 +2,7 @@
    log reads after the actor's name. activity-model.ts phrases every log row and hands audit rows
    here. Storage codes stay in the Technical record. Browser-safe. */
 
-import type { AuditEntry } from "@/domains/activity/contract/audit-entry";
+import type { ActivityRow } from "@/domains/activity/contract/activity-contracts";
 import {
   OUTCOME_HISTORY_LABELS,
   STATUS_LABELS,
@@ -17,28 +17,21 @@ import { parseStaffTour } from "@/platform/session/tours";
 
 import { printPacketSentence } from "./print-packet-sentence";
 
-/** Names a sentence resolves; a missing one falls back to a plain noun. */
-export interface AuditSentenceContext {
-  // Staff_profiles id -> display name (for staff.* entity references)
-  namesByProfileId: ReadonlyMap<string, string>;
-  // Notification_recipients id -> email (recipient references; removed
-  // Recipients fall back to "a notification recipient")
-  recipientsById: ReadonlyMap<string, string>;
-  now: Date;
+/** What an audit row's words are built from. A name that is missing reads as a plain noun. */
+interface AuditFacts {
+  readonly detail: JsonObject;
+  /** The notification recipient's email; a removed recipient has none left to name. */
+  readonly recipient: string;
+  /** The display name of the staff member the row is about. */
+  readonly colleague: string;
+  readonly now: Date;
 }
+
+/** An action's words, or null when this row has none. */
+type Phrase = (facts: AuditFacts) => string | null;
 
 function isCallOutcomeId(value: string): value is keyof typeof OUTCOME_HISTORY_LABELS {
   return Object.hasOwn(OUTCOME_HISTORY_LABELS, value);
-}
-
-function recipientLabel(recipientsById: ReadonlyMap<string, string>, id: string | null): string {
-  if (id === null || id === "") return "a notification recipient";
-  return recipientsById.get(id) ?? "a notification recipient";
-}
-
-function profileLabel(namesByProfileId: ReadonlyMap<string, string>, id: string | null): string {
-  if (id === null || id === "") return "a colleague";
-  return namesByProfileId.get(id) ?? "a colleague";
 }
 
 /** "front desk tour" or "admin tour" from a role tour's audit detail; null for the old tour. */
@@ -47,228 +40,150 @@ function tourName(detail: JsonObject): string | null {
   return tour === null ? null : TOUR_LABELS[tour].toLowerCase();
 }
 
-function staffStateWord(raw: string): string | null {
-  const state = normalizeRequestState(raw);
-  return state === null ? null : stateLabel(state);
+function maintainer(detail: JsonObject): string {
+  return asJsonString(detail.target_login) ?? "a maintainer";
 }
 
-export interface ActionDescription {
-  sentence: string;
-  technical: boolean;
+function statusChange({ detail }: AuditFacts): string {
+  const to = asJsonString(detail.to) ?? "";
+  if (to === "closed" && detail.legacy_unclassified_close === true) {
+    return "closed a request without an outcome";
+  }
+  const status = parseRequestStatus(to);
+  return `marked a request ${status === null ? to : STATUS_LABELS[status]}`;
 }
 
-/** One audit row as a plain sentence. `technical` is true when the record has no words for it. */
-export function describeAction(
-  entry: Readonly<AuditEntry>,
-  detail: JsonObject,
-  ctx: Readonly<AuditSentenceContext>,
-): ActionDescription {
-  const requestEntity = entry.entity === "requests";
-  switch (entry.action) {
-    case "request.create":
-      return { sentence: "added an appointment request", technical: false };
-    case "request.status_change": {
-      const to = asJsonString(detail.to) ?? "";
-      if (to === "closed" && detail.legacy_unclassified_close === true) {
-        return { sentence: "closed a request without an outcome", technical: false };
-      }
-      const status = parseRequestStatus(to);
-      return {
-        sentence: `marked a request ${status === null ? to : STATUS_LABELS[status]}`,
-        technical: false,
-      };
+function callOutcome({ detail, now }: AuditFacts): string {
+  const outcome = asJsonString(detail.outcome) ?? "";
+  const followUpAt = asJsonString(detail.follow_up_at);
+  const followUp =
+    followUpAt !== null && followUpAt !== ""
+      ? ` — call again ${followUpShortLabel(followUpAt, now)}`
+      : "";
+  switch (outcome) {
+    case "reached_follow_up":
+      return `reached the patient on a request${followUp}`;
+    case "voicemail":
+      return `left a voicemail on a request${followUp}`;
+    case "no_answer":
+      return `got no answer on a request${followUp}`;
+    case "wont_schedule":
+      return "closed a request — patient won't schedule";
+    case "not_actionable":
+      return "closed a request — duplicate or not actionable";
+    case "scheduled_transferred":
+      return "finished a request — appointment was booked";
+    default:
+      return `recorded an outcome on a request${
+        isCallOutcomeId(outcome) ? ` — ${OUTCOME_HISTORY_LABELS[outcome]}` : ""
+      }`;
+  }
+}
+
+function listExport({ detail }: AuditFacts): string {
+  const count = asJsonNumber(detail.row_count);
+  return `exported the request list${
+    count !== null ? ` (${count} ${count === 1 ? "request" : "requests"})` : ""
+  }`;
+}
+
+function workflowCommand({ detail }: AuditFacts): string | null {
+  switch (asJsonString(detail.command) ?? "") {
+    case "record_contact_attempt":
+      return "recorded a contact attempt on a request";
+    case "confirm_booking_handoff":
+      return "marked a request Scheduled";
+    case "close_request":
+      return "closed a request";
+    case "reopen_request":
+      return "reopened a request";
+    case "set_call_again":
+      return "corrected the call-again time on a request";
+    case "undo_latest_transition": {
+      const restored = normalizeRequestState(asJsonString(detail.to) ?? "");
+      return restored === null
+        ? "undid the last change on a request"
+        : `undid the last change on a request — back to ${stateLabel(restored)}`;
     }
-    case "request.close": {
-      return {
-        sentence: `closed a request — ${
-          detail.disposition === "converted" ? "appointment booked" : "no appointment booked"
-        }`,
-        technical: false,
-      };
-    }
-    case "request.call_outcome": {
-      const outcome = asJsonString(detail.outcome) ?? "";
-      const followUpAt = asJsonString(detail.follow_up_at);
-      const followUp =
-        followUpAt !== null && followUpAt !== ""
-          ? ` — call again ${followUpShortLabel(followUpAt, ctx.now)}`
-          : "";
-      switch (outcome) {
-        case "reached_follow_up":
-          return {
-            sentence: `reached the patient on a request${followUp}`,
-            technical: false,
-          };
-        case "voicemail":
-          return {
-            sentence: `left a voicemail on a request${followUp}`,
-            technical: false,
-          };
-        case "no_answer":
-          return {
-            sentence: `got no answer on a request${followUp}`,
-            technical: false,
-          };
-        case "wont_schedule":
-          return {
-            sentence: "closed a request — patient won't schedule",
-            technical: false,
-          };
-        case "not_actionable":
-          return {
-            sentence: "closed a request — duplicate or not actionable",
-            technical: false,
-          };
-        case "scheduled_transferred":
-          return {
-            sentence: "finished a request — appointment was booked",
-            technical: false,
-          };
-      }
-      return {
-        sentence: `recorded an outcome on a request${
-          isCallOutcomeId(outcome) ? ` — ${OUTCOME_HISTORY_LABELS[outcome]}` : ""
-        }`,
-        technical: false,
-      };
-    }
-    case "request.note":
-      return { sentence: "added a note to a request", technical: false };
-    case "request.authorized_delete":
-      return { sentence: "deleted a request early (authorized)", technical: false };
-    case "request.retention_delete":
-      return { sentence: "a request was removed by the retention policy", technical: false };
-    case "request.retention_hold":
-      return {
-        sentence: `${asJsonBoolean(detail.held) === false ? "released" : "placed"} a legal hold on a request`,
-        technical: false,
-      };
-    case "requests.export": {
-      const count = asJsonNumber(detail.row_count);
-      return {
-        sentence: `exported the request list${
-          count !== null ? ` (${count} ${count === 1 ? "request" : "requests"})` : ""
-        }`,
-        technical: false,
-      };
-    }
-    case "requests.print_new":
-      return { sentence: printPacketSentence(detail), technical: false };
-    case "recipients.add":
-      return {
-        sentence: `added ${recipientLabel(ctx.recipientsById, entry.entity_id)} to notification emails`,
-        technical: false,
-      };
-    case "recipients.remove":
-      return {
-        sentence: `removed ${recipientLabel(ctx.recipientsById, entry.entity_id)} from notification emails`,
-        technical: false,
-      };
-    case "recipients.toggle":
-      return {
-        sentence: `${asJsonBoolean(detail.to) === true ? "resumed" : "paused"} notification emails for ${recipientLabel(ctx.recipientsById, entry.entity_id)}`,
-        technical: false,
-      };
-    case "recipients.label_update":
-      return {
-        sentence: `renamed ${recipientLabel(ctx.recipientsById, entry.entity_id)} on the notification list`,
-        technical: false,
-      };
-    case "staff.invite":
-      return {
-        sentence: `invited ${profileLabel(ctx.namesByProfileId, entry.entity_id)} to the portal`,
-        technical: false,
-      };
-    case "staff.onboard":
-      return { sentence: "completed portal setup", technical: false };
-    case "staff.deactivate":
-      return {
-        sentence: `deactivated ${profileLabel(ctx.namesByProfileId, entry.entity_id)}'s portal access`,
-        technical: false,
-      };
-    case "staff.role":
-      return {
-        sentence: `changed ${profileLabel(ctx.namesByProfileId, entry.entity_id)}'s role`,
-        technical: false,
-      };
-    case "staff.password_reset":
-      return {
-        sentence: `sent ${profileLabel(ctx.namesByProfileId, entry.entity_id)} a password reset link`,
-        technical: false,
-      };
-    case "staff.tour_dismiss": {
+    case "classify_legacy_closure":
+      return "classified a closed request";
+    default:
+      return null;
+  }
+}
+
+/** Each audit action's words. A Map, so an action named like an object's own method finds none. */
+const PHRASES: ReadonlyMap<string, Phrase> = new Map<string, Phrase>([
+  ["auth.sign_in", () => "signed in"],
+  ["request.create", () => "added an appointment request"],
+  ["request.status_change", statusChange],
+  [
+    "request.close",
+    ({ detail }) =>
+      `closed a request — ${
+        detail.disposition === "converted" ? "appointment booked" : "no appointment booked"
+      }`,
+  ],
+  ["request.call_outcome", callOutcome],
+  ["request.note", () => "added a note to a request"],
+  ["request.authorized_delete", () => "deleted a request early (authorized)"],
+  ["request.retention_delete", () => "a request was removed by the retention policy"],
+  [
+    "request.retention_hold",
+    ({ detail }) =>
+      `${asJsonBoolean(detail.held) === false ? "released" : "placed"} a legal hold on a request`,
+  ],
+  ["request.workflow_command", workflowCommand],
+  ["requests.export", listExport],
+  ["requests.print_new", ({ detail }) => printPacketSentence(detail)],
+  ["recipients.add", ({ recipient }) => `added ${recipient} to notification emails`],
+  ["recipients.remove", ({ recipient }) => `removed ${recipient} from notification emails`],
+  [
+    "recipients.toggle",
+    ({ detail, recipient }) =>
+      `${asJsonBoolean(detail.to) === true ? "resumed" : "paused"} notification emails for ${recipient}`,
+  ],
+  ["recipients.label_update", ({ recipient }) => `renamed ${recipient} on the notification list`],
+  ["staff.invite", ({ colleague }) => `invited ${colleague} to the portal`],
+  ["staff.onboard", () => "completed portal setup"],
+  ["staff.deactivate", ({ colleague }) => `deactivated ${colleague}'s portal access`],
+  ["staff.role", ({ colleague }) => `changed ${colleague}'s role`],
+  ["staff.password_reset", ({ colleague }) => `sent ${colleague} a password reset link`],
+  [
+    "staff.tour_dismiss",
+    ({ detail }) => {
       // A role tour's skip names the tour. The old single tour's dismissal paired with a
       // Completion row on finish, so it stays in the Technical record.
       const tour = tourName(detail);
-      return tour === null
-        ? { sentence: "dismissed the portal tour nudge", technical: true }
-        : { sentence: `skipped the ${tour}`, technical: false };
-    }
-    case "staff.tour_restart": {
+      return tour === null ? "dismissed the portal tour nudge" : `skipped the ${tour}`;
+    },
+  ],
+  [
+    "staff.tour_restart",
+    ({ detail }) => {
       const tour = tourName(detail);
-      return {
-        sentence: tour === null ? "restarted the portal tour" : `started the ${tour}`,
-        technical: false,
-      };
-    }
-    case "staff.tour_complete":
-      return { sentence: `finished the ${tourName(detail) ?? "portal tour"}`, technical: false };
-    case "maintainers.invite":
-      return {
-        sentence: `invited ${asJsonString(detail.target_login) ?? "a maintainer"} to edit the website`,
-        technical: false,
-      };
-    case "maintainers.cancel":
-      return {
-        sentence: `canceled a website-maintainer invitation for ${asJsonString(detail.target_login) ?? "a maintainer"}`,
-        technical: false,
-      };
-    case "maintainers.revoke":
-      return {
-        sentence: `removed ${asJsonString(detail.target_login) ?? "a maintainer"}'s website access`,
-        technical: false,
-      };
-    case "request.workflow_command": {
-      const command = asJsonString(detail.command) ?? "";
-      const to = asJsonString(detail.to) ?? "";
-      switch (command) {
-        case "record_contact_attempt":
-          return { sentence: "recorded a contact attempt on a request", technical: false };
-        case "confirm_booking_handoff":
-          return { sentence: "marked a request Scheduled", technical: false };
-        case "close_request":
-          return { sentence: "closed a request", technical: false };
-        case "reopen_request":
-          return { sentence: "reopened a request", technical: false };
-        case "set_call_again":
-          return { sentence: "corrected the call-again time on a request", technical: false };
-        case "undo_latest_transition": {
-          const restored = staffStateWord(to);
-          return {
-            sentence:
-              restored === null
-                ? "undid the last change on a request"
-                : `undid the last change on a request — back to ${restored}`,
-            technical: false,
-          };
-        }
-        case "classify_legacy_closure":
-          return { sentence: "classified a closed request", technical: false };
-        default:
-          return {
-            sentence: requestEntity
-              ? `${entry.action} on a request`
-              : `${entry.action} (${entry.entity})`,
-            technical: true,
-          };
-      }
-    }
-    default:
-      return {
-        sentence: requestEntity
-          ? `${entry.action} on a request`
-          : `${entry.action} (${entry.entity})`,
-        technical: true,
-      };
-  }
+      return tour === null ? "restarted the portal tour" : `started the ${tour}`;
+    },
+  ],
+  ["staff.tour_complete", ({ detail }) => `finished the ${tourName(detail) ?? "portal tour"}`],
+  ["maintainers.invite", ({ detail }) => `invited ${maintainer(detail)} to edit the website`],
+  [
+    "maintainers.cancel",
+    ({ detail }) => `canceled a website-maintainer invitation for ${maintainer(detail)}`,
+  ],
+  ["maintainers.revoke", ({ detail }) => `removed ${maintainer(detail)}'s website access`],
+]);
+
+/** One audit row as a plain sentence; a row with no words reads as its stored action. */
+export function auditSentence(row: Readonly<ActivityRow>, now: Date): string {
+  // A row that points at no one names no one, whatever else it carries.
+  const named = row.entityId !== null && row.entityId !== "";
+  const words = PHRASES.get(row.action)?.({
+    detail: row.detail ?? {},
+    recipient: (named ? row.recipientEmail : null) ?? "a notification recipient",
+    colleague: (named ? row.subjectStaffName : null) ?? "a colleague",
+    now,
+  });
+  const about = row.entity === "requests" ? "on a request" : `(${row.entity})`;
+  return words ?? `${row.action} ${about}`;
 }

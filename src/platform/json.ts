@@ -50,7 +50,5 @@ export function asJsonArray(value: Json | undefined): readonly Json[] | null {
   return parsed.success ? parsed.data : null;
 }
 
-export function asJsonTimestamp(value: Json | undefined): string | null {
-  const text = asJsonString(value);
-  return text !== null && Number.isFinite(Date.parse(text)) ? text : null;
-}
+/** Text `Date.parse` can read. */
+export const jsonTimestampSchema = z.string().refine((text) => Number.isFinite(Date.parse(text)));

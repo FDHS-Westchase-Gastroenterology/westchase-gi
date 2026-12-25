@@ -1,3 +1,5 @@
+import { LONG_WEEKDAYS, SHORT_WEEKDAYS } from "@/platform/time/week-calendar";
+
 import type { SchedulingFailureCode } from "./contract/commands";
 import type { SettingsLocation, TimeOffReason } from "./contract/settings-contracts";
 
@@ -68,23 +70,13 @@ export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 export function weekRank(weekday: number): number {
   return (weekday + 6) % 7;
 }
-const SHORT_DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-const LONG_DAY = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-] as const;
 
 export function shortDay(weekday: number): string {
-  return SHORT_DAY[weekday] ?? "";
+  return SHORT_WEEKDAYS[weekday] ?? "";
 }
 
 export function longDay(weekday: number): string {
-  return LONG_DAY[weekday] ?? "";
+  return LONG_WEEKDAYS[weekday] ?? "";
 }
 
 /** "Mon–Fri", "Mon, Tue, Thu", "Mon–Thu, Sat": runs of three or more read as a span. */
@@ -147,18 +139,6 @@ const REASON_LABEL = {
 
 export function reasonLabel(reason: TimeOffReason): string {
   return REASON_LABEL[reason];
-}
-
-const SHORT_DATE = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
-
-/** "Mon, Oct 5". */
-export function shortDate(date: string): string {
-  return SHORT_DATE.format(new Date(`${date}T12:00:00Z`));
 }
 
 export interface MinuteSpan {

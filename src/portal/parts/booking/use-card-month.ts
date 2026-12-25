@@ -1,5 +1,6 @@
-import { startTransition, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
+import { readWhileLive } from "@/design/live-read";
 import { readCardMonth } from "@/domains/booking/actions";
 import type { CardType } from "@/domains/booking/contract";
 import type { RequestLocation } from "@/domains/practice/request-locations";
@@ -62,26 +63,15 @@ export function useCardMonth(
 
   useEffect(() => {
     if (!active) return undefined;
-    let live = true;
-    startTransition(async () => {
-      try {
-        // react-doctor-disable-next-line react-doctor/async-defer-await -- the guard below is the staleness check, not a hoistable precondition: `live` is falsified only by this effect's cleanup, which runs while the read is in flight
-        const outcome = await readCardMonth({
-          month,
-          appointmentTypeId: typeId,
-          location,
-          patientId,
-        });
-        if (!live) return;
-        if (outcome.ok) setRead({ types: outcome.types, availability: outcome.availability });
-        setLanded({ key, ok: outcome.ok });
-      } catch {
-        if (live) setLanded({ key, ok: false });
-      }
-    });
-    return () => {
-      live = false;
-    };
+    return readWhileLive(
+      readCardMonth,
+      { month, appointmentTypeId: typeId, location, patientId },
+      (outcome) => {
+        if (outcome?.ok === true)
+          setRead({ types: outcome.types, availability: outcome.availability });
+        setLanded({ key, ok: outcome?.ok === true });
+      },
+    );
   }, [key, month, typeId, location, active, patientId]);
 
   const shownType = typeId ?? read?.availability.appointmentType.id ?? null;

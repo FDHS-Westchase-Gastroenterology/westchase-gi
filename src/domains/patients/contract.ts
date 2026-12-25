@@ -87,7 +87,6 @@ export const patientSearchInputSchema = z.strictObject({
     .nullable()
     .default(null),
 });
-export type PatientSearchInput = z.input<typeof patientSearchInputSchema>;
 
 export const patientRevisionCommandSchema = z.enum([
   "create",
@@ -145,7 +144,6 @@ export const patientReadInputSchema = z.strictObject({
   historyBefore: versionSchema.nullable().default(null),
   linksAfter: z.uuid().nullable().default(null),
 });
-export type PatientReadInput = z.input<typeof patientReadInputSchema>;
 
 /** An appointment of the patient's, as the record's Visits tab lists it. Cancelled ones are left out. */
 export const patientVisitSchema = z.object({
@@ -187,7 +185,6 @@ export const patientReadOutcomeSchema = z.union([
   }),
   patientFailureSchema,
 ]);
-export type PatientReadOutcome = z.output<typeof patientReadOutcomeSchema>;
 
 /* Finding a person from the schedule's search (issue #356): registry patients and the open
    requests no patient is linked to yet, each with where they stand right now. */
@@ -195,7 +192,6 @@ export const findPeopleInputSchema = z.strictObject({
   query: z.string().max(254),
   limit: z.number().int().min(1).max(50).default(20),
 });
-export type FindPeopleInput = z.input<typeof findPeopleInputSchema>;
 
 const requestStandingSchema = z.object({
   kind: z.literal("request"),

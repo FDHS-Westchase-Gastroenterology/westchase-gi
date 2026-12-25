@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
-import { Input } from "@/design/ui/input";
+import { FieldError, FieldGroup } from "@/design/ui/field";
 import type { SettingsProvider } from "@/domains/scheduling/contract/settings-contracts";
 import { settingsFailureMessage } from "@/domains/scheduling/hours";
 import { dayHref } from "@/portal/parts/shell/schedule-links";
 import { RetireDialog } from "@/portal/screens/settings/shared/retire-dialog";
 import { SettingsError } from "@/portal/screens/settings/shared/settings-error";
 import { SettingsSheet, SheetActions } from "@/portal/screens/settings/shared/settings-sheet";
+import { TextField } from "@/portal/screens/settings/shared/text-field";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 /* A provider's name and credentials, and retiring them (issue #352). Both
@@ -86,35 +86,28 @@ export function ProfileDialog({
       }
     >
       <FieldGroup>
-        <Field data-invalid={!valid || undefined}>
-          <FieldLabel htmlFor="provider-profile-name">Name</FieldLabel>
-          <Input
-            id="provider-profile-name"
-            data-initial-focus
-            required
-            maxLength={120}
-            autoComplete="off"
-            aria-invalid={!valid}
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-            }}
-          />
+        <TextField
+          id="provider-profile-name"
+          label="Name"
+          data-initial-focus
+          required
+          maxLength={120}
+          autoComplete="off"
+          aria-invalid={!valid}
+          value={name}
+          onChange={setName}
+        >
           {valid ? null : <FieldError>Enter their name as patients see it.</FieldError>}
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="provider-profile-credentials">Credentials</FieldLabel>
-          <Input
-            id="provider-profile-credentials"
-            maxLength={120}
-            autoComplete="off"
-            placeholder="MD, Gastroenterology"
-            value={credentials}
-            onChange={(event) => {
-              setCredentials(event.target.value);
-            }}
-          />
-        </Field>
+        </TextField>
+        <TextField
+          id="provider-profile-credentials"
+          label="Credentials"
+          maxLength={120}
+          autoComplete="off"
+          placeholder="MD, Gastroenterology"
+          value={credentials}
+          onChange={setCredentials}
+        />
         <SettingsError message={error} />
       </FieldGroup>
     </SettingsSheet>

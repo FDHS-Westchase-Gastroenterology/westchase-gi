@@ -70,19 +70,16 @@ export const clinicalListInputSchema = z.strictObject({
   limit: z.number().int().min(1).max(100).default(50),
   after: z.strictObject({ createdAt: timestamp, id: z.uuid() }).nullable().default(null),
 });
-export type ClinicalListInput = z.input<typeof clinicalListInputSchema>;
 
 export const clinicalReadInputSchema = z.strictObject({
   recordId: z.uuid(),
   beforeVersion: recordVersion.nullable().default(null),
 });
-export type ClinicalReadInput = z.input<typeof clinicalReadInputSchema>;
 
 export const clinicalSignersInputSchema = z.strictObject({
   afterUserId: z.uuid().nullable().default(null),
   limit: z.number().int().min(1).max(100).default(100),
 });
-export type ClinicalSignersInput = z.input<typeof clinicalSignersInputSchema>;
 
 export const CLINICAL_FAILURE_CODES = [
   "invalid_command",
@@ -220,5 +217,3 @@ export const clinicalSignersOutcomeSchema = z.union([
 ]);
 export type ClinicalCommandOutcome = z.output<typeof clinicalCommandOutcomeSchema>;
 export type ClinicalListOutcome = z.output<typeof clinicalListOutcomeSchema>;
-export type ClinicalReadOutcome = z.output<typeof clinicalReadOutcomeSchema>;
-export type ClinicalSignersOutcome = z.output<typeof clinicalSignersOutcomeSchema>;

@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 
 import { Check } from "@/design/icons";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
-import { Input } from "@/design/ui/input";
 import {
   Select,
   SelectContent,
@@ -23,6 +22,7 @@ import type {
 } from "@/domains/scheduling/contract/settings-contracts";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
 import { SettingsSheet, SheetActions } from "@/portal/screens/settings/shared/settings-sheet";
+import { TextField } from "@/portal/screens/settings/shared/text-field";
 import { useLeaveAddress } from "@/portal/screens/settings/shared/use-leave-address";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
@@ -210,21 +210,17 @@ export function TypeEditorDialog({
       }
     >
       <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="type-name-input">Name</FieldLabel>
-          <Input
-            id="type-name-input"
-            data-initial-focus
-            required
-            maxLength={120}
-            autoComplete="off"
-            placeholder="Procedure consult"
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-            }}
-          />
-        </Field>
+        <TextField
+          id="type-name-input"
+          label="Name"
+          data-initial-focus
+          required
+          maxLength={120}
+          autoComplete="off"
+          placeholder="Procedure consult"
+          value={name}
+          onChange={setName}
+        />
         <Field>
           <FieldLabel id="type-icon-label">Icon</FieldLabel>
           <ToggleGroup

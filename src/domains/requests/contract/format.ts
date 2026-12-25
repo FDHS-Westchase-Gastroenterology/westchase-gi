@@ -2,6 +2,7 @@ import type { RequestLocation } from "@/domains/practice/request-locations";
 import { locales } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 import { practiceDayNumber } from "@/platform/time/business-time";
+import { fullDay, practiceFormat, practiceMinute } from "@/platform/time/week-calendar";
 
 import type { RequestTime } from "./intake";
 import { presentationStatus } from "./workflow";
@@ -70,28 +71,25 @@ export function telHref(phone: string): string {
 }
 
 // Practice-local time: front desk staff read these in Tampa.
-const dateTime = new Intl.DateTimeFormat("en-US", {
+const dateTime = practiceFormat({
   month: "short",
   day: "numeric",
   hour: "numeric",
   minute: "2-digit",
   hour12: true,
-  timeZone: "America/New_York",
 });
 
-const dateTimeWithYear = new Intl.DateTimeFormat("en-US", {
+const dateTimeWithYear = practiceFormat({
   year: "numeric",
   month: "short",
   day: "numeric",
   hour: "numeric",
   minute: "2-digit",
   hour12: true,
-  timeZone: "America/New_York",
 });
 
 export function formatReceived(iso: string, withYear = false): string {
-  const date = new Date(iso);
-  return (withYear ? dateTimeWithYear : dateTime).format(date);
+  return (withYear ? dateTimeWithYear : dateTime)(iso);
 }
 
 /* The choice words, as the Add sheet's segmented controls offer them
@@ -146,46 +144,24 @@ export const OUTCOME_HISTORY_LABELS = {
 
 // A callback date in the front desk's practice-local phrasing:
 // "Friday, August 1 morning" (9:00 ET) / "Friday, August 1 afternoon" (1:00 ET).
-const followUpDay = new Intl.DateTimeFormat("en-US", {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-  timeZone: "America/New_York",
-});
-
-const followUpHour = new Intl.DateTimeFormat("en-US", {
-  hour: "2-digit",
-  hourCycle: "h23",
-  timeZone: "America/New_York",
-});
+function halfOfDay(iso: string): string {
+  return practiceMinute(iso) < 12 * 60 ? "morning" : "afternoon";
+}
 
 export function followUpWhenLabel(iso: string): string {
-  const date = new Date(iso);
-  const hour = Number(followUpHour.format(date));
-  const part = hour < 12 ? "morning" : "afternoon";
-  return `${followUpDay.format(date)} ${part}`;
+  return `${fullDay(iso)} ${halfOfDay(iso)}`;
 }
 
 // Compact practice-local label for queue hints: "this morning",
 // "tomorrow morning", "Friday morning", or "August 8".
-const shortWeekday = new Intl.DateTimeFormat("en-US", {
-  weekday: "long",
-  timeZone: "America/New_York",
-});
-
-const shortMonthDay = new Intl.DateTimeFormat("en-US", {
-  month: "long",
-  day: "numeric",
-  timeZone: "America/New_York",
-});
+const shortWeekday = practiceFormat({ weekday: "long" });
+const shortMonthDay = practiceFormat({ month: "long", day: "numeric" });
 
 export function followUpShortLabel(iso: string, now: Date = new Date()): string {
-  const date = new Date(iso);
-  const hour = Number(followUpHour.format(date));
-  const part = hour < 12 ? "morning" : "afternoon";
-  const dayDiff = practiceDayNumber(date) - practiceDayNumber(now);
+  const part = halfOfDay(iso);
+  const dayDiff = practiceDayNumber(new Date(iso)) - practiceDayNumber(now);
   if (dayDiff <= 0) return `this ${part}`;
   if (dayDiff === 1) return `tomorrow ${part}`;
-  if (dayDiff <= 6) return `${shortWeekday.format(date)} ${part}`;
-  return shortMonthDay.format(date);
+  if (dayDiff <= 6) return `${shortWeekday(iso)} ${part}`;
+  return shortMonthDay(iso);
 }

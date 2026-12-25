@@ -10,13 +10,13 @@ import type {
   MonthAvailabilityDay,
 } from "@/domains/scheduling/contract/read-contracts";
 import { clockLabel } from "@/platform/time/record-card-time";
+import { fullDate } from "@/platform/time/week-calendar";
 
 import {
   closedReasons,
   dayOf,
   daySubtitle,
   fullyBooked,
-  longDay,
   nearestOpen,
   openBlocks,
 } from "./card-booking-days";
@@ -283,7 +283,7 @@ export function DayPopup({
     >
       <PopoverArrow className="wgi-history-arrow wgi-day-arrow" />
       <div className="wgi-day-head">
-        <PopoverTitle className="wgi-day-title">{longDay(date)}</PopoverTitle>
+        <PopoverTitle className="wgi-day-title">{fullDate(date)}</PopoverTitle>
         <p className="wgi-day-sub">{daySubtitle(read, blocks.length, status)}</p>
       </div>
       {read === null ? null : (

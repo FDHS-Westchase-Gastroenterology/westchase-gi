@@ -1,8 +1,9 @@
 "use client";
 
-import { startTransition, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { ChevronDown, CircleAlert } from "@/design/icons";
+import { readWhileLive } from "@/design/live-read";
 import { Button } from "@/design/ui/button";
 import { CalendarDay } from "@/design/ui/calendar";
 import { Label } from "@/design/ui/label";
@@ -47,26 +48,22 @@ export function RescheduleFace({
   );
   const dateId = useId();
 
-  useEffect(() => {
-    let live = true;
-    startTransition(async () => {
-      try {
-        // react-doctor-disable-next-line react-doctor/async-defer-await -- the guard below is the staleness check, not a hoistable precondition: `live` is falsified only by this effect's cleanup, which runs while the read is in flight
-        const outcome = await readRescheduleTimes({
+  useEffect(
+    () =>
+      readWhileLive(
+        readRescheduleTimes,
+        {
           appointmentId: detail.id,
           providerId: detail.providerId,
           locationId: detail.locationId,
           date,
-        });
-        if (live) setTimes({ date, read: outcome.ok ? outcome.times : null });
-      } catch {
-        if (live) setTimes({ date, read: null });
-      }
-    });
-    return () => {
-      live = false;
-    };
-  }, [detail.id, detail.providerId, detail.locationId, date]);
+        },
+        (outcome) => {
+          setTimes({ date, read: outcome?.ok === true ? outcome.times : null });
+        },
+      ),
+    [detail.id, detail.providerId, detail.locationId, date],
+  );
 
   const shown = times?.date === date ? times : null;
   const slots = (shown?.read?.slots ?? []).filter((slot) => slot.startsAt !== detail.startsAt);

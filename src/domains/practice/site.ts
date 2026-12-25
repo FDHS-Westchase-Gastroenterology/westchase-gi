@@ -13,37 +13,19 @@ export interface OfficeHours {
   closes: string;
 }
 
+/** A wall-clock time in each locale's own twelve-hour form. */
+const officeTimeFields = {
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+  timeZone: "UTC",
+} as const;
 const officeTimeFormatters = {
-  en: new Intl.DateTimeFormat("en", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "UTC",
-  }),
-  es: new Intl.DateTimeFormat("es", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "UTC",
-  }),
-  vi: new Intl.DateTimeFormat("vi", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "UTC",
-  }),
-  ko: new Intl.DateTimeFormat("ko", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "UTC",
-  }),
-  ar: new Intl.DateTimeFormat("ar", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "UTC",
-  }),
+  en: new Intl.DateTimeFormat("en", officeTimeFields),
+  es: new Intl.DateTimeFormat("es", officeTimeFields),
+  vi: new Intl.DateTimeFormat("vi", officeTimeFields),
+  ko: new Intl.DateTimeFormat("ko", officeTimeFields),
+  ar: new Intl.DateTimeFormat("ar", officeTimeFields),
 } as const satisfies Record<Locale, Intl.DateTimeFormat>;
 
 function officeTime(value: string, locale: Locale): string {

@@ -14,7 +14,7 @@ export interface AuditLogRow {
   updated_at: string;
 }
 
-/** The audit_log columns a sentence reads. */
+/** The audit_log columns the Technical record reads. */
 export type AuditEntry = Readonly<
   Pick<AuditLogRow, "id" | "actor_email" | "action" | "entity" | "entity_id" | "detail" | "at">
 >;

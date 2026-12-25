@@ -3,13 +3,10 @@ import { randomUUID } from "node:crypto";
 import { countUndelivered } from "@/domains/notifications/server/delivery";
 import { readHomeList } from "@/domains/requests/server/home-list";
 import { requireRole } from "@/platform/session/auth";
+import { fullDay } from "@/platform/time/week-calendar";
 import { PortalReleaseHomeAnnouncement } from "@/portal/parts/shell/releases/portal-release-briefing";
 import { HomeWorkbench } from "@/portal/screens/home/dashboard/home-workbench";
-import {
-  practiceDateLine,
-  staffGreeting,
-  timeOfDayGreeting,
-} from "@/portal/screens/home/staff-greeting";
+import { staffGreeting, timeOfDayGreeting } from "@/portal/screens/home/staff-greeting";
 
 /* Home is the practice's call list, reshaped per the redesign brief: the
    header it always had, then a filter bar and one flat, attention-ordered
@@ -34,7 +31,7 @@ export default async function AdminHomePage({
   return (
     <HomeWorkbench
       greeting={staffGreeting(timeOfDayGreeting(now), session.displayName)}
-      date={practiceDateLine(now)}
+      date={fullDay(now)}
       lines={list.lines}
       nowMs={now.getTime()}
       closedCapped={list.closedCapped}

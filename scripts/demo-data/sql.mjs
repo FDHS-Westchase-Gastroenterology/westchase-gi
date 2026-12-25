@@ -2,290 +2,114 @@
    transaction. History tables (revisions, scheduling changes, the audit log) are derived inside
    the database from the inserted rows, the way each portal command writes them. */
 
-const U = "uuid";
-const TX = "text";
-const TS = "timestamptz";
-const I = "integer";
-const B = "bigint";
-const J = "jsonb";
-const D = "date";
-const BO = "boolean";
+/** The columns every row configured in Settings starts with. */
+const CONFIG = `id uuid, name text, active boolean, version bigint,
+  created_at timestamptz, updated_at timestamptz, created_by uuid, updated_by uuid`;
 
-const CONFIG = [
-  ["id", U],
-  ["name", TX],
-  ["active", BO],
-  ["version", B],
-  ["created_at", TS],
-  ["updated_at", TS],
-  ["created_by", U],
-  ["updated_by", U],
-];
-
-/** Column definitions in insert order. Billing accounts precede their entries. */
+/** Each table's columns in insert order, written as the record definition the insert reads them
+    with; every type is a single word. Billing accounts precede their entries. */
 const TABLES = [
   [
     "staff_profiles",
-    [
-      ["user_id", U],
-      ["email", TX],
-      ["display_name", TX],
-      ["role", TX],
-      ["active", BO],
-      ["created_at", TS],
-      ["updated_at", TS],
-      ["onboarded_at", TS],
-    ],
+    `user_id uuid, email text, display_name text, role text, active boolean,
+    created_at timestamptz, updated_at timestamptz, onboarded_at timestamptz`,
   ],
-  [
-    "staff_tours",
-    [
-      ["staff_user_id", U],
-      ["tour", TX],
-      ["status", TX],
-      ["recorded_at", TS],
-    ],
-  ],
+  ["staff_tours", "staff_user_id uuid, tour text, status text, recorded_at timestamptz"],
   [
     "clinical_signers",
-    [
-      ["user_id", U],
-      ["enabled", BO],
-      ["version", B],
-      ["configured_by", U],
-      ["configured_at", TS],
-    ],
+    `user_id uuid, enabled boolean, version bigint, configured_by uuid, configured_at timestamptz`,
   ],
   [
     "scheduling_locations",
-    [
-      ...CONFIG,
-      ["request_location", TX],
-      ["street", TX],
-      ["city", TX],
-      ["region", TX],
-      ["postal", TX],
-      ["maps_query", TX],
-    ],
+    `${CONFIG},
+    request_location text, street text, city text, region text, postal text, maps_query text`,
   ],
-  ["scheduling_providers", [...CONFIG, ["credentials", TX], ["bookable", BO], ["sort_order", I]]],
+  ["scheduling_providers", `${CONFIG}, credentials text, bookable boolean, sort_order integer`],
   [
     "appointment_types",
-    [
-      ...CONFIG,
-      ["duration_minutes", I],
-      ["buffer_before_minutes", I],
-      ["buffer_after_minutes", I],
-      ["sort_order", I],
-      ["icon", TX],
-      ["description", TX],
-    ],
+    `${CONFIG},
+    duration_minutes integer, buffer_before_minutes integer, buffer_after_minutes integer,
+    sort_order integer, icon text, description text`,
   ],
-  [
-    "appointment_type_providers",
-    [
-      ["appointment_type_id", U],
-      ["provider_id", U],
-    ],
-  ],
+  ["appointment_type_providers", "appointment_type_id uuid, provider_id uuid"],
   [
     "location_hours",
-    [
-      ["location_id", U],
-      ["weekday", I],
-      ["open_minute", I],
-      ["close_minute", I],
-    ],
+    "location_id uuid, weekday integer, open_minute integer, close_minute integer",
   ],
   [
     "location_closures",
-    [
-      ["id", U],
-      ["location_id", U],
-      ["closed_on", D],
-      ["note", TX],
-      ["created_at", TS],
-      ["created_by", U],
-    ],
+    `id uuid, location_id uuid, closed_on date, note text,
+    created_at timestamptz, created_by uuid`,
   ],
   [
     "provider_hours",
-    [
-      ["id", U],
-      ["provider_id", U],
-      ["location_id", U],
-      ["weekday", I],
-      ["open_minute", I],
-      ["close_minute", I],
-      ["valid_from", D],
-    ],
+    `id uuid, provider_id uuid, location_id uuid,
+    weekday integer, open_minute integer, close_minute integer, valid_from date`,
   ],
   [
     "provider_time_exceptions",
-    [
-      ["id", U],
-      ["provider_id", U],
-      ["location_id", U],
-      ["kind", TX],
-      ["reason", TX],
-      ["starts_at", TS],
-      ["ends_at", TS],
-    ],
+    `id uuid, provider_id uuid, location_id uuid, kind text, reason text,
+    starts_at timestamptz, ends_at timestamptz`,
   ],
   [
     "patients",
-    [
-      ["id", U],
-      ["name", TX],
-      ["date_of_birth", D],
-      ["phone", TX],
-      ["email", TX],
-      ["version", B],
-      ["created_at", TS],
-      ["updated_at", TS],
-      ["created_by", U],
-      ["updated_by", U],
-    ],
+    `id uuid, name text, date_of_birth date, phone text, email text, version bigint,
+    created_at timestamptz, updated_at timestamptz, created_by uuid, updated_by uuid`,
   ],
   [
     "requests",
-    [
-      ["id", U],
-      ["name", TX],
-      ["phone", TX],
-      ["email", TX],
-      ["location", TX],
-      ["preferred_time", TX],
-      ["message", TX],
-      ["locale", TX],
-      ["source_path", TX],
-      ["status", TX],
-      ["created_at", TS],
-      ["updated_at", TS],
-      ["follow_up_at", TS],
-      ["record_handoff_at", TS],
-      ["closed_at", TS],
-      ["closure_reason", TX],
-      ["appointment_at", TS],
-      ["version", B],
-    ],
+    `id uuid, name text, phone text, email text, location text, preferred_time text,
+    message text, locale text, source_path text, status text,
+    created_at timestamptz, updated_at timestamptz, follow_up_at timestamptz,
+    record_handoff_at timestamptz, closed_at timestamptz, closure_reason text,
+    appointment_at timestamptz, version bigint`,
   ],
   [
     "request_transitions",
-    [
-      ["id", U],
-      ["request_id", U],
-      ["from_state", TX],
-      ["to_state", TX],
-      ["command", TX],
-      ["actor_email", TX],
-      ["resulting_version", B],
-      ["idempotency_key", U],
-      ["occurred_at", TS],
-      ["reason_code", TX],
-      ["provenance", TX],
-      ["prior_snapshot", J],
-      ["call_again_at", TS],
-      ["appointment_at", TS],
-    ],
+    `id uuid, request_id uuid, from_state text, to_state text, command text, actor_email text,
+    resulting_version bigint, idempotency_key uuid, occurred_at timestamptz,
+    reason_code text, provenance text, prior_snapshot jsonb,
+    call_again_at timestamptz, appointment_at timestamptz`,
   ],
   [
     "request_events",
-    [
-      ["id", U],
-      ["request_id", U],
-      ["type", TX],
-      ["status", TX],
-      ["meta", J],
-      ["created_at", TS],
-      ["updated_at", TS],
-    ],
+    `id uuid, request_id uuid, type text, status text, meta jsonb,
+    created_at timestamptz, updated_at timestamptz`,
   ],
   [
     "patient_request_links",
-    [
-      ["request_id", U],
-      ["patient_id", U],
-      ["linked_at", TS],
-      ["linked_by", U],
-    ],
+    "request_id uuid, patient_id uuid, linked_at timestamptz, linked_by uuid",
   ],
   [
     "appointments",
-    [
-      ["id", U],
-      ["patient_id", U],
-      ["provider_id", U],
-      ["location_id", U],
-      ["appointment_type_id", U],
-      ["source_request_id", U],
-      ["starts_at", TS],
-      ["ends_at", TS],
-      ["duration_minutes", I],
-      ["buffer_before_minutes", I],
-      ["buffer_after_minutes", I],
-      ["reserved_from", TS],
-      ["reserved_until", TS],
-      ["status", TX],
-      ["reason", TX],
-      ["version", B],
-      ["created_at", TS],
-      ["updated_at", TS],
-      ["created_by", U],
-      ["updated_by", U],
-      ["request_workflow_managed", BO],
-    ],
+    `id uuid, patient_id uuid, provider_id uuid, location_id uuid,
+    appointment_type_id uuid, source_request_id uuid,
+    starts_at timestamptz, ends_at timestamptz,
+    duration_minutes integer, buffer_before_minutes integer, buffer_after_minutes integer,
+    reserved_from timestamptz, reserved_until timestamptz,
+    status text, reason text, version bigint,
+    created_at timestamptz, updated_at timestamptz, created_by uuid, updated_by uuid,
+    request_workflow_managed boolean`,
   ],
   [
     "patient_clinical_records",
-    [
-      ["id", U],
-      ["patient_id", U],
-      ["appointment_id", U],
-      ["record_kind", TX],
-      ["title", TX],
-      ["service_date", D],
-      ["note_text", TX],
-      ["status", TX],
-      ["version", B],
-      ["author_id", U],
-      ["author_email", TX],
-      ["signed_by", U],
-      ["signed_by_email", TX],
-      ["signed_at", TS],
-      ["created_at", TS],
-      ["updated_at", TS],
-      ["updated_by", U],
-    ],
+    `id uuid, patient_id uuid, appointment_id uuid,
+    record_kind text, title text, service_date date, note_text text, status text, version bigint,
+    author_id uuid, author_email text,
+    signed_by uuid, signed_by_email text, signed_at timestamptz,
+    created_at timestamptz, updated_at timestamptz, updated_by uuid`,
   ],
   [
     "patient_billing_accounts",
-    [
-      ["patient_id", U],
-      ["currency", TX],
-      ["balance_cents", B],
-      ["version", B],
-      ["created_at", TS],
-      ["updated_at", TS],
-    ],
+    `patient_id uuid, currency text, balance_cents bigint, version bigint,
+    created_at timestamptz, updated_at timestamptz`,
   ],
   [
     "patient_billing_entries",
-    [
-      ["id", U],
-      ["patient_id", U],
-      ["appointment_id", U],
-      ["kind", TX],
-      ["amount_cents", B],
-      ["resulting_balance_cents", B],
-      ["version", B],
-      ["description", TX],
-      ["service_date", D],
-      ["payment_method", TX],
-      ["actor_id", U],
-      ["actor_email", TX],
-      ["occurred_at", TS],
-    ],
+    `id uuid, patient_id uuid, appointment_id uuid, kind text,
+    amount_cents bigint, resulting_balance_cents bigint, version bigint,
+    description text, service_date date, payment_method text,
+    actor_id uuid, actor_email text, occurred_at timestamptz`,
   ],
 ];
 
@@ -329,11 +153,11 @@ function json(value) {
 
 const literal = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
-function insert(table, defs, rows) {
+function insert(table, definition, rows) {
   if (!rows.length) return "";
-  const cols = defs.map(([c]) => c).join(",");
-  const recordset = defs.map(([c, t]) => `${c} ${t}`).join(",");
-  return `insert into public.${table} (${cols})\n  select ${cols} from jsonb_to_recordset(${json(rows)}) as x(${recordset});\n`;
+  const columns = definition.split(",").map((column) => column.trim());
+  const names = columns.map((column) => column.split(" ")[0]).join(",");
+  return `insert into public.${table} (${names})\n  select ${names} from jsonb_to_recordset(${json(rows)}) as x(${columns.join(",")});\n`;
 }
 
 const audit = (select) =>
@@ -362,11 +186,11 @@ end if;\n`;
   sql += `update public.scheduling_practice set booking_interval_minutes = 60, version = 1, updated_by = null, updated_at = now();\n`;
   sql += `delete from public.staff_profiles where user_id <> ${operator} and (role <> 'admin' or email like '%@example.test');\n`;
 
-  for (const [table, defs] of TABLES) {
+  for (const [table, definition] of TABLES) {
     /* Inserting providers and types pairs every provider with every type; the dataset's own
        pairs replace those defaults. */
     if (table === "appointment_type_providers") sql += `delete from public.${table};\n`;
-    sql += insert(table, defs, rows[table]);
+    sql += insert(table, definition, rows[table]);
   }
   // Explicit booking orders leave the identity sequences behind; a new row takes the next position.
   for (const table of ["scheduling_providers", "appointment_types"])

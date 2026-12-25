@@ -3,7 +3,7 @@
 import { Popover, PopoverArrow, PopoverContent } from "@/design/ui/popover";
 import type { PopoverHandle } from "@/design/ui/popover-behavior";
 import type {
-  WeekAppointmentCell,
+  AppointmentCell,
   WeekOpenCell,
 } from "@/portal/screens/schedule/grid/schedule-week-model";
 import { useSchedulePeople } from "@/portal/screens/schedule/search/schedule-people";
@@ -37,7 +37,7 @@ import "@/portal/screens/schedule/week/schedule-week.css";
    the week re-reads; one that fails keeps the card open and says why. */
 
 export type WeekCardPayload =
-  | { readonly kind: "appointment"; readonly cell: WeekAppointmentCell }
+  | { readonly kind: "appointment"; readonly cell: Pick<AppointmentCell, "id" | "name"> }
   | { readonly kind: "open"; readonly cell: WeekOpenCell };
 
 const CARD_COLLISION = { side: "flip", align: "shift", fallbackAxisSide: "end" } as const;

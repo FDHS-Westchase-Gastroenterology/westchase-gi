@@ -6,103 +6,14 @@
 // VI/KO/AR bodies mirror the EN tree and are machine translations
 // (2026-07-08) pending native-speaker verification by clinic staff.
 
-import { bringSection, remindersSection, followUpSection } from "./builders";
+import { checks, note, p, section, standardSections, unheaded } from "./builders";
+import type { Flavor } from "./builders";
 import { EN, ES_T, ES_O, VI, KO, AR } from "./common";
 import type { PrepDoc, PrepSection } from "./types";
 
 /* ------------------------------------------------------------------ *
    EGD — esophagogastroduodenoscopy (EN p. 25; ES p. 24)
  * ------------------------------------------------------------------ */
-
-const egdFrontEn: PrepSection[] = [
-  {
-    blocks: [
-      { kind: "p", text: EN.readCarefully },
-      { kind: "p", text: "**The day before your procedure:** ___" },
-      {
-        kind: "note",
-        text: [
-          "**Do not eat solid foods after seven (7) PM.**",
-          "**Do not drink any liquids after midnight (12 AM).**",
-        ],
-      },
-      { kind: "p", text: EN.appointmentLine },
-      { kind: "note", text: [EN.dayOfNpo] },
-    ],
-  },
-];
-
-const egdFrontEs: PrepSection[] = [
-  {
-    blocks: [
-      { kind: "p", text: ES_O.readCarefully },
-      { kind: "p", text: "**El día antes de su procedimiento:** ___" },
-      {
-        kind: "note",
-        text: [
-          "**No comer ni ingerir sólidos después de las 7:00 PM.**",
-          "**No ingerir líquidos después de la medianoche (12:00 AM).**",
-        ],
-      },
-      { kind: "p", text: ES_O.appointmentLine },
-      { kind: "note", text: [ES_O.dayOfNpo] },
-    ],
-  },
-];
-
-const egdFrontVi: PrepSection[] = [
-  {
-    blocks: [
-      { kind: "p", text: VI.readCarefully },
-      { kind: "p", text: "**Ngày trước ngày làm thủ thuật của quý vị:** ___" },
-      {
-        kind: "note",
-        text: [
-          "**Không ăn thức ăn đặc sau bảy (7) giờ tối.**",
-          "**Không uống bất kỳ chất lỏng nào sau nửa đêm (12 giờ đêm).**",
-        ],
-      },
-      { kind: "p", text: VI.appointmentLine },
-      { kind: "note", text: [VI.dayOfNpo] },
-    ],
-  },
-];
-
-const egdFrontKo: PrepSection[] = [
-  {
-    blocks: [
-      { kind: "p", text: KO.readCarefully },
-      { kind: "p", text: "**시술 전날:** ___" },
-      {
-        kind: "note",
-        text: [
-          "**오후 7시 이후에는 고형 음식을 드시지 마십시오.**",
-          "**자정(밤 12시) 이후에는 어떤 액체도 마시지 마십시오.**",
-        ],
-      },
-      { kind: "p", text: KO.appointmentLine },
-      { kind: "note", text: [KO.dayOfNpo] },
-    ],
-  },
-];
-
-const egdFrontAr: PrepSection[] = [
-  {
-    blocks: [
-      { kind: "p", text: AR.readCarefully },
-      { kind: "p", text: "**اليوم السابق لإجرائك:** ___" },
-      {
-        kind: "note",
-        text: [
-          "**لا تأكل أطعمة صلبة بعد الساعة السابعة (7) مساءً.**",
-          "**لا تشرب أي سوائل بعد منتصف الليل (الساعة 12 صباحًا).**",
-        ],
-      },
-      { kind: "p", text: AR.appointmentLine },
-      { kind: "note", text: [AR.dayOfNpo] },
-    ],
-  },
-];
 
 const egd: PrepDoc = {
   slug: "egd",
@@ -133,113 +44,93 @@ const egd: PrepDoc = {
   sourceLangs: ["en", "es"],
   sections: {
     en: [
-      ...egdFrontEn,
-      bringSection(EN),
-      remindersSection(EN, { fiber: false }),
-      followUpSection(EN),
+      unheaded(
+        p(EN.readCarefully),
+        p("**The day before your procedure:** ___"),
+        note(
+          "**Do not eat solid foods after seven (7) PM.**",
+          "**Do not drink any liquids after midnight (12 AM).**",
+        ),
+        p(EN.appointmentLine),
+        note(EN.dayOfNpo),
+      ),
+      ...standardSections(EN, { fiber: false }),
     ],
     es: [
-      ...egdFrontEs,
-      bringSection(ES_O),
+      unheaded(
+        p(ES_O.readCarefully),
+        p("**El día antes de su procedimiento:** ___"),
+        note(
+          "**No comer ni ingerir sólidos después de las 7:00 PM.**",
+          "**No ingerir líquidos después de la medianoche (12:00 AM).**",
+        ),
+        p(ES_O.appointmentLine),
+        note(ES_O.dayOfNpo),
+      ),
+
       // The practice's Spanish EGD sheet includes the fiber reminder the
       // English sheet omits — kept per side (verified against the scan).
-      remindersSection(ES_O, { fiber: true }),
-      followUpSection(ES_O),
+      ...standardSections(ES_O, { fiber: true }),
     ],
     vi: [
-      ...egdFrontVi,
-      bringSection(VI),
-      remindersSection(VI, { fiber: false }),
-      followUpSection(VI),
+      unheaded(
+        p(VI.readCarefully),
+        p("**Ngày trước ngày làm thủ thuật của quý vị:** ___"),
+        note(
+          "**Không ăn thức ăn đặc sau bảy (7) giờ tối.**",
+          "**Không uống bất kỳ chất lỏng nào sau nửa đêm (12 giờ đêm).**",
+        ),
+        p(VI.appointmentLine),
+        note(VI.dayOfNpo),
+      ),
+      ...standardSections(VI, { fiber: false }),
     ],
     ko: [
-      ...egdFrontKo,
-      bringSection(KO),
-      remindersSection(KO, { fiber: false }),
-      followUpSection(KO),
+      unheaded(
+        p(KO.readCarefully),
+        p("**시술 전날:** ___"),
+        note(
+          "**오후 7시 이후에는 고형 음식을 드시지 마십시오.**",
+          "**자정(밤 12시) 이후에는 어떤 액체도 마시지 마십시오.**",
+        ),
+        p(KO.appointmentLine),
+        note(KO.dayOfNpo),
+      ),
+      ...standardSections(KO, { fiber: false }),
     ],
     ar: [
-      ...egdFrontAr,
-      bringSection(AR),
-      remindersSection(AR, { fiber: false }),
-      followUpSection(AR),
+      unheaded(
+        p(AR.readCarefully),
+        p("**اليوم السابق لإجرائك:** ___"),
+        note(
+          "**لا تأكل أطعمة صلبة بعد الساعة السابعة (7) مساءً.**",
+          "**لا تشرب أي سوائل بعد منتصف الليل (الساعة 12 صباحًا).**",
+        ),
+        p(AR.appointmentLine),
+        note(AR.dayOfNpo),
+      ),
+      ...standardSections(AR, { fiber: false }),
     ],
   },
 };
 
+/** The Bravo and Halo sheets: what to do in the days before, then the day of the procedure. */
+function preparationsSheet(
+  f: Flavor,
+  heading: string,
+  preparations: readonly string[],
+): PrepSection[] {
+  return [
+    unheaded(p(f.readCarefully)),
+    section(heading, [checks(...preparations)]),
+    unheaded(p(f.appointmentLine), note(f.dayOfNpo)),
+    ...standardSections(f, { fiber: false }),
+  ];
+}
+
 /* ------------------------------------------------------------------ *
    Bravo pH study (scan p. 26, EN)
  * ------------------------------------------------------------------ */
-
-const bravoPriorEn: PrepSection = {
-  heading: "Preparations prior to your procedure date",
-  blocks: [
-    {
-      kind: "list",
-      style: "check",
-      items: [
-        "**Five (5) days prior to your procedure date: STOP taking your proton pump inhibitor (PPI) medication.** PPI medications are: Omeprazole (Prilosec), Pantoprazole (Protonix), Lansoprazole (Prevacid), Rabeprazole (Aciphex), Zegerid, Nexium, and Dexilant.",
-        "**Do not eat or drink after midnight the night before your procedure date.**",
-      ],
-    },
-  ],
-};
-
-const bravoPriorEs: PrepSection = {
-  heading: "Preparativos antes de la fecha de su procedimiento",
-  blocks: [
-    {
-      kind: "list",
-      style: "check",
-      items: [
-        "**Cinco (5) días antes de la fecha de su procedimiento: DEJE de tomar su medicamento inhibidor de la bomba de protones (IBP).** Los IBP son: Omeprazol (Prilosec), Pantoprazol (Protonix), Lansoprazol (Prevacid), Rabeprazol (Aciphex), Zegerid, Nexium y Dexilant.",
-        "**No coma ni beba después de la medianoche, la noche anterior a la fecha de su procedimiento.**",
-      ],
-    },
-  ],
-};
-
-const bravoPriorVi: PrepSection = {
-  heading: "Chuẩn bị trước ngày làm thủ thuật của quý vị",
-  blocks: [
-    {
-      kind: "list",
-      style: "check",
-      items: [
-        "**Năm (5) ngày trước ngày làm thủ thuật của quý vị: NGỪNG dùng thuốc ức chế bơm proton (PPI).** Các thuốc PPI là: Omeprazole (Prilosec), Pantoprazole (Protonix), Lansoprazole (Prevacid), Rabeprazole (Aciphex), Zegerid, Nexium và Dexilant.",
-        "**Không ăn hoặc uống sau nửa đêm vào đêm trước ngày làm thủ thuật của quý vị.**",
-      ],
-    },
-  ],
-};
-
-const bravoPriorKo: PrepSection = {
-  heading: "시술 날짜 전 준비 사항",
-  blocks: [
-    {
-      kind: "list",
-      style: "check",
-      items: [
-        "**시술 날짜 다섯(5)일 전: 양성자 펌프 억제제(PPI) 복용을 중단하십시오.** PPI 약물은 다음과 같습니다: Omeprazole (Prilosec), Pantoprazole (Protonix), Lansoprazole (Prevacid), Rabeprazole (Aciphex), Zegerid, Nexium, Dexilant.",
-        "**시술 날짜 전날 밤 자정 이후에는 먹거나 마시지 마십시오.**",
-      ],
-    },
-  ],
-};
-
-const bravoPriorAr: PrepSection = {
-  heading: "التحضيرات قبل موعد إجرائك",
-  blocks: [
-    {
-      kind: "list",
-      style: "check",
-      items: [
-        "**قبل خمسة (5) أيام من موعد إجرائك: توقف عن تناول دواء مثبط مضخة البروتون (PPI).** أدوية PPI هي: Omeprazole (Prilosec)، Pantoprazole (Protonix)، Lansoprazole (Prevacid)، Rabeprazole (Aciphex)، Zegerid، Nexium، وDexilant.",
-        "**لا تأكل أو تشرب بعد منتصف الليل في الليلة السابقة لموعد إجرائك.**",
-      ],
-    },
-  ],
-};
 
 const bravo: PrepDoc = {
   slug: "bravo",
@@ -269,147 +160,32 @@ const bravo: PrepDoc = {
   sourcePages: "26",
   sourceLangs: ["en"],
   sections: {
-    en: [
-      { blocks: [{ kind: "p", text: EN.readCarefully }] },
-      bravoPriorEn,
-      {
-        blocks: [
-          { kind: "p", text: EN.appointmentLine },
-          { kind: "note", text: [EN.dayOfNpo] },
-        ],
-      },
-      bringSection(EN),
-      remindersSection(EN, { fiber: false }),
-      followUpSection(EN),
-    ],
-    es: [
-      { blocks: [{ kind: "p", text: ES_T.readCarefully }] },
-      bravoPriorEs,
-      {
-        blocks: [
-          { kind: "p", text: ES_T.appointmentLine },
-          { kind: "note", text: [ES_T.dayOfNpo] },
-        ],
-      },
-      bringSection(ES_T),
-      remindersSection(ES_T, { fiber: false }),
-      followUpSection(ES_T),
-    ],
-    vi: [
-      { blocks: [{ kind: "p", text: VI.readCarefully }] },
-      bravoPriorVi,
-      {
-        blocks: [
-          { kind: "p", text: VI.appointmentLine },
-          { kind: "note", text: [VI.dayOfNpo] },
-        ],
-      },
-      bringSection(VI),
-      remindersSection(VI, { fiber: false }),
-      followUpSection(VI),
-    ],
-    ko: [
-      { blocks: [{ kind: "p", text: KO.readCarefully }] },
-      bravoPriorKo,
-      {
-        blocks: [
-          { kind: "p", text: KO.appointmentLine },
-          { kind: "note", text: [KO.dayOfNpo] },
-        ],
-      },
-      bringSection(KO),
-      remindersSection(KO, { fiber: false }),
-      followUpSection(KO),
-    ],
-    ar: [
-      { blocks: [{ kind: "p", text: AR.readCarefully }] },
-      bravoPriorAr,
-      {
-        blocks: [
-          { kind: "p", text: AR.appointmentLine },
-          { kind: "note", text: [AR.dayOfNpo] },
-        ],
-      },
-      bringSection(AR),
-      remindersSection(AR, { fiber: false }),
-      followUpSection(AR),
-    ],
+    en: preparationsSheet(EN, "Preparations prior to your procedure date", [
+      "**Five (5) days prior to your procedure date: STOP taking your proton pump inhibitor (PPI) medication.** PPI medications are: Omeprazole (Prilosec), Pantoprazole (Protonix), Lansoprazole (Prevacid), Rabeprazole (Aciphex), Zegerid, Nexium, and Dexilant.",
+      "**Do not eat or drink after midnight the night before your procedure date.**",
+    ]),
+    es: preparationsSheet(ES_T, "Preparativos antes de la fecha de su procedimiento", [
+      "**Cinco (5) días antes de la fecha de su procedimiento: DEJE de tomar su medicamento inhibidor de la bomba de protones (IBP).** Los IBP son: Omeprazol (Prilosec), Pantoprazol (Protonix), Lansoprazol (Prevacid), Rabeprazol (Aciphex), Zegerid, Nexium y Dexilant.",
+      "**No coma ni beba después de la medianoche, la noche anterior a la fecha de su procedimiento.**",
+    ]),
+    vi: preparationsSheet(VI, "Chuẩn bị trước ngày làm thủ thuật của quý vị", [
+      "**Năm (5) ngày trước ngày làm thủ thuật của quý vị: NGỪNG dùng thuốc ức chế bơm proton (PPI).** Các thuốc PPI là: Omeprazole (Prilosec), Pantoprazole (Protonix), Lansoprazole (Prevacid), Rabeprazole (Aciphex), Zegerid, Nexium và Dexilant.",
+      "**Không ăn hoặc uống sau nửa đêm vào đêm trước ngày làm thủ thuật của quý vị.**",
+    ]),
+    ko: preparationsSheet(KO, "시술 날짜 전 준비 사항", [
+      "**시술 날짜 다섯(5)일 전: 양성자 펌프 억제제(PPI) 복용을 중단하십시오.** PPI 약물은 다음과 같습니다: Omeprazole (Prilosec), Pantoprazole (Protonix), Lansoprazole (Prevacid), Rabeprazole (Aciphex), Zegerid, Nexium, Dexilant.",
+      "**시술 날짜 전날 밤 자정 이후에는 먹거나 마시지 마십시오.**",
+    ]),
+    ar: preparationsSheet(AR, "التحضيرات قبل موعد إجرائك", [
+      "**قبل خمسة (5) أيام من موعد إجرائك: توقف عن تناول دواء مثبط مضخة البروتون (PPI).** أدوية PPI هي: Omeprazole (Prilosec)، Pantoprazole (Protonix)، Lansoprazole (Prevacid)، Rabeprazole (Aciphex)، Zegerid، Nexium، وDexilant.",
+      "**لا تأكل أو تشرب بعد منتصف الليل في الليلة السابقة لموعد إجرائك.**",
+    ]),
   },
 };
 
 /* ------------------------------------------------------------------ *
    Halo ablation (scan p. 19, EN)
  * ------------------------------------------------------------------ */
-
-const haloPriorEn: PrepSection = {
-  heading: "Preparations prior to your procedure date",
-  blocks: [
-    {
-      kind: "list",
-      style: "check",
-      items: [
-        "**Five (5) days prior to your procedure date: INCREASE your proton pump inhibitor (PPI) medication to twice a day.** PPI medications are: Omeprazole (Prilosec), Pantoprazole (Protonix), Lansoprazole (Prevacid), Rabeprazole (Aciphex), Zegerid, Nexium, and Dexilant.",
-        "**Do not eat or drink after midnight the night before the procedure date.**",
-      ],
-    },
-  ],
-};
-
-const haloPriorEs: PrepSection = {
-  heading: "Preparativos antes de la fecha de su procedimiento",
-  blocks: [
-    {
-      kind: "list",
-      style: "check",
-      items: [
-        "**Cinco (5) días antes de la fecha de su procedimiento: AUMENTE su medicamento inhibidor de la bomba de protones (IBP) a dos veces al día.** Los IBP son: Omeprazol (Prilosec), Pantoprazol (Protonix), Lansoprazol (Prevacid), Rabeprazol (Aciphex), Zegerid, Nexium y Dexilant.",
-        "**No coma ni beba después de la medianoche, la noche anterior a la fecha del procedimiento.**",
-      ],
-    },
-  ],
-};
-
-const haloPriorVi: PrepSection = {
-  heading: "Chuẩn bị trước ngày làm thủ thuật của quý vị",
-  blocks: [
-    {
-      kind: "list",
-      style: "check",
-      items: [
-        "**Năm (5) ngày trước ngày làm thủ thuật của quý vị: TĂNG thuốc ức chế bơm proton (PPI) lên hai lần mỗi ngày.** Các thuốc PPI là: Omeprazole (Prilosec), Pantoprazole (Protonix), Lansoprazole (Prevacid), Rabeprazole (Aciphex), Zegerid, Nexium và Dexilant.",
-        "**Không ăn hoặc uống sau nửa đêm vào đêm trước ngày làm thủ thuật.**",
-      ],
-    },
-  ],
-};
-
-const haloPriorKo: PrepSection = {
-  heading: "시술 날짜 전 준비 사항",
-  blocks: [
-    {
-      kind: "list",
-      style: "check",
-      items: [
-        "**시술 날짜 다섯(5)일 전: 양성자 펌프 억제제(PPI) 복용을 하루 두 번으로 늘리십시오.** PPI 약물은 다음과 같습니다: Omeprazole (Prilosec), Pantoprazole (Protonix), Lansoprazole (Prevacid), Rabeprazole (Aciphex), Zegerid, Nexium, Dexilant.",
-        "**시술 날짜 전날 밤 자정 이후에는 먹거나 마시지 마십시오.**",
-      ],
-    },
-  ],
-};
-
-const haloPriorAr: PrepSection = {
-  heading: "التحضيرات قبل موعد إجرائك",
-  blocks: [
-    {
-      kind: "list",
-      style: "check",
-      items: [
-        "**قبل خمسة (5) أيام من موعد إجرائك: زِد دواء مثبط مضخة البروتون (PPI) إلى مرتين يوميًا.** أدوية PPI هي: Omeprazole (Prilosec)، Pantoprazole (Protonix)، Lansoprazole (Prevacid)، Rabeprazole (Aciphex)، Zegerid، Nexium، وDexilant.",
-        "**لا تأكل أو تشرب بعد منتصف الليل في الليلة السابقة لموعد الإجراء.**",
-      ],
-    },
-  ],
-};
 
 const halo: PrepDoc = {
   slug: "halo",
@@ -439,71 +215,26 @@ const halo: PrepDoc = {
   sourcePages: "19",
   sourceLangs: ["en"],
   sections: {
-    en: [
-      { blocks: [{ kind: "p", text: EN.readCarefully }] },
-      haloPriorEn,
-      {
-        blocks: [
-          { kind: "p", text: EN.appointmentLine },
-          { kind: "note", text: [EN.dayOfNpo] },
-        ],
-      },
-      bringSection(EN),
-      remindersSection(EN, { fiber: false }),
-      followUpSection(EN),
-    ],
-    es: [
-      { blocks: [{ kind: "p", text: ES_T.readCarefully }] },
-      haloPriorEs,
-      {
-        blocks: [
-          { kind: "p", text: ES_T.appointmentLine },
-          { kind: "note", text: [ES_T.dayOfNpo] },
-        ],
-      },
-      bringSection(ES_T),
-      remindersSection(ES_T, { fiber: false }),
-      followUpSection(ES_T),
-    ],
-    vi: [
-      { blocks: [{ kind: "p", text: VI.readCarefully }] },
-      haloPriorVi,
-      {
-        blocks: [
-          { kind: "p", text: VI.appointmentLine },
-          { kind: "note", text: [VI.dayOfNpo] },
-        ],
-      },
-      bringSection(VI),
-      remindersSection(VI, { fiber: false }),
-      followUpSection(VI),
-    ],
-    ko: [
-      { blocks: [{ kind: "p", text: KO.readCarefully }] },
-      haloPriorKo,
-      {
-        blocks: [
-          { kind: "p", text: KO.appointmentLine },
-          { kind: "note", text: [KO.dayOfNpo] },
-        ],
-      },
-      bringSection(KO),
-      remindersSection(KO, { fiber: false }),
-      followUpSection(KO),
-    ],
-    ar: [
-      { blocks: [{ kind: "p", text: AR.readCarefully }] },
-      haloPriorAr,
-      {
-        blocks: [
-          { kind: "p", text: AR.appointmentLine },
-          { kind: "note", text: [AR.dayOfNpo] },
-        ],
-      },
-      bringSection(AR),
-      remindersSection(AR, { fiber: false }),
-      followUpSection(AR),
-    ],
+    en: preparationsSheet(EN, "Preparations prior to your procedure date", [
+      "**Five (5) days prior to your procedure date: INCREASE your proton pump inhibitor (PPI) medication to twice a day.** PPI medications are: Omeprazole (Prilosec), Pantoprazole (Protonix), Lansoprazole (Prevacid), Rabeprazole (Aciphex), Zegerid, Nexium, and Dexilant.",
+      "**Do not eat or drink after midnight the night before the procedure date.**",
+    ]),
+    es: preparationsSheet(ES_T, "Preparativos antes de la fecha de su procedimiento", [
+      "**Cinco (5) días antes de la fecha de su procedimiento: AUMENTE su medicamento inhibidor de la bomba de protones (IBP) a dos veces al día.** Los IBP son: Omeprazol (Prilosec), Pantoprazol (Protonix), Lansoprazol (Prevacid), Rabeprazol (Aciphex), Zegerid, Nexium y Dexilant.",
+      "**No coma ni beba después de la medianoche, la noche anterior a la fecha del procedimiento.**",
+    ]),
+    vi: preparationsSheet(VI, "Chuẩn bị trước ngày làm thủ thuật của quý vị", [
+      "**Năm (5) ngày trước ngày làm thủ thuật của quý vị: TĂNG thuốc ức chế bơm proton (PPI) lên hai lần mỗi ngày.** Các thuốc PPI là: Omeprazole (Prilosec), Pantoprazole (Protonix), Lansoprazole (Prevacid), Rabeprazole (Aciphex), Zegerid, Nexium và Dexilant.",
+      "**Không ăn hoặc uống sau nửa đêm vào đêm trước ngày làm thủ thuật.**",
+    ]),
+    ko: preparationsSheet(KO, "시술 날짜 전 준비 사항", [
+      "**시술 날짜 다섯(5)일 전: 양성자 펌프 억제제(PPI) 복용을 하루 두 번으로 늘리십시오.** PPI 약물은 다음과 같습니다: Omeprazole (Prilosec), Pantoprazole (Protonix), Lansoprazole (Prevacid), Rabeprazole (Aciphex), Zegerid, Nexium, Dexilant.",
+      "**시술 날짜 전날 밤 자정 이후에는 먹거나 마시지 마십시오.**",
+    ]),
+    ar: preparationsSheet(AR, "التحضيرات قبل موعد إجرائك", [
+      "**قبل خمسة (5) أيام من موعد إجرائك: زِد دواء مثبط مضخة البروتون (PPI) إلى مرتين يوميًا.** أدوية PPI هي: Omeprazole (Prilosec)، Pantoprazole (Protonix)، Lansoprazole (Prevacid)، Rabeprazole (Aciphex)، Zegerid، Nexium، وDexilant.",
+      "**لا تأكل أو تشرب بعد منتصف الليل في الليلة السابقة لموعد الإجراء.**",
+    ]),
   },
 };
 

@@ -1,7 +1,6 @@
 import type { DayProvider, DaySchedule } from "@/domains/scheduling/contract/grid-contracts";
 import {
   addDays,
-  appointmentAt,
   dayTitle,
   parseDay,
   practiceTime,
@@ -11,7 +10,7 @@ import {
 import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
 import { countFor, listJoin } from "@/portal/screens/schedule/grid/schedule-week-model";
 import type {
-  WeekAppointmentCell,
+  AppointmentCell,
   WeekCount,
   WeekOpenCell,
 } from "@/portal/screens/schedule/grid/schedule-week-model";
@@ -53,7 +52,7 @@ const TAG = {
 /** Check in is offered from an hour before the visit until it ends. */
 const CHECK_IN_LEAD_MS = 3_600_000;
 
-export interface DayAppointmentCell extends WeekAppointmentCell {
+export interface DayAppointmentCell extends AppointmentCell {
   readonly version: number;
   readonly providerName: string;
   /** A scheduled visit that has not started can be dragged to another time. */
@@ -67,15 +66,11 @@ export interface DayAppointmentCell extends WeekAppointmentCell {
   readonly endsAt: string;
   /** When Check in shows, in epoch milliseconds; null once it cannot. */
   readonly checkIn: { readonly from: number; readonly until: number } | null;
-  /** "Wed, Sep 16 at 2:00 PM · Dr. John Chang, Tampa": a toast's second line. */
-  readonly detail: string;
 }
 
 export interface DayOpenCell extends WeekOpenCell {
   /** "1 hour open". */
   readonly length: string;
-  /** "Wed, Sep 16 at 2:00 PM · Dr. John Chang, Tampa": the booked toast's second line. */
-  readonly detail: string;
 }
 
 export type DayCell = DayAppointmentCell | DayOpenCell;
@@ -95,8 +90,6 @@ export interface DayColumn {
 export interface ScheduleDay {
   readonly date: string;
   readonly today: string;
-  readonly observedAt: string;
-  readonly isToday: boolean;
   /** "Wed, September 16". */
   readonly title: string;
   readonly previous: string | null;
@@ -128,16 +121,6 @@ export function openLength(minutes: number): string {
 function statusSentence(status: AppointmentStatus): string {
   const tag = TAG[status];
   return tag === null ? "" : `, ${tag.toLowerCase()}`;
-}
-
-/** The office a visit is at: the working window it starts in, else the provider's first. */
-function placeAt(provider: Readonly<DayProvider>, startsAt: string): string {
-  const at = Date.parse(startsAt);
-  const window =
-    provider.working.find(
-      (range) => Date.parse(range.from) <= at && at < Date.parse(range.until),
-    ) ?? provider.working.at(0);
-  return window?.locationName ?? "";
 }
 
 function minutesOf(startsAt: string, endsAt: string): number {
@@ -190,7 +173,6 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
       const from = practiceTime(appointment.startsAt);
       const until = practiceTime(appointment.endsAt);
       const range = timeRange(appointment.startsAt, appointment.endsAt);
-      const where = placeAt(provider, appointment.startsAt);
       cells.push({
         kind: "appointment",
         id: appointment.id,
@@ -202,14 +184,11 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
         movable:
           appointment.status === "scheduled" &&
           Date.parse(appointment.startsAt) > Date.parse(observedAt),
-        state: appointment.status === "checked_in" ? "here" : "upcoming",
         tone: TONE[appointment.status],
         tag: TAG[appointment.status],
         name: appointment.patientName,
         type: appointment.appointmentType,
         icon: appointment.appointmentTypeIcon,
-        status: TAG[appointment.status],
-        short: minutesOf(appointment.startsAt, appointment.endsAt) <= 30,
         line: `${range} · ${appointment.appointmentType}`,
         startsAt: appointment.startsAt,
         endsAt: appointment.endsAt,
@@ -220,9 +199,7 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
                 until: Date.parse(appointment.endsAt),
               }
             : null,
-        detail: `${appointmentAt(appointment.startsAt)} · ${provider.name}${where === "" ? "" : `, ${where}`}`,
         label: `${appointment.patientName}, ${appointment.appointmentType.toLowerCase()}, ${from} to ${until}${statusSentence(appointment.status)}, ${provider.name}`,
-        tooltip: [appointment.patientName, `${range} · ${appointment.appointmentType}`],
       });
     }
     for (const open of provider.open) {
@@ -244,7 +221,6 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
         locationId: open.locationId,
         locationName: open.locationName,
         type: open.type,
-        detail: `${appointmentAt(open.startsAt)} · ${provider.name}, ${open.locationName}`,
         label: `Open, ${time}, ${length.replace(/ open$/u, "")}, ${provider.name}`,
       });
     }
@@ -254,8 +230,6 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
   return {
     date,
     today,
-    observedAt,
-    isToday,
     title: dayTitle(date),
     previous: sibling(date, -1),
     next: sibling(date, 1),

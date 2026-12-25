@@ -1,5 +1,6 @@
-import { startTransition, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
+import { readWhileLive } from "@/design/live-read";
 import { readFullRecord } from "@/domains/requests/actions";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 import type { FullRecord } from "@/domains/requests/contract/record";
@@ -39,25 +40,15 @@ export function useRecordRead(line: Readonly<HomeLine> | null, shownId: string |
      open. A read that lands after the sheet moved on is dropped. */
   useEffect(() => {
     if (id === null || version === null) return undefined;
-    let live = true;
-    startTransition(async () => {
-      try {
-        // react-doctor-disable-next-line react-doctor/async-defer-await -- the guard below is the staleness check, not a hoistable precondition: `live` is falsified only by this effect's cleanup, which runs while the read is in flight
-        const result = await readFullRecord(id);
-        if (!live) return;
-        setRead({
-          id,
-          outcome: result.ok
+    return readWhileLive(readFullRecord, id, (result) => {
+      setRead({
+        id,
+        outcome:
+          result?.ok === true
             ? { kind: "record", record: result.record }
-            : { kind: result.code === "not_found" ? "gone" : "unavailable" },
-        });
-      } catch {
-        if (live) setRead({ id, outcome: { kind: "unavailable" } });
-      }
+            : { kind: result?.code === "not_found" ? "gone" : "unavailable" },
+      });
     });
-    return () => {
-      live = false;
-    };
   }, [id, version, attempt]);
 
   /* A read is the sheet's only while it is a read of the record on screen:

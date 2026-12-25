@@ -21,7 +21,6 @@ import {
 import type {
   DayHoursCommandInput,
   DayHoursCommandOutcome,
-  DayHoursOutcome,
   DayHoursUndoInput,
   DayHoursUndoOutcome,
 } from "@/domains/scheduling/contract/day-hours-contracts";
@@ -35,15 +34,7 @@ import {
   weekScheduleInputSchema,
   weekScheduleOutcomeSchema,
 } from "@/domains/scheduling/contract/grid-contracts";
-import type {
-  CanPlaceInput,
-  CanPlaceOutcome,
-  DayScheduleOutcome,
-  RememberWeekProviderOutcome,
-  WeekProviderOutcome,
-  WeekScheduleInput,
-  WeekScheduleOutcome,
-} from "@/domains/scheduling/contract/grid-contracts";
+import type { WeekProviderOutcome } from "@/domains/scheduling/contract/grid-contracts";
 import {
   appointmentAvailabilityInputSchema,
   appointmentAvailabilityOutcomeSchema,
@@ -53,12 +44,6 @@ import {
   monthSummaryOutcomeSchema,
 } from "@/domains/scheduling/contract/read-contracts";
 import type {
-  AppointmentAvailabilityInput,
-  AppointmentAvailabilityOutcome,
-  AppointmentReadOutcome,
-  MonthAvailabilityInput,
-  MonthAvailabilityOutcome,
-  MonthSummaryOutcome,
   ProviderCatalogOutcome,
   TypeCatalogOutcome,
 } from "@/domains/scheduling/contract/read-contracts";
@@ -74,6 +59,7 @@ import type {
 } from "@/domains/scheduling/contract/settings-contracts";
 import { call } from "@/platform/database/call";
 import type { CallConnection } from "@/platform/database/call";
+import { checkedCall } from "@/platform/database/checked-call";
 import { callCommand } from "@/platform/database/command";
 import { signCommand } from "@/platform/database/command-signature";
 import type { Actor } from "@/platform/session/auth";
@@ -149,66 +135,43 @@ export async function executeAppointmentCommand(
 }
 
 /** One appointment, with the request it came from and its history. */
-export async function readAppointment(
-  actor: Actor,
-  id: string,
-  db?: CallConnection,
-): Promise<AppointmentReadOutcome> {
-  if (!z.uuid().safeParse(id).success) return INVALID;
-  return call(
-    "portal_read_appointment",
-    { p_actor_id: actor.id, p_id: id, p_history_before: null },
-    appointmentReadDatabaseSchema,
-    db,
-  );
-}
+export const readAppointment = checkedCall({
+  name: "portal_read_appointment",
+  input: z.uuid(),
+  args: (actor, id) => ({ p_actor_id: actor.id, p_id: id, p_history_before: null }),
+  reply: appointmentReadDatabaseSchema,
+});
 
 /** One day's open starts at a provider and office. */
-export async function readAvailability(
-  actor: Actor,
-  input: AppointmentAvailabilityInput,
-  db?: CallConnection,
-): Promise<AppointmentAvailabilityOutcome> {
-  const parsed = appointmentAvailabilityInputSchema.safeParse(input);
-  if (!parsed.success) return INVALID;
-  return call(
-    "portal_available_appointment_slots",
-    {
-      p_actor_id: actor.id,
-      p_provider_id: parsed.data.providerId,
-      p_location_id: parsed.data.locationId,
-      p_date: parsed.data.date,
-      p_appointment_type_id: parsed.data.appointmentTypeId,
-      p_patient_id: null,
-      p_appointment_id: parsed.data.appointmentId,
-      p_interval_minutes: SLOT_INTERVAL_MINUTES,
-    },
-    appointmentAvailabilityOutcomeSchema,
-    db,
-  );
-}
+export const readAvailability = checkedCall({
+  name: "portal_available_appointment_slots",
+  input: appointmentAvailabilityInputSchema,
+  args: (actor, input) => ({
+    p_actor_id: actor.id,
+    p_provider_id: input.providerId,
+    p_location_id: input.locationId,
+    p_date: input.date,
+    p_appointment_type_id: input.appointmentTypeId,
+    p_patient_id: null,
+    p_appointment_id: input.appointmentId,
+    p_interval_minutes: SLOT_INTERVAL_MINUTES,
+  }),
+  reply: appointmentAvailabilityOutcomeSchema,
+});
 
 /** Whether an appointment can land on one provider, office and start. */
-export async function canPlaceAppointment(
-  actor: Actor,
-  input: CanPlaceInput,
-  db?: CallConnection,
-): Promise<CanPlaceOutcome> {
-  const parsed = canPlaceInputSchema.safeParse(input);
-  if (!parsed.success) return INVALID;
-  return call(
-    "portal_can_place_appointment",
-    {
-      p_actor_id: actor.id,
-      p_appointment_id: parsed.data.appointmentId,
-      p_provider_id: parsed.data.providerId,
-      p_location_id: parsed.data.locationId,
-      p_starts_at: parsed.data.startsAt,
-    },
-    canPlaceOutcomeSchema,
-    db,
-  );
-}
+export const canPlaceAppointment = checkedCall({
+  name: "portal_can_place_appointment",
+  input: canPlaceInputSchema,
+  args: (actor, input) => ({
+    p_actor_id: actor.id,
+    p_appointment_id: input.appointmentId,
+    p_provider_id: input.providerId,
+    p_location_id: input.locationId,
+    p_starts_at: input.startsAt,
+  }),
+  reply: canPlaceOutcomeSchema,
+});
 
 /* ---- What can be booked ---- */
 
@@ -251,85 +214,53 @@ export async function readTypeCatalog(
 /* ---- The calendar ---- */
 
 /** The month view: how many visits each practice day still has open. */
-export async function readMonthSummary(
-  actor: Actor,
-  month: string,
-  db?: CallConnection,
-): Promise<MonthSummaryOutcome> {
-  const parsed = monthSchema.safeParse(month);
-  if (!parsed.success) return INVALID;
-  return call(
-    "portal_schedule_month_summary",
-    {
-      p_actor_id: actor.id,
-      p_month: `${parsed.data}-01`,
-      p_location_id: null,
-      p_appointment_type_id: null,
-    },
-    monthSummaryOutcomeSchema,
-    db,
-  );
-}
+export const readMonthSummary = checkedCall({
+  name: "portal_schedule_month_summary",
+  input: monthSchema,
+  args: (actor, month) => ({
+    p_actor_id: actor.id,
+    p_month: `${month}-01`,
+    p_location_id: null,
+    p_appointment_type_id: null,
+  }),
+  reply: monthSummaryOutcomeSchema,
+});
 
 /** The month a patient can be booked into: one type's open starts, per provider and day. */
-export async function readMonthAvailability(
-  actor: Actor,
-  input: MonthAvailabilityInput,
-  db?: CallConnection,
-): Promise<MonthAvailabilityOutcome> {
-  const parsed = monthAvailabilityInputSchema.safeParse(input);
-  if (!parsed.success) return INVALID;
-  return call(
-    "portal_schedule_month_availability",
-    {
-      p_actor_id: actor.id,
-      p_month: `${parsed.data.month}-01`,
-      p_appointment_type_id: parsed.data.appointmentTypeId,
-      p_request_location: parsed.data.location,
-      p_patient_id: parsed.data.patientId,
-    },
-    monthAvailabilityOutcomeSchema,
-    db,
-  );
-}
+export const readMonthAvailability = checkedCall({
+  name: "portal_schedule_month_availability",
+  input: monthAvailabilityInputSchema,
+  args: (actor, input) => ({
+    p_actor_id: actor.id,
+    p_month: `${input.month}-01`,
+    p_appointment_type_id: input.appointmentTypeId,
+    p_request_location: input.location,
+    p_patient_id: input.patientId,
+  }),
+  reply: monthAvailabilityOutcomeSchema,
+});
 
 /** One provider's week, or up to three side by side. */
-export async function readWeek(
-  actor: Actor,
-  input: WeekScheduleInput,
-  db?: CallConnection,
-): Promise<WeekScheduleOutcome> {
-  const parsed = weekScheduleInputSchema.safeParse(input);
-  if (!parsed.success) return INVALID;
-  return call(
-    "portal_schedule_week",
-    {
-      p_actor_id: actor.id,
-      p_week_start: parsed.data.weekStart,
-      p_provider_ids: parsed.data.providerIds,
-      p_location_id: null,
-      p_appointment_type_id: null,
-    },
-    weekScheduleOutcomeSchema,
-    db,
-  );
-}
+export const readWeek = checkedCall({
+  name: "portal_schedule_week",
+  input: weekScheduleInputSchema,
+  args: (actor, input) => ({
+    p_actor_id: actor.id,
+    p_week_start: input.weekStart,
+    p_provider_ids: input.providerIds,
+    p_location_id: null,
+    p_appointment_type_id: null,
+  }),
+  reply: weekScheduleOutcomeSchema,
+});
 
 /** Every provider working one date. */
-export async function readDay(
-  actor: Actor,
-  date: string,
-  db?: CallConnection,
-): Promise<DayScheduleOutcome> {
-  const parsed = dayScheduleDateSchema.safeParse(date);
-  if (!parsed.success) return INVALID;
-  return call(
-    "portal_schedule_day",
-    { p_actor_id: actor.id, p_date: parsed.data, p_appointment_type_id: null },
-    dayScheduleOutcomeSchema,
-    db,
-  );
-}
+export const readDay = checkedCall({
+  name: "portal_schedule_day",
+  input: dayScheduleDateSchema,
+  args: (actor, date) => ({ p_actor_id: actor.id, p_date: date, p_appointment_type_id: null }),
+  reply: dayScheduleOutcomeSchema,
+});
 
 /** The provider this staff member last looked at in the week view. */
 export async function readWeekProvider(
@@ -344,19 +275,12 @@ export async function readWeekProvider(
   );
 }
 
-export async function saveWeekProvider(
-  actor: Actor,
-  providerId: string,
-  db?: CallConnection,
-): Promise<RememberWeekProviderOutcome> {
-  if (!z.uuid().safeParse(providerId).success) return INVALID;
-  return call(
-    "portal_remember_week_provider",
-    { p_actor_id: actor.id, p_provider_id: providerId },
-    rememberWeekProviderOutcomeSchema,
-    db,
-  );
-}
+export const saveWeekProvider = checkedCall({
+  name: "portal_remember_week_provider",
+  input: z.uuid(),
+  args: (actor, providerId) => ({ p_actor_id: actor.id, p_provider_id: providerId }),
+  reply: rememberWeekProviderOutcomeSchema,
+});
 
 /* ---- Settings ---- */
 
@@ -399,20 +323,12 @@ export async function executeSchedulingSettingsCommand(
 
 /* The Day view's Hours sheet (issue #353): every bookable provider's hours on one day. Admins
    only; the database refuses anyone else. */
-export async function readDayHours(
-  actor: Actor,
-  date: string,
-  db?: CallConnection,
-): Promise<DayHoursOutcome> {
-  const parsed = dateSchema.safeParse(date);
-  if (!parsed.success) return INVALID;
-  return call(
-    "portal_day_hours",
-    { p_actor_id: actor.id, p_date: parsed.data },
-    dayHoursOutcomeSchema,
-    db,
-  );
-}
+export const readDayHours = checkedCall({
+  name: "portal_day_hours",
+  input: dateSchema,
+  args: (actor, date) => ({ p_actor_id: actor.id, p_date: date }),
+  reply: dayHoursOutcomeSchema,
+});
 
 /* One provider's hours for a day, or for that weekday from the day on. A dry run answers what
    the change would do and writes nothing; the database applies the admin gate, the version

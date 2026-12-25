@@ -32,11 +32,10 @@ import {
   placeName,
   rulerAt,
   rulerLabels,
-  shortDate,
   shortName,
 } from "@/domains/scheduling/hours";
 import type { MinuteSpan } from "@/domains/scheduling/hours";
-import { endMinute, practiceTime } from "@/platform/time/week-calendar";
+import { calendarFormat, endMinute, practiceTime, shortDate } from "@/platform/time/week-calendar";
 import { HelpButton } from "@/portal/parts/shell/help-button";
 
 import {
@@ -72,7 +71,7 @@ import {
   windowRange,
   worksAhead,
 } from "./day-hours-model";
-import type { HoursDraft, HoursWindow, RowCheck, SavedChange } from "./day-hours-model";
+import type { HoursWindow, RowCheck, SavedChange } from "./day-hours-model";
 
 import "@/portal/screens/schedule/schedule.css";
 import "@/portal/screens/schedule/day/schedule-day.css";
@@ -91,8 +90,6 @@ import "@/portal/screens/schedule/day/schedule-day.css";
      now falls in is a lock: what has passed stays as it was, in either scope.
    - A save closes the sheet, re-reads the schedule and raises the undo toast; Undo sends each
      change's undo in reverse, version-checked, so a change made since is never overwritten. */
-
-type Checks = Readonly<Record<string, RowCheck | undefined>>;
 
 interface LiveDrag {
   readonly providerId: string;
@@ -114,11 +111,7 @@ const DRAG_HINT = "Drag the ends of a bar to change a provider’s hours.";
 const PREFETCH_MS = 30_000;
 // How long a row waits after its last change before it asks the database.
 const CHECK_PAUSE = 250;
-const LONG_DATE = new Intl.DateTimeFormat("en-US", {
-  month: "long",
-  day: "numeric",
-  timeZone: "UTC",
-});
+const longDate = calendarFormat({ month: "long", day: "numeric" });
 
 /* ---- The Hours pill ---- */
 
@@ -322,33 +315,17 @@ function hourLines(span: Readonly<MinuteSpan>): CSSProperties {
   return { backgroundSize: `${String(6000 / (span.close - span.open))}% 100%` };
 }
 
-/** One value per scope: each scope keeps its own drafts, answers and settled hours. */
-interface ByScope<T> {
-  readonly date: T;
-  readonly weekday_from: T;
+/** What one provider's line holds in one scope: each scope keeps its own draft, answer and settled
+    hours. A line nobody has changed has none of them, and shows the hours the day was read with. */
+interface HoursLine {
+  readonly draft?: readonly HoursWindow[];
+  /** The last hours the server said would work. */
+  readonly settled?: readonly HoursWindow[];
+  readonly check?: RowCheck;
 }
 
-function emptyScopes<T>(value: T): ByScope<T> {
-  return { date: value, weekday_from: value };
-}
-
-/** `all` with one provider's value set in one scope. */
-function withRow<T>(
-  all: ByScope<Readonly<Record<string, T>>>,
-  scope: DayHoursScope,
-  providerId: string,
-  value: T,
-): ByScope<Readonly<Record<string, T>>> {
-  return { ...all, [scope]: { ...all[scope], [providerId]: value } };
-}
-
-function withoutRow<T>(
-  all: ByScope<Readonly<Record<string, T>>>,
-  scope: DayHoursScope,
-  providerId: string,
-): ByScope<Readonly<Record<string, T>>> {
-  const { [providerId]: _gone, ...rest } = all[scope];
-  return { ...all, [scope]: rest };
+function lineKey(scope: DayHoursScope, providerId: string): string {
+  return `${scope}:${providerId}`;
 }
 
 interface HoursEditor {
@@ -379,22 +356,24 @@ function useHoursEditor(
   const sent = useRef(new Map<string, number>());
   const waiting = useRef(new Map<string, number>());
   const [scope, setScope] = useState<DayHoursScope>("date");
-  const [drafts, setDrafts] = useState<ByScope<HoursDraft>>(() => emptyScopes({}));
-  const [settled, setSettled] = useState<ByScope<HoursDraft>>(() => emptyScopes({}));
-  const [checks, setChecks] = useState<ByScope<Checks>>(() => emptyScopes({}));
+  const [lines, setLines] = useState<Readonly<Record<string, HoursLine | undefined>>>({});
   const [live, setLive] = useState<LiveDrag | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lock = lockMinute(hours);
 
+  const lineOf = (providerId: string) => lines[lineKey(scope, providerId)];
+  const amend = (line: string, change: HoursLine) => {
+    setLines((all) => ({ ...all, [line]: { ...all[line], ...change } }));
+  };
   const draftOf = (provider: Readonly<DayHoursProvider>) =>
-    drafts[scope][provider.id] ?? baselineOf(provider, scope);
+    lineOf(provider.id)?.draft ?? baselineOf(provider, scope);
   const changed = hours.providers.filter(
     (provider) => !sameWindows(draftOf(provider), baselineOf(provider, scope)),
   );
   const ready =
     changed.length > 0 &&
-    changed.every((provider) => checks[scope][provider.id]?.state === "ok") &&
+    changed.every((provider) => lineOf(provider.id)?.check?.state === "ok") &&
     !saving;
 
   /** Close with the sheet's exit, then unmount; a reschedule opens its card after. */
@@ -419,18 +398,17 @@ function useHoursEditor(
      framework runs a page's server actions one after another). */
   function check(provider: Readonly<DayHoursProvider>, windows: readonly HoursWindow[]) {
     const atScope = scope;
-    const line = `${atScope}:${provider.id}`;
+    const line = lineKey(atScope, provider.id);
     const ask = (sent.current.get(line) ?? 0) + 1;
     sent.current.set(line, ask);
     window.clearTimeout(waiting.current.get(line));
     if (sameWindows(windows, baselineOf(provider, atScope))) {
-      setChecks((all) => withoutRow(all, atScope, provider.id));
+      amend(line, { check: undefined });
       return;
     }
     const answer = (next: RowCheck) => {
       if (ask !== sent.current.get(line)) return;
-      setChecks((all) => withRow(all, atScope, provider.id, next));
-      if (next.state === "ok") setSettled((all) => withRow(all, atScope, provider.id, windows));
+      amend(line, next.state === "ok" ? { check: next, settled: windows } : { check: next });
     };
     answer({ state: "checking" });
     const send = () => {
@@ -445,7 +423,7 @@ function useHoursEditor(
     const windows = keepPast(next, provider.windows, lock);
     setLive(null);
     setError(null);
-    setDrafts((all) => withRow(all, scope, provider.id, windows));
+    amend(lineKey(scope, provider.id), { draft: windows });
     check(provider, windows);
   }
 
@@ -459,12 +437,9 @@ function useHoursEditor(
       const { saved, failure, conflict } = await saveInTurn(hours, atScope, sending);
       setSaving(false);
       if (conflict !== null)
-        setChecks((all) =>
-          withRow(all, atScope, conflict.providerId, {
-            state: "conflict",
-            conflicts: conflict.conflicts,
-          }),
-        );
+        amend(lineKey(atScope, conflict.providerId), {
+          check: { state: "conflict", conflicts: conflict.conflicts },
+        });
       if (saved.length === 0) {
         setError(failure ?? SEND_FAILED);
         return;
@@ -488,8 +463,8 @@ function useHoursEditor(
     ready,
     changed,
     draftOf,
-    settledOf: (provider) => settled[scope][provider.id] ?? baselineOf(provider, scope),
-    checkOf: (providerId) => checks[scope][providerId],
+    settledOf: (provider) => lineOf(provider.id)?.settled ?? baselineOf(provider, scope),
+    checkOf: (providerId) => lineOf(providerId)?.check,
     chooseScope: (next) => {
       setLive(null);
       setError(null);
@@ -575,8 +550,7 @@ function HoursSheet({
       <PopoverContainer value={editor.dialog}>
         <header className="wgi-hours-head">
           <h2 id={titleId} className="portal-confirm-dialog-title">
-            Hours for {shortDate(hours.date).split(",").at(0)},{" "}
-            {LONG_DATE.format(new Date(`${hours.date}T12:00:00Z`))}
+            Hours for {shortDate(hours.date).split(",").at(0)}, {longDate(hours.date)}
           </h2>
           <p className="wgi-hours-subtitle" aria-live="polite">
             {subtitleOf(editor, hours, added)}

@@ -5,8 +5,10 @@ import {
 } from "@/domains/requests/contract/format";
 import type { FullRecord } from "@/domains/requests/contract/record";
 import type { HistoryEntry } from "@/domains/requests/contract/workflow";
+import { cardDay, monthDay, practiceDate, practiceFormat } from "@/platform/time/week-calendar";
 
-import { historyLine } from "./request-history";
+import { historyEvent } from "./request-history";
+import type { HistoryIcon } from "./request-history";
 
 /* What the full-record sheet and the printed page say about a record,
    derived from the record alone: the origin, an actor's name, the count
@@ -46,53 +48,18 @@ export function actorLabel(names: FullRecord["actorNames"], actor: string): stri
   return name !== "" ? name : actor;
 }
 
-/* Practice-local dates, in the three shapes the sheet uses: the day key
+/* Practice-local dates read through the practice's calendar: the day key
    rows group under, the day header and a popover's next call ("Fri,
-   Sep 18"), a row's short next-call day ("Sep 17"), and the exact time
-   a popover and a byline carry ("Fri, Sep 18, 4:41 PM"). */
-const TIME_ZONE = "America/New_York";
-const dayKey = new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone: TIME_ZONE });
-const dayLabel = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  timeZone: TIME_ZONE,
-});
-const shortDay = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  timeZone: TIME_ZONE,
-});
-const exactTime = new Intl.DateTimeFormat("en-US", {
+   Sep 18"), and a row's short next-call day ("Sep 17"). The sheet's own
+   reading is the exact time a popover and a byline carry: "Fri, Sep 18,
+   4:41 PM". */
+export const exactTimeLabel = practiceFormat({
   weekday: "short",
   month: "short",
   day: "numeric",
   hour: "numeric",
   minute: "2-digit",
-  timeZone: TIME_ZONE,
 });
-
-export function exactTimeLabel(iso: string): string {
-  return exactTime.format(new Date(iso));
-}
-
-/** A practice-local day: "Fri, Sep 18". */
-export function dayOnlyLabel(iso: string): string {
-  return dayLabel.format(new Date(iso));
-}
-
-/** The portal icon a row carries; `dot` is the system's quiet mark. */
-export type HistoryIcon =
-  | "no-answer"
-  | "voicemail"
-  | "reached"
-  | "note"
-  | "closed"
-  | "booked"
-  | "undo"
-  | "reopened"
-  | "alert"
-  | "dot";
 
 export interface HistoryFact {
   readonly key: string;
@@ -173,22 +140,6 @@ const ATTEMPT_ICONS = {
   reached_follow_up: "reached",
 } as const satisfies Record<keyof typeof CONTACT_OUTCOME_LABELS, HistoryIcon>;
 
-function iconFor(entry: Readonly<HistoryEntry>): HistoryIcon {
-  if (entry.kind === "contact_attempt") return ATTEMPT_ICONS[entry.outcome];
-  if (entry.kind === "note") return "note";
-  if (entry.kind === "contact_completed") return "closed";
-  if (entry.kind === "undo") return "undo";
-  if (entry.kind === "delivery") return entry.accepted ? "dot" : "alert";
-  if (entry.kind === "transition") {
-    if (entry.command === "confirm_booking_handoff") return "booked";
-    if (entry.command === "close_request") return "closed";
-    if (entry.command === "reopen_request") return "reopened";
-  }
-  /* The receipt, a legacy classification, and any other move of state are
-     the system's own marks. */
-  return "dot";
-}
-
 const HEADINGS = {
   "no-answer": CONTACT_OUTCOME_LABELS.no_answer,
   voicemail: CONTACT_OUTCOME_LABELS.voicemail,
@@ -221,8 +172,7 @@ function rowFor(
       icon,
       emphasis: entry.outcome === "reached_follow_up" ? "strong" : "muted",
       lead: CONTACT_OUTCOME_LABELS[entry.outcome],
-      rest:
-        next === null ? " · no call-again day" : ` · next call ${shortDay.format(new Date(next))}`,
+      rest: next === null ? " · no call-again day" : ` · next call ${monthDay(next)}`,
       undone: isUndoneAttempt(entry.id),
       at: entry.at,
       detail: {
@@ -233,7 +183,7 @@ function rowFor(
         facts: [
           {
             key: "Next call",
-            value: next === null ? "No call-again day set" : dayLabel.format(new Date(next)),
+            value: next === null ? "No call-again day set" : cardDay(next),
           },
           { key: "Number", value: formatPhoneForDisplay(record.phone) },
           ...byFacts(names, entry.actor, entry.at),
@@ -260,24 +210,25 @@ function rowFor(
       },
     };
   }
-  const line = historyLine(entry);
-  if (line === null) return null;
-  const icon = iconFor(entry);
-  const failed = entry.kind === "delivery" && line.attention ? entry.recipient.trim() : null;
+  const event = historyEvent(entry);
+  if (event === null) return null;
+  /* The receipt and an email are the system's own, so nobody is named. */
+  const actor = entry.kind === "created" || entry.kind === "delivery" ? null : entry.actor;
+  const failed = entry.kind === "delivery" && !entry.accepted ? entry.recipient.trim() : null;
   return {
-    id: line.id,
-    icon,
-    emphasis: line.attention ? "attention" : line.actor === null ? "muted" : "ink",
-    lead: failed === null ? line.text : "Notification email failed",
+    id: entry.kind === "created" ? "created" : entry.id,
+    icon: event.icon,
+    emphasis: failed !== null ? "attention" : actor === null ? "muted" : "ink",
+    lead: failed === null ? event.text : "Notification email failed",
     rest: failed === null ? "" : ` · ${failed === "" ? "recipient unavailable" : failed}`,
-    undone: line.undone,
-    at: line.at,
+    undone: "undone" in entry && entry.undone,
+    at: entry.at,
     detail: {
-      heading: HEADINGS[icon],
-      body: line.text,
+      heading: HEADINGS[event.icon],
+      body: event.text,
       note: false,
       byline: null,
-      facts: byFacts(names, line.actor, line.at),
+      facts: byFacts(names, actor, entry.at),
     },
   };
 }
@@ -329,11 +280,10 @@ export function recordSections(record: FullRecord): RecordSections {
     }
     const row = rowFor(entry, record, isUndoneAttempt);
     if (row === null) continue;
-    const date = new Date(row.at);
-    const key = dayKey.format(date);
+    const key = practiceDate(row.at);
     const last = days.at(-1);
     if (last?.key === key) last.rows.push(row);
-    else days.push({ key, label: dayLabel.format(date), rows: [row] });
+    else days.push({ key, label: cardDay(row.at), rows: [row] });
     rowCount += 1;
   }
 
@@ -353,7 +303,7 @@ export function detailsSummary(record: FullRecord): string {
   const parts = [
     origin === "Website form" ? "Website" : origin === "Not recorded" ? null : origin,
     localeLabel(record.locale),
-    `received ${dayLabel.format(new Date(record.createdAt))}`,
+    `received ${cardDay(record.createdAt)}`,
   ];
   return parts.filter((part) => part !== null).join(" · ");
 }

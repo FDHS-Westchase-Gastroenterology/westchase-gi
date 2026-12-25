@@ -22,15 +22,17 @@ import {
 import { Avatar, AvatarFallback } from "@/design/ui/avatar";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/design/ui/collapsible";
-import type { ActivityRow } from "@/domains/activity/contract/activity-contracts";
+import type {
+  ActivityRow,
+  AppointmentAction,
+} from "@/domains/activity/contract/activity-contracts";
+import { practiceDate, practiceTime } from "@/platform/time/week-calendar";
 
 import {
   activityActor,
   activityChange,
-  activityDay,
   activityInitials,
   activityMeta,
-  activityTimeLabel,
   phraseActivityRow,
 } from "./activity-model";
 
@@ -48,23 +50,17 @@ interface RowIcon {
   readonly tone: "plain" | "coral";
 }
 
+const APPOINTMENT_ICONS = {
+  booked: { icon: CalendarCheck, tone: "plain" },
+  moved: { icon: Clock, tone: "plain" },
+  cancelled: { icon: X, tone: "coral" },
+  checked_in: { icon: Check, tone: "plain" },
+  no_show: { icon: CircleAlert, tone: "plain" },
+  completed: { icon: ClipboardCheck, tone: "plain" },
+} as const satisfies Record<AppointmentAction, RowIcon>;
+
 function iconFor(row: Readonly<ActivityRow>): RowIcon {
-  switch (row.appointmentAction) {
-    case "booked":
-      return { icon: CalendarCheck, tone: "plain" };
-    case "moved":
-      return { icon: Clock, tone: "plain" };
-    case "cancelled":
-      return { icon: X, tone: "coral" };
-    case "checked_in":
-      return { icon: Check, tone: "plain" };
-    case "no_show":
-      return { icon: CircleAlert, tone: "plain" };
-    case "completed":
-      return { icon: ClipboardCheck, tone: "plain" };
-    case null:
-      break;
-  }
+  if (row.appointmentAction !== null) return APPOINTMENT_ICONS[row.appointmentAction];
   if (row.category === "schedule") return { icon: Calendar, tone: "plain" };
   if (row.category === "settings") return { icon: Settings, tone: "plain" };
   if (row.source === "patient" || row.action === "auth.sign_in") {
@@ -103,12 +99,12 @@ function recordHref(row: Readonly<ActivityRow>): string | null {
 
 function scheduleHref(row: Readonly<ActivityRow>): string | null {
   if (row.appointmentStart === null) return null;
-  return `/admin/schedule?view=day&date=${activityDay(row.appointmentStart)}`;
+  return `/admin/schedule?view=day&date=${practiceDate(row.appointmentStart)}`;
 }
 
 export function ActivityLogRow({ row, now }: Readonly<{ row: ActivityRow; now: Date }>) {
   const actor = activityActor(row);
-  const { sentence } = phraseActivityRow(row, now);
+  const sentence = phraseActivityRow(row, now);
   const { icon: Glyph, tone } = iconFor(row);
   const change = activityChange(row);
   const record = recordHref(row);
@@ -125,7 +121,7 @@ export function ActivityLogRow({ row, now }: Readonly<{ row: ActivityRow; now: D
             <strong>{actor}</strong> {emphasize(sentence, [row.patientName, row.providerName])}
           </span>
           <time className="wgi-activity-time" dateTime={row.occurredAt}>
-            {activityTimeLabel(row.occurredAt)}
+            {practiceTime(row.occurredAt)}
           </time>
           <ChevronRight className="wgi-activity-chevron" aria-hidden="true" />
         </CollapsibleTrigger>

@@ -9,8 +9,8 @@ import type {
   NewTimeReason,
   SettingsConflict,
 } from "@/domains/scheduling/contract/settings-contracts";
-import { clockOf, shortDate, shortName } from "@/domains/scheduling/hours";
-import { endMinute, practiceMinute } from "@/platform/time/week-calendar";
+import { clockOf, shortName } from "@/domains/scheduling/hours";
+import { endMinute, practiceMinute, shortDate } from "@/platform/time/week-calendar";
 import { dayHref } from "@/portal/parts/shell/schedule-links";
 
 import { appointmentCount } from "./settings-model";

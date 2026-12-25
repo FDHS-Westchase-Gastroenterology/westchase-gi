@@ -217,85 +217,56 @@ async function openAppointmentCard(page) {
   await page.locator(".wgi-week-card .wgi-week-card-record").waitFor({ state: "visible" });
 }
 
-const portalCaptures = [
+const VIEWPORTS = {
+  desktop: { width: 1440, height: 900 },
+  mobile: { width: 390, height: 844 },
+};
+
+/* The portal screens captured as they open, each at both widths unless marked desktop only. */
+const PORTAL_SCREENS = [
+  { screen: "home", path: "/admin", ready: "main h1" },
+  { screen: "schedule", path: "/admin/schedule", ready: '[role="grid"]' },
   {
-    name: "desktop-portal-home",
-    path: "/admin",
-    viewport: { width: 1440, height: 900 },
-    ready: "main h1",
-  },
-  {
-    name: "desktop-portal-schedule",
-    path: "/admin/schedule",
-    viewport: { width: 1440, height: 900 },
-    ready: '[role="grid"]',
-  },
-  {
-    name: "desktop-portal-schedule-week",
+    screen: "schedule-week",
     path: "/admin/schedule?view=week",
-    viewport: { width: 1440, height: 900 },
     ready: ".wgi-week-grid",
+    desktopOnly: true,
   },
   {
-    name: "desktop-portal-schedule-day",
+    screen: "schedule-day",
     path: "/admin/schedule?view=day",
-    viewport: { width: 1440, height: 900 },
     ready: ".wgi-dayview-grid",
+    desktopOnly: true,
   },
+  { screen: "review-flyers", path: "/admin/review-flyers", ready: "main h1" },
+  { screen: "settings-providers", path: "/admin/settings/providers", ready: "main h1" },
   {
-    name: "desktop-portal-review-flyers",
-    path: "/admin/review-flyers",
-    viewport: { width: 1440, height: 900 },
-    ready: "main h1",
-  },
-  {
-    name: "desktop-portal-settings-providers",
-    path: "/admin/settings/providers",
-    viewport: { width: 1440, height: 900 },
-    ready: "main h1",
-  },
-  {
-    name: "desktop-portal-settings-appointment-types",
+    screen: "settings-appointment-types",
     path: "/admin/settings/appointment-types",
-    viewport: { width: 1440, height: 900 },
     ready: "main h1",
   },
+  { screen: "settings-locations", path: "/admin/settings/locations", ready: "main h1" },
+  { screen: "settings-staff", path: "/admin/settings/staff", ready: "main h1" },
   {
-    name: "desktop-portal-settings-locations",
-    path: "/admin/settings/locations",
-    viewport: { width: 1440, height: 900 },
-    ready: "main h1",
-  },
-  {
-    name: "desktop-portal-settings-staff",
-    path: "/admin/settings/staff",
-    viewport: { width: 1440, height: 900 },
-    ready: "main h1",
-  },
-  {
-    name: "desktop-portal-settings-notifications",
+    screen: "settings-notifications",
     path: "/admin/settings/notifications",
-    viewport: { width: 1440, height: 900 },
     ready: '[data-testid="recipients-manager"]',
   },
   {
-    name: "desktop-portal-settings-software",
+    screen: "settings-software",
     path: "/admin/settings/software",
-    viewport: { width: 1440, height: 900 },
     ready: '[data-testid="managed-product"]',
   },
-  {
-    name: "desktop-portal-audit",
-    path: "/admin/audit",
-    viewport: { width: 1440, height: 900 },
-    ready: "main h1",
-  },
-  {
-    name: "desktop-portal-help",
-    path: "/admin/help",
-    viewport: { width: 1440, height: 900 },
-    ready: "main h1",
-  },
+  { screen: "audit", path: "/admin/audit", ready: "main h1" },
+  { screen: "help", path: "/admin/help", ready: "main h1" },
+];
+
+function screenCapture(device, { screen, path, ready }) {
+  return { name: `${device}-portal-${screen}`, path, viewport: VIEWPORTS[device], ready };
+}
+
+const portalCaptures = [
+  ...PORTAL_SCREENS.map((entry) => screenCapture("desktop", entry)),
   {
     name: "desktop-portal-request-card",
     path: "/admin",
@@ -369,72 +340,9 @@ const portalCaptures = [
       await page.locator(".wgi-hours-sheet .wgi-hours-row").first().waitFor();
     },
   },
-  {
-    name: "mobile-portal-home",
-    path: "/admin",
-    viewport: { width: 390, height: 844 },
-    ready: "main h1",
-  },
-  {
-    name: "mobile-portal-schedule",
-    path: "/admin/schedule",
-    viewport: { width: 390, height: 844 },
-    ready: '[role="grid"]',
-  },
-  {
-    name: "mobile-portal-review-flyers",
-    path: "/admin/review-flyers",
-    viewport: { width: 390, height: 844 },
-    ready: "main h1",
-  },
-  {
-    name: "mobile-portal-settings-providers",
-    path: "/admin/settings/providers",
-    viewport: { width: 390, height: 844 },
-    ready: "main h1",
-  },
-  {
-    name: "mobile-portal-settings-appointment-types",
-    path: "/admin/settings/appointment-types",
-    viewport: { width: 390, height: 844 },
-    ready: "main h1",
-  },
-  {
-    name: "mobile-portal-settings-locations",
-    path: "/admin/settings/locations",
-    viewport: { width: 390, height: 844 },
-    ready: "main h1",
-  },
-  {
-    name: "mobile-portal-settings-staff",
-    path: "/admin/settings/staff",
-    viewport: { width: 390, height: 844 },
-    ready: "main h1",
-  },
-  {
-    name: "mobile-portal-settings-notifications",
-    path: "/admin/settings/notifications",
-    viewport: { width: 390, height: 844 },
-    ready: '[data-testid="recipients-manager"]',
-  },
-  {
-    name: "mobile-portal-settings-software",
-    path: "/admin/settings/software",
-    viewport: { width: 390, height: 844 },
-    ready: '[data-testid="managed-product"]',
-  },
-  {
-    name: "mobile-portal-audit",
-    path: "/admin/audit",
-    viewport: { width: 390, height: 844 },
-    ready: "main h1",
-  },
-  {
-    name: "mobile-portal-help",
-    path: "/admin/help",
-    viewport: { width: 390, height: 844 },
-    ready: "main h1",
-  },
+  ...PORTAL_SCREENS.filter((entry) => !entry.desktopOnly).map((entry) =>
+    screenCapture("mobile", entry),
+  ),
 ];
 
 async function settle(page) {

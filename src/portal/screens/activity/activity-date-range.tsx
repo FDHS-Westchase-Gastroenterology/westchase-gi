@@ -6,7 +6,7 @@ import { Check, ChevronDown } from "@/design/icons";
 import { CalendarRange } from "@/design/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
-import { addDays } from "@/platform/time/week-calendar";
+import { addDays, calendarFormat, shortDate } from "@/platform/time/week-calendar";
 
 /* The Activity log's date filter (issue #357; Figma 511:8877): a pull-down
    whose popover holds the common spans on the left and a month on the
@@ -70,18 +70,7 @@ function matchingPreset(range: Range, today: string): Preset | null {
   );
 }
 
-const MONTH_DAY = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
-
-const WEEKDAY_MONTH_DAY = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
+const monthDay = calendarFormat({ month: "short", day: "numeric" });
 
 /** The trigger's words: "Any date", a span's name, or "Sep 14 – 16". */
 function activityRangeLabel(range: Range, today: string): string {
@@ -90,11 +79,11 @@ function activityRangeLabel(range: Range, today: string): string {
   const from = range.from ?? range.to;
   const to = range.to ?? range.from;
   if (from === undefined || to === undefined) return PRESET_LABELS.any;
-  if (from === to) return MONTH_DAY.format(dayToUtc(from));
+  if (from === to) return monthDay(from);
   if (from.slice(0, 7) === to.slice(0, 7)) {
-    return `${MONTH_DAY.format(dayToUtc(from))} – ${String(dayToUtc(to).getUTCDate())}`;
+    return `${monthDay(from)} – ${String(dayToUtc(to).getUTCDate())}`;
   }
-  return `${MONTH_DAY.format(dayToUtc(from))} – ${MONTH_DAY.format(dayToUtc(to))}`;
+  return `${monthDay(from)} – ${monthDay(to)}`;
 }
 
 /** The popover's footer: "Mon, Sep 14 – Wed, Sep 16 · 3 days". */
@@ -102,9 +91,9 @@ function rangeReadout(range: Range): string {
   if (range.from === undefined || range.to === undefined) return "Every day the log holds";
   const days =
     Math.round((dayToUtc(range.to).getTime() - dayToUtc(range.from).getTime()) / 86_400_000) + 1;
-  const from = WEEKDAY_MONTH_DAY.format(dayToUtc(range.from));
+  const from = shortDate(range.from);
   if (days === 1) return `${from} · 1 day`;
-  return `${from} – ${WEEKDAY_MONTH_DAY.format(dayToUtc(range.to))} · ${String(days)} days`;
+  return `${from} – ${shortDate(range.to)} · ${String(days)} days`;
 }
 
 export function ActivityDateRange({
