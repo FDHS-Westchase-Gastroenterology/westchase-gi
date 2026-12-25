@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { getSessionUser } from "@/platform/session/auth";
 import { devSignInEnabled } from "@/platform/session/dev-sign-in";
-import { LoginScreen } from "@/portal/screens/sign-in/login-screen";
+import { LoginScreen } from "@/portal/screens/sign-in/auth-screens";
 
 export default async function AdminLoginPage({
   searchParams,

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { getVerifiedStaffAuthState, readPasswordAuthFlow } from "@/platform/session/auth";
 import { expectedPasswordFlow } from "@/platform/session/password-flow";
-import { SetPasswordScreen } from "@/portal/screens/sign-in/set-password-screen";
+import { SetPasswordScreen } from "@/portal/screens/sign-in/auth-screens";
 
 export default async function SetPasswordPage() {
   const staff = await getVerifiedStaffAuthState();

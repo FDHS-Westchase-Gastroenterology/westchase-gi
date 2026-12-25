@@ -8,7 +8,6 @@ import { Input } from "@/design/ui/input";
 import { loginAction } from "@/domains/staff/sign-in-actions";
 
 import { ResetRequestForm } from "./reset-request-form";
-import { signInIdentifierField } from "./sign-in-identifier";
 
 /* A single 8ms tick on press, where the platform offers one (Android
    Chrome; iOS Safari has no Vibration API and simply skips it). Haptics
@@ -28,7 +27,9 @@ export function LoginForm({
   const [email, setEmail] = useState("");
   const [state, formAction, pending] = useActionState(loginAction, null);
   const hasError = state !== null;
-  const identifierField = signInIdentifierField(allowPreviewAlias);
+  const identifierField = allowPreviewAlias
+    ? ({ label: "Email or username", type: "text", inputMode: undefined } as const)
+    : ({ label: "Email", type: "email", inputMode: "email" } as const);
 
   if (mode === "recovery") {
     return (

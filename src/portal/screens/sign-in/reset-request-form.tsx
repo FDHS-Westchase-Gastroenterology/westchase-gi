@@ -85,6 +85,20 @@ export function ResetRequestForm({
     onBack?.();
   }
 
+  const backControl = (
+    <div className="mt-3 text-center">
+      {onBack ? (
+        <button type="button" onClick={backToSignIn} className={textActionClassName}>
+          Back to sign in
+        </button>
+      ) : (
+        <Link href="/admin/login" className={textActionClassName}>
+          Back to sign in
+        </Link>
+      )}
+    </div>
+  );
+
   if (sent !== null && !editing) {
     const changeEmail = () => {
       updateEmail(sent.email);
@@ -133,17 +147,7 @@ export function ResetRequestForm({
           Still no message? Ask your portal administrator to confirm your expected staff email and
           active status. They should never ask for your password or reset link.
         </p>
-        <div className="mt-3 text-center">
-          {onBack ? (
-            <button type="button" onClick={backToSignIn} className={textActionClassName}>
-              Back to sign in
-            </button>
-          ) : (
-            <Link href="/admin/login" className={textActionClassName}>
-              Back to sign in
-            </Link>
-          )}
-        </div>
+        {backControl}
       </section>
     );
   }
@@ -195,17 +199,7 @@ export function ResetRequestForm({
           </Button>
         </FieldGroup>
       </form>
-      <div className="mt-3 text-center">
-        {onBack ? (
-          <button type="button" onClick={backToSignIn} className={textActionClassName}>
-            Back to sign in
-          </button>
-        ) : (
-          <Link href="/admin/login" className={textActionClassName}>
-            Back to sign in
-          </Link>
-        )}
-      </div>
+      {backControl}
     </div>
   );
 }
