@@ -19,9 +19,11 @@ export async function GET(
   try {
     await requireRole("staff", { unauthenticated: "throw" });
   } catch (error) {
-    const status = error instanceof PortalAuthorizationError ? error.status : 401;
-    return new Response(status === 401 ? "Unauthenticated" : "Forbidden", {
-      status,
+    if (!(error instanceof PortalAuthorizationError)) {
+      return new Response("Unavailable", { status: 503 });
+    }
+    return new Response(error.status === 401 ? "Unauthenticated" : "Forbidden", {
+      status: error.status,
     });
   }
 

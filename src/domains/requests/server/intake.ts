@@ -17,7 +17,7 @@ import {
 import type { IntakeResponse } from "@/domains/requests/contract/intake";
 import { attempt } from "@/platform/database/call";
 import { claimRateLimit, rateLimitClient } from "@/platform/database/rate-limit";
-import { serviceClient } from "@/platform/database/service-client";
+import { retryingServiceClient, serviceClient } from "@/platform/database/service-client";
 import type { ServiceClient } from "@/platform/database/service-client";
 import { sendPortalEmail } from "@/platform/email/email-provider";
 import { portalUrl } from "@/platform/http/portal-url";
@@ -171,12 +171,17 @@ const outboxItemSchema = z.object({
   notification_recipients: z.union([recipientSchema, z.array(recipientSchema)]).nullable(),
 });
 
+const OUTBOX_READ_DEADLINE_MS = 15_000;
+
 async function notifyActiveRecipients(client: ServiceClient, requestId: string) {
-  const { data, error } = await client
+  // The request is already saved and nothing else sends this email, so keep postgrest-js's
+  // Longer retry schedule on a dedicated client with one outer deadline (no double-retry).
+  const { data, error } = await retryingServiceClient()
     .from("notification_outbox")
     .select("id, delivery_key, recipient_id, notification_recipients(id,email)")
     .eq("request_id", requestId)
-    .eq("status", "pending");
+    .eq("status", "pending")
+    .abortSignal(AbortSignal.timeout(OUTBOX_READ_DEADLINE_MS));
 
   if (error !== null) {
     logOperationalFailure("recipient lookup failed", {

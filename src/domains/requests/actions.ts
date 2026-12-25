@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
 import { requireRole } from "@/platform/session/auth";
+import { nullWhenUnavailable } from "@/platform/session/availability";
 import type { FollowUpChoice } from "@/platform/time/business-time";
 
 import type { RequestCommandInput } from "./contract/command-intent";
@@ -115,7 +116,8 @@ export async function addRequestNote(
   _previous: Readonly<AddRequestNoteResult> | null,
   formData: FormData,
 ): Promise<AddRequestNoteResult> {
-  const session = await requireRole("staff");
+  const session = await requireRole("staff").catch(nullWhenUnavailable);
+  if (session === null) return { ok: false, code: "unavailable", message: NOTE_WRITE_ERROR };
 
   const requestId = formData.get("requestId");
   const rawNote = formData.get("note");
@@ -158,7 +160,9 @@ export async function createStaffRequest(
   _previous: Readonly<CreateStaffRequestResult> | null,
   formData: FormData,
 ): Promise<CreateStaffRequestResult> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
+  const session = await requireRole("staff", { unauthenticated: "throw" }).catch(
+    nullWhenUnavailable,
+  );
 
   const stringValue = (field: IntakeField): string => {
     const value = formData.get(field);
@@ -175,6 +179,15 @@ export async function createStaffRequest(
   };
   const input = staffRequestInputSchema.safeParse(values);
   const idempotencyKey = idempotencyKeySchema.safeParse(formData.get("idempotencyKey"));
+
+  if (session === null) {
+    return {
+      ok: false,
+      code: "unavailable",
+      values,
+      idempotencyKey: idempotencyKey.success ? idempotencyKey.data : null,
+    };
+  }
 
   if (!input.success || !idempotencyKey.success) {
     const fieldErrors: Partial<Record<IntakeField, string>> = {};

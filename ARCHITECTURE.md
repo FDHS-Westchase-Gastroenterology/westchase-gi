@@ -574,6 +574,15 @@ authorizes again through `requireRole` in `platform/session/auth.ts`.
 server-only service client. The profile supplies active state and role. User-editable Auth
 metadata is not an authorization source.
 
+When Auth or that read gives no answer, `requireRole` throws `PortalUnavailableError`
+(`platform/session/availability.ts`) instead of treating staff as signed out. It fails closed:
+nothing is read, run, or shown. Pages answer with `src/app/admin/error.tsx`, private handlers with
+503, and the proxy refuses in the same way when it cannot check the session itself.
+
+Supabase reads go through `platform/http/bounded-reads.ts`: one retry after 150 ms, and a deadline
+of 4 s for the two authorization reads and 10 s for page data. Writes pass through it untouched,
+because a write that timed out may still have happened.
+
 What `requireRole` returns is the actor every staff operation takes first. The account, recipient,
 and maintainer operations also call `assertAdmin(actor)`, so a mistake in their actions cannot open
 them. Database commands check the staff member again, and scheduling settings are refused there as
@@ -890,6 +899,8 @@ Preview Branch procedure, seed commands, verification, and Production promotion 
   copy changes land in EN, ES, VI, KO, and AR; localized content uses the same paired shape.
 - **The proxy is not authorization.** It refreshes sessions and rejects obvious unauthenticated
   requests. Every protected interface still calls `requireRole`.
+- **An unanswered check is a refusal.** An outage of Auth or the database never grants access and is
+  never reported as a sign-out.
 - **Authorization is server-owned.** `staff_profiles` is the source of role and active state.
   Never authorize from user-editable metadata.
 - **RLS is closed to clients.** Application tables have no anonymous access and no authenticated

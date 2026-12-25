@@ -9,12 +9,14 @@ import { cache } from "react";
 import { z } from "zod";
 
 import { serviceClient, serviceRoleKey } from "@/platform/database/service-client";
+import { AUTH_READ_DEADLINE_MS } from "@/platform/http/bounded-reads";
 
+import { authGaveNoAnswer, PortalUnavailableError } from "./availability";
 import { parsePasswordAuthFlow } from "./password-flow";
 import type { PasswordAuthFlow } from "./password-flow";
 import { STAFF_ROLES } from "./roles";
 import type { StaffRole } from "./roles";
-import { serverClient } from "./server-client";
+import { bufferedServerClient } from "./server-client";
 import { STAFF_TOURS, STAFF_TOUR_STATUSES, roleTour, toursForRole } from "./tours";
 import type { StaffTour, StaffTourStatus } from "./tours";
 
@@ -103,6 +105,7 @@ function safeSignatureMatch(actual: string, expected: string): boolean {
 /**
  * Resolves authorization state for an Auth identity from the database. This
  * helper deliberately accepts no role or onboarding input from the caller.
+ * A failed read throws PortalUnavailableError; null means there is no usable profile.
  */
 export async function resolveStaffAuthState(
   user: Pick<User, "id" | "email">,
@@ -113,9 +116,11 @@ export async function resolveStaffAuthState(
       "email, display_name, role, active, onboarded_at, staff_tours(tour, status, recorded_at)",
     )
     .eq("user_id", user.id)
+    .abortSignal(AbortSignal.timeout(AUTH_READ_DEADLINE_MS))
     .maybeSingle();
 
-  if (profileError !== null || profile === null) return null;
+  if (profileError !== null) throw new PortalUnavailableError();
+  if (profile === null) return null;
   const role = staffRoleSchema.safeParse(profile.role);
   if (!role.success) return null;
 
@@ -155,17 +160,27 @@ export async function resolveStaffAuthState(
   };
 }
 
-/** Verify the current cookie-bound Auth identity without applying portal access. */
+/**
+ * Verify the current cookie-bound Auth identity without applying portal access. Null means there
+ * is no valid session; PortalUnavailableError means that could not be checked.
+ */
 export async function getVerifiedStaffAuthState(): Promise<PortalStaffAuthState | null> {
   try {
-    const authClient = await serverClient();
+    const { client: authClient, commitCookies } = await bufferedServerClient();
     const {
       data: { user },
       error,
     } = await authClient.auth.getUser();
+    if (authGaveNoAnswer(error)) {
+      // Keep any rotated refresh-token cookies, but withhold pure session deletions.
+      commitCookies(false);
+      throw new PortalUnavailableError();
+    }
+    commitCookies();
     if (error !== null || user === null) return null;
     return await resolveStaffAuthState(user);
-  } catch {
+  } catch (error) {
+    if (error instanceof PortalUnavailableError) throw error;
     return null;
   }
 }
@@ -251,7 +266,8 @@ export const getSessionUser = cache(async (): Promise<PortalSessionUser | null> 
 
 /**
  * Enforces the portal role hierarchy close to the protected operation:
- * staff accepts active staff or admins; admin accepts active admins only.
+ * staff accepts active staff or admins; admin accepts active admins only. When
+ * access could not be checked, PortalUnavailableError reaches the caller.
  */
 export async function requireRole(
   requiredRole: StaffRole,

@@ -17,6 +17,7 @@ import {
   resolveStaffAuthState,
 } from "@/platform/session/auth";
 import type { PortalSessionUser, PortalStaffAuthState } from "@/platform/session/auth";
+import { nullWhenUnavailable, PortalUnavailableError } from "@/platform/session/availability";
 import { devSignInEnabled } from "@/platform/session/dev-sign-in";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 import { serverClient } from "@/platform/session/server-client";
@@ -44,13 +45,13 @@ export interface ResetRequestResult {
 
 export interface ConfirmAuthResult {
   readonly ok: false;
-  readonly code: "invalid_link";
+  readonly code: "invalid_link" | "unavailable";
   readonly error: string;
 }
 
 export interface SetPasswordResult {
   readonly ok: false;
-  readonly code: "invalid_password" | "refused" | "invalid_link" | "incomplete";
+  readonly code: "invalid_password" | "refused" | "invalid_link" | "incomplete" | "unavailable";
   readonly error: string;
   /** The password did change, though what follows it could not finish. */
   readonly changeCommitted: boolean;
@@ -61,6 +62,10 @@ const INVALID_AUTH_LINK_ERROR =
   "This link is invalid or expired. Request another reset or ask your portal administrator for a new invitation.";
 const SET_PASSWORD_ERROR =
   "We couldn’t use that password. Choose a different password and try again. If the problem continues, ask your portal administrator for help.";
+const SET_PASSWORD_UNAVAILABLE =
+  "The portal can’t be reached right now. Your password was not changed. Wait a moment, then try again.";
+const AUTH_LINK_UNAVAILABLE =
+  "The portal can’t be reached right now. Wait a moment, then try again.";
 const INVITE_PASSWORD_UPDATED_INCOMPLETE =
   "Your password was changed, but account setup could not finish. Ask your portal administrator for a new invitation.";
 const RECOVERY_PASSWORD_UPDATED_INCOMPLETE =
@@ -296,8 +301,9 @@ export async function loginAction(
 
     if (error !== null) return LOGIN_REFUSED;
 
-    // A valid Auth account is not enough: staff_profiles is authoritative.
-    const sessionUser = await getSessionUser();
+    // A valid Auth account is not enough: staff_profiles is authoritative. When it cannot be
+    // Read, the new session is dropped too.
+    const sessionUser = await getSessionUser().catch(nullWhenUnavailable);
     if (sessionUser === null) {
       await supabase.auth.signOut({ scope: "local" });
       return LOGIN_REFUSED;
@@ -396,7 +402,10 @@ export async function confirmAuthLinkAction(
     // The database onboarding state, never the token type, decides purpose.
     const flow = staff.onboardedAt !== null && staff.onboardedAt !== "" ? "recovery" : "invite";
     await establishPasswordAuthFlow(flow, staff.id);
-  } catch {
+  } catch (error) {
+    if (error instanceof PortalUnavailableError) {
+      return { ok: false, code: "unavailable", error: AUTH_LINK_UNAVAILABLE };
+    }
     try {
       const supabase = await serverClient();
       await supabase.auth.signOut({ scope: "local" });
@@ -426,7 +435,19 @@ export async function setPasswordAction(
   const validationError = validateNewPassword(password, confirmation);
   if (validationError !== null) return validationError;
 
-  const [supabase, staff] = await Promise.all([serverClient(), getVerifiedStaffAuthState()]);
+  let staff: PortalStaffAuthState | null;
+  try {
+    staff = await getVerifiedStaffAuthState();
+  } catch (error) {
+    if (!(error instanceof PortalUnavailableError)) throw error;
+    return {
+      ok: false,
+      code: "unavailable",
+      error: SET_PASSWORD_UNAVAILABLE,
+      changeCommitted: false,
+    };
+  }
+  const supabase = await serverClient();
   const flow = staff !== null ? await readPasswordAuthFlow(staff.id) : null;
   const expectedFlow =
     staff !== null && staff.onboardedAt !== null && staff.onboardedAt !== ""
@@ -514,7 +535,15 @@ export async function recoverPasswordAction(
       staff = verifiedStaff;
       flow = "recovery";
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof PortalUnavailableError) {
+      return {
+        ok: false,
+        code: "unavailable",
+        error: SET_PASSWORD_UNAVAILABLE,
+        changeCommitted: false,
+      };
+    }
     try {
       await clearPasswordAuthFlow();
       await supabase.auth.signOut({ scope: "local" });
