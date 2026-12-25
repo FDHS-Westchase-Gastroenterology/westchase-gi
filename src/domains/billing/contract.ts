@@ -108,6 +108,11 @@ export const billingEntrySchema = z.object({
   occurredAt: z.iso.datetime({ offset: true }),
 });
 
+export const billingEntriesSchema = z.object({
+  items: z.array(billingEntrySchema),
+  total: versionSchema,
+  nextVersion: entryVersionSchema.nullable(),
+});
 export const billingReadOutcomeSchema = z.union([
   z.object({
     ok: z.literal(true),
@@ -115,11 +120,7 @@ export const billingReadOutcomeSchema = z.union([
     currency: z.literal("USD"),
     balanceCents: centsSchema,
     version: versionSchema,
-    entries: z.object({
-      items: z.array(billingEntrySchema),
-      total: versionSchema,
-      nextVersion: entryVersionSchema.nullable(),
-    }),
+    entries: billingEntriesSchema,
   }),
   billingFailureSchema,
 ]);
