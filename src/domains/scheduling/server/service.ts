@@ -212,6 +212,16 @@ export async function canPlaceAppointment(
 
 /* ---- What can be booked ---- */
 
+const firstActive = (actor: Actor, entity: "provider" | "appointment_type", limit: number) => ({
+  p_actor_id: actor.id,
+  p_entity: entity,
+  p_query: "",
+  p_active: true,
+  p_limit: limit,
+  p_after_name: null,
+  p_after_id: null,
+});
+
 /** The practice's active providers, by name. */
 export async function readProviderCatalog(
   actor: Actor,
@@ -219,15 +229,7 @@ export async function readProviderCatalog(
 ): Promise<ProviderCatalogOutcome> {
   return call(
     "portal_scheduling_catalog",
-    {
-      p_actor_id: actor.id,
-      p_entity: "provider",
-      p_query: "",
-      p_active: true,
-      p_limit: PROVIDER_CATALOG_LIMIT,
-      p_after_name: null,
-      p_after_id: null,
-    },
+    firstActive(actor, "provider", PROVIDER_CATALOG_LIMIT),
     providerCatalogDatabaseSchema,
     db,
   );
@@ -240,15 +242,7 @@ export async function readTypeCatalog(
 ): Promise<TypeCatalogOutcome> {
   return call(
     "portal_scheduling_catalog",
-    {
-      p_actor_id: actor.id,
-      p_entity: "appointment_type",
-      p_query: "",
-      p_active: true,
-      p_limit: TYPE_CATALOG_LIMIT,
-      p_after_name: null,
-      p_after_id: null,
-    },
+    firstActive(actor, "appointment_type", TYPE_CATALOG_LIMIT),
     typeCatalogDatabaseSchema,
     db,
   );
