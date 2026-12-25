@@ -4,8 +4,8 @@ import { after, before, describe, it } from "node:test";
 import type { TransactionSql } from "postgres";
 import { z } from "zod";
 
-import { openDatabase } from "@/lib/db/client";
-import type { Database } from "@/lib/db/client";
+import { openDatabase } from "@/platform/database/client";
+import type { Database } from "@/platform/database/client";
 
 import { databaseTarget } from "./target";
 
