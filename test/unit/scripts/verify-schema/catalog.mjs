@@ -2,21 +2,30 @@
  * The rows a correctly migrated database returns to scripts/verify-schema.mjs, reduced to what the
  * verifier reads. A query no entry matches fails the run, so a new catalog check needs a row here.
  */
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
-import {
-  AUDIT_RPC_SOURCES,
-  RPC_RESULTS,
-  RPC_SIGNATURES,
-  TABLES,
-} from "../../../../scripts/verify-schema.mjs";
+import { RPC_CONTRACTS, TABLES } from "../../../../scripts/verify-schema.mjs";
 
-const migrations = readdirSync(new URL("../../../../supabase/migrations/", import.meta.url))
+const MIGRATIONS = new URL("../../../../supabase/migrations/", import.meta.url);
+const files = readdirSync(MIGRATIONS)
   .filter((file) => file.endsWith(".sql"))
-  .map((file) => {
-    const [, version, name] = /^(\d+)_(.+)\.sql$/.exec(file);
-    return { version, name };
-  });
+  .toSorted();
+const migrations = files.map((file) => {
+  const [, version, name] = /^(\d+)_(.+)\.sql$/.exec(file);
+  return { version, name };
+});
+
+/** The body each function has once every migration has run, so the verifier's rules read real SQL. */
+const functionBodies = {};
+for (const file of files) {
+  const sql = readFileSync(new URL(file, MIGRATIONS), "utf8");
+  const statements =
+    /create (?:or replace )?function \w+\.(?<name>\w+)\s*\([\s\S]*?\bas (?<quote>\$\w*\$)(?<body>[\s\S]*?)\k<quote>|alter function \w+\.(?<from>\w+)\s*\([^)]*\)\s*rename to (?<to>\w+)/gi;
+  for (const { groups } of sql.matchAll(statements)) {
+    if (groups.name) functionBodies[groups.name] = groups.body;
+    else functionBodies[groups.to] = functionBodies[groups.from];
+  }
+}
 
 const column = (column_name, data_type, is_nullable = "YES", column_default = null) => ({
   column_name,
@@ -26,101 +35,17 @@ const column = (column_name, data_type, is_nullable = "YES", column_default = nu
 });
 const timestamp = "timestamp with time zone";
 
-const releaseTokens = [
-  "from public.staff_profiles and active and onboarded_at is not null for update",
-  "portal_release_states release_id",
-];
-const lifecycleTokens = [
-  "record_handoff_at <= p_now - interval '1 year'",
-  "appointment_at <= p_now - interval '1 year'",
-];
-
-/** What each function body must contain, beyond the audit write added below. */
-const RPC_BODIES = {
-  portal_record_staff_password_reset: ["for update"],
-  portal_check_intake_rate_limit: ["on conflict"],
-  portal_record_analytics_event: ["on conflict"],
-  portal_prepare_new_request_print_packet: [
-    "packet as materialized snapshot as materialized where request.status = 'new'",
-    "order by packet.created_at asc, packet.id asc coalesce( into v_packet",
-    "'row_count', snapshot.row_count 'status_filter', 'new'",
-  ],
-  portal_log_call_outcome: [
-    "for update request.call_outcome 'booked' 'scheduled_transferred' 'reached_follow_up'",
-    "'voicemail' 'no_answer' 'wont_schedule' 'not_actionable' 'lifecycle' 'before' 'after'",
-    "'sequence' a call-again time is required p_follow_up_at is null",
-  ],
-  portal_apply_request_command: [
-    "for update p_expected_version idempotency_conflict request_command_receipts",
-    "request_transitions interval '15 minutes' request.workflow_command record_contact_attempt",
-    "record_contact_and_close contact_completed no_further_contact reopen_request set_call_again",
-    "next_call_again_at is null v.follow_up_at is not null t.prior_snapshot migration_unconverted",
-  ],
-  portal_execute_request_command: [
-    "for update request_command_receipts request_workflow_managed",
-    "request_transition_id=p_transition_id portal_apply_request_command",
-  ],
-  portal_create_request_with_outbox: [
-    "insert into public.requests insert into public.request_events",
-    "insert into public.notification_outbox where active",
-  ],
-  portal_create_staff_request: [
-    "pg_advisory_xact_lock staff_request_receipts extensions.digest insert into public.requests",
-    "insert into public.request_events 'request.create' '{\"origin\":\"staff\"}'",
-  ],
-  portal_undo_call_outcome: [
-    "for update '55000' 'call_outcome_undo' 'request.call_outcome_undo' is distinct from",
-    "set status = 'undone' 'restored_lifecycle'",
-  ],
-  portal_update_recipient_label: ["for update recipients.label_update char_length btrim"],
-  portal_add_notification_recipient: [
-    "insert into public.notification_recipients recipients.add lower btrim char_length",
-  ],
-  portal_toggle_notification_recipient: ["for update recipients.toggle 'from' 'to'"],
-  portal_remove_notification_recipient: [
-    "for update delete from public.notification_recipients recipients.remove",
-  ],
-  portal_acknowledge_staff_release: releaseTokens,
-  portal_hide_staff_release: releaseTokens,
-  portal_open_staff_release: [
-    ...releaseTokens,
-    "on conflict view_count = view_count + 1 'staff.release_open' 'staff.release_view'",
-  ],
-  portal_record_staff_release_guide_open: [
-    ...releaseTokens,
-    "guide_open_count = guide_open_count + 1 'staff.release_guide_open'",
-    "guide_opened_at = coalesce(guide_opened_at, v_event_at)",
-  ],
-  portal_record_staff_release_dismiss: [
-    ...releaseTokens,
-    "dismiss_count = dismiss_count + 1 'staff.release_dismiss'",
-  ],
-  portal_preview_data_lifecycle: lifecycleTokens,
-  portal_run_data_lifecycle: [
-    ...lifecycleTokens,
-    "pg_advisory_xact_lock for update skip locked retention_hold_at is null",
-    "request.retention_delete legacy_review_required status = 'booked' for update of request",
-    "private.portal_delete_expired_audits(",
-  ],
-};
-
-function rpcRow(proname) {
-  const source = AUDIT_RPC_SOURCES[proname];
-  const audit = source
-    ? [`insert into public.audit_log (source, correlation_id, detail) values ('${source}')`]
-    : [];
-  return {
-    proname,
-    identity_arguments: RPC_SIGNATURES[proname],
-    result_type: RPC_RESULTS[proname],
-    definition: [...(RPC_BODIES[proname] ?? []), ...audit].join("\n"),
-    prosecdef: false,
-    config: 'search_path=""',
-    anon_execute: false,
-    authenticated_execute: false,
-    service_execute: true,
-  };
-}
+const rpcRow = (proname) => ({
+  proname,
+  identity_arguments: RPC_CONTRACTS[proname][0],
+  result_type: RPC_CONTRACTS[proname][1],
+  definition: functionBodies[proname],
+  prosecdef: false,
+  config: 'search_path=""',
+  anon_execute: false,
+  authenticated_execute: false,
+  service_execute: true,
+});
 
 const APPEND_ONLY = new Set([
   "audit_log",
@@ -415,15 +340,10 @@ export const CATALOG_ANSWERS = [
         anon_execute: false,
         authenticated_execute: false,
         service_execute: true,
-        definition: [
-          "statement_timestamp row_security_active('public.audit_log')",
-          "row_security_active('public.requests') audit.at <= p_now - interval '6 years'",
-          "retention_hold_at is not null 'audit.retention_delete'",
-          "insert into public.audit_log (source, correlation_id, detail) values ('system')",
-        ].join("\n"),
+        definition: functionBodies.portal_delete_expired_audits,
       },
     ],
   ],
   ["p.proname in ('portal_create_registry_asset'", []],
-  ["p.proname in (", Object.keys(RPC_SIGNATURES).sort().map(rpcRow)],
+  ["p.proname in (", Object.keys(RPC_CONTRACTS).sort().map(rpcRow)],
 ];

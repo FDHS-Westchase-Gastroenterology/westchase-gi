@@ -16,6 +16,7 @@ import { parseArgs } from "node:util";
 
 import { z } from "zod";
 
+import { databaseFunctions } from "../src/platform/database/functions.ts";
 import { asJsonObject, asJsonString, jsonSchema } from "../src/platform/json.ts";
 import { withBranchDatabase } from "./branch-database.mjs";
 
@@ -92,111 +93,44 @@ const RETIRED_TABLES = [["registry", "assets"].join("_"), ["registry", "grants"]
 
 const POLICIES = [];
 
-export const RPC_SIGNATURES = {
-  portal_acknowledge_staff_release: "p_user_id uuid, p_release_id text",
-  portal_add_notification_recipient:
-    "p_actor_email text, p_email text, p_label text, p_active boolean",
-  portal_add_request_note:
-    "p_actor_email text, p_request_id uuid, p_note text, p_note_length integer",
-  portal_check_intake_rate_limit: "p_client_hash text, p_limit integer, p_window_seconds integer",
-  portal_record_analytics_event:
-    "p_event text, p_route_template text, p_locale text, p_device_class text",
-  portal_close_request: "p_actor_email text, p_request_id uuid, p_disposition text",
-  portal_complete_staff_onboarding: "p_user_id uuid",
-  portal_create_staff_request: "p_actor_email text, p_idempotency_key uuid, p_request jsonb",
-  portal_create_request_with_outbox: "p_request jsonb",
-  portal_delete_request_early: "p_actor_email text, p_request_id uuid, p_authorization_ref text",
-  portal_execute_request_command:
-    "p_actor_email text, p_request_id uuid, p_expected_version bigint, p_idempotency_key uuid, p_fingerprint text, p_decision jsonb, p_note text, p_transition_id uuid",
-  portal_apply_request_command:
-    "p_actor_email text, p_request_id uuid, p_expected_version bigint, p_idempotency_key uuid, p_fingerprint text, p_decision jsonb, p_note text, p_transition_id uuid",
-  portal_check_request_appointment: "",
-  portal_execute_patient_command:
-    "p_actor_id uuid, p_idempotency_key uuid, p_fingerprint text, p_command jsonb",
-  portal_execute_billing_command:
-    "p_actor_id uuid, p_idempotency_key uuid, p_fingerprint text, p_command jsonb",
-  portal_read_patient_billing: "p_actor_id uuid, p_patient_id uuid, p_before_version bigint",
-  portal_execute_clinical_command:
-    "p_actor_id uuid, p_idempotency_key uuid, p_fingerprint text, p_command jsonb",
-  portal_preserve_clinical_record: "",
-  portal_read_clinical_record: "p_actor_id uuid, p_record_id uuid, p_before_version bigint",
-  portal_list_patient_clinical_records:
-    "p_actor_id uuid, p_patient_id uuid, p_query text, p_status text, p_record_kind text, p_limit integer, p_after_created_at timestamp with time zone, p_after_id uuid",
-  portal_list_clinical_signers: "p_actor_id uuid, p_after_user_id uuid, p_limit integer",
-  portal_read_request_worklist: "p_actor_id uuid, p_filter jsonb",
-  portal_request_worklist_rows:
-    "p_query text, p_location text, p_received_from timestamp with time zone, p_received_to timestamp with time zone, p_now timestamp with time zone",
-  portal_search_patients:
-    "p_actor_id uuid, p_query text, p_archived boolean, p_limit integer, p_after_name text, p_after_id uuid",
-  portal_read_patient:
-    "p_actor_id uuid, p_patient_id uuid, p_history_before bigint, p_links_after uuid",
-  portal_find_people: "p_actor_id uuid, p_query text, p_limit integer",
-  portal_name_key: "p_name text",
-  portal_read_activity:
-    "p_actor_id uuid, p_categories text[], p_appointment_actions text[], p_provider_id uuid, p_from date, p_to date, p_query text, p_before_at timestamp with time zone, p_before_id uuid, p_limit integer",
-  portal_activity_rows:
+/** Arguments and result of the functions `functions.ts` leaves out: triggers and row sources. */
+const UNREGISTERED_RPCS = {
+  portal_check_request_appointment: ["", "trigger"],
+  portal_default_type_providers_for_provider: ["", "trigger"],
+  portal_default_type_providers_for_type: ["", "trigger"],
+  portal_preserve_appointment_patient: ["", "trigger"],
+  portal_preserve_clinical_record: ["", "trigger"],
+  portal_activity_rows: [
     "p_viewer_email text, p_admin boolean, p_categories text[], p_appointment_actions text[], p_provider_id uuid, p_from timestamp with time zone, p_until timestamp with time zone, p_hits jsonb, p_full integer, p_before_at timestamp with time zone, p_before_id uuid, p_limit integer",
-  portal_preserve_appointment_patient: "",
-  portal_schedule_allows:
-    "p_location_id uuid, p_start timestamp with time zone, p_end timestamp with time zone, p_hours jsonb, p_exceptions jsonb",
-  portal_provider_schedule: "p_provider_id uuid",
-  portal_save_scheduling_config:
-    "p_actor_id uuid, p_idempotency_key uuid, p_fingerprint text, p_command jsonb",
-  portal_execute_appointment_command:
-    "p_actor_id uuid, p_idempotency_key uuid, p_fingerprint text, p_command jsonb",
-  portal_scheduling_catalog:
-    "p_actor_id uuid, p_entity text, p_query text, p_active boolean, p_limit integer, p_after_name text, p_after_id uuid",
-  portal_read_scheduling_config:
-    "p_actor_id uuid, p_entity text, p_id uuid, p_history_before bigint",
-  portal_list_appointments:
-    "p_actor_id uuid, p_from timestamp with time zone, p_to timestamp with time zone, p_patient_id uuid, p_provider_id uuid, p_location_id uuid, p_statuses text[], p_limit integer, p_after_start timestamp with time zone, p_after_id uuid",
-  portal_read_appointment: "p_actor_id uuid, p_id uuid, p_history_before bigint",
-  portal_available_appointment_slots:
-    "p_actor_id uuid, p_provider_id uuid, p_location_id uuid, p_date date, p_appointment_type_id uuid, p_patient_id uuid, p_appointment_id uuid, p_interval_minutes integer",
-  portal_can_place_appointment:
-    "p_actor_id uuid, p_appointment_id uuid, p_provider_id uuid, p_location_id uuid, p_starts_at timestamp with time zone",
-  portal_schedule_month_summary:
-    "p_actor_id uuid, p_month date, p_location_id uuid, p_appointment_type_id uuid",
-  portal_schedule_month_availability:
-    "p_actor_id uuid, p_month date, p_appointment_type_id uuid, p_request_location text, p_patient_id uuid",
-  portal_schedule_working: "p_first date, p_last date, p_provider_ids uuid[], p_location_id uuid",
-  portal_schedule_greedy_opens:
+    "TABLE(source text, id uuid, occurred_at timestamp with time zone, category text, appointment_action text, actor_email text, action text, patient_id uuid, request_id uuid, provider_id uuid, prior_provider_id uuid, location_id uuid, appointment_type_id uuid, subject_staff_id uuid, recipient_id uuid)",
+  ],
+  portal_request_worklist_rows: [
+    "p_query text, p_location text, p_received_from timestamp with time zone, p_received_to timestamp with time zone, p_now timestamp with time zone",
+    "TABLE(id uuid, name text, phone text, location text, preferred_time text, locale text, status text, created_at timestamp with time zone, follow_up_at timestamp with time zone, legacy_review_required boolean, version bigint, last_activity_at timestamp with time zone, last_activity_by text, bucket text, bucket_order integer, ascending_time timestamp with time zone, descending_time timestamp with time zone, patient_id uuid)",
+  ],
+  portal_schedule_greedy_opens: [
     "p_first date, p_last date, p_provider_ids uuid[], p_location_id uuid, p_type_id uuid",
-  portal_schedule_week:
-    "p_actor_id uuid, p_week_start date, p_provider_ids uuid[], p_location_id uuid, p_appointment_type_id uuid",
-  portal_schedule_day: "p_actor_id uuid, p_date date, p_appointment_type_id uuid",
-  portal_schedule_week_provider: "p_actor_id uuid",
-  portal_remember_week_provider: "p_actor_id uuid, p_provider_id uuid",
-  portal_save_scheduling_settings:
-    "p_actor_id uuid, p_idempotency_key uuid, p_fingerprint text, p_command jsonb",
-  portal_scheduling_settings: "p_actor_id uuid",
-  portal_booking_interval: "",
-  portal_set_booking_interval:
-    "p_actor_id uuid, p_idempotency_key uuid, p_fingerprint text, p_command jsonb",
-  portal_office_hours_allow:
-    "p_location_id uuid, p_weekday integer, p_open_minute integer, p_close_minute integer",
-  portal_settings_hours_valid: "p_hours jsonb, p_keys text[]",
-  portal_scheduling_settings_record: "p_entity text, p_id uuid",
-  portal_default_type_providers_for_provider: "",
-  portal_default_type_providers_for_type: "",
-  portal_log_call_outcome:
-    "p_actor_email text, p_request_id uuid, p_outcome text, p_note text, p_follow_up_at timestamp with time zone",
-  portal_undo_call_outcome: "p_actor_email text, p_request_id uuid, p_event_id uuid",
-  portal_hide_staff_release: "p_user_id uuid, p_release_id text",
-  portal_open_staff_release: "p_user_id uuid, p_release_id text",
-  portal_prepare_new_request_print_packet: "p_actor_email text",
-  portal_preview_data_lifecycle: "p_now timestamp with time zone",
-  portal_record_staff_password_reset: "p_user_id uuid",
-  portal_record_staff_release_dismiss: "p_user_id uuid, p_release_id text",
-  portal_record_staff_release_guide_open: "p_user_id uuid, p_release_id text",
-  portal_remove_notification_recipient: "p_actor_email text, p_recipient_id uuid",
-  portal_run_data_lifecycle: "p_actor_email text, p_now timestamp with time zone",
-  portal_set_request_legal_hold:
-    "p_actor_email text, p_request_id uuid, p_held boolean, p_reason text",
-  portal_set_staff_tour: "p_user_id uuid, p_tour text, p_status text",
-  portal_toggle_notification_recipient: "p_actor_email text, p_recipient_id uuid, p_active boolean",
-  portal_update_recipient_label: "p_actor_email text, p_recipient_id uuid, p_label text",
-  portal_update_request_status: "p_actor_email text, p_request_id uuid, p_next_status text",
+    "TABLE(provider_id uuid, location_id uuid, day date, starts_at timestamp with time zone, ends_at timestamp with time zone, appointment_type_id uuid)",
+  ],
+  portal_schedule_working: [
+    "p_first date, p_last date, p_provider_ids uuid[], p_location_id uuid",
+    "TABLE(provider_id uuid, location_id uuid, day date, working tstzmultirange)",
+  ],
+};
+/** Every function the migrations define for the portal: its arguments, then its result. */
+export const RPC_CONTRACTS = {
+  ...UNREGISTERED_RPCS,
+  ...Object.fromEntries(
+    Object.entries(databaseFunctions).map(([name, { args, optional, returns }]) => [
+      name,
+      [
+        Object.entries({ ...args, ...optional })
+          .map(([argument, type]) => `${argument} ${type}`)
+          .join(", "),
+        returns,
+      ],
+    ]),
+  ),
 };
 
 const RETIRED_RPC_SIGNATURES = [
@@ -227,87 +161,8 @@ const RETIRED_RPC_SIGNATURES = [
   { name: "portal_set_staff_tour_dismissed", signature: "p_user_id uuid, p_dismissed boolean" },
 ];
 
-const RPCS = Object.keys(RPC_SIGNATURES).sort();
-export const RPC_RESULTS = {
-  portal_acknowledge_staff_release: "boolean",
-  portal_add_notification_recipient: "uuid",
-  portal_add_request_note: "uuid",
-  portal_check_intake_rate_limit: "boolean",
-  portal_record_analytics_event: "boolean",
-  portal_close_request: "boolean",
-  portal_complete_staff_onboarding: "boolean",
-  portal_create_staff_request: "uuid",
-  portal_create_request_with_outbox: "uuid",
-  portal_delete_request_early: "boolean",
-  portal_execute_request_command: "jsonb",
-  portal_apply_request_command: "jsonb",
-  portal_check_request_appointment: "trigger",
-  portal_execute_patient_command: "jsonb",
-  portal_execute_billing_command: "jsonb",
-  portal_read_patient_billing: "jsonb",
-  portal_execute_clinical_command: "jsonb",
-  portal_preserve_clinical_record: "trigger",
-  portal_read_clinical_record: "jsonb",
-  portal_list_patient_clinical_records: "jsonb",
-  portal_list_clinical_signers: "jsonb",
-  portal_read_request_worklist: "jsonb",
-  portal_request_worklist_rows:
-    "TABLE(id uuid, name text, phone text, location text, preferred_time text, locale text, status text, created_at timestamp with time zone, follow_up_at timestamp with time zone, legacy_review_required boolean, version bigint, last_activity_at timestamp with time zone, last_activity_by text, bucket text, bucket_order integer, ascending_time timestamp with time zone, descending_time timestamp with time zone, patient_id uuid)",
-  portal_search_patients: "jsonb",
-  portal_read_patient: "jsonb",
-  portal_find_people: "jsonb",
-  portal_name_key: "text",
-  portal_read_activity: "jsonb",
-  portal_activity_rows:
-    "TABLE(source text, id uuid, occurred_at timestamp with time zone, category text, appointment_action text, actor_email text, action text, patient_id uuid, request_id uuid, provider_id uuid, prior_provider_id uuid, location_id uuid, appointment_type_id uuid, subject_staff_id uuid, recipient_id uuid)",
-  portal_preserve_appointment_patient: "trigger",
-  portal_schedule_allows: "boolean",
-  portal_provider_schedule: "jsonb",
-  portal_save_scheduling_config: "jsonb",
-  portal_execute_appointment_command: "jsonb",
-  portal_scheduling_catalog: "jsonb",
-  portal_read_scheduling_config: "jsonb",
-  portal_list_appointments: "jsonb",
-  portal_read_appointment: "jsonb",
-  portal_available_appointment_slots: "jsonb",
-  portal_can_place_appointment: "jsonb",
-  portal_schedule_month_summary: "jsonb",
-  portal_schedule_month_availability: "jsonb",
-  portal_schedule_working:
-    "TABLE(provider_id uuid, location_id uuid, day date, working tstzmultirange)",
-  portal_schedule_greedy_opens:
-    "TABLE(provider_id uuid, location_id uuid, day date, starts_at timestamp with time zone, ends_at timestamp with time zone, appointment_type_id uuid)",
-  portal_schedule_week: "jsonb",
-  portal_schedule_day: "jsonb",
-  portal_schedule_week_provider: "jsonb",
-  portal_remember_week_provider: "jsonb",
-  portal_save_scheduling_settings: "jsonb",
-  portal_scheduling_settings: "jsonb",
-  portal_booking_interval: "integer",
-  portal_set_booking_interval: "jsonb",
-  portal_office_hours_allow: "boolean",
-  portal_settings_hours_valid: "boolean",
-  portal_scheduling_settings_record: "jsonb",
-  portal_default_type_providers_for_provider: "trigger",
-  portal_default_type_providers_for_type: "trigger",
-  portal_log_call_outcome: "uuid",
-  portal_undo_call_outcome: "jsonb",
-  portal_hide_staff_release: "boolean",
-  portal_open_staff_release: "boolean",
-  portal_prepare_new_request_print_packet: "jsonb",
-  portal_preview_data_lifecycle: "jsonb",
-  portal_record_staff_password_reset: "boolean",
-  portal_record_staff_release_dismiss: "boolean",
-  portal_record_staff_release_guide_open: "boolean",
-  portal_remove_notification_recipient: "boolean",
-  portal_run_data_lifecycle: "jsonb",
-  portal_set_request_legal_hold: "boolean",
-  portal_set_staff_tour: "boolean",
-  portal_toggle_notification_recipient: "boolean",
-  portal_update_recipient_label: "boolean",
-  portal_update_request_status: "boolean",
-};
-export const AUDIT_RPC_SOURCES = {
+const RPCS = Object.keys(RPC_CONTRACTS).sort();
+const AUDIT_RPC_SOURCES = {
   portal_acknowledge_staff_release: "staff",
   portal_add_notification_recipient: "staff",
   portal_add_request_note: "staff",
@@ -1881,14 +1736,12 @@ async function verifyCatalog(target, read) {
     `Portal RPC mismatch: expected ${RPCS.join(", ")}, received ${actualRpcs.join(", ")}`,
   );
   for (const rpc of rpcRows) {
+    const [identityArguments, resultType] = RPC_CONTRACTS[rpc.proname];
     assert(
-      rpc.identity_arguments === RPC_SIGNATURES[rpc.proname],
+      rpc.identity_arguments === identityArguments,
       `${rpc.proname} signature mismatch: ${rpc.identity_arguments}`,
     );
-    assert(
-      rpc.result_type === RPC_RESULTS[rpc.proname],
-      `${rpc.proname} result mismatch: ${rpc.result_type}`,
-    );
+    assert(rpc.result_type === resultType, `${rpc.proname} result mismatch: ${rpc.result_type}`);
     assert(!rpc.prosecdef, `${rpc.proname} must use SECURITY INVOKER`);
     assert(
       rpc.config.split(",").includes('search_path=""'),
