@@ -119,6 +119,17 @@ function coherent(value: Readonly<Omit<RequestSnapshot, "version">>): boolean {
   );
 }
 
+/* What a request holds beyond its state. A move to another state clears all
+   of it but what the move itself sets. */
+const CLEARED = {
+  callAgainAt: null,
+  bookingConfirmedAt: null,
+  appointmentAt: null,
+  closedAt: null,
+  closureReason: null,
+  legacyReviewRequired: false,
+} as const;
+
 export function decide(
   current: Readonly<RequestSnapshot>,
   command: Readonly<WorkflowCommand>,
@@ -139,13 +150,9 @@ export function decide(
       if (!isInstant(command.callAgainAt)) return reject("invalid_command");
       return next(
         {
+          ...CLEARED,
           state: "contacted",
           callAgainAt: command.callAgainAt,
-          bookingConfirmedAt: null,
-          appointmentAt: null,
-          closedAt: null,
-          closureReason: null,
-          legacyReviewRequired: false,
         },
         { type: "ContactAttemptRecorded", code: command.outcome },
       );
@@ -156,13 +163,10 @@ export function decide(
       if (parseContactCompletionResult(command.outcome) === null) return reject("invalid_command");
       return next(
         {
+          ...CLEARED,
           state: "closed",
-          callAgainAt: null,
-          bookingConfirmedAt: null,
-          appointmentAt: null,
           closedAt: now.toISOString(),
           closureReason: CONTACT_COMPLETION_REASON,
-          legacyReviewRequired: false,
         },
         { type: "ContactAttemptRecorded", code: command.outcome },
         { type: "AppointmentRequestClosed", code: CONTACT_COMPLETION_REASON },
@@ -173,13 +177,10 @@ export function decide(
       if (!isInstant(command.appointmentAt)) return reject("invalid_command");
       return next(
         {
+          ...CLEARED,
           state: "booked",
-          callAgainAt: null,
           bookingConfirmedAt: now.toISOString(),
           appointmentAt: command.appointmentAt,
-          closedAt: null,
-          closureReason: null,
-          legacyReviewRequired: false,
         },
         { type: "BookingHandoffConfirmed" },
       );
@@ -191,13 +192,10 @@ export function decide(
         return reject("illegal_transition");
       return next(
         {
+          ...CLEARED,
           state: "closed",
-          callAgainAt: null,
-          bookingConfirmedAt: null,
-          appointmentAt: null,
           closedAt: now.toISOString(),
           closureReason: command.reason,
-          legacyReviewRequired: false,
         },
         { type: "AppointmentRequestClosed", code: command.reason },
       );
@@ -212,13 +210,9 @@ export function decide(
          queue, so a time that is no longer expected must not linger. */
       return next(
         {
+          ...CLEARED,
           state: "contacted",
           callAgainAt: command.callAgainAt,
-          bookingConfirmedAt: null,
-          appointmentAt: null,
-          closedAt: null,
-          closureReason: null,
-          legacyReviewRequired: false,
         },
         { type: "AppointmentRequestReopened" },
       );
@@ -244,25 +238,18 @@ export function decide(
       return command.resolution === "booked"
         ? next(
             {
+              ...CLEARED,
               state: "booked",
-              callAgainAt: null,
               bookingConfirmedAt: now.toISOString(),
-              appointmentAt: null,
-              closedAt: null,
-              closureReason: null,
-              legacyReviewRequired: false,
             },
             { type: "LegacyClosureClassified", code: "booked" },
           )
         : next(
             {
+              ...CLEARED,
               state: "closed",
-              callAgainAt: null,
-              bookingConfirmedAt: null,
-              appointmentAt: null,
               closedAt: now.toISOString(),
               closureReason: command.resolution.reason,
-              legacyReviewRequired: false,
             },
             { type: "LegacyClosureClassified", code: command.resolution.reason },
           );
