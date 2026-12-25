@@ -4,10 +4,9 @@ import { after, before, describe, it } from "node:test";
 import type { TransactionSql } from "postgres";
 import { z } from "zod";
 
-import { openDatabase } from "@/lib/db/client";
-import type { Database } from "@/lib/db/client";
-import { monthAvailabilityOutcomeSchema } from "@/lib/portal/scheduling/read-contracts";
-import type { MonthAvailabilityEntry } from "@/lib/portal/scheduling/read-contracts";
+import { openDatabase } from "@/platform/database/client";
+import type { Database } from "@/platform/database/client";
+import { monthAvailabilityOutcomeSchema } from "@/domains/scheduling/contract/read-contracts";
 
 import { databaseTarget } from "./target";
 
@@ -53,6 +52,7 @@ async function readMonth(sql: TransactionSql, ask: Question) {
 }
 
 type Month = Awaited<ReturnType<typeof readMonth>>;
+type MonthAvailabilityEntry = Month["days"][number]["providers"][number];
 
 const entryKey = (provider: string, location: string, day: string) =>
   `${provider} ${location} ${day}`;
