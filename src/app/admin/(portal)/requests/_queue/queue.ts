@@ -10,9 +10,10 @@ import {
   storedRequestStateSchema,
 } from "@/lib/portal/requests/workflow/contracts";
 import type { RequestStatus } from "@/lib/portal/requests/workflow/contracts";
+import { OPEN_SET_PAGE_LIMIT, WORKLIST_PAGE_LIMIT } from "@/lib/portal/requests/worklist/contracts";
 import { orderQueueRows } from "@/lib/portal/requests/worklist/queue-attention";
 import type { AttentiveRow } from "@/lib/portal/requests/worklist/queue-attention";
-import { readRequestWorklist } from "@/lib/portal/requests/worklist/service";
+import { readOpenSetWorklist } from "@/lib/portal/requests/worklist/service";
 
 // Shared queue reads for Home's list and Schedule's worked-row refresh: one
 // Attention derivation, one fetch shape.
@@ -100,20 +101,26 @@ export async function fetchAttentiveOpenRows(
 ): Promise<WorkedQueueRow[]> {
   const rows: WorkedQueueRow[] = [];
   let offset = 0;
-  // The existing Home filters need the full open set. Fetch bounded pages;
-  // Consumers with their own paging use the same read operation directly.
+  let limit = OPEN_SET_PAGE_LIMIT;
+  // Home's filters need the full open set. One page holds it; past that size
+  // The loop keeps reading, so no open request is ever left out.
   for (;;) {
-    const page = await readRequestWorklist(
+    const page = await readOpenSetWorklist(
       db,
       actorId,
       {
         action: "page",
         statuses,
         offset,
-        limit: 200,
+        limit,
       },
       now,
     );
+    // Until its migration lands, the database refuses a page this large before reading a row.
+    if (!page.ok && page.code === "invalid_query" && limit > WORKLIST_PAGE_LIMIT) {
+      limit = WORKLIST_PAGE_LIMIT;
+      continue;
+    }
     if (!page.ok) throw new Error(`Queue read failed: ${page.code}`);
     rows.push(...page.items);
     if (page.nextOffset === null) return rows;
@@ -159,7 +166,7 @@ const activitySchema = z.array(z.object({ at: z.string(), actor_email: z.string(
 
 /**
  * One request as the worklist reads it: its attention bucket, its newest
- * activity, and who did it, on the same rules as portal_request_worklist_rows
+ * activity, and who did it, on the same rules as portal_read_request_worklist
  * (the newest request audit entry, and the newest one with an actor). Null
  * when the request does not exist; throws on a failed read.
  */

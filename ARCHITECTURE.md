@@ -476,7 +476,7 @@ and answers with a one-time receipt. The new request appears on Home at its next
 ```text
 /admin                                               P/(home)/page.tsx, after requireRole
   ├─ fetchAttentiveOpenRows()                        P/requests/_queue/queue.ts
-  │   ├─ readRequestWorklist()                       L/requests/worklist/service.ts
+  │   ├─ readOpenSetWorklist()                       L/requests/worklist/service.ts
   │   │   └─ portal_read_request_worklist  ◄──────── requests
   │   └─ orderQueueRows()                            L/requests/worklist/queue-attention.ts
   ├─ fetchClosedRows()                               the recent closed window, read separately
@@ -622,12 +622,13 @@ counts, and matching Previous/Next neighbors from one database snapshot. Search 
 case-insensitive match against name, phone, and email. Status, attention group, location, and
 received-time filters apply before paging; equal sort times use the request ID as a stable tie
 breaker. Index-backed reads select the latest request activity and latest named actor directly,
-so long audit histories do not truncate either value.
+so long audit histories do not truncate either value. Only the returned rows pay for those reads,
+plus the contacted requests with no call-again day, whose attention group depends on them.
 
 `/api/admin/request-worklist` exposes the same read to active onboarded staff through private,
-uncached, same-origin POST requests. Home loads the entire open set through bounded 200-row
-reads because its filters operate on already-loaded rows; its closed tail is a 60-row working
-window. A frontend that adds server paging can use the same API without changing ordering rules.
+uncached, same-origin POST requests, at most 200 rows a page. Home loads the entire open set
+because its filters operate on already-loaded rows: one server-side read of up to 5,000 rows
+(`readOpenSetWorklist`), and further pages past that. Its closed tail is a 60-row working window. A frontend that adds server paging can use the same API without changing ordering rules.
 
 ### Appointment-request commands
 

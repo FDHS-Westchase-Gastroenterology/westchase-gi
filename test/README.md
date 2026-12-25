@@ -32,7 +32,7 @@ before the first database call.
   session and is dropped when its transaction rolls back. A local cluster is built from the
   migrations, the way `npm run db:generate` builds one.
 - Two suites skip by target: the one that holds a lock runs only against a loopback database, and
-  the TLS suite only against the Supavisor pooler. The two tests that read as a staff member skip
+  the TLS suite only against the Supavisor pooler. The tests that read as a staff member skip
   when the database has none; the Preview Branch is seeded with them.
 - `test/db/sentinel-probe.ts` is not a suite. `failure.test.ts` runs it in a child process so it
   can read every byte the process writes.

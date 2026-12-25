@@ -16,22 +16,31 @@ const filters = {
   receivedTo: timestamp.nullable().default(null),
 };
 
-export const requestWorklistInputSchema = z
-  .discriminatedUnion("action", [
-    z.strictObject({
-      action: z.literal("page"),
-      ...filters,
-      offset: count.default(0),
-      limit: z.number().int().min(1).max(200).default(50),
-    }),
-    z.strictObject({ action: z.literal("neighbors"), ...filters, requestId: z.uuid() }),
-  ])
-  .refine(
-    (input) =>
-      input.receivedFrom === null ||
-      input.receivedTo === null ||
-      Date.parse(input.receivedTo) > Date.parse(input.receivedFrom),
-  );
+/** The largest page a caller of `/api/admin/request-worklist` may ask for. */
+export const WORKLIST_PAGE_LIMIT = 200;
+/** Home's page of the open set, and the largest `portal_read_request_worklist` accepts. */
+export const OPEN_SET_PAGE_LIMIT = 5000;
+
+const inputSchema = (maxLimit: number) =>
+  z
+    .discriminatedUnion("action", [
+      z.strictObject({
+        action: z.literal("page"),
+        ...filters,
+        offset: count.default(0),
+        limit: z.number().int().min(1).max(maxLimit).default(50),
+      }),
+      z.strictObject({ action: z.literal("neighbors"), ...filters, requestId: z.uuid() }),
+    ])
+    .refine(
+      (input) =>
+        input.receivedFrom === null ||
+        input.receivedTo === null ||
+        Date.parse(input.receivedTo) > Date.parse(input.receivedFrom),
+    );
+export const requestWorklistInputSchema = inputSchema(WORKLIST_PAGE_LIMIT);
+/** Server-side reads only: a route must keep parsing with `requestWorklistInputSchema`. */
+export const openSetInputSchema = inputSchema(OPEN_SET_PAGE_LIMIT);
 
 type ReadonlyFields<T> = T extends readonly (infer Item)[]
   ? readonly ReadonlyFields<Item>[]
