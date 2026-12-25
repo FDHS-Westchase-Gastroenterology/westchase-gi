@@ -7,7 +7,7 @@ import { PasswordForm } from "./password-form";
 
 export default async function SetPasswordPage() {
   const staff = await getVerifiedStaffAuthState();
-  if (staff === null || !staff.active) redirect("/admin/login?auth=invalid");
+  if (staff?.active !== true) redirect("/admin/login?auth=invalid");
 
   const flow = await readPasswordAuthFlow(staff.id);
   const expectedFlow =

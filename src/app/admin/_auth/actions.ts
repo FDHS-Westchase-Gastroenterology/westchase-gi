@@ -162,7 +162,7 @@ async function completePasswordChange(
     passwordUpdated = true;
 
     const currentStaff = await resolveStaffAuthState(updated.data.user);
-    if (currentStaff === null || !currentStaff.active) {
+    if (currentStaff?.active !== true) {
       return await passwordUpdatedIncomplete(flow);
     }
 

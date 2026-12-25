@@ -25,7 +25,7 @@ import { cn } from "cn";
  *   dropped, as in every approved recipe: dark mode is not a shipped surface.
  * - Focus is the portal's teal-ink ring.
  *
- * Motion is its own axis (design-system/components.md "Component API rules").
+ * Motion is its own axis.
  * `wgi` (default): the micro temperament — the track's paint and the thumb's
  * travel run --motion-micro-duration on --motion-exit, named properties only
  * (the registry's `transition-all` would animate anything that changes).

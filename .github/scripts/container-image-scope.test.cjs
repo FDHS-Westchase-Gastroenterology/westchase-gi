@@ -8,6 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {
   MAX_LISTED_FILES,
+  PUSH_BUILT_BRANCHES,
   isBuildInput,
   resolveScope,
   run,
@@ -42,7 +43,7 @@ const BUILDS = [
 const SKIPS = [
   "README.md",
   "AGENTS.md",
-  "docs/initiatives/AWS-ACCESS.md",
+  "AWS.md",
   "docs/src/example.ts",
   "docs/package.json",
   "supabase/migrations/20260101000000_example.sql",
@@ -166,6 +167,54 @@ test("a failed listing builds", async () => {
   assert.equal(scope.shouldBuild, true);
   assert.match(scope.reason, /HTTP 502/u);
   assert.doesNotMatch(scope.reason, /request details/u);
+});
+
+/** The pull request that ships the portal trunk, `behind` commits behind its base. */
+function trunkPullRequest({ behind = 0, headRepo = "owner/repo", ref = PUSH_BUILT_BRANCHES[0] }) {
+  const request = pullRequest(listed("src/proxy.ts"));
+  const compared = [];
+  request.context.payload.pull_request.head = {
+    ref,
+    sha: "head-sha",
+    repo: { full_name: headRepo },
+  };
+  request.context.payload.pull_request.base = { ref: "main", repo: { full_name: "owner/repo" } };
+  request.github.rest.repos = {
+    async compareCommitsWithBasehead({ basehead }) {
+      compared.push(basehead);
+      return { data: { behind_by: behind } };
+    },
+  };
+  return { ...request, compared };
+}
+
+test("the trunk's pull request leaves the build to the push run for the same tree", async () => {
+  const { compared, ...request } = trunkPullRequest({});
+  const scope = await resolveScope(request);
+  assert.equal(scope.shouldBuild, false);
+  assert.match(scope.reason, /push run/u);
+  assert.deepEqual(compared, ["main...head-sha"]);
+});
+
+test("the trunk's pull request builds when the push run covers another tree", async () => {
+  assert.equal((await resolveScope(trunkPullRequest({ behind: 1 }))).shouldBuild, true);
+  assert.equal((await resolveScope(trunkPullRequest({ behind: null }))).shouldBuild, true);
+  // A fork's branch of the same name, or a branch no push run builds.
+  assert.equal((await resolveScope(trunkPullRequest({ headRepo: "x/repo" }))).shouldBuild, true);
+  assert.equal((await resolveScope(trunkPullRequest({ ref: "feature" }))).shouldBuild, true);
+});
+
+test("the trunk's pull request builds when the comparison fails", async () => {
+  const request = trunkPullRequest({});
+  request.github.rest.repos.compareCommitsWithBasehead = async () => {
+    throw new Error("unavailable");
+  };
+  assert.equal((await resolveScope(request)).shouldBuild, true);
+});
+
+test("every branch left to its push run has one", () => {
+  const [, branches] = /^ {4}branches: (\[.+\])$/mu.exec(section("on"));
+  for (const branch of PUSH_BUILT_BRANCHES) assert.ok(JSON.parse(branches).includes(branch));
 });
 
 test("a pull request event without its payload builds", async () => {

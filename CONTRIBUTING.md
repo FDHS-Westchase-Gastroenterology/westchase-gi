@@ -2,7 +2,7 @@
 
 Setup, verification, Preview database rules, shadcn CSS reconciliation, and shipping to production.
 For system architecture and module owners, see [ARCHITECTURE.md](ARCHITECTURE.md); for hard agent rules,
-[AGENTS.md](AGENTS.md); for design tokens and UI constraints, [DESIGN.md](DESIGN.md).
+[AGENTS.md](AGENTS.md).
 
 ## Setup
 
@@ -27,12 +27,23 @@ One command runs every credential-free check from the CI `quality` and `react-do
 npm run gates
 ```
 
-It runs these in parallel, then `npm run build`, and reports every failure in one pass: `local-only:check`, `local-only:verify`, `docs:check`, the workflow-script tests (`.github/scripts/*.test.cjs`), `oxlint --deny-warnings`, `oxfmt --check`, the review-flyer check, `test:unit` (no skips), and `react-doctor` (100). Add a check to `scripts/gates.mjs` and `.github/workflows/ci.yml` together.
+It runs these in parallel, then `npm run build`, and reports every failure in one pass: `local-only:check`, `local-only:verify`, `docs:check`, the workflow-script tests (`.github/scripts/*.test.cjs`), `oxlint --deny-warnings`, `oxfmt --check`, the review-flyer check, `test:unit` (no skips), and `react-doctor` (100). React Doctor and oxlint each need more than 1 GB, so they take turns. Add a check to `scripts/gates.mjs` and `.github/workflows/ci.yml` together.
 
 CI also scans the repository and the container image for secrets with Trivy, using `.github/trivy-secret.yaml`, then checks the scan against planted keys (`.github/scripts/check-trivy-secret-canary.cjs`). Add a key format to both files together. `local-only:check` rejects any tracked `.env.local` file or `secrets` directory. `package-lock.json` pins the React Doctor version for both. When `.env.local` is absent, `npm run gates` builds against the no-credentials placeholders in `scripts/gates.mjs`.
 
+The build does not run when the checkout differs from its trunk only in `docs/`, `.github/` and root Markdown files (`scripts/build-scope.mjs`). The output says so, CI still builds the pull request, and `npm run gates -- --build` builds locally.
+
 - **React Doctor caveat:** Local scans include untracked `.next/` and `.next-e2e/` build output; findings under build dirs or `node_modules` are local noise—never edit generated files. The required score is **100** on a clean checkout.
 - **Honesty rule:** If you cannot reach a Preview database, run the credential-free checks above and explicitly report what did not run. Never imply a pass for unrun checks.
+
+### Shared machine
+
+Several agents often work on one 8 GB Mac, where a cold build alone peaks at about 2.5 GB. Two heavy commands at once swap, slow each other down, and have been killed by macOS.
+
+- **One heavy command at a time.** `npm run gates` waits for its turn by itself and prints `solo: waiting for <worktree>` while it does. Run any other heavy command (`next build`, `tsc`, a full test run, `ui:reference`) through the same turn: `npm run solo -- npx next build`. Never start heavy commands in parallel, including with `xargs -P` or from subagents.
+- **Don't repeat what `gates` covers.** It already includes the unit tests, linters, React Doctor and the build. While iterating, run only the check or test file you are changing, then `gates` once before the PR.
+- **Reuse a worktree for a series of small PRs.** A new one pays for `npm ci` and a cold build, which costs about three times the CPU of a warm one.
+- **Use the pinned tools** (`npm run doctor`, `npm run lint`), not `npx <tool>@latest`.
 
 ### Credentialed Preview checks
 
@@ -54,7 +65,7 @@ npm run ui:reference:portal -- http://localhost:3000
 | Portal routes / actions / intake | [ARCHITECTURE.md](ARCHITECTURE.md#main-execution-paths) & owning `src/lib/portal/*/contracts.ts` | `npm run test:unit`, `supabase-integration` on exact head |
 | Migrations, RLS, RPCs, or seed | [ARCHITECTURE.md](ARCHITECTURE.md#state-and-persistence) | `verify-schema --target branch`, `npm run test:db`, `npm run db:parity`, green `supabase-integration` |
 | Portal-visible tables/columns | [Portal demo data](#portal-demo-data) | Update `scripts/demo-data/`, run `npm run demo:data -- check` |
-| UI-visible change | [DESIGN.md](DESIGN.md) & [ui-reference/README.md](ui-reference/README.md) | Generate local `ui-reference/` PNGs on demand when comparing surfaces; attach before/after screenshot or short clip in PR |
+| UI-visible change | [ui-reference/README.md](ui-reference/README.md) | Generate local `ui-reference/` PNGs on demand when comparing surfaces; attach before/after screenshot or short clip in PR |
 | CI / dependency automation | `.github/workflows/` & `.github/scripts/` | `node --test .github/scripts/*.test.cjs` |
 
 ## Supabase Preview Branch workflow
@@ -81,7 +92,7 @@ Any migration adding a portal-visible table or column must update `scripts/demo-
 
 ## shadcn registry procedure
 
-`AGENTS.md` and [DESIGN.md](DESIGN.md) own the component rules. Use `import { cn } from "cn";` (`src/lib/utils.ts` re-exports it for `components.json` compatibility).
+`AGENTS.md` owns the component rules. Use `import { cn } from "cn";` (`src/lib/utils.ts` re-exports it for `components.json` compatibility).
 
 **Reconciliation checklist — run after every shadcn CLI command that touches CSS:**
 
@@ -93,14 +104,6 @@ Any migration adding a portal-visible table or column must update `scripts/demo-
    - injects `@apply` resets into `@layer base` or alters `--font-sans`/`--font-heading` (Lato).
 3. Check for `--color-*` collisions (e.g., `--color-muted` is shadcn's surface tint; brand secondary ink is `--color-muted-ink`).
 4. Rerun `npm run gates` and verify visually.
-
-**Local Claude Design bundle regeneration** (optional, machine-local and gitignored via `local-only-paths.json`; the former in-repo `stock` registry mirror is retired, and any future local Claude Design bundle inputs live outside `src/` and `package.json` `dependencies`):
-
-```bash
-node .design-sync/ds/build-ds.mjs
-node .ds-sync/package-build.mjs --config .design-sync/config.json --node-modules node_modules --entry .design-sync/ds/entry.ts --out ds-bundle
-node .design-sync/ds/copy-assets.mjs
-```
 
 ## Commits, PRs, and merging
 

@@ -32,7 +32,7 @@ import { cn } from "cn";
  *   approved recipe: dark mode is not a shipped surface, and a radio group
  *   always has a choice.
  *
- * Motion is its own axis (design-system/components.md "Component API rules").
+ * Motion is its own axis.
  * `wgi` (default): the micro temperament — the ring's change runs
  * --motion-micro-duration on --motion-exit, on box-shadow alone. A CSS
  * transition, so an arrow key held through the rows retargets from where the

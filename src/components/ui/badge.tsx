@@ -5,21 +5,18 @@ import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
 /*
- * Brand adaptation of the shadcn Badge (design-system/components.md
- * "Component tiers").
+ * Brand adaptation of the shadcn Badge.
  * The stamp shape is the full pill on the committed type step (0.8125rem,
- * weight 600). The named variants below make the DESIGN.md color law
+ * weight 600). The named variants below make the color law
  * executable: each hue holds exactly one role, and a stamp always carries
  * words beside its color.
  *
  * Importers: the Schedule's appointment statuses
  * (schedule/_appointments/week-appointment-card.tsx and patient-record-sheet.tsx, over
  * Home's .wgi-badge paints) and Help's samples; the staff home has its own
- * wrapper. Current consumers of every variant are in
- * design-system/surfaces.md "Badges".
+ * wrapper.
  *
- * Two axes, decoupled per design-system/components.md
- * "Component API rules":
+ * Two axes, decoupled:
  * - `variant` is color and surface only, and is required: the color law
  *   means there is no meaningless stamp. The registry's six stock variants
  *   were pruned unconsumed (2026-08-28); re-fetch from the registry if a
@@ -55,8 +52,7 @@ const badgeVariants = cva(
         shadcn: "transition-all",
       },
       variant: {
-        /* The color law on the glass gradient (design-system/color.md
-           "The glass gradient"): a vertical fill from ramp step n to n+1,
+        /* The color law on the glass gradient: a vertical fill from ramp step n to n+1,
            a stroke one step deeper, a white top highlight, and the first
            ink that clears 4.5:1 on both ends. Amber means attention, teal
            means current, mint means settled, and slate recedes as a ghost

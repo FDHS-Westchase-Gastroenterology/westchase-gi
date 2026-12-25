@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
     }
 
     const staff = await resolveStaffAuthState(data.user);
-    if (staff === null || !staff.active) {
+    if (staff?.active !== true) {
       await supabase.auth.signOut({ scope: "local" });
       return trustedRedirect("/admin/login?auth=invalid");
     }

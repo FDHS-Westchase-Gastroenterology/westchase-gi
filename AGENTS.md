@@ -6,7 +6,7 @@ Hard rules, environment facts, and pointers to the single owner of each topic. T
 
 - **Fictional data only outside Production.** Never target Production, never use real patient or staff data, and never record or submit the sign-in form. Never weaken RLS, server-side authorization, intake validation, or PHI-free notifications/logs ([ARCHITECTURE.md](ARCHITECTURE.md#trust-boundaries)).
 - **End-to-end ownership.** The agent that picks up a task finishes all of it (server, DB, UI, tests, verification) without deferring work to another harness. Subagents in your own harness are fine; name an explicit model/effort and verify their output. Enforcement stays on the server; UI reflects it.
-- **Design system and shadcn/ui.** Reuse `src/components/ui/` and `src/components/patterns/`; adopt missing primitives from shadcn (`base-nova`, Base UI, Tailwind v4) into `ui/` with provenance and `import { cn } from "cn";`. Never let shadcn CLI overwrite the brand `@theme` palette in `src/app/globals.css` ([DESIGN.md](DESIGN.md), [CONTRIBUTING.md](CONTRIBUTING.md#shadcn-registry-procedure)).
+- **Design system and shadcn/ui.** Reuse `src/components/ui/` and `src/components/patterns/`; adopt missing primitives from shadcn (`base-nova`, Base UI, Tailwind v4) into `ui/` with provenance and `import { cn } from "cn";`. Never let shadcn CLI overwrite the brand `@theme` palette in `src/app/globals.css` ([CONTRIBUTING.md](CONTRIBUTING.md#shadcn-registry-procedure)).
 - **Gates and release honesty.** Before opening a PR or merging, run `npm run gates`: every credential-free CI check in one pass. Database tests (`npm run test:db`) run in `supabase-integration`. Distinguish code merged, code deployed, and operational; list every unverified external dependency or post-deploy check.
 
 ## Where rules live (one owner per topic)
@@ -15,9 +15,7 @@ Hard rules, environment facts, and pointers to the single owner of each topic. T
 | --- | --- |
 | System map, module owners, trust boundaries, change-type → files | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Setup, verification, Preview DB rules, demo data, shadcn CSS reconciliation, shipping | [CONTRIBUTING.md](CONTRIBUTING.md) |
-| Brand anchors, product constraints, component tiers, motion registry, accessibility | [DESIGN.md](DESIGN.md) |
-| AWS account (`wgi` profile, holds all envs), BAA, regions, `aws login` recovery | [docs/initiatives/AWS-ACCESS.md](docs/initiatives/AWS-ACCESS.md) |
-| HIPAA compliance policies, risk analysis, initiatives, migration inventory | `docs/compliance/`, `docs/initiatives/`, `docs/migration/` |
+| AWS account (`wgi` profile, holds all envs), BAA, regions, `aws login`, HIPAA services, INIT-1 | [AWS.md](AWS.md) |
 | Visual baseline captures (patient site + staff portal) | [ui-reference/README.md](ui-reference/README.md) |
 | User-facing overview and custody split | [README.md](README.md) |
 
@@ -36,8 +34,10 @@ Hard rules, environment facts, and pointers to the single owner of each topic. T
 ## Agent environment
 
 - **Pre-installed CLIs:** `aws`, `terraform`, `gh`, `psql` (17), `java` (OpenJDK 21), `uv`, `supabase`, `vercel`. Docker is not installed; do not install it.
+- **MCP servers are opt-in:** Every session starts every server in `.mcp.json`, so the repo ships none. Add one only for the session's own work, in local scope: `claude mcp add -s local terraform -- terraform-mcp-server stdio`, or `claude mcp add -s local playwright -- npx -y @playwright/mcp@0.0.83 --browser chrome --headless --isolated --output-dir screenshots/playwright-mcp`. It loads in the next session. Remove it afterwards with `claude mcp remove -s local <name>`.
 - **AWS / MCP fallbacks:** Claude sessions inherit `AWS_PROFILE=wgi` and `JAVA_HOME`; other harnesses pass `--profile wgi` to `aws`. If an MCP server needs auth, use its CLI fallback (`aws --profile wgi`, `gh`, `supabase`, `vercel`, `npx playwright`) and note it once in your final report.
-- **Destructive guards:** `.claude/settings.json` and `.claude/hooks/guard-destructive.sh` guard destructive cloud/DB ops and rewrites of `main`. Never route around them.
+- **Shared machine:** One heavy command at a time. `npm run gates` takes a turn by itself; run other builds, type checks and full test runs as `npm run solo -- <command>` ([CONTRIBUTING.md](CONTRIBUTING.md#shared-machine)).
+- **Destructive ops:** This repo has no in-repo PreToolUse hook (`.claude/` was removed). Always get explicit owner approval before destroying infrastructure, modifying Terraform state, deleting AWS/Supabase/Vercel/GitHub resources or database objects, or rewriting remote branches. Never force-push or delete `main`, and never retrieve secret values with `secretsmanager get-secret-value` or `batch-get-secret-value` (see [AWS.md](AWS.md#agent-rules)).
 - **Skills:** Installed globally under `~/.claude/skills/` (symlinked to `~/.agents/skills/`). Do not install skills inside this repo. Use `wgi-supabase-branching`, `supabase`, and `supabase-postgres-best-practices` for DB/Auth/RLS work.
 
 <!-- BEGIN:nextjs-agent-rules -->

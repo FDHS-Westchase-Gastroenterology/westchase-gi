@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Documentation is not a class source. The design-system guides quote correct and incorrect
+/* Documentation is not a class source: Markdown files quote correct and incorrect
    class strings, which Tailwind's automatic scan would otherwise compile into the stylesheet. */
 @source not "../../**/*.md";
 
@@ -44,8 +44,7 @@
   --color-line-3: oklch(0.6 0.025 235); /* control boundaries (>=3:1 on paper+mint) */
   --color-line-dark: oklch(0.47 0.05 245); /* hairlines on navy */
 
-  /* Ramps: six hues in eleven steps, 50 lightest to 950 deepest
-     (design-system/color.md "Ramps"). Generated in OKLCH and stated as the
+  /* Ramps: six hues in eleven steps, 50 lightest to 950 deepest. Generated in OKLCH and stated as the
      hex the Figma collection "WGI · Ramps" holds. A step that is a brand
      anchor is var() of the brand token above, so the two cannot drift.
      slate, amber and teal replace Tailwind's default palettes of the same
@@ -1357,7 +1356,7 @@
        the portal, so surfaces cannot each invent a temperament. The spring
        and exit pairs are the portal's clinical assignment of the global
        --motion-* vocabulary (the brand @theme at the top of this file);
-       portal CSS and DESIGN.md keep speaking the --pm-* names.
+       portal CSS keeps speaking the --pm-* names.
        --pm-spring / --pm-spring-duration — arrival. A ζ≈0.7 spring sampled
        into linear(): the visible move lands in the first ~110ms, overshoots
        4.6% once, and settles without a second bounce. Alive, never playful.
@@ -1428,8 +1427,7 @@
      colour it paints with the same channel values in display-p3; an sRGB
      screen keeps the brand values. Oklch anchors are restated from the sRGB
      pixel the browser paints for them today (the comment names it). This
-     scope assigns brand names, a recorded exception (design-system/tokens.md
-     "Recorded exceptions"): the brand @theme and the patient site are
+     scope assigns brand names, a recorded exception: the brand @theme and the patient site are
      unchanged. The aliases and the semantic mappings are declared again here
      because a var() resolves where it is declared, and :root would keep the
      sRGB value. Text contrast holds on every AA pair; the PR for #327
@@ -2475,7 +2473,7 @@
    NEVER let the shadcn CLI (`init`/`apply`/`add` with a preset) or an
    agent rewrite this block back to neutral OKLCH literals, and never
    let it touch the brand `@theme` block above. Brand anchors: navy,
-   teal, amber, mint — see design-system/color.md "Roles".
+   teal, amber, mint.
  * ------------------------------------------------------------------ */
 @theme inline {
   /* Fonts stay brand-owned: Lato carries interface text for shadcn
@@ -2561,7 +2559,7 @@
 /* Dark mode is not a shipped surface. The mapping exists so an
    accidental .dark class or dark: utility still resolves to brand
    darks (navy family) instead of shadcn's neutral grays. Any real
-   dark theme is a practice decision — see DESIGN.md anchors. */
+   dark theme is a practice decision. */
 .dark {
   --background: var(--color-navy-2);
   --foreground: var(--color-on-dark);

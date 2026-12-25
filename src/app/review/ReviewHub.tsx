@@ -155,7 +155,7 @@ export function ReviewHub() {
           alt="Florida Digestive Health Specialists"
           width={300}
           height={146}
-          priority
+          preload
           className="h-16 w-auto"
         />
         <p className="mt-3 text-[1.35rem] leading-tight text-[var(--color-navy)]">

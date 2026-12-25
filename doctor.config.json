@@ -1,6 +1,6 @@
 {
   "$schema": "https://react.doctor/schema/config.json",
   "ignore": {
-    "files": [".next-e2e/**", ".next-verify/**", "ds-bundle/**", "tools/oxlint/anti-slop/**"]
+    "files": [".next-e2e/**", ".next-verify/**", "tools/oxlint/anti-slop/**"]
   }
 }

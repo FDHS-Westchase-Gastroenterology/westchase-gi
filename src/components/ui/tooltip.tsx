@@ -13,7 +13,7 @@ import { PopoverContainer } from "./popover-behavior";
  * as why it is unavailable. Adapted from the shadcn Tooltip
  * (base-nova registry `tooltip`) on the same Base UI parts. It never
  * holds anything to press; a preview that is read beside its source is a
- * popover (design-system/overlays.md).
+ * popover.
  *
  * Paper: the navy-900 surface with white Lato at 13px, 6px corners and an
  * arrow of the same paint pointing at the trigger. The portal wraps its
@@ -22,8 +22,7 @@ import { PopoverContainer } from "./popover-behavior";
  * modal dialog that provides PopoverContainer, the label portals there so
  * it stands in the dialog's top layer.
  *
- * Motion is its own axis (design-system/components.md "Component API
- * rules"). `wgi` (default): the popover temperament — grows from the
+ * Motion is its own axis. `wgi` (default): the popover temperament — grows from the
  * trigger's side at scale(0.95) with opacity on the staff home's base beat
  * and leaves on the fast one, both on --motion-standard; Base UI's
  * data-instant (a keyboard open, a dismissal) skips it. Reduced motion:

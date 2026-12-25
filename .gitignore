@@ -28,9 +28,6 @@
 .DS_Store
 *.pem
 
-# local Claude worktrees
-/.claude/worktrees/
-
 # debug
 npm-debug.log*
 yarn-debug.log*
@@ -54,6 +51,7 @@ next-env.d.ts
 # part of the product and only bloat review. See local-only-paths.json for why each
 # entry is here and which paths are deliberately NOT in this list.
 /.agents/
+/.claude/
 /.codex/skills/
 /.cursor/
 /.design-sync/
@@ -67,10 +65,9 @@ next-env.d.ts
 /plans/
 /screenshots/
 /MEMORY.md
-/docs/*
-!/docs/initiatives/
-!/docs/migration/
-!/docs/compliance/
+/DESIGN.md
+/design-system/
+/docs/
 /ui-reference/*
 !/ui-reference/README.md
 # END generated from local-only-paths.json

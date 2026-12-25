@@ -13,8 +13,7 @@ import type { ComponentProps } from "react";
  * carries the weight and color the portal's forms are drawn with.
  *
  * Consumer: `FieldLabel` in ui/field.tsx. No route imports this file
- * directly; a form labels its control through `FieldLabel`
- * (design-system/forms.md "Fields").
+ * directly; a form labels its control through `FieldLabel`.
  */
 
 function Label({ className, ...props }: ComponentProps<"label">) {

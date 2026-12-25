@@ -1,7 +1,7 @@
 /**
  * Regenerates the Drizzle schema and the database function registry from the migrations.
  *
- * Builds a throwaway PostgreSQL cluster, applies `docs/migration/supabase-platform-shim.sql`
+ * Builds a throwaway PostgreSQL cluster, applies `scripts/supabase-platform-shim.sql`
  * and every file in `supabase/migrations/` in order, then:
  *
  * - introspects the `public` schema with a pinned drizzle-kit into `src/lib/db/schema.ts`,
@@ -67,7 +67,7 @@ async function freePort() {
 
 function applyMigrations(psql) {
   psql(["-d", "postgres", "-c", `create database ${DATABASE}`]);
-  psql(["-d", DATABASE, "-f", join(root, "docs/migration/supabase-platform-shim.sql")]);
+  psql(["-d", DATABASE, "-f", join(root, "scripts/supabase-platform-shim.sql")]);
   const migrations = readdirSync(join(root, "supabase/migrations"))
     .filter((name) => name.endsWith(".sql"))
     .sort();

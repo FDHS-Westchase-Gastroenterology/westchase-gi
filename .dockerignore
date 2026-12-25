@@ -47,6 +47,8 @@ playwright-report
 .logs
 .product-design-audit
 backend-memos
+design-system
+DESIGN.md
 docs
 ds-bundle
 plans
