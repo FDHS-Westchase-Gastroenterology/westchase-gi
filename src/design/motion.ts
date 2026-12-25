@@ -26,3 +26,15 @@ export const fast: Transition = { type: "tween", duration: 0.14, ease: standard 
 export const base: Transition = { type: "tween", duration: 0.24, ease: standard };
 export const sheet: Transition = { type: "tween", duration: 0.42, ease: standard };
 export const crossfade: Transition = { type: "tween", duration: 0.12, ease: "linear" };
+
+/** Apple's rubber-band resistance constant, shared by scroll wheels, sheet drag and panel drag. */
+export const RUBBER_BAND_CONSTANT = 0.55;
+
+/** Rubber-band displacement for an `overshoot` past a bound of size `dimension`. */
+export function rubberband(overshoot: number, dimension: number): number {
+  if (overshoot === 0 || dimension <= 0) return 0;
+  return (
+    (overshoot * dimension * RUBBER_BAND_CONSTANT) /
+    (dimension + RUBBER_BAND_CONSTANT * Math.abs(overshoot))
+  );
+}

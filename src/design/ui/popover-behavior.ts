@@ -325,7 +325,5 @@ function usePopoverHoverIntent<Payload>(
   }, [aim, handle, isWarm, keyed, leave, rest, warm]);
 }
 
-type PopoverIntent = ReturnType<typeof usePopoverHoverIntent>;
-
 export { createPopoverHandle, PopoverContainer, POPOVER_SHIFT_ONLY, usePopoverHoverIntent };
-export type { ChangeDetails as PopoverChangeDetails, PopoverAnchor, PopoverHandle, PopoverIntent };
+export type { ChangeDetails as PopoverChangeDetails, PopoverAnchor, PopoverHandle };

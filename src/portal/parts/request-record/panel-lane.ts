@@ -1,3 +1,5 @@
+import type { RefObject } from "react";
+
 import { SHEET } from "./sheet-coexistence";
 
 /* The lane a detached record card may occupy, and the measures the panel
@@ -26,7 +28,7 @@ export interface Offset {
 }
 
 /** The panel always keeps this much space to the viewport's edges. */
-export const VIEWPORT_MARGIN_PX = 8;
+const VIEWPORT_MARGIN_PX = 8;
 
 /** The gap between two companion surfaces — the card and the sheet, or
     a detached panel and the sheet — in pixels, read off the home root
@@ -46,11 +48,34 @@ export function sidebarWall(): number {
   return side !== undefined && side.width < window.innerWidth ? side.right : 0;
 }
 
-/** The translate the panel holds — the target, not a frame of a yield in
-    flight — read back from its inline style. */
-export function panelOffset(popup: HTMLElement): Offset {
-  const [x = 0, y = 0] = popup.style.translate.split(" ").map((part) => Number.parseFloat(part));
+/** Parse a CSS `translate` value (`""`, `"none"`, `"12px"`, or `"12px -4px"`) into pixel offsets. */
+export function parseTranslate(value: string): Offset {
+  const [x = 0, y = 0] = value.split(" ").map((part) => Number.parseFloat(part));
   return { x: Number.isFinite(x) ? x : 0, y: Number.isFinite(y) ? y : 0 };
+}
+
+/** Arms a `data-*` transition marker until `propertyName` finishes on `element` (or `fallbackMs` elapses), clearing any prior armed run in `cleanup`. */
+export function markTransition(
+  element: HTMLElement,
+  attribute: string,
+  propertyName: string,
+  fallbackMs: number,
+  cleanup: RefObject<(() => void) | null>,
+): void {
+  cleanup.current?.();
+  element.dataset[attribute] = "true";
+  const clear = () => {
+    delete element.dataset[attribute];
+    element.removeEventListener("transitionend", onEnd);
+    window.clearTimeout(fallback);
+    if (cleanup.current === clear) cleanup.current = null;
+  };
+  const onEnd = (event: TransitionEvent) => {
+    if (event.target === element && event.propertyName === propertyName) clear();
+  };
+  element.addEventListener("transitionend", onEnd);
+  const fallback = window.setTimeout(clear, fallbackMs);
+  cleanup.current = clear;
 }
 
 /** The panel's box with no translate: the positioner's, which the frozen
@@ -103,7 +128,7 @@ export function laneFor(base: DOMRect): Lane {
     visible right edge. */
 export function roomBesidePanel(popup: HTMLElement, edge: number): number {
   const gutter = companionGap();
-  const left = panelBase(popup).left + panelOffset(popup).x;
+  const left = panelBase(popup).left + parseTranslate(popup.style.translate).x;
   const yieldLeft = Math.max(VIEWPORT_MARGIN_PX, Math.min(left, sidebarWall() + gutter));
   return edge - yieldLeft - popup.offsetWidth - gutter;
 }

@@ -10,7 +10,7 @@
    richer failure shape (record-card-save.ts). */
 
 /** A result that did not succeed, carried as the rejection the toast follows; its message is the sentence the surface would say. */
-export class Rejected extends Error {
+class Rejected extends Error {
   constructor(message: string, options?: Readonly<ErrorOptions>) {
     super(message, options);
     this.name = "Rejected";

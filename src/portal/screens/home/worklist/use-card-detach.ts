@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { ComponentProps, PointerEvent as ReactPointerEvent, RefObject } from "react";
 
+import { rubberband } from "@/design/motion";
 import type { PopoverAnchor } from "@/design/ui/popover-behavior";
 import {
   companionGap,
   laneFor,
+  markTransition,
   panelBase,
+  parseTranslate,
   SIDEBAR_LAYOUT,
 } from "@/portal/parts/request-record/panel-lane";
 import type { Offset } from "@/portal/parts/request-record/panel-lane";
@@ -43,16 +46,6 @@ import { SHEET } from "@/portal/parts/request-record/sheet-coexistence";
    lags the pointer. */
 const DRAG_THRESHOLD_PX = 6;
 
-/* Apple's rubber band, the sheet grip's constant: the further past the
-   sheet's edge, the less the panel follows. The band's dimension is its
-   limit — the pull approaches it and never reaches it — so the panel's
-   is the list gutter: resistance spends the gap the lane keeps, and the
-   panel never touches the sheet, let alone covers it. */
-const BAND_CONSTANT = 0.55;
-function rubberband(overshoot: number, dimension: number): number {
-  return (overshoot * dimension * BAND_CONSTANT) / (dimension + BAND_CONSTANT * overshoot);
-}
-
 /* How a programmatic move travels: "settle" eases the band home on the
    base beat, "yield" rides the sheet's arrival on the sheet beat, and
    "instant" follows a width that is already moving, or a window resize. */
@@ -69,23 +62,17 @@ function travelTo(
   travel: Travel,
   refs: { offset: RefObject<Offset>; cleanup: RefObject<(() => void) | null> },
 ): void {
-  refs.cleanup.current?.();
   refs.offset.current = next;
-  if (travel !== "instant") {
-    const attribute = travel === "settle" ? "settling" : "yielding";
-    popup.dataset[attribute] = "true";
-    const clear = () => {
-      delete popup.dataset[attribute];
-      popup.removeEventListener("transitionend", onEnd);
-      window.clearTimeout(fallback);
-      if (refs.cleanup.current === clear) refs.cleanup.current = null;
-    };
-    const onEnd = (endEvent: TransitionEvent) => {
-      if (endEvent.target === popup && endEvent.propertyName === "translate") clear();
-    };
-    popup.addEventListener("transitionend", onEnd);
-    const fallback = window.setTimeout(clear, 600);
-    refs.cleanup.current = clear;
+  if (travel === "instant") {
+    refs.cleanup.current?.();
+  } else {
+    markTransition(
+      popup,
+      travel === "settle" ? "settling" : "yielding",
+      "translate",
+      600,
+      refs.cleanup,
+    );
   }
   popup.style.translate = `${next.x}px ${next.y}px`;
 }
@@ -251,9 +238,7 @@ export function useCardDetach({
        screen, not where it was headed: pin the live translate before the
        travel stands down, or the first move jumps to its target. */
     if (travelCleanup.current !== null) {
-      const [x = 0, y = 0] = getComputedStyle(popup)
-        .translate.split(" ")
-        .map((part) => Number.parseFloat(part));
+      const { x, y } = parseTranslate(getComputedStyle(popup).translate);
       offsetRef.current = { x, y };
       popup.style.translate = `${x}px ${y}px`;
       travelCleanup.current();

@@ -1,28 +1,94 @@
 "use client";
 
-import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import { animate, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ComponentProps, KeyboardEvent, PointerEvent } from "react";
 
-import { arrive } from "@/design/motion";
+import { arrive, rubberband } from "@/design/motion";
 
-import type { Drag, Flight } from "./time-picker-physics";
-import {
-  clamp,
-  keyTarget,
-  place,
-  projectRest,
-  releaseVelocity,
-  rowHeight,
-  VELOCITY_WINDOW,
-} from "./time-picker-physics";
-import {
-  timePickerColumnVariants,
-  timePickerOptionVariants,
-  timePickerVariants,
-} from "./time-picker-variants";
+const FRAME_CLASS =
+  "relative isolate flex w-full min-w-0 select-none overflow-hidden rounded-sm border-[1.5px] border-line-2 bg-white text-base text-ink tabular-nums";
+
+const COLUMN_CLASS = [
+  "relative h-[calc(var(--tp-row)*var(--tp-rows))] min-w-0 flex-1 basis-0 overflow-y-auto",
+  "snap-y snap-mandatory overscroll-contain scroll-auto",
+  "data-dragging:snap-none data-settling:snap-none",
+  "[mask-image:linear-gradient(to_bottom,transparent,#000_20%,#000_80%,transparent)]",
+  "cursor-grab [scrollbar-width:none] [&::-webkit-scrollbar]:hidden data-dragging:cursor-grabbing",
+  "outline-none focus-visible:ring-3 focus-visible:ring-teal/25 focus-visible:ring-inset",
+  "data-disabled:pointer-events-none data-disabled:cursor-default data-disabled:opacity-50",
+].join(" ");
+
+const OPTION_BASE_CLASS =
+  "flex h-[var(--tp-row)] snap-center items-center justify-center px-2 cursor-pointer text-muted-ink data-selected:font-bold data-selected:text-ink";
+
+const OPTION_WGI_MOTION =
+  "transition-[color,transform] duration-[var(--motion-micro-duration)] ease-[var(--motion-exit)] active:scale-[0.98] active:duration-0 motion-reduce:active:scale-100";
+
+const VELOCITY_WINDOW = 100;
+
+interface Sample {
+  readonly y: number;
+  readonly time: number;
+}
+
+interface Flight {
+  readonly target: number;
+  readonly controls: { readonly stop: () => void };
+}
+
+interface Drag {
+  readonly startY: number;
+  readonly startTop: number;
+  readonly samples: Sample[];
+  moved: boolean;
+}
+
+function projectRest(velocity: number): number {
+  const rate = 0.99;
+  return ((velocity / 1000) * rate) / (1 - rate);
+}
+
+function clamp(index: number, last: number): number {
+  return Math.min(Math.max(index, 0), last);
+}
+
+function rowHeight(track: HTMLElement): number {
+  const row = track.firstElementChild?.nextElementSibling;
+  const height = row instanceof HTMLElement ? row.offsetHeight : 0;
+  return height > 0 ? height : 1;
+}
+
+function place(scroller: HTMLElement, track: HTMLElement, top: number): number {
+  const bounded = Math.min(Math.max(top, 0), scroller.scrollHeight - scroller.clientHeight);
+  const over = top - bounded;
+  scroller.scrollTop = bounded;
+  const stretched = over !== 0;
+  track.style.transform = stretched
+    ? `translateY(${String(-rubberband(over, scroller.clientHeight))}px)`
+    : "";
+  track.style.willChange = stretched ? "transform" : "";
+  return over;
+}
+
+function releaseVelocity(samples: readonly Sample[], endY: number, endTime: number): number {
+  const first = samples.at(0);
+  if (first === undefined) return 0;
+  const elapsed = endTime - first.time;
+  if (elapsed <= 0) return 0;
+  return ((first.y - endY) / elapsed) * 1000;
+}
+
+function keyTarget(key: string, centered: number, last: number): number | null {
+  if (key === "ArrowDown") return clamp(centered + 1, last);
+  if (key === "ArrowUp") return clamp(centered - 1, last);
+  if (key === "PageDown") return clamp(centered + 3, last);
+  if (key === "PageUp") return clamp(centered - 3, last);
+  if (key === "Home") return 0;
+  if (key === "End") return last;
+  return null;
+}
 
 /*
  * Project-authored primitive, not a registry component: shadcn ships no time picker in any style, and
@@ -67,9 +133,17 @@ import {
  * Consumers: the staff record card's start time
  * (src/portal/parts/booking/time-picker.tsx).
  */
-function TimePicker({ className, size, children, ...props }: TimePickerProps) {
+function TimePicker({ className, size = "default", children, ...props }: TimePickerProps) {
   return (
-    <div data-slot="time-picker" className={cn(timePickerVariants({ size }), className)} {...props}>
+    <div
+      data-slot="time-picker"
+      className={cn(
+        FRAME_CLASS,
+        size === "sm" ? "[--tp-row:2rem] [--tp-rows:5]" : "[--tp-row:2.5rem] [--tp-rows:5]",
+        className,
+      )}
+      {...props}
+    >
       {children}
       {/* The band is the whole affordance: one row tall, ruled top and
           bottom, and never in the way of the wheel it frames. */}
@@ -82,14 +156,16 @@ function TimePicker({ className, size, children, ...props }: TimePickerProps) {
   );
 }
 
-type TimePickerProps = ComponentProps<"div"> & VariantProps<typeof timePickerVariants>;
+interface TimePickerProps extends ComponentProps<"div"> {
+  readonly size?: "default" | "sm";
+}
 
 export interface TimePickerOption {
   readonly value: string;
   readonly label: string;
 }
 
-interface TimePickerColumnProps extends VariantProps<typeof timePickerColumnVariants> {
+interface TimePickerColumnProps {
   /** Names the wheel to a screen reader: "Hour", "Minute", "AM or PM". */
   readonly label: string;
   readonly options: readonly TimePickerOption[];
@@ -98,6 +174,7 @@ interface TimePickerColumnProps extends VariantProps<typeof timePickerColumnVari
   readonly disabled?: boolean;
   readonly onValueChange: (value: string) => void;
   readonly className?: string;
+  readonly motion?: "wgi" | "none";
 }
 
 function TimePickerColumn({
@@ -351,7 +428,7 @@ function TimePickerColumn({
       aria-disabled={disabled || undefined}
       data-disabled={disabled || undefined}
       tabIndex={disabled ? -1 : 0}
-      className={cn(timePickerColumnVariants({ motion }), className)}
+      className={cn(COLUMN_CLASS, className)}
       onScroll={handleScroll}
       onKeyDown={handleKeyDown}
       onPointerDown={handlePointerDown}
@@ -373,7 +450,10 @@ function TimePickerColumn({
             role="option"
             aria-selected={index === centered}
             data-selected={index === centered || undefined}
-            className={timePickerOptionVariants({ motion })}
+            className={cn(
+              OPTION_BASE_CLASS,
+              motion === "none" ? "transition-none" : OPTION_WGI_MOTION,
+            )}
             onClick={() => {
               if (swallowClick.current) {
                 swallowClick.current = false;
