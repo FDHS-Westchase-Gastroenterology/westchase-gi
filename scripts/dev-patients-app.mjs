@@ -19,7 +19,7 @@ async function compareWorklist(readPage, requests) {
   );
   let offset = 0;
   while (true) {
-    const outcome = await readPage({ action: "page", offset, limit: 200 });
+    const outcome = await readPage({ offset, limit: 200 });
     if (!outcome.ok) throw new Error(`App worklist read failed: ${outcome.code}`);
     if (outcome.total !== requests.length)
       throw new Error("App worklist total differs from database");
@@ -57,7 +57,7 @@ export async function verifyAppRead(target, store, requests, env, now) {
   });
   return {
     serverReadModel: await compareWorklist(
-      (input) => readRequestWorklist(db, actor.user_id, input, now),
+      (input) => readRequestWorklist({ id: actor.user_id }, input, now, db),
       requests,
     ),
   };

@@ -57,8 +57,8 @@ export async function readHomeList(
   db?: ServiceClient,
 ): Promise<HomeList> {
   const [openRead, closedRead, staffRead] = await Promise.allSettled([
-    fetchAttentiveOpenRows(actor, { now }, db),
-    fetchClosedRows({ from: 0, limit: CLOSED_WINDOW }, db),
+    fetchAttentiveOpenRows(actor, now, db),
+    fetchClosedRows(CLOSED_WINDOW, db),
     fetchStaffNameMap(db),
   ]);
   const nameMap: ReadonlyMap<string, string> =
