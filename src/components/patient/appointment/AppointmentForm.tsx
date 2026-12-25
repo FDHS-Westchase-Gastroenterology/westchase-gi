@@ -10,17 +10,17 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/fie
 import { Input } from "@/design/ui/input";
 import { NativeSelect } from "@/design/ui/native-select";
 import { Textarea } from "@/design/ui/textarea";
-import type { Dictionary } from "@/lib/patient-site/localization/i18n";
+import { site } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import {
   HONEYPOT_FIELD,
   INTAKE_API,
   INTAKE_NOJS_ACTION,
   REQUEST_FIELD_LIMITS,
   intakeResponseSchema,
-} from "@/lib/portal/contracts";
-import type { IntakeResponse } from "@/lib/portal/contracts";
-import { site } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+} from "@/domains/requests/contract/intake";
+import type { IntakeResponse } from "@/domains/requests/contract/intake";
+import type { Dictionary } from "@/lib/patient-site/localization/i18n";
 import { trackFormEvent, useFormViewTelemetry } from "@/lib/telemetry/telemetry-client";
 import { isMailbox } from "@/platform/text/mailbox";
 

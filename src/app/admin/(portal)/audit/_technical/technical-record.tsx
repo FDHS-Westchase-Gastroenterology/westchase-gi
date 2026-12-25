@@ -3,26 +3,22 @@ import { Suspense } from "react";
 
 import { technicalRecordHref } from "@/app/admin/(portal)/audit/_activity/activity-model";
 import { ReleaseEngagementSection } from "@/app/admin/(portal)/audit/_releases/release-engagement";
-import { formatReceived } from "@/app/admin/(portal)/requests/_presentation/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/design/ui/table";
-import { activityHref } from "@/lib/portal/activity/activity-contracts";
-import type { ActivityUrlFilters } from "@/lib/portal/activity/activity-contracts";
-import { displayNameOrEmail, fetchStaffNameMap } from "@/lib/portal/auth/staff-identity";
-import { PORTAL_RELEASE_BRIEFING } from "@/lib/portal/releases/release-briefing-content";
-import { getPortalReleaseEngagement } from "@/lib/portal/releases/release-engagement";
+import { activityHref } from "@/domains/activity/contract/activity-contracts";
+import type { ActivityUrlFilters } from "@/domains/activity/contract/activity-contracts";
+import {
+  externalAuditSummary,
+  readTechnicalRecord,
+} from "@/domains/activity/server/technical-record-rows";
+import { PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract/release-briefing-content";
+import { getPortalReleaseEngagement } from "@/domains/releases/server/release-engagement";
+import { formatReceived } from "@/domains/requests/contract/format";
+import { displayNameOrEmail, fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
 import { serviceClient } from "@/platform/database/service-client";
 
 import { TechnicalRecordPager, TechnicalRecordSummary } from "./technical-record-pager";
-import {
-  externalAuditSummary,
-  parseAuditEntries,
-  readExternalOutcomes,
-} from "./technical-record-rows";
 
 /* Administrators only: who opened the release briefing, then the stored audit rows, 100 a page. */
-
-const PAGE_SIZE = 100;
-const AUDIT_COLUMNS = "id, actor_email, action, entity, entity_id, detail, at";
 
 export async function TechnicalRecord({
   filters,
@@ -31,30 +27,17 @@ export async function TechnicalRecord({
   filters: ActivityUrlFilters;
   page: number;
 }>) {
-  const db = serviceClient();
-  const from = (page - 1) * PAGE_SIZE;
-  const [{ data: rows, error, count }, nameMap, releaseEngagement] = await Promise.all([
-    db
-      .from("audit_log")
-      .select(AUDIT_COLUMNS, { count: "exact" })
-      .order("at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(from, from + PAGE_SIZE - 1),
-    fetchStaffNameMap(db),
-    getPortalReleaseEngagement(PORTAL_RELEASE_BRIEFING.id),
-  ]);
-  if (error !== null) {
-    throw new Error(`Audit read failed: ${error.code}`);
-  }
-  const entries = parseAuditEntries(rows);
-  const outcomes = await readExternalOutcomes(db, entries);
-  const total = count ?? entries.length;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const [{ entries, outcomes, total, totalPages, offset }, nameMap, releaseEngagement] =
+    await Promise.all([
+      readTechnicalRecord(page),
+      fetchStaffNameMap(serviceClient()),
+      getPortalReleaseEngagement(PORTAL_RELEASE_BRIEFING.id),
+    ]);
   if (page > totalPages) {
     redirect(technicalRecordHref(activityHref(filters), totalPages));
   }
-  const firstShown = total === 0 ? 0 : from + 1;
-  const lastShown = from + entries.length;
+  const firstShown = total === 0 ? 0 : offset + 1;
+  const lastShown = offset + entries.length;
 
   return (
     <>

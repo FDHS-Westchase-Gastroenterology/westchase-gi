@@ -1,7 +1,7 @@
 "use client";
 
-import { LOCALE_COOKIE, localeSet } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { LOCALE_COOKIE, localeSet } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 
 const SESSION_KEY = "wgi-language-choice-complete";
 export const LANGUAGE_TRIGGER_ID = "language-menu-trigger";

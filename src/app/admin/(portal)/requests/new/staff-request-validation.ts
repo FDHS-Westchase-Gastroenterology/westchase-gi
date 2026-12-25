@@ -1,5 +1,8 @@
-import { staffRequestInputSchema } from "@/lib/portal/contracts";
-import type { CreateStaffRequestActionState, IntakeField } from "@/lib/portal/contracts";
+import { staffRequestInputSchema } from "@/domains/requests/contract/intake";
+import type {
+  CreateStaffRequestActionState,
+  IntakeField,
+} from "@/domains/requests/contract/intake";
 
 /* The words a refused field shows under itself, in place of its hint. The
    server's check (actions.ts) stays the authority; the sheet runs the same

@@ -5,7 +5,6 @@ import Link from "next/link";
 import type { CSSProperties, KeyboardEvent } from "react";
 
 import { dayHref, weekHref } from "@/app/admin/(portal)/_shared/calendar/schedule-links";
-import { rememberWeekProvider } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
 import type { WeekCardPayload } from "@/app/admin/(portal)/schedule/_appointments/week-cards";
 import type {
   ScheduleWeek,
@@ -21,6 +20,7 @@ import { useOpenRecordVisits } from "@/app/admin/(portal)/schedule/_search/sched
 import { TypeIcon } from "@/components/patterns/type-icon";
 import { PopoverTrigger } from "@/design/ui/popover";
 import type { PopoverHandle } from "@/design/ui/popover-behavior";
+import { rememberWeekProvider } from "@/domains/scheduling/actions";
 import { dayTitle } from "@/platform/time/week-calendar";
 
 /* The week view's grid (issue #345): the hour gutter, then a column per

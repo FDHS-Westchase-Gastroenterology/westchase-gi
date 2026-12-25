@@ -5,11 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import {
-  removeNotificationRecipient,
-  sendTestNotification,
-  toggleNotificationRecipient,
-} from "@/app/admin/(portal)/settings/_actions/actions";
 import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
 import { Ellipsis, Mail } from "@/design/icons";
 import { Button } from "@/design/ui/button";
@@ -17,12 +12,16 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
 import { Switch } from "@/design/ui/switch";
 import { showUndoToast } from "@/design/ui/undo-toast";
-import type { TestNotificationResult } from "@/lib/portal/administration/management";
-import { RECIPIENTS_INTRO } from "@/lib/portal/help/staff-language";
+import {
+  removeNotificationRecipient,
+  sendTestNotification,
+  toggleNotificationRecipient,
+} from "@/domains/notifications/actions";
+import { RECIPIENTS_INTRO } from "@/domains/notifications/contract";
+import type { Recipient, TestNotificationResult } from "@/domains/notifications/contract";
 import type { DeliveryOutcome } from "@/platform/email/email";
 
 import { RecipientDialog } from "./recipient-dialog";
-import type { Recipient } from "./recipient-dialog";
 
 /* Notifications (issue #355, Figma St6): the addresses that get an email
    when a patient sends a request from the website. An admin adds one from
@@ -32,8 +31,6 @@ import type { Recipient } from "./recipient-dialog";
    confirmation. Under the list, the email itself: what an address receives,
    drawn from the same text the server sends, so the preview cannot drift
    from the message. The front desk reads all of it. */
-
-export type { Recipient } from "./recipient-dialog";
 
 export interface EmailPreview {
   readonly from: string;

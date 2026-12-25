@@ -8,12 +8,12 @@ import type { RevealDelay } from "@/components/patterns/reveal-delay";
 import { TextBand } from "@/components/patterns/TextBand";
 import { ArrowRight, MessageSquare } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { site, localePath } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import { prepGroups } from "@/lib/patient-site/content/preps";
 import type { PrepDoc, PrepGroup } from "@/lib/patient-site/content/preps";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
-import { site, localePath } from "@/lib/site";
-import type { Locale } from "@/lib/site";
 
 interface PageProps {
   params: Promise<{ locale: string }>;

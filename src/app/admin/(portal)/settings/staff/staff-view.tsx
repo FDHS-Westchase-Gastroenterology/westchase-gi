@@ -5,11 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import {
-  changeStaffRole,
-  deactivateStaff,
-  resendStaffInvite,
-} from "@/app/admin/(portal)/settings/_actions/actions";
 import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
 import { ChevronDown, Ellipsis, Mail } from "@/design/icons";
 import { Button } from "@/design/ui/button";
@@ -23,14 +18,15 @@ import {
   MenuTrigger,
 } from "@/design/ui/menu";
 import { showUndoToast } from "@/design/ui/undo-toast";
-import type { InviteStaffResult } from "@/lib/portal/administration/management";
+import { changeStaffRole, deactivateStaff, resendStaffInvite } from "@/domains/staff/actions";
+import type { InviteStaffResult, StaffMember } from "@/domains/staff/contract/accounts";
 import { STAFF_ROLES, parseStaffRole } from "@/platform/session/roles";
 import type { StaffRole } from "@/platform/session/roles";
 import { initialsOf } from "@/platform/text/names";
 
 import { InviteDialog } from "./invite-dialog";
 import type { SentInvite } from "./invite-dialog";
-import { invitedLabel, ROLE_NAMES, signedInLabel } from "./staff-model";
+import { ROLE_NAMES, invitedLabel, signedInLabel } from "./staff-model";
 
 /* Staff access (issue #355, Figma St4): everyone who can sign in to the
    portal, their role, and when they last signed in. An admin invites from
@@ -39,16 +35,6 @@ import { invitedLabel, ROLE_NAMES, signedInLabel } from "./staff-model";
    menu after a confirm, because neither has an Undo. The front desk reads
    the list. The server keeps at least one admin: nobody can demote or
    deactivate themselves, so the signed-in row never offers either. */
-
-export interface StaffMember {
-  readonly user_id: string;
-  readonly email: string;
-  readonly display_name: string;
-  readonly role: StaffRole;
-  readonly onboarded_at: string | null;
-  readonly created_at: string;
-  readonly lastSignInAt: string | null;
-}
 
 interface Fallback {
   readonly email: string;

@@ -4,6 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef } from "react";
 
 import { Check, Globe, X } from "@/design/icons";
+import { localeNames, locales, pathInLocale } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import type { Dictionary } from "@/lib/patient-site/localization/i18n";
 import {
   browserLocale,
@@ -12,8 +14,6 @@ import {
   LANGUAGE_TRIGGER_ID,
   rememberLocale,
 } from "@/lib/patient-site/localization/locale-preference";
-import { localeNames, locales, pathInLocale } from "@/lib/site";
-import type { Locale } from "@/lib/site";
 import { routeTemplateFor, track } from "@/lib/telemetry/telemetry-client";
 
 interface LanguageChooserProps {

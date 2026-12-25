@@ -48,13 +48,14 @@
       "error",
       {
         "owners": [
-          "src/lib/portal/requests/workflow/contracts.ts",
-          "src/lib/portal/contracts.ts",
+          "src/domains/practice/request-locations.ts",
+          "src/domains/practice/site.ts",
+          "src/domains/requests/contract/intake.ts",
+          "src/domains/requests/contract/queue-attention-contracts.ts",
+          "src/domains/requests/contract/workflow.ts",
           "src/platform/session/password-flow.ts",
           "src/platform/session/roles.ts",
-          "src/platform/session/tours.ts",
-          "src/lib/portal/requests/worklist/queue-attention.ts",
-          "src/lib/site.ts"
+          "src/platform/session/tours.ts"
         ]
       }
     ],
@@ -400,6 +401,7 @@
         "src/app/review/ReviewHub.tsx",
         "src/components/**",
         "src/design/**",
+        "src/domains/**",
         "src/lib/**",
         "src/platform/**",
         "src/proxy.ts"

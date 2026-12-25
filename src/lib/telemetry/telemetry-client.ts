@@ -4,12 +4,12 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { z } from "zod";
 
-import reviewTargets from "@/lib/reviews/review-targets.json";
-import { site } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import reviewTargets from "@/domains/practice/review-targets.json";
+import { site } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
+import { ANALYTICS_EVENTS, TELEMETRY_ROUTE_TEMPLATES } from "@/domains/telemetry/contract";
+import type { AnalyticsEvent, DeviceClass } from "@/domains/telemetry/contract";
 
-import { ANALYTICS_EVENTS, TELEMETRY_ROUTE_TEMPLATES } from "./telemetry";
-import type { AnalyticsEvent, DeviceClass } from "./telemetry";
 import { postBeacon } from "./telemetry-transport";
 
 // Aggregate, PHI-free beacon per the 2026-07-28 assessment (I6): four short

@@ -1,28 +1,19 @@
 import Link from "next/link";
-import { z } from "zod";
 
 import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
 import { Plus } from "@/design/icons";
 import {
   NOTIFICATION_SUBJECT,
   notificationText,
-} from "@/lib/portal/requests/intake/intake-notification";
-import { serviceClient } from "@/platform/database/service-client";
+} from "@/domains/notifications/server/intake-notification";
+import { readRecipients } from "@/domains/notifications/server/recipients";
 import { portalSenderName } from "@/platform/email/email-provider";
 import { portalUrl } from "@/platform/http/portal-url";
 import { requireRole } from "@/platform/session/auth";
 
 import { NotificationsView } from "./notifications-view";
-import type { Recipient } from "./notifications-view";
 
 import "@/app/admin/(portal)/settings/settings.css";
-
-const recipientRowSchema = z.object({
-  id: z.string(),
-  email: z.string(),
-  label: z.string().nullable(),
-  active: z.boolean(),
-}) satisfies z.ZodType<Recipient>;
 
 /* Settings › Notifications (issue #355, Figma St6): who gets an email when
    a patient sends a request, and the email itself. Staff read it; admins
@@ -33,21 +24,8 @@ export default async function AdminSettingsNotificationsPage({
 }: Readonly<{
   searchParams: Promise<{ add?: string }>;
 }>) {
-  const [session, recipientsResult, params] = await Promise.all([
-    requireRole("staff"),
-    serviceClient()
-      .from("notification_recipients")
-      .select("id, email, label, active")
-      .order("created_at", { ascending: true }),
-    searchParams,
-  ]);
-  if (recipientsResult.error) {
-    throw new Error(`Recipient read failed: ${recipientsResult.error.code}`);
-  }
-  const parsedRecipients = z.array(recipientRowSchema).safeParse(recipientsResult.data);
-  if (!parsedRecipients.success) {
-    throw new Error("Recipient read failed: invalid");
-  }
+  const session = await requireRole("staff");
+  const [recipients, params] = await Promise.all([readRecipients(), searchParams]);
   const canEdit = session.role === "admin";
 
   return (
@@ -64,7 +42,7 @@ export default async function AdminSettingsNotificationsPage({
         }
       />
       <NotificationsView
-        recipients={parsedRecipients.data}
+        recipients={recipients}
         canEdit={canEdit}
         adding={params.add === "1"}
         preview={{

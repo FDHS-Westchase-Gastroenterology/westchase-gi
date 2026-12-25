@@ -5,8 +5,8 @@ import { useState } from "react";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { SegmentedControl } from "@/design/ui/segmented-control";
 import type { SegmentedControlOption } from "@/design/ui/segmented-control";
-import { clockMarks, intervalEvery } from "@/lib/portal/scheduling/booking-interval";
-import type { SchedulingSettings } from "@/lib/portal/scheduling/settings-contracts";
+import { clockMarks, intervalEvery } from "@/domains/scheduling/contract/booking-interval";
+import type { SchedulingSettings } from "@/domains/scheduling/contract/settings-contracts";
 
 /* The practice clock: the marks an opening may start on, counted from
    midnight. On the hour unless an admin picks the half or quarter hour;

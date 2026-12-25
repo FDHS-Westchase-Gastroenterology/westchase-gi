@@ -4,11 +4,11 @@
    filter and its `request_ids`. Rows written before packets named their
    requests read as they always have. */
 
-import { STATUS_LABELS } from "@/app/admin/(portal)/requests/_presentation/format";
+import { STATUS_LABELS } from "@/domains/requests/contract/format";
 import {
   formatStatusList,
   parsePrintStatusSelection,
-} from "@/lib/portal/requests/printing/print-selection";
+} from "@/domains/requests/contract/print-selection";
 import { asJsonNumber, asJsonString } from "@/platform/json";
 import type { JsonObject } from "@/platform/json";
 

@@ -10,11 +10,15 @@ import { Label } from "@/design/ui/label";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
 import { RadioGroup, RadioGroupItem } from "@/design/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
+import { readRescheduleTimes } from "@/domains/scheduling/actions";
+import type {
+  WeekAppointmentDetail,
+  WeekRescheduleTimes,
+} from "@/domains/scheduling/contract/appointment-card";
 import { addDays, cardDay, noon, practiceDate, practiceTime } from "@/platform/time/week-calendar";
 
-import { readRescheduleTimes } from "./week-actions";
 import { CANCEL_REASONS, freedTime, nextCallAgainDay } from "./week-card-model";
-import type { CancelReason, WeekAppointmentDetail, WeekRescheduleTimes } from "./week-card-model";
+import type { CancelReason } from "./week-card-model";
 import { CardError } from "./week-card-parts";
 
 /* ---- Reschedule: a day and its open starts ---- */

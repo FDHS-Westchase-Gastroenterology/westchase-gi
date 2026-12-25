@@ -9,11 +9,11 @@ import {
 import { useRecordBooking } from "@/app/admin/(portal)/requests/_booking/use-record-booking";
 import { phoneParts } from "@/app/admin/(portal)/requests/_record/record-contact";
 import { dayHorizon } from "@/app/admin/(portal)/requests/_workflow/record-card-model";
-import type { SchedulePatientRecord } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
 import { Plus } from "@/design/icons";
 import { CloseGlyph, PhoneGlyph } from "@/design/icons/glyphs";
 import { Button } from "@/design/ui/button";
 import { Popover, PopoverContent } from "@/design/ui/popover";
+import type { SchedulePatientRecord } from "@/domains/patients/actions";
 import { practiceLocalDay } from "@/platform/time/appointment-input";
 
 import { RecordNoteComposer } from "./record-note-composer";

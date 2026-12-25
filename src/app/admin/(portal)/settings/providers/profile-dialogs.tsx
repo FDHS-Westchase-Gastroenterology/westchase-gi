@@ -5,10 +5,7 @@ import { useState } from "react";
 
 import { dayHref } from "@/app/admin/(portal)/_shared/calendar/schedule-links";
 import { ConflictList } from "@/app/admin/(portal)/settings/_shared/needs-new-time";
-import {
-  appointmentCount,
-  settingsFailureMessage,
-} from "@/app/admin/(portal)/settings/_shared/settings-model";
+import { appointmentCount } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import { SettingsSheet } from "@/app/admin/(portal)/settings/_shared/settings-sheet";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { Button } from "@/design/ui/button";
@@ -17,7 +14,8 @@ import { Input } from "@/design/ui/input";
 import type {
   SettingsConflict,
   SettingsProvider,
-} from "@/lib/portal/scheduling/settings-contracts";
+} from "@/domains/scheduling/contract/settings-contracts";
+import { settingsFailureMessage } from "@/domains/scheduling/hours";
 
 /* A provider's name and credentials, and retiring them (issue #352). Both
    open from the ••• menu beside the provider's name. Retiring takes them

@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 
 import { followed } from "@/design/toast-follow";
-import type { CreateStaffRequestActionState } from "@/lib/portal/contracts";
+import type { CreateStaffRequestActionState } from "@/domains/requests/contract/intake";
 
 /* The hosted add-request form's result is a toast (ui/toaster.tsx), the same
    one the home record card uses: "Adding appointment request…" while the

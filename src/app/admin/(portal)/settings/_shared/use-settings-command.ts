@@ -4,14 +4,13 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { applySettingsCommand } from "@/app/admin/(portal)/settings/_actions/schedule-actions";
 import { showUndoToast } from "@/design/ui/undo-toast";
+import { applySettingsCommand } from "@/domains/scheduling/actions";
 import type {
   SettingsCommand,
   SettingsCommandOutcome,
-} from "@/lib/portal/scheduling/settings-contracts";
-
-import { settingsFailureMessage } from "./settings-model";
+} from "@/domains/scheduling/contract/settings-contracts";
+import { settingsFailureMessage } from "@/domains/scheduling/hours";
 
 /* Settings applies each change as it is made (issue #352), so a quick run of
    edits must land in order on the versions they build on. Every command goes

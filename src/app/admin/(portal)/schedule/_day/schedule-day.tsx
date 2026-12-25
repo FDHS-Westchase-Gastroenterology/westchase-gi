@@ -6,8 +6,6 @@ import { startTransition, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
-import { weekAppointmentCommand } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
-import type { WeekAppointmentOutcome } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
 import {
   checkedInDetail,
   failureMessage,
@@ -30,6 +28,8 @@ import { useSchedulePeople } from "@/app/admin/(portal)/schedule/_search/schedul
 import { ChevronLeft, ChevronRight } from "@/design/icons";
 import { Popover } from "@/design/ui/popover";
 import { createPopoverHandle } from "@/design/ui/popover-behavior";
+import { weekAppointmentCommand } from "@/domains/scheduling/actions";
+import type { WeekAppointmentOutcome } from "@/domains/scheduling/actions";
 import { practiceTime } from "@/platform/time/week-calendar";
 
 import type { DropTarget, PendingMove } from "./day-drag-model";

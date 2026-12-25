@@ -6,12 +6,12 @@ import { ArticleBody } from "@/components/patient/content/ArticleBody";
 import { TextBand } from "@/components/patterns/TextBand";
 import { ArrowRight, Download, FileText, MessageSquare } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { localePath, locales, site } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import { educationTopics, getTopic } from "@/lib/patient-site/content/education";
 import { documents } from "@/lib/patient-site/documents";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
-import { localePath, locales, site } from "@/lib/site";
-import type { Locale } from "@/lib/site";
 
 interface PageProps {
   params: Promise<{ locale: string; slug: string }>;

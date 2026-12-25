@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
 import { Plus } from "@/design/icons";
-import { readSchedulingSettings } from "@/lib/portal/scheduling/service";
+import { readSchedulingSettings } from "@/domains/scheduling/server/service";
 import { serviceClient } from "@/platform/database/service-client";
 import { requireRole } from "@/platform/session/auth";
 

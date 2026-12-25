@@ -8,9 +8,9 @@ import type {
   MaintainerFailureCode,
   MaintainerManagementState,
   MaintainerMutationResult,
-} from "@/lib/portal/website/maintainer-operation";
-import { getMaintainerViewState } from "@/lib/portal/website/maintainer-view";
-import type { MaintainerAccessModel } from "@/lib/portal/website/maintainer-view";
+} from "@/domains/website/contract/maintainer-operation";
+import { getMaintainerViewState } from "@/domains/website/contract/maintainer-view";
+import type { MaintainerAccessModel } from "@/domains/website/contract/maintainer-view";
 
 // The staff-facing surface for "who can change the website". This component
 // Owns presentation and confirmation only; every decision that matters

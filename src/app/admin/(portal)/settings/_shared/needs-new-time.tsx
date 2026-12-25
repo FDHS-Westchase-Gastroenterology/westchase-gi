@@ -9,10 +9,11 @@ import type {
   NeedsNewTime as NeedsNewTimeEntry,
   NewTimeReason,
   SettingsConflict,
-} from "@/lib/portal/scheduling/settings-contracts";
+} from "@/domains/scheduling/contract/settings-contracts";
+import { clockOf, shortDate, shortName } from "@/domains/scheduling/hours";
 import { endMinute, practiceMinute } from "@/platform/time/week-calendar";
 
-import { appointmentCount, clockOf, shortDate, shortName } from "./settings-model";
+import { appointmentCount } from "./settings-model";
 
 /* Booked appointments a change left standing. No change cancels one, so the
    Settings read lists every upcoming appointment that its provider's hours,

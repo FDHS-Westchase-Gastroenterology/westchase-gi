@@ -2,7 +2,7 @@
 // Exactly; article bodies are original EN/ES prose written for the rebuild,
 // With VI/KO/AR machine translations still awaiting native-speaker review.
 
-import type { BlogPost } from "@/lib/patient-site/content/types";
+import type { BlogPost } from "@/domains/practice/types";
 
 export const batch2: BlogPost[] = [
   {

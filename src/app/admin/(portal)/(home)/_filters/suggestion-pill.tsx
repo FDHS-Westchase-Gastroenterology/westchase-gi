@@ -1,8 +1,8 @@
 "use client";
 
-import { suggestionLabel } from "@/app/admin/(portal)/requests/_queue/home-line";
-import type { FilterSuggestion } from "@/app/admin/(portal)/requests/_queue/home-line";
-import { filterByKey, filterValueLabel } from "@/lib/portal/requests/filters";
+import { filterByKey, filterValueLabel } from "@/domains/requests/contract/filters";
+import { suggestionLabel } from "@/domains/requests/contract/home-line";
+import type { FilterSuggestion } from "@/domains/requests/contract/home-line";
 
 /* A ghost: one complete, pre-filled filter a click from active, with the
    count it would show. The accessible name carries the count as a phrase

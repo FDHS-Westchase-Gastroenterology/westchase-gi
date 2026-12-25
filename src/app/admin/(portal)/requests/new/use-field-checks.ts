@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 
-import type { CreateStaffRequestActionState, StaffRequestDraft } from "@/lib/portal/contracts";
+import type {
+  CreateStaffRequestActionState,
+  StaffRequestDraft,
+} from "@/domains/requests/contract/intake";
 
 import { CHECKED_FIELDS, checkField, serverErrorFor } from "./staff-request-validation";
 import type { CheckedField } from "./staff-request-validation";

@@ -1,6 +1,6 @@
 import { weekHref } from "@/app/admin/(portal)/_shared/calendar/schedule-links";
-import type { AppointmentTypeIcon } from "@/lib/portal/scheduling/contracts";
-import type { WeekDay, WeekSchedule } from "@/lib/portal/scheduling/grid-contracts";
+import type { AppointmentTypeIcon } from "@/domains/scheduling/contract/commands";
+import type { WeekDay, WeekSchedule } from "@/domains/scheduling/contract/grid-contracts";
 import { initialsOf, surnameOf } from "@/platform/text/names";
 import {
   addDays,

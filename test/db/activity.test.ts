@@ -4,7 +4,7 @@ import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import { readActivity } from "@/lib/portal/activity/activity";
+import { readActivity } from "@/domains/activity/server/activity";
 import { openDatabase } from "@/platform/database/client";
 import type { Database } from "@/platform/database/client";
 

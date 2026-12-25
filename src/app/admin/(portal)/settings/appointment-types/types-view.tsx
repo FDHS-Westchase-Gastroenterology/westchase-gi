@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { shortName, visitLength } from "@/app/admin/(portal)/settings/_shared/settings-model";
+import { visitLength } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import { useSettingsCommand } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { TypeIcon } from "@/components/patterns/type-icon";
@@ -18,7 +18,8 @@ import type {
   SchedulingSettings,
   SettingsProvider,
   SettingsType,
-} from "@/lib/portal/scheduling/settings-contracts";
+} from "@/domains/scheduling/contract/settings-contracts";
+import { shortName } from "@/domains/scheduling/hours";
 import { initialsOf } from "@/platform/text/names";
 
 import { BookingIntervalBand } from "./booking-interval";

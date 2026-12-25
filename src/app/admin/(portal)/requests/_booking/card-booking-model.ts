@@ -1,5 +1,6 @@
-import type { SchedulingFailureCode } from "@/lib/portal/scheduling/contracts";
-import type { MonthAvailability } from "@/lib/portal/scheduling/read-contracts";
+import type { CardBookCommand } from "@/domains/booking/contract";
+import type { SchedulingFailureCode } from "@/domains/scheduling/contract/commands";
+import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
 import { readoutDay } from "@/platform/time/readout-day";
 import { clockLabel, timeWithinDay } from "@/platform/time/record-card-time";
 
@@ -14,18 +15,6 @@ import type { TakenTime } from "./card-booking-days";
    the truth the discs were drawn from — its type version, its today, its
    past days — and the server re-checks every start. Days are
    practice-local YYYY-MM-DD, months YYYY-MM, times HH:MM. */
-
-export interface CardType {
-  readonly id: string;
-  readonly name: string;
-}
-
-/** The type a booking starts on: the practice's new-patient visit when it
-   has one by name, otherwise the first active type. */
-export function defaultTypeId(types: readonly CardType[]): string | null {
-  const named = types.find((type) => /new[\s-]*patient/iu.test(type.name));
-  return named?.id ?? types.at(0)?.id ?? null;
-}
 
 /* ---- Months ---- */
 
@@ -154,21 +143,6 @@ export function bookingReducer(
     default:
       return draft;
   }
-}
-
-/* ---- What Book sends ---- */
-
-export interface CardBookCommand {
-  /** Null books the requester, whom the server registers from the request. */
-  readonly patientId: string | null;
-  readonly providerId: string;
-  readonly locationId: string;
-  readonly appointmentTypeId: string;
-  readonly expectedTypeVersion: number;
-  readonly start: { readonly date: string; readonly time: string };
-  /** Null books a patient another visit, with no request behind it. */
-  readonly sourceRequestId: string | null;
-  readonly requestVersion: number | null;
 }
 
 /** Who Book is for: a patient, a request's requester, or both. */

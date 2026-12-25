@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
 import { dayHref, weekHref } from "@/app/admin/(portal)/_shared/calendar/schedule-links";
-import { rememberWeekProvider } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
 import { useUndoLanded } from "@/app/admin/(portal)/schedule/_appointments/week-card-parts";
 import { WeekCardPopup } from "@/app/admin/(portal)/schedule/_appointments/week-cards";
 import type { WeekCardPayload } from "@/app/admin/(portal)/schedule/_appointments/week-cards";
@@ -24,6 +23,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from "@/design/icons";
 import { Popover } from "@/design/ui/popover";
 import { createPopoverHandle } from "@/design/ui/popover-behavior";
 import { TooltipContent } from "@/design/ui/tooltip";
+import { rememberWeekProvider } from "@/domains/scheduling/actions";
 
 import { WeekGrid } from "./week-grid";
 import type { Grid, TipPayload } from "./week-grid";

@@ -8,7 +8,7 @@ import type { DayButtonProps } from "react-day-picker";
 import { DAY_POPOVER } from "@/app/admin/(portal)/requests/_record/sheet-coexistence";
 import { Calendar } from "@/design/ui/calendar";
 import { Popover, PopoverTrigger } from "@/design/ui/popover";
-import type { MonthAvailability } from "@/lib/portal/scheduling/read-contracts";
+import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
 
 import { DayPopup } from "./booking-day-popover";
 import type { DayPopover, DayPopupActions } from "./booking-day-popover";

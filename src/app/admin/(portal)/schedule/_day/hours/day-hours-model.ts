@@ -1,4 +1,14 @@
 import { failureMessage } from "@/app/admin/(portal)/schedule/_appointments/week-card-model";
+import type { SchedulingFailureCode } from "@/domains/scheduling/contract/commands";
+import type {
+  DayHours,
+  DayHoursBooking,
+  DayHoursConflict,
+  DayHoursLocation,
+  DayHoursProvider,
+  DayHoursScope,
+} from "@/domains/scheduling/contract/day-hours-contracts";
+import { TIME_OFF_REASONS } from "@/domains/scheduling/contract/settings-contracts";
 import {
   clockOf,
   clockRange,
@@ -9,18 +19,8 @@ import {
   settingsFailureMessage,
   shortDate,
   shortName,
-} from "@/app/admin/(portal)/settings/_shared/settings-model";
-import type { MinuteSpan } from "@/app/admin/(portal)/settings/providers/providers-model";
-import type { SchedulingFailureCode } from "@/lib/portal/scheduling/contracts";
-import type {
-  DayHours,
-  DayHoursBooking,
-  DayHoursConflict,
-  DayHoursLocation,
-  DayHoursProvider,
-  DayHoursScope,
-} from "@/lib/portal/scheduling/day-hours-contracts";
-import { TIME_OFF_REASONS } from "@/lib/portal/scheduling/settings-contracts";
+} from "@/domains/scheduling/hours";
+import type { MinuteSpan } from "@/domains/scheduling/hours";
 import { endMinute, practiceMinute } from "@/platform/time/week-calendar";
 
 /* The Day view's Hours sheet (issue #353): the words and window arithmetic behind it. Minutes

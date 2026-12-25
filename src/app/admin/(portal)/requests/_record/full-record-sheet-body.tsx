@@ -7,15 +7,15 @@ import {
   HomeCollapsiblePanel,
   HomeCollapsibleTrigger,
 } from "@/app/admin/(portal)/requests/_presentation/collapsible";
+import { ChevronGlyph } from "@/design/icons/glyphs";
+import { Button } from "@/design/ui/button";
 import {
   formatReceived,
   LOCATION_LABELS,
   localeLabel,
   TIME_LABELS,
-} from "@/app/admin/(portal)/requests/_presentation/format";
-import { ChevronGlyph } from "@/design/icons/glyphs";
-import { Button } from "@/design/ui/button";
-import type { FullRecord } from "@/lib/portal/requests/record/contracts";
+} from "@/domains/requests/contract/format";
+import type { FullRecord } from "@/domains/requests/contract/record";
 
 import { RecordHistory } from "./full-record-history";
 import { detailsSummary, originLabel, WEBSITE_ORIGIN } from "./record-sections";

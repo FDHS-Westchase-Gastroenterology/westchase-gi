@@ -17,13 +17,13 @@ import {
   X,
 } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { site, localePath, locales, localeNames, pathInLocale } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import type { Dictionary } from "@/lib/patient-site/localization/i18n";
 import {
   LANGUAGE_TRIGGER_ID,
   rememberLocale,
 } from "@/lib/patient-site/localization/locale-preference";
-import { site, localePath, locales, localeNames, pathInLocale } from "@/lib/site";
-import type { Locale } from "@/lib/site";
 
 interface HeaderProps {
   locale: Locale;

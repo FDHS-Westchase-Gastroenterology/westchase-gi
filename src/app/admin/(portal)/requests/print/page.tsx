@@ -3,11 +3,11 @@ import Link from "next/link";
 
 import { PortalFeedbackProvider } from "@/app/admin/(portal)/_shell/feedback/portal-feedback";
 import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
-import { STATUS_LABELS } from "@/app/admin/(portal)/requests/_presentation/format";
 import { ArrowRight, Printer } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
-import { recordAudit } from "@/lib/portal/activity/audit";
-import { AUDIT_ACTIONS } from "@/lib/portal/contracts";
+import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
+import { recordAudit } from "@/domains/activity/server/audit";
+import { STATUS_LABELS } from "@/domains/requests/contract/format";
 import {
   formatStatusList,
   isNewOnlyPrintSelection,
@@ -15,12 +15,12 @@ import {
   parsePrintStatusSelection,
   printPacketHref,
   printPacketIdsHref,
-} from "@/lib/portal/requests/printing/print-selection";
+} from "@/domains/requests/contract/print-selection";
+import type { RequestStatus } from "@/domains/requests/contract/workflow";
 import {
   prepareIdRequestPrintPacket,
   prepareStatusRequestPrintPacket,
-} from "@/lib/portal/requests/printing/request-print";
-import type { RequestStatus } from "@/lib/portal/requests/workflow/contracts";
+} from "@/domains/requests/server/request-print";
 import { serviceClient } from "@/platform/database/service-client";
 import type { ServiceClient } from "@/platform/database/service-client";
 import { requireRole } from "@/platform/session/auth";

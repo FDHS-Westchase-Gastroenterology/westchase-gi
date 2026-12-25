@@ -2,13 +2,10 @@
 
 import { useState } from "react";
 
-import {
-  PLACEHOLDER_SUGGESTIONS,
-  suggestionRaw,
-} from "@/app/admin/(portal)/requests/_queue/home-line";
 import { Card, CardContent, CardFooter } from "@/design/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/design/ui/table";
-import { withoutPill } from "@/lib/portal/requests/filters";
+import { withoutPill } from "@/domains/requests/contract/filters";
+import { PLACEHOLDER_SUGGESTIONS, suggestionRaw } from "@/domains/requests/contract/home-line";
 import { useActiveFilters } from "@/lib/portal/requests/filters/use-filter-param";
 
 import { FilterBar } from "./_filters/filter-bar";

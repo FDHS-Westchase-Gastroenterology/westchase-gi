@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
 import { Button } from "@/design/ui/button";
-import type { SettingsType } from "@/lib/portal/scheduling/settings-contracts";
+import type { SettingsType } from "@/domains/scheduling/contract/settings-contracts";
 
 /* Delete an appointment type (issue #352). Only a type no appointment has
    used can be deleted — one that has been used is turned off instead, so

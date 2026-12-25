@@ -3,7 +3,7 @@
 // "Barrett's Esophagus" item (removed from the GERD parenthetical to avoid
 // Listing it twice). Spanish is a first-class translation of the same lists.
 
-import type { Bi } from "./content/types";
+import type { Bi } from "@/domains/practice/types";
 
 export type Bilingual = Bi;
 

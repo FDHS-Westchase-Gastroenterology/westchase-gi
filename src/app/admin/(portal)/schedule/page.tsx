@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { weekProviderIds } from "@/app/admin/(portal)/_shared/calendar/provider-params";
-import { executeSchedulingOperation } from "@/lib/portal/scheduling/service";
+import { executeSchedulingOperation } from "@/domains/scheduling/server/service";
 import { serviceClient } from "@/platform/database/service-client";
 import { requireRole } from "@/platform/session/auth";
 import {

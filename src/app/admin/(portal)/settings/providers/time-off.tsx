@@ -5,13 +5,10 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
-  QUARTER_HOUR,
   appointmentCount,
   bookedCount,
-  clockOf,
   dateRange,
   datesBetween,
-  reasonLabel,
   timeOffDays,
 } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
@@ -30,12 +27,13 @@ import {
 import { NativeSelect } from "@/design/ui/native-select";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
 import { Switch } from "@/design/ui/switch";
-import { TIME_OFF_REASONS } from "@/lib/portal/scheduling/settings-contracts";
+import { TIME_OFF_REASONS } from "@/domains/scheduling/contract/settings-contracts";
 import type {
   SchedulingSettings,
   SettingsProvider,
   TimeOffReason,
-} from "@/lib/portal/scheduling/settings-contracts";
+} from "@/domains/scheduling/contract/settings-contracts";
+import { QUARTER_HOUR, clockOf, reasonLabel } from "@/domains/scheduling/hours";
 import { endMinute, practiceMinute } from "@/platform/time/week-calendar";
 
 import { timeOffDetail, upcomingTimeOff } from "./providers-model";

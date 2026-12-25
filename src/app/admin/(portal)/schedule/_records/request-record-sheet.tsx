@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 
-import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import { RequestSheetHead } from "@/app/admin/(portal)/requests/_record/full-record-sheet";
 import {
   LatestNoteBlock,
@@ -21,7 +20,8 @@ import type { CardAnswer } from "@/app/admin/(portal)/requests/_workflow/record-
 import { Calendar, ChevronRight, Plus } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { Popover, PopoverContent } from "@/design/ui/popover";
-import type { FullRecord } from "@/lib/portal/requests/record/contracts";
+import type { HomeLine } from "@/domains/requests/contract/home-line";
+import type { FullRecord } from "@/domains/requests/contract/record";
 
 import { cameToUs, notBookedText } from "./patient-record-model";
 import { RecordNoteComposer } from "./record-note-composer";

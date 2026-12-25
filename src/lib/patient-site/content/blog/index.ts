@@ -8,8 +8,8 @@
 // Exist only as teasers in the recon capture and are catalogued in the
 // Faithfulness matrix at the repo root, not ported.
 
-import type { BlogPost } from "@/lib/patient-site/content/types";
-import type { Locale } from "@/lib/site";
+import type { Locale } from "@/domains/practice/site";
+import type { BlogPost } from "@/domains/practice/types";
 
 import { batch1 } from "./batch1";
 import { batch2 } from "./batch2";

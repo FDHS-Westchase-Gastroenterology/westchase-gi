@@ -13,8 +13,8 @@
 //   ___       — a fill-in blank the office completes at scheduling
 //               (3+ underscores; rendered as a writing line)
 
-import type { Bi } from "@/lib/patient-site/content/types";
-import type { Locale } from "@/lib/site";
+import type { Locale } from "@/domains/practice/site";
+import type { Bi } from "@/domains/practice/types";
 
 export type PrepGroupId = "colonoscopy" | "upper" | "capsule" | "sigmoidoscopy" | "diet";
 

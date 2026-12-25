@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useActionState, useLayoutEffect } from "react";
 
-import { recoverPasswordAction, setPasswordAction } from "@/app/admin/_auth/actions";
-import type { SetPasswordActionState } from "@/app/admin/_auth/actions";
 import { Button } from "@/design/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
+import { recoverPasswordAction, setPasswordAction } from "@/domains/staff/sign-in-actions";
+import type { SetPasswordActionState } from "@/domains/staff/sign-in-actions";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 
 const INITIAL_STATE: SetPasswordActionState = {

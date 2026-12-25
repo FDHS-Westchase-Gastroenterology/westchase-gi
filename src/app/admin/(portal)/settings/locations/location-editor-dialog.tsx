@@ -5,13 +5,7 @@ import { useState } from "react";
 
 import { ConflictList } from "@/app/admin/(portal)/settings/_shared/needs-new-time";
 import {
-  QUARTER_HOUR,
-  WEEK_ORDER,
   appointmentCount,
-  clockOf,
-  longDay,
-  settingsFailureMessage,
-  shortName,
   weekdayList,
 } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import { SettingsSheet } from "@/app/admin/(portal)/settings/_shared/settings-sheet";
@@ -28,7 +22,15 @@ import type {
   SettingsAdjusted,
   SettingsConflict,
   SettingsLocation,
-} from "@/lib/portal/scheduling/settings-contracts";
+} from "@/domains/scheduling/contract/settings-contracts";
+import {
+  QUARTER_HOUR,
+  WEEK_ORDER,
+  clockOf,
+  longDay,
+  settingsFailureMessage,
+  shortName,
+} from "@/domains/scheduling/hours";
 
 /* Edit an office (issue #352, Figma St5): its name, address and the hours
    it is open each day. The card's Edit opens this sheet through the address

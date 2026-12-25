@@ -7,9 +7,9 @@ import { LocationMaps } from "@/components/patient/locations/LocationMaps";
 import { PageHero } from "@/components/patterns/PageHero";
 import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
+import type { Locale } from "@/domains/practice/site";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
-import type { Locale } from "@/lib/site";
 
 interface PageProps {
   params: Promise<{ locale: string }>;

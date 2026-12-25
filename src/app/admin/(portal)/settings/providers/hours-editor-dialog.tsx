@@ -3,17 +3,7 @@
 import { useState } from "react";
 
 import { ConflictList } from "@/app/admin/(portal)/settings/_shared/needs-new-time";
-import {
-  QUARTER_HOUR,
-  WEEK_ORDER,
-  appointmentCount,
-  clockOf,
-  clockRange,
-  longDay,
-  placeName,
-  settingsFailureMessage,
-  shortDate,
-} from "@/app/admin/(portal)/settings/_shared/settings-model";
+import { appointmentCount } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import { SettingsSheet } from "@/app/admin/(portal)/settings/_shared/settings-sheet";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { Plus, X } from "@/design/icons";
@@ -27,7 +17,17 @@ import type {
   SchedulingSettings,
   SettingsConflict,
   SettingsProvider,
-} from "@/lib/portal/scheduling/settings-contracts";
+} from "@/domains/scheduling/contract/settings-contracts";
+import {
+  QUARTER_HOUR,
+  WEEK_ORDER,
+  clockOf,
+  clockRange,
+  longDay,
+  placeName,
+  settingsFailureMessage,
+  shortDate,
+} from "@/domains/scheduling/hours";
 import { addDays } from "@/platform/time/week-calendar";
 
 import {

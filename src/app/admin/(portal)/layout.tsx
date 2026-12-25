@@ -1,16 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { logoutAction } from "@/app/admin/_auth/actions";
 import { ExternalLink, LogOut, Users } from "@/design/icons";
 import { SidebarMenuButton } from "@/design/ui/sidebar";
 import { Toaster } from "@/design/ui/toaster";
 import { TooltipProvider } from "@/design/ui/tooltip";
-import { getPortalReleaseState } from "@/lib/portal/releases/release-briefing";
 import {
   isPortalReleaseEligible,
   PORTAL_RELEASE_BRIEFING,
-} from "@/lib/portal/releases/release-briefing-content";
+} from "@/domains/releases/contract/release-briefing-content";
+import { getPortalReleaseState } from "@/domains/releases/server/release-briefing";
+import { logoutAction } from "@/domains/staff/sign-in-actions";
 import { getSessionUser } from "@/platform/session/auth";
 
 import { PortalAccountLinks, PortalNav } from "./_shell/navigation/portal-nav";

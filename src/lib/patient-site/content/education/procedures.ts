@@ -4,7 +4,7 @@
 // Article text was not reused. Spanish follows the site's neutral Latin-American
 // "usted" register; VI/KO/AR are machine translations awaiting native review.
 
-import type { EducationTopic } from "@/lib/patient-site/content/types";
+import type { EducationTopic } from "@/domains/practice/types";
 
 export const procedures: EducationTopic[] = [
   {

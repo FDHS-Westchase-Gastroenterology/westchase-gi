@@ -13,13 +13,9 @@ import { useFilterEditing } from "@/app/admin/(portal)/(home)/_filters/use-filte
 import { LineList } from "@/app/admin/(portal)/(home)/_worklist/line-list";
 import { recordHref } from "@/app/admin/(portal)/_shared/records/record-address";
 import { useTourStep } from "@/app/admin/(portal)/_shell/onboarding/tour-runner";
-import {
-  applyFilters,
-  closedTailCut,
-  tourRowId,
-} from "@/app/admin/(portal)/requests/_queue/home-line";
-import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import { FullRecordSheet } from "@/app/admin/(portal)/requests/_record/full-record-sheet";
+import { applyFilters, closedTailCut, tourRowId } from "@/domains/requests/contract/home-line";
+import type { HomeLine } from "@/domains/requests/contract/home-line";
 import { useActiveFilters } from "@/lib/portal/requests/filters/use-filter-param";
 
 /* The working list under the header (brief §1): a filter bar, then one flat,

@@ -9,12 +9,9 @@ import type {
 } from "react";
 import { createPortal } from "react-dom";
 
-import {
-  canPlaceAppointment,
-  readWeekAppointment,
-} from "@/app/admin/(portal)/schedule/_appointments/week-actions";
-import type { WeekAppointmentOutcome } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
 import { CalendarX, CircleAlert } from "@/design/icons";
+import { canPlaceAppointment, readWeekAppointment } from "@/domains/scheduling/actions";
+import type { WeekAppointmentOutcome } from "@/domains/scheduling/actions";
 
 import { dropTargetAt, liftedLine, localVerdict, readoutFor, targetKey } from "./day-drag-model";
 import type { DropTarget, DropVerdict } from "./day-drag-model";

@@ -4,17 +4,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { PortalReleaseHomeAnnouncement } from "@/app/admin/(portal)/_shell/releases/portal-release-briefing";
-import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
-import { lineFor } from "@/app/admin/(portal)/requests/_queue/home-line-for";
+import { countUndelivered } from "@/domains/notifications/server/delivery";
+import type { HomeLine } from "@/domains/requests/contract/home-line";
+import { lineFor } from "@/domains/requests/server/home-line-for";
 import {
   fetchAttentiveOpenRows,
   fetchClosedRows,
   fetchWorkedRow,
-} from "@/app/admin/(portal)/requests/_queue/queue";
-import type { QueueRow, WorkedQueueRow } from "@/app/admin/(portal)/requests/_queue/queue";
-import { fetchStaffNameMap } from "@/lib/portal/auth/staff-identity";
+} from "@/domains/requests/server/queue";
+import type { QueueRow, WorkedQueueRow } from "@/domains/requests/server/queue";
+import { fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
 import { staffGreeting } from "@/lib/portal/help/staff-language";
-import { availableQueueCount } from "@/lib/portal/requests/worklist/request-query";
 import { serviceClient } from "@/platform/database/service-client";
 import { requireRole } from "@/platform/session/auth";
 
@@ -47,22 +47,11 @@ const MORNING_START = 5 * 60 + 30;
    because home is a working surface, not the archive. */
 const CLOSED_WINDOW = 60;
 
-const DAY_MS = 86_400_000;
-
 // Practice-local clock: the front desk reads this in Tampa.
 function greetingFor(minutes: number): string {
   if (minutes >= MORNING_START && minutes < 12 * 60) return "Good morning";
   if (minutes >= 12 * 60 && minutes < 17 * 60) return "Good afternoon";
   return "Good evening";
-}
-
-/* A settled count read, or null when it failed. A rejected promise and a
-   PostgREST error both mean unavailable — never zero. */
-function countOf(
-  read: Readonly<PromiseSettledResult<Readonly<{ count: number | null; error: unknown }>>>,
-): number | null {
-  if (read.status !== "fulfilled") return null;
-  return availableQueueCount(read.value.count, read.value.error !== null);
 }
 
 function closedAsWorked(row: Readonly<QueueRow>): WorkedQueueRow {
@@ -108,11 +97,7 @@ export default async function AdminHomePage({
     fetchAttentiveOpenRows(db, { actorId: session.id, now }),
     fetchClosedRows(db, { from: 0, limit: CLOSED_WINDOW }),
     fetchStaffNameMap(db),
-    db
-      .from("notification_outbox")
-      .select("id", { count: "exact", head: true })
-      .in("status", ["failed", "retry_pending", "exhausted"])
-      .gte("updated_at", new Date(now.getTime() - DAY_MS).toISOString()),
+    countUndelivered(now),
   ]);
 
   const nameMap: ReadonlyMap<string, string> =
@@ -136,7 +121,7 @@ export default async function AdminHomePage({
         ]
       : null;
 
-  const outboxTrouble = countOf(outboxRead);
+  const undelivered = outboxRead.status === "fulfilled" ? outboxRead.value : null;
 
   return (
     <HomeWorkbench
@@ -147,7 +132,7 @@ export default async function AdminHomePage({
       closedCapped={closedRows.length === CLOSED_WINDOW}
       addRequestKey={randomUUID()}
       printedBy={session.displayName === "" ? session.email : session.displayName}
-      deliveryFailureCount={outboxTrouble !== null && outboxTrouble > 0 ? outboxTrouble : null}
+      deliveryFailureCount={undelivered === 0 ? null : undelivered}
       announcements={<PortalReleaseHomeAnnouncement />}
     />
   );

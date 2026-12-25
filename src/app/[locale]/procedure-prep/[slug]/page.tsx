@@ -7,13 +7,13 @@ import { PrintButton } from "@/components/patient/content/PrintButton";
 import { TextBand } from "@/components/patterns/TextBand";
 import { MessageSquare, Phone } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
+// Import repeated across the article pages. jscpd:ignore-start
+import { localePath, locales, site } from "@/domains/practice/site";
+// End of the repeat. jscpd:ignore-end
+import type { Locale } from "@/domains/practice/site";
 import { getPrep, prepDocs } from "@/lib/patient-site/content/preps";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
-// Import repeated across the article pages. jscpd:ignore-start
-import { localePath, locales, site } from "@/lib/site";
-// End of the repeat. jscpd:ignore-end
-import type { Locale } from "@/lib/site";
 
 interface PageProps {
   params: Promise<{ locale: string; slug: string }>;

@@ -4,11 +4,11 @@ import { cn } from "cn";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 
-import { confirmAuthLinkAction } from "@/app/admin/_auth/actions";
-import type { ConfirmAuthActionState } from "@/app/admin/_auth/actions";
 import { PasswordForm } from "@/app/admin/set-password/password-form";
 import { Button } from "@/design/ui/button";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { confirmAuthLinkAction } from "@/domains/staff/sign-in-actions";
+import type { ConfirmAuthActionState } from "@/domains/staff/sign-in-actions";
 import { parsePasswordAuthFlow } from "@/platform/session/password-flow";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 

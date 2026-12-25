@@ -1,15 +1,16 @@
-import {
-  clockRange,
-  placeName,
-  reasonLabel,
-  WEEK_ORDER,
-  weekRank,
-} from "@/app/admin/(portal)/settings/_shared/settings-model";
 import type { WeeklyWindow } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import type {
   SettingsLocation,
   SettingsProvider,
-} from "@/lib/portal/scheduling/settings-contracts";
+} from "@/domains/scheduling/contract/settings-contracts";
+import {
+  WEEK_ORDER,
+  clockRange,
+  placeName,
+  reasonLabel,
+  weekRank,
+} from "@/domains/scheduling/hours";
+import type { MinuteSpan } from "@/domains/scheduling/hours";
 import { addDays, endMinute, practiceMinute } from "@/platform/time/week-calendar";
 
 /* Providers in Settings (issue #352, Figma St1): a provider's week as it
@@ -26,11 +27,6 @@ export interface WeekWindow {
   readonly openMinute: number;
   readonly closeMinute: number;
   readonly followsOffice: boolean;
-}
-
-export interface MinuteSpan {
-  readonly open: number;
-  readonly close: number;
 }
 
 function ordered(week: readonly WeekWindow[]): WeekWindow[] {
@@ -161,11 +157,6 @@ export function rulerSpan(locations: readonly SettingsLocation[]): MinuteSpan {
     open: Math.max(0, Math.floor(earliest / 60) * 60 - 60),
     close: Math.min(24 * 60, Math.ceil(latest / 60) * 60),
   };
-}
-
-/** Percent of the ruler at `minute`. */
-export function rulerAt(span: Readonly<MinuteSpan>, minute: number): number {
-  return ((minute - span.open) / (span.close - span.open)) * 100;
 }
 
 /** A day's hours as one line: "Tampa · Office hours, 8:00 AM – 5:00 PM", "Tampa · 8:00 AM –

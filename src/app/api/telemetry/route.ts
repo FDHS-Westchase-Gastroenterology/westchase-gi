@@ -1,4 +1,4 @@
-import { processTelemetry } from "@/lib/telemetry/server";
+import { processTelemetry } from "@/domains/telemetry/server/telemetry";
 import { jsonSchema } from "@/platform/json";
 import type { Json } from "@/platform/json";
 

@@ -1,13 +1,12 @@
 import Link from "next/link";
 
 import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
+import { Check, ChevronRight, Plus } from "@/design/icons";
 import {
   cancelMaintainerInvite,
   inviteMaintainer,
   revokeMaintainer,
-} from "@/app/admin/(portal)/settings/_actions/actions";
-import { Check, ChevronRight, Plus } from "@/design/icons";
-import { getMaintainerAccessModel } from "@/lib/portal/website/maintainers";
+} from "@/domains/website/actions";
 import {
   ATTENTION_HEADING,
   MAINTAINER_ACCESS_ROW,
@@ -23,7 +22,8 @@ import {
   WEBSITE_MAINTAINER_SERVICES,
   websiteAttentionItems,
   websiteProviderLink,
-} from "@/lib/portal/website/website-custody";
+} from "@/domains/website/contract/website-custody";
+import { getMaintainerAccessModel } from "@/domains/website/server/maintainers";
 import { requireRole } from "@/platform/session/auth";
 
 import { MaintainerAccess } from "./maintainer-access";

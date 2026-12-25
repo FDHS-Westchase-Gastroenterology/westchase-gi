@@ -8,11 +8,11 @@ import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
 import { ExternalLink, FileText } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { site } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 // Imports, props and metadata signature repeated across pages. jscpd:ignore-start
 import { pageMetadata } from "@/lib/patient-site/metadata";
-import { site } from "@/lib/site";
-import type { Locale } from "@/lib/site";
 
 interface PageProps {
   params: Promise<{ locale: string }>;

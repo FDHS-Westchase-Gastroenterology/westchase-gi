@@ -8,14 +8,7 @@ import { toast } from "sonner";
 import { ConflictList, NeedsNewTime } from "@/app/admin/(portal)/settings/_shared/needs-new-time";
 import {
   appointmentCount,
-  clockRange,
   currentHours,
-  dayRuns,
-  longDay,
-  placeName,
-  settingsFailureMessage,
-  shortName,
-  weekRank,
 } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import { SettingsSheet } from "@/app/admin/(portal)/settings/_shared/settings-sheet";
 import { useSettingsCommand } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
@@ -23,13 +16,22 @@ import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-set
 import { Ellipsis, ExternalLink, MapPin } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
+import { placeUrl } from "@/domains/practice/site";
 import type {
   SchedulingSettings,
   SettingsConflict,
   SettingsLocation,
   SettingsProvider,
-} from "@/lib/portal/scheduling/settings-contracts";
-import { placeUrl } from "@/lib/site";
+} from "@/domains/scheduling/contract/settings-contracts";
+import {
+  clockRange,
+  dayRuns,
+  longDay,
+  placeName,
+  settingsFailureMessage,
+  shortName,
+  weekRank,
+} from "@/domains/scheduling/hours";
 import { initialsOf } from "@/platform/text/names";
 
 import { ClosedDays } from "./closed-days";

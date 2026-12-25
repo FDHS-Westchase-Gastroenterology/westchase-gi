@@ -3,10 +3,13 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, Ref, RefObject, SubmitEvent } from "react";
 
-import { INTAKE_FIELDS } from "@/lib/portal/contracts";
-import type { CreateStaffRequestActionState, StaffRequestDraft } from "@/lib/portal/contracts";
+import { createStaffRequest } from "@/domains/requests/actions";
+import { INTAKE_FIELDS } from "@/domains/requests/contract/intake";
+import type {
+  CreateStaffRequestActionState,
+  StaffRequestDraft,
+} from "@/domains/requests/contract/intake";
 
-import { createStaffRequest } from "./actions";
 import { attemptKey, followCreation } from "./created-toast";
 import { EMPTY_STAFF_REQUEST_DRAFT, isStaffRequestDraftDirty } from "./staff-request-draft";
 import type { StaffRequestPrefill } from "./staff-request-draft";

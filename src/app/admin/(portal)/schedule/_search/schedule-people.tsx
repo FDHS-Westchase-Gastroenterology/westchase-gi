@@ -16,14 +16,14 @@ import type { ReactNode, RefObject } from "react";
 import { toast } from "sonner";
 
 import { recordHref } from "@/app/admin/(portal)/_shared/records/record-address";
-import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import { AddRequestDialog } from "@/app/admin/(portal)/requests/new/add-appointment-dialog";
 import type { AddRequestDialogHandle } from "@/app/admin/(portal)/requests/new/add-appointment-dialog";
-import { readWeekRecordLine } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
 import type { RecordHint } from "@/app/admin/(portal)/schedule/_appointments/week-card-parts";
 import { PatientRecordSheet } from "@/app/admin/(portal)/schedule/_records/patient-record-sheet";
 import { RequestRecordSheet } from "@/app/admin/(portal)/schedule/_records/request-record-sheet";
-import type { FoundPerson } from "@/lib/portal/patients/contracts";
+import type { FoundPerson } from "@/domains/patients/contract";
+import { readWeekRecordLine } from "@/domains/requests/actions";
+import type { HomeLine } from "@/domains/requests/contract/home-line";
 
 import { requestPrefill } from "./schedule-search-model";
 

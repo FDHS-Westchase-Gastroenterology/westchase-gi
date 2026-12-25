@@ -1,4 +1,4 @@
-import type { FullRecord } from "@/lib/portal/requests/record/contracts";
+import type { FullRecord } from "@/domains/requests/contract/record";
 
 import { THIS_CALL_OUTCOMES, printedLine, printedPage } from "./printed-page-model";
 

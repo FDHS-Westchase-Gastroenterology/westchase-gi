@@ -25,7 +25,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
 import type {
   SchedulingSettings,
   SettingsProvider,
-} from "@/lib/portal/scheduling/settings-contracts";
+} from "@/domains/scheduling/contract/settings-contracts";
 import { initialsOf } from "@/platform/text/names";
 
 import { AddProviderDialog } from "./add-provider-dialog";

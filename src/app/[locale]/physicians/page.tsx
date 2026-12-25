@@ -6,13 +6,13 @@ import { ProfileCardViewer } from "@/components/patient/physicians/ProfileCardVi
 import { PageHero } from "@/components/patterns/PageHero";
 import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
+import { physicians, nursePractitioners, infusionNurse, team } from "@/domains/practice/providers";
+import type { Physician, ProfileSection } from "@/domains/practice/providers";
+import { site } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import type { Dictionary } from "@/lib/patient-site/localization/dictionaries/en";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
-import { physicians, nursePractitioners, infusionNurse, team } from "@/lib/patient-site/providers";
-import type { Physician, ProfileSection } from "@/lib/patient-site/providers";
-import { site } from "@/lib/site";
-import type { Locale } from "@/lib/site";
 
 interface PageProps {
   params: Promise<{ locale: string }>;

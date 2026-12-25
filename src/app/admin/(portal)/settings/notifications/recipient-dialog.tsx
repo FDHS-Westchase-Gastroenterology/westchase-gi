@@ -3,14 +3,12 @@
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import {
-  addNotificationRecipient,
-  updateRecipientLabel,
-} from "@/app/admin/(portal)/settings/_actions/actions";
 import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
 import { Button } from "@/design/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
+import { addNotificationRecipient, updateRecipientLabel } from "@/domains/notifications/actions";
+import type { Recipient } from "@/domains/notifications/contract";
 import type { DeliveryOutcome } from "@/platform/email/email";
 
 /* Add an address, or rename one (issue #355, Figma St6). Adding opens from
@@ -18,13 +16,6 @@ import type { DeliveryOutcome } from "@/platform/email/email";
    optional and names the inbox ("Front desk inbox"). Renaming opens from a
    row's ••• menu and edits only the label, because a new address is a new
    confirmation email. */
-
-export interface Recipient {
-  readonly id: string;
-  readonly email: string;
-  readonly label: string | null;
-  readonly active: boolean;
-}
 
 const LABEL_FAILURE = {
   invalid: "A label can be up to 120 characters.",

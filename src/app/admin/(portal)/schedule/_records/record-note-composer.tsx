@@ -3,12 +3,12 @@
 import { useActionState, useState } from "react";
 import { toast } from "sonner";
 
-import { addRequestNote } from "@/app/admin/(portal)/requests/_workflow/actions";
-import type { AddRequestNoteState } from "@/app/admin/(portal)/requests/_workflow/actions";
 import { followed } from "@/design/toast-follow";
 import { Button } from "@/design/ui/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
 import { Textarea } from "@/design/ui/textarea";
+import { addRequestNote } from "@/domains/requests/actions";
+import type { AddRequestNoteState } from "@/domains/requests/actions";
 
 /* Add a note, from the foot of the Schedule's records (issue #356): a
    popover over the button with the note composer in it — the

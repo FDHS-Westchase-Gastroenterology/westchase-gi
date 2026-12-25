@@ -3,10 +3,10 @@
 import { cn } from "cn";
 import { useId, useRef, useState } from "react";
 
-import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import { Printer } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { PopoverContainer } from "@/design/ui/popover-behavior";
+import type { HomeLine } from "@/domains/requests/contract/home-line";
 
 import { PrintSheetBody } from "./print-sheet-body";
 

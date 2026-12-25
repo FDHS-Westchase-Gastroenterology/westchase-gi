@@ -13,7 +13,7 @@ import {
   shadesFor,
 } from "@/app/admin/(portal)/schedule/_grid/week-hours";
 import type { WeekSpan } from "@/app/admin/(portal)/schedule/_grid/week-hours";
-import type { DayProvider, DaySchedule } from "@/lib/portal/scheduling/grid-contracts";
+import type { DayProvider, DaySchedule } from "@/domains/scheduling/contract/grid-contracts";
 import {
   addDays,
   appointmentAt,

@@ -1,8 +1,8 @@
 import { MapPin } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { site, directionsUrl, mapEmbedUrl } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import type { Dictionary } from "@/lib/patient-site/localization/i18n";
-import { site, directionsUrl, mapEmbedUrl } from "@/lib/site";
-import type { Locale } from "@/lib/site";
 
 interface LocationMapsProps {
   locale: Locale;

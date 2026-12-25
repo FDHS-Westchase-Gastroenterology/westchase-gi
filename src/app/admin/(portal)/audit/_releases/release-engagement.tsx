@@ -1,9 +1,9 @@
-import { formatReceived } from "@/app/admin/(portal)/requests/_presentation/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/design/ui/table";
 import type {
   PortalReleaseEngagementResult,
   PortalReleaseEngagementRow,
-} from "@/lib/portal/releases/release-engagement";
+} from "@/domains/releases/server/release-engagement";
+import { formatReceived } from "@/domains/requests/contract/format";
 
 function countLabel(count: number, singular: string): string {
   return `${count} ${singular}${count === 1 ? "" : "s"}`;

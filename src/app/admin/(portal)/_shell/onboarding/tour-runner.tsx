@@ -20,11 +20,10 @@ import type { IconProps } from "@/design/icons/base";
 import { Button } from "@/design/ui/button";
 import { Popover, PopoverArrow, PopoverContent, PopoverTitle } from "@/design/ui/popover";
 import type { PopoverChangeDetails } from "@/design/ui/popover-behavior";
-import { TOUR_LABELS, TOUR_STEPS, tourStepMatches } from "@/lib/portal/onboarding/tours";
-import type { TourIcon, TourStep } from "@/lib/portal/onboarding/tours";
+import { TOUR_LABELS, TOUR_STEPS, tourStepMatches } from "@/domains/staff/contract/tours";
+import type { TourIcon, TourStep } from "@/domains/staff/contract/tours";
+import { endTourAction } from "@/domains/staff/tour-actions";
 import type { StaffTour } from "@/platform/session/tours";
-
-import { endTourAction } from "./tour-actions";
 
 import "./tour.css";
 

@@ -1,9 +1,9 @@
 import { startTransition, useEffect, useState } from "react";
 
-import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
-import type { FullRecord } from "@/lib/portal/requests/record/contracts";
+import { readFullRecord } from "@/domains/requests/actions";
+import type { HomeLine } from "@/domains/requests/contract/home-line";
+import type { FullRecord } from "@/domains/requests/contract/record";
 
-import { readFullRecord } from "./record-actions";
 import type { ReadOutcome, ReadState } from "./record-sections";
 
 /* The sheet's read of one record: when it happens, what it produced, and how

@@ -20,9 +20,12 @@ import {
 } from "@/design/ui/select";
 import { Textarea } from "@/design/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
-import { APPOINTMENT_TYPE_ICONS } from "@/lib/portal/scheduling/contracts";
-import type { AppointmentTypeIcon } from "@/lib/portal/scheduling/contracts";
-import type { SettingsProvider, SettingsType } from "@/lib/portal/scheduling/settings-contracts";
+import { APPOINTMENT_TYPE_ICONS } from "@/domains/scheduling/contract/commands";
+import type { AppointmentTypeIcon } from "@/domains/scheduling/contract/commands";
+import type {
+  SettingsProvider,
+  SettingsType,
+} from "@/domains/scheduling/contract/settings-contracts";
 
 /* Add or edit an appointment type (issue #352, Figma St3). The header's Add
    type and a row's ••• menu open this modal through the address (?add=1,

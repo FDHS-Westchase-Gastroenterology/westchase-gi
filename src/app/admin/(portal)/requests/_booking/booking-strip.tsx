@@ -6,10 +6,11 @@ import { ChevronGlyph } from "@/design/icons/glyphs";
 import { Button } from "@/design/ui/button";
 import { Field, FieldLabel } from "@/design/ui/field";
 import { NativeSelect } from "@/design/ui/native-select";
-import type { MonthAvailability } from "@/lib/portal/scheduling/read-contracts";
+import type { CardType } from "@/domains/booking/contract";
+import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
 
 import { squeezeOptions } from "./card-booking-days";
-import type { BookingDraft, BookingStripLine, CardType, StripAction } from "./card-booking-model";
+import type { BookingDraft, BookingStripLine, StripAction } from "./card-booking-model";
 import { TimePicker } from "./time-picker";
 
 /* The strip under the booking month (issue #344; Figma 09d–09e): the visit

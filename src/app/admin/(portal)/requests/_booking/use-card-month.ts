@@ -1,10 +1,9 @@
 import { startTransition, useEffect, useState } from "react";
 
-import type { RequestLocation } from "@/lib/portal/contracts";
-import type { MonthAvailability } from "@/lib/portal/scheduling/read-contracts";
-
-import { readCardMonth } from "./booking-actions";
-import type { CardType } from "./card-booking-model";
+import { readCardMonth } from "@/domains/booking/actions";
+import type { CardType } from "@/domains/booking/contract";
+import type { RequestLocation } from "@/domains/practice/request-locations";
+import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
 
 /* The card's read of one booking month (issue #344): the open starts the
    discs are drawn from. It follows the month on screen, the visit type and

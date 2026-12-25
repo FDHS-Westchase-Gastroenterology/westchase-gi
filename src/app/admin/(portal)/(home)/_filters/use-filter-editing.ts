@@ -2,14 +2,10 @@
 
 import { useMemo, useState } from "react";
 
-import {
-  suggestFilters,
-  suggestionId,
-  suggestionRaw,
-} from "@/app/admin/(portal)/requests/_queue/home-line";
-import type { FilterSuggestion, HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
-import { filterByKey, filterPills, withoutPill } from "@/lib/portal/requests/filters";
-import type { ActiveFilter, FilterKey, FilterPill } from "@/lib/portal/requests/filters";
+import { filterByKey, filterPills, withoutPill } from "@/domains/requests/contract/filters";
+import type { ActiveFilter, FilterKey, FilterPill } from "@/domains/requests/contract/filters";
+import { suggestFilters, suggestionId, suggestionRaw } from "@/domains/requests/contract/home-line";
+import type { FilterSuggestion, HomeLine } from "@/domains/requests/contract/home-line";
 
 /* How the filter bar's pills and ghosts edit a set of filters, apart from
    where those filters live. Home keeps them in its URL (useActiveFilters);

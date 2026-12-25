@@ -1,13 +1,4 @@
 import {
-  CLOSURE_REASON_LABELS,
-  CONTACT_OUTCOME_LABELS,
-  LOCATION_LABELS,
-  OUTCOME_HISTORY_LABELS,
-  TIME_LABELS,
-  formatPhoneForDisplay,
-  localeLabel,
-} from "@/app/admin/(portal)/requests/_presentation/format";
-import {
   actorLabel,
   dayOnlyLabel,
   exactTimeLabel,
@@ -16,9 +7,18 @@ import {
   undoneAttemptIds,
 } from "@/app/admin/(portal)/requests/_record/record-sections";
 import { historyLine } from "@/app/admin/(portal)/requests/_record/request-history";
-import { STATUS_WORDS } from "@/lib/portal/requests/filters/status";
-import type { FullRecord } from "@/lib/portal/requests/record/contracts";
-import { presentationStatus } from "@/lib/portal/requests/workflow/contracts";
+import { STATUS_WORDS } from "@/domains/requests/contract/filters/status";
+import {
+  CLOSURE_REASON_LABELS,
+  CONTACT_OUTCOME_LABELS,
+  LOCATION_LABELS,
+  OUTCOME_HISTORY_LABELS,
+  TIME_LABELS,
+  formatPhoneForDisplay,
+  localeLabel,
+} from "@/domains/requests/contract/format";
+import type { FullRecord } from "@/domains/requests/contract/record";
+import { presentationStatus } from "@/domains/requests/contract/workflow";
 
 /* What one printed page says, derived from the full record alone so the
    print route, the record's own print button and the Print sheet's

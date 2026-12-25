@@ -2,28 +2,20 @@
    log reads after the actor's name. activity-model.ts phrases every log row and hands audit rows
    here. Storage codes stay in the Technical record. Browser-safe. */
 
+import type { AuditEntry } from "@/domains/activity/contract/audit-entry";
 import {
   OUTCOME_HISTORY_LABELS,
   STATUS_LABELS,
   followUpShortLabel,
   stateLabel,
-} from "@/app/admin/(portal)/requests/_presentation/format";
-import { TOUR_LABELS } from "@/lib/portal/onboarding/tours";
-import {
-  normalizeRequestState,
-  parseRequestStatus,
-} from "@/lib/portal/requests/workflow/contracts";
-import type { AuditLogRow } from "@/lib/portal/rows";
+} from "@/domains/requests/contract/format";
+import { normalizeRequestState, parseRequestStatus } from "@/domains/requests/contract/workflow";
+import { TOUR_LABELS } from "@/domains/staff/contract/tours";
 import { asJsonBoolean, asJsonNumber, asJsonString } from "@/platform/json";
 import type { JsonObject } from "@/platform/json";
 import { parseStaffTour } from "@/platform/session/tours";
 
 import { printPacketSentence } from "./print-packet-sentence";
-
-/** The audit_log columns a sentence reads. */
-export type AuditEntry = Readonly<
-  Pick<AuditLogRow, "id" | "actor_email" | "action" | "entity" | "entity_id" | "detail" | "at">
->;
 
 /** Names a sentence resolves; a missing one falls back to a plain noun. */
 export interface AuditSentenceContext {

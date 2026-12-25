@@ -1,5 +1,5 @@
-import type { ContentSection } from "@/lib/patient-site/content/types";
-import type { Locale } from "@/lib/site";
+import type { Locale } from "@/domains/practice/site";
+import type { ContentSection } from "@/domains/practice/types";
 
 interface ArticleBodyProps {
   readonly sections: readonly ContentSection[];

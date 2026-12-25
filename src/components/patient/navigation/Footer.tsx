@@ -13,9 +13,9 @@ import {
   Star,
 } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { site, localePath, directionsUrl, formatOfficeHours } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import type { Dictionary } from "@/lib/patient-site/localization/i18n";
-import { site, localePath, directionsUrl, formatOfficeHours } from "@/lib/site";
-import type { Locale } from "@/lib/site";
 
 interface FooterProps {
   locale: Locale;

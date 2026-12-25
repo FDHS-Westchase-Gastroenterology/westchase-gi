@@ -10,8 +10,6 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 
-import { requestCount, tourRowId } from "@/app/admin/(portal)/requests/_queue/home-line";
-import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import { useLanded } from "@/app/admin/(portal)/requests/_queue/landed-request";
 import { Card, CardContent, CardFooter } from "@/design/ui/card";
 import {
@@ -21,6 +19,8 @@ import {
   ScrollBar,
 } from "@/design/ui/scroll-area";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/design/ui/table";
+import { requestCount, tourRowId } from "@/domains/requests/contract/home-line";
+import type { HomeLine } from "@/domains/requests/contract/home-line";
 
 import { LineRow } from "./line-row";
 

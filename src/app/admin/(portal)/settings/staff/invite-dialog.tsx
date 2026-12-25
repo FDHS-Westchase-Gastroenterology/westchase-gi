@@ -2,13 +2,13 @@
 
 import { useRef, useState } from "react";
 
-import { inviteStaff } from "@/app/admin/(portal)/settings/_actions/actions";
 import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
 import { Button } from "@/design/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import { SegmentedControl } from "@/design/ui/segmented-control";
-import type { InviteStaffResult } from "@/lib/portal/administration/management";
+import { inviteStaff } from "@/domains/staff/actions";
+import type { InviteStaffResult } from "@/domains/staff/contract/accounts";
 import type { StaffRole } from "@/platform/session/roles";
 
 import { ROLE_NAMES, ROLE_REACH } from "./staff-model";

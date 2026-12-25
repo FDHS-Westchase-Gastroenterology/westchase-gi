@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import type { AppointmentTypeIcon } from "@/lib/portal/scheduling/contracts";
+import type { AppointmentTypeIcon } from "@/domains/scheduling/contract/commands";
 
 /* An appointment type's icon (issue #352, Figma St3): the fixed Lucide set
    in APPOINTMENT_TYPE_ICONS, chosen per type in Settings and drawn wherever

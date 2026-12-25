@@ -5,7 +5,7 @@
 // Content that does not transfer), expanded into VI/KO/AR by machine
 // Translation; all translated copy awaits native-speaker review.
 
-import type { EducationTopic } from "@/lib/patient-site/content/types";
+import type { EducationTopic } from "@/domains/practice/types";
 
 import { conditionsA } from "./conditions-a";
 import { conditionsB } from "./conditions-b";

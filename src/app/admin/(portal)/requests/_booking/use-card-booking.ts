@@ -3,11 +3,12 @@ import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { followed, SETTLED_TOAST } from "@/design/toast-follow";
+import { bookFromCard } from "@/domains/booking/actions";
+import type { CardBookOutcome } from "@/domains/booking/actions";
+import type { CardBookCommand } from "@/domains/booking/contract";
 
-import { bookFromCard } from "./booking-actions";
-import type { CardBookOutcome } from "./booking-actions";
 import { bookRefusal, startWasTaken } from "./card-booking-model";
-import type { BookRefusal, CardBookCommand } from "./card-booking-model";
+import type { BookRefusal } from "./card-booking-model";
 
 /* Book from the record card (issue #344, Figma section 09e). The toast
    follows the attempt the way Save's does — "Booking…", then the scheduled

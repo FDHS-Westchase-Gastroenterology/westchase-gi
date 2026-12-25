@@ -8,7 +8,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
 import type {
   MonthAvailability,
   MonthAvailabilityDay,
-} from "@/lib/portal/scheduling/read-contracts";
+} from "@/domains/scheduling/contract/read-contracts";
 import { clockLabel } from "@/platform/time/record-card-time";
 
 import {

@@ -1,13 +1,13 @@
-import type { CommandOutcome, CommandSuccess } from "@/lib/portal/requests/workflow/contracts";
-
-import { failureFor } from "./record-card-model";
-import type { CardCommand, CardFailure } from "./record-card-model";
 import type {
   closeRequest,
   confirmBookingHandoff,
   recordContactAndClose,
   recordContactAttempt,
-} from "./workflow-actions";
+} from "@/domains/requests/actions";
+import type { CommandOutcome, CommandSuccess } from "@/domains/requests/contract/workflow";
+
+import { failureFor } from "./record-card-model";
+import type { CardCommand, CardFailure } from "./record-card-model";
 
 interface CardActions {
   readonly recordContactAttempt: typeof recordContactAttempt;

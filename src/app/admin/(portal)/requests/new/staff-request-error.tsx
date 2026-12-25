@@ -3,7 +3,7 @@
 import type { Ref } from "react";
 
 import { CircleAlert } from "@/design/icons";
-import type { CreateStaffRequestActionState } from "@/lib/portal/contracts";
+import type { CreateStaffRequestActionState } from "@/domains/requests/contract/intake";
 
 export type StaffRequestErrorCode = Extract<
   CreateStaffRequestActionState,

@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { useCallback } from "react";
 
 import { X } from "@/design/icons";
-import { BANNER_KEY } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { BANNER_KEY } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import { routeTemplateFor, track } from "@/lib/telemetry/telemetry-client";
 
 const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;

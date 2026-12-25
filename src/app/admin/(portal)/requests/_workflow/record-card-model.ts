@@ -1,18 +1,17 @@
-import { followUpShortLabel } from "@/app/admin/(portal)/requests/_presentation/format";
-import type { ContactCompletionResult } from "@/lib/portal/requests/workflow/contact-completion";
-import { legalActionsFor } from "@/lib/portal/requests/workflow/contracts";
+import type { AppointmentChoice } from "@/domains/requests/actions";
+import type { ContactCompletionResult } from "@/domains/requests/contract/contact-completion";
+import { followUpShortLabel } from "@/domains/requests/contract/format";
+import { legalActionsFor } from "@/domains/requests/contract/workflow";
 import type {
   ManualClosureReason as ClosureReason,
   CommandRejection,
   ContactOutcome,
   RequestState,
   RequestStatus,
-} from "@/lib/portal/requests/workflow/contracts";
+} from "@/domains/requests/contract/workflow";
 import type { FollowUpChoice } from "@/platform/time/business-time";
 import { readoutDay } from "@/platform/time/readout-day";
 import { timeWithinDay } from "@/platform/time/record-card-time";
-
-import type { AppointmentChoice } from "./workflow-actions";
 
 /* The card records nothing until Save. Contact answers offer an explicit
    callback or No call, which records the contact result and closes the request.

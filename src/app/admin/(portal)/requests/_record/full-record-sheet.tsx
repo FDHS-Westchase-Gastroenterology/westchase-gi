@@ -3,10 +3,10 @@
 import { useMemo, useState } from "react";
 
 import { LineStatusBadge } from "@/app/admin/(portal)/requests/_presentation/badge";
-import { prefersText } from "@/app/admin/(portal)/requests/_queue/home-line";
-import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
-import type { FullRecord } from "@/lib/portal/requests/record/contracts";
-import { presentationStatus } from "@/lib/portal/requests/workflow/contracts";
+import { prefersText } from "@/domains/requests/contract/home-line";
+import type { HomeLine } from "@/domains/requests/contract/home-line";
+import type { FullRecord } from "@/domains/requests/contract/record";
+import { presentationStatus } from "@/domains/requests/contract/workflow";
 
 import { SheetBody } from "./full-record-sheet-body";
 import { phoneParts } from "./record-contact";

@@ -1,4 +1,4 @@
-import { formatPhoneForDisplay, telHref } from "@/app/admin/(portal)/requests/_presentation/format";
+import { formatPhoneForDisplay, telHref } from "@/domains/requests/contract/format";
 
 /* The record sheet's phone, as its contact row reads it (record-sheet-frame.tsx). */
 

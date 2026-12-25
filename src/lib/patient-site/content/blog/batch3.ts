@@ -3,7 +3,7 @@
 // Baseline (Spanish mirrors English in the "usted" register), with VI/KO/AR
 // Machine translations still awaiting native-speaker review.
 
-import type { BlogPost } from "@/lib/patient-site/content/types";
+import type { BlogPost } from "@/domains/practice/types";
 
 export const batch3: BlogPost[] = [
   {

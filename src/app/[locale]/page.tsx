@@ -16,11 +16,11 @@ import {
   Phone,
 } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { physicians, nursePractitioners, infusionNurse } from "@/domains/practice/providers";
+import { site, localePath } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
-import { physicians, nursePractitioners, infusionNurse } from "@/lib/patient-site/providers";
-import { site, localePath } from "@/lib/site";
-import type { Locale } from "@/lib/site";
 
 interface PageProps {
   params: Promise<{ locale: string }>;

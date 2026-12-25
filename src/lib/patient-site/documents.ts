@@ -5,7 +5,7 @@
 // Version, `file` stays null and the UI offers the staffed text line and
 // Front desk instead of a dead link. Never fake a file path.
 
-import type { Bi } from "./content/types";
+import type { Bi } from "@/domains/practice/types";
 
 export type DocCategory = "new-patient" | "procedure-prep" | "disease-info";
 

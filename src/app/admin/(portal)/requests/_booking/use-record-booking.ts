@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from "react";
 
-import type { RequestLocation } from "@/lib/portal/contracts";
+import type { RequestLocation } from "@/domains/practice/request-locations";
 
 import { useDayPopover } from "./booking-day-popover";
 import {

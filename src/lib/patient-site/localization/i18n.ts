@@ -1,5 +1,5 @@
-import { localeSet } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { localeSet } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 
 import { ar } from "./dictionaries/ar";
 import { en } from "./dictionaries/en";

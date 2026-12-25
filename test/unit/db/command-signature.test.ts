@@ -3,7 +3,7 @@ import { after, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import { schedulingInputSchema } from "@/lib/portal/scheduling/contracts";
+import { schedulingInputSchema } from "@/domains/scheduling/contract/commands";
 import { signCommand, signText } from "@/platform/database/command-signature";
 import { jsonObjectSchema, jsonSchema } from "@/platform/json";
 

@@ -1,7 +1,7 @@
 import { MessageSquare, Phone } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { site } from "@/domains/practice/site";
 import type { Dictionary } from "@/lib/patient-site/localization/i18n";
-import { site } from "@/lib/site";
 
 interface TextBandProps {
   dict: Dictionary;

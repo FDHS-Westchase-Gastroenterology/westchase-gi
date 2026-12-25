@@ -17,17 +17,16 @@ import {
 import { ArrowRight, ChevronDown, X } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { buttonVariants } from "@/design/ui/button-variants";
-import { PORTAL_RELEASE_BRIEFING } from "@/lib/portal/releases/release-briefing-content";
-import type { PortalReleaseViewState } from "@/lib/portal/releases/release-briefing-content";
-
 import {
   acknowledgePortalReleaseAction,
   hidePortalReleaseAction,
   openPortalReleaseAction,
   recordPortalReleaseDismissAction,
   recordPortalReleaseGuideOpenAction,
-} from "./release-briefing-actions";
-import type { PortalReleaseActionResult } from "./release-briefing-actions";
+} from "@/domains/releases/actions";
+import type { PortalReleaseActionResult } from "@/domains/releases/actions";
+import { PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract/release-briefing-content";
+import type { PortalReleaseViewState } from "@/domains/releases/contract/release-briefing-content";
 
 interface PortalNavigator {
   push: (href: string) => void;

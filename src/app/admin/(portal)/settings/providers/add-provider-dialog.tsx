@@ -3,18 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import {
-  clockRange,
-  dayRuns,
-  placeName,
-} from "@/app/admin/(portal)/settings/_shared/settings-model";
 import { SettingsSheet } from "@/app/admin/(portal)/settings/_shared/settings-sheet";
 import { useSettingsCommand } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { Button } from "@/design/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import { NativeSelect } from "@/design/ui/native-select";
-import type { SettingsLocation } from "@/lib/portal/scheduling/settings-contracts";
+import type { SettingsLocation } from "@/domains/scheduling/contract/settings-contracts";
+import { clockRange, dayRuns, placeName } from "@/domains/scheduling/hours";
 
 import { officeWeek } from "./providers-model";
 import type { WeekWindow } from "./providers-model";

@@ -3,17 +3,21 @@
 import { cn } from "cn";
 import { startTransition, useEffect, useId, useState } from "react";
 
-import { formatPhoneForDisplay, telHref } from "@/app/admin/(portal)/requests/_presentation/format";
 import type { WeekAppointmentCell } from "@/app/admin/(portal)/schedule/_grid/schedule-week-model";
 import { Check, ChevronRight, Clock, Ellipsis, MapPin, Phone, User } from "@/design/icons";
 import { Badge } from "@/design/ui/badge";
 import { Button } from "@/design/ui/button";
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
 import { PopoverTitle } from "@/design/ui/popover";
+import { formatPhoneForDisplay, telHref } from "@/domains/requests/contract/format";
+import { readWeekAppointment, weekAppointmentCommand } from "@/domains/scheduling/actions";
+import type { WeekAppointmentOutcome } from "@/domains/scheduling/actions";
+import type {
+  WeekAppointmentCommand,
+  WeekAppointmentDetail,
+} from "@/domains/scheduling/contract/appointment-card";
 import { appointmentAt, appointmentWhen } from "@/platform/time/week-calendar";
 
-import { readWeekAppointment, weekAppointmentCommand } from "./week-actions";
-import type { WeekAppointmentOutcome } from "./week-actions";
 import { CancelFace, RescheduleFace } from "./week-card-faces";
 import {
   BADGE_PAINT,
@@ -25,12 +29,7 @@ import {
   MORE_LABEL,
   statusBadge,
 } from "./week-card-model";
-import type {
-  LeadCommand,
-  MoreCommand,
-  WeekAppointmentCommand,
-  WeekAppointmentDetail,
-} from "./week-card-model";
+import type { LeadCommand, MoreCommand } from "./week-card-model";
 import { CardError, useCommand } from "./week-card-parts";
 import type { CardHandlers, RecordHint, Said } from "./week-card-parts";
 

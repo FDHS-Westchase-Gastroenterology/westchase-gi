@@ -1,13 +1,13 @@
 import Link from "next/link";
 
 import { ArrowRight, Download, FileText, MessageSquare } from "@/design/icons";
+import { site, localePath } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import { topicForDocument } from "@/lib/patient-site/content/education";
 import { prepForDocument } from "@/lib/patient-site/content/preps";
 import { documentsByCategory } from "@/lib/patient-site/documents";
 import type { DocCategory } from "@/lib/patient-site/documents";
 import type { Dictionary } from "@/lib/patient-site/localization/i18n";
-import { site, localePath } from "@/lib/site";
-import type { Locale } from "@/lib/site";
 
 interface DocumentListProps {
   category: DocCategory;

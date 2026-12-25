@@ -1,4 +1,4 @@
-import type { PlacementRefusal } from "@/lib/portal/scheduling/grid-contracts";
+import type { PlacementRefusal } from "@/domains/scheduling/contract/grid-contracts";
 import { resolveAppointmentStart } from "@/platform/time/time";
 import { practiceTime, timeRange } from "@/platform/time/week-calendar";
 

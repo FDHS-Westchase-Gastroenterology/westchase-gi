@@ -6,7 +6,7 @@
 // Requests (HTTP 403) but load normally in a browser; both are the
 // Organizations' canonical domains.
 
-import type { Bi } from "./content/types";
+import type { Bi } from "@/domains/practice/types";
 
 export interface ResourceLink {
   topic: Bi;

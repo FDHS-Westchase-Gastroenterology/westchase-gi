@@ -9,7 +9,7 @@ import { inspect } from "node:util";
 import { DrizzleQueryError } from "drizzle-orm";
 import postgres from "postgres";
 
-import { readActivity } from "@/lib/portal/activity/activity";
+import { readActivity } from "@/domains/activity/server/activity";
 import { openDatabase } from "@/platform/database/client";
 import { DatabaseFailure, databaseError } from "@/platform/database/failure";
 import { rpc } from "@/platform/database/rpc";

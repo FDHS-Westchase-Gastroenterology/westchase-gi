@@ -5,9 +5,9 @@ import { startTransition, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { showUndoToast } from "@/design/ui/undo-toast";
+import { undoAppointmentChange } from "@/domains/scheduling/actions";
+import type { WeekCommandOutcome, WeekCommandRequest } from "@/domains/scheduling/actions";
 
-import { undoAppointmentChange } from "./week-actions";
-import type { WeekCommandOutcome, WeekCommandRequest } from "./week-actions";
 import { failureMessage } from "./week-card-model";
 
 /* What the week's click cards (week-cards.tsx) share: their handlers, the

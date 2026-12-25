@@ -4,8 +4,8 @@ import {
   presentationStatus,
   normalizeRequestState,
   REQUEST_STATUSES,
-} from "../src/lib/portal/requests/workflow/contracts.ts";
-import { readRequestWorklist } from "../src/lib/portal/requests/worklist/service.ts";
+} from "../src/domains/requests/contract/workflow.ts";
+import { readRequestWorklist } from "../src/domains/requests/server/worklist.ts";
 import { digest } from "./dev-patients-store.mjs";
 
 async function compareWorklist(readPage, requests) {

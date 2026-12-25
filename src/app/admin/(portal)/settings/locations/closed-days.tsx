@@ -7,7 +7,6 @@ import {
   appointmentCount,
   bookedCount,
   dateRange,
-  placeName,
 } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import { Plus } from "@/design/icons";
@@ -16,7 +15,8 @@ import { CalendarSpan } from "@/design/ui/calendar";
 import { Input } from "@/design/ui/input";
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuTrigger } from "@/design/ui/menu";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
-import type { SettingsLocation } from "@/lib/portal/scheduling/settings-contracts";
+import type { SettingsLocation } from "@/domains/scheduling/contract/settings-contracts";
+import { placeName } from "@/domains/scheduling/hours";
 import { addDays } from "@/platform/time/week-calendar";
 
 /* An office's closed days (issue #352, Figma St5): the days coming up when

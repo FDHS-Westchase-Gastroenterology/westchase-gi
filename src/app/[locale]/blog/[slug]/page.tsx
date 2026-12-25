@@ -7,12 +7,12 @@ import { JsonLd } from "@/components/patient/JsonLd";
 import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
 import { ArrowRight } from "@/design/icons";
+import { localePath, locales, site } from "@/domains/practice/site";
+// Import repeated across the article pages. jscpd:ignore-start
+import type { Locale } from "@/domains/practice/site";
 import { blogPosts, formatPosted, getPost } from "@/lib/patient-site/content/blog";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
-import { localePath, locales, site } from "@/lib/site";
-// Import repeated across the article pages. jscpd:ignore-start
-import type { Locale } from "@/lib/site";
 // End of the repeat. jscpd:ignore-end
 
 interface PageProps {

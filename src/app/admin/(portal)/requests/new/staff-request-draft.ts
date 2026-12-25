@@ -1,4 +1,4 @@
-import type { StaffRequestDraft } from "@/lib/portal/contracts";
+import type { StaffRequestDraft } from "@/domains/requests/contract/intake";
 
 export const EMPTY_STAFF_REQUEST_DRAFT = {
   name: "",

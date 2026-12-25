@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
-import { suggestionId } from "@/app/admin/(portal)/requests/_queue/home-line";
-import type { FilterSuggestion } from "@/app/admin/(portal)/requests/_queue/home-line";
 import { CalendarRange } from "@/design/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
 import { POPOVER_SHIFT_ONLY } from "@/design/ui/popover-behavior";
@@ -19,7 +17,7 @@ import {
   msToNyDay,
   nyEndOfDayMs,
   nyStartOfDayMs,
-} from "@/lib/portal/requests/filters";
+} from "@/domains/requests/contract/filters";
 import type {
   ActiveFilter,
   DateFilterParam,
@@ -28,7 +26,9 @@ import type {
   FilterPill,
   MultiSelectFilterParam,
   TextFilterParam,
-} from "@/lib/portal/requests/filters";
+} from "@/domains/requests/contract/filters";
+import { suggestionId } from "@/domains/requests/contract/home-line";
+import type { FilterSuggestion } from "@/domains/requests/contract/home-line";
 
 import { AnyRow, ChevronRightGlyph, MultiSelectRows, TickGlyph } from "./filter-options";
 import { SuggestionPill } from "./suggestion-pill";

@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import { fast } from "@/design/motion";
-import { PRINT_ID_LIMIT } from "@/lib/portal/requests/printing/print-selection";
+import type { HomeLine } from "@/domains/requests/contract/home-line";
+import { PRINT_ID_LIMIT } from "@/domains/requests/contract/print-selection";
 
 type Line = Readonly<HomeLine>;
 

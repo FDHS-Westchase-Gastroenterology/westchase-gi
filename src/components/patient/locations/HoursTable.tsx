@@ -1,6 +1,6 @@
+import { formatOfficeHours, site } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import type { Dictionary } from "@/lib/patient-site/localization/i18n";
-import { formatOfficeHours, site } from "@/lib/site";
-import type { Locale } from "@/lib/site";
 
 interface HoursTableProps {
   locale: Locale;

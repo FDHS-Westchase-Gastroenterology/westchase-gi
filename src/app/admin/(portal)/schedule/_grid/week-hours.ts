@@ -1,4 +1,4 @@
-import type { WeekDay } from "@/lib/portal/scheduling/grid-contracts";
+import type { WeekDay } from "@/domains/scheduling/contract/grid-contracts";
 import { endMinute, practiceDate, practiceMinute } from "@/platform/time/week-calendar";
 
 /* The week grid's hours (issue #345): which hours the grid shows, where a

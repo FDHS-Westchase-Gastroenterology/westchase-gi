@@ -2,9 +2,9 @@ import {
   CONTACT_OUTCOME_LABELS,
   formatPhoneForDisplay,
   localeLabel,
-} from "@/app/admin/(portal)/requests/_presentation/format";
-import type { FullRecord } from "@/lib/portal/requests/record/contracts";
-import type { HistoryEntry } from "@/lib/portal/requests/workflow/contracts";
+} from "@/domains/requests/contract/format";
+import type { FullRecord } from "@/domains/requests/contract/record";
+import type { HistoryEntry } from "@/domains/requests/contract/workflow";
 
 import { historyLine } from "./request-history";
 

@@ -3,7 +3,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import { activityHref } from "@/lib/portal/activity/activity-contracts";
+import { readActivityPage } from "@/domains/activity/actions";
+import { activityHref } from "@/domains/activity/contract/activity-contracts";
 import type {
   ActivityCategory,
   ActivityCursor,
@@ -11,10 +12,9 @@ import type {
   ActivityPage,
   ActivityRow,
   ActivityUrlFilters,
-} from "@/lib/portal/activity/activity-contracts";
+} from "@/domains/activity/contract/activity-contracts";
 import type { StaffRole } from "@/platform/session/roles";
 
-import { readActivityPage } from "./activity-actions";
 import {
   ActivityFeed,
   ActivityFilterBar,

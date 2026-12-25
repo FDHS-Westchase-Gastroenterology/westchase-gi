@@ -6,17 +6,6 @@ import { startTransition, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import { toast } from "sonner";
 
-import {
-  QUARTER_HOUR,
-  clockOf,
-  longDay,
-  placeName,
-  rulerLabels,
-  shortDate,
-  shortName,
-} from "@/app/admin/(portal)/settings/_shared/settings-model";
-import type { MinuteSpan } from "@/app/admin/(portal)/settings/providers/providers-model";
-import { rulerAt } from "@/app/admin/(portal)/settings/providers/providers-model";
 import { HelpButton } from "@/components/ui/help-button";
 import { keepTabInDialog } from "@/design/dialog-focus";
 import { Calendar, ChevronDown, Clock, MapPin, Repeat } from "@/design/icons";
@@ -29,16 +18,27 @@ import { Slider } from "@/design/ui/slider";
 import { Switch } from "@/design/ui/switch";
 import { showUndoToast } from "@/design/ui/undo-toast";
 import type { UndoResult } from "@/design/ui/undo-toast";
+import { readDayHoursFor, setDayHours, undoDayHours } from "@/domains/scheduling/actions";
 import type {
   DayHours,
   DayHoursConflict,
   DayHoursOutcome,
   DayHoursProvider,
   DayHoursScope,
-} from "@/lib/portal/scheduling/day-hours-contracts";
+} from "@/domains/scheduling/contract/day-hours-contracts";
+import {
+  QUARTER_HOUR,
+  clockOf,
+  longDay,
+  placeName,
+  rulerAt,
+  rulerLabels,
+  shortDate,
+  shortName,
+} from "@/domains/scheduling/hours";
+import type { MinuteSpan } from "@/domains/scheduling/hours";
 import { endMinute, practiceTime } from "@/platform/time/week-calendar";
 
-import { readDayHoursFor, setDayHours, undoDayHours } from "./day-hours-actions";
 import {
   addedLine,
   rowAway,

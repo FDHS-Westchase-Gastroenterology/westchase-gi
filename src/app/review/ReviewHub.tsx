@@ -6,8 +6,8 @@ import { useState, useSyncExternalStore } from "react";
 
 import { ExternalLink, Facebook, Globe, MessageSquare, Phone, Star } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
-import { site, localeSet } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { site, localeSet } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 
 // The hub speaks every language the practice serves, on one URL, without a
 // Page reload. Printed master QRs stay valid while this encoded hub URL is

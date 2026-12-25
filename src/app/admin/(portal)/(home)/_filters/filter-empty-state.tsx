@@ -1,9 +1,9 @@
 import Link from "next/link";
 
-import { emptyStateMessage, requestCount } from "@/app/admin/(portal)/requests/_queue/home-line";
-import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
-import { isDefaultView } from "@/lib/portal/requests/filters";
-import type { ActiveFilter } from "@/lib/portal/requests/filters";
+import { isDefaultView } from "@/domains/requests/contract/filters";
+import type { ActiveFilter } from "@/domains/requests/contract/filters";
+import { emptyStateMessage, requestCount } from "@/domains/requests/contract/home-line";
+import type { HomeLine } from "@/domains/requests/contract/home-line";
 
 /* Why a filtered list is empty, in Home's words. Home's list and the Print
    sheet's table both say it, each over its own filters: the buttons act

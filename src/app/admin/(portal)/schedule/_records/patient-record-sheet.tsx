@@ -6,7 +6,6 @@ import { startTransition, useEffect, useMemo, useState } from "react";
 
 import { dayHref } from "@/app/admin/(portal)/_shared/calendar/schedule-links";
 import { LineStatusBadge } from "@/app/admin/(portal)/requests/_presentation/badge";
-import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import {
   LatestNoteBlock,
   PatientMessage,
@@ -19,19 +18,20 @@ import {
   SheetTitleRow,
 } from "@/app/admin/(portal)/requests/_record/record-sheet-frame";
 import { useRecordRead } from "@/app/admin/(portal)/requests/_record/use-record-read";
-import { readSchedulePatient } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
-import type {
-  ScheduleClinicalList,
-  SchedulePatientOutcome,
-  SchedulePatientRecord,
-} from "@/app/admin/(portal)/schedule/_appointments/week-actions";
 import { BADGE_PAINT } from "@/app/admin/(portal)/schedule/_appointments/week-card-model";
 import type { RecordHint } from "@/app/admin/(portal)/schedule/_appointments/week-card-parts";
 import { Calendar, ChevronRight } from "@/design/icons";
 import { Badge } from "@/design/ui/badge";
 import { Button } from "@/design/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/design/ui/tabs";
-import type { PatientVisit } from "@/lib/portal/patients/contracts";
+import { readSchedulePatient } from "@/domains/patients/actions";
+import type {
+  ScheduleClinicalList,
+  SchedulePatientOutcome,
+  SchedulePatientRecord,
+} from "@/domains/patients/actions";
+import type { PatientVisit } from "@/domains/patients/contract";
+import type { HomeLine } from "@/domains/requests/contract/home-line";
 
 import { PatientRecordFoot } from "./patient-booking-card";
 import {

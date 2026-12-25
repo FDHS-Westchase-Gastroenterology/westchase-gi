@@ -2,10 +2,10 @@
 
 import type { RefObject } from "react";
 
-import { requestCount } from "@/app/admin/(portal)/requests/_queue/home-line";
-import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import { buttonVariants } from "@/design/ui/button-variants";
-import { PRINT_ID_LIMIT, printPacketIdsHref } from "@/lib/portal/requests/printing/print-selection";
+import { requestCount } from "@/domains/requests/contract/home-line";
+import type { HomeLine } from "@/domains/requests/contract/home-line";
+import { PRINT_ID_LIMIT, printPacketIdsHref } from "@/domains/requests/contract/print-selection";
 
 import { isPrintable } from "./print-rows";
 

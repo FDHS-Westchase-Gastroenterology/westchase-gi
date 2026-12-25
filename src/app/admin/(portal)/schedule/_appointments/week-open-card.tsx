@@ -15,17 +15,13 @@ import {
 import { FieldLabel } from "@/design/ui/field";
 import { NativeSelect } from "@/design/ui/native-select";
 import { PopoverTitle } from "@/design/ui/popover";
+import { searchWeekPatients } from "@/domains/patients/actions";
+import { bookOpenTime, readOpenTimeFit, readOpenTimeTypes } from "@/domains/scheduling/actions";
+import type { OpenTimeFitOutcome } from "@/domains/scheduling/actions";
+import type { OpenTimeType, WeekPatient } from "@/domains/scheduling/contract/appointment-card";
 import { appointmentAt, appointmentWhen, practiceTime } from "@/platform/time/week-calendar";
 
-import {
-  bookOpenTime,
-  readOpenTimeFit,
-  readOpenTimeTypes,
-  searchWeekPatients,
-} from "./week-actions";
-import type { OpenTimeFitOutcome } from "./week-actions";
 import { startClock } from "./week-card-model";
-import type { OpenTimeType, WeekPatient } from "./week-card-model";
 import { CardError, useCommand } from "./week-card-parts";
 import type { DoneHandler } from "./week-card-parts";
 

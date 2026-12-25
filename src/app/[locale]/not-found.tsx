@@ -4,9 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { buttonVariants } from "@/design/ui/button-variants";
+import { localePath } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { localePath } from "@/lib/site";
-import type { Locale } from "@/lib/site";
 
 export default function NotFound() {
   const pathname = usePathname() || "/en";

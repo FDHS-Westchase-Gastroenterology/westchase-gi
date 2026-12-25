@@ -4,8 +4,8 @@ import {
   CONTACT_OUTCOME_LABELS,
   followUpWhenLabel,
   stateLabel,
-} from "@/app/admin/(portal)/requests/_presentation/format";
-import type { HistoryEntry } from "@/lib/portal/requests/workflow/contracts";
+} from "@/domains/requests/contract/format";
+import type { HistoryEntry } from "@/domains/requests/contract/workflow";
 
 // Request history keeps each evidence kind distinct (spec §6): contact
 // Attempts, lifecycle transitions, Undo evidence, the legacy-review

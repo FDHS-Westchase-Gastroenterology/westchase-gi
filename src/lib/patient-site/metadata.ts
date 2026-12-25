@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import { site, locales, localePath } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { site, locales, localePath } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 
 /** Og:locale values (Facebook's ll_CC set) per site locale. */
 const ogLocale = {

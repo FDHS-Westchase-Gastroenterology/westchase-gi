@@ -1,10 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { readActivity } from "@/lib/portal/activity/activity";
-import { activityHref, parseActivitySearchParams } from "@/lib/portal/activity/activity-contracts";
-import type { ActivityPage, ActivityUrlFilters } from "@/lib/portal/activity/activity-contracts";
-import { parsePage } from "@/lib/portal/requests/worklist/request-query";
-import { executeSchedulingOperation } from "@/lib/portal/scheduling/service";
+import {
+  activityHref,
+  parseActivitySearchParams,
+} from "@/domains/activity/contract/activity-contracts";
+import type {
+  ActivityPage,
+  ActivityUrlFilters,
+} from "@/domains/activity/contract/activity-contracts";
+import { readActivity } from "@/domains/activity/server/activity";
+import { parsePage } from "@/domains/requests/contract/request-query";
+import { executeSchedulingOperation } from "@/domains/scheduling/server/service";
 import { database } from "@/platform/database/database";
 import { serviceClient } from "@/platform/database/service-client";
 import { requireRole } from "@/platform/session/auth";

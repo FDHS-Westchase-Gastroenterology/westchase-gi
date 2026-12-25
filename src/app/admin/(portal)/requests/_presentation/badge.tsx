@@ -1,7 +1,7 @@
 import { cn } from "cn";
 
-import { STATUS_WORDS } from "@/lib/portal/requests/filters";
-import type { RequestStatus } from "@/lib/portal/requests/workflow/contracts";
+import { STATUS_WORDS } from "@/domains/requests/contract/filters";
+import type { RequestStatus } from "@/domains/requests/contract/workflow";
 
 /* Fresh conversion of the stock registry Badge for the home dashboard
    (portal-home-redesign-brief §4.5): the shadcn `outline` shell repainted

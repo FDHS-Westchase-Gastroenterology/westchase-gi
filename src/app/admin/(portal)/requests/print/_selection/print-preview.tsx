@@ -2,10 +2,10 @@
 
 import { startTransition, useEffect, useRef, useState } from "react";
 
-import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
-import { readFullRecord } from "@/app/admin/(portal)/requests/_record/record-actions";
 import { RequestPrintPage } from "@/app/admin/(portal)/requests/print/request-print-page";
-import type { FullRecord } from "@/lib/portal/requests/record/contracts";
+import { readFullRecord } from "@/domains/requests/actions";
+import type { HomeLine } from "@/domains/requests/contract/home-line";
+import type { FullRecord } from "@/domains/requests/contract/record";
 
 /* The Print sheet's preview (issue #332, P1–P3): the highlighted row's
    page exactly as the print route renders it, scaled onto a tinted pane.

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 
 import { fontVariables } from "@/design/fonts/fonts";
-import { site } from "@/lib/site";
+import { site } from "@/domains/practice/site";
 
 import "@/app/globals.css";
 

@@ -1,4 +1,4 @@
-import { processIntake } from "@/lib/portal/requests/intake/intake";
+import { processIntake } from "@/domains/requests/server/intake";
 import { jsonSchema } from "@/platform/json";
 import type { Json } from "@/platform/json";
 

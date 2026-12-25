@@ -7,11 +7,11 @@ import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
 import { ArrowRight, ExternalLink } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { localePath } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
 import { patientResources, professionalOrgs, patientEducation } from "@/lib/patient-site/resources";
-import { localePath } from "@/lib/site";
-import type { Locale } from "@/lib/site";
 
 // Props and metadata signature repeated across pages. jscpd:ignore-start
 interface PageProps {

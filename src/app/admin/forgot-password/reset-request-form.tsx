@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 
-import { requestPasswordResetAction } from "@/app/admin/_auth/actions";
-import type { ResetRequestActionState } from "@/app/admin/_auth/actions";
 import { Button } from "@/design/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
+import { requestPasswordResetAction } from "@/domains/staff/sign-in-actions";
+import type { ResetRequestActionState } from "@/domains/staff/sign-in-actions";
 import {
   PASSWORD_RESET_RESEND_COOLDOWN_SECONDS,
   RESET_REQUEST_MESSAGE,

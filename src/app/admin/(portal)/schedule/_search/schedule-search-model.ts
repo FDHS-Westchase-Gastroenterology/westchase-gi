@@ -1,6 +1,6 @@
 import type { StaffRequestPrefill } from "@/app/admin/(portal)/requests/new/staff-request-draft";
-import { shortName } from "@/app/admin/(portal)/settings/_shared/settings-model";
-import type { PersonStanding } from "@/lib/portal/patients/contracts";
+import type { PersonStanding } from "@/domains/patients/contract";
+import { shortName } from "@/domains/scheduling/hours";
 import { cardDay, practiceDate, practiceTime } from "@/platform/time/week-calendar";
 
 /* What the Schedule's search (issue #356) says about the people it finds:

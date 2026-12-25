@@ -8,10 +8,10 @@ import { revealDelay } from "@/components/patterns/reveal-delay";
 import { TextBand } from "@/components/patterns/TextBand";
 import { ExternalLink, Star } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { site } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
-import { site } from "@/lib/site";
-import type { Locale } from "@/lib/site";
 
 interface PageProps {
   params: Promise<{ locale: string }>;

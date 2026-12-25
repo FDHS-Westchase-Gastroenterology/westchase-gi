@@ -3,9 +3,9 @@ import { connection } from "next/server";
 
 import { Check, MessageSquare, Phone } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { site } from "@/domains/practice/site";
+import { consumeRequestReceipt } from "@/domains/requests/server/intake";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { consumeRequestReceipt } from "@/lib/portal/requests/intake/intake";
-import { site } from "@/lib/site";
 
 export const runtime = "nodejs";
 

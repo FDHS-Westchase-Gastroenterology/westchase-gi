@@ -2,9 +2,6 @@
 
 import { startTransition, useEffect, useRef, useState } from "react";
 
-import { formatPhoneForDisplay } from "@/app/admin/(portal)/requests/_presentation/format";
-import { findSchedulePeople } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
-import type { SchedulePeopleOutcome } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
 import { Plus, Search, User } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import {
@@ -16,7 +13,10 @@ import {
   ComboboxList,
   ComboboxStatus,
 } from "@/design/ui/combobox";
-import type { FoundPerson } from "@/lib/portal/patients/contracts";
+import { findSchedulePeople } from "@/domains/patients/actions";
+import type { SchedulePeopleOutcome } from "@/domains/patients/actions";
+import type { FoundPerson } from "@/domains/patients/contract";
+import { formatPhoneForDisplay } from "@/domains/requests/contract/format";
 
 import { useSchedulePeople } from "./schedule-people";
 import {

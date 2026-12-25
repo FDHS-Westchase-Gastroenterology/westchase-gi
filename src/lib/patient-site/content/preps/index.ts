@@ -12,7 +12,7 @@
 // (2 variants) — plus EGD/Bravo/Halo/Endocapsule/Sigmoidoscopy and the
 // Anti-reflux diet sheet.
 
-import type { Bi } from "@/lib/patient-site/content/types";
+import type { Bi } from "@/domains/practice/types";
 
 import { clenpiqSutabPreps } from "./colonoscopy-clenpiq-sutab";
 import { miralaxGolytelyPreps } from "./colonoscopy-miralax-golytely";

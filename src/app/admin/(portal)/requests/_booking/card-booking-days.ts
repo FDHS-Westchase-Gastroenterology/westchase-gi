@@ -2,7 +2,7 @@ import type {
   MonthAvailability,
   MonthAvailabilityDay,
   MonthAvailabilityReason,
-} from "@/lib/portal/scheduling/read-contracts";
+} from "@/domains/scheduling/contract/read-contracts";
 
 /* One booking month's days, read for the record card (issue #344; Figma
    Ypf9ohpRcGWF5C9T9bSvWW, 09d–09e): whether a day has an open start, what
