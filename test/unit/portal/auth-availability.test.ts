@@ -248,7 +248,10 @@ void describe("requireRole", () => {
     });
     supabase.user = DOWN;
     await assert.rejects(getSessionUser(), PortalUnavailableError);
-    assert.equal(cookieWrites.some((cookie) => cookie.value !== ""), true);
+    assert.equal(
+      cookieWrites.some((cookie) => cookie.value !== ""),
+      true,
+    );
   });
 });
 
@@ -344,7 +347,10 @@ void describe("the proxy", () => {
 
     const page = await ask("/admin/schedule");
     assert.equal(page.headers.get("x-middleware-rewrite"), `${ORIGIN}/admin/unavailable`);
-    assert.equal(page.cookies.getAll().some((cookie) => cookie.value !== ""), true);
+    assert.equal(
+      page.cookies.getAll().some((cookie) => cookie.value !== ""),
+      true,
+    );
   });
 
   void it("still opens the sign-in page then", async () => {
