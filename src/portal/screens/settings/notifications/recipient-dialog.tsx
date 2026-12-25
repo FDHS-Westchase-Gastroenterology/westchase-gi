@@ -1,20 +1,16 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { RefObject } from "react";
 
-import { FieldDescription, FieldError, FieldGroup } from "@/design/ui/field";
+import { FieldGroup } from "@/design/ui/field";
 import { addNotificationRecipient, updateRecipientLabel } from "@/domains/notifications/actions";
 import type { Recipient } from "@/domains/notifications/contract";
 import type { DeliveryOutcome } from "@/platform/email/email";
-import { FormDialog } from "@/portal/screens/settings/shared/settings-dialog";
-import { TextField } from "@/portal/screens/settings/shared/text-field";
+import { FormDialog, TextField } from "@/portal/screens/settings/shared/settings-dialog";
 
 /* Add an address, or rename one (issue #355, Figma St6). Adding opens from
-   the header through the address (?add=1), so Back closes it; the label is
-   optional and names the inbox ("Front desk inbox"). Renaming opens from a
-   row's ••• menu and edits only the label, because a new address is a new
-   confirmation email. */
+   the header through the address (?add=1), so Back closes it; renaming opens
+   from a row's ••• menu and edits only the label. */
 
 const LABEL_FAILURE = {
   invalid: "A label can be up to 120 characters.",
@@ -33,7 +29,6 @@ export function RecipientDialog({
   onAdded,
   onRenamed,
 }: Readonly<{
-  /** The address whose label is being edited, or null to add one. */
   editing: Recipient | null;
   onLeave: () => void;
   onAdded: (email: string, delivery: DeliveryOutcome) => void;
@@ -115,8 +110,17 @@ export function RecipientDialog({
     >
       <FieldGroup>
         {editing === null ? (
-          <EmailField
-            inputRef={emailRef}
+          <TextField
+            ref={emailRef}
+            id="recipient-email"
+            label="Email"
+            type="email"
+            data-initial-focus
+            required
+            autoComplete="off"
+            maxLength={254}
+            placeholder="frontdesk@westchasegi.com"
+            data-ui-redact
             value={email}
             error={emailError}
             disabled={pending}
@@ -126,11 +130,18 @@ export function RecipientDialog({
             }}
           />
         ) : null}
-        <LabelField
-          inputRef={labelRef}
+        <TextField
+          ref={labelRef}
+          id="recipient-label"
+          label={editing !== null ? "Label" : "Label (optional)"}
+          type="text"
+          data-initial-focus={editing !== null || undefined}
+          autoComplete="off"
+          maxLength={120}
+          placeholder="Front desk inbox"
           value={label}
           error={labelError}
-          renaming={editing !== null}
+          description="Who reads it. Leave it empty to show the address alone."
           disabled={pending}
           onChange={(next) => {
             setLabel(next);
@@ -139,72 +150,5 @@ export function RecipientDialog({
         />
       </FieldGroup>
     </FormDialog>
-  );
-}
-
-interface LineProps {
-  readonly inputRef: RefObject<HTMLInputElement | null>;
-  readonly value: string;
-  readonly error: string | null;
-  readonly disabled: boolean;
-  readonly onChange: (value: string) => void;
-}
-
-function EmailField({ inputRef, value, error, disabled, onChange }: LineProps) {
-  return (
-    <TextField
-      ref={inputRef}
-      id="recipient-email"
-      label="Email"
-      type="email"
-      data-initial-focus
-      required
-      autoComplete="off"
-      maxLength={254}
-      placeholder="frontdesk@westchasegi.com"
-      data-ui-redact
-      value={value}
-      aria-invalid={error !== null || undefined}
-      aria-describedby={error === null ? undefined : "recipient-email-error"}
-      disabled={disabled}
-      onChange={onChange}
-    >
-      {error === null ? null : <FieldError id="recipient-email-error">{error}</FieldError>}
-    </TextField>
-  );
-}
-
-function LabelField({
-  inputRef,
-  value,
-  error,
-  renaming,
-  disabled,
-  onChange,
-}: LineProps & { readonly renaming: boolean }) {
-  return (
-    <TextField
-      ref={inputRef}
-      id="recipient-label"
-      label={renaming ? "Label" : "Label (optional)"}
-      type="text"
-      data-initial-focus={renaming || undefined}
-      autoComplete="off"
-      maxLength={120}
-      placeholder="Front desk inbox"
-      value={value}
-      aria-invalid={error !== null || undefined}
-      aria-describedby={error === null ? "recipient-label-hint" : "recipient-label-error"}
-      disabled={disabled}
-      onChange={onChange}
-    >
-      {error === null ? (
-        <FieldDescription id="recipient-label-hint">
-          Who reads it. Leave it empty to show the address alone.
-        </FieldDescription>
-      ) : (
-        <FieldError id="recipient-label-error">{error}</FieldError>
-      )}
-    </TextField>
   );
 }

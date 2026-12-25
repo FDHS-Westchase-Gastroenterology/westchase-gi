@@ -23,7 +23,7 @@ import type { MaintainerAccessModel } from "@/domains/website/contract/maintaine
 
 // The exact server contract the backend pass must fulfil (three narrow
 // Commands, no permission selector, numeric IDs from rendered records).
-export interface MaintainerActions {
+interface MaintainerActions {
   inviteMaintainer: (input: Readonly<{ username: string }>) => Promise<MaintainerMutationResult>;
   cancelMaintainerInvite: (
     input: Readonly<{
@@ -144,6 +144,9 @@ function MaintainerFeedback({
   );
 }
 
+const ROW_ACTION_CLASS =
+  "flex min-h-11 items-center rounded-[var(--radius-sm)] border border-[var(--color-line-2)] px-3.5 text-[0.85rem] font-bold text-[var(--color-body)] transition-colors hover:border-[var(--color-amber-deep)] disabled:opacity-60";
+
 export function MaintainerAccess({
   model,
   isAdmin,
@@ -173,6 +176,14 @@ export function MaintainerAccess({
       setNotice(onSuccess);
       router.refresh();
     });
+  }
+
+  function confirmAndRun(
+    question: string,
+    action: () => Promise<MaintainerMutationResult>,
+    onSuccess: string,
+  ) {
+    if (window.confirm(question)) run(action, onSuccess);
   }
 
   const view = getMaintainerViewState(model, isAdmin, Boolean(actions));
@@ -245,21 +256,13 @@ export function MaintainerAccess({
                       data-action="revoke-maintainer"
                       disabled={pending}
                       onClick={() => {
-                        if (
-                          window.confirm(
-                            `Remove ${maintainer.login}'s access? They will no longer be able to edit or publish the website. This takes effect immediately.`,
-                          )
-                        ) {
-                          run(
-                            async () =>
-                              actions.revokeMaintainer({
-                                userId: maintainer.userId,
-                              }),
-                            `${maintainer.login} no longer has access.`,
-                          );
-                        }
+                        confirmAndRun(
+                          `Remove ${maintainer.login}'s access? They will no longer be able to edit or publish the website. This takes effect immediately.`,
+                          async () => actions.revokeMaintainer({ userId: maintainer.userId }),
+                          `${maintainer.login} no longer has access.`,
+                        );
                       }}
-                      className="flex min-h-11 items-center rounded-[var(--radius-sm)] border border-[var(--color-line-2)] px-3.5 text-[0.85rem] font-bold text-[var(--color-body)] transition-colors hover:border-[var(--color-amber-deep)] disabled:opacity-60"
+                      className={ROW_ACTION_CLASS}
                     >
                       Remove access
                     </button>
@@ -288,21 +291,16 @@ export function MaintainerAccess({
                       data-action="cancel-invitation"
                       disabled={pending}
                       onClick={() => {
-                        if (
-                          window.confirm(
-                            `Cancel the invitation for ${invitation.login}? Their invitation link will stop working.`,
-                          )
-                        ) {
-                          run(
-                            async () =>
-                              actions.cancelMaintainerInvite({
-                                invitationId: invitation.invitationId,
-                              }),
-                            `The invitation for ${invitation.login} was cancelled.`,
-                          );
-                        }
+                        confirmAndRun(
+                          `Cancel the invitation for ${invitation.login}? Their invitation link will stop working.`,
+                          async () =>
+                            actions.cancelMaintainerInvite({
+                              invitationId: invitation.invitationId,
+                            }),
+                          `The invitation for ${invitation.login} was cancelled.`,
+                        );
                       }}
-                      className="flex min-h-11 items-center rounded-[var(--radius-sm)] border border-[var(--color-line-2)] px-3.5 text-[0.85rem] font-bold text-[var(--color-body)] transition-colors hover:border-[var(--color-amber-deep)] disabled:opacity-60"
+                      className={ROW_ACTION_CLASS}
                     >
                       Cancel invitation
                     </button>

@@ -1,14 +1,12 @@
 "use client";
 
 import { cn } from "cn";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Ellipsis, Mail, Plus } from "@/design/icons";
+import { Mail } from "@/design/icons";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/design/ui/empty";
-import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
 import { Switch } from "@/design/ui/switch";
 import { showUndoToast } from "@/design/ui/undo-toast";
 import {
@@ -19,10 +17,10 @@ import {
 import { RECIPIENTS_INTRO } from "@/domains/notifications/contract";
 import type { Recipient, TestNotificationResult } from "@/domains/notifications/contract";
 import type { DeliveryOutcome } from "@/platform/email/email";
-import { PortalPageHeader } from "@/portal/parts/shell/portal-page-header";
+import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
 import { ConfirmDialog } from "@/portal/screens/settings/shared/settings-dialog";
-import { useLeaveAddress } from "@/portal/screens/settings/shared/use-leave-address";
-import { useServerValue } from "@/portal/screens/settings/shared/use-server-value";
+import { SettingsHeader } from "@/portal/screens/settings/shared/settings-header";
+import { useLeaveAddress, useServerValue } from "@/portal/screens/settings/shared/settings-hooks";
 
 import { RecipientDialog } from "./recipient-dialog";
 
@@ -135,16 +133,9 @@ export function NotificationsScreen({
 
   return (
     <>
-      <PortalPageHeader
+      <SettingsHeader
         title="Notifications"
-        actions={
-          canEdit ? (
-            <Link href="?add=1" scroll={false} className="wgi-settings-command">
-              <Plus aria-hidden="true" className="size-4" />
-              Add email
-            </Link>
-          ) : null
-        }
+        action={canEdit ? { href: "?add=1", label: "Add email" } : undefined}
       />
       <div data-testid="recipients-manager" className="wgi-settings mt-6 flex flex-col gap-4">
         <p className="text-[0.875rem] leading-5 text-(--wgi-muted-ink)">{RECIPIENTS_INTRO}</p>
@@ -404,29 +395,20 @@ function RecipientRowView({
       </span>
       <span className="flex items-center justify-center">
         {canEdit ? (
-          <Menu>
-            <MenuTrigger className="settings-row-more" aria-label={`More for ${name}`}>
-              <Ellipsis aria-hidden="true" width={15} height={15} />
-            </MenuTrigger>
-            <MenuContent align="end" className="min-w-44">
-              <MenuGroup>
-                <MenuItem
-                  data-action="test-one"
-                  onClick={() => {
-                    void testOne(recipient);
-                  }}
-                >
-                  Send a test email
-                </MenuItem>
-                <MenuItem data-action="edit-label" onClick={onEdit}>
-                  Edit label
-                </MenuItem>
-                <MenuItem data-action="remove" onClick={onRemove}>
-                  Remove
-                </MenuItem>
-              </MenuGroup>
-            </MenuContent>
-          </Menu>
+          <MoreMenu
+            label={`More for ${name}`}
+            items={[
+              {
+                label: "Send a test email",
+                action: "test-one",
+                onSelect: () => {
+                  void testOne(recipient);
+                },
+              },
+              { label: "Edit label", action: "edit-label", onSelect: onEdit },
+              { label: "Remove", action: "remove", onSelect: onRemove },
+            ]}
+          />
         ) : null}
       </span>
     </li>

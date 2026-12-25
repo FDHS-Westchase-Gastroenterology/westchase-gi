@@ -5,9 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Ellipsis, ExternalLink, MapPin } from "@/design/icons";
+import { ExternalLink, MapPin } from "@/design/icons";
 import { Button } from "@/design/ui/button";
-import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
 import { placeUrl } from "@/domains/practice/site";
 import type {
   SchedulingSettings,
@@ -16,10 +15,11 @@ import type {
 } from "@/domains/scheduling/contract/settings-contracts";
 import { dayRuns, hoursByDays, longDay, placeName, shortName } from "@/domains/scheduling/hours";
 import { initialsOf } from "@/platform/text/names";
-import { PortalPageHeader } from "@/portal/parts/shell/portal-page-header";
+import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
 import { NeedsNewTime } from "@/portal/screens/settings/shared/needs-new-time";
 import { RetireDialog } from "@/portal/screens/settings/shared/retire-dialog";
-import { currentHours } from "@/portal/screens/settings/shared/settings-model";
+import { SettingsHeader } from "@/portal/screens/settings/shared/settings-header";
+import { hoursOn } from "@/portal/screens/settings/shared/settings-model";
 import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
@@ -60,7 +60,7 @@ function providersHere(
   return providers.flatMap((provider) => {
     if (!here.has(provider.id)) return [];
     const days = new Set(
-      currentHours(provider, today).flatMap((row) =>
+      hoursOn(provider.hours, today).flatMap((row) =>
         row.locationId === location.id ? [row.weekday] : [],
       ),
     );
@@ -143,16 +143,11 @@ function LocationCard({
             >
               Edit
             </Link>
-            <Menu>
-              <MenuTrigger className="settings-row-more" aria-label={`More for ${location.name}`}>
-                <Ellipsis aria-hidden="true" width={15} height={15} />
-              </MenuTrigger>
-              <MenuContent align="end" className="min-w-48">
-                <MenuGroup>
-                  <MenuItem onClick={onRetire}>Retire this office…</MenuItem>
-                </MenuGroup>
-              </MenuContent>
-            </Menu>
+            <MoreMenu
+              label={`More for ${location.name}`}
+              widthClass="min-w-48"
+              items={[{ label: "Retire this office…", onSelect: onRetire }]}
+            />
           </>
         ) : null}
       </header>
@@ -230,7 +225,7 @@ export function LocationsScreen({
 
   return (
     <>
-      <PortalPageHeader title="Locations" />
+      <SettingsHeader title="Locations" />
       <div className="wgi-settings mt-6 flex flex-col gap-3.5">
         <div className="settings-locations">
           {locations.map((location) => (

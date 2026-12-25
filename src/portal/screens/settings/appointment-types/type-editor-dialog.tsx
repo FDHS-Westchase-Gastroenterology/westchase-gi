@@ -21,9 +21,12 @@ import type {
   SettingsType,
 } from "@/domains/scheduling/contract/settings-contracts";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
-import { SettingsSheet, SheetActions } from "@/portal/screens/settings/shared/settings-sheet";
-import { TextField } from "@/portal/screens/settings/shared/text-field";
-import { useLeaveAddress } from "@/portal/screens/settings/shared/use-leave-address";
+import {
+  SettingsSheet,
+  SheetActions,
+  TextField,
+} from "@/portal/screens/settings/shared/settings-dialog";
+import { useLeaveAddress } from "@/portal/screens/settings/shared/settings-hooks";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 /* Add or edit an appointment type (issue #352, Figma St3). The header's Add
@@ -142,41 +145,35 @@ export function TypeEditorDialog({
       providerIds,
     };
     try {
-      const outcome =
+      const outcome = await send(
+        {
+          kind: "save_appointment_type",
+          id: type?.id ?? null,
+          expectedVersion: type?.version ?? null,
+          ...values,
+        },
         type === null
-          ? await send({
-              kind: "save_appointment_type",
-              id: null,
-              expectedVersion: null,
-              ...values,
-            })
-          : await send(
-              {
-                kind: "save_appointment_type",
-                id: type.id,
-                expectedVersion: type.version,
-                ...values,
-              },
-              {
-                undo: {
-                  headline: `${values.name} saved`,
-                  detail: null,
-                  inverse: {
-                    kind: "save_appointment_type",
-                    id: type.id,
-                    expectedVersion: type.version,
-                    name: type.name,
-                    durationMinutes: type.durationMinutes,
-                    bufferBeforeMinutes: type.bufferBeforeMinutes,
-                    bufferAfterMinutes: type.bufferAfterMinutes,
-                    icon: type.icon,
-                    description: type.description,
-                    providerIds: type.providerIds,
-                  },
-                  slot: `type:${type.id}`,
+          ? undefined
+          : {
+              undo: {
+                headline: `${values.name} saved`,
+                detail: null,
+                inverse: {
+                  kind: "save_appointment_type",
+                  id: type.id,
+                  expectedVersion: type.version,
+                  name: type.name,
+                  durationMinutes: type.durationMinutes,
+                  bufferBeforeMinutes: type.bufferBeforeMinutes,
+                  bufferAfterMinutes: type.bufferAfterMinutes,
+                  icon: type.icon,
+                  description: type.description,
+                  providerIds: type.providerIds,
                 },
+                slot: `type:${type.id}`,
               },
-            );
+            },
+      );
       if (outcome.ok) leave();
     } finally {
       setPending(false);

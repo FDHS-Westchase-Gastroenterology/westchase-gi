@@ -2,16 +2,8 @@
 
 import { CalendarOffIcon } from "lucide-react";
 
-import { ChevronDown, Ellipsis } from "@/design/icons";
-import {
-  Menu,
-  MenuContent,
-  MenuGroup,
-  MenuItem,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuTrigger,
-} from "@/design/ui/menu";
+import { ChevronDown } from "@/design/icons";
+import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/design/ui/menu";
 import { Switch } from "@/design/ui/switch";
 import { TIME_OFF_REASONS } from "@/domains/scheduling/contract/settings-contracts";
 import type {
@@ -19,20 +11,41 @@ import type {
   SettingsProvider,
   TimeOffReason,
 } from "@/domains/scheduling/contract/settings-contracts";
-import { reasonLabel } from "@/domains/scheduling/hours";
-import { endMinute, practiceMinute } from "@/platform/time/week-calendar";
+import { clockRange, reasonLabel } from "@/domains/scheduling/hours";
+import { addDays, endMinute, practiceDate, practiceMinute } from "@/platform/time/week-calendar";
 import { DateSpanPopover, SpanLabel } from "@/portal/screens/settings/shared/date-span-popover";
 import { HoursSelects } from "@/portal/screens/settings/shared/hours-selects";
-import {
-  dateRange,
-  datesBetween,
-  isOneDay,
-  timeOffDays,
-} from "@/portal/screens/settings/shared/settings-model";
+import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
+import { dateRange, isOneDay } from "@/portal/screens/settings/shared/settings-model";
 import type { DateSpan } from "@/portal/screens/settings/shared/settings-model";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
-import { timeOffDetail, upcomingTimeOff } from "./providers-model";
+type TimeOffEntry = SettingsProvider["timeOff"][number];
+
+function timeOffDays(entry: Readonly<Pick<TimeOffEntry, "startsAt" | "endsAt">>) {
+  const first = practiceDate(new Date(entry.startsAt));
+  const last = practiceDate(new Date(new Date(entry.endsAt).getTime() - 1));
+  return { first, last: last < first ? first : last };
+}
+
+function datesBetween(first: string, last: string): string[] {
+  const days: string[] = [];
+  for (let day = first; day <= last && days.length < 400; day = addDays(day, 1)) days.push(day);
+  return days;
+}
+
+function upcomingTimeOff(entries: readonly TimeOffEntry[], now: Readonly<Date>): TimeOffEntry[] {
+  return entries
+    .filter((entry) => new Date(entry.endsAt).getTime() > now.getTime())
+    .toSorted((a, b) => a.startsAt.localeCompare(b.startsAt));
+}
+
+function timeOffDetail(entry: Readonly<TimeOffEntry>): string {
+  const reason = entry.reason === null ? "Time off" : reasonLabel(entry.reason);
+  return entry.allDay
+    ? `${reason} · all day`
+    : `${reason} · ${clockRange(practiceMinute(entry.startsAt), endMinute(entry.endsAt))}`;
+}
 
 /* A provider's time off (issue #352, Figma St2). Upcoming entries list
    soonest first, each removable with Undo. Add time off opens a popover
@@ -229,25 +242,17 @@ export function TimeOff({
                   {timeOffDetail(entry)}
                 </span>
                 {canEdit ? (
-                  <Menu>
-                    <MenuTrigger
-                      className="settings-row-more"
-                      aria-label={`More for time off ${dateRange(first, last)}`}
-                    >
-                      <Ellipsis aria-hidden="true" width={15} height={15} />
-                    </MenuTrigger>
-                    <MenuContent align="end" className="min-w-44">
-                      <MenuGroup>
-                        <MenuItem
-                          onClick={() => {
-                            remove(entry);
-                          }}
-                        >
-                          Remove time off
-                        </MenuItem>
-                      </MenuGroup>
-                    </MenuContent>
-                  </Menu>
+                  <MoreMenu
+                    label={`More for time off ${dateRange(first, last)}`}
+                    items={[
+                      {
+                        label: "Remove time off",
+                        onSelect: () => {
+                          remove(entry);
+                        },
+                      },
+                    ]}
+                  />
                 ) : null}
               </li>
             );

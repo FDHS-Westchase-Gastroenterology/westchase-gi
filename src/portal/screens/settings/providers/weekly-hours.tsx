@@ -4,31 +4,61 @@ import { useState } from "react";
 import type { CSSProperties } from "react";
 import { toast } from "sonner";
 
-import { Ellipsis } from "@/design/icons";
 import { Button } from "@/design/ui/button";
-import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
 import type {
   SchedulingSettings,
   SettingsLocation,
   SettingsProvider,
 } from "@/domains/scheduling/contract/settings-contracts";
-import { dayRuns, rulerAt, settingsFailureMessage, shortDay } from "@/domains/scheduling/hours";
+import {
+  WEEK_ORDER,
+  clockRange,
+  dayRuns,
+  placeName,
+  rulerAt,
+  settingsFailureMessage,
+  shortDay,
+} from "@/domains/scheduling/hours";
 import type { MinuteSpan } from "@/domains/scheduling/hours";
 import { addDays, shortDate } from "@/platform/time/week-calendar";
+import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
 import { appointmentCount } from "@/portal/screens/settings/shared/settings-model";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 import { HoursEditorDialog } from "./hours-editor-dialog";
-import {
-  dayLine,
-  dayWindows,
-  plannedWeeks,
-  restDays,
-  rulerSpan,
-  weekOn,
-  workingDays,
-} from "./providers-model";
+import { dayWindows, plannedWeeks, weekOn } from "./providers-model";
 import type { WeekWindow } from "./providers-model";
+
+function rulerSpan(locations: readonly SettingsLocation[]): MinuteSpan {
+  const rows = locations.flatMap((location) => location.hours);
+  const earliest = Math.min(8 * 60, ...rows.map((row) => row.openMinute));
+  const latest = Math.max(18 * 60, ...rows.map((row) => row.closeMinute));
+  return {
+    open: Math.max(0, Math.floor(earliest / 60) * 60 - 60),
+    close: Math.min(24 * 60, Math.ceil(latest / 60) * 60),
+  };
+}
+
+function dayLine(windows: readonly WeekWindow[], locations: readonly SettingsLocation[]) {
+  const name = (id: string) => {
+    const place = locations.find((location) => location.id === id);
+    return place === undefined ? "Office" : placeName(place);
+  };
+  const first = windows.at(0);
+  if (first?.followsOffice === true)
+    return `${name(first.locationId)} · Office hours, ${clockRange(first.openMinute, first.closeMinute)}`;
+  const oneOffice = windows.every((window) => window.locationId === windows[0]?.locationId);
+  if (oneOffice && windows.length > 0)
+    return `${name(windows[0]?.locationId ?? "")} · ${windows
+      .map((window) => clockRange(window.openMinute, window.closeMinute))
+      .join(", ")}`;
+  return windows
+    .map(
+      (window) =>
+        `${name(window.locationId)} · ${clockRange(window.openMinute, window.closeMinute)}`,
+    )
+    .join(", ");
+}
 
 /* A provider's weekly hours (issue #352, Figma St1): each working day with
    its office and its hours in words, beside a bar on the day's span; then
@@ -50,10 +80,11 @@ function WeekTable({
   locations: readonly SettingsLocation[];
   span: MinuteSpan;
 }>) {
-  const rest = restDays(week);
+  const working = WEEK_ORDER.filter((day) => week.some((window) => window.weekday === day));
+  const rest = WEEK_ORDER.filter((day) => !week.some((window) => window.weekday === day));
   return (
     <dl className="settings-week">
-      {workingDays(week).map((weekday) => {
+      {working.map((weekday) => {
         const windows = dayWindows(week, weekday);
         return (
           <div key={weekday} className="settings-week-row">
@@ -171,32 +202,24 @@ export function WeeklyHours({
           <div className="flex items-center justify-between gap-3">
             <h4 className="settings-planned-title">Changes on {shortDate(plan.from)}</h4>
             {canEdit ? (
-              <Menu>
-                <MenuTrigger
-                  className="settings-row-more"
-                  aria-label={`More for the change on ${shortDate(plan.from)}`}
-                >
-                  <Ellipsis aria-hidden="true" width={15} height={15} />
-                </MenuTrigger>
-                <MenuContent align="end" className="min-w-48">
-                  <MenuGroup>
-                    <MenuItem
-                      onClick={() => {
-                        setEditing({ startsOn: plan.from, week: plan.week });
-                      }}
-                    >
-                      Edit this change
-                    </MenuItem>
-                    <MenuItem
-                      onClick={() => {
-                        cancelPlanned(plan.from);
-                      }}
-                    >
-                      Cancel this change
-                    </MenuItem>
-                  </MenuGroup>
-                </MenuContent>
-              </Menu>
+              <MoreMenu
+                label={`More for the change on ${shortDate(plan.from)}`}
+                widthClass="min-w-48"
+                items={[
+                  {
+                    label: "Edit this change",
+                    onSelect: () => {
+                      setEditing({ startsOn: plan.from, week: plan.week });
+                    },
+                  },
+                  {
+                    label: "Cancel this change",
+                    onSelect: () => {
+                      cancelPlanned(plan.from);
+                    },
+                  },
+                ]}
+              />
             ) : null}
           </div>
           <WeekTable week={plan.week} locations={locations} span={span} />

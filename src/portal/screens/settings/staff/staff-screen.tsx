@@ -1,38 +1,46 @@
 "use client";
 
 import { cn } from "cn";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { ChevronDown, Ellipsis, Mail, Plus } from "@/design/icons";
+import { ChevronDown, Mail } from "@/design/icons";
 import { Button } from "@/design/ui/button";
-import {
-  Menu,
-  MenuContent,
-  MenuGroup,
-  MenuItem,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuTrigger,
-} from "@/design/ui/menu";
+import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/design/ui/menu";
 import { showUndoToast } from "@/design/ui/undo-toast";
 import { changeStaffRole, deactivateStaff, resendStaffInvite } from "@/domains/staff/actions";
 import type { InviteStaffResult, StaffMember } from "@/domains/staff/contract/accounts";
 import { STAFF_ROLES, parseStaffRole } from "@/platform/session/roles";
 import type { StaffRole } from "@/platform/session/roles";
 import { initialsOf } from "@/platform/text/names";
-import { PortalPageHeader } from "@/portal/parts/shell/portal-page-header";
+import { monthDay, monthDayYear, practiceDate, practiceTime } from "@/platform/time/week-calendar";
+import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
 import { ConfirmDialog } from "@/portal/screens/settings/shared/settings-dialog";
-import { useLeaveAddress } from "@/portal/screens/settings/shared/use-leave-address";
-import { useServerValue } from "@/portal/screens/settings/shared/use-server-value";
+import { SettingsHeader } from "@/portal/screens/settings/shared/settings-header";
+import { useLeaveAddress, useServerValue } from "@/portal/screens/settings/shared/settings-hooks";
 
-import { InviteDialog } from "./invite-dialog";
+import { InviteDialog, ROLE_NAMES } from "./invite-dialog";
 import type { SentInvite } from "./invite-dialog";
-import { ROLE_NAMES, invitedLabel, signedInLabel } from "./staff-model";
 
 import "@/portal/screens/settings/settings.css";
+
+function shortDate(iso: string, nowIso: string): string {
+  return practiceDate(iso).slice(0, 4) === practiceDate(nowIso).slice(0, 4)
+    ? monthDay(iso)
+    : monthDayYear(iso);
+}
+
+function signedInLabel(iso: string, nowIso: string): string {
+  const day = practiceDate(iso);
+  if (day === practiceDate(nowIso)) return `Today, ${practiceTime(iso)}`;
+  if (day === practiceDate(Date.parse(nowIso) - 86_400_000)) return "Yesterday";
+  return shortDate(iso, nowIso);
+}
+
+function invitedLabel(iso: string, nowIso: string): string {
+  return `Invited ${shortDate(iso, nowIso)}`;
+}
 
 /* Settings › Staff access (issue #355, Figma St4): everyone who can sign in
    to the portal, their role, and when they last signed in. An admin invites
@@ -144,21 +152,9 @@ export function StaffScreen({
 
   return (
     <>
-      <PortalPageHeader
+      <SettingsHeader
         title="Staff access"
-        actions={
-          canEdit ? (
-            <Link
-              href="?invite=1"
-              scroll={false}
-              className="wgi-settings-command"
-              data-tour="staff-invite"
-            >
-              <Plus aria-hidden="true" className="size-4" />
-              Invite
-            </Link>
-          ) : null
-        }
+        action={canEdit ? { href: "?invite=1", label: "Invite", tour: "staff-invite" } : undefined}
       />
       <div data-testid="staff-manager" className="wgi-settings mt-6 flex flex-col gap-4">
         <p className="text-[0.875rem] leading-5 text-(--wgi-muted-ink)">
@@ -342,23 +338,19 @@ function StaffRowView({
       <SignInCell person={person} canEdit={canEdit} signedIn={signedIn} onResend={onResend} />
       <span className="flex items-center justify-center">
         {canEdit && !isSelf ? (
-          <Menu>
-            <MenuTrigger className="settings-row-more" aria-label={`More for ${name}`}>
-              <Ellipsis aria-hidden="true" width={15} height={15} />
-            </MenuTrigger>
-            <MenuContent align="end" className="min-w-56">
-              <MenuGroup>
-                <MenuItem
-                  data-action="deactivate"
-                  onClick={() => {
-                    onConfirm(pending ? "cancel-invite" : "deactivate");
-                  }}
-                >
-                  {pending ? "Cancel invite" : "Deactivate"}
-                </MenuItem>
-              </MenuGroup>
-            </MenuContent>
-          </Menu>
+          <MoreMenu
+            label={`More for ${name}`}
+            widthClass="min-w-56"
+            items={[
+              {
+                label: pending ? "Cancel invite" : "Deactivate",
+                action: "deactivate",
+                onSelect: () => {
+                  onConfirm(pending ? "cancel-invite" : "deactivate");
+                },
+              },
+            ]}
+          />
         ) : null}
       </span>
     </li>

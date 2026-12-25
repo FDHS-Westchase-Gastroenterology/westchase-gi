@@ -2,21 +2,27 @@
 
 import { useRef, useState } from "react";
 
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { SegmentedControl } from "@/design/ui/segmented-control";
 import { inviteStaff } from "@/domains/staff/actions";
 import type { InviteStaffResult } from "@/domains/staff/contract/accounts";
 import type { StaffRole } from "@/platform/session/roles";
-import { FormDialog } from "@/portal/screens/settings/shared/settings-dialog";
-import { TextField } from "@/portal/screens/settings/shared/text-field";
+import { FormDialog, TextField } from "@/portal/screens/settings/shared/settings-dialog";
 
-import { ROLE_NAMES, ROLE_REACH } from "./staff-model";
+/* Invite someone (issue #355, Figma St4): one email and a role, with the
+   role's reach explained under the control. */
 
-/* Invite someone (issue #355, Figma St4): the header's Invite opens this
-   modal through the address (?invite=1), so Back closes it. One email and a
-   role; the line under the role says what that role can do. The sheet stays
-   open while the invite is sent, so a refusal lands beside the email that
-   caused it. */
+export const ROLE_NAMES = {
+  staff: "Front desk",
+  admin: "Admin",
+} as const satisfies Record<StaffRole, string>;
+
+const ROLE_REACH = {
+  staff:
+    "Works requests and the schedule, and books, moves and cancels appointments. Sees Settings but can't change them.",
+  admin:
+    "Everything the front desk does, and changes Settings: providers, hours, staff access and notifications.",
+} as const satisfies Record<StaffRole, string>;
 
 const ROLE_OPTIONS = [
   { value: "staff", label: ROLE_NAMES.staff },
@@ -93,16 +99,13 @@ export function InviteDialog({
           placeholder="name@westchasegi.com"
           data-ui-redact
           value={email}
-          aria-invalid={error !== null || undefined}
-          aria-describedby={error === null ? undefined : "invite-email-error"}
+          error={error}
           disabled={pending}
           onChange={(next) => {
             setEmail(next);
             if (error !== null) setError(null);
           }}
-        >
-          {error === null ? null : <FieldError id="invite-email-error">{error}</FieldError>}
-        </TextField>
+        />
         <Field>
           <FieldLabel id="invite-role-label">Role</FieldLabel>
           <SegmentedControl

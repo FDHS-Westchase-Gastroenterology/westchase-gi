@@ -1,26 +1,13 @@
-import type {
-  SettingsLocation,
-  SettingsProvider,
-} from "@/domains/scheduling/contract/settings-contracts";
-import {
-  WEEK_ORDER,
-  clockRange,
-  placeName,
-  reasonLabel,
-  weekRank,
-} from "@/domains/scheduling/hours";
+import type { SettingsLocation } from "@/domains/scheduling/contract/settings-contracts";
+import { WEEK_ORDER, clockRange, placeName, weekRank } from "@/domains/scheduling/hours";
 import type { MinuteSpan } from "@/domains/scheduling/hours";
-import { addDays, endMinute, practiceMinute } from "@/platform/time/week-calendar";
+import { addDays } from "@/platform/time/week-calendar";
+import { hoursOn } from "@/portal/screens/settings/shared/settings-model";
 import type { WeeklyWindow } from "@/portal/screens/settings/shared/settings-model";
 
-/* Providers in Settings (issue #352, Figma St1): a provider's week as it
-   stands and as it is planned, and the draft the Edit hours sheet works on.
-   set_provider_weekly_hours replaces the whole week from a start date; the
-   server checks it against the office's hours and the bookings it would
-   leave outside it. */
+/* Providers in Settings (issue #352, Figma St1): weekly-hours windows,
+   planned changes, and the Edit hours draft helpers. */
 
-/** One window of the week as the command sends it. A window on office hours takes its
-    office's hours for that day and is the only one that day. */
 export interface WeekWindow {
   readonly locationId: string;
   readonly weekday: number;
@@ -41,19 +28,13 @@ function windowOf({
   openMinute,
   closeMinute,
   followsOffice,
-}: Readonly<WeekWindow>) {
+}: Readonly<WeekWindow>): WeekWindow {
   return { locationId, weekday, openMinute, closeMinute, followsOffice };
 }
 
 /** The week in force on `date`: the rows valid that day, ordered by day and time. */
 export function weekOn(hours: readonly WeeklyWindow[], date: string): WeekWindow[] {
-  const week: WeekWindow[] = [];
-  for (const row of hours) {
-    if (row.validFrom <= date && (row.validTo === null || row.validTo >= date)) {
-      week.push(windowOf(row));
-    }
-  }
-  return ordered(week);
+  return hoursOn(hours, date).map(windowOf);
 }
 
 function weekKey(week: readonly WeekWindow[]): string {
@@ -94,18 +75,7 @@ export function dayWindows(week: readonly WeekWindow[], weekday: number): WeekWi
   return ordered(week.filter((window) => window.weekday === weekday));
 }
 
-/** Weekdays with at least one window, Monday first. */
-export function workingDays(week: readonly WeekWindow[]): number[] {
-  return WEEK_ORDER.filter((day) => week.some((window) => window.weekday === day));
-}
-
-/** Weekdays with no window, Monday first. */
-export function restDays(week: readonly WeekWindow[]): number[] {
-  return WEEK_ORDER.filter((day) => !week.some((window) => window.weekday === day));
-}
-
-/** The office's hours on `weekday`, or null when it is closed that day. An office with no
-    hours on record bounds nothing, the way the server reads it. */
+/** The office's hours on `weekday`, or null when closed. No hours on record bounds nothing. */
 export function officeDay(
   location: Readonly<Pick<SettingsLocation, "hours">> | undefined,
   weekday: number,
@@ -116,9 +86,7 @@ export function officeDay(
   return day === undefined ? null : { open: day.openMinute, close: day.closeMinute };
 }
 
-/** The office a new working day opens at: the provider's most-worked office open that day,
-    else the first office open that day. */
-export function officeFor(
+function officeFor(
   week: readonly WeekWindow[],
   weekday: number,
   locations: readonly SettingsLocation[],
@@ -148,44 +116,8 @@ export function officeWeek(location: Readonly<SettingsLocation> | undefined): We
   });
 }
 
-/** The ruler's span in whole hours: 7 AM to 6 PM, widened to every office's day. */
-export function rulerSpan(locations: readonly SettingsLocation[]): MinuteSpan {
-  const rows = locations.flatMap((location) => location.hours);
-  const earliest = Math.min(8 * 60, ...rows.map((row) => row.openMinute));
-  const latest = Math.max(18 * 60, ...rows.map((row) => row.closeMinute));
-  return {
-    open: Math.max(0, Math.floor(earliest / 60) * 60 - 60),
-    close: Math.min(24 * 60, Math.ceil(latest / 60) * 60),
-  };
-}
-
-/** A day's hours as one line: "Tampa · Office hours, 8:00 AM – 5:00 PM", "Tampa · 8:00 AM –
-    4:00 PM", or "Tampa · 8:00 AM – 12:00 PM, Lutz · 1:00 – 5:00 PM" when the day moves offices. */
-export function dayLine(windows: readonly WeekWindow[], locations: readonly SettingsLocation[]) {
-  const name = (id: string) => {
-    const place = locations.find((location) => location.id === id);
-    return place === undefined ? "Office" : placeName(place);
-  };
-  const first = windows.at(0);
-  if (first?.followsOffice === true)
-    return `${name(first.locationId)} · Office hours, ${clockRange(first.openMinute, first.closeMinute)}`;
-  const oneOffice = windows.every((window) => window.locationId === windows[0]?.locationId);
-  if (oneOffice && windows.length > 0)
-    return `${name(windows[0]?.locationId ?? "")} · ${windows
-      .map((window) => clockRange(window.openMinute, window.closeMinute))
-      .join(", ")}`;
-  return windows
-    .map(
-      (window) =>
-        `${name(window.locationId)} · ${clockRange(window.openMinute, window.closeMinute)}`,
-    )
-    .join(", ");
-}
-
 /* ---- The Edit hours sheet's draft ---- */
 
-/** Each weekday's blocks, Monday first; a day with none is a day off. A block is a window of
-    the week, and stays in its place in the day while its times change. */
 export type WeekDraft = ReadonlyMap<number, readonly WeekWindow[]>;
 
 export function draftOf(week: readonly WeekWindow[]): WeekDraft {
@@ -196,12 +128,10 @@ export function weekOfDraft(draft: WeekDraft): WeekWindow[] {
   return WEEK_ORDER.flatMap((weekday) => draft.get(weekday) ?? []);
 }
 
-/** Whether `location` has hours of its own on `weekday` to follow. */
 export function hasOfficeDay(location: Readonly<SettingsLocation> | undefined, weekday: number) {
   return location?.hours.some((row) => row.weekday === weekday) === true;
 }
 
-/** A day turned on: the office the provider works most that is open then, on its hours. */
 export function startDay(
   draft: WeekDraft,
   weekday: number,
@@ -222,8 +152,6 @@ export function startDay(
       ];
 }
 
-/** A block moved to another office: one on office hours takes the new office's day; a custom
-    one keeps its times inside the new office's hours. */
 export function moveBlock(block: Readonly<WeekWindow>, to: Readonly<SettingsLocation>): WeekWindow {
   const now = officeDay(to, block.weekday) ?? { open: block.openMinute, close: block.closeMinute };
   const moved = { ...block, locationId: to.id, openMinute: now.open, closeMinute: now.close };
@@ -233,7 +161,6 @@ export function moveBlock(block: Readonly<WeekWindow>, to: Readonly<SettingsLoca
   return closeMinute > openMinute ? { ...moved, openMinute, closeMinute } : moved;
 }
 
-/** A day put on office hours: one block, its office's whole day. */
 export function officeBlock(
   block: Readonly<WeekWindow>,
   locations: readonly SettingsLocation[],
@@ -248,7 +175,6 @@ export function officeBlock(
   };
 }
 
-/** More hours later in the day: an hour after the last block ends, to the office's close. */
 export function laterBlock(
   blocks: readonly WeekWindow[],
   locations: readonly SettingsLocation[],
@@ -266,8 +192,6 @@ export function laterBlock(
     : null;
 }
 
-/** What is wrong with a day's blocks, or null. Blocks keep inside their office's hours, end
-    after they start, and leave a gap after one another. */
 export function dayProblem(
   blocks: readonly WeekWindow[],
   locations: readonly SettingsLocation[],
@@ -286,26 +210,4 @@ export function dayProblem(
       return "Leave a gap between blocks, or join them into one.";
   }
   return null;
-}
-
-/* ---- Time off ---- */
-
-type TimeOffEntry = SettingsProvider["timeOff"][number];
-
-/** Time off that has not ended yet, soonest first. */
-export function upcomingTimeOff(
-  entries: readonly TimeOffEntry[],
-  now: Readonly<Date>,
-): TimeOffEntry[] {
-  return entries
-    .filter((entry) => new Date(entry.endsAt).getTime() > now.getTime())
-    .toSorted((a, b) => a.startsAt.localeCompare(b.startsAt));
-}
-
-/** "Conference · all day", or "Personal · 9:00 – 11:00 AM". */
-export function timeOffDetail(entry: Readonly<TimeOffEntry>): string {
-  const reason = entry.reason === null ? "Time off" : reasonLabel(entry.reason);
-  return entry.allDay
-    ? `${reason} · all day`
-    : `${reason} · ${clockRange(practiceMinute(entry.startsAt), endMinute(entry.endsAt))}`;
 }
