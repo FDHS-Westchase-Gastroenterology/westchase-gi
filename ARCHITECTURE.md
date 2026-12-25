@@ -589,9 +589,8 @@ them. Database commands check the staff member again, and scheduling settings ar
 well as in their action.
 
 Portal pages read Postgres on the server. Boundary modules decode provider rows before the UI
-branches on them. Read models such as `fetchRequestWorkSurface` combine current request state,
-append-only transitions, notes, notification evidence, and Undo eligibility into one UI-facing
-result. A failed read stays distinct from an empty queue or empty history.
+branches on them. Read models such as `fetchFullRecords` combine current request state,
+append-only transitions, notes, and notification evidence into one UI-facing result. A failed read stays distinct from an empty queue or empty history.
 
 Request worklists use `portal_read_request_worklist`. It returns a bounded page, exact status
 counts, and matching Previous/Next neighbors from one database snapshot. Search is a literal,

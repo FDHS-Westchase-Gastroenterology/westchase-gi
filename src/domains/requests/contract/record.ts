@@ -35,17 +35,21 @@ export interface FullRecord {
   locale: string;
   sourcePath: string;
 
-  // Where it stands: facts, no actions. Same meanings as RequestWorkSurface.
+  // Where it stands: facts, no actions.
+  /** When to call again, while `contacted`. */
   callAgainAt: string | null;
+  /** When staff said the patient was booked, while `booked`. */
   bookingConfirmedAt: string | null;
+  /** When the appointment is, while `booked`. Null means the time is unknown, never "no
+      appointment": a booking from before the portal owned the calendar has none. */
   appointmentAt: string | null;
+  /** Closure facts while `closed`, both null for a legacy closure still to be reviewed. */
   closedAt: string | null;
   closureReason: ClosureReason | null;
   legacyReviewRequired: boolean;
 
   /**
-   * Everything recorded about the request, newest first, exactly as
-   * RequestWorkSurface composes it. Staff notes stay inside as
+   * Everything recorded about the request, newest first. Staff notes stay inside as
    * `kind: "note"` entries; the UI decides whether to split them out.
    */
   history: readonly HistoryEntry[];

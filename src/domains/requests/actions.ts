@@ -20,7 +20,7 @@ import type { CommandOutcome, ContactOutcome, ManualClosureReason } from "./cont
 import { addNote, executeRequestCommand } from "./server/commands";
 import { lineFor } from "./server/home-line-for";
 import { fetchWorkedRow } from "./server/queue";
-import { fetchFullRecord } from "./server/record-reads";
+import { fetchFullRecords } from "./server/record-reads";
 import { createRequest } from "./server/staff-request";
 
 interface Common {
@@ -145,8 +145,8 @@ export async function readFullRecord(requestId: string): Promise<ReadFullRecordR
   const id = requestIdSchema.safeParse(requestId);
   if (!id.success) return { ok: false, code: "unavailable" };
   try {
-    const record = await fetchFullRecord(id.data);
-    return record === null ? { ok: false, code: "not_found" } : { ok: true, record };
+    const record = (await fetchFullRecords([id.data])).at(0);
+    return record === undefined ? { ok: false, code: "not_found" } : { ok: true, record };
   } catch {
     console.error("[requests] full record read failed");
     return { ok: false, code: "unavailable" };
