@@ -169,8 +169,6 @@ export function OpenTimeCard({
           },
         }),
       {
-        subject: chosen.name,
-        rest: ` is booked at ${cell.time}`,
         headline: `${chosen.name} is booked`,
         detail: `${appointmentAt(cell.startsAt)} · ${cell.providerName}, ${cell.locationName}`,
       },

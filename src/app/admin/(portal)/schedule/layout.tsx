@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { ReactNode } from "react";
 
-import { ScheduleNavigation } from "@/portal/screens/schedule/navigation/schedule-navigation";
+import { ScheduleNavigation } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 import { SchedulePeople } from "@/portal/screens/schedule/search/schedule-people";
 
 /* The Schedule's three views share one record sheet and one Add request

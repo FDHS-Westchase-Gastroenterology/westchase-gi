@@ -18,10 +18,7 @@ import "@/portal/screens/schedule/week/schedule-week.css";
 
 /** The words a command's toast says once it lands. */
 export interface Said {
-  readonly subject: string;
-  readonly rest: string;
-  /** The headline when it is shorter than subject and rest: "X is booked". */
-  readonly headline?: string;
+  readonly headline: string;
   /** The line under the headline. */
   readonly detail: string | null;
   /** A cancel's line depends on where the server moved its request, so it
@@ -31,7 +28,7 @@ export interface Said {
 
 /** What a landed command names: the appointment and its new version, which
    Undo sends back, and the toast's words. */
-export interface Landed {
+interface Landed {
   readonly id: string;
   readonly version: number;
   /** "James Okonkwo is booked": the toast, over its detail. */
@@ -49,12 +46,6 @@ export interface RecordHint {
   readonly id: string;
   readonly name: string;
   readonly phone: string | null;
-}
-
-export interface CardHandlers {
-  readonly onDone: DoneHandler;
-  /** Opens the patient's record from their appointment's card. */
-  readonly onOpenRecord: (patient: RecordHint, appointmentId: string) => void;
 }
 
 export function CardError({ children }: Readonly<{ children: ReactNode }>) {
@@ -87,7 +78,7 @@ export function useCommand(onDone: DoneHandler) {
           onDone({
             id: outcome.id,
             version: outcome.version,
-            headline: said.headline ?? `${said.subject}${said.rest}`,
+            headline: said.headline,
             detail: said.detailAfter?.(outcome.request) ?? said.detail,
             request: outcome.request,
           });

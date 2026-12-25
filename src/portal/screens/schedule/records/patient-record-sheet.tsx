@@ -162,7 +162,7 @@ export function PatientRecordSheet({
       {outcome?.ok === true ? (
         <PatientRecordContent record={outcome.record} reads={reads} onChanged={refresh} />
       ) : (
-        <PatientRecordWaiting named={named} outcome={outcome} onRetry={retry} />
+        <PatientRecordWaiting named={named} outcome={outcome ?? null} onRetry={retry} />
       )}
     </RecordSheetFrame>
   );
@@ -176,7 +176,7 @@ function PatientRecordWaiting({
   onRetry,
 }: Readonly<{
   named: RecordHint | null;
-  outcome: SchedulePatientOutcome | null;
+  outcome: Extract<SchedulePatientOutcome, { ok: false }> | null;
   onRetry: () => void;
 }>) {
   const phone = phoneParts(named?.phone ?? null);
@@ -201,7 +201,7 @@ function PatientRecordWaiting({
             <i data-stands-for="section-title" />
             <i data-stands-for="detail-row" />
           </div>
-        ) : outcome.ok ? null : outcome.code === "not_found" ? (
+        ) : outcome.code === "not_found" ? (
           <div className="wgi-sheet-state" role="status">
             <p className="wgi-sheet-state-title">This patient is no longer in the portal.</p>
             <p className="wgi-sheet-state-note">

@@ -1,36 +1,94 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
-import type { ReactNode, Ref } from "react";
+import { useRouter } from "next/navigation";
+import {
+  createContext,
+  use,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
+import type { CSSProperties, ReactNode, Ref, RefObject } from "react";
 
+import { ChevronLeft, ChevronRight } from "@/design/icons";
+import { Kbd, KbdGroup } from "@/design/ui/kbd";
+import { Popover, PopoverClose, PopoverContent, PopoverTitle } from "@/design/ui/popover";
+import type { PopoverChangeDetails, PopoverHandle } from "@/design/ui/popover-behavior";
 import { SegmentedControl } from "@/design/ui/segmented-control";
 import type { SegmentedControlOption } from "@/design/ui/segmented-control";
+import { SCHEDULE_SHORTCUTS, spokenKeys } from "@/portal/parts/shell/schedule-shortcut-list";
 import { ScheduleSearch } from "@/portal/screens/schedule/search/schedule-search";
 
-import { useScheduleNavigation } from "./schedule-navigation";
-import { ShortcutsList, useScheduleShortcuts } from "./schedule-shortcuts";
-import type { ShortcutTargets } from "./schedule-shortcuts";
-
 import "@/portal/screens/schedule/schedule.css";
+import "@/portal/screens/schedule/day/schedule-day.css";
 
-/* What the Schedule's three views share in their headers: the arrows a
-   view steps with, and the tools on the right, the patient search (schedule-search.tsx) and
-   the Day · Week · Month switch, which goes where D, W and M go. A view's own
-   tool stands before the search, so the switch keeps one place in every view
-   and the view it opens never moves it out from under the pointer.
-
-   The switch answers the press: its thumb slides to the chosen view while the
-   server renders it (schedule-navigation.tsx). Arrow keys move the choice too,
-   and a choice made from the keyboard jumps rather than slides. */
+/* Schedule navigation context, keyboard shortcuts + popover list, and shared
+   header controls (date arrows + Today + search + Day/Week/Month switch). */
 
 export type ScheduleView = "day" | "week" | "month";
 
-const VIEW_OPTIONS: readonly SegmentedControlOption<ScheduleView>[] = [
-  { value: "day", label: "Day" },
-  { value: "week", label: "Week" },
-  { value: "month", label: "Month" },
-];
+export type CssVars = CSSProperties & Record<`--${string}`, string | number>;
+
+const MINUTE_MS = 60_000;
+const subscribeMinute = (onChange: () => void) => {
+  const timer = window.setInterval(onChange, MINUTE_MS / 4);
+  return () => {
+    window.clearInterval(timer);
+  };
+};
+
+/** The current minute in epoch milliseconds, or null before hydration. */
+export function useMinuteClock(): number | null {
+  return useSyncExternalStore(
+    subscribeMinute,
+    () => Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS,
+    () => null,
+  );
+}
+
+interface ScheduleMove {
+  readonly view: ScheduleView | null;
+  readonly instant: boolean;
+}
+
+interface ScheduleNavigationValue {
+  readonly pending: ScheduleMove | null;
+  readonly navigate: (href: string, move: ScheduleMove) => void;
+}
+
+const ScheduleNavigationContext = createContext<ScheduleNavigationValue | null>(null);
+
+function useScheduleNavigation(): ScheduleNavigationValue {
+  const value = use(ScheduleNavigationContext);
+  if (value === null)
+    throw new Error("useScheduleNavigation must be used inside ScheduleNavigation");
+  return value;
+}
+
+export function ScheduleNavigation({ children }: Readonly<{ children: ReactNode }>) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [move, setMove] = useState<ScheduleMove | null>(null);
+  const pending = isPending ? move : null;
+  const value = useMemo<ScheduleNavigationValue>(
+    () => ({
+      pending,
+      navigate(href, next) {
+        setMove(next);
+        startTransition(() => {
+          router.push(href);
+        });
+      },
+    }),
+    [pending, router],
+  );
+  return <ScheduleNavigationContext value={value}>{children}</ScheduleNavigationContext>;
+}
 
 /** Marks a view's section while a move away from it waits on the server. */
 export function usePendingSection() {
@@ -38,8 +96,134 @@ export function usePendingSection() {
   return pending === null ? {} : { "aria-busy": true, "data-pending": "" };
 }
 
-/** A previous or next arrow; a step the schedule cannot take is a disabled button. */
-export function ScheduleArrow({
+/* ---- Single-key shortcuts and their popover list ---- */
+
+export interface ShortcutTargets {
+  readonly today: string;
+  readonly next: string | null;
+  readonly previous: string | null;
+  readonly day: string | null;
+  readonly week: string | null;
+  readonly month: string | null;
+}
+
+const OWNS_KEYS =
+  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="combobox"], [role="dialog"], [role="menu"], [role="listbox"]';
+
+const VIEW_KEYS: ReadonlyMap<string, ScheduleView> = new Map([
+  ["d", "day"],
+  ["w", "week"],
+  ["m", "month"],
+]);
+
+export function useScheduleShortcuts(targets: Readonly<ShortcutTargets>, onHelp: () => void) {
+  const { navigate } = useScheduleNavigation();
+
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.target instanceof Element && event.target.closest(OWNS_KEYS) !== null) return;
+    if (event.key === "?") {
+      event.preventDefault();
+      onHelp();
+      return;
+    }
+    if (event.key === "/") {
+      const search = document.querySelector<HTMLInputElement>("[data-schedule-search] input");
+      if (search === null) return;
+      event.preventDefault();
+      search.focus();
+      return;
+    }
+    if (event.shiftKey) return;
+    const key = event.key.toLowerCase();
+    const href = {
+      t: targets.today,
+      j: targets.next,
+      k: targets.previous,
+      d: targets.day,
+      w: targets.week,
+      m: targets.month,
+    }[key];
+    if (href === undefined || href === null) return;
+    event.preventDefault();
+    navigate(href, { view: VIEW_KEYS.get(key) ?? null, instant: true });
+  });
+
+  useEffect(() => {
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+}
+
+export function ShortcutsList({
+  open,
+  onOpenChange,
+  handle,
+  anchor,
+  side,
+  keyed,
+}: Readonly<{
+  open: boolean;
+  onOpenChange: (open: boolean, details: PopoverChangeDetails) => void;
+  handle?: PopoverHandle<undefined>;
+  anchor: RefObject<HTMLElement | null>;
+  side: "top" | "bottom";
+  keyed: boolean;
+}>) {
+  return (
+    <Popover handle={handle} open={open} onOpenChange={onOpenChange}>
+      <PopoverContent
+        className="wgi-shortcuts"
+        motion={keyed ? "none" : "wgi"}
+        anchor={anchor}
+        side={side}
+        align={side === "top" ? "start" : "end"}
+        alignOffset={side === "top" ? -23 : 0}
+        sideOffset={side === "top" ? 12 : 8}
+      >
+        <header className="wgi-shortcuts-head">
+          <PopoverTitle>Keyboard shortcuts</PopoverTitle>
+          <PopoverClose className="wgi-shortcuts-close" aria-label="Close">
+            <Kbd>Esc</Kbd>
+            <span aria-hidden="true">Close</span>
+          </PopoverClose>
+        </header>
+        {SCHEDULE_SHORTCUTS.map((group) => (
+          <section key={group.title} className="wgi-shortcuts-group">
+            <h2 className="wgi-shortcuts-group-title">{group.title}</h2>
+            <dl className="wgi-shortcuts-rows">
+              {group.shortcuts.map((shortcut) => (
+                <div key={shortcut.does} className="wgi-shortcuts-row">
+                  <dt className="wgi-shortcuts-keys">
+                    <span className="sr-only">{spokenKeys(shortcut.keys)}</span>
+                    <KbdGroup aria-hidden="true">
+                      {shortcut.keys.map((key) => (
+                        <Kbd key={key}>{key}</Kbd>
+                      ))}
+                    </KbdGroup>
+                  </dt>
+                  <dd className="wgi-shortcuts-does">{shortcut.does}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/* ---- Header controls ---- */
+
+const VIEW_OPTIONS: readonly SegmentedControlOption<ScheduleView>[] = [
+  { value: "day", label: "Day" },
+  { value: "week", label: "Week" },
+  { value: "month", label: "Month" },
+];
+
+function ScheduleArrow({
   href,
   label,
   children,
@@ -57,6 +241,35 @@ export function ScheduleArrow({
   );
 }
 
+/** Shared prev/next arrows and Today link for Day, Week, and Month headers. */
+export function ScheduleDateNav({
+  previous,
+  next,
+  todayHref,
+  unit,
+}: Readonly<{
+  previous: string | null;
+  next: string | null;
+  todayHref: string;
+  unit: ScheduleView;
+}>) {
+  return (
+    <>
+      <div className="wgi-schedule-arrows">
+        <ScheduleArrow href={previous} label={`Previous ${unit}`}>
+          <ChevronLeft width={20} height={20} />
+        </ScheduleArrow>
+        <ScheduleArrow href={next} label={`Next ${unit}`}>
+          <ChevronRight width={20} height={20} />
+        </ScheduleArrow>
+      </div>
+      <Link href={todayHref} className="wgi-schedule-today">
+        Today
+      </Link>
+    </>
+  );
+}
+
 export function ScheduleTools({
   value,
   targets,
@@ -66,7 +279,6 @@ export function ScheduleTools({
   value: ScheduleView;
   targets: ShortcutTargets;
   toolsRef?: Ref<HTMLDivElement>;
-  /** A view's own tool before the search, such as the Day view's Hours. */
   children?: ReactNode;
 }>) {
   const { pending, navigate } = useScheduleNavigation();
@@ -97,8 +309,6 @@ export function ScheduleTools({
   );
 }
 
-/** Week's and Month's tools: the same, answering the shortcuts, and ?
-   lists them under the view switch. */
 export function ScheduleToolsWithShortcuts({
   value,
   targets,

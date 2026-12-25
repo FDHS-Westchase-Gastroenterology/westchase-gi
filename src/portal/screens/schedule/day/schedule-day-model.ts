@@ -17,6 +17,7 @@ import type {
 import {
   hourBounds,
   hourLabel,
+  minutesBetween,
   openUntil,
   place,
   shadesFor,
@@ -33,7 +34,7 @@ type DayAppointment = DayProvider["appointments"][number];
 type AppointmentStatus = DayAppointment["status"];
 
 /** How a block is painted: booked (scheduled), here (checked in), done (completed) or missed. */
-export type DayTone = "booked" | "here" | "done" | "missed";
+type DayTone = "booked" | "here" | "done" | "missed";
 
 const TONE = {
   scheduled: "booked",
@@ -109,7 +110,7 @@ export interface ScheduleDay {
 }
 
 /** "30 min open", "1 hour open", "2 hours open", "1 hour 30 min open". */
-export function openLength(minutes: number): string {
+function openLength(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   const parts: string[] = [];
@@ -121,15 +122,6 @@ export function openLength(minutes: number): string {
 function statusSentence(status: AppointmentStatus): string {
   const tag = TAG[status];
   return tag === null ? "" : `, ${tag.toLowerCase()}`;
-}
-
-function minutesOf(startsAt: string, endsAt: string): number {
-  return Math.round((Date.parse(endsAt) - Date.parse(startsAt)) / 60_000);
-}
-
-function countSentence(count: WeekCount | null): string {
-  if (count === null) return "";
-  return count.value === null ? `, ${count.word.toLowerCase()}` : `, ${count.value} ${count.word}`;
 }
 
 function offLineFor(names: readonly string[], isToday: boolean): string | null {
@@ -147,7 +139,6 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
   const { date, today, observedAt } = schedule;
   const isToday = date === today;
   const { start, end } = hourBounds(schedule.providers);
-
   const hours: { minute: number; label: string }[] = [];
   for (let minute = start; minute <= end; minute += 60)
     hours.push({ minute: minute - start, label: hourLabel(minute) });
@@ -156,6 +147,12 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
     const places = [...new Set(provider.working.map((range) => range.locationName))];
     const count = countFor([provider]);
     const place = listJoin(places);
+    const countWord =
+      count === null
+        ? ""
+        : count.value === null
+          ? `, ${count.word.toLowerCase()}`
+          : `, ${count.value} ${count.word}`;
     return {
       providerId: provider.id,
       name: provider.name,
@@ -163,7 +160,7 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
       count,
       shades: shadesFor(provider, start, end),
       working: provider.working,
-      label: `${provider.name}${place === "" ? "" : `, ${place}`}${countSentence(count)}`,
+      label: `${provider.name}${place === "" ? "" : `, ${place}`}${countWord}`,
     };
   });
 
@@ -205,7 +202,7 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
     for (const open of provider.open) {
       const time = practiceTime(open.startsAt);
       const until = openUntil(open, provider);
-      const length = openLength(minutesOf(open.startsAt, until));
+      const length = openLength(minutesBetween(open.startsAt, until));
       cells.push({
         kind: "open",
         key: `${provider.id}:${open.startsAt}`,

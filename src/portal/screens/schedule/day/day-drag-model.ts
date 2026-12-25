@@ -1,6 +1,8 @@
 import type { PlacementRefusal } from "@/domains/scheduling/contract/grid-contracts";
+import { QUARTER_HOUR } from "@/domains/scheduling/hours";
 import { resolveAppointmentStart } from "@/platform/time/time";
 import { practiceTime, timeRange } from "@/platform/time/week-calendar";
+import { minuteClock, minutesBetween } from "@/portal/screens/schedule/grid/week-hours";
 
 import type { DayAppointmentCell, DayCell, ScheduleDay } from "./schedule-day-model";
 
@@ -9,9 +11,6 @@ import type { DayAppointmentCell, DayCell, ScheduleDay } from "./schedule-day-mo
    grid already knows about that time, and the words the readout says. The
    server answers what the grid cannot see (the provider's types, a closed
    office, buffers) and checks every rule again when the card drops. */
-
-/** Drops snap to the quarter hour. */
-const SNAP_MINUTES = 15;
 
 /** What the grid says about a time while the card is over it. */
 export type DropVerdict =
@@ -50,12 +49,10 @@ export function targetKey(
   return `${target.providerId}|${target.locationId ?? ""}|${target.startsAt}`;
 }
 
-export function durationOf(cell: Readonly<Pick<DayAppointmentCell, "startsAt" | "endsAt">>) {
-  return Math.round((Date.parse(cell.endsAt) - Date.parse(cell.startsAt)) / 60_000);
-}
+type Span = Readonly<{ lane: number; top: number; height: number }>;
 
-function clock(minute: number): string {
-  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+function overlaps(a: Span, b: Span): boolean {
+  return a.lane === b.lane && a.top < b.top + b.height && b.top < a.top + a.height;
 }
 
 /** Where a card whose top edge sits `offset` minutes below the grid's top would land in `lane`,
@@ -68,10 +65,10 @@ export function dropTargetAt(
 ): Omit<DropTarget, "verdict"> | null {
   const column = view.columns.at(lane);
   if (column === undefined) return null;
-  const height = durationOf(cell);
+  const height = minutesBetween(cell.startsAt, cell.endsAt);
   const latest = Math.max(0, view.end - view.start - height);
-  const top = Math.min(latest, Math.max(0, Math.round(offset / SNAP_MINUTES) * SNAP_MINUTES));
-  const time = clock(view.start + top);
+  const top = Math.min(latest, Math.max(0, Math.round(offset / QUARTER_HOUR) * QUARTER_HOUR));
+  const time = minuteClock(view.start + top);
   const startsAt = resolveAppointmentStart({ date: view.date, time });
   if (startsAt === null) return null;
   const at = Date.parse(startsAt);
@@ -108,12 +105,7 @@ export function localVerdict(
   if (target.locationId === null)
     return { kind: "refused", refusal: "outside_hours", conflictId: null };
   const conflict = cells.find(
-    (other) =>
-      other.kind === "appointment" &&
-      other.id !== cell.id &&
-      other.lane === target.lane &&
-      other.top < target.top + target.height &&
-      target.top < other.top + other.height,
+    (other) => other.kind === "appointment" && other.id !== cell.id && overlaps(other, target),
   );
   return conflict?.kind === "appointment"
     ? { kind: "refused", refusal: "slot_booked", conflictId: conflict.id }
@@ -179,11 +171,7 @@ export function withMove(view: Readonly<ScheduleDay>, move: Readonly<PendingMove
   const cells: DayCell[] = [];
   for (const cell of view.cells) {
     if (cell.kind !== "appointment") {
-      const covered =
-        cell.lane === target.lane &&
-        cell.top < target.top + target.height &&
-        target.top < cell.top + cell.height;
-      if (!covered) cells.push(cell);
+      if (!overlaps(cell, target)) cells.push(cell);
     } else if (cell.id !== move.id) {
       cells.push(cell);
     } else {

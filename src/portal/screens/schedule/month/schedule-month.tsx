@@ -22,20 +22,25 @@ import type {
 } from "react";
 import type { DayProps, MonthGridProps } from "react-day-picker";
 
-import { ChevronLeft, ChevronRight } from "@/design/icons";
+import { ChevronRight } from "@/design/icons";
 import { Calendar } from "@/design/ui/calendar";
-import { Popover, PopoverTrigger } from "@/design/ui/popover";
+import {
+  Popover,
+  PopoverArrow,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/design/ui/popover";
 import { createPopoverHandle, usePopoverHoverIntent } from "@/design/ui/popover-behavior";
 import type { PopoverHandle } from "@/design/ui/popover-behavior";
 import { addDays, LONG_WEEKDAYS, weekStartOf } from "@/platform/time/week-calendar";
 import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
 import {
-  ScheduleArrow,
+  ScheduleDateNav,
   ScheduleToolsWithShortcuts,
   usePendingSection,
 } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 
-import { CellBody, DayPreviewPopup, Legend } from "./month-day-preview";
 import type { DayPreview, ScheduleCell, ScheduleMonth } from "./schedule-model";
 
 import "@/portal/screens/schedule/schedule.css";
@@ -71,6 +76,103 @@ import "@/portal/screens/schedule/schedule.css";
 /* How long a pointer rests on a day before its preview opens, and how
    long after one closes the next still opens at once. */
 const PREVIEW_INTENT = { rest: 400, warm: 300 } as const;
+const PREVIEW_COLLISION = { side: "flip", align: "shift", fallbackAxisSide: "end" } as const;
+
+function DayPreviewPopup({ preview, keyed }: Readonly<{ preview: DayPreview; keyed: boolean }>) {
+  return (
+    <PopoverContent
+      className="wgi-day-preview"
+      paint="card"
+      motion={keyed ? "none" : "wgi"}
+      side="right"
+      align="center"
+      sideOffset={10}
+      collisionPadding={12}
+      arrowPadding={14}
+      collisionAvoidance={PREVIEW_COLLISION}
+      initialFocus={false}
+      finalFocus={false}
+    >
+      <PopoverArrow className="wgi-day-preview-arrow" />
+      <header className="wgi-day-preview-head">
+        <PopoverTitle className="wgi-day-preview-title">{preview.heading}</PopoverTitle>
+        <p className="wgi-day-preview-summary">{preview.summary}</p>
+      </header>
+      <ul className="wgi-day-preview-providers">
+        {preview.providers.map((provider) => (
+          <li key={provider.id} className="wgi-day-preview-provider">
+            <div className="wgi-day-preview-line">
+              <p className="wgi-day-preview-who">
+                <span className="wgi-day-preview-name">{provider.name}</span>
+                {provider.locations === "" ? null : (
+                  <span className="wgi-day-preview-where">{provider.locations}</span>
+                )}
+              </p>
+              <span className="wgi-day-preview-status" data-full={provider.full || undefined}>
+                {provider.status}
+              </span>
+            </div>
+            {provider.times === "" ? null : (
+              <p className="wgi-day-preview-times">{provider.times}</p>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Link href={preview.href} className="wgi-day-preview-open">
+        Open day
+        <ChevronRight width={16} height={16} aria-hidden="true" />
+      </Link>
+    </PopoverContent>
+  );
+}
+
+function CellBody({ cell, narrow }: Readonly<{ cell: ScheduleCell; narrow: boolean }>) {
+  if (cell.kind === "blank") return null;
+  return (
+    <>
+      {cell.kind === "closed" && !narrow ? (
+        <svg className="wgi-day-outline" aria-hidden="true">
+          <rect width="100%" height="100%" rx="12" />
+        </svg>
+      ) : null}
+      <span className="wgi-day-date" data-today={cell.today || undefined}>
+        {cell.day}
+      </span>
+      {cell.kind === "future" ? (
+        cell.full ? (
+          <span className="wgi-day-full">Full</span>
+        ) : (
+          <span className="wgi-day-count">
+            <b>{cell.count}</b> open
+          </span>
+        )
+      ) : null}
+      {cell.kind === "past" ? <span className="wgi-day-note">{cell.text}</span> : null}
+      {cell.kind === "closed" && !narrow ? <span className="wgi-day-note">Closed</span> : null}
+    </>
+  );
+}
+
+function Legend() {
+  return (
+    <ul className="wgi-schedule-legend" aria-label="Availability key">
+      <li>
+        More open
+        <span className="wgi-schedule-steps" aria-hidden="true">
+          <i data-tone="low" />
+          <i data-tone="mid" />
+          <i data-tone="high" />
+          <i data-tone="full" />
+        </span>
+        Full
+      </li>
+      <li>
+        <i className="wgi-schedule-closed-key" aria-hidden="true" />
+        Closed
+      </li>
+    </ul>
+  );
+}
 
 function monthHref(month: string): string {
   return `/admin/schedule?month=${month}`;
@@ -375,23 +477,12 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
           <h1 id={titleId} className="wgi-schedule-title">
             {view.title}
           </h1>
-          <div className="wgi-schedule-arrows">
-            <ScheduleArrow
-              href={view.previous === null ? null : monthHref(view.previous)}
-              label="Previous month"
-            >
-              <ChevronLeft width={20} height={20} />
-            </ScheduleArrow>
-            <ScheduleArrow
-              href={view.next === null ? null : monthHref(view.next)}
-              label="Next month"
-            >
-              <ChevronRight width={20} height={20} />
-            </ScheduleArrow>
-          </div>
-          <Link href="/admin/schedule" className="wgi-schedule-today">
-            Today
-          </Link>
+          <ScheduleDateNav
+            previous={view.previous === null ? null : monthHref(view.previous)}
+            next={view.next === null ? null : monthHref(view.next)}
+            todayHref="/admin/schedule"
+            unit="month"
+          />
         </div>
         <ScheduleToolsWithShortcuts
           value="month"

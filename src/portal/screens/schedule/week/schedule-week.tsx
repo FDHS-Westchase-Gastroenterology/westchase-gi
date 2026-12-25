@@ -1,11 +1,10 @@
 "use client";
 
 import { Tooltip } from "@base-ui/react/tooltip";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { ChevronDown, ChevronLeft, ChevronRight } from "@/design/icons";
+import { ChevronDown } from "@/design/icons";
 import { createPopoverHandle } from "@/design/ui/popover-behavior";
 import { TooltipContent } from "@/design/ui/tooltip";
 import { rememberWeekProvider } from "@/domains/scheduling/actions";
@@ -17,7 +16,7 @@ import type {
   WeekProviderChoice,
 } from "@/portal/screens/schedule/grid/schedule-week-model";
 import {
-  ScheduleArrow,
+  ScheduleDateNav,
   ScheduleToolsWithShortcuts,
   usePendingSection,
 } from "@/portal/screens/schedule/navigation/schedule-toolbar";
@@ -60,6 +59,16 @@ function renderTip({ payload }: Readonly<{ payload: TipPayload | undefined }>) {
         </span>
       ))}
     </TooltipContent>
+  );
+}
+
+/** The Schedule before the practice has a provider to show. */
+export function ScheduleEmpty() {
+  return (
+    <section className="wgi-schedule">
+      <h1 className="wgi-schedule-title">Schedule</h1>
+      <p className="wgi-schedule-message">No providers yet.</p>
+    </section>
   );
 }
 
@@ -127,17 +136,12 @@ function WeekHeader({
         </div>
         <div className="wgi-week-controls">
           <p className="wgi-week-range">{view.range}</p>
-          <div className="wgi-schedule-arrows">
-            <ScheduleArrow href={view.previous} label="Previous week">
-              <ChevronLeft width={20} height={20} />
-            </ScheduleArrow>
-            <ScheduleArrow href={view.next} label="Next week">
-              <ChevronRight width={20} height={20} />
-            </ScheduleArrow>
-          </div>
-          <Link href={view.todayHref} className="wgi-schedule-today">
-            Today
-          </Link>
+          <ScheduleDateNav
+            previous={view.previous}
+            next={view.next}
+            todayHref={view.todayHref}
+            unit="week"
+          />
         </div>
       </div>
       <ScheduleToolsWithShortcuts

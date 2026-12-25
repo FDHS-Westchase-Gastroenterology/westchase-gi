@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from "react";
+import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 
 import { Check } from "@/design/icons";
 import { PopoverTrigger } from "@/design/ui/popover";
@@ -10,7 +10,8 @@ import { practiceTime } from "@/platform/time/week-calendar";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
 import type { WeekCardPayload } from "@/portal/screens/schedule/appointments/week-cards";
 import { nowOffset } from "@/portal/screens/schedule/grid/week-hours";
-import { useMinuteClock } from "@/portal/screens/schedule/navigation/minute-clock";
+import { useMinuteClock } from "@/portal/screens/schedule/navigation/schedule-toolbar";
+import type { CssVars } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 import { useOpenRecordVisits } from "@/portal/screens/schedule/search/schedule-people";
 
 import { DropMark, LiftedCard, useDayDrag } from "./day-drag";
@@ -44,8 +45,6 @@ import "./schedule-day.css";
    - The now line and the Check in window follow the browser's clock; the
      rest is the day read the server rendered. */
 
-type CssVars = CSSProperties & Record<`--${string}`, string | number>;
-
 function place(values: Readonly<Record<`--${string}`, number>>): CssVars {
   return { ...values };
 }
@@ -54,22 +53,13 @@ function cellKey(cell: Readonly<DayCell>): string {
   return cell.kind === "appointment" ? cell.id : cell.key;
 }
 
-function cellDomId(baseId: string, cell: Readonly<DayCell>): string {
-  return `${baseId}-${cellKey(cell)}`;
-}
-
 function canCheckIn(cell: Readonly<DayAppointmentCell>, now: number | null): boolean {
   return (
     now !== null && cell.checkIn !== null && cell.checkIn.from <= now && now <= cell.checkIn.until
   );
 }
 
-/** "11:45 AM" → "11:45": the gutter's pill drops the half of day the hours already say. */
-function clockOnly(now: number): string {
-  return practiceTime(new Date(now).toISOString()).replace(/\s?[AP]M$/u, "");
-}
-
-export interface DayGridProps {
+interface DayGridProps {
   readonly view: ScheduleDay;
   readonly baseId: string;
   readonly card: PopoverHandle<WeekCardPayload>;
@@ -120,7 +110,7 @@ export function DayGrid(props: DayGridProps) {
     const next = view.cells.at(index);
     if (next === undefined) return;
     setActiveKey(cellKey(next));
-    document.getElementById(cellDomId(baseId, next))?.focus();
+    document.getElementById(`${baseId}-${cellKey(next)}`)?.focus();
   }
 
   return (
@@ -197,7 +187,9 @@ export function DayGrid(props: DayGridProps) {
                 aria-hidden="true"
                 style={place({ "--top": nowTop })}
               >
-                <span className="wgi-dayview-now-time">{clockOnly(now)}</span>
+                <span className="wgi-dayview-now-time">
+                  {practiceTime(new Date(now).toISOString()).replace(/\s?[AP]M$/u, "")}
+                </span>
               </span>
             )}
           </div>
@@ -257,7 +249,7 @@ function DayCellView({
 }: CellViewProps) {
   const recordOpen = useOpenRecordVisits();
   const shared = {
-    id: cellDomId(baseId, cell),
+    id: `${baseId}-${cellKey(cell)}`,
     handle: card,
     tabIndex: active ? 0 : -1,
     "aria-label": cell.label,

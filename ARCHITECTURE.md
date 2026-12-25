@@ -1099,7 +1099,7 @@ the adapter or database. The matching change-type check matrix is
 | Appointment cards, reschedule, cancel, Undo | `portal/screens/schedule/appointments/week-card-model.ts` | `week-appointment-card.tsx`, `domains/scheduling/actions.ts` |
 | Dragging an appointment | `portal/screens/schedule/day/day-drag-model.ts` | `day-drag.tsx`, `canPlaceAppointment` in `domains/scheduling/actions.ts` |
 | Hours for one day | `portal/screens/schedule/day/hours/day-hours-model.ts` | `day-hours-sheet.tsx`, `domains/scheduling/contract/day-hours-contracts.ts` |
-| Keyboard shortcuts | `portal/parts/shell/schedule-shortcut-list.ts` | `portal/screens/schedule/navigation/schedule-shortcuts.tsx`; Help prints the same list |
+| Keyboard shortcuts | `portal/parts/shell/schedule-shortcut-list.ts` | `portal/screens/schedule/navigation/schedule-toolbar.tsx`; Help prints the same list |
 | Finding people | `portal/screens/schedule/search/schedule-search-model.ts` | `schedule-search.tsx`, `schedule-people.tsx`, `domains/patients/server/reads.ts` |
 | A patient's record | `portal/screens/schedule/records/patient-record-model.ts` | `patient-record-sheet.tsx`, `readSchedulePatient` in `domains/patients/actions.ts` |
 | Patient identity, demographics, linking | `domains/patients/contract.ts` | `domains/patients/server/commands.ts`, `portal_execute_patient_command` |

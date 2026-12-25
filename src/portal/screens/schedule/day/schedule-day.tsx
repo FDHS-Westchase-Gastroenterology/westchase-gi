@@ -1,13 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useId, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { toast } from "sonner";
 
-import { ChevronLeft, ChevronRight } from "@/design/icons";
+import { Kbd, KbdGroup } from "@/design/ui/kbd";
+import { PopoverTrigger } from "@/design/ui/popover";
 import { createPopoverHandle } from "@/design/ui/popover-behavior";
+import type { PopoverHandle } from "@/design/ui/popover-behavior";
 import { weekAppointmentCommand } from "@/domains/scheduling/actions";
 import type { WeekAppointmentOutcome } from "@/domains/scheduling/actions";
 import { practiceTime } from "@/platform/time/week-calendar";
@@ -20,20 +21,17 @@ import { useUndoLanded } from "@/portal/screens/schedule/appointments/week-card-
 import { WeekCardPopover } from "@/portal/screens/schedule/appointments/week-cards";
 import type { WeekCardPayload } from "@/portal/screens/schedule/appointments/week-cards";
 import {
-  ShortcutsList,
-  useScheduleShortcuts,
-} from "@/portal/screens/schedule/navigation/schedule-shortcuts";
-import type { ShortcutTargets } from "@/portal/screens/schedule/navigation/schedule-shortcuts";
-import {
-  ScheduleArrow,
+  ScheduleDateNav,
   ScheduleTools,
+  ShortcutsList,
   usePendingSection,
+  useScheduleShortcuts,
 } from "@/portal/screens/schedule/navigation/schedule-toolbar";
+import type { ShortcutTargets } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 
 import type { DropTarget, PendingMove } from "./day-drag-model";
 import { withMove } from "./day-drag-model";
 import { DayEmpty } from "./day-empty";
-import { DayFoot } from "./day-foot";
 import { DayGrid } from "./day-grid";
 import { HoursButton } from "./hours/day-hours-sheet";
 import type { DayAppointmentCell, ScheduleDay } from "./schedule-day-model";
@@ -54,7 +52,7 @@ import "@/portal/screens/schedule/schedule.css";
      told after (day-drag.tsx); if the server refuses, the day is read
      again and the card is back where it was.
    - The day is one focus group (day-grid.tsx); the Schedule's shortcuts
-     (schedule-shortcuts.tsx) move between days and views, and ? or "All
+     (schedule-toolbar.tsx) move between days and views, and ? or "All
      shortcuts" lists them. */
 
 export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; admin: boolean }>) {
@@ -258,21 +256,71 @@ function DayHeader({
         <h1 id={titleId} className="wgi-schedule-title">
           {view.title}
         </h1>
-        <div className="wgi-schedule-arrows">
-          <ScheduleArrow href={view.previous} label="Previous day">
-            <ChevronLeft width={20} height={20} />
-          </ScheduleArrow>
-          <ScheduleArrow href={view.next} label="Next day">
-            <ChevronRight width={20} height={20} />
-          </ScheduleArrow>
-        </div>
-        <Link href={view.todayHref} className="wgi-schedule-today">
-          Today
-        </Link>
+        <ScheduleDateNav
+          previous={view.previous}
+          next={view.next}
+          todayHref={view.todayHref}
+          unit="day"
+        />
       </div>
       <ScheduleTools value="day" targets={targets}>
         {hours}
       </ScheduleTools>
     </header>
+  );
+}
+
+/* The row under the day's grid: keyboard hints (once arrows are used) and off-duty providers. */
+function DayFoot({
+  hints,
+  offLine,
+  shortcutsRef,
+  shortcutsHandle,
+}: Readonly<{
+  hints: boolean;
+  offLine: string | null;
+  shortcutsRef: RefObject<HTMLButtonElement | null>;
+  shortcutsHandle: PopoverHandle<undefined>;
+}>) {
+  if (!hints && offLine === null) return null;
+  return (
+    <div className="wgi-dayview-foot">
+      {hints ? (
+        <p className="wgi-dayview-hints">
+          <span className="wgi-dayview-hint">
+            <KbdGroup aria-hidden="true">
+              <Kbd>↑</Kbd>
+              <Kbd>↓</Kbd>
+            </KbdGroup>
+            <span className="sr-only">Up and down arrows:</span> Move through the day
+          </span>
+          <span className="wgi-dayview-hint">
+            <KbdGroup aria-hidden="true">
+              <Kbd>←</Kbd>
+              <Kbd>→</Kbd>
+            </KbdGroup>
+            <span className="sr-only">Left and right arrows:</span> Change provider
+          </span>
+          <span className="wgi-dayview-hint">
+            <Kbd>Return</Kbd> Open
+          </span>
+          <PopoverTrigger
+            ref={shortcutsRef}
+            handle={shortcutsHandle}
+            className="wgi-dayview-hint wgi-dayview-hint-button"
+          >
+            <KbdGroup aria-hidden="true">
+              <Kbd>?</Kbd>
+            </KbdGroup>
+            All shortcuts
+          </PopoverTrigger>
+        </p>
+      ) : null}
+      {offLine === null ? null : (
+        <p className="wgi-dayview-off" title={offLine}>
+          {offLine}
+        </p>
+      )}
+    </div>
   );
 }

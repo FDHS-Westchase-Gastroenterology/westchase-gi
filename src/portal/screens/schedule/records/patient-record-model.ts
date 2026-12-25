@@ -81,7 +81,7 @@ export function visitWord(
 }
 
 /** Where the patient stands, under the name. */
-export type PatientStanding =
+type PatientStanding =
   | { readonly kind: "visit"; readonly badge: StatusBadge; readonly text: string }
   | { readonly kind: "request" }
   | { readonly kind: "quiet"; readonly text: string };

@@ -11,20 +11,16 @@ interface Placed {
   readonly lane: number;
 }
 
+const ARROW_MOVES: Readonly<Record<string, DayMove>> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+};
+
 /** The move an arrow key asks for, or null for any other key. */
 export function moveFor(key: string): DayMove | null {
-  switch (key) {
-    case "ArrowUp":
-      return "up";
-    case "ArrowDown":
-      return "down";
-    case "ArrowLeft":
-      return "left";
-    case "ArrowRight":
-      return "right";
-    default:
-      return null;
-  }
+  return ARROW_MOVES[key] ?? null;
 }
 
 /** How far a cell is from a minute: zero when the minute falls inside it. */

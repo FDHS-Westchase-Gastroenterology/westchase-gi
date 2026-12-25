@@ -11,6 +11,7 @@ import {
   practiceTime,
   timeRange,
 } from "@/platform/time/week-calendar";
+import { minuteClock } from "@/portal/screens/schedule/grid/week-hours";
 
 /* The words on the week view's two click cards (issue #345; Figma section
    08, H3 and H4): the appointment card and the open-time card. Pure and
@@ -26,7 +27,7 @@ export type MoreCommand = "cancel" | "no_show" | "complete";
    Complete once the patient is here. */
 export type LeadCommand = "check_in" | "no_show" | "complete";
 
-export interface CardActions {
+interface CardActions {
   /** Details and Open full record only. */
   readonly readOnly: boolean;
   readonly lead: LeadCommand | null;
@@ -92,9 +93,6 @@ export function statusBadge(status: WeekAppointmentStatus): StatusBadge {
   return STATUS_BADGE[status];
 }
 
-/* The status is a ui/badge in its color-law variant, wearing Home's line
-   badge paints (request-filters.css .wgi-badge) over the recipe's, so Scheduled on
-   the week reads as the request's Scheduled on Home. */
 export const BADGE_PAINT = {
   settled: "wgi-badge-scheduled",
   current: "wgi-badge-contacted",
@@ -160,8 +158,7 @@ export function movedFromDetail(startsAt: string, providerName: string): string 
 
 /** The practice-local "HH:MM" a command's start carries. */
 export function startClock(startsAt: string): string {
-  const minute = practiceMinute(startsAt);
-  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+  return minuteClock(practiceMinute(startsAt));
 }
 
 /* ---- Failures ---- */
