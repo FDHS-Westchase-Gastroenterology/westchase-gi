@@ -60,7 +60,6 @@ export const dayHoursCommandSchema = z
     dryRun: z.boolean(),
   })
   .readonly();
-export type DayHoursCommand = z.input<typeof dayHoursCommandSchema>;
 
 export const dayHoursCommandInputSchema = z.strictObject({
   idempotencyKey: z.uuid(),

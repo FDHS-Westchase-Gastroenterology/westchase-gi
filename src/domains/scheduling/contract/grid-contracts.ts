@@ -90,7 +90,6 @@ export const weekScheduleOutcomeSchema = z.union([
   schedulingFailureSchema,
 ]);
 export type WeekDay = z.output<typeof weekDaySchema>;
-export type WeekProvider = z.output<typeof weekProviderSchema>;
 export type WeekScheduleOutcome = z.output<typeof weekScheduleOutcomeSchema>;
 export type WeekSchedule = Extract<WeekScheduleOutcome, { ok: true }>;
 

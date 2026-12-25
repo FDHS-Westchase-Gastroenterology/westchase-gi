@@ -189,8 +189,6 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
   },
 ];
 
-export type HelpTopicId = (typeof HELP_TOPICS)[number]["id"];
-
 /** Older links into Help that now land on a topic. */
 export const HELP_TOPIC_ALIASES: ReadonlyMap<string, string> = new Map([
   ["appointment-workflow-guide", "working-request"],
