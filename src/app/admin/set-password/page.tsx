@@ -1,9 +1,7 @@
 import { redirect } from "next/navigation";
 
-import { AuthCard } from "@/app/admin/_auth/auth-card";
-import { getVerifiedStaffAuthState, readPasswordAuthFlow } from "@/lib/portal/auth/auth";
-
-import { PasswordForm } from "./password-form";
+import { getVerifiedStaffAuthState, readPasswordAuthFlow } from "@/platform/session/auth";
+import { SetPasswordScreen } from "@/portal/screens/sign-in/set-password-screen";
 
 export default async function SetPasswordPage() {
   const staff = await getVerifiedStaffAuthState();
@@ -16,12 +14,5 @@ export default async function SetPasswordPage() {
     redirect("/admin/login?auth=invalid");
   }
 
-  return (
-    <AuthCard
-      title={flow === "invite" ? "Create your password" : "Choose a new password"}
-      description="Use at least 12 characters. This one-time setup expires shortly."
-    >
-      <PasswordForm mode={flow} />
-    </AuthCard>
-  );
+  return <SetPasswordScreen flow={flow} />;
 }

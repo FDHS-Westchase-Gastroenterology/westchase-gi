@@ -18,7 +18,7 @@ const PROVIDER_IDS = {
   taylor: "taylor-emmerman",
 };
 const manifestPath = fileURLToPath(
-  new URL("../src/lib/reviews/review-targets.json", import.meta.url),
+  new URL("../src/domains/practice/review-targets.json", import.meta.url),
 );
 const assetDirectory = fileURLToPath(new URL("../private/review-flyers/", import.meta.url));
 

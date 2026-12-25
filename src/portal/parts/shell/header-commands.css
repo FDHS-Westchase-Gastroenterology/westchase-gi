@@ -1,0 +1,101 @@
+/* ---- The header commands: Print requests and Add request ----
+   They wear the glass recipe (issue #332, section 2; Figma
+   290:1226): 40px tall, 6px corners, 16px sides, 15.68px semibold, 12px
+   apart. Print requests… is white to slate-50 under a slate-300 stroke in
+   navy-800 ink; hover steps the fill to slate 50→100 under slate-400, and
+   a press to slate 100→200. Add request… is the one filled command: navy
+   800→900 under a navy-950 stroke with a white 16% top highlight; hover
+   700→800, pressed 900→950. The two stops are registered colours, so the
+   gradient itself eases on the fast beat, and a press scales to 0.98 on
+   the same beat. This file outranks the Button recipe's utilities, so the
+   recipe's lift and hover shadow are switched off through its knobs. */
+@property --wgi-cmd-top {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #ffffff;
+}
+
+@property --wgi-cmd-bottom {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #ffffff;
+}
+
+.wgi-cmd {
+  --wgi-cmd-top: var(--wgi-cmd-fill);
+  --wgi-cmd-bottom: var(--wgi-cmd-fill-end);
+  --wgi-cmd-edge: inset 0 0 0 1px var(--wgi-cmd-stroke);
+  --btn-lift: 0px;
+  --btn-hover-shadow: none;
+  --btn-active-scale: 0.98;
+  min-height: 2.5rem;
+  border-radius: var(--wgi-cmd-radius);
+  padding-block: 0;
+  padding-inline: 1rem;
+  font-size: 0.98rem;
+  font-weight: 600;
+  background: linear-gradient(var(--wgi-cmd-top), var(--wgi-cmd-bottom));
+  box-shadow: var(--wgi-cmd-edge);
+  color: var(--color-navy-800);
+  transition:
+    --wgi-cmd-top var(--motion-fast-duration) var(--motion-standard),
+    --wgi-cmd-bottom var(--motion-fast-duration) var(--motion-standard),
+    box-shadow var(--motion-fast-duration) var(--motion-standard),
+    scale var(--motion-fast-duration) var(--motion-standard);
+}
+
+@media (hover: hover) {
+  .wgi-cmd:hover {
+    --wgi-cmd-top: var(--color-slate-50);
+    --wgi-cmd-bottom: var(--color-slate-100);
+    --wgi-cmd-edge: inset 0 0 0 1px var(--color-slate-400);
+  }
+}
+
+.wgi-cmd:active {
+  --wgi-cmd-top: var(--color-slate-100);
+  --wgi-cmd-bottom: var(--color-slate-200);
+  --wgi-cmd-edge: inset 0 0 0 1px var(--color-slate-400);
+}
+
+.wgi-cmd-primary {
+  --wgi-cmd-top: var(--color-navy-800);
+  --wgi-cmd-bottom: var(--color-navy-900);
+  --wgi-cmd-edge: inset 0 0 0 1px var(--color-navy-950), inset 0 2px 0 -1px rgb(255 255 255 / 0.16);
+  color: var(--color-on-dark);
+}
+
+@media (hover: hover) {
+  .wgi-cmd-primary:hover {
+    --wgi-cmd-top: var(--color-navy-700);
+    --wgi-cmd-bottom: var(--color-navy-800);
+    --wgi-cmd-edge:
+      inset 0 0 0 1px var(--color-navy-950), inset 0 2px 0 -1px rgb(255 255 255 / 0.16);
+  }
+}
+
+.wgi-cmd-primary:active {
+  --wgi-cmd-top: var(--color-navy-900);
+  --wgi-cmd-bottom: var(--color-navy-950);
+  --wgi-cmd-edge: inset 0 0 0 1px var(--color-navy-950), inset 0 2px 0 -1px rgb(255 255 255 / 0.16);
+}
+
+/* The recipe's ring is Tailwind's; the shared teal ring
+   (interaction-states.css) replaces it,
+   and the command keeps its stroke beneath the ring. */
+.wgi-cmd:focus-visible {
+  --tw-ring-shadow: 0 0 #0000;
+  box-shadow:
+    var(--wgi-cmd-edge),
+    0 0 0 2px var(--portal-surface, #fff),
+    0 0 0 4px var(--color-teal);
+}
+
+/* ---------- Reduced motion: gentler, never zero comprehension ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  /* The commands keep their paint and lose the press scale. */
+  .wgi-cmd:active {
+    scale: none;
+  }
+}

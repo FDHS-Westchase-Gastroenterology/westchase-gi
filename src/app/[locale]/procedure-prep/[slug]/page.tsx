@@ -2,18 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { MessageSquare, Phone } from "@/components/icons";
-import { PrepBody } from "@/components/patient/content/PrepBody";
-import { PrintButton } from "@/components/patient/content/PrintButton";
-import { TextBand } from "@/components/patterns/TextBand";
-import { buttonVariants } from "@/components/ui/button-variants";
-import { getPrep, prepDocs } from "@/lib/patient-site/content/preps";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
-// Import repeated across the article pages. jscpd:ignore-start
-import { localePath, locales, site } from "@/lib/site";
-// End of the repeat. jscpd:ignore-end
-import type { Locale } from "@/lib/site";
+import { MessageSquare, Phone } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { localePath, locales, site } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
+import { PrepBody } from "@/site/components/content/PrepBody";
+import { PrintButton } from "@/site/components/content/PrintButton";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { readPage } from "@/site/content/localized-page";
+import { pageMetadata } from "@/site/content/metadata";
+import { getPrep, prepDocs } from "@/site/content/preps";
 
 interface PageProps {
   params: Promise<{ locale: string; slug: string }>;
@@ -24,8 +22,7 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw, slug } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
+  const { locale, slug } = await readPage(params);
   const doc = getPrep(slug);
   if (!doc) return {};
   return pageMetadata(
@@ -66,9 +63,7 @@ function PrintLetterhead({
 }
 
 export default async function PrepDetailPage({ params }: Readonly<PageProps>) {
-  const { locale: raw, slug } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, slug, dict } = await readPage(params);
   const t = dict.procedurePrep;
   const doc = getPrep(slug);
   if (!doc) notFound();

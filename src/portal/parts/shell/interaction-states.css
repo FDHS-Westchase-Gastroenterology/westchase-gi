@@ -1,0 +1,113 @@
+/* ---- Focus, press, text selection and the loading pulse ----
+   What every staff surface answers with, in one place. The portal layout
+   loads this file before any screen, so a surface may restate a ring or a
+   press in its own stylesheet and win.
+
+   Three colors say three things (Apple-inspired
+   restraint): mint is "you can interact here" and "this is the record",
+   teal is keyboard focus, amber is text selected for copying.
+
+   Like every stylesheet of the portal's parts and screens these rules are
+   unlayered on purpose: they must outrank the Tailwind utilities the
+   stock-derived components carry. */
+
+/* ---------- Focus: one teal ring ----------
+   Keyboard focus is teal, drawn with box-shadow so nothing moves, with a
+   surface-coloured gap so it stays distinct from the mint hover and selected
+   fills. :where() keeps it at zero specificity: a control that must draw the
+   ring inside its clipped box (a capsule, a list row, the list viewport) or
+   as an underline (the filter search box) restates it beside its own rules.
+   This file is unlayered, so it outranks the amber outline in
+   portal-workbench.css and the site's base outline on the portaled
+   surfaces. */
+.wgi-home :where(a, button, input, [tabindex]):focus-visible,
+[data-paint="card"]:where([data-slot="popover-content"])
+  :where(
+    a,
+    button,
+    input,
+    [role="checkbox"],
+    [role="radio"],
+    [data-slot="radio-group-item"],
+    [tabindex]
+  ):focus-visible,
+.wgi-sheet :where(a, button, input, [tabindex]):focus-visible,
+.wgi-sheet:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--portal-surface, #fff),
+    0 0 0 4px var(--color-teal);
+}
+
+/* ---------- Press: one shared small-button feedback ----------
+   scale(.98) on the fast beat, a transition so a release mid-press eases
+   back. Every control in this list carries `transform` in its transition.
+   Wide bars (a history row, the details disclosure, a pill's label, an
+   answer row) press as a deeper tint instead: a scale would open gaps at their ends. */
+.wgi-add-filter:active,
+.wgi-sug:active,
+.wgi-pill-remove:active,
+.appt-line-trigger:active,
+.wgi-editor-dim:active,
+.wgi-editor-apply:active:enabled,
+.wgi-record-save:active:enabled,
+.wgi-time-trigger:active:enabled,
+.wgi-record-follow > [data-slot="toggle-group-item"]:active:enabled,
+.wgi-record-call:active,
+.wgi-record-close:active,
+.wgi-empty-clear:active,
+.wgi-sheet-close:active,
+.wgi-sheet-call:active,
+.wgi-booking-cal .rdp-day_button:active:enabled,
+.wgi-booking-action:active:enabled,
+.wgi-day-time:active:enabled,
+.wgi-day-use:active,
+.wgi-day-enter:active {
+  transform: scale(0.98);
+}
+
+/* ---------- Text selection ----------
+   Amber, the portal's own (portal-workbench.css). The popover and the sheet
+   are portaled outside .portal-scope and would otherwise take the site's
+   base selection; they restate it here so a phone number reads the same
+   whether copied from the list, the card or the sheet. */
+[data-slot="popover-content"][data-paint="card"] ::selection,
+.wgi-sheet ::selection {
+  background: var(--color-amber-soft);
+  color: var(--color-navy-2);
+}
+
+/* ---------- Loading: one opacity loop, shared by every skeleton ---------- */
+
+@keyframes wgi-skeleton {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ---------- Reduced motion: gentler, never zero comprehension ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  /* The shared small-button press keeps its tint and loses the scale. */
+  .wgi-add-filter:active,
+  .wgi-sug:active,
+  .wgi-pill-remove:active,
+  .appt-line-trigger:active,
+  .wgi-editor-dim:active,
+  .wgi-editor-apply:active:enabled,
+  .wgi-record-save:active:enabled,
+  .wgi-time-trigger:active:enabled,
+  .wgi-record-follow > [data-slot="toggle-group-item"]:active:enabled,
+  .wgi-record-call:active,
+  .wgi-record-close:active,
+  .wgi-empty-clear:active,
+  .wgi-sheet-close:active,
+  .wgi-sheet-call:active {
+    transform: none;
+  }
+}
