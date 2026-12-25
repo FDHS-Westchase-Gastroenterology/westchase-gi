@@ -6,15 +6,12 @@ import type { KeyObject } from "node:crypto";
 import { z } from "zod";
 
 import { getMaintainerManagementState } from "@/domains/website/contract/maintainer-operation";
-import type {
-  InstallationAdministration,
-  MaintainerManagementState,
-} from "@/domains/website/contract/maintainer-operation";
+import type { MaintainerManagementState } from "@/domains/website/contract/maintainer-operation";
 import type {
   GitHubMaintainer,
   GitHubMaintainerInvitation,
 } from "@/domains/website/contract/maintainer-view";
-import { asJsonArray, asJsonNumber, asJsonObject, asJsonString } from "@/platform/json";
+import { jsonSchema } from "@/platform/json";
 import type { Json } from "@/platform/json";
 
 import { GitHubApiError, readGitHubResponse } from "./github-response";
@@ -51,18 +48,56 @@ export interface GitHubMaintainerSession {
   >;
 }
 
-interface GitHubInstallation {
-  administration: InstallationAdministration;
-}
-
 interface GitHubResponse {
   status: number;
   data: Json;
 }
 
-function asPositiveInteger(value: Json | undefined): number | null {
-  const parsed = z.number().int().positive().safeParse(value);
-  return parsed.success ? parsed.data : null;
+/* The part of each GitHub reply the portal relies on. Anything else GitHub sends is dropped. */
+
+const positiveInteger = z.number().int().positive();
+
+const accountSchema = z.object({ id: positiveInteger, login: z.string().min(1) });
+
+const userSchema = accountSchema.extend({ type: z.literal("User") });
+
+const installationSchema = z.object({
+  account: z.object({
+    id: z.literal(GITHUB_OWNER_ID),
+    login: z.literal(GITHUB_ACCOUNT),
+    type: z.literal("User"),
+  }),
+  target_type: z.literal("User"),
+  repository_selection: z.enum(["all", "selected"]),
+  suspended_at: z.null(),
+  permissions: z.object({
+    // A missing or unknown level counts as no access.
+    administration: z.enum(["none", "read", "write"]).catch("none"),
+  }),
+});
+
+const tokenSchema = z.object({ token: z.string().min(1) });
+
+const repositorySchema = z.object({
+  id: z.literal(GITHUB_REPOSITORY_ID),
+  full_name: z.literal(CANONICAL_REPOSITORY),
+  owner: z.object({ id: z.literal(GITHUB_OWNER_ID), login: z.literal(GITHUB_ACCOUNT) }),
+});
+
+/** The owner may hold any role; everyone else must hold exactly `write`. */
+const collaboratorsSchema = z.array(
+  z.union([
+    accountSchema.extend({ id: z.literal(GITHUB_OWNER_ID) }),
+    accountSchema.extend({ role_name: z.literal("write") }),
+  ]),
+);
+
+const invitationsSchema = z.array(z.object({ id: positiveInteger, invitee: accountSchema }));
+
+function parseReply<Schema extends z.ZodType>(schema: Schema, data: Json): z.output<Schema> {
+  const result = schema.safeParse(data);
+  if (!result.success) throw new GitHubApiError(null, "invalid_response");
+  return result.data;
 }
 
 function readGithubConfiguration(): {
@@ -144,114 +179,29 @@ async function githubRequest(
   return readGitHubResponse(response);
 }
 
-function parseInstallation(data: Json): GitHubInstallation {
-  const record = asJsonObject(data);
-  const account = record === null ? null : asJsonObject(record.account);
-  const permissions = record === null ? null : asJsonObject(record.permissions);
-  if (
-    record === null ||
-    account === null ||
-    asJsonString(account.login) !== GITHUB_ACCOUNT ||
-    asJsonNumber(account.id) !== GITHUB_OWNER_ID ||
-    asJsonString(account.type) !== "User" ||
-    asJsonString(record.target_type) !== "User" ||
-    (record.repository_selection !== "all" && record.repository_selection !== "selected") ||
-    record.suspended_at !== null ||
-    permissions === null
-  ) {
-    throw new GitHubApiError(null, "invalid_response");
-  }
-
-  const administration = asJsonString(permissions.administration);
-  return {
-    administration:
-      administration === "write" ? "write" : administration === "read" ? "read" : "none",
-  };
-}
-
-function parseToken(data: Json): string {
-  const record = asJsonObject(data);
-  const token = record === null ? null : asJsonString(record.token);
-  if (token === null || token === "") {
-    throw new GitHubApiError(null, "invalid_response");
-  }
-  return token;
-}
-
-function verifyRepository(data: Json): void {
-  const record = asJsonObject(data);
-  const owner = record === null ? null : asJsonObject(record.owner);
-  if (
-    record === null ||
-    asJsonNumber(record.id) !== GITHUB_REPOSITORY_ID ||
-    asJsonString(record.full_name) !== CANONICAL_REPOSITORY ||
-    owner === null ||
-    asJsonNumber(owner.id) !== GITHUB_OWNER_ID ||
-    asJsonString(owner.login) !== GITHUB_ACCOUNT
-  ) {
-    throw new GitHubApiError(null, "invalid_response");
-  }
-}
-
 async function githubPages(path: string, token: string): Promise<Json[]> {
   const rows: Json[] = [];
   for (let page = 1; ; page += 1) {
     const separator = path.includes("?") ? "&" : "?";
     const { data } = await githubRequest(`${path}${separator}per_page=100&page=${page}`, token);
-    const pageRows = asJsonArray(data);
-    if (pageRows === null) {
-      throw new GitHubApiError(null, "invalid_response");
-    }
+    const pageRows = parseReply(z.array(jsonSchema), data);
     rows.push(...pageRows);
     if (pageRows.length < 100) return rows;
   }
 }
 
 function parseMaintainers(rows: readonly Json[]): GitHubMaintainer[] {
-  const maintainers: GitHubMaintainer[] = [];
-  for (const row of rows) {
-    const record = asJsonObject(row);
-    const id = record === null ? null : asPositiveInteger(record.id);
-    const login = record === null ? null : asJsonString(record.login);
-    if (
-      record === null ||
-      id === null ||
-      login === null ||
-      login === "" ||
-      (id !== GITHUB_OWNER_ID && record.role_name !== "write")
-    ) {
-      throw new GitHubApiError(null, "invalid_response");
-    }
-    if (id !== GITHUB_OWNER_ID) {
-      maintainers.push({ userId: id, login });
-    }
-  }
-  return maintainers;
+  return parseReply(collaboratorsSchema, rows)
+    .filter(({ id }) => id !== GITHUB_OWNER_ID)
+    .map(({ id, login }) => ({ userId: id, login }));
 }
 
 function parseInvitations(rows: readonly Json[]): GitHubMaintainerInvitation[] {
-  return rows.map((row) => {
-    const record = asJsonObject(row);
-    const invitee = record === null ? null : asJsonObject(record.invitee);
-    const invitationId = record === null ? null : asPositiveInteger(record.id);
-    const userId = invitee === null ? null : asPositiveInteger(invitee.id);
-    const login = invitee === null ? null : asJsonString(invitee.login);
-    if (
-      record === null ||
-      invitationId === null ||
-      invitee === null ||
-      userId === null ||
-      login === null ||
-      login === ""
-    ) {
-      throw new GitHubApiError(null, "invalid_response");
-    }
-    return {
-      invitationId,
-      userId,
-      login,
-    };
-  });
+  return parseReply(invitationsSchema, rows).map(({ id, invitee }) => ({
+    invitationId: id,
+    userId: invitee.id,
+    login: invitee.login,
+  }));
 }
 
 async function readSnapshot(
@@ -281,12 +231,12 @@ async function openConnection(mode: "read" | "write") {
   if (!configuration) throw new GitHubApiError(null);
 
   const appJwt = createAppJwt(configuration.appId, configuration.privateKey);
-  const installation = parseInstallation(
+  const { administration } = parseReply(
+    installationSchema,
     (await githubRequest(`/app/installations/${configuration.installationId}`, appJwt)).data,
-  );
-  const management: GitHubMaintainerSnapshot["management"] = getMaintainerManagementState(
-    installation.administration,
-  );
+  ).permissions;
+  const management: GitHubMaintainerSnapshot["management"] =
+    getMaintainerManagementState(administration);
   if (mode === "write" && management !== "ready") {
     throw new GitHubApiError(403);
   }
@@ -294,10 +244,11 @@ async function openConnection(mode: "read" | "write") {
   // ponytail: this staff-only workflow mints on demand; cache the one-hour
   // Token only if measured GitHub traffic makes the extra request material.
   const permissions =
-    installation.administration === "none"
+    administration === "none"
       ? { metadata: "read" as const }
       : { metadata: "read" as const, administration: mode };
-  const token = parseToken(
+  const { token } = parseReply(
+    tokenSchema,
     (
       await githubRequest(
         `/app/installations/${configuration.installationId}/access_tokens`,
@@ -312,14 +263,16 @@ async function openConnection(mode: "read" | "write") {
       )
     ).data,
   );
-  verifyRepository(
+  // The token must open this repository and no namesake; any other identity is refused.
+  parseReply(
+    repositorySchema,
     (await githubRequest(`/repos/${GITHUB_ACCOUNT}/${GITHUB_REPOSITORY_NAME}`, token)).data,
   );
 
   return {
     token,
     management,
-    canReadInvitations: installation.administration !== "none",
+    canReadInvitations: administration !== "none",
   };
 }
 
@@ -369,18 +322,7 @@ export async function openGitHubMaintainerSession(): Promise<GitHubMaintainerSes
         `/users/${encodeURIComponent(username)}`,
         connection.token,
       );
-      const record = asJsonObject(data);
-      const id = record === null ? null : asPositiveInteger(record.id);
-      const login = record === null ? null : asJsonString(record.login);
-      if (
-        record === null ||
-        id === null ||
-        login === null ||
-        login === "" ||
-        record.type !== "User"
-      ) {
-        throw new GitHubApiError(null, "invalid_response");
-      }
+      const { id, login } = parseReply(userSchema, data);
       return { userId: id, login };
     },
     async invite(username) {

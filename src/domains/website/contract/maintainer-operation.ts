@@ -12,7 +12,7 @@ export type MaintainerFailureCode =
 export type MaintainerMutationResult = { ok: true } | { ok: false; code: MaintainerFailureCode };
 
 /** The administration permission the practice's GitHub installation grants the portal. */
-export type InstallationAdministration = "none" | "read" | "write";
+type InstallationAdministration = "none" | "read" | "write";
 
 /** How far that installation lets the portal manage maintainers. */
 export type MaintainerManagementState =
