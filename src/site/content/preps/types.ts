@@ -20,6 +20,12 @@ export type PrepGroupId = "colonoscopy" | "upper" | "capsule" | "sigmoidoscopy" 
 
 export type PrepListStyle = "bullet" | "steps" | "check" | "avoid";
 
+/** One regimen of the dosing table. */
+export interface PrepColumn {
+  readonly title: string;
+  readonly items: readonly string[];
+}
+
 export type PrepBlock =
   | { readonly kind: "p"; readonly text: string }
   | { readonly kind: "list"; readonly style: PrepListStyle; readonly items: readonly string[] }
@@ -28,7 +34,7 @@ export type PrepBlock =
   /** Two-regimen dosing table (Clenpiq/Sutab): one column per regimen. */
   | {
       readonly kind: "schedule";
-      readonly columns: readonly { readonly title: string; readonly items: readonly string[] }[];
+      readonly columns: readonly PrepColumn[];
       readonly footer?: string;
     }
   /** Generic table (clear-liquid food groups, anti-reflux foods). */

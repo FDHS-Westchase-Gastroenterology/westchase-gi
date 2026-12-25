@@ -5,7 +5,17 @@
 // VI/KO/AR bodies mirror the EN tree and are machine translations
 // (2026-07-08) pending native-speaker verification by clinic staff.
 
-import { avoids, bullets, checks, note, p, section, standardSections, table } from "./builders";
+import {
+  avoids,
+  bullets,
+  checks,
+  note,
+  p,
+  section,
+  standardSections,
+  table,
+  unheaded,
+} from "./builders";
 import { EN, ES_T, VI, KO, AR } from "./common";
 import type { PrepDoc, PrepSection } from "./types";
 
@@ -55,78 +65,68 @@ const sigmoidoscopy: PrepDoc = {
   sourceLangs: ["en"],
   sections: {
     en: [
-      {
-        blocks: [
-          p(EN.readCarefully),
-          p("**The day before your procedure:** ___"),
-          note("**Do not eat or drink any liquids after midnight (12 AM).**"),
-          p(EN.appointmentLine),
-          note(
-            "**Two hours before your procedure, use one Fleet enema** — available over the counter at your local pharmacy.",
-          ),
-          p(EN.dayOfNpo),
-        ],
-      },
+      unheaded(
+        p(EN.readCarefully),
+        p("**The day before your procedure:** ___"),
+        note("**Do not eat or drink any liquids after midnight (12 AM).**"),
+        p(EN.appointmentLine),
+        note(
+          "**Two hours before your procedure, use one Fleet enema** — available over the counter at your local pharmacy.",
+        ),
+        p(EN.dayOfNpo),
+      ),
       ...standardSections(EN, { fiber: false, companion: sigCompanionEn }),
     ],
     es: [
-      {
-        blocks: [
-          p(ES_T.readCarefully),
-          p("**El día antes de su procedimiento:** ___"),
-          note("**No coma ni beba ningún líquido después de la medianoche (12 AM).**"),
-          p(ES_T.appointmentLine),
-          note(
-            "**Dos horas antes de su procedimiento, aplíquese un enema Fleet** — disponible sin receta en su farmacia local.",
-          ),
-          p(ES_T.dayOfNpo),
-        ],
-      },
+      unheaded(
+        p(ES_T.readCarefully),
+        p("**El día antes de su procedimiento:** ___"),
+        note("**No coma ni beba ningún líquido después de la medianoche (12 AM).**"),
+        p(ES_T.appointmentLine),
+        note(
+          "**Dos horas antes de su procedimiento, aplíquese un enema Fleet** — disponible sin receta en su farmacia local.",
+        ),
+        p(ES_T.dayOfNpo),
+      ),
       ...standardSections(ES_T, { fiber: false, companion: sigCompanionEs }),
     ],
     vi: [
-      {
-        blocks: [
-          p(VI.readCarefully),
-          p("**Ngày trước ngày làm thủ thuật của quý vị:** ___"),
-          note("**Không ăn hoặc uống bất kỳ chất lỏng nào sau nửa đêm (12 giờ đêm).**"),
-          p(VI.appointmentLine),
-          note(
-            "**Hai giờ trước thủ thuật của quý vị, dùng một ống thụt Fleet** — có bán không cần toa tại nhà thuốc địa phương của quý vị.",
-          ),
-          p(VI.dayOfNpo),
-        ],
-      },
+      unheaded(
+        p(VI.readCarefully),
+        p("**Ngày trước ngày làm thủ thuật của quý vị:** ___"),
+        note("**Không ăn hoặc uống bất kỳ chất lỏng nào sau nửa đêm (12 giờ đêm).**"),
+        p(VI.appointmentLine),
+        note(
+          "**Hai giờ trước thủ thuật của quý vị, dùng một ống thụt Fleet** — có bán không cần toa tại nhà thuốc địa phương của quý vị.",
+        ),
+        p(VI.dayOfNpo),
+      ),
       ...standardSections(VI, { fiber: false, companion: sigCompanionVi }),
     ],
     ko: [
-      {
-        blocks: [
-          p(KO.readCarefully),
-          p("**시술 전날:** ___"),
-          note("**자정(밤 12시) 이후에는 먹거나 어떤 액체도 마시지 마십시오.**"),
-          p(KO.appointmentLine),
-          note(
-            "**시술 두 시간 전에 Fleet 관장제 한 개를 사용하십시오** — 가까운 약국에서 처방전 없이 구입하실 수 있습니다.",
-          ),
-          p(KO.dayOfNpo),
-        ],
-      },
+      unheaded(
+        p(KO.readCarefully),
+        p("**시술 전날:** ___"),
+        note("**자정(밤 12시) 이후에는 먹거나 어떤 액체도 마시지 마십시오.**"),
+        p(KO.appointmentLine),
+        note(
+          "**시술 두 시간 전에 Fleet 관장제 한 개를 사용하십시오** — 가까운 약국에서 처방전 없이 구입하실 수 있습니다.",
+        ),
+        p(KO.dayOfNpo),
+      ),
       ...standardSections(KO, { fiber: false, companion: sigCompanionKo }),
     ],
     ar: [
-      {
-        blocks: [
-          p(AR.readCarefully),
-          p("**اليوم السابق لإجرائك:** ___"),
-          note("**لا تأكل أو تشرب أي سوائل بعد منتصف الليل (الساعة 12 صباحًا).**"),
-          p(AR.appointmentLine),
-          note(
-            "**قبل ساعتين من إجرائك، استخدم حقنة شرجية واحدة من Fleet** — متوفرة دون وصفة طبية في الصيدلية المحلية.",
-          ),
-          p(AR.dayOfNpo),
-        ],
-      },
+      unheaded(
+        p(AR.readCarefully),
+        p("**اليوم السابق لإجرائك:** ___"),
+        note("**لا تأكل أو تشرب أي سوائل بعد منتصف الليل (الساعة 12 صباحًا).**"),
+        p(AR.appointmentLine),
+        note(
+          "**قبل ساعتين من إجرائك، استخدم حقنة شرجية واحدة من Fleet** — متوفرة دون وصفة طبية في الصيدلية المحلية.",
+        ),
+        p(AR.dayOfNpo),
+      ),
       ...standardSections(AR, { fiber: false, companion: sigCompanionAr }),
     ],
   },
@@ -525,19 +525,17 @@ const endocapsule: PrepDoc = {
  * ------------------------------------------------------------------ */
 
 const antiRefluxEn: PrepSection[] = [
-  {
-    blocks: [
-      p(
-        "Stomach acid reflux is a common problem. Your doctor has recommended that you avoid foods and drinks that are known to make stomach acid reflux worse. These include fatty foods, alcohol, chocolate, caffeinated drinks (such as coffee, tea, and soda), peppermint, spearmint, and spices. If you are overweight, dieting may also help.",
-      ),
-      p(
-        "It's alright to drink cranberry juice, apple juice diluted with water, and herbal teas (except peppermint and spearmint). Drink lots of water.",
-      ),
-      p(
-        "**Coffee substitutes:** Postum; Coffree (a Swiss blend of chicory, figs, wheat, malted barley and acorns).",
-      ),
-    ],
-  },
+  unheaded(
+    p(
+      "Stomach acid reflux is a common problem. Your doctor has recommended that you avoid foods and drinks that are known to make stomach acid reflux worse. These include fatty foods, alcohol, chocolate, caffeinated drinks (such as coffee, tea, and soda), peppermint, spearmint, and spices. If you are overweight, dieting may also help.",
+    ),
+    p(
+      "It's alright to drink cranberry juice, apple juice diluted with water, and herbal teas (except peppermint and spearmint). Drink lots of water.",
+    ),
+    p(
+      "**Coffee substitutes:** Postum; Coffree (a Swiss blend of chicory, figs, wheat, malted barley and acorns).",
+    ),
+  ),
   section("Foods & drinks to avoid", [
     avoids(
       "Fatty foods",
@@ -601,19 +599,17 @@ const antiRefluxEn: PrepSection[] = [
 ];
 
 const antiRefluxEs: PrepSection[] = [
-  {
-    blocks: [
-      p(
-        "El reflujo de ácido estomacal es un problema común. Su médico le ha recomendado que evite alimentos y bebidas que se sabe que empeoran el reflujo ácido. Estos incluyen alimentos grasos, alcohol, chocolate, bebidas con cafeína (como café, té y refrescos), menta, hierbabuena y especias. Si tiene sobrepeso, la dieta también puede ayudar.",
-      ),
-      p(
-        "Está bien beber jugo de arándano, jugo de manzana diluido con agua y tés de hierbas (excepto menta y hierbabuena). Beba mucha agua.",
-      ),
-      p(
-        "**Sucedáneos del café:** Postum; Coffree (mezcla suiza de achicoria, higos, trigo, cebada malteada y bellotas).",
-      ),
-    ],
-  },
+  unheaded(
+    p(
+      "El reflujo de ácido estomacal es un problema común. Su médico le ha recomendado que evite alimentos y bebidas que se sabe que empeoran el reflujo ácido. Estos incluyen alimentos grasos, alcohol, chocolate, bebidas con cafeína (como café, té y refrescos), menta, hierbabuena y especias. Si tiene sobrepeso, la dieta también puede ayudar.",
+    ),
+    p(
+      "Está bien beber jugo de arándano, jugo de manzana diluido con agua y tés de hierbas (excepto menta y hierbabuena). Beba mucha agua.",
+    ),
+    p(
+      "**Sucedáneos del café:** Postum; Coffree (mezcla suiza de achicoria, higos, trigo, cebada malteada y bellotas).",
+    ),
+  ),
   section("Alimentos y bebidas a evitar", [
     avoids(
       "Alimentos grasos",
@@ -677,19 +673,17 @@ const antiRefluxEs: PrepSection[] = [
 ];
 
 const antiRefluxVi: PrepSection[] = [
-  {
-    blocks: [
-      p(
-        "Trào ngược axit dạ dày là một vấn đề phổ biến. Bác sĩ của quý vị đã khuyến nghị quý vị tránh các thức ăn và đồ uống được biết là làm trào ngược axit dạ dày nặng hơn. Những thứ này bao gồm thức ăn nhiều chất béo, rượu bia, sô-cô-la, đồ uống có caffeine (như cà phê, trà và nước ngọt), bạc hà cay (peppermint), bạc hà lục (spearmint) và gia vị. Nếu quý vị thừa cân, ăn kiêng cũng có thể giúp ích.",
-      ),
-      p(
-        "Quý vị có thể uống nước ép nam việt quất, nước ép táo pha loãng với nước và trà thảo mộc (trừ bạc hà cay và bạc hà lục). Hãy uống nhiều nước.",
-      ),
-      p(
-        "**Các sản phẩm thay thế cà phê:** Postum; Coffree (hỗn hợp kiểu Thụy Sĩ gồm rau diếp xoăn (chicory), sung, lúa mì, lúa mạch mạch nha và hạt sồi).",
-      ),
-    ],
-  },
+  unheaded(
+    p(
+      "Trào ngược axit dạ dày là một vấn đề phổ biến. Bác sĩ của quý vị đã khuyến nghị quý vị tránh các thức ăn và đồ uống được biết là làm trào ngược axit dạ dày nặng hơn. Những thứ này bao gồm thức ăn nhiều chất béo, rượu bia, sô-cô-la, đồ uống có caffeine (như cà phê, trà và nước ngọt), bạc hà cay (peppermint), bạc hà lục (spearmint) và gia vị. Nếu quý vị thừa cân, ăn kiêng cũng có thể giúp ích.",
+    ),
+    p(
+      "Quý vị có thể uống nước ép nam việt quất, nước ép táo pha loãng với nước và trà thảo mộc (trừ bạc hà cay và bạc hà lục). Hãy uống nhiều nước.",
+    ),
+    p(
+      "**Các sản phẩm thay thế cà phê:** Postum; Coffree (hỗn hợp kiểu Thụy Sĩ gồm rau diếp xoăn (chicory), sung, lúa mì, lúa mạch mạch nha và hạt sồi).",
+    ),
+  ),
   section("Thức ăn và đồ uống cần tránh", [
     avoids(
       "Thức ăn nhiều chất béo",
@@ -756,19 +750,17 @@ const antiRefluxVi: PrepSection[] = [
 ];
 
 const antiRefluxKo: PrepSection[] = [
-  {
-    blocks: [
-      p(
-        "위산 역류는 흔한 문제입니다. 담당 의사는 위산 역류를 악화시키는 것으로 알려진 음식과 음료를 피하도록 권고했습니다. 여기에는 기름진 음식, 술, 초콜릿, 카페인 음료(커피, 차, 탄산음료 등), 페퍼민트, 스피어민트, 향신료가 포함됩니다. 과체중이신 경우 식이 조절도 도움이 될 수 있습니다.",
-      ),
-      p(
-        "크랜베리 주스, 물에 희석한 사과 주스, 허브차(페퍼민트와 스피어민트 제외)는 마셔도 괜찮습니다. 물을 많이 마시십시오.",
-      ),
-      p(
-        "**커피 대체품:** Postum; Coffree (치커리, 무화과, 밀, 맥아 보리, 도토리를 섞은 스위스식 블렌드).",
-      ),
-    ],
-  },
+  unheaded(
+    p(
+      "위산 역류는 흔한 문제입니다. 담당 의사는 위산 역류를 악화시키는 것으로 알려진 음식과 음료를 피하도록 권고했습니다. 여기에는 기름진 음식, 술, 초콜릿, 카페인 음료(커피, 차, 탄산음료 등), 페퍼민트, 스피어민트, 향신료가 포함됩니다. 과체중이신 경우 식이 조절도 도움이 될 수 있습니다.",
+    ),
+    p(
+      "크랜베리 주스, 물에 희석한 사과 주스, 허브차(페퍼민트와 스피어민트 제외)는 마셔도 괜찮습니다. 물을 많이 마시십시오.",
+    ),
+    p(
+      "**커피 대체품:** Postum; Coffree (치커리, 무화과, 밀, 맥아 보리, 도토리를 섞은 스위스식 블렌드).",
+    ),
+  ),
   section("피해야 할 음식 및 음료", [
     avoids(
       "기름진 음식",
@@ -832,19 +824,17 @@ const antiRefluxKo: PrepSection[] = [
 ];
 
 const antiRefluxAr: PrepSection[] = [
-  {
-    blocks: [
-      p(
-        "ارتجاع حمض المعدة مشكلة شائعة. وقد أوصى طبيبك بأن تتجنب الأطعمة والمشروبات المعروفة بأنها تزيد ارتجاع حمض المعدة سوءًا. وتشمل هذه الأطعمة الدسمة، والكحول، والشوكولاتة، والمشروبات المحتوية على الكافيين (مثل القهوة والشاي والمشروبات الغازية)، والنعناع الفلفلي، والنعناع السنبلي، والتوابل. وإذا كنت تعاني من زيادة الوزن، فقد يساعد اتباع حمية غذائية أيضًا.",
-      ),
-      p(
-        "لا بأس بشرب عصير التوت البري، وعصير التفاح المخفف بالماء، وشاي الأعشاب (باستثناء النعناع الفلفلي والنعناع السنبلي). اشرب الكثير من الماء.",
-      ),
-      p(
-        "**بدائل القهوة:** Postum؛ وCoffree (خليط سويسري من الهندباء البرية (الشيكوريا) والتين والقمح والشعير المملّت وثمار البلوط).",
-      ),
-    ],
-  },
+  unheaded(
+    p(
+      "ارتجاع حمض المعدة مشكلة شائعة. وقد أوصى طبيبك بأن تتجنب الأطعمة والمشروبات المعروفة بأنها تزيد ارتجاع حمض المعدة سوءًا. وتشمل هذه الأطعمة الدسمة، والكحول، والشوكولاتة، والمشروبات المحتوية على الكافيين (مثل القهوة والشاي والمشروبات الغازية)، والنعناع الفلفلي، والنعناع السنبلي، والتوابل. وإذا كنت تعاني من زيادة الوزن، فقد يساعد اتباع حمية غذائية أيضًا.",
+    ),
+    p(
+      "لا بأس بشرب عصير التوت البري، وعصير التفاح المخفف بالماء، وشاي الأعشاب (باستثناء النعناع الفلفلي والنعناع السنبلي). اشرب الكثير من الماء.",
+    ),
+    p(
+      "**بدائل القهوة:** Postum؛ وCoffree (خليط سويسري من الهندباء البرية (الشيكوريا) والتين والقمح والشعير المملّت وثمار البلوط).",
+    ),
+  ),
   section("أطعمة ومشروبات يجب تجنبها", [
     avoids(
       "الأطعمة الدسمة",

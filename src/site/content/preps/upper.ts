@@ -6,7 +6,7 @@
 // VI/KO/AR bodies mirror the EN tree and are machine translations
 // (2026-07-08) pending native-speaker verification by clinic staff.
 
-import { checks, note, p, section, standardSections } from "./builders";
+import { checks, note, p, section, standardSections, unheaded } from "./builders";
 import type { Flavor } from "./builders";
 import { EN, ES_T, ES_O, VI, KO, AR } from "./common";
 import type { PrepDoc, PrepSection } from "./types";
@@ -44,81 +44,71 @@ const egd: PrepDoc = {
   sourceLangs: ["en", "es"],
   sections: {
     en: [
-      {
-        blocks: [
-          p(EN.readCarefully),
-          p("**The day before your procedure:** ___"),
-          note(
-            "**Do not eat solid foods after seven (7) PM.**",
-            "**Do not drink any liquids after midnight (12 AM).**",
-          ),
-          p(EN.appointmentLine),
-          note(EN.dayOfNpo),
-        ],
-      },
+      unheaded(
+        p(EN.readCarefully),
+        p("**The day before your procedure:** ___"),
+        note(
+          "**Do not eat solid foods after seven (7) PM.**",
+          "**Do not drink any liquids after midnight (12 AM).**",
+        ),
+        p(EN.appointmentLine),
+        note(EN.dayOfNpo),
+      ),
       ...standardSections(EN, { fiber: false }),
     ],
     es: [
-      {
-        blocks: [
-          p(ES_O.readCarefully),
-          p("**El día antes de su procedimiento:** ___"),
-          note(
-            "**No comer ni ingerir sólidos después de las 7:00 PM.**",
-            "**No ingerir líquidos después de la medianoche (12:00 AM).**",
-          ),
-          p(ES_O.appointmentLine),
-          note(ES_O.dayOfNpo),
-        ],
-      },
+      unheaded(
+        p(ES_O.readCarefully),
+        p("**El día antes de su procedimiento:** ___"),
+        note(
+          "**No comer ni ingerir sólidos después de las 7:00 PM.**",
+          "**No ingerir líquidos después de la medianoche (12:00 AM).**",
+        ),
+        p(ES_O.appointmentLine),
+        note(ES_O.dayOfNpo),
+      ),
 
       // The practice's Spanish EGD sheet includes the fiber reminder the
       // English sheet omits — kept per side (verified against the scan).
       ...standardSections(ES_O, { fiber: true }),
     ],
     vi: [
-      {
-        blocks: [
-          p(VI.readCarefully),
-          p("**Ngày trước ngày làm thủ thuật của quý vị:** ___"),
-          note(
-            "**Không ăn thức ăn đặc sau bảy (7) giờ tối.**",
-            "**Không uống bất kỳ chất lỏng nào sau nửa đêm (12 giờ đêm).**",
-          ),
-          p(VI.appointmentLine),
-          note(VI.dayOfNpo),
-        ],
-      },
+      unheaded(
+        p(VI.readCarefully),
+        p("**Ngày trước ngày làm thủ thuật của quý vị:** ___"),
+        note(
+          "**Không ăn thức ăn đặc sau bảy (7) giờ tối.**",
+          "**Không uống bất kỳ chất lỏng nào sau nửa đêm (12 giờ đêm).**",
+        ),
+        p(VI.appointmentLine),
+        note(VI.dayOfNpo),
+      ),
       ...standardSections(VI, { fiber: false }),
     ],
     ko: [
-      {
-        blocks: [
-          p(KO.readCarefully),
-          p("**시술 전날:** ___"),
-          note(
-            "**오후 7시 이후에는 고형 음식을 드시지 마십시오.**",
-            "**자정(밤 12시) 이후에는 어떤 액체도 마시지 마십시오.**",
-          ),
-          p(KO.appointmentLine),
-          note(KO.dayOfNpo),
-        ],
-      },
+      unheaded(
+        p(KO.readCarefully),
+        p("**시술 전날:** ___"),
+        note(
+          "**오후 7시 이후에는 고형 음식을 드시지 마십시오.**",
+          "**자정(밤 12시) 이후에는 어떤 액체도 마시지 마십시오.**",
+        ),
+        p(KO.appointmentLine),
+        note(KO.dayOfNpo),
+      ),
       ...standardSections(KO, { fiber: false }),
     ],
     ar: [
-      {
-        blocks: [
-          p(AR.readCarefully),
-          p("**اليوم السابق لإجرائك:** ___"),
-          note(
-            "**لا تأكل أطعمة صلبة بعد الساعة السابعة (7) مساءً.**",
-            "**لا تشرب أي سوائل بعد منتصف الليل (الساعة 12 صباحًا).**",
-          ),
-          p(AR.appointmentLine),
-          note(AR.dayOfNpo),
-        ],
-      },
+      unheaded(
+        p(AR.readCarefully),
+        p("**اليوم السابق لإجرائك:** ___"),
+        note(
+          "**لا تأكل أطعمة صلبة بعد الساعة السابعة (7) مساءً.**",
+          "**لا تشرب أي سوائل بعد منتصف الليل (الساعة 12 صباحًا).**",
+        ),
+        p(AR.appointmentLine),
+        note(AR.dayOfNpo),
+      ),
       ...standardSections(AR, { fiber: false }),
     ],
   },
@@ -131,9 +121,9 @@ function preparationsSheet(
   preparations: readonly string[],
 ): PrepSection[] {
   return [
-    { blocks: [p(f.readCarefully)] },
+    unheaded(p(f.readCarefully)),
     section(heading, [checks(...preparations)]),
-    { blocks: [p(f.appointmentLine), note(f.dayOfNpo)] },
+    unheaded(p(f.appointmentLine), note(f.dayOfNpo)),
     ...standardSections(f, { fiber: false }),
   ];
 }

@@ -4,7 +4,7 @@
 // Letting every locale carry its own source wording.
 
 import type { EN } from "./common";
-import type { PrepBlock, PrepSection } from "./types";
+import type { PrepBlock, PrepColumn, PrepSection } from "./types";
 
 type DeepReadonly<T> = T extends (...args: never[]) => void
   ? T
@@ -47,11 +47,13 @@ export function avoids(...items: readonly string[]): PrepBlock {
   return { kind: "list", style: "avoid", items };
 }
 
+/** One regimen of the dosing table: its title, then what the patient takes. */
+export function column(title: string, items: readonly string[]): PrepColumn {
+  return { title, items };
+}
+
 /** The dosing table: one column per regimen, and the line printed under it. */
-export function schedule(
-  columns: readonly { readonly title: string; readonly items: readonly string[] }[],
-  footer: string,
-): PrepBlock {
+export function schedule(columns: readonly PrepColumn[], footer: string): PrepBlock {
   return { kind: "schedule", columns, footer };
 }
 
@@ -63,6 +65,11 @@ export function table(head: readonly string[], rows: readonly string[][]): PrepB
 /** Blocks under a heading. */
 export function section(heading: string, blocks: readonly PrepBlock[]): PrepSection {
   return { heading, blocks };
+}
+
+/** Blocks that stand without a heading. */
+export function unheaded(...blocks: readonly PrepBlock[]): PrepSection {
+  return { blocks };
 }
 
 /** What to bring, the reminders (companion, rest, diabetic, medication), and the boxed
@@ -87,7 +94,7 @@ export function standardSections(
         ...(opts.fiber ? [f.fiber] : []),
       ),
     ]),
-    { blocks: [note(f.followUp)] },
+    unheaded(note(f.followUp)),
   ];
 }
 
@@ -99,7 +106,7 @@ export function colonoscopySheet(
   regimen: readonly PrepBlock[],
 ): PrepSection[] {
   return [
-    { blocks: [p(f.readCarefully), p(f.appointmentLine), note(f.dayOfNpo)] },
+    unheaded(p(f.readCarefully), p(f.appointmentLine), note(f.dayOfNpo)),
     ...standardSections(f, { fiber: true }),
     section(f.dayBeforeHeading, [
       p(f.noSolids),
