@@ -124,7 +124,7 @@ export function RescheduleFace({
 
 /** What a cancel tells the server about the request it managed: a day to
    call the patient again, or that the request closes. */
-export type CancelAfterwards =
+type CancelAfterwards =
   | { readonly outcome: "call_again"; readonly callAgainOn: string }
   | { readonly outcome: "close" };
 

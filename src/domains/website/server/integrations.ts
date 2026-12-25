@@ -22,7 +22,7 @@ const GITHUB_REPOSITORY_NAME = "westchase-gi";
 export const GITHUB_REPOSITORY_ID = 1289668601;
 const CANONICAL_REPOSITORY = `${GITHUB_ACCOUNT}/${GITHUB_REPOSITORY_NAME}`;
 
-export class GitHubApiError extends Error {
+class GitHubApiError extends Error {
   readonly status: number | null;
   readonly kind: "provider" | "invalid_response";
 

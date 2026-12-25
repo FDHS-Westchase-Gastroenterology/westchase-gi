@@ -5,7 +5,7 @@ import type { FocusEvent, KeyboardEvent } from "react";
 import { getDefaultClassNames } from "react-day-picker";
 import type { DayButtonProps } from "react-day-picker";
 
-import { Calendar, dateToDay, parseDay } from "@/design/ui/calendar";
+import { Calendar } from "@/design/ui/calendar";
 import { Popover, PopoverTrigger } from "@/design/ui/popover";
 import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
 
@@ -16,6 +16,16 @@ import type { TakenTime } from "./card-booking-model";
 import type { CardMonthStatus } from "./use-record-booking";
 
 import "./booking.css";
+
+function parseDay(day: string): Date {
+  return new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+}
+
+function dateToDay(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
 
 /* The record card's month when a linked patient is being booked (issue
    #344; Figma Ypf9ohpRcGWF5C9T9bSvWW, sections 09d–09f). Every day with an

@@ -27,7 +27,7 @@ const REVIEW_DESTINATIONS = new Set<string>([
 ]);
 
 /** Coarse device class from pointer and width — no user-agent sniffing. */
-export function deviceClass(): DeviceClass {
+function deviceClass(): DeviceClass {
   try {
     const coarse = window.matchMedia("(pointer: coarse)").matches;
     const width = window.innerWidth;

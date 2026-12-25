@@ -10,6 +10,7 @@ import { Button } from "@/design/ui/button";
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/design/ui/menu";
 import { showUndoToast } from "@/design/ui/undo-toast";
 import { changeStaffRole, deactivateStaff, resendStaffInvite } from "@/domains/staff/actions";
+import { ROLE_NAMES } from "@/domains/staff/contract/accounts";
 import type { InviteStaffResult, StaffMember } from "@/domains/staff/contract/accounts";
 import { STAFF_ROLES, parseStaffRole } from "@/platform/session/roles";
 import type { StaffRole } from "@/platform/session/roles";
@@ -20,7 +21,7 @@ import { ConfirmDialog } from "@/portal/screens/settings/shared/settings-dialog"
 import { SettingsHeader } from "@/portal/screens/settings/shared/settings-header";
 import { useLeaveAddress, useServerValue } from "@/portal/screens/settings/shared/settings-hooks";
 
-import { InviteDialog, ROLE_NAMES } from "./invite-dialog";
+import { InviteDialog } from "./invite-dialog";
 import type { SentInvite } from "./invite-dialog";
 
 import "@/portal/screens/settings/settings.css";

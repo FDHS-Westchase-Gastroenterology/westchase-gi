@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect } from "react";
 
 import {
   PortalFeedbackMessage,
@@ -15,7 +14,7 @@ import type {
   ReviewTargetKey,
 } from "@/portal/screens/flyers/review-flyers";
 
-import { clearPrintMarks, FEEDBACK_SOURCE } from "./flyer-output";
+import { FEEDBACK_SOURCE, usePrintMarks } from "./flyer-output";
 import { PrintSeveralMenu } from "./print-several-menu";
 
 import "@/portal/screens/flyers/review-flyers.css";
@@ -97,21 +96,7 @@ function ReviewFlyerPrinterBody({
   flyers,
   files,
 }: Readonly<{ flyers: readonly ReviewFlyer[]; files: ReviewFlyerFiles }>) {
-  useEffect(() => {
-    const beforePrint = () => {
-      const currentPrint = document.body.dataset.reviewFlyerPrint;
-      if (currentPrint === undefined || currentPrint === "") {
-        document.body.dataset.reviewFlyerPrint = "practice";
-      }
-    };
-    window.addEventListener("beforeprint", beforePrint);
-    window.addEventListener("afterprint", clearPrintMarks);
-    return () => {
-      window.removeEventListener("beforeprint", beforePrint);
-      window.removeEventListener("afterprint", clearPrintMarks);
-      clearPrintMarks();
-    };
-  }, []);
+  usePrintMarks();
 
   const printable = flyers.flatMap((flyer) => {
     const code = flyerCodeFile(flyer, files[flyer.key] ?? NO_FILES);

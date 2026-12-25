@@ -8,7 +8,7 @@
 
 import type { Bi } from "@/domains/practice/types";
 
-export interface ResourceLink {
+interface ResourceLink {
   topic: Bi;
   org: string;
   url: string;

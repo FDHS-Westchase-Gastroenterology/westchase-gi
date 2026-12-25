@@ -142,7 +142,7 @@ export const PLACEHOLDER_SUGGESTIONS: readonly FilterSuggestion[] = [
 ];
 
 /** The most ghosts the bar offers at once; more reads as a second menu. */
-export const SUGGESTION_LIMIT = 4;
+const SUGGESTION_LIMIT = 4;
 
 /** One ghost's identity: the dimension *and* the value, since two ghosts may share a dimension. */
 export function suggestionId(suggestion: Readonly<Pick<FilterSuggestion, "key" | "raw">>): string {
@@ -200,7 +200,7 @@ export function suggestionRaw(
 }
 
 /** The filters the bar would carry after activating a ghost, in pill order. */
-export function withSuggestion(
+function withSuggestion(
   active: readonly Readonly<ActiveFilter>[],
   suggestion: Readonly<Pick<FilterSuggestion, "key" | "raw">>,
 ): ActiveFilter[] {

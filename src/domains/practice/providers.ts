@@ -659,7 +659,7 @@ export const physicians: Physician[] = [
   },
 ];
 
-export interface NursePractitioner {
+interface NursePractitioner {
   id: string;
   name: string;
   credentials: string;
@@ -670,7 +670,7 @@ export interface NursePractitioner {
   alt: Bi;
 }
 
-export interface NursePractitionerGroup {
+interface NursePractitionerGroup {
   individuals: NursePractitioner[];
   /** The card's closing band — the joint framing for the shared material. */
   sharedTagline: { heading: Bi; sub: Bi };
@@ -850,7 +850,7 @@ export const nursePractitioners: NursePractitionerGroup = {
   card: { src: "/images/staff/nurse-practitioners.png", width: 1022, height: 1533 },
 };
 
-export interface Biologic {
+interface Biologic {
   brand: string;
   generic: string;
   indication: Bi;

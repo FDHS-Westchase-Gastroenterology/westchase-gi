@@ -5,7 +5,7 @@ import { addDays, noon, practiceDate } from "./week-calendar";
 // The staff shell reads time the way the front desk does — "since
 // Yesterday", "since Friday" — not as raw durations.
 
-export type FollowUpChoice =
+type FollowUpChoice =
   | { kind: "this_afternoon" }
   | { kind: "tomorrow_morning" }
   | { kind: "friday" }

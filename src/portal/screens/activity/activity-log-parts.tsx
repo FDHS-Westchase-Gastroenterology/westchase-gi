@@ -374,58 +374,61 @@ export function ActivityHiddenLine({
   );
 }
 
-/** What the feed holds: a failure, an empty state, or the days. */
-export function ActivityFeed({
-  log,
-  at,
-  sentinel,
-}: Readonly<{ log: ActivityReader; at: Date; sentinel: RefObject<HTMLDivElement | null> }>) {
-  const { failed, hidden, loading, rows, shown } = log;
-  const quiet = !hasFilters(shown.filters) && shown.query === "" && hidden === 0;
-  let notice: Parameters<typeof ActivityNotice>[0] | null = null;
+function feedNotice(
+  log: ActivityReader,
+  quiet: boolean,
+): Parameters<typeof ActivityNotice>[0] | null {
+  const { failed, hidden, rows, shown } = log;
   if (failed === "unavailable" || failed === "unauthorized") {
-    notice = {
+    return {
       testId: "activity-error",
       icon: Activity,
       title: "The log could not be loaded",
       text: "Nothing was changed. Check the connection, then try again.",
       action: { label: "Try again", onClick: log.retry },
     };
-  } else if (failed === "invalid_command") {
-    notice = {
+  }
+  if (failed === "invalid_command") {
+    return {
       testId: "activity-invalid",
       icon: Search,
       title: "That search or filter could not be applied",
       text: "A search can hold up to eight words. Shorten it, or clear the filters to see everything.",
       action: { label: "Clear all", onClick: log.clearAll },
     };
-  } else if (rows.length === 0) {
-    if (quiet) {
-      notice = FIRST_DAY_NOTICE;
-    } else if (
-      activityHref(shown.filters) === "/admin/audit?category=appointments" &&
-      shown.query === ""
-    ) {
-      notice = {
-        testId: "activity-empty-appointments",
-        icon: Calendar,
-        title: "No appointment changes yet",
-        text: "Bookings, check-ins, moves and cancellations appear here as soon as someone makes one.",
-        action: { label: "Show everything", onClick: log.clearAll },
-      };
-    } else {
-      notice = {
-        testId: "activity-empty-filtered",
-        icon: Search,
-        title: log.filtered ? "Nothing matches" : "Nothing to show",
-        text:
-          hidden > 0
-            ? `${hidden.toLocaleString("en-US")} ${hidden === 1 ? "change is" : "changes are"} hidden by these filters.`
-            : "No change fits this search and these filters.",
-        action: { label: "Clear all", testId: "activity-clear-all", onClick: log.clearAll },
-      };
-    }
   }
+  if (rows.length > 0) return null;
+  if (quiet) return FIRST_DAY_NOTICE;
+  if (activityHref(shown.filters) === "/admin/audit?category=appointments" && shown.query === "") {
+    return {
+      testId: "activity-empty-appointments",
+      icon: Calendar,
+      title: "No appointment changes yet",
+      text: "Bookings, check-ins, moves and cancellations appear here as soon as someone makes one.",
+      action: { label: "Show everything", onClick: log.clearAll },
+    };
+  }
+  return {
+    testId: "activity-empty-filtered",
+    icon: Search,
+    title: log.filtered ? "Nothing matches" : "Nothing to show",
+    text:
+      hidden > 0
+        ? `${hidden.toLocaleString("en-US")} ${hidden === 1 ? "change is" : "changes are"} hidden by these filters.`
+        : "No change fits this search and these filters.",
+    action: { label: "Clear all", testId: "activity-clear-all", onClick: log.clearAll },
+  };
+}
+
+/** What the feed holds: a failure, an empty state, or the days. */
+export function ActivityFeed({
+  log,
+  at,
+  sentinel,
+}: Readonly<{ log: ActivityReader; at: Date; sentinel: RefObject<HTMLDivElement | null> }>) {
+  const { hidden, loading, rows, shown } = log;
+  const quiet = !hasFilters(shown.filters) && shown.query === "" && hidden === 0;
+  const notice = feedNotice(log, quiet);
   return (
     <section
       className="wgi-activity-feed"

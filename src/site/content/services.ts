@@ -5,7 +5,7 @@
 
 import type { Bi } from "@/domains/practice/types";
 
-export type Bilingual = Bi;
+type Bilingual = Bi;
 
 export const conditions: Bilingual[] = [
   {

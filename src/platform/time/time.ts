@@ -6,7 +6,7 @@ export const appointmentStartSchema = z.strictObject({
   date: z.iso.date().refine((date) => !date.startsWith("0000-")),
   time: appointmentTimeSchema,
 });
-export type AppointmentStart = z.infer<typeof appointmentStartSchema>;
+type AppointmentStart = z.infer<typeof appointmentStartSchema>;
 
 const practiceDateTime = new Intl.DateTimeFormat("en-CA", {
   timeZone: PRACTICE_TIME_ZONE,

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
 import { recordAudit } from "@/domains/activity/server/audit";
+import { packetChoice, retryHref } from "@/domains/requests/contract/print-selection";
+import type { PacketChoice } from "@/domains/requests/contract/print-selection";
 import {
   prepareIdRequestPrintPacket,
   prepareStatusRequestPrintPacket,
@@ -10,12 +12,9 @@ import { requireRole } from "@/platform/session/auth";
 import {
   InvalidPrintList,
   MissingRequest,
-  packetChoice,
   PrintPacket,
   PrintUnavailable,
-  retryHref,
 } from "@/portal/parts/print-requests/print-packet";
-import type { PacketChoice } from "@/portal/parts/print-requests/print-packet";
 
 export const metadata: Metadata = {
   title: "Print appointment requests | Staff portal",

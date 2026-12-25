@@ -79,7 +79,7 @@ function serverErrorFor(
   return VALIDATION_COPY.get(code) ?? FIELD_FALLBACK[field];
 }
 
-export interface FieldChecks {
+interface FieldChecks {
   readonly errorOf: (field: CheckedField) => string | null;
   readonly checkOnBlur: (field: CheckedField, value: string) => void;
   readonly recheck: (field: CheckedField, value: string) => void;

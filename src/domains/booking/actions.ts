@@ -38,7 +38,7 @@ import { patientForRequest } from "./server/register";
    command carries the patient and no source request. A command with
    neither is refused as invalid. */
 
-export type CardMonthOutcome =
+type CardMonthOutcome =
   | {
       readonly ok: true;
       readonly types: readonly CardType[];

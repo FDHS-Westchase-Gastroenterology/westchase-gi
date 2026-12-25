@@ -18,7 +18,7 @@ const staffRowSchema = z.object({
   created_at: z.string(),
 }) satisfies z.ZodType<Omit<StaffMember, "lastSignInAt">>;
 
-export interface StaffList {
+interface StaffList {
   /** People who have signed in first, by name, then pending invites, oldest first. */
   readonly staff: StaffMember[];
   /** Auth could not say when people last signed in, which is not the same as never. */

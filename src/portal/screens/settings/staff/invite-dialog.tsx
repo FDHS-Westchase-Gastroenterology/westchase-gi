@@ -5,17 +5,13 @@ import { useRef, useState } from "react";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { SegmentedControl } from "@/design/ui/segmented-control";
 import { inviteStaff } from "@/domains/staff/actions";
+import { ROLE_NAMES } from "@/domains/staff/contract/accounts";
 import type { InviteStaffResult } from "@/domains/staff/contract/accounts";
 import type { StaffRole } from "@/platform/session/roles";
 import { FormDialog, TextField } from "@/portal/screens/settings/shared/settings-dialog";
 
 /* Invite someone (issue #355, Figma St4): one email and a role, with the
    role's reach explained under the control. */
-
-export const ROLE_NAMES = {
-  staff: "Front desk",
-  admin: "Admin",
-} as const satisfies Record<StaffRole, string>;
 
 const ROLE_REACH = {
   staff:

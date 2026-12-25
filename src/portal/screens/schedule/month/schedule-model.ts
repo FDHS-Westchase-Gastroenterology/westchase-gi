@@ -25,9 +25,9 @@ const MID_SHARE = 0.5;
 const HIGH_SHARE = 0.75;
 
 /** The four availability steps, emptiest first; the legend reads the same order. */
-export type ScheduleTone = "low" | "mid" | "high" | "full";
+type ScheduleTone = "low" | "mid" | "high" | "full";
 
-export interface PreviewProvider {
+interface PreviewProvider {
   readonly id: string;
   readonly name: string;
   readonly locations: string;
@@ -64,7 +64,7 @@ export type ScheduleCell =
       readonly preview: DayPreview;
     });
 
-export interface ScheduleColumn {
+interface ScheduleColumn {
   readonly label: string;
   /** Closed every day this month: the column narrows. */
   readonly narrow: boolean;
@@ -79,7 +79,7 @@ export interface ScheduleMonth {
   readonly weeks: readonly (readonly ScheduleCell[])[];
 }
 
-export function weekdayOf(date: string): number {
+function weekdayOf(date: string): number {
   return noon(date).getUTCDay();
 }
 
@@ -94,13 +94,13 @@ export function parseMonth(value: string | readonly string[] | undefined): strin
   return parsed.success ? parsed.data : null;
 }
 
-export function shiftMonth(month: string, by: number): string | null {
+function shiftMonth(month: string, by: number): string | null {
   const [year, index] = month.split("-").map(Number);
   const shifted = new Date(Date.UTC(year, index - 1 + by, 1));
   return parseMonth(shifted.toISOString().slice(0, 7));
 }
 
-export function toneFor(status: "open" | "full", bookedShare: number): ScheduleTone {
+function toneFor(status: "open" | "full", bookedShare: number): ScheduleTone {
   if (status === "full") return "full";
   if (bookedShare >= HIGH_SHARE) return "high";
   if (bookedShare >= MID_SHARE) return "mid";

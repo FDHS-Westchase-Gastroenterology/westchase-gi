@@ -4,7 +4,7 @@ import { ATTENTION_BUCKETS } from "@/domains/requests/contract/workflow";
 import type { AttentionBucket, RequestStatus } from "@/domains/requests/contract/workflow";
 import { practiceDayNumber, previousBusinessMorningBoundary } from "@/platform/time/business-time";
 
-export interface QueueAttentionRow {
+interface QueueAttentionRow {
   id: string;
   status: RequestStatus;
   created_at: string;

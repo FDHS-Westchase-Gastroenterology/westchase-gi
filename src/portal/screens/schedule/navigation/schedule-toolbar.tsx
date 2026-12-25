@@ -30,7 +30,7 @@ import "@/portal/screens/schedule/day/schedule-day.css";
 /* Schedule navigation context, keyboard shortcuts + popover list, and shared
    header controls (date arrows + Today + search + Day/Week/Month switch). */
 
-export type ScheduleView = "day" | "week" | "month";
+type ScheduleView = "day" | "week" | "month";
 
 export type CssVars = CSSProperties & Record<`--${string}`, string | number>;
 

@@ -188,7 +188,7 @@ export function squeezeOptions(availability: Readonly<MonthAvailability>) {
 
 /* ---- The booking draft ---- */
 
-export interface BookingDraft {
+interface BookingDraft {
   readonly month: string;
   readonly typeId: string | null;
   readonly day: string;
@@ -363,7 +363,7 @@ export function bookRefusal(code: SchedulingFailureCode): BookRefusal | null {
 
 export type StripAction = "retry-read" | "next-month" | "retry-book" | "reload";
 
-export interface BookingStripLine {
+interface BookingStripLine {
   readonly label: string;
   readonly value: string;
   readonly detail: string | null;

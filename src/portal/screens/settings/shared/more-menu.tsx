@@ -29,10 +29,13 @@ export function MoreMenu({
   widthClass?: string;
   items: readonly MoreMenuItem[];
 }>) {
-  const groups: MoreMenuItem[][] = [];
+  const groups: { key: string; items: MoreMenuItem[] }[] = [];
   for (const item of items) {
-    if (item.separated === true || groups.length === 0) groups.push([item]);
-    else groups.at(-1)?.push(item);
+    if (item.separated === true || groups.length === 0) {
+      groups.push({ key: item.label, items: [item] });
+    } else {
+      groups.at(-1)?.items.push(item);
+    }
   }
 
   return (
@@ -41,11 +44,11 @@ export function MoreMenu({
         <Ellipsis aria-hidden="true" width={15} height={15} />
       </MenuTrigger>
       <MenuContent align="end" className={widthClass}>
-        {groups.map((group, index) => (
-          <Fragment key={group[0]?.label ?? String(index)}>
-            {index > 0 ? <MenuSeparator /> : null}
+        {groups.map((group) => (
+          <Fragment key={group.key}>
+            {group !== groups[0] ? <MenuSeparator /> : null}
             <MenuGroup>
-              {group.map((item) => (
+              {group.items.map((item) => (
                 <MenuItem key={item.label} data-action={item.action} onClick={item.onSelect}>
                   {item.label}
                 </MenuItem>

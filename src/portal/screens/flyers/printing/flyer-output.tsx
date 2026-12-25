@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "cn";
+import { useEffect } from "react";
 import type { ComponentProps } from "react";
 
 import { useOutputGuard } from "@/design/output-feedback";
@@ -23,11 +24,30 @@ export type PrintTarget = Readonly<
 >;
 
 /** Clear what the last print marked: the page's target and any chosen flyers. */
-export function clearPrintMarks() {
+function clearPrintMarks() {
   delete document.body.dataset.reviewFlyerPrint;
   for (const flyer of document.querySelectorAll("[data-review-flyer-chosen]")) {
     flyer.removeAttribute("data-review-flyer-chosen");
   }
+}
+
+/** Default browser Print to the whole-practice flyer and clear print marks afterwards. */
+export function usePrintMarks() {
+  useEffect(() => {
+    const beforePrint = () => {
+      const currentPrint = document.body.dataset.reviewFlyerPrint;
+      if (currentPrint === undefined || currentPrint === "") {
+        document.body.dataset.reviewFlyerPrint = "practice";
+      }
+    };
+    window.addEventListener("beforeprint", beforePrint);
+    window.addEventListener("afterprint", clearPrintMarks);
+    return () => {
+      window.removeEventListener("beforeprint", beforePrint);
+      window.removeEventListener("afterprint", clearPrintMarks);
+      clearPrintMarks();
+    };
+  }, []);
 }
 
 function printFlyers(target: PrintTarget) {

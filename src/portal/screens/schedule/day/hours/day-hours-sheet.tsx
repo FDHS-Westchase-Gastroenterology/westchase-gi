@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, startTransition, use, useRef, useState } from "react";
+import { createContext, startTransition, use, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import { toast } from "sonner";
 
@@ -484,8 +484,9 @@ function HoursSheet({
   const editor = useHoursEditor(hours, onClosed);
   const { scope, lock } = editor;
   const titleId = `${hours.date}-hours-title`;
-  const span = sheetSpan(hours.locations);
+  const span = useMemo(() => sheetSpan(hours.locations), [hours.locations]);
   const now = scope === "date" ? nowMinute(hours) : null;
+  const sheetContext = useMemo(() => ({ hours, span, now, editor }), [hours, span, now, editor]);
   const added = editor.changed.filter(
     (provider) =>
       baselineOf(provider, scope).length === 0 && worksAhead(editor.draftOf(provider), lock),
@@ -523,7 +524,7 @@ function HoursSheet({
       }}
     >
       <PopoverContainer value={editor.dialog}>
-        <HoursSheetContext value={{ hours, span, now, editor }}>
+        <HoursSheetContext value={sheetContext}>
           <header className="wgi-hours-head">
             <h2 id={titleId} className="portal-confirm-dialog-title">
               Hours for {shortDate(hours.date).split(",").at(0)}, {longDate(hours.date)}

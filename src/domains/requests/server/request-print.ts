@@ -21,7 +21,7 @@ const POSTGRES_TIMESTAMP_RE =
  * `preparedAt` is the one ISO time the whole packet was read at; every page
  * prints it.
  */
-export type RequestPrintPacketResult =
+type RequestPrintPacketResult =
   | { ok: true; records: FullRecord[]; preparedAt: string }
   | { ok: false; reason: "unavailable" | "missing" };
 

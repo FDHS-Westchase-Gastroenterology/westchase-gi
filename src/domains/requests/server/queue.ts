@@ -38,7 +38,7 @@ export interface QueueRow {
   patientId: string | null;
 }
 
-export type AttentiveQueueRow = AttentiveRow<QueueRow>;
+type AttentiveQueueRow = AttentiveRow<QueueRow>;
 
 /** A queue row that also knows who last worked it (newest audit actor). */
 export type WorkedQueueRow = AttentiveQueueRow & { lastActivityBy: string | null };

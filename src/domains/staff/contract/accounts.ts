@@ -1,5 +1,10 @@
 import type { StaffRole } from "@/platform/session/roles";
 
+export const ROLE_NAMES = {
+  staff: "Front desk",
+  admin: "Admin",
+} as const satisfies Record<StaffRole, string>;
+
 export type ManagementFailureCode = "invalid" | "not_found" | "conflict" | "unavailable";
 
 export interface ManagementFailure {

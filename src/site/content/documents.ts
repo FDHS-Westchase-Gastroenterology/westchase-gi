@@ -9,7 +9,7 @@ import type { Bi } from "@/domains/practice/types";
 
 export type DocCategory = "new-patient" | "procedure-prep" | "disease-info";
 
-export interface PracticeDocument {
+interface PracticeDocument {
   id: string;
   category: DocCategory;
   label: Bi;

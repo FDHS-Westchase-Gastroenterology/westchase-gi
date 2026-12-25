@@ -117,7 +117,7 @@ export const TIME_LABELS = {
   any: `${TIME_CHOICES.any} time`,
 } as const satisfies Record<RequestTime, string>;
 
-export const LOCALE_LABELS = {
+const LOCALE_LABELS = {
   en: "English",
   es: "Spanish",
   vi: "Vietnamese",

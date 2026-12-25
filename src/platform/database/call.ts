@@ -4,19 +4,47 @@ import type { z } from "zod";
 
 import type { Json } from "@/platform/json";
 
+import { openDatabase } from "./client";
 import type { Database } from "./client";
-import { database } from "./database";
 import type { DatabaseFunctionArgs, DatabaseFunctionName } from "./function-types";
 import { rpc } from "./rpc";
 import type { RpcResult } from "./rpc";
 import { serviceClient } from "./service-client";
 import type { ServiceClient } from "./service-client";
+import { DatabaseNotConfigured, databaseSource } from "./source";
+import type { DatabaseSource } from "./source";
 
 const CALL_TIMEOUT_MS = 10_000;
 
 /* The functions called over the direct Postgres connection. Every other one goes through the
    Supabase client. This is the only place that chooses. */
 const DIRECT_FUNCTIONS: ReadonlySet<DatabaseFunctionName> = new Set(["portal_read_activity"]);
+
+let sharedDatabase: Database | undefined;
+
+/* `database()`'s callers answer `unavailable` without saying why, so this line is the one trace
+   a deploy without a database leaves. */
+function configuredSource(): DatabaseSource {
+  try {
+    return databaseSource();
+  } catch (error) {
+    if (error instanceof DatabaseNotConfigured) console.error(`[db] ${error.message}`);
+    throw error;
+  }
+}
+
+/**
+ * The portal's direct Postgres pool: opened lazily on first use so a build without a database
+ * still succeeds; without one, logs `[db] POSTGRES_URL is not set` and throws
+ * `DatabaseNotConfigured`, which `attempt()` turns into `unavailable`.
+ */
+function database(): Database {
+  if (sharedDatabase === undefined) {
+    const { postgresUrl, supabaseUrl: apiUrl } = configuredSource();
+    sharedDatabase = openDatabase(postgresUrl, apiUrl);
+  }
+  return sharedDatabase;
+}
 
 /** A connection a test or a script opened itself. */
 export type CallConnection = Database | ServiceClient;
