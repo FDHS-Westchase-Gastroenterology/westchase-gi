@@ -4,8 +4,6 @@ import { createHmac } from "node:crypto";
 
 import { z } from "zod";
 
-import { clientAddress } from "@/platform/http/client-address";
-
 import { attempt } from "./call";
 import { serviceClient, serviceRoleKey } from "./service-client";
 import type { ServiceClient } from "./service-client";
@@ -17,11 +15,47 @@ interface RateLimit {
   readonly windowSeconds: number;
 }
 
+function nonEmpty(entry: string | undefined): string | null {
+  const trimmed = entry?.trim();
+  return trimmed === undefined || trimmed === "" ? null : trimmed;
+}
+
 /**
- * Who a public endpoint counts: the address our own proxy added (see `clientAddress`), not one
- * the client sent. Callers without an address share the "missing" bucket.
+ * TRUSTED_PROXY_HOPS, unset or empty meaning 1. Any other value that is not a positive integer
+ * throws: a mistyped count would otherwise put every client in the wrong bucket silently.
  */
-export function rateLimitClient(headers: Headers): string {
+function trustedProxyHops(): number {
+  const configured = process.env.TRUSTED_PROXY_HOPS;
+  if (configured === undefined || configured === "") return 1;
+  if (!/^[1-9]\d*$/.test(configured)) {
+    throw new Error(`TRUSTED_PROXY_HOPS must be a positive integer; got "${configured}"`);
+  }
+  return Number(configured);
+}
+
+/**
+ * The client's address as our outermost proxy saw it, or null when no proxy reported one.
+ * On Vercel (VERCEL=1) the edge overwrites X-Forwarded-For and sets X-Vercel-Forwarded-For to the
+ * single client address; elsewhere X-Vercel-Forwarded-For is ignored and TRUSTED_PROXY_HOPS counts
+ * from the right of X-Forwarded-For.
+ */
+function clientAddress(headers: Headers): string | null {
+  if (process.env.VERCEL === "1") {
+    const forwardedFor = headers.get("x-vercel-forwarded-for") ?? headers.get("x-forwarded-for");
+    return nonEmpty(forwardedFor?.split(",", 1)[0]);
+  }
+
+  const forwardedFor = headers.get("x-forwarded-for");
+  if (forwardedFor === null) return null;
+  const entries = forwardedFor.split(",");
+  return nonEmpty(entries[Math.max(entries.length - trustedProxyHops(), 0)]);
+}
+
+/**
+ * Who a public endpoint counts: the address our own proxy added, not one the client sent.
+ * Callers without an address share the "missing" bucket.
+ */
+function rateLimitClient(headers: Headers): string {
   return (clientAddress(headers) ?? "missing").toLowerCase();
 }
 

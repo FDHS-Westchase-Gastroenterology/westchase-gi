@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
@@ -22,8 +24,6 @@ import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 import { STAFF_ROLES } from "@/platform/session/roles";
 import type { StaffRole } from "@/platform/session/roles";
 import { ADDRESS_PATTERN } from "@/platform/text/mailbox";
-
-import { sendStaffSetupLink } from "./management-email";
 
 const STAFF_BAN_DURATION = "876000h";
 
@@ -50,6 +50,48 @@ const staffRoleSchema = z.strictObject({
 
 function failure(code: ManagementFailureCode, error: string): ManagementFailure {
   return { ok: false, code, error };
+}
+
+function staffSetupUrl(confirmationUrl: string, tokenHash: string, type: PasswordAuthFlow): string {
+  const setupUrl = new URL(confirmationUrl);
+  setupUrl.hash = new URLSearchParams({
+    token_hash: tokenHash,
+    type,
+  }).toString();
+  return setupUrl.toString();
+}
+
+async function sendStaffSetupLink({
+  email,
+  confirmationUrl,
+  tokenHash,
+  type,
+  userId,
+}: Readonly<{
+  email: string;
+  confirmationUrl: string;
+  tokenHash: string;
+  type: PasswordAuthFlow;
+  userId: string;
+}>): Promise<Extract<InviteStaffResult, { ok: true }>> {
+  const setupUrl = staffSetupUrl(confirmationUrl, tokenHash, type);
+  const tokenDigest = createHash("sha256").update(tokenHash).digest("hex").slice(0, 32);
+  const outcome = await sendPortalEmail({
+    purpose: "staff_invite",
+    to: email,
+    subject: "Set up your Westchase GI portal access",
+    text: [
+      "You have been invited to the Westchase GI staff portal.",
+      "Use this one-time link to choose your password:",
+      setupUrl,
+      "If the link has expired, ask a portal administrator for a new invitation. If you did not expect this invitation, contact the Westchase GI office directly.",
+    ].join("\n\n"),
+    idempotencyKey: `staff-setup/${type}/${userId}/${tokenDigest}`,
+  });
+
+  return outcome.status === "accepted"
+    ? { ok: true, delivery: "accepted" }
+    : { ok: true, delivery: "failed", fallbackSetupUrl: setupUrl };
 }
 
 function normalizeEmail(email: string): string {
@@ -213,7 +255,7 @@ export async function inviteAccount(
     return rollbackInvite(db, user.id, "unavailable", "The staff account could not be created.");
   }
 
-  return sendStaffSetupLink(sendPortalEmail, {
+  return sendStaffSetupLink({
     email,
     confirmationUrl,
     tokenHash,
@@ -312,7 +354,7 @@ export async function resendInvite(
     return failure("unavailable", "The staff invitation could not be renewed.");
   }
 
-  return sendStaffSetupLink(sendPortalEmail, {
+  return sendStaffSetupLink({
     email: profile.email,
     confirmationUrl,
     tokenHash,

@@ -1122,7 +1122,7 @@ the adapter or database. The matching change-type check matrix is
 | Activity sentences and filters | `portal/screens/activity/audit-sentences.ts`, `domains/activity/contract/activity-contracts.ts` | `domains/activity/server/activity.ts` (the read, scoped by role), `portal/screens/activity/activity-model.ts` |
 | The administrator's Technical record | `domains/activity/server/technical-record-rows.ts` | `portal/screens/activity/technical/technical-record.tsx` |
 | Review flyers | `domains/practice/review-targets.json` | `portal/screens/flyers/`, `private/review-flyers/`, `scripts/verify-review-flyers.mjs` |
-| Email | `domains/notifications/server/intake-notification.ts` or `domains/staff/server/management-email.ts` for the words | `platform/email/email.ts` for the interface, `platform/email/email-provider.ts` for the adapter |
+| Email | `domains/notifications/server/intake-notification.ts` or `domains/staff/server/management.ts` for the words | `platform/email/email.ts` for the interface, `platform/email/email-provider.ts` for the adapter |
 
 ### Across both products
 

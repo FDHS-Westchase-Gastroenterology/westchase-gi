@@ -35,7 +35,7 @@ export interface PortalSessionUser {
 /** Who an operation is done for: the signed-in staff member, as requireRole returned them. */
 export type Actor = Readonly<Pick<PortalSessionUser, "id" | "email" | "role">>;
 
-export interface StaffTourRecord {
+interface StaffTourRecord {
   readonly tour: StaffTour;
   readonly status: StaffTourStatus;
   readonly recordedAt: string;
@@ -46,7 +46,7 @@ export type PortalStaffAuthState = Omit<PortalSessionUser, "onboardedAt"> & {
   onboardedAt: string | null;
 };
 
-export interface RequireRoleOptions {
+interface RequireRoleOptions {
   unauthenticated?: "redirect" | "throw";
 }
 
@@ -68,10 +68,7 @@ const staffTourRowSchema = z.object({
 });
 
 /** A tour started from Help runs first; otherwise the role's tour runs until it has a record. */
-export function pendingTourFor(
-  role: StaffRole,
-  tours: readonly StaffTourRecord[],
-): StaffTour | null {
+function pendingTourFor(role: StaffRole, tours: readonly StaffTourRecord[]): StaffTour | null {
   const own = roleTour(role);
   const open = new Set<StaffTour>(toursForRole(role));
   const pending: StaffTour[] = [];
