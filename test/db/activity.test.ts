@@ -235,7 +235,7 @@ void describe("readActivity against the database", () => {
     const [counts] = z
       .tuple([z.object({ shown: z.array(z.number()), stored: z.array(z.number()) })])
       .parse(
-        await db.transaction((sql) =>
+        await db.transaction(async (sql) =>
           sql.unsafe(`
             with whole as materialized (select * from ${WHOLE_LOG})
             select json_build_array(
@@ -352,7 +352,7 @@ void describe("readActivity against the database", () => {
   /* Every stored change is in the log, or is one of the kinds left out by name. */
   void it("leaves out no stored change it does not name", async () => {
     const [row] = z.tuple([z.object({ missing: textList })]).parse(
-      await db.transaction((sql) =>
+      await db.transaction(async (sql) =>
         sql.unsafe(
           `with whole as materialized (select source, id, category, appointment_action from ${WHOLE_LOG})
            select coalesce(json_agg(distinct kind), '[]') as missing from (
@@ -466,7 +466,7 @@ void describe("readActivity against the database", () => {
         z.object({ options: textList, readers: textList, write: z.boolean(), config: textList }),
       ])
       .parse(
-        await db.transaction((sql) =>
+        await db.transaction(async (sql) =>
           sql.unsafe(`
             select c.reloptions as options,
               (select json_agg(r order by r) from unnest(array['anon', 'authenticated', 'service_role']) r
