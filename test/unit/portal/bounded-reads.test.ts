@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { boundedReadFetch } from "@/lib/portal/infrastructure/bounded-reads";
-import { serviceClient } from "@/lib/portal/infrastructure/server";
+import { serviceClient } from "@/platform/database/service-client";
+import { boundedReadFetch } from "@/platform/http/bounded-reads";
 
 const URL_UNDER_TEST = "https://outage-test.supabase.co/rest/v1/thing";
 const LONG_MS = 5000;

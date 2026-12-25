@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { X509Certificate } from "node:crypto";
 import { describe, it } from "node:test";
 
-import { SUPABASE_ROOT_CA } from "@/lib/db/supabase-root-ca";
+import { SUPABASE_ROOT_CA } from "@/platform/database/supabase-root-ca";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -24,7 +24,7 @@ void describe("the pinned Supabase root", () => {
     assert.ok(
       new Date(root.validTo).getTime() - Date.now() > 90 * DAY_MS,
       `Supabase Root 2021 CA expires ${root.validTo}; take its replacement from the project's ` +
-        "Database settings and update src/lib/db/supabase-root-ca.ts",
+        "Database settings and update src/platform/database/supabase-root-ca.ts",
     );
   });
 });

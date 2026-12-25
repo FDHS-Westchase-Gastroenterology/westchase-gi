@@ -4,8 +4,8 @@ import {
   REQUEST_STATES,
   normalizeRequestState,
   presentationStatus,
-} from "../src/lib/portal/requests/workflow/contracts.ts";
-import { orderQueueRows } from "../src/lib/portal/requests/worklist/queue-attention.ts";
+} from "../src/domains/requests/contract/workflow.ts";
+import { orderQueueRows } from "../src/domains/requests/server/queue-attention.ts";
 import { PORTAL_REVIEW_COUNTS, countsFromEnv, generatePatients } from "./dev-patients.mjs";
 
 export function scenarioCounts(profile, env) {

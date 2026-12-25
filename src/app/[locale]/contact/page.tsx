@@ -1,33 +1,17 @@
-import type { Metadata } from "next";
+import { AppointmentForm } from "@/site/components/appointment/AppointmentForm";
+import { HoursTable } from "@/site/components/locations/HoursTable";
+import { LocationCards } from "@/site/components/locations/LocationCards";
+import { LocationMaps } from "@/site/components/locations/LocationMaps";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { metadataFor, readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 
-import { AppointmentForm } from "@/components/patient/appointment/AppointmentForm";
-import { HoursTable } from "@/components/patient/locations/HoursTable";
-import { LocationCards } from "@/components/patient/locations/LocationCards";
-import { LocationMaps } from "@/components/patient/locations/LocationMaps";
-import { PageHero } from "@/components/patterns/PageHero";
-import { Reveal } from "@/components/patterns/Reveal";
-import { TextBand } from "@/components/patterns/TextBand";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
-import type { Locale } from "@/lib/site";
-
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  // Locale lookup repeated across pages. jscpd:ignore-start
-  const { locale: raw } = await params;
-  // End of the repeat. jscpd:ignore-end
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
-  return pageMetadata(locale, "/contact", dict.meta.contact.title, dict.meta.contact.description);
-}
+export const generateMetadata = metadataFor("/contact", "contact");
 
 export default async function ContactPage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.contact;
 
   return (

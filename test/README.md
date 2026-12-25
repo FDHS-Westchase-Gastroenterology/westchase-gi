@@ -16,6 +16,9 @@ before the first database call.
 
 - `node:test` on Node's own type stripping, loaded through `test/register.mjs`, so a test
   imports product modules by their `@/` paths. Files are `test/unit/**/*.test.ts`.
+- `test/unit/lint/` runs the repository's own lint rules through oxlint's `RuleTester`.
+  `architecture-boundaries.test.ts` states which layer, part, and domain may import which
+  separately from the rule, so a change to that policy is made in both.
 - A unit test never needs a database, a credential, or a skip; `npm run gates` fails on one.
   A test that queries a database belongs in `test/db/`.
 - `test/unit/scripts/verify-schema.test.ts` runs the real `scripts/verify-schema.mjs` for both
@@ -32,7 +35,7 @@ before the first database call.
   session and is dropped when its transaction rolls back. A local cluster is built from the
   migrations, the way `npm run db:generate` builds one.
 - Two suites skip by target: the one that holds a lock runs only against a loopback database, and
-  the TLS suite only against the Supavisor pooler. The two tests that read as a staff member skip
+  the TLS suite only against the Supavisor pooler. The tests that read as a staff member skip
   when the database has none; the Preview Branch is seeded with them.
 - `test/db/sentinel-probe.ts` is not a suite. `failure.test.ts` runs it in a child process so it
   can read every byte the process writes.

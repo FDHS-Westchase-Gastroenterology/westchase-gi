@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Documentation is not a class source. The design-system guides quote correct and incorrect
+/* Documentation is not a class source: Markdown files quote correct and incorrect
    class strings, which Tailwind's automatic scan would otherwise compile into the stylesheet. */
 @source not "../../**/*.md";
 
@@ -44,8 +44,7 @@
   --color-line-3: oklch(0.6 0.025 235); /* control boundaries (>=3:1 on paper+mint) */
   --color-line-dark: oklch(0.47 0.05 245); /* hairlines on navy */
 
-  /* Ramps: six hues in eleven steps, 50 lightest to 950 deepest
-     (design-system/color.md "Ramps"). Generated in OKLCH and stated as the
+  /* Ramps: six hues in eleven steps, 50 lightest to 950 deepest. Generated in OKLCH and stated as the
      hex the Figma collection "WGI · Ramps" holds. A step that is a brand
      anchor is var() of the brand token above, so the two cannot drift.
      slate, amber and teal replace Tailwind's default palettes of the same
@@ -199,23 +198,26 @@
    re-declares font-family so the swap also works for inline language
    islands (the /review hub renders five languages on one page).
    Un-layered on purpose: wins over the @layer base defaults.
+   Only a page's own locale defines its webfont variables. The system font
+   inside each var() types the language names shown on the other pages;
+   without it the whole declaration is invalid and the text falls to Lato.
  * ------------------------------------------------------------------ */
 :lang(vi) {
-  --font-display: var(--font-aleo), Georgia, serif;
-  --font-body: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-aleo, Georgia), Georgia, serif;
+  --font-body: var(--font-be-vietnam, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
   font-family: var(--font-body);
 }
 
 :lang(ko) {
-  --font-display: var(--font-noto-serif-kr), Georgia, serif;
-  --font-body: var(--font-noto-sans-kr), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-noto-serif-kr, Georgia), Georgia, serif;
+  --font-body: var(--font-noto-sans-kr, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
   font-family: var(--font-body);
   word-break: keep-all; /* keep Hangul words intact at line breaks */
 }
 
 :lang(ar) {
-  --font-display: var(--font-noto-naskh-ar), serif;
-  --font-body: var(--font-noto-sans-ar), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-noto-naskh-ar, serif), serif;
+  --font-body: var(--font-noto-sans-ar, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
   font-family: var(--font-body);
   line-height: 1.75; /* Arabic needs taller leading than Latin */
 }
@@ -336,16 +338,16 @@
       transition-duration: var(--pm-reduced-duration, 120ms) !important;
     }
 
-    /* The home dashboard (home.css) is authored unlayered, so — like the
-       workbench — nothing it declares can outrank the reset above. Its
-       surfaces register here: every ui/popover on the wgi motion (the
+    /* The staff portal's own stylesheets are authored unlayered, so — like
+       the workbench — nothing they declare can outrank the reset above.
+       Their surfaces register here: every ui/popover on the wgi motion (the
        record card, the filter editors, the Schedule's day preview, the
        week's click card, the shortcuts list) and the full-record sheet
        keep the charter's cross-fade (their travel is already dropped by
-       the recipe's motion-reduce rules and home.css's transform: none
-       rule), and the sheet's content settle —
+       the recipe's motion-reduce rules and request-record.css's
+       transform: none rule), and the sheet's content settle —
        a keyframe, not a transition — keeps the same beat on the fade-only
-       variant home.css substitutes. The loading shimmer keeps a slowed
+       variant request-record.css substitutes. The loading shimmer keeps a slowed
        pulse instead of freezing mid-frame. The popover's keyboard and
        dismiss states (Base UI's data-instant) stay excluded, as do the
        sheet's keyboard open and close (its own data-instant): keyboard-
@@ -398,8 +400,8 @@
       animation-iteration-count: infinite !important;
     }
 
-    /* The release briefing and the request-notes surfaces author their
-       reduced-motion cross-fades next to their rules in @layer components,
+    /* The release briefing authors its
+       reduced-motion cross-fades next to its rules in @layer components,
        where a duration can never outrank the reset above. The property
        lists stay there; the durations live here. */
     .release-summary,
@@ -409,16 +411,6 @@
 
     .release-signal :where(.release-signal__list, .release-signal__row, .release-signal__check) {
       transition-duration: 100ms !important;
-    }
-
-    .request-note-add-trigger,
-    .request-note-add-trigger[data-open="true"] {
-      transition-duration: var(--pm-reduced-duration, 120ms), 0s !important;
-    }
-
-    .request-note-composer,
-    .request-note-disclosure[data-open="true"] .request-note-composer {
-      transition-duration: var(--pm-reduced-duration, 120ms) !important;
     }
   }
 }
@@ -493,7 +485,7 @@
   }
 
   /* Buttons live in the component system now: the recipe is
-     src/components/ui/button-variants.ts, and a scope assigns its
+     src/design/ui/button-variants.ts, and a scope assigns its
      temperament through the --btn-* knobs (see .portal-scope). */
 
   /* Latin-order islands inside RTL text (phone numbers, the practice's
@@ -1357,7 +1349,7 @@
        the portal, so surfaces cannot each invent a temperament. The spring
        and exit pairs are the portal's clinical assignment of the global
        --motion-* vocabulary (the brand @theme at the top of this file);
-       portal CSS and DESIGN.md keep speaking the --pm-* names.
+       portal CSS keeps speaking the --pm-* names.
        --pm-spring / --pm-spring-duration — arrival. A ζ≈0.7 spring sampled
        into linear(): the visible move lands in the first ~110ms, overshoots
        4.6% once, and settles without a second bounce. Alive, never playful.
@@ -1378,7 +1370,7 @@
     --pm-reduced-duration: 120ms;
     --pm-scrim-duration: 220ms;
 
-    /* Interaction aliases for the staff home (home.css): mint says "you can
+    /* Interaction aliases for the staff home (interaction-states.css): mint says "you can
        interact / this is the record", teal says "keyboard focus", amber says
        "text selected". Hover is the brand mint; press is mint-2 pulled a
        step toward navy so a press reads deeper than the selected fill and
@@ -1428,8 +1420,7 @@
      colour it paints with the same channel values in display-p3; an sRGB
      screen keeps the brand values. Oklch anchors are restated from the sRGB
      pixel the browser paints for them today (the comment names it). This
-     scope assigns brand names, a recorded exception (design-system/tokens.md
-     "Recorded exceptions"): the brand @theme and the patient site are
+     scope assigns brand names, a recorded exception: the brand @theme and the patient site are
      unchanged. The aliases and the semantic mappings are declared again here
      because a var() resolves where it is declared, and :root would keep the
      sRGB value. Text contrast holds on every AA pair; the PR for #327
@@ -1558,12 +1549,6 @@
       --portal-surface: color(display-p3 0.988 0.996 0.996);
       --portal-nav-current: color(display-p3 0.314 0.659 0.647 / 20%);
     }
-  }
-
-  .portal-panel {
-    border: 1px solid var(--color-line-2);
-    border-radius: 0.75rem;
-    background: var(--portal-surface);
   }
 
   /* One reduced-motion block for the overlay entrances and their reveals:
@@ -1962,113 +1947,6 @@
     .release-signal :where(.release-signal__list, .release-signal__row, .release-signal__check) {
       /* Duration lives in the @layer base reduced-motion block. */
       transition-property: opacity;
-    }
-  }
-
-  /* ---- Appointment request notes ----
-     The composer is a disclosure already present inside the Notes surface:
-     pointer activation unfolds it from the top edge; keyboard activation is
-     immediate. The bounded grid track is the only layout transition needed
-     to preserve page continuity around content with an unknown final height.
-     The trigger's transitions are !important because the trigger is a Button
-     and the recipe's transition utilities (utilities layer) would otherwise
-     outrank this choreography — transition-all would put `visibility` on the
-     160ms clock, and the close path focuses the trigger on the next frame,
-     while it would still be hidden. Focus restoration depends on the 0s
-     visibility flip authored here. */
-  .request-note-add-trigger {
-    touch-action: manipulation;
-    transition:
-      opacity 100ms cubic-bezier(0.23, 1, 0.32, 1),
-      transform 120ms cubic-bezier(0.23, 1, 0.32, 1),
-      visibility 0s linear 0s !important;
-  }
-
-  .request-note-add-trigger:active {
-    transform: scale(0.97);
-  }
-
-  .request-note-add-trigger[data-open="true"] {
-    visibility: hidden;
-    pointer-events: none;
-    opacity: 0;
-    transform: translate3d(0, -2px, 0);
-    transition:
-      opacity 100ms cubic-bezier(0.23, 1, 0.32, 1),
-      transform 100ms cubic-bezier(0.23, 1, 0.32, 1),
-      visibility 0s linear 100ms !important;
-  }
-
-  .request-note-disclosure {
-    display: grid;
-    grid-template-rows: 0fr;
-    visibility: hidden;
-    transition:
-      grid-template-rows 160ms cubic-bezier(0.23, 1, 0.32, 1),
-      visibility 0s linear 160ms;
-  }
-
-  .request-note-disclosure[data-open="true"] {
-    grid-template-rows: 1fr;
-    visibility: visible;
-    transition:
-      grid-template-rows 220ms cubic-bezier(0.23, 1, 0.32, 1),
-      visibility 0s linear 0s;
-  }
-
-  .request-note-disclosure__clip {
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .request-note-composer {
-    opacity: 0;
-    transform: translate3d(0, -6px, 0);
-    transition:
-      opacity 120ms cubic-bezier(0.23, 1, 0.32, 1),
-      transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
-  }
-
-  .request-note-disclosure[data-open="true"] .request-note-composer {
-    opacity: 1;
-    transform: none;
-    transition:
-      opacity 180ms cubic-bezier(0.23, 1, 0.32, 1) 30ms,
-      transform 180ms cubic-bezier(0.23, 1, 0.32, 1) 30ms;
-  }
-
-  .request-note-add-trigger[data-animate="false"],
-  .request-note-disclosure[data-animate="false"],
-  .request-note-disclosure[data-animate="false"] .request-note-composer {
-    transition: none !important;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .request-note-add-trigger,
-    .request-note-add-trigger[data-open="true"] {
-      transform: none;
-      /* Duration lives in the @layer base reduced-motion block. */
-      transition-property: opacity, visibility !important;
-      transition-delay: 0s !important;
-    }
-
-    .request-note-disclosure,
-    .request-note-disclosure[data-open="true"] {
-      transition: none;
-    }
-
-    .request-note-composer,
-    .request-note-disclosure[data-open="true"] .request-note-composer {
-      transform: none;
-      /* Duration lives in the @layer base reduced-motion block. */
-      transition-property: opacity;
-      transition-delay: 0s;
-    }
-
-    .request-note-add-trigger[data-animate="false"],
-    .request-note-disclosure[data-animate="false"],
-    .request-note-disclosure[data-animate="false"] .request-note-composer {
-      transition: none !important;
     }
   }
 
@@ -2475,7 +2353,7 @@
    NEVER let the shadcn CLI (`init`/`apply`/`add` with a preset) or an
    agent rewrite this block back to neutral OKLCH literals, and never
    let it touch the brand `@theme` block above. Brand anchors: navy,
-   teal, amber, mint — see design-system/color.md "Roles".
+   teal, amber, mint.
  * ------------------------------------------------------------------ */
 @theme inline {
   /* Fonts stay brand-owned: Lato carries interface text for shadcn
@@ -2561,7 +2439,7 @@
 /* Dark mode is not a shipped surface. The mapping exists so an
    accidental .dark class or dark: utility still resolves to brand
    darks (navy family) instead of shadcn's neutral grays. Any real
-   dark theme is a practice decision — see DESIGN.md anchors. */
+   dark theme is a practice decision. */
 .dark {
   --background: var(--color-navy-2);
   --foreground: var(--color-on-dark);

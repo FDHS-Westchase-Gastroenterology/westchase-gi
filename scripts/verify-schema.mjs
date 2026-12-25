@@ -16,7 +16,7 @@ import { parseArgs } from "node:util";
 
 import { z } from "zod";
 
-import { asJsonObject, asJsonString, jsonSchema } from "../src/lib/json.ts";
+import { asJsonObject, asJsonString, jsonSchema } from "../src/platform/json.ts";
 import { withBranchDatabase } from "./branch-database.mjs";
 
 function providerErrorObject(payload) {
@@ -685,8 +685,9 @@ const CATALOG_QUERIES = {
     from pg_class as c
     join pg_namespace as n on n.oid = c.relnamespace
     where n.nspname = 'public'
-      and c.relkind = 'r'
-      and not c.relrowsecurity
+      and ((c.relkind = 'r' and not c.relrowsecurity)
+        or (c.relkind = 'v'
+          and not coalesce(c.reloptions @> array['security_invoker=true'], false)))
     order by relname;
   `,
   policy: `
@@ -1898,7 +1899,7 @@ async function verifyCatalog(target, read) {
   const missingRlsRows = await read("missingRls");
   assert(
     missingRlsRows.length === 0,
-    `Public tables without RLS: ${missingRlsRows.map((row) => row.relname).join(", ")}`,
+    `Public tables without RLS, or views that bypass it: ${missingRlsRows.map((row) => row.relname).join(", ")}`,
   );
 
   const policyRows = await read("policy");

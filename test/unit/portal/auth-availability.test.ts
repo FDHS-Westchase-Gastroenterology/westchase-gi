@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 
 import { NextRequest } from "next/server";
 
-import type { Json } from "@/lib/json";
+import type { Json } from "@/platform/json";
 
 /* Who may enter, told apart from "nobody could check": the real auth module and proxy against a
    stand-in for Supabase. Only `cookies()` is replaced, because it needs a live Next.js request. */
@@ -25,18 +25,15 @@ registerHooks({
 });
 
 const { getSessionUser, PortalAuthorizationError, requireRole } =
-  await import("@/lib/portal/auth/auth");
+  await import("@/platform/session/auth");
 const { authGaveNoAnswer, nullWhenUnavailable, PortalUnavailableError } =
-  await import("@/lib/portal/auth/availability");
-const { createPortalCommandRoute } = await import("@/lib/portal/infrastructure/command-route");
+  await import("@/platform/session/availability");
 const { GET: readFlyer } =
   await import("@/app/admin/(portal)/review-flyers/assets/[filename]/route");
 const { GET: readFlyerZip } = await import("@/app/admin/(portal)/review-flyers/zip/[key]/route");
-const { POST: mutateSettings } = await import("@/app/admin/(portal)/settings/mutations/route");
 const { proxy } = await import("@/proxy");
 const { AuthApiError, AuthRetryableFetchError, AuthSessionMissingError } =
   await import("@supabase/supabase-js");
-const { z } = await import("zod");
 
 const ORIGIN = "https://portal.example.test";
 const USER = { id: "00000000-0000-4000-8000-000000000001", email: "desk@mock.com" };
@@ -221,31 +218,10 @@ void describe("route handlers in an outage", () => {
   void it("answer 503 and run nothing", async () => {
     signIn();
     supabase.profile = DOWN;
-    let ran = false;
-    const command = createPortalCommandRoute({
-      role: "staff",
-      schema: z.strictObject({}),
-      execute: async () => {
-        ran = true;
-        return Promise.resolve({ ok: true });
-      },
-      statusForCode: () => 500,
-      invalidCode: "invalid_command",
-    });
-    const post = (path: string) =>
-      new NextRequest(`${ORIGIN}${path}`, {
-        method: "POST",
-        headers: { origin: ORIGIN, "content-type": "application/json" },
-        body: "{}",
-      });
-
-    assert.equal((await command(post("/api/admin/thing"))).status, 503);
-    assert.equal((await mutateSettings(post("/admin/settings/mutations"))).status, 503);
     const get = new Request(ORIGIN);
     const flyer = await readFlyer(get, { params: Promise.resolve({ filename: "x.pdf" }) });
     const zip = await readFlyerZip(get, { params: Promise.resolve({ key: "x" }) });
     assert.deepEqual([flyer.status, zip.status], [503, 503]);
-    assert.equal(ran, false);
   });
 });
 

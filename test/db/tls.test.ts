@@ -4,10 +4,10 @@ import { after, before, describe, it } from "node:test";
 
 import postgres from "postgres";
 
-import { openDatabase } from "@/lib/db/client";
-import type { Database } from "@/lib/db/client";
-import { connectionSettings } from "@/lib/db/connection";
-import { SUPABASE_ROOT_CA } from "@/lib/db/supabase-root-ca";
+import { openDatabase } from "@/platform/database/client";
+import type { Database } from "@/platform/database/client";
+import { connectionSettings } from "@/platform/database/connection";
+import { SUPABASE_ROOT_CA } from "@/platform/database/supabase-root-ca";
 
 import { databaseTarget } from "./target";
 
@@ -43,7 +43,7 @@ void describe("TLS to the pooler", { skip: !pooler }, () => {
   void it("verifies the pooler's certificate against the pinned root", async (t) => {
     const settings = connectionSettings(postgresUrl, undefined);
     assert.deepEqual(settings.ssl, { rejectUnauthorized: true, ca: SUPABASE_ROOT_CA });
-    const rows = await db.transaction((sql) => sql.unsafe("select 1 as one"));
+    const rows = await db.transaction(async (sql) => sql.unsafe("select 1 as one"));
     assert.deepEqual([...rows], [{ one: 1 }]);
     t.diagnostic(`${settings.host}:${settings.port} verified against Supabase Root 2021 CA`);
   });
@@ -65,7 +65,7 @@ void describe("TLS to the pooler", { skip: !pooler }, () => {
     const mismatched = openDatabase(url.toString(), undefined);
     try {
       await assert.rejects(
-        mismatched.transaction((sql) => sql.unsafe("select 1")),
+        mismatched.transaction(async (sql) => sql.unsafe("select 1")),
         { code: "ERR_TLS_CERT_ALTNAME_INVALID" },
       );
       t.diagnostic(`${url.hostname}:${url.port}: ERR_TLS_CERT_ALTNAME_INVALID`);

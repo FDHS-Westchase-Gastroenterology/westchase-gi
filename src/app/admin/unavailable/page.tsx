@@ -1,4 +1,4 @@
-import { PortalUnavailableError } from "@/lib/portal/auth/availability";
+import { PortalUnavailableError } from "@/platform/session/availability";
 
 /* Where src/proxy.ts sends a request whose session it could not check. It throws, so that
    ../error.tsx answers with the same page, and the same error status, as the portal's own check.

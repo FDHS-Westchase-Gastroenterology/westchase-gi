@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 
-import { AuthCard } from "@/app/admin/_auth/auth-card";
-import { Button } from "@/components/ui/button";
-import { PORTAL_UNAVAILABLE_DIGEST } from "@/lib/portal/auth/availability";
+import { Button } from "@/design/ui/button";
+import { PORTAL_UNAVAILABLE_DIGEST } from "@/platform/session/availability";
+import { AuthCard } from "@/portal/screens/sign-in/auth-card";
 
 /** Shown in place of the portal when nobody could check who is asking. It says only what is
     known: no answer came, and the session was left alone. Try again reloads the same address. */

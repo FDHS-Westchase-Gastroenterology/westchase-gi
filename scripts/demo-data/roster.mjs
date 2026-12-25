@@ -1,9 +1,9 @@
 /* The demo clinic: real staff names from the practice roster, invented clinic hours.
-   Names and credentials come from src/lib/patient-site/providers.ts, and office addresses and
-   hours from src/lib/site.ts, so demo data never drifts from the practice. Provider hours, the
-   locations' weekly rotation and the time-off week are invented. */
-import { infusionNurse, nursePractitioners, physicians } from "@/lib/patient-site/providers";
-import { site } from "@/lib/site";
+   Names and credentials come from src/domains/practice/providers.ts, and office addresses and
+   hours from src/domains/practice/site.ts, so demo data never drifts from the practice. Provider
+   hours, the locations' weekly rotation and the time-off week are invented. */
+import { infusionNurse, nursePractitioners, physicians } from "@/domains/practice/providers";
+import { site } from "@/domains/practice/site";
 
 import { addDays, weekday } from "./context.mjs";
 
