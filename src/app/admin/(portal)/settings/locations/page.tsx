@@ -1,15 +1,7 @@
-import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
 import { readSchedulingSettings } from "@/domains/scheduling/server/service";
 import { requireRole } from "@/platform/session/auth";
+import { LocationsScreen } from "@/portal/screens/settings/locations/locations-screen";
 
-import { LocationsView } from "./locations-view";
-
-import "@/app/admin/(portal)/settings/settings.css";
-
-/* Settings › Locations (issue #352, Figma St5): the practice's offices,
-   their addresses, office hours, who works at each and the days each is
-   closed. Staff read it; admins change it, each change applied as it is
-   made. */
 export default async function SettingsLocationsPage({
   searchParams,
 }: Readonly<{
@@ -19,10 +11,5 @@ export default async function SettingsLocationsPage({
   const [settings, params] = await Promise.all([readSchedulingSettings(session), searchParams]);
   if (!settings.ok) throw new Error(`Settings read failed: ${settings.code}`);
 
-  return (
-    <>
-      <PortalPageHeader title="Locations" />
-      <LocationsView settings={settings} editingId={params.edit ?? null} />
-    </>
-  );
+  return <LocationsScreen settings={settings} editingId={params.edit ?? null} />;
 }

@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { DocumentList } from "@/components/patient/content/DocumentList";
-import { PageHero } from "@/components/patterns/PageHero";
-import { Reveal } from "@/components/patterns/Reveal";
-import { TextBand } from "@/components/patterns/TextBand";
 import { ArrowRight, ExternalLink } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { localePath } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
-import { patientResources, professionalOrgs, patientEducation } from "@/lib/patient-site/resources";
+import { DocumentList } from "@/site/components/content/DocumentList";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { pageMetadata } from "@/site/content/metadata";
+import { patientResources, professionalOrgs, patientEducation } from "@/site/content/resources";
+import { getDictionary, isLocale } from "@/site/localization/i18n";
 
 // Props and metadata signature repeated across pages. jscpd:ignore-start
 interface PageProps {

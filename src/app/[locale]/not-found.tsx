@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { localePath } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { getDictionary, isLocale } from "@/site/localization/i18n";
 
 export default function NotFound() {
   const pathname = usePathname() || "/en";

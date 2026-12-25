@@ -2,16 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ArticleBody } from "@/components/patient/content/ArticleBody";
-import { TextBand } from "@/components/patterns/TextBand";
 import { ArrowRight, Download, FileText, MessageSquare } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { localePath, locales, site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
-import { educationTopics, getTopic } from "@/lib/patient-site/content/education";
-import { documents } from "@/lib/patient-site/documents";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
+import { ArticleBody } from "@/site/components/content/ArticleBody";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { documents } from "@/site/content/documents";
+import { educationTopics, getTopic } from "@/site/content/education";
+import { pageMetadata } from "@/site/content/metadata";
+import { getDictionary, isLocale } from "@/site/localization/i18n";
 
 interface PageProps {
   params: Promise<{ locale: string; slug: string }>;

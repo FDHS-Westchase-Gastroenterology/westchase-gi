@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { PageHero } from "@/components/patterns/PageHero";
-import { Reveal } from "@/components/patterns/Reveal";
-import { revealDelay } from "@/components/patterns/reveal-delay";
-import type { RevealDelay } from "@/components/patterns/reveal-delay";
-import { TextBand } from "@/components/patterns/TextBand";
 import { ArrowRight, MessageSquare } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { site, localePath } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
-import { prepGroups } from "@/lib/patient-site/content/preps";
-import type { PrepDoc, PrepGroup } from "@/lib/patient-site/content/preps";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { revealDelay } from "@/site/components/patterns/reveal-delay";
+import type { RevealDelay } from "@/site/components/patterns/reveal-delay";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { pageMetadata } from "@/site/content/metadata";
+import { prepGroups } from "@/site/content/preps";
+import type { PrepDoc, PrepGroup } from "@/site/content/preps";
+import { getDictionary, isLocale } from "@/site/localization/i18n";
 
 interface PageProps {
   params: Promise<{ locale: string }>;

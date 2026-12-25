@@ -5,7 +5,7 @@ import { Check, MessageSquare, Phone } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { site } from "@/domains/practice/site";
 import { consumeRequestReceipt } from "@/domains/requests/server/intake";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { getDictionary, isLocale } from "@/site/localization/i18n";
 
 export const runtime = "nodejs";
 

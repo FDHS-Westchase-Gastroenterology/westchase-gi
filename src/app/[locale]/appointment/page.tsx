@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 
-import { AppointmentForm } from "@/components/patient/appointment/AppointmentForm";
-import { HoursTable } from "@/components/patient/locations/HoursTable";
-import { PageHero } from "@/components/patterns/PageHero";
 import { MessageSquare, Phone } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
+import { AppointmentForm } from "@/site/components/appointment/AppointmentForm";
+import { HoursTable } from "@/site/components/locations/HoursTable";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { pageMetadata } from "@/site/content/metadata";
+import { getDictionary, isLocale } from "@/site/localization/i18n";
 
 // Props and metadata signature repeated across pages. jscpd:ignore-start
 interface PageProps {

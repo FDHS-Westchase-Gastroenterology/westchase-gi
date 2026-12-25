@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 
-import { JsonLd } from "@/components/patient/JsonLd";
-import { ProfileCardViewer } from "@/components/patient/physicians/ProfileCardViewer";
-import { PageHero } from "@/components/patterns/PageHero";
-import { Reveal } from "@/components/patterns/Reveal";
-import { TextBand } from "@/components/patterns/TextBand";
 import { physicians, nursePractitioners, infusionNurse, team } from "@/domains/practice/providers";
 import type { Physician, ProfileSection } from "@/domains/practice/providers";
 import { site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
-import type { Dictionary } from "@/lib/patient-site/localization/dictionaries/en";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
+import { JsonLd } from "@/site/components/JsonLd";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { ProfileCardViewer } from "@/site/components/physicians/ProfileCardViewer";
+import { pageMetadata } from "@/site/content/metadata";
+import type { Dictionary } from "@/site/localization/dictionaries/en";
+import { getDictionary, isLocale } from "@/site/localization/i18n";
 
 interface PageProps {
   params: Promise<{ locale: string }>;

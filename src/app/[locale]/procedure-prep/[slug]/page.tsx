@@ -2,18 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { PrepBody } from "@/components/patient/content/PrepBody";
-import { PrintButton } from "@/components/patient/content/PrintButton";
-import { TextBand } from "@/components/patterns/TextBand";
 import { MessageSquare, Phone } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 // Import repeated across the article pages. jscpd:ignore-start
 import { localePath, locales, site } from "@/domains/practice/site";
 // End of the repeat. jscpd:ignore-end
 import type { Locale } from "@/domains/practice/site";
-import { getPrep, prepDocs } from "@/lib/patient-site/content/preps";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
+import { PrepBody } from "@/site/components/content/PrepBody";
+import { PrintButton } from "@/site/components/content/PrintButton";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { pageMetadata } from "@/site/content/metadata";
+import { getPrep, prepDocs } from "@/site/content/preps";
+import { getDictionary, isLocale } from "@/site/localization/i18n";
 
 interface PageProps {
   params: Promise<{ locale: string; slug: string }>;

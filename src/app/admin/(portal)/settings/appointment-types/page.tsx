@@ -1,18 +1,7 @@
-import Link from "next/link";
-
-import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
-import { Plus } from "@/design/icons";
 import { readSchedulingSettings } from "@/domains/scheduling/server/service";
 import { requireRole } from "@/platform/session/auth";
+import { AppointmentTypesScreen } from "@/portal/screens/settings/appointment-types/appointment-types-screen";
 
-import { TypesView } from "./types-view";
-
-import "@/app/admin/(portal)/settings/settings.css";
-
-/* Settings › Appointment types (issue #352, Figma St3): what staff book,
-   in the order they choose from, each type's length, the time it holds
-   before and after, its icon and the providers who see it. Staff read it;
-   admins change it, each change applied as it is made. */
 export default async function SettingsAppointmentTypesPage({
   searchParams,
 }: Readonly<{
@@ -21,22 +10,11 @@ export default async function SettingsAppointmentTypesPage({
   const session = await requireRole("staff");
   const [settings, params] = await Promise.all([readSchedulingSettings(session), searchParams]);
   if (!settings.ok) throw new Error(`Settings read failed: ${settings.code}`);
-  const editing = params.add === "1" ? "new" : (params.type ?? null);
 
   return (
-    <>
-      <PortalPageHeader
-        title="Appointment types"
-        actions={
-          settings.canEdit ? (
-            <Link href="?add=1" scroll={false} className="wgi-settings-command">
-              <Plus aria-hidden="true" className="size-4" />
-              Add type
-            </Link>
-          ) : null
-        }
-      />
-      <TypesView settings={settings} editing={editing} />
-    </>
+    <AppointmentTypesScreen
+      settings={settings}
+      editing={params.add === "1" ? "new" : (params.type ?? null)}
+    />
   );
 }

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { weekProviderIds } from "@/app/admin/(portal)/_shared/calendar/provider-params";
 import {
   readDay,
   readMonthSummary,
@@ -16,15 +15,21 @@ import {
   practiceDate,
   practiceWeekStart,
 } from "@/platform/time/week-calendar";
-
-import { ScheduleDayView } from "./_day/schedule-day";
-import { scheduleDayFor } from "./_day/schedule-day-model";
-import { providerChoice, scheduleWeekFor } from "./_grid/schedule-week-model";
-import { parseMonth, practiceMonth, scheduleMonthFor } from "./_month/schedule-model";
-import { ScheduleMonthView } from "./_month/schedule-month";
-import { ScheduleWeekView } from "./_week/schedule-week";
-
-import "./schedule.css";
+import { ScheduleDayView } from "@/portal/screens/schedule/day/schedule-day";
+import { scheduleDayFor } from "@/portal/screens/schedule/day/schedule-day-model";
+import { weekProviderIds } from "@/portal/screens/schedule/grid/provider-params";
+import {
+  providerChoice,
+  scheduleWeekFor,
+} from "@/portal/screens/schedule/grid/schedule-week-model";
+import {
+  parseMonth,
+  practiceMonth,
+  scheduleMonthFor,
+} from "@/portal/screens/schedule/month/schedule-model";
+import { ScheduleMonthView } from "@/portal/screens/schedule/month/schedule-month";
+import { ScheduleEmpty } from "@/portal/screens/schedule/schedule-empty";
+import { ScheduleWeekView } from "@/portal/screens/schedule/week/schedule-week";
 
 export const metadata: Metadata = {
   title: "Schedule | Staff portal",
@@ -71,13 +76,7 @@ async function WeekPage({
   ]);
   if (!catalog.ok) throw new Error("The schedule could not be read.");
   const active = catalog.items.map((provider) => providerChoice(provider));
-  if (active.length === 0)
-    return (
-      <section className="wgi-schedule">
-        <h1 className="wgi-schedule-title">Schedule</h1>
-        <p className="wgi-schedule-message">No providers yet.</p>
-      </section>
-    );
+  if (active.length === 0) return <ScheduleEmpty />;
 
   const providerIds = weekProviderIds({
     activeIds: active.map((provider) => provider.id),

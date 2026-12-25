@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { PageHero } from "@/components/patterns/PageHero";
-import { Reveal } from "@/components/patterns/Reveal";
-import { TextBand } from "@/components/patterns/TextBand";
 import { ArrowRight } from "@/design/icons";
 import { localePath } from "@/domains/practice/site";
 // Imports, props and metadata signature repeated across pages. jscpd:ignore-start
 import type { Locale } from "@/domains/practice/site";
 import type { EducationTopic } from "@/domains/practice/types";
-import { educationByGroup } from "@/lib/patient-site/content/education";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { educationByGroup } from "@/site/content/education";
+import { pageMetadata } from "@/site/content/metadata";
+import { getDictionary, isLocale } from "@/site/localization/i18n";
 
 interface PageProps {
   params: Promise<{ locale: string }>;

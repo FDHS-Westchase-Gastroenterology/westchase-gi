@@ -1,0 +1,612 @@
+/* ---- The request filters: the bar, its pills and suggestions, the editor
+   popover, the status badge and the empty state ----
+   Home, the print sheet and the Schedule draw them. A screen that restyles
+   them does it in its own stylesheet, scoped to its own root. */
+
+/* ---------- Filter bar ---------- */
+
+.wgi-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ps-2);
+  margin-block-start: 1.25rem;
+}
+
+.wgi-add-filter {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid var(--color-line-2);
+  border-radius: 999px;
+  background: var(--portal-surface);
+  padding: 0 var(--ps-4);
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: var(--pt-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast-duration) var(--motion-standard),
+    transform var(--motion-fast-duration) var(--motion-standard);
+}
+
+@media (hover: hover) {
+  .wgi-add-filter:hover {
+    background: var(--color-mint-hover);
+  }
+}
+
+.wgi-add-filter[data-popup-open] {
+  background: var(--color-mint);
+}
+
+.wgi-add-filter > svg {
+  flex: none;
+  opacity: 0.7;
+}
+
+/* Active pill: one bordered capsule, two buttons — the label opens the
+   editor, the × removes the filter. */
+.wgi-pill {
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid var(--color-line-2);
+  border-radius: 999px;
+  background: var(--portal-surface);
+}
+
+.wgi-pill-label {
+  display: inline-flex;
+  min-height: calc(2.75rem - 2px);
+  align-items: center;
+  gap: 0.4rem;
+  border: 0;
+  background: none;
+  padding: 0 0.35rem 0 0.95rem;
+  font-family: inherit;
+  font-size: var(--pt-xs);
+  cursor: pointer;
+  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+}
+
+@media (hover: hover) {
+  .wgi-pill-label:hover {
+    background: var(--color-mint-hover);
+  }
+}
+
+.wgi-pill-label:active,
+.wgi-pill-label[data-popup-open] {
+  background: var(--color-mint-2);
+}
+
+.wgi-pill-key {
+  color: var(--color-muted-ink);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.wgi-pill-value {
+  color: var(--color-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.wgi-pill-remove {
+  display: inline-flex;
+  width: 2.1rem;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--color-muted-ink);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast-duration) var(--motion-standard),
+    color var(--motion-fast-duration) var(--motion-standard),
+    transform var(--motion-fast-duration) var(--motion-standard);
+}
+
+@media (hover: hover) {
+  .wgi-pill-remove:hover {
+    background: var(--color-mint-hover);
+    color: var(--color-ink);
+  }
+}
+
+/* The capsule clips; the ring sits inside it to stay visible. */
+.wgi-pill-label:focus-visible,
+.wgi-pill-remove:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--color-teal);
+}
+
+/* Suggestion pill: a complete pre-filled filter, dashed and quiet, one click
+   from active. */
+.wgi-sug {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px dashed var(--color-line-2);
+  border-radius: 999px;
+  background: transparent;
+  padding: 0 0.95rem;
+  font-family: inherit;
+  font-size: var(--pt-xs);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast-duration) var(--motion-standard),
+    border-color var(--motion-fast-duration) var(--motion-standard),
+    transform var(--motion-fast-duration) var(--motion-standard);
+}
+
+@media (hover: hover) {
+  .wgi-sug:hover {
+    background: var(--portal-surface);
+    border-color: var(--color-line-3);
+  }
+}
+
+/* The count a ghost would show: quiet numerals after the value, so a glance
+   says whether the click is worth it. */
+.wgi-sug-count {
+  color: var(--color-muted-ink);
+  font-size: var(--pt-2xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* ---------- Status badge (fresh StockBadge conversion) ----------
+   The frame's badge: 30px tall, 7.5px corners, 15px semibold, a 1.3px
+   stroke, 14px sides. One glass-gradient recipe for every tinted status
+   (issue #327): an opaque vertical fill from one ramp step to the next, the
+   status stroke one step deeper, and a 1px white highlight along the top
+   edge that reads as the pane. The fill is opaque, so its ink is measured
+   against the fill alone, whatever band the row wears. Closed is the ghost:
+   no fill and no highlight, a slate outline around slate-700 words, so it
+   recedes without dropping to text alone. Nothing is blurred. */
+
+.wgi-badge {
+  display: inline-flex;
+  height: 1.875rem;
+  width: fit-content;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1.3px solid transparent;
+  border-radius: var(--wgi-badge-radius);
+  padding: 0 0.875rem;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6);
+  font-size: var(--pt-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.wgi-badge-new {
+  background: linear-gradient(var(--wgi-badge-new-fill), var(--wgi-badge-new-fill-end));
+  color: var(--wgi-badge-new-ink);
+  border-color: var(--wgi-badge-new-stroke);
+  box-shadow: inset 0 1px 0 var(--wgi-badge-new-highlight);
+}
+
+.wgi-badge-contacted {
+  background: linear-gradient(var(--wgi-badge-contacted-fill), var(--wgi-badge-contacted-fill-end));
+  color: var(--wgi-badge-contacted-ink);
+  border-color: var(--wgi-badge-contacted-stroke);
+}
+
+.wgi-badge-scheduled {
+  background: linear-gradient(var(--wgi-badge-scheduled-fill), var(--wgi-badge-scheduled-fill-end));
+  color: var(--wgi-badge-scheduled-ink);
+  border-color: var(--wgi-badge-scheduled-stroke);
+}
+
+.wgi-badge-closed {
+  background: none;
+  box-shadow: none;
+  color: var(--wgi-badge-closed-ink);
+  border-color: var(--wgi-badge-closed-stroke);
+}
+
+/* ---------- The editor popover ---------- */
+
+/* 20rem: room for the category list to breathe, and the exact width the
+   calendar fills when the Received editor turns into it. */
+.wgi-editor {
+  width: 20rem;
+  max-height: min(40rem, var(--available-height, 24rem));
+  overflow: auto;
+  padding: 0;
+}
+
+.wgi-editor-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+  background: none;
+  padding: 0.7rem 0.9rem;
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: var(--pt-xs);
+  outline: none;
+}
+
+.wgi-editor-input::placeholder {
+  color: var(--color-muted-ink);
+}
+
+/* The search box's ring is its underline, in the stronger teal. */
+.wgi-editor-input:focus-visible {
+  outline: none;
+  box-shadow: inset 0 -2px 0 var(--color-teal-strong);
+}
+
+/* "<Dimension> ⌄" beside the search box, going up one level: the category
+   list on the Add-filter path, the preset list from the calendar. The box
+   beside it keeps the input's paint. */
+.wgi-editor-head {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.wgi-editor-head > .wgi-editor-input {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+
+.wgi-editor-dim {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline-start: 0.6rem;
+  border: 1px solid var(--color-line-2);
+  border-radius: var(--radius-sm);
+  background: none;
+  padding: 0.25rem 0.45rem;
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: var(--pt-2xs);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast-duration) var(--motion-standard),
+    transform var(--motion-fast-duration) var(--motion-standard);
+}
+
+@media (hover: hover) {
+  .wgi-editor-dim:hover {
+    background: var(--color-mint-hover);
+  }
+}
+
+.wgi-editor-dim > svg {
+  color: var(--color-muted-ink);
+}
+
+/* The calendar view's header text: the draft range in the input's slot,
+   "Start – End" filling in as days are picked. Not a field — nothing to type. */
+.wgi-editor-readout {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0.7rem 0.9rem;
+  color: var(--color-ink);
+  font-size: var(--pt-xs);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wgi-editor-readout[data-empty] {
+  color: var(--color-muted-ink);
+  font-weight: 400;
+}
+
+.wgi-editor-body {
+  padding: 0.3rem;
+}
+
+/* One row = one option. The row is a real button; the hover hint (`Only` /
+   `Check all` on the label, `Check` / `Uncheck` on the checkbox) is a
+   passive caption revealed on the row's hover or focus. */
+.wgi-editor-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+}
+
+@media (hover: hover) {
+  .wgi-editor-opt:hover {
+    background: var(--color-mint-hover);
+  }
+}
+
+.wgi-editor-opt:focus-within {
+  background: var(--color-mint);
+}
+
+/* An option row presses as a deeper tint: it is the popover's width. */
+.wgi-editor-opt:active {
+  background: var(--color-mint-press);
+}
+
+.wgi-editor-row {
+  display: flex;
+  width: 100%;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.55rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  padding: 0 0.6rem;
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: var(--pt-xs);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: start;
+}
+
+/* Rows sit flush in the list, so their rings sit inside them. */
+.wgi-editor-row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--color-teal);
+}
+
+.wgi-editor-row[data-muted] {
+  color: var(--color-muted-ink);
+}
+
+.wgi-editor-row > svg[data-chevron] {
+  flex: none;
+  margin-left: auto;
+  color: var(--color-line-3);
+}
+
+/* Checkbox rows: the box is its own target beside the label button. */
+.wgi-editor-check {
+  display: inline-flex;
+  min-height: 2.5rem;
+  flex: none;
+  align-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  padding: 0 0.55rem 0 0.6rem;
+  cursor: pointer;
+}
+
+.wgi-editor-check:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--color-teal);
+}
+
+.wgi-editor-check + .wgi-editor-row {
+  padding-inline-start: 0;
+}
+
+/* A member row sits under its parent: the box steps in by one box and gap,
+   so the members' boxes line up under the parent's label. */
+.wgi-editor-opt[data-depth="1"] .wgi-editor-check {
+  padding-inline-start: calc(0.6rem + 1rem + 0.55rem);
+}
+
+.wgi-editor-box {
+  display: inline-flex;
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--color-line-3);
+  border-radius: 0.25rem;
+  background: transparent;
+  transition:
+    background-color var(--motion-fast-duration) var(--motion-standard),
+    border-color var(--motion-fast-duration) var(--motion-standard);
+}
+
+.wgi-editor-box[data-checked] {
+  border-color: var(--color-navy);
+  background: var(--color-navy);
+  color: white;
+}
+
+.wgi-editor-tick {
+  display: inline-flex;
+  width: 1rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-navy);
+}
+
+.wgi-editor-quick {
+  position: absolute;
+  right: 0.6rem;
+  padding: 0.2rem 0.1rem;
+  color: var(--color-teal-ink);
+  font-size: var(--pt-2xs);
+  font-weight: 700;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+/* The label's hint shows for the row; the checkbox's hint takes over while
+   the pointer or focus is on the box itself. */
+.wgi-editor-opt:focus-within .wgi-editor-quick[data-target="label"],
+.wgi-editor-opt:has(.wgi-editor-check:focus-visible) .wgi-editor-quick[data-target="check"] {
+  visibility: visible;
+}
+
+.wgi-editor-opt:has(.wgi-editor-check:focus-visible) .wgi-editor-quick[data-target="label"] {
+  visibility: hidden;
+}
+
+@media (hover: hover) {
+  .wgi-editor-opt:hover .wgi-editor-quick[data-target="label"],
+  .wgi-editor-opt:has(.wgi-editor-check:hover) .wgi-editor-quick[data-target="check"] {
+    visibility: visible;
+  }
+
+  .wgi-editor-opt:has(.wgi-editor-check:hover) .wgi-editor-quick[data-target="label"] {
+    visibility: hidden;
+  }
+}
+
+/* The calendar view: the month grid is the popover's full width, then a
+   ruled block of Start, End, and Apply beneath it. */
+.wgi-editor-range {
+  display: flex;
+  flex-direction: column;
+}
+
+.wgi-editor-cal {
+  --cell-size: 2.4rem;
+
+  width: 100%;
+  padding: 0.6rem 0.6rem 0.5rem;
+}
+
+.wgi-editor-range-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  border-top: 1px solid var(--color-line);
+  padding: 0.7rem 0.6rem 0.6rem;
+}
+
+.wgi-editor-range-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  color: var(--color-muted-ink);
+  font-size: var(--pt-2xs);
+  font-weight: 700;
+}
+
+.wgi-editor-range-fields input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 2.25rem;
+  border: 1px solid var(--color-line-2);
+  border-radius: var(--radius-sm);
+  background: white;
+  padding: 0.3rem 0.6rem;
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: var(--pt-xs);
+}
+
+/* Apply: the one deliberate commit in the bar, painted as the portal's
+   primary button (the header's Print requests). */
+.wgi-editor-apply {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.2rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-navy);
+  padding: 0 0.9rem;
+  color: white;
+  font-family: inherit;
+  font-size: var(--pt-xs);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast-duration) var(--motion-standard),
+    transform var(--motion-fast-duration) var(--motion-standard);
+}
+
+@media (hover: hover) {
+  .wgi-editor-apply:hover:enabled {
+    background: color-mix(in oklch, var(--color-navy) 88%, white);
+  }
+}
+
+.wgi-editor-apply:disabled {
+  background: var(--color-line-2);
+  color: var(--color-muted-ink);
+  cursor: default;
+}
+
+.wgi-editor-hint {
+  margin: 0;
+  border-top: 1px solid var(--color-line);
+  padding: var(--ps-2) 0.9rem;
+  color: var(--color-muted-ink);
+  font-size: var(--pt-2xs);
+}
+
+.wgi-list-note {
+  margin: var(--ps-2) 0 0;
+  color: var(--color-muted-ink);
+  font-size: var(--pt-xs);
+  font-weight: 400;
+}
+
+/* ---------- Empty state ---------- */
+
+.wgi-empty {
+  margin-top: var(--ps-4);
+  border-top: 1px solid var(--color-line);
+  padding: 3.5rem var(--ps-4);
+  text-align: center;
+}
+
+.wgi-empty h2 {
+  margin: 0;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--pt-base);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.wgi-empty p {
+  max-width: 44ch;
+  margin: var(--ps-2) auto 0;
+  color: var(--color-body);
+  font-size: var(--pt-sm);
+  line-height: 1.6;
+}
+
+.wgi-empty-clear {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  margin-top: var(--ps-4);
+  border: 0;
+  border-radius: var(--btn-radius);
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--color-line-2);
+  padding: 0 1.1rem;
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: var(--pt-sm);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast-duration) var(--motion-standard),
+    transform var(--motion-fast-duration) var(--motion-standard);
+}
+
+@media (hover: hover) {
+  .wgi-empty-clear:hover {
+    background: var(--color-mint-hover);
+  }
+}

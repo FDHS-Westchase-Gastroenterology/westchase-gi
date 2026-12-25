@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 
-import { AppointmentForm } from "@/components/patient/appointment/AppointmentForm";
-import { HoursTable } from "@/components/patient/locations/HoursTable";
-import { LocationCards } from "@/components/patient/locations/LocationCards";
-import { LocationMaps } from "@/components/patient/locations/LocationMaps";
-import { PageHero } from "@/components/patterns/PageHero";
-import { Reveal } from "@/components/patterns/Reveal";
-import { TextBand } from "@/components/patterns/TextBand";
 import type { Locale } from "@/domains/practice/site";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
+import { AppointmentForm } from "@/site/components/appointment/AppointmentForm";
+import { HoursTable } from "@/site/components/locations/HoursTable";
+import { LocationCards } from "@/site/components/locations/LocationCards";
+import { LocationMaps } from "@/site/components/locations/LocationMaps";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { pageMetadata } from "@/site/content/metadata";
+import { getDictionary, isLocale } from "@/site/localization/i18n";
 
 interface PageProps {
   params: Promise<{ locale: string }>;

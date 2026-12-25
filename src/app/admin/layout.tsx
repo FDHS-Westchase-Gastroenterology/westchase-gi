@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { portalFontVariables } from "@/design/fonts/portal-fonts";
 
 import "@/app/globals.css";
-import "./portal-workbench.css";
+import "@/portal/parts/shell/portal-workbench.css";
 
 // The staff portal is a sibling segment to [locale] with its own root
 // Layout: English-only, no patient Header/Footer/NoticeBanner, never

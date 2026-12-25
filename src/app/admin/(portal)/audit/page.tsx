@@ -10,10 +10,9 @@ import { requireRole } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
 import { initialsOf } from "@/platform/text/names";
 import { practiceDate } from "@/platform/time/week-calendar";
-
-import { ActivityLog } from "./_activity/activity-log";
-import type { ActivityProvider } from "./_activity/activity-log";
-import { TechnicalRecord } from "./_technical/technical-record";
+import { ActivityLog } from "@/portal/screens/activity/activity-log";
+import type { ActivityProvider } from "@/portal/screens/activity/activity-log";
+import { TechnicalRecord } from "@/portal/screens/activity/technical/technical-record";
 
 /* The Activity log (issue #357). Everyone on staff reads the log; the server
    decides which changes each role sees, and front desk never gets the

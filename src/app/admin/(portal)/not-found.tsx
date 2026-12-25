@@ -2,8 +2,7 @@ import Link from "next/link";
 
 import { CircleHelp } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
-
-import { PortalPageHeader } from "./_shell/portal-page-header";
+import { PortalPageHeader } from "@/portal/parts/shell/portal-page-header";
 
 export default function PortalNotFound() {
   return (

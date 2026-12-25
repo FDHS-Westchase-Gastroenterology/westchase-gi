@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ArticleBody } from "@/components/patient/content/ArticleBody";
-import { JsonLd } from "@/components/patient/JsonLd";
-import { Reveal } from "@/components/patterns/Reveal";
-import { TextBand } from "@/components/patterns/TextBand";
 import { ArrowRight } from "@/design/icons";
 import { localePath, locales, site } from "@/domains/practice/site";
 // Import repeated across the article pages. jscpd:ignore-start
 import type { Locale } from "@/domains/practice/site";
-import { blogPosts, formatPosted, getPost } from "@/lib/patient-site/content/blog";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
+import { ArticleBody } from "@/site/components/content/ArticleBody";
+import { JsonLd } from "@/site/components/JsonLd";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { blogPosts, formatPosted, getPost } from "@/site/content/blog";
+import { pageMetadata } from "@/site/content/metadata";
+import { getDictionary, isLocale } from "@/site/localization/i18n";
 // End of the repeat. jscpd:ignore-end
 
 interface PageProps {

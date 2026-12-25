@@ -1,18 +1,18 @@
 import { cn } from "cn";
 import type { Metadata } from "next";
 
-import { DocumentList } from "@/components/patient/content/DocumentList";
-import { LocationMaps } from "@/components/patient/locations/LocationMaps";
-import { PageHero } from "@/components/patterns/PageHero";
-import { Reveal } from "@/components/patterns/Reveal";
-import { TextBand } from "@/components/patterns/TextBand";
 import { ExternalLink, FileText } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
+import { DocumentList } from "@/site/components/content/DocumentList";
+import { LocationMaps } from "@/site/components/locations/LocationMaps";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
 // Imports, props and metadata signature repeated across pages. jscpd:ignore-start
-import { pageMetadata } from "@/lib/patient-site/metadata";
+import { pageMetadata } from "@/site/content/metadata";
+import { getDictionary, isLocale } from "@/site/localization/i18n";
 
 interface PageProps {
   params: Promise<{ locale: string }>;
