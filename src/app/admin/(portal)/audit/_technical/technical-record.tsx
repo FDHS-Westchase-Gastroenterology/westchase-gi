@@ -14,7 +14,6 @@ import { PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract/release-bri
 import { getPortalReleaseEngagement } from "@/domains/releases/server/release-engagement";
 import { formatReceived } from "@/domains/requests/contract/format";
 import { displayNameOrEmail, fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
-import { serviceClient } from "@/platform/database/service-client";
 
 import { TechnicalRecordPager, TechnicalRecordSummary } from "./technical-record-pager";
 
@@ -30,7 +29,7 @@ export async function TechnicalRecord({
   const [{ entries, outcomes, total, totalPages, offset }, nameMap, releaseEngagement] =
     await Promise.all([
       readTechnicalRecord(page),
-      fetchStaffNameMap(serviceClient()),
+      fetchStaffNameMap(),
       getPortalReleaseEngagement(PORTAL_RELEASE_BRIEFING.id),
     ]);
   if (page > totalPages) {

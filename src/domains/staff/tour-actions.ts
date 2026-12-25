@@ -4,13 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { serviceClient } from "@/platform/database/service-client";
 import type { Json } from "@/platform/json";
 import { requireRole } from "@/platform/session/auth";
 import { STAFF_TOURS } from "@/platform/session/tours";
-import type { StaffTour, StaffTourStatus } from "@/platform/session/tours";
 
 import { tourStartHref } from "./contract/tours";
+import { setStaffTour } from "./server/tours";
 
 const tourSchema = z.enum(STAFF_TOURS);
 const endTourSchema = z.object({
@@ -24,25 +23,15 @@ export interface EndTourInput {
   outcome: Json;
 }
 
-export type EndTourResult = { ok: true } | { ok: false };
+export type EndTourResult = { ok: true } | { ok: false; code: "invalid" | "unavailable" };
 
-/* The command refuses a tour the account's role cannot take (42501) and an account that is not
-   active and onboarded (P0002). Either refusal reaches the caller as an error. */
-async function setStaffTour(userId: string, tour: StaffTour, status: StaffTourStatus) {
-  const { error } = await serviceClient().rpc("portal_set_staff_tour", {
-    p_user_id: userId,
-    p_tour: tour,
-    p_status: status,
-  });
-  return error;
-}
-
-/** Help's "Start the tour": records the tour as running and opens its first screen. */
+/** Help's "Start the tour": records the tour as running and opens its first screen. It answers by
+    leaving the page, so a failure is thrown to the portal's error screen. */
 export async function startTourAction(rawTour: Json): Promise<never> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
   const tour = tourSchema.parse(rawTour);
-  const error = await setStaffTour(session.id, tour, "pending");
-  if (error) throw new Error(`Tour start failed: ${error.code}`);
+  const started = await setStaffTour(session, { tour, status: "pending" });
+  if (!started.ok) throw new Error(`Tour start failed: ${started.sqlstate}`);
   revalidatePath("/admin", "layout");
   redirect(tourStartHref(tour));
 }
@@ -51,9 +40,10 @@ export async function startTourAction(rawTour: Json): Promise<never> {
 export async function endTourAction(input: Readonly<EndTourInput>): Promise<EndTourResult> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
   const parsed = endTourSchema.safeParse(input);
-  if (!parsed.success) return { ok: false };
-  const error = await setStaffTour(session.id, parsed.data.tour, parsed.data.outcome);
-  if (error) return { ok: false };
+  if (!parsed.success) return { ok: false, code: "invalid" };
+  const { tour, outcome: status } = parsed.data;
+  const ended = await setStaffTour(session, { tour, status });
+  if (!ended.ok) return { ok: false, code: "unavailable" };
   revalidatePath("/admin", "layout");
   return { ok: true };
 }

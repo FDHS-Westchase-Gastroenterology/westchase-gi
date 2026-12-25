@@ -5,8 +5,11 @@ import { revalidatePath } from "next/cache";
 import type { RequestLocation } from "@/domains/practice/request-locations";
 import type { SchedulingFailureCode } from "@/domains/scheduling/contract/commands";
 import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
-import { executeSchedulingOperation } from "@/domains/scheduling/server/service";
-import { serviceClient } from "@/platform/database/service-client";
+import {
+  executeAppointmentCommand,
+  readMonthAvailability,
+  readTypeCatalog,
+} from "@/domains/scheduling/server/service";
 import { requireRole } from "@/platform/session/auth";
 
 import { defaultTypeId } from "./contract";
@@ -54,17 +57,8 @@ export async function readCardMonth(
   }>,
 ): Promise<CardMonthOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const db = serviceClient();
-  const catalog = await executeSchedulingOperation(db, session.id, {
-    action: "catalog",
-    entity: "appointment_type",
-    query: "",
-    active: true,
-    limit: 50,
-  });
+  const catalog = await readTypeCatalog(session);
   if (!catalog.ok) return { ok: false, code: catalog.code };
-  if (!("entity" in catalog) || catalog.entity !== "appointment_type" || !("items" in catalog))
-    return { ok: false, code: "unavailable" };
   // The catalog reads alphabetically; staff see types in the order Settings gives them.
   const types = catalog.items
     .toSorted(
@@ -76,16 +70,13 @@ export async function readCardMonth(
       ? input.appointmentTypeId
       : defaultTypeId(types);
   if (typeId === null) return { ok: false, code: "no_types" };
-  const availability = await executeSchedulingOperation(db, session.id, {
-    action: "month_availability",
+  const availability = await readMonthAvailability(session, {
     month: input.month,
     appointmentTypeId: typeId,
     location: input.location,
     patientId: input.patientId,
   });
   if (!availability.ok) return { ok: false, code: availability.code };
-  if (!("providers" in availability) || !("month" in availability))
-    return { ok: false, code: "unavailable" };
   return { ok: true, types, availability };
 }
 
@@ -97,12 +88,11 @@ export async function bookFromCard(
   input: Readonly<{ idempotencyKey: string; command: CardBookCommand }>,
 ): Promise<CardBookOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const db = serviceClient();
   const { sourceRequestId } = input.command;
   let { patientId } = input.command;
   if (patientId === null) {
     if (sourceRequestId === null) return { ok: false, code: "invalid_command" };
-    const patient = await patientForRequest(db, session.id, sourceRequestId);
+    const patient = await patientForRequest(session, sourceRequestId);
     if (!patient.ok)
       return {
         ok: false,
@@ -110,8 +100,7 @@ export async function bookFromCard(
       };
     patientId = patient.patientId;
   }
-  const outcome = await executeSchedulingOperation(db, session.id, {
-    action: "command",
+  const outcome = await executeAppointmentCommand(session, {
     idempotencyKey: input.idempotencyKey,
     command: { kind: "book", ...input.command, patientId },
   });

@@ -40,8 +40,8 @@ export async function readStaffList(db: ServiceClient = serviceClient()): Promis
     throw new Error("Staff read failed: invalid");
   }
   const { map: lastSignInById, readFailed } = await fetchLastSignInMap(
-    db,
     rows.data.map((row) => row.user_id),
+    db,
   );
   const staff = rows.data
     .map((row) => ({ ...row, lastSignInAt: lastSignInById.get(row.user_id) ?? null }))

@@ -1,7 +1,9 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+
+import { serviceClient } from "@/platform/database/service-client";
+import type { ServiceClient } from "@/platform/database/service-client";
 
 const LIST_USERS_PER_PAGE = 200;
 const LIST_USERS_MAX_PAGES = 20;
@@ -10,7 +12,9 @@ const LIST_USERS_MAX_PAGES = 20;
  * Email → display name for every staff profile ever recorded (active or not,
  * so historical note/outcome attribution still resolves).
  */
-export async function fetchStaffNameMap(db: SupabaseClient): Promise<ReadonlyMap<string, string>> {
+export async function fetchStaffNameMap(
+  db: ServiceClient = serviceClient(),
+): Promise<ReadonlyMap<string, string>> {
   try {
     const { data, error } = await db.from("staff_profiles").select("email, display_name");
 
@@ -49,8 +53,8 @@ export async function fetchStaffNameMap(db: SupabaseClient): Promise<ReadonlyMap
  * are different truths, so the caller can say which.
  */
 export async function fetchLastSignInMap(
-  db: SupabaseClient,
   userIds: readonly string[],
+  db: ServiceClient = serviceClient(),
 ): Promise<{ map: ReadonlyMap<string, string | null>; readFailed: boolean }> {
   if (userIds.length === 0) return { map: new Map(), readFailed: false };
 

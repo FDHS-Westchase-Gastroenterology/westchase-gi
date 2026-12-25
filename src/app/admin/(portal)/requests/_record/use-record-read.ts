@@ -43,9 +43,14 @@ export function useRecordRead(line: Readonly<HomeLine> | null, shownId: string |
     startTransition(async () => {
       try {
         // react-doctor-disable-next-line react-doctor/async-defer-await -- the guard below is the staleness check, not a hoistable precondition: `live` is falsified only by this effect's cleanup, which runs while the read is in flight
-        const record = await readFullRecord(id);
+        const result = await readFullRecord(id);
         if (!live) return;
-        setRead({ id, outcome: record === null ? { kind: "gone" } : { kind: "record", record } });
+        setRead({
+          id,
+          outcome: result.ok
+            ? { kind: "record", record: result.record }
+            : { kind: result.code === "not_found" ? "gone" : "unavailable" },
+        });
       } catch {
         if (live) setRead({ id, outcome: { kind: "unavailable" } });
       }

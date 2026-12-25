@@ -1,6 +1,5 @@
 import "server-only";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
@@ -17,9 +16,9 @@ import type {
   MaintainerMutationResult,
 } from "@/domains/website/contract/maintainer-operation";
 import type { MaintainerAccessModel } from "@/domains/website/contract/maintainer-view";
-import { serviceClient } from "@/platform/database/service-client";
 import type { Json } from "@/platform/json";
-import { requireRole } from "@/platform/session/auth";
+import { assertAdmin, requireRole } from "@/platform/session/auth";
+import type { Actor } from "@/platform/session/auth";
 
 import {
   GITHUB_OWNER_ID,
@@ -58,11 +57,6 @@ function providerFailureCode(
     return "limit";
   }
   return "unavailable";
-}
-
-function revalidateMaintainerViews(): void {
-  revalidatePath("/admin/settings/software");
-  revalidatePath("/admin/audit");
 }
 
 export async function getMaintainerAccessModel(): Promise<MaintainerAccessModel> {
@@ -124,7 +118,6 @@ async function execute({
     >,
   ): boolean;
 }>): Promise<MaintainerMutationResult> {
-  const db = serviceClient();
   const detail = {
     provider: "github",
     repository_id: GITHUB_REPOSITORY_ID,
@@ -136,7 +129,7 @@ async function execute({
     invitationId === undefined ? detail : { ...detail, invitation_id: invitationId };
   return runMaintainerOperation({
     begin: async () =>
-      beginExternalAudit(db, {
+      beginExternalAudit({
         actorEmail,
         action,
         entity: "repository_maintainers",
@@ -146,7 +139,7 @@ async function execute({
     perform,
     refresh: async () => session.refresh(),
     desired,
-    finish: async (audit, outcome, detail) => finishExternalAudit(db, audit, outcome, detail),
+    finish: async (audit, outcome, detail) => finishExternalAudit(audit, outcome, detail),
     failureCode: (error, snapshot) => {
       if (
         operation === "cancel_invitation" &&
@@ -163,12 +156,11 @@ async function execute({
       return providerFailureCode(error, operation);
     },
     providerStatus: gitHubProviderStatus,
-    afterAttempt: revalidateMaintainerViews,
   });
 }
 
-export async function inviteMaintainerMutation(input: Json): Promise<MaintainerMutationResult> {
-  const portalSession = await requireRole("admin");
+export async function sendInvitation(actor: Actor, input: Json): Promise<MaintainerMutationResult> {
+  assertAdmin(actor);
   const parsed = usernameSchema.safeParse(input);
   if (!parsed.success) return failure("invalid");
 
@@ -190,7 +182,7 @@ export async function inviteMaintainerMutation(input: Json): Promise<MaintainerM
   }
 
   return execute({
-    actorEmail: portalSession.email,
+    actorEmail: actor.email,
     action: AUDIT_ACTIONS.MAINTAINERS_INVITE,
     operation: "invite",
     target,
@@ -200,10 +192,11 @@ export async function inviteMaintainerMutation(input: Json): Promise<MaintainerM
   });
 }
 
-export async function cancelMaintainerInviteMutation(
+export async function cancelInvitation(
+  actor: Actor,
   input: Json,
 ): Promise<MaintainerMutationResult> {
-  const portalSession = await requireRole("admin");
+  assertAdmin(actor);
   const parsed = invitationSchema.safeParse(input);
   if (!parsed.success) return failure("invalid");
 
@@ -216,7 +209,7 @@ export async function cancelMaintainerInviteMutation(
   if (invitation.userId === GITHUB_OWNER_ID) return failure("invalid");
 
   return execute({
-    actorEmail: portalSession.email,
+    actorEmail: actor.email,
     action: AUDIT_ACTIONS.MAINTAINERS_CANCEL,
     operation: "cancel_invitation",
     target: invitation,
@@ -228,8 +221,8 @@ export async function cancelMaintainerInviteMutation(
   });
 }
 
-export async function revokeMaintainerMutation(input: Json): Promise<MaintainerMutationResult> {
-  const portalSession = await requireRole("admin");
+export async function revokeAccess(actor: Actor, input: Json): Promise<MaintainerMutationResult> {
+  assertAdmin(actor);
   const parsed = maintainerSchema.safeParse(input);
   if (!parsed.success || parsed.data.userId === GITHUB_OWNER_ID) {
     return failure("invalid");
@@ -241,7 +234,7 @@ export async function revokeMaintainerMutation(input: Json): Promise<MaintainerM
   if (!target) return failure("not_found");
 
   return execute({
-    actorEmail: portalSession.email,
+    actorEmail: actor.email,
     action: AUDIT_ACTIONS.MAINTAINERS_REVOKE,
     operation: "revoke",
     target,

@@ -2,7 +2,6 @@ import "server-only";
 
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { createAppointmentNotificationEvents } from "@/domains/notifications/server/intake-notification";
@@ -15,7 +14,9 @@ import {
   zodFieldErrors,
 } from "@/domains/requests/contract/intake";
 import type { IntakeResponse } from "@/domains/requests/contract/intake";
+import { attempt } from "@/platform/database/call";
 import { serviceClient, serviceRoleKey } from "@/platform/database/service-client";
+import type { ServiceClient } from "@/platform/database/service-client";
 import { sendPortalEmail } from "@/platform/email/email-provider";
 import { clientAddress } from "@/platform/http/client-address";
 import { portalUrl } from "@/platform/http/portal-url";
@@ -64,7 +65,7 @@ function decoyReceiptToken(): string {
 }
 
 async function issueRequestReceipt(
-  client: SupabaseClient,
+  client: ServiceClient,
   requestId: string,
   locale: Locale,
 ): Promise<string | undefined> {
@@ -109,7 +110,7 @@ export async function consumeRequestReceipt(token: string, locale: Locale): Prom
   if (!match) return false;
 
   const [, eventId, secret] = match;
-  let client: SupabaseClient;
+  let client: ServiceClient;
   try {
     client = serviceClient();
   } catch {
@@ -160,26 +161,29 @@ function clientHash(headers: Headers): string {
     .digest("hex");
 }
 
-async function rateLimitAllows(client: SupabaseClient, headers: Headers): Promise<boolean | null> {
-  const result = await client.rpc("portal_check_intake_rate_limit", {
-    p_client_hash: clientHash(headers),
-    p_limit: INTAKE_RATE_LIMIT.limit,
-    p_window_seconds: INTAKE_RATE_LIMIT.windowSeconds,
-  });
-  const parsed = z.boolean().safeParse(result.data);
-
-  if (result.error !== null || !parsed.success) {
+async function rateLimitAllows(client: ServiceClient, headers: Headers): Promise<boolean | null> {
+  const claim = await attempt(
+    "portal_check_intake_rate_limit",
+    {
+      p_client_hash: clientHash(headers),
+      p_limit: INTAKE_RATE_LIMIT.limit,
+      p_window_seconds: INTAKE_RATE_LIMIT.windowSeconds,
+    },
+    z.boolean(),
+    client,
+  );
+  if (!claim.ok) {
     logOperationalFailure("rate-limit claim failed", {
-      code: result.error !== null ? result.error.code : "invalid_result",
+      code: claim.sqlstate === "" ? "invalid_result" : claim.sqlstate,
     });
     return null;
   }
 
-  return parsed.data;
+  return claim.value;
 }
 
 async function recordNotificationEvents(
-  client: SupabaseClient,
+  client: ServiceClient,
   requestId: string,
   events: readonly NotificationEvent[],
 ) {
@@ -201,7 +205,7 @@ const outboxItemSchema = z.object({
   notification_recipients: z.union([recipientSchema, z.array(recipientSchema)]).nullable(),
 });
 
-async function notifyActiveRecipients(client: SupabaseClient, requestId: string) {
+async function notifyActiveRecipients(client: ServiceClient, requestId: string) {
   const { data, error } = await client
     .from("notification_outbox")
     .select("id, delivery_key, recipient_id, notification_recipients(id,email)")
@@ -289,7 +293,7 @@ export async function processIntake(
     };
   }
 
-  let client: SupabaseClient;
+  let client: ServiceClient;
   try {
     client = serviceClient();
   } catch {
@@ -315,23 +319,26 @@ export async function processIntake(
   }
 
   const input = parsed.data;
-  const result = await client.rpc("portal_create_request_with_outbox", {
-    p_request: {
-      name: input.name,
-      phone: input.phone,
-      email: input.email !== "" ? input.email : null,
-      location: input.location,
-      preferred_time: input.time,
-      message: input.message !== undefined && input.message !== "" ? input.message : null,
-      locale: input.locale,
-      source_path: input.sourcePath,
+  const inserted = await attempt(
+    "portal_create_request_with_outbox",
+    {
+      p_request: {
+        name: input.name,
+        phone: input.phone,
+        email: input.email !== "" ? input.email : null,
+        location: input.location,
+        preferred_time: input.time,
+        message: input.message !== undefined && input.message !== "" ? input.message : null,
+        locale: input.locale,
+        source_path: input.sourcePath,
+      },
     },
-  });
-  const inserted = z.string().safeParse(result.data);
-
-  if (result.error !== null || !inserted.success) {
+    z.string(),
+    client,
+  );
+  if (!inserted.ok) {
     logOperationalFailure("request insert failed", {
-      code: result.error !== null ? result.error.code : "missing_row",
+      code: inserted.sqlstate === "" ? "missing_row" : inserted.sqlstate,
     });
     return {
       response: { ok: false, code: "unavailable" },
@@ -339,7 +346,7 @@ export async function processIntake(
     };
   }
 
-  const requestId = inserted.data;
+  const requestId = inserted.value;
   const receiptToken = issueReceipt
     ? await issueRequestReceipt(client, requestId, input.locale)
     : undefined;

@@ -3,12 +3,9 @@
 import type { Ref } from "react";
 
 import { CircleAlert } from "@/design/icons";
-import type { CreateStaffRequestActionState } from "@/domains/requests/contract/intake";
+import type { CreateStaffRequestResult } from "@/domains/requests/contract/intake";
 
-export type StaffRequestErrorCode = Extract<
-  CreateStaffRequestActionState,
-  { status: "error" }
->["code"];
+export type StaffRequestErrorCode = Extract<CreateStaffRequestResult, { ok: false }>["code"];
 
 /* A4: what went wrong, at the top of the well, taking focus. Each case says
    only what is known. `unavailable` means the portal gave no answer, so the

@@ -49,8 +49,10 @@ export function usePreviewRead(
       startTransition(async () => {
         let read: PreviewRead;
         try {
-          const record = await readFullRecord(id);
-          read = record === null ? { kind: "gone" } : { kind: "record", record };
+          const result = await readFullRecord(id);
+          read = result.ok
+            ? { kind: "record", record: result.record }
+            : { kind: result.code === "not_found" ? "gone" : "unavailable" };
         } catch {
           read = { kind: "unavailable" };
         }

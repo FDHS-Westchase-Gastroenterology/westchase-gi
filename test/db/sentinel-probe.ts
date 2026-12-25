@@ -105,7 +105,11 @@ try {
   );
 
   // What the Activity log's server action and page get back for the same refusal.
-  const page = await readActivity(db, sentinel, {}, null);
+  const page = await readActivity(
+    { id: sentinel, email: sentinel, role: "staff" },
+    { filters: {}, cursor: null },
+    db,
+  );
   console.log(`readActivity returned ${JSON.stringify(page)}`);
 } finally {
   await db.close();

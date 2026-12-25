@@ -6,7 +6,7 @@ import type { KeyboardEvent, Ref, RefObject, SubmitEvent } from "react";
 import { createStaffRequest } from "@/domains/requests/actions";
 import { INTAKE_FIELDS } from "@/domains/requests/contract/intake";
 import type {
-  CreateStaffRequestActionState,
+  CreateStaffRequestResult,
   StaffRequestDraft,
 } from "@/domains/requests/contract/intake";
 
@@ -21,11 +21,11 @@ import { useFieldChecks } from "./use-field-checks";
 import { useLeaveGuard } from "./use-leave-guard";
 import type { StaffRequestFormHandle } from "./use-leave-guard";
 
-const INITIAL_STATE = { status: "idle" } as const satisfies CreateStaffRequestActionState;
 const EMPTY_DRAFT = EMPTY_STAFF_REQUEST_DRAFT satisfies StaffRequestDraft;
 
 interface StaffRequestAction {
-  readonly state: CreateStaffRequestActionState;
+  /** The last attempt's answer; null before the first one. */
+  readonly state: CreateStaffRequestResult | null;
   readonly formAction: (formData: FormData) => void;
   readonly pending: boolean;
 }
@@ -38,14 +38,17 @@ function useStaffRequestAction(
   onCreated: (requestId: string) => void,
   onCreatedToastLeave: ((requestId: string) => void) | undefined,
 ): StaffRequestAction {
-  const action = async (previous: Readonly<CreateStaffRequestActionState>, formData: FormData) => {
+  const action = async (
+    previous: Readonly<CreateStaffRequestResult> | null,
+    formData: FormData,
+  ) => {
     const attempt = createStaffRequest(previous, formData);
     followCreation(attempt, onCreatedToastLeave);
     const next = await attempt;
-    if (next.status === "created") onCreated(next.requestId);
+    if (next.ok) onCreated(next.requestId);
     return next;
   };
-  const [state, formAction, pending] = useActionState(action, INITIAL_STATE, permalink);
+  const [state, formAction, pending] = useActionState(action, null, permalink);
   return { state, formAction, pending };
 }
 
@@ -57,13 +60,13 @@ interface RefusalFocus {
 /** After the server answers with a refusal, focus goes to the first field
     it refused, or to the alert when the refusal is not about a field. */
 function useRefusalFocus(
-  state: Readonly<CreateStaffRequestActionState>,
+  state: Readonly<CreateStaffRequestResult> | null,
   pending: boolean,
 ): RefusalFocus {
   const formRef = useRef<HTMLFormElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (state.status !== "error" || pending) return;
+    if (state === null || state.ok || pending) return;
     const firstInvalid = INTAKE_FIELDS.find((field) => state.fieldErrors?.[field] !== undefined);
     const control =
       firstInvalid === undefined ? null : formRef.current?.elements.namedItem(firstInvalid);
@@ -87,8 +90,11 @@ interface FormStatus {
   readonly failure: StaffRequestErrorCode | null;
 }
 
-function formStatus(state: Readonly<CreateStaffRequestActionState>, pending: boolean): FormStatus {
-  const code = state.status === "error" ? state.code : null;
+function formStatus(
+  state: Readonly<CreateStaffRequestResult> | null,
+  pending: boolean,
+): FormStatus {
+  const code = state === null || state.ok ? null : state.code;
   const unavailable = code === "unavailable";
   const conflicted = code === "conflict";
   const draftLocked = unavailable || conflicted;
@@ -140,7 +146,7 @@ export function StaffRequestForm({
   );
   const [opened] = useState<StaffRequestDraft>(() => ({ ...EMPTY_DRAFT, ...prefill }));
   const [draft, setDraft] = useState<StaffRequestDraft>(() =>
-    state.status === "error" ? state.values : opened,
+    state === null || state.ok ? opened : state.values,
   );
   const { formRef, alertRef } = useRefusalFocus(state, pending);
   const retryKey = attemptKey(state, initialIdempotencyKey);

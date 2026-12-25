@@ -1,14 +1,16 @@
 import "server-only";
 
-import { createHmac } from "node:crypto";
-
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 
 import {
+  appointmentCommandInputSchema,
+  dateSchema,
   schedulingCommandOutcomeSchema,
-  schedulingInputSchema,
 } from "@/domains/scheduling/contract/commands";
-import type { SchedulingInput, SchedulingOutcome } from "@/domains/scheduling/contract/commands";
+import type {
+  AppointmentCommandInput,
+  SchedulingCommandOutcome,
+} from "@/domains/scheduling/contract/commands";
 import {
   dayHoursCommandInputSchema,
   dayHoursCommandOutcomeSchema,
@@ -24,16 +26,41 @@ import type {
   DayHoursUndoOutcome,
 } from "@/domains/scheduling/contract/day-hours-contracts";
 import {
+  canPlaceInputSchema,
   canPlaceOutcomeSchema,
+  dayScheduleDateSchema,
   dayScheduleOutcomeSchema,
   rememberWeekProviderOutcomeSchema,
   weekProviderOutcomeSchema,
+  weekScheduleInputSchema,
   weekScheduleOutcomeSchema,
 } from "@/domains/scheduling/contract/grid-contracts";
+import type {
+  CanPlaceInput,
+  CanPlaceOutcome,
+  DayScheduleOutcome,
+  RememberWeekProviderOutcome,
+  WeekProviderOutcome,
+  WeekScheduleInput,
+  WeekScheduleOutcome,
+} from "@/domains/scheduling/contract/grid-contracts";
 import {
+  appointmentAvailabilityInputSchema,
   appointmentAvailabilityOutcomeSchema,
+  monthAvailabilityInputSchema,
   monthAvailabilityOutcomeSchema,
+  monthSchema,
   monthSummaryOutcomeSchema,
+} from "@/domains/scheduling/contract/read-contracts";
+import type {
+  AppointmentAvailabilityInput,
+  AppointmentAvailabilityOutcome,
+  AppointmentReadOutcome,
+  MonthAvailabilityInput,
+  MonthAvailabilityOutcome,
+  MonthSummaryOutcome,
+  ProviderCatalogOutcome,
+  TypeCatalogOutcome,
 } from "@/domains/scheduling/contract/read-contracts";
 import {
   schedulingSettingsCommandInputSchema,
@@ -45,364 +72,420 @@ import type {
   SchedulingSettingsOutcome,
   SettingsCommandOutcome,
 } from "@/domains/scheduling/contract/settings-contracts";
+import { call } from "@/platform/database/call";
+import type { CallConnection } from "@/platform/database/call";
+import { signCommand } from "@/platform/database/command-signature";
+import type { Actor } from "@/platform/session/auth";
 import { resolveAppointmentStart } from "@/platform/time/time";
 
 import {
-  appointmentListDatabaseSchema,
   appointmentReadDatabaseSchema,
-  schedulingCatalogDatabaseSchema,
-  schedulingConfigDatabaseSchema,
+  providerCatalogDatabaseSchema,
+  typeCatalogDatabaseSchema,
 } from "./rows";
 
-// Signs a command's serialized intent; null when the server holds no signing key.
-function commandFingerprint(intent: string) {
-  const configuredKey = process.env.WORKFLOW_COMMAND_HMAC_KEY?.trim();
-  const key =
-    configuredKey !== undefined && configuredKey !== ""
-      ? configuredKey
-      : process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (key === undefined || key === "") return null;
-  return createHmac("sha256", key)
-    .update("wgi:scheduling-command:v1\0")
-    .update(intent)
-    .digest("hex");
+/* Every scheduling operation, one function each. The input is checked here, the database checks
+   who is asking and applies the rules, and a reply neither side recognizes is `unavailable`. */
+
+const SIGNING = { label: "scheduling-command" } as const;
+/* The coordination fields joined the appointment commands after signatures were stored, so a
+   command without them signs as it did before they existed. */
+const APPOINTMENT_SIGNING = {
+  ...SIGNING,
+  omitWhenNull: ["requestVersion", "callAgainOn", "requestOutcome"],
+} as const;
+
+const PROVIDER_CATALOG_LIMIT = 100;
+const TYPE_CATALOG_LIMIT = 50;
+const SLOT_INTERVAL_MINUTES = 15;
+
+const INVALID = { ok: false, code: "invalid_command" } as const;
+const UNAVAILABLE = { ok: false, code: "unavailable" } as const;
+const INVALID_LOCAL_TIME = { ok: false, code: "invalid_local_time" } as const;
+
+/* ---- Appointments ---- */
+
+/** Books, moves, cancels, checks in, completes, marks missed, or undoes one appointment. */
+export async function executeAppointmentCommand(
+  actor: Actor,
+  input: Readonly<AppointmentCommandInput>,
+  db?: CallConnection,
+): Promise<SchedulingCommandOutcome> {
+  const parsed = appointmentCommandInputSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const { idempotencyKey, command: intent } = parsed.data;
+  // Sign the validated intent before resolving a date; retries keep their original meaning.
+  const fingerprint = signCommand(APPOINTMENT_SIGNING, {
+    actorId: actor.id,
+    action: "command",
+    command: intent,
+  });
+  if (fingerprint === null) return UNAVAILABLE;
+  let command;
+  if (intent.kind === "book" || intent.kind === "reschedule") {
+    const { start, ...fields } = intent;
+    const startsAt = resolveAppointmentStart(start);
+    if (startsAt === null) return INVALID_LOCAL_TIME;
+    command = { ...fields, startsAt };
+  } else if (intent.kind === "cancel") {
+    const { callAgainOn, ...fields } = intent;
+    const callAgainAt =
+      callAgainOn === null ? null : resolveAppointmentStart({ date: callAgainOn, time: "08:00" });
+    if (callAgainOn !== null && callAgainAt === null) return INVALID_LOCAL_TIME;
+    command = { ...fields, callAgainAt };
+  } else command = intent;
+  return call(
+    "portal_execute_appointment_command",
+    {
+      p_actor_id: actor.id,
+      p_idempotency_key: idempotencyKey,
+      p_fingerprint: fingerprint,
+      p_command: command,
+    },
+    schedulingCommandOutcomeSchema,
+    db,
+  );
 }
 
-export async function executeSchedulingOperation(
-  db: SupabaseClient,
-  actorId: string,
-  input: Readonly<SchedulingInput>,
-): Promise<SchedulingOutcome> {
-  const parsed = schedulingInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
-  const operation = parsed.data;
-  if (operation.action === "configure" || operation.action === "command") {
-    // Hash the validated intent before resolving a date; retries keep their original meaning.
-    // Omitted coordination fields retain the fingerprint used before this contract existed.
-    const intent = Object.fromEntries(
-      Object.entries(operation.command).filter(
-        ([field, value]) =>
-          value !== null ||
-          (field !== "requestVersion" && field !== "callAgainOn" && field !== "requestOutcome"),
-      ),
-    );
-    const fingerprint = commandFingerprint(
-      JSON.stringify({ actorId, action: operation.action, command: intent }),
-    );
-    if (fingerprint === null) return { ok: false, code: "unavailable" };
-    let command;
-    if (operation.command.kind === "book" || operation.command.kind === "reschedule") {
-      const { start, ...fields } = operation.command;
-      const startsAt = resolveAppointmentStart(start);
-      if (startsAt === null) return { ok: false, code: "invalid_local_time" };
-      command = { ...fields, startsAt };
-    } else if (operation.command.kind === "cancel") {
-      const { callAgainOn, ...fields } = operation.command;
-      const callAgainAt =
-        callAgainOn === null ? null : resolveAppointmentStart({ date: callAgainOn, time: "08:00" });
-      if (callAgainOn !== null && callAgainAt === null)
-        return { ok: false, code: "invalid_local_time" };
-      command = { ...fields, callAgainAt };
-    } else command = operation.command;
-    const result = await db
-      .rpc(
-        operation.action === "configure"
-          ? "portal_save_scheduling_config"
-          : "portal_execute_appointment_command",
-        {
-          p_actor_id: actorId,
-          p_idempotency_key: operation.idempotencyKey,
-          p_fingerprint: fingerprint,
-          p_command: command,
-        },
-      )
-      .abortSignal(AbortSignal.timeout(10_000));
-    if (result.error !== null) return { ok: false, code: "unavailable" };
-    const outcome = schedulingCommandOutcomeSchema.safeParse(result.data);
-    return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
-  }
-  switch (operation.action) {
-    case "availability": {
-      const result = await db
-        .rpc("portal_available_appointment_slots", {
-          p_actor_id: actorId,
-          p_provider_id: operation.providerId,
-          p_location_id: operation.locationId,
-          p_date: operation.date,
-          p_appointment_type_id: operation.appointmentTypeId,
-          p_patient_id: operation.patientId,
-          p_appointment_id: operation.appointmentId,
-          p_interval_minutes: operation.intervalMinutes,
-        })
-        .abortSignal(AbortSignal.timeout(10_000));
-      if (result.error !== null) return { ok: false, code: "unavailable" };
-      const outcome = appointmentAvailabilityOutcomeSchema.safeParse(result.data);
-      return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
-    }
-    case "catalog": {
-      const result = await db
-        .rpc("portal_scheduling_catalog", {
-          p_actor_id: actorId,
-          p_entity: operation.entity,
-          p_query: operation.query,
-          p_active: operation.active,
-          p_limit: operation.limit,
-          p_after_name: operation.after?.name ?? null,
-          p_after_id: operation.after?.id ?? null,
-        })
-        .abortSignal(AbortSignal.timeout(10_000));
-      if (result.error !== null) return { ok: false, code: "unavailable" };
-      const outcome = schedulingCatalogDatabaseSchema.safeParse(result.data);
-      return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
-    }
-    case "read_config": {
-      const result = await db
-        .rpc("portal_read_scheduling_config", {
-          p_actor_id: actorId,
-          p_entity: operation.entity,
-          p_id: operation.id,
-          p_history_before: operation.historyBefore,
-        })
-        .abortSignal(AbortSignal.timeout(10_000));
-      if (result.error !== null) return { ok: false, code: "unavailable" };
-      const outcome = schedulingConfigDatabaseSchema.safeParse(result.data);
-      return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
-    }
-    case "appointments": {
-      const result = await db
-        .rpc("portal_list_appointments", {
-          p_actor_id: actorId,
-          p_from: operation.from,
-          p_to: operation.to,
-          p_patient_id: operation.patientId,
-          p_provider_id: operation.providerId,
-          p_location_id: operation.locationId,
-          p_statuses: operation.statuses,
-          p_limit: operation.limit,
-          p_after_start: operation.after?.startsAt ?? null,
-          p_after_id: operation.after?.id ?? null,
-        })
-        .abortSignal(AbortSignal.timeout(10_000));
-      if (result.error !== null) return { ok: false, code: "unavailable" };
-      const outcome = appointmentListDatabaseSchema.safeParse(result.data);
-      return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
-    }
-    case "read_appointment": {
-      const result = await db
-        .rpc("portal_read_appointment", {
-          p_actor_id: actorId,
-          p_id: operation.id,
-          p_history_before: operation.historyBefore,
-        })
-        .abortSignal(AbortSignal.timeout(10_000));
-      if (result.error !== null) return { ok: false, code: "unavailable" };
-      const outcome = appointmentReadDatabaseSchema.safeParse(result.data);
-      return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
-    }
-    case "month_summary": {
-      const result = await db
-        .rpc("portal_schedule_month_summary", {
-          p_actor_id: actorId,
-          p_month: `${operation.month}-01`,
-          p_location_id: operation.locationId,
-          p_appointment_type_id: operation.appointmentTypeId,
-        })
-        .abortSignal(AbortSignal.timeout(10_000));
-      if (result.error !== null) return { ok: false, code: "unavailable" };
-      const outcome = monthSummaryOutcomeSchema.safeParse(result.data);
-      return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
-    }
-    case "month_availability": {
-      const result = await db
-        .rpc("portal_schedule_month_availability", {
-          p_actor_id: actorId,
-          p_month: `${operation.month}-01`,
-          p_appointment_type_id: operation.appointmentTypeId,
-          p_request_location: operation.location,
-          p_patient_id: operation.patientId,
-        })
-        .abortSignal(AbortSignal.timeout(10_000));
-      if (result.error !== null) return { ok: false, code: "unavailable" };
-      const outcome = monthAvailabilityOutcomeSchema.safeParse(result.data);
-      return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
-    }
-    case "week_schedule": {
-      const result = await db
-        .rpc("portal_schedule_week", {
-          p_actor_id: actorId,
-          p_week_start: operation.weekStart,
-          p_provider_ids: operation.providerIds,
-          p_location_id: operation.locationId,
-          p_appointment_type_id: operation.appointmentTypeId,
-        })
-        .abortSignal(AbortSignal.timeout(10_000));
-      if (result.error !== null) return { ok: false, code: "unavailable" };
-      const outcome = weekScheduleOutcomeSchema.safeParse(result.data);
-      return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
-    }
-    case "day_schedule": {
-      const result = await db
-        .rpc("portal_schedule_day", {
-          p_actor_id: actorId,
-          p_date: operation.date,
-          p_appointment_type_id: operation.appointmentTypeId,
-        })
-        .abortSignal(AbortSignal.timeout(10_000));
-      if (result.error !== null) return { ok: false, code: "unavailable" };
-      const outcome = dayScheduleOutcomeSchema.safeParse(result.data);
-      return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
-    }
-    case "can_place": {
-      const result = await db
-        .rpc("portal_can_place_appointment", {
-          p_actor_id: actorId,
-          p_appointment_id: operation.appointmentId,
-          p_provider_id: operation.providerId,
-          p_location_id: operation.locationId,
-          p_starts_at: operation.startsAt,
-        })
-        .abortSignal(AbortSignal.timeout(10_000));
-      if (result.error !== null) return { ok: false, code: "unavailable" };
-      const outcome = canPlaceOutcomeSchema.safeParse(result.data);
-      return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
-    }
-    case "week_provider": {
-      const result = await db
-        .rpc("portal_schedule_week_provider", { p_actor_id: actorId })
-        .abortSignal(AbortSignal.timeout(10_000));
-      if (result.error !== null) return { ok: false, code: "unavailable" };
-      const outcome = weekProviderOutcomeSchema.safeParse(result.data);
-      return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
-    }
-    case "remember_week_provider": {
-      const result = await db
-        .rpc("portal_remember_week_provider", {
-          p_actor_id: actorId,
-          p_provider_id: operation.providerId,
-        })
-        .abortSignal(AbortSignal.timeout(10_000));
-      if (result.error !== null) return { ok: false, code: "unavailable" };
-      const outcome = rememberWeekProviderOutcomeSchema.safeParse(result.data);
-      return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
-    }
-  }
-  return { ok: false, code: "invalid_command" };
+/** One appointment, with the request it came from and its history. */
+export async function readAppointment(
+  actor: Actor,
+  id: string,
+  db?: CallConnection,
+): Promise<AppointmentReadOutcome> {
+  if (!z.uuid().safeParse(id).success) return INVALID;
+  return call(
+    "portal_read_appointment",
+    { p_actor_id: actor.id, p_id: id, p_history_before: null },
+    appointmentReadDatabaseSchema,
+    db,
+  );
 }
+
+/** One day's open starts at a provider and office. */
+export async function readAvailability(
+  actor: Actor,
+  input: AppointmentAvailabilityInput,
+  db?: CallConnection,
+): Promise<AppointmentAvailabilityOutcome> {
+  const parsed = appointmentAvailabilityInputSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  return call(
+    "portal_available_appointment_slots",
+    {
+      p_actor_id: actor.id,
+      p_provider_id: parsed.data.providerId,
+      p_location_id: parsed.data.locationId,
+      p_date: parsed.data.date,
+      p_appointment_type_id: parsed.data.appointmentTypeId,
+      p_patient_id: null,
+      p_appointment_id: parsed.data.appointmentId,
+      p_interval_minutes: SLOT_INTERVAL_MINUTES,
+    },
+    appointmentAvailabilityOutcomeSchema,
+    db,
+  );
+}
+
+/** Whether an appointment can land on one provider, office and start. */
+export async function canPlaceAppointment(
+  actor: Actor,
+  input: CanPlaceInput,
+  db?: CallConnection,
+): Promise<CanPlaceOutcome> {
+  const parsed = canPlaceInputSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  return call(
+    "portal_can_place_appointment",
+    {
+      p_actor_id: actor.id,
+      p_appointment_id: parsed.data.appointmentId,
+      p_provider_id: parsed.data.providerId,
+      p_location_id: parsed.data.locationId,
+      p_starts_at: parsed.data.startsAt,
+    },
+    canPlaceOutcomeSchema,
+    db,
+  );
+}
+
+/* ---- What can be booked ---- */
+
+/** The practice's active providers, by name. */
+export async function readProviderCatalog(
+  actor: Actor,
+  db?: CallConnection,
+): Promise<ProviderCatalogOutcome> {
+  return call(
+    "portal_scheduling_catalog",
+    {
+      p_actor_id: actor.id,
+      p_entity: "provider",
+      p_query: "",
+      p_active: true,
+      p_limit: PROVIDER_CATALOG_LIMIT,
+      p_after_name: null,
+      p_after_id: null,
+    },
+    providerCatalogDatabaseSchema,
+    db,
+  );
+}
+
+/** The practice's active appointment types, by name. */
+export async function readTypeCatalog(
+  actor: Actor,
+  db?: CallConnection,
+): Promise<TypeCatalogOutcome> {
+  return call(
+    "portal_scheduling_catalog",
+    {
+      p_actor_id: actor.id,
+      p_entity: "appointment_type",
+      p_query: "",
+      p_active: true,
+      p_limit: TYPE_CATALOG_LIMIT,
+      p_after_name: null,
+      p_after_id: null,
+    },
+    typeCatalogDatabaseSchema,
+    db,
+  );
+}
+
+/* ---- The calendar ---- */
+
+/** The month view: how many visits each practice day still has open. */
+export async function readMonthSummary(
+  actor: Actor,
+  month: string,
+  db?: CallConnection,
+): Promise<MonthSummaryOutcome> {
+  const parsed = monthSchema.safeParse(month);
+  if (!parsed.success) return INVALID;
+  return call(
+    "portal_schedule_month_summary",
+    {
+      p_actor_id: actor.id,
+      p_month: `${parsed.data}-01`,
+      p_location_id: null,
+      p_appointment_type_id: null,
+    },
+    monthSummaryOutcomeSchema,
+    db,
+  );
+}
+
+/** The month a patient can be booked into: one type's open starts, per provider and day. */
+export async function readMonthAvailability(
+  actor: Actor,
+  input: MonthAvailabilityInput,
+  db?: CallConnection,
+): Promise<MonthAvailabilityOutcome> {
+  const parsed = monthAvailabilityInputSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  return call(
+    "portal_schedule_month_availability",
+    {
+      p_actor_id: actor.id,
+      p_month: `${parsed.data.month}-01`,
+      p_appointment_type_id: parsed.data.appointmentTypeId,
+      p_request_location: parsed.data.location,
+      p_patient_id: parsed.data.patientId,
+    },
+    monthAvailabilityOutcomeSchema,
+    db,
+  );
+}
+
+/** One provider's week, or up to three side by side. */
+export async function readWeek(
+  actor: Actor,
+  input: WeekScheduleInput,
+  db?: CallConnection,
+): Promise<WeekScheduleOutcome> {
+  const parsed = weekScheduleInputSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  return call(
+    "portal_schedule_week",
+    {
+      p_actor_id: actor.id,
+      p_week_start: parsed.data.weekStart,
+      p_provider_ids: parsed.data.providerIds,
+      p_location_id: null,
+      p_appointment_type_id: null,
+    },
+    weekScheduleOutcomeSchema,
+    db,
+  );
+}
+
+/** Every provider working one date. */
+export async function readDay(
+  actor: Actor,
+  date: string,
+  db?: CallConnection,
+): Promise<DayScheduleOutcome> {
+  const parsed = dayScheduleDateSchema.safeParse(date);
+  if (!parsed.success) return INVALID;
+  return call(
+    "portal_schedule_day",
+    { p_actor_id: actor.id, p_date: parsed.data, p_appointment_type_id: null },
+    dayScheduleOutcomeSchema,
+    db,
+  );
+}
+
+/** The provider this staff member last looked at in the week view. */
+export async function readWeekProvider(
+  actor: Actor,
+  db?: CallConnection,
+): Promise<WeekProviderOutcome> {
+  return call(
+    "portal_schedule_week_provider",
+    { p_actor_id: actor.id },
+    weekProviderOutcomeSchema,
+    db,
+  );
+}
+
+export async function saveWeekProvider(
+  actor: Actor,
+  providerId: string,
+  db?: CallConnection,
+): Promise<RememberWeekProviderOutcome> {
+  if (!z.uuid().safeParse(providerId).success) return INVALID;
+  return call(
+    "portal_remember_week_provider",
+    { p_actor_id: actor.id, p_provider_id: providerId },
+    rememberWeekProviderOutcomeSchema,
+    db,
+  );
+}
+
+/* ---- Settings ---- */
 
 /* The Settings window's read, for any active staff member. canEdit tells the window whether to
    show edit controls; the commands below enforce the admin gate themselves. */
 export async function readSchedulingSettings(
-  db: SupabaseClient,
-  actorId: string,
+  actor: Actor,
+  db?: CallConnection,
 ): Promise<SchedulingSettingsOutcome> {
-  const result = await db
-    .rpc("portal_scheduling_settings", { p_actor_id: actorId })
-    .abortSignal(AbortSignal.timeout(10_000));
-  if (result.error !== null) return { ok: false, code: "unavailable" };
-  const outcome = schedulingSettingsOutcomeSchema.safeParse(result.data);
-  return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
+  return call(
+    "portal_scheduling_settings",
+    { p_actor_id: actor.id },
+    schedulingSettingsOutcomeSchema,
+    db,
+  );
 }
 
 /* One granular Settings command. The database applies the admin gate, the version check and
    the conflict scan; this layer validates the shape and signs the intent. */
 export async function executeSchedulingSettingsCommand(
-  db: SupabaseClient,
-  actorId: string,
+  actor: Actor,
   input: Readonly<SchedulingSettingsCommandInput>,
+  db?: CallConnection,
 ): Promise<SettingsCommandOutcome> {
   const parsed = schedulingSettingsCommandInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
+  if (!parsed.success) return INVALID;
   const { idempotencyKey, command } = parsed.data;
-  const fingerprint = commandFingerprint(
-    JSON.stringify({ actorId, action: "settings_command", command }),
-  );
-  if (fingerprint === null) return { ok: false, code: "unavailable" };
-  const result = await db
+  const fingerprint = signCommand(SIGNING, {
+    actorId: actor.id,
+    action: "settings_command",
+    command,
+  });
+  if (fingerprint === null) return UNAVAILABLE;
+  return call(
     // The booking interval is the practice's, not a provider's, type's or office's.
-    .rpc(
-      command.kind === "set_booking_interval"
-        ? "portal_set_booking_interval"
-        : "portal_save_scheduling_settings",
-      {
-        p_actor_id: actorId,
-        p_idempotency_key: idempotencyKey,
-        p_fingerprint: fingerprint,
-        p_command: command,
-      },
-    )
-    .abortSignal(AbortSignal.timeout(10_000));
-  if (result.error !== null) return { ok: false, code: "unavailable" };
-  const outcome = settingsCommandOutcomeSchema.safeParse(result.data);
-  return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
+    command.kind === "set_booking_interval"
+      ? "portal_set_booking_interval"
+      : "portal_save_scheduling_settings",
+    {
+      p_actor_id: actor.id,
+      p_idempotency_key: idempotencyKey,
+      p_fingerprint: fingerprint,
+      p_command: command,
+    },
+    settingsCommandOutcomeSchema,
+    db,
+  );
 }
+
+/* ---- One day's hours ---- */
 
 /* The Day view's Hours sheet (issue #353): every bookable provider's hours on one day. Admins
    only; the database refuses anyone else. */
 export async function readDayHours(
-  db: SupabaseClient,
-  actorId: string,
+  actor: Actor,
   date: string,
+  db?: CallConnection,
 ): Promise<DayHoursOutcome> {
-  const result = await db
-    .rpc("portal_day_hours", { p_actor_id: actorId, p_date: date })
-    .abortSignal(AbortSignal.timeout(10_000));
-  if (result.error !== null) return { ok: false, code: "unavailable" };
-  const outcome = dayHoursOutcomeSchema.safeParse(result.data);
-  return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
+  const parsed = dateSchema.safeParse(date);
+  if (!parsed.success) return INVALID;
+  return call(
+    "portal_day_hours",
+    { p_actor_id: actor.id, p_date: parsed.data },
+    dayHoursOutcomeSchema,
+    db,
+  );
 }
 
 /* One provider's hours for a day, or for that weekday from the day on. A dry run answers what
    the change would do and writes nothing; the database applies the admin gate, the version
    check, the office-hours bound and the stranded-booking scan. */
 export async function executeDayHoursCommand(
-  db: SupabaseClient,
-  actorId: string,
+  actor: Actor,
   input: Readonly<DayHoursCommandInput>,
+  db?: CallConnection,
 ): Promise<DayHoursCommandOutcome> {
   const parsed = dayHoursCommandInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
+  if (!parsed.success) return INVALID;
   const { idempotencyKey, command } = parsed.data;
-  const fingerprint = commandFingerprint(
-    JSON.stringify({ actorId, action: "day_hours_command", command }),
-  );
-  if (fingerprint === null) return { ok: false, code: "unavailable" };
-  const result = await db
-    .rpc("portal_set_provider_day_hours", {
-      p_actor_id: actorId,
+  const fingerprint = signCommand(SIGNING, {
+    actorId: actor.id,
+    action: "day_hours_command",
+    command,
+  });
+  if (fingerprint === null) return UNAVAILABLE;
+  return call(
+    "portal_set_provider_day_hours",
+    {
+      p_actor_id: actor.id,
       p_idempotency_key: idempotencyKey,
       p_fingerprint: fingerprint,
       p_command: command,
-    })
-    .abortSignal(AbortSignal.timeout(10_000));
-  if (result.error !== null) return { ok: false, code: "unavailable" };
-  const outcome = dayHoursCommandOutcomeSchema.safeParse(result.data);
-  return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
+    },
+    dayHoursCommandOutcomeSchema,
+    db,
+  );
 }
 
 /* Puts a provider's hours back as they were before one day-hours change, when nothing has
    changed them since. */
 export async function undoDayHoursChange(
-  db: SupabaseClient,
-  actorId: string,
+  actor: Actor,
   input: Readonly<DayHoursUndoInput>,
+  db?: CallConnection,
 ): Promise<DayHoursUndoOutcome> {
   const parsed = dayHoursUndoInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
+  if (!parsed.success) return INVALID;
   const { idempotencyKey, changeId, expectedVersion } = parsed.data;
   const command = { changeId, expectedVersion };
-  const fingerprint = commandFingerprint(
-    JSON.stringify({ actorId, action: "day_hours_undo", command }),
-  );
-  if (fingerprint === null) return { ok: false, code: "unavailable" };
-  const result = await db
-    .rpc("portal_undo_provider_day_hours", {
-      p_actor_id: actorId,
+  const fingerprint = signCommand(SIGNING, {
+    actorId: actor.id,
+    action: "day_hours_undo",
+    command,
+  });
+  if (fingerprint === null) return UNAVAILABLE;
+  return call(
+    "portal_undo_provider_day_hours",
+    {
+      p_actor_id: actor.id,
       p_idempotency_key: idempotencyKey,
       p_fingerprint: fingerprint,
       p_command: command,
-    })
-    .abortSignal(AbortSignal.timeout(10_000));
-  if (result.error !== null) return { ok: false, code: "unavailable" };
-  const outcome = dayHoursUndoOutcomeSchema.safeParse(result.data);
-  return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
+    },
+    dayHoursUndoOutcomeSchema,
+    db,
+  );
 }

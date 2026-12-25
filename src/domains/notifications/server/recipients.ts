@@ -2,7 +2,6 @@ import "server-only";
 
 import { createHmac, randomUUID } from "node:crypto";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
@@ -17,12 +16,14 @@ import type {
   UpdateRecipientLabelResult,
   Recipient,
 } from "@/domains/notifications/contract";
+import { attempt } from "@/platform/database/call";
 import { serviceClient, serviceRoleKey } from "@/platform/database/service-client";
 import type { ServiceClient } from "@/platform/database/service-client";
 import { sendPortalEmail } from "@/platform/email/email-provider";
 import { portalUrl } from "@/platform/http/portal-url";
 import type { Json } from "@/platform/json";
-import { requireRole } from "@/platform/session/auth";
+import { assertAdmin } from "@/platform/session/auth";
+import type { Actor } from "@/platform/session/auth";
 import { ADDRESS_PATTERN } from "@/platform/text/mailbox";
 
 import { sendTestNotifications } from "./intake-notification";
@@ -31,8 +32,12 @@ import {
   removeRecipientWithCompatibility,
   toggleRecipientWithCompatibility,
 } from "./recipient-compatibility";
+import type {
+  AddRecipientCompatibilityResult,
+  ChangeRecipientCompatibilityResult,
+} from "./recipient-compatibility";
 import { sendRecipientConfirmation } from "./recipient-email";
-import { recipientRpcFailureCode, runRecipientMutationTransport } from "./recipient-rpc";
+import { addFailureCode, changeFailureCode, isRecipientRpcMissing } from "./recipient-rpc";
 
 // Its own domain, so a test-send bucket never shares a key with intake or telemetry.
 const TEST_SEND_HASH_DOMAIN = "wgi:notification-test-rate-limit:actor:v1\0";
@@ -84,13 +89,16 @@ function recipientFailure(code: RecipientFailureCode, error: string): RecipientF
   return { ok: false, code, error };
 }
 
-function recipientsChanged(): void {
-  revalidatePath("/admin/settings", "layout");
-  revalidatePath("/admin/audit");
-}
+const GONE = "That address isn't on the list anymore.";
+const NOT_CHANGED = "That change didn't save. Try again.";
+const NOT_REMOVED = "That address couldn't be removed. Try again.";
 
-export async function addNotificationRecipientMutation(input: Json): Promise<AddRecipientResult> {
-  const session = await requireRole("admin");
+export async function addRecipient(
+  actor: Actor,
+  input: Json,
+  db: ServiceClient = serviceClient(),
+): Promise<AddRecipientResult> {
+  assertAdmin(actor);
   const parsed = addRecipientSchema.safeParse(input);
   if (!parsed.success) {
     return recipientFailure(
@@ -99,60 +107,45 @@ export async function addNotificationRecipientMutation(input: Json): Promise<Add
     );
   }
 
-  const db = serviceClient();
   const email = parsed.data.email.toLowerCase();
   const active = parsed.data.active ?? true;
   const label =
     parsed.data.label === undefined || parsed.data.label === "" ? null : parsed.data.label;
-  const mutation = await runRecipientMutationTransport(
-    () =>
-      db
-        .rpc("portal_add_notification_recipient", {
-          p_actor_email: session.email,
-          p_email: email,
-          p_label: label,
-          p_active: active,
-        })
-        .overrideTypes<string, { merge: false }>(),
-    async () =>
-      addRecipientWithCompatibility(db, {
-        actorEmail: session.email,
-        email,
-        label,
-        active,
-      }),
-  );
-  let recipientId: string;
-  if (mutation.transport === "compatibility") {
-    if (!mutation.response.ok) {
-      if (mutation.response.code === "conflict") {
-        return recipientFailure("conflict", "That address is already on the list.");
-      }
-      return recipientFailure("unavailable", "That address couldn't be added. Try again.");
-    }
-    recipientId = mutation.response.recipientId;
-  } else {
-    const rpc = mutation.response;
-    const parsedId = z.string().safeParse(rpc.data);
-    if (rpc.error !== null || !parsedId.success) {
-      if (
-        recipientRpcFailureCode("add", rpc.error !== null ? rpc.error.code : undefined) ===
-        "conflict"
-      ) {
-        return recipientFailure("conflict", "That address is already on the list.");
-      }
-      return recipientFailure("unavailable", "That address couldn't be added. Try again.");
-    }
-    recipientId = parsedId.data;
+  const added = await insertRecipient(actor, { email, label, active }, db);
+  if (!added.ok) {
+    return added.code === "conflict"
+      ? recipientFailure("conflict", "That address is already on the list.")
+      : recipientFailure("unavailable", "That address couldn't be added. Try again.");
   }
 
-  recipientsChanged();
   const delivery = await sendRecipientConfirmation(sendPortalEmail, {
-    id: recipientId,
+    id: added.recipientId,
     email,
   });
 
   return { ok: true, delivery };
+}
+
+async function insertRecipient(
+  actor: Actor,
+  recipient: Readonly<{ email: string; label: string | null; active: boolean }>,
+  db: ServiceClient,
+): Promise<AddRecipientCompatibilityResult> {
+  const added = await attempt(
+    "portal_add_notification_recipient",
+    {
+      p_actor_email: actor.email,
+      p_email: recipient.email,
+      p_label: recipient.label,
+      p_active: recipient.active,
+    },
+    z.string(),
+    db,
+  );
+  if (added.ok) return { ok: true, recipientId: added.value };
+  if (isRecipientRpcMissing(added.sqlstate))
+    return addRecipientWithCompatibility(db, { actorEmail: actor.email, ...recipient });
+  return { ok: false, code: addFailureCode(added.sqlstate) };
 }
 
 /**
@@ -160,10 +153,12 @@ export async function addNotificationRecipientMutation(input: Json): Promise<Add
  * (which would re-send the confirmation email). The RPC owns the durable
  * write and its own `recipients.label_update` audit row.
  */
-export async function updateRecipientLabelMutation(
+export async function relabelRecipient(
+  actor: Actor,
   input: Json,
-  actorEmail: string,
+  db?: ServiceClient,
 ): Promise<UpdateRecipientLabelResult> {
+  assertAdmin(actor);
   const parsed = updateRecipientLabelSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, code: "invalid" };
@@ -175,84 +170,69 @@ export async function updateRecipientLabelMutation(
     return { ok: false, code: "invalid" };
   }
 
-  const { error } = await serviceClient()
-    .rpc("portal_update_recipient_label", {
-      p_actor_email: actorEmail,
-      p_recipient_id: parsed.data.recipientId,
-      p_label: label,
-    })
-    .overrideTypes<boolean, { merge: false }>();
-
-  if (error) {
-    if (error.code === "P0002" || error.code === "22P02") {
-      return { ok: false, code: "not_found" };
-    }
-    if (error.code === "22023") {
-      return { ok: false, code: "invalid" };
-    }
-    return { ok: false, code: "unavailable" };
-  }
-
-  // No-op (same label) returns false from the RPC; treat as success.
-  recipientsChanged();
-  return { ok: true };
+  const updated = await attempt(
+    "portal_update_recipient_label",
+    { p_actor_email: actor.email, p_recipient_id: parsed.data.recipientId, p_label: label },
+    z.unknown(),
+    db,
+  );
+  // A label that was already this one answers false, which is a success too.
+  if (updated.ok) return { ok: true };
+  if (updated.sqlstate === "22023") return { ok: false, code: "invalid" };
+  return { ok: false, code: changeFailureCode(updated.sqlstate) };
 }
 
 /** Pausing and resuming an address is a settings change: admin-only, like every other. */
-export async function toggleNotificationRecipientMutation(input: Json): Promise<RecipientResult> {
-  const session = await requireRole("admin");
+export async function toggleRecipient(
+  actor: Actor,
+  input: Json,
+  db: ServiceClient = serviceClient(),
+): Promise<RecipientResult> {
+  assertAdmin(actor);
   const parsed = recipientStateSchema.safeParse(input);
-  if (!parsed.success) {
-    return recipientFailure("invalid", "That address isn't on the list anymore.");
-  }
+  if (!parsed.success) return recipientFailure("invalid", GONE);
 
-  const db = serviceClient();
-  const mutation = await runRecipientMutationTransport(
-    () =>
-      db
-        .rpc("portal_toggle_notification_recipient", {
-          p_actor_email: session.email,
-          p_recipient_id: parsed.data.recipientId,
-          p_active: parsed.data.active,
-        })
-        .overrideTypes<boolean, { merge: false }>(),
-    async () =>
-      toggleRecipientWithCompatibility(db, {
-        actorEmail: session.email,
-        recipientId: parsed.data.recipientId,
-        active: parsed.data.active,
-      }),
+  const { recipientId, active } = parsed.data;
+  const toggled = await attempt(
+    "portal_toggle_notification_recipient",
+    { p_actor_email: actor.email, p_recipient_id: recipientId, p_active: active },
+    z.unknown(),
+    db,
   );
-
-  if (mutation.transport === "compatibility") {
-    if (!mutation.response.ok) {
-      if (mutation.response.code === "not_found") {
-        return recipientFailure("not_found", "That address isn't on the list anymore.");
-      }
-      return recipientFailure("unavailable", "That change didn't save. Try again.");
-    }
-  } else if (mutation.response.error !== null) {
-    if (recipientRpcFailureCode("toggle", mutation.response.error.code) === "not_found") {
-      return recipientFailure("not_found", "That address isn't on the list anymore.");
-    }
-    return recipientFailure("unavailable", "That change didn't save. Try again.");
-  }
-
-  recipientsChanged();
-  return { ok: true };
+  if (toggled.ok) return { ok: true };
+  if (isRecipientRpcMissing(toggled.sqlstate))
+    return changeResult(
+      await toggleRecipientWithCompatibility(db, { actorEmail: actor.email, recipientId, active }),
+      NOT_CHANGED,
+    );
+  return changeResult({ ok: false, code: changeFailureCode(toggled.sqlstate) }, NOT_CHANGED);
 }
 
-async function testSendAllowed(db: ServiceClient, userId: string): Promise<boolean | null> {
-  const result = await db.rpc("portal_check_intake_rate_limit", {
-    p_client_hash: createHmac("sha256", serviceRoleKey())
-      .update(TEST_SEND_HASH_DOMAIN)
-      .update(userId)
-      .digest("hex"),
-    p_limit: NOTIFICATION_TEST_RATE_LIMIT.limit,
-    p_window_seconds: NOTIFICATION_TEST_RATE_LIMIT.windowSeconds,
-  });
-  const parsed = z.boolean().safeParse(result.data);
-  return result.error === null && parsed.success ? parsed.data : null;
+/** What staff read about a change to one address; `unavailable` says so in that change's words. */
+function changeResult(
+  change: Readonly<ChangeRecipientCompatibilityResult>,
+  unavailable: string,
+): RecipientResult {
+  if (change.ok) return { ok: true };
+  return recipientFailure(change.code, change.code === "not_found" ? GONE : unavailable);
+}
+
+/** Whether this admin may send another test, or null when that cannot be checked. */
+async function testSendAllowed(actor: Actor, db: ServiceClient): Promise<boolean | null> {
+  const claim = await attempt(
+    "portal_check_intake_rate_limit",
+    {
+      p_client_hash: createHmac("sha256", serviceRoleKey())
+        .update(TEST_SEND_HASH_DOMAIN)
+        .update(actor.id)
+        .digest("hex"),
+      p_limit: NOTIFICATION_TEST_RATE_LIMIT.limit,
+      p_window_seconds: NOTIFICATION_TEST_RATE_LIMIT.windowSeconds,
+    },
+    z.boolean(),
+    db,
+  );
+  return claim.ok ? claim.value : null;
 }
 
 /** No input and `{}` both mean every address that is on; `{ recipientId }` names one address. */
@@ -267,16 +247,17 @@ const testNotificationSchema = z
  * refuses when nothing is on, a few sends per admin per window are allowed, and the audit row
  * is written before anything is sent.
  */
-export async function sendTestNotificationMutation(
+export async function sendTest(
+  actor: Actor,
   input: Json = null,
+  db: ServiceClient = serviceClient(),
 ): Promise<TestNotificationResult> {
-  const session = await requireRole("admin");
+  assertAdmin(actor);
   const parsed = testNotificationSchema.safeParse(input);
   if (!parsed.success) {
-    return recipientFailure("invalid", "That address isn't on the list anymore.");
+    return recipientFailure("invalid", GONE);
   }
   const recipientId = parsed.data;
-  const db = serviceClient();
   const link = portalUrl("/admin");
   if (link === null) {
     return recipientFailure(
@@ -295,10 +276,10 @@ export async function sendTestNotificationMutation(
   if (recipients.length === 0) {
     return recipientId === null
       ? recipientFailure("none_on", "No address is on, so there is nobody to send a test to.")
-      : recipientFailure("not_found", "That address isn't on the list anymore.");
+      : recipientFailure("not_found", GONE);
   }
 
-  const allowed = await testSendAllowed(db, session.id);
+  const allowed = await testSendAllowed(actor, db);
   if (allowed === null) {
     return recipientFailure("unavailable", "The test email couldn't be sent.");
   }
@@ -310,16 +291,19 @@ export async function sendTestNotificationMutation(
   }
 
   try {
-    await recordAudit(db, {
-      actorEmail: session.email,
-      action: AUDIT_ACTIONS.RECIPIENTS_TEST_SEND,
-      entity: "notification_recipients",
-      entityId: null,
-      detail: {
-        recipient_count: recipients.length,
-        recipient_ids: recipients.map((recipient) => recipient.id),
+    await recordAudit(
+      {
+        actorEmail: actor.email,
+        action: AUDIT_ACTIONS.RECIPIENTS_TEST_SEND,
+        entity: "notification_recipients",
+        entityId: null,
+        detail: {
+          recipient_count: recipients.length,
+          recipient_ids: recipients.map((recipient) => recipient.id),
+        },
       },
-    });
+      db,
+    );
   } catch {
     return recipientFailure("unavailable", "The test email couldn't be sent.");
   }
@@ -332,43 +316,27 @@ export async function sendTestNotificationMutation(
   };
 }
 
-export async function removeNotificationRecipientMutation(input: Json): Promise<RecipientResult> {
-  const session = await requireRole("admin");
+export async function removeRecipient(
+  actor: Actor,
+  input: Json,
+  db: ServiceClient = serviceClient(),
+): Promise<RecipientResult> {
+  assertAdmin(actor);
   const parsed = recipientIdInputSchema.safeParse(input);
-  if (!parsed.success) {
-    return recipientFailure("invalid", "That address isn't on the list anymore.");
-  }
+  if (!parsed.success) return recipientFailure("invalid", GONE);
 
-  const db = serviceClient();
-  const mutation = await runRecipientMutationTransport(
-    () =>
-      db
-        .rpc("portal_remove_notification_recipient", {
-          p_actor_email: session.email,
-          p_recipient_id: parsed.data.id,
-        })
-        .overrideTypes<boolean, { merge: false }>(),
-    async () =>
-      removeRecipientWithCompatibility(db, {
-        actorEmail: session.email,
-        recipientId: parsed.data.id,
-      }),
+  const recipientId = parsed.data.id;
+  const removed = await attempt(
+    "portal_remove_notification_recipient",
+    { p_actor_email: actor.email, p_recipient_id: recipientId },
+    z.unknown(),
+    db,
   );
-
-  if (mutation.transport === "compatibility") {
-    if (!mutation.response.ok) {
-      if (mutation.response.code === "not_found") {
-        return recipientFailure("not_found", "That address isn't on the list anymore.");
-      }
-      return recipientFailure("unavailable", "That address couldn't be removed. Try again.");
-    }
-  } else if (mutation.response.error !== null) {
-    if (recipientRpcFailureCode("remove", mutation.response.error.code) === "not_found") {
-      return recipientFailure("not_found", "That address isn't on the list anymore.");
-    }
-    return recipientFailure("unavailable", "That address couldn't be removed. Try again.");
-  }
-
-  recipientsChanged();
-  return { ok: true };
+  if (removed.ok) return { ok: true };
+  if (isRecipientRpcMissing(removed.sqlstate))
+    return changeResult(
+      await removeRecipientWithCompatibility(db, { actorEmail: actor.email, recipientId }),
+      NOT_REMOVED,
+    );
+  return changeResult({ ok: false, code: changeFailureCode(removed.sqlstate) }, NOT_REMOVED);
 }

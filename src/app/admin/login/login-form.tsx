@@ -7,10 +7,7 @@ import { Button } from "@/design/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import { loginAction } from "@/domains/staff/sign-in-actions";
-import type { LoginActionState } from "@/domains/staff/sign-in-actions";
 import { signInIdentifierField } from "@/lib/portal/help/staff-language";
-
-const INITIAL_STATE: LoginActionState = { error: null };
 
 /* A single 8ms tick on press, where the platform offers one (Android
    Chrome; iOS Safari has no Vibration API and simply skips it). Haptics
@@ -28,8 +25,8 @@ export function LoginForm({
 }>) {
   const [mode, setMode] = useState<"sign-in" | "recovery">("sign-in");
   const [email, setEmail] = useState("");
-  const [state, formAction, pending] = useActionState(loginAction, INITIAL_STATE);
-  const hasError = state.error !== null && state.error !== "";
+  const [state, formAction, pending] = useActionState(loginAction, null);
+  const hasError = state !== null;
   const identifierField = signInIdentifierField(allowPreviewAlias);
 
   if (mode === "recovery") {

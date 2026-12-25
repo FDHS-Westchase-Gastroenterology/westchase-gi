@@ -68,16 +68,15 @@ export interface StaffRequestDraft {
   readonly message: string;
 }
 
-export type CreateStaffRequestActionState =
-  | { status: "idle" }
+export type CreateStaffRequestResult =
   /**
    * The request exists and the caller stays where it was: the add dialog
    * remains open so staff return to the line they were working rather than
    * a new page.
    */
-  | { status: "created"; requestId: string; name: string }
+  | { ok: true; requestId: string; name: string }
   | {
-      status: "error";
+      ok: false;
       code: "validation" | "conflict" | "unavailable";
       /** Submitted values survive validation and ambiguous failures. */
       values: StaffRequestDraft;

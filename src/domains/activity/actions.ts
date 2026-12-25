@@ -1,6 +1,5 @@
 "use server";
 
-import { database } from "@/platform/database/database";
 import { requireRole } from "@/platform/session/auth";
 
 import type { ActivityCursor, ActivityFilters, ActivityPage } from "./contract/activity-contracts";
@@ -16,9 +15,5 @@ export async function readActivityPage(
   cursor: Readonly<ActivityCursor>,
 ): Promise<ActivityPage> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  try {
-    return await readActivity(database(), session.id, filters, cursor);
-  } catch {
-    return { ok: false, code: "unavailable" };
-  }
+  return readActivity(session, { filters, cursor });
 }

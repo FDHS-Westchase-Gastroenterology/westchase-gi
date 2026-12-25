@@ -3,7 +3,7 @@ import { after, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import { schedulingInputSchema } from "@/domains/scheduling/contract/commands";
+import { appointmentCommandInputSchema } from "@/domains/scheduling/contract/commands";
 import { signCommand, signText } from "@/platform/database/command-signature";
 import { jsonObjectSchema, jsonSchema } from "@/platform/json";
 
@@ -79,9 +79,9 @@ void describe("command signatures", () => {
         assert.equal(signText(signing, vector.input.note), intent.noteHmac);
       }
       // The coordination fields a caller left out are null once parsed, and are not signed.
-      const scheduling = schedulingInputSchema.safeParse(vector.input);
-      if (vector.module === "scheduling" && scheduling.success && "command" in scheduling.data) {
-        const { action, command } = scheduling.data;
+      if (vector.module === "scheduling" && vector.input.action === "command") {
+        const { action, ...input } = vector.input;
+        const { command } = appointmentCommandInputSchema.parse(input);
         assert.equal(
           signCommand(signing, { actorId: vector.actorId, action, command }),
           vector.digest,

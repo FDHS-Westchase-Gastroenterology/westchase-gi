@@ -3,7 +3,6 @@ import Link from "next/link";
 import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
 import { Plus } from "@/design/icons";
 import { readSchedulingSettings } from "@/domains/scheduling/server/service";
-import { serviceClient } from "@/platform/database/service-client";
 import { requireRole } from "@/platform/session/auth";
 
 import { ProvidersView } from "./providers-view";
@@ -19,10 +18,7 @@ export default async function SettingsProvidersPage({
   searchParams: Promise<{ provider?: string; add?: string }>;
 }>) {
   const session = await requireRole("staff");
-  const [settings, params] = await Promise.all([
-    readSchedulingSettings(serviceClient(), session.id),
-    searchParams,
-  ]);
+  const [settings, params] = await Promise.all([readSchedulingSettings(session), searchParams]);
   if (!settings.ok) throw new Error(`Settings read failed: ${settings.code}`);
 
   return (

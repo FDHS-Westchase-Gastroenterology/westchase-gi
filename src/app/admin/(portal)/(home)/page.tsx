@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { PortalReleaseHomeAnnouncement } from "@/app/admin/(portal)/_shell/releases/portal-release-briefing";
@@ -15,7 +14,6 @@ import {
 import type { QueueRow, WorkedQueueRow } from "@/domains/requests/server/queue";
 import { fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
 import { staffGreeting } from "@/lib/portal/help/staff-language";
-import { serviceClient } from "@/platform/database/service-client";
 import { requireRole } from "@/platform/session/auth";
 
 import { HomeWorkbench } from "./_dashboard/home-workbench";
@@ -62,7 +60,6 @@ function closedAsWorked(row: Readonly<QueueRow>): WorkedQueueRow {
    Activity row or an older link points at, still opens its record: that one request is read
    and rides along. Null when it is already here, does not exist, or the read fails. */
 async function linkedRequest(
-  db: SupabaseClient,
   param: string | readonly string[] | undefined,
   loaded: readonly Readonly<QueueRow>[],
   now: Date,
@@ -70,7 +67,7 @@ async function linkedRequest(
   const id = z.uuid().safeParse(param);
   if (!id.success || loaded.some((row) => row.id === id.data)) return null;
   try {
-    const row = await fetchWorkedRow(db, id.data, now);
+    const row = await fetchWorkedRow(id.data, now);
     if (row === null) return null;
     return row.status === "closed" ? closedAsWorked(row) : row;
   } catch {
@@ -88,15 +85,13 @@ export default async function AdminHomePage({
   const [hour, minute] = NY_CLOCK.format(now).split(":").map(Number);
   const minutes = hour * 60 + minute;
 
-  const db = serviceClient();
-
   /* A failed read is never an empty day. The open-set read settles
      independently of the counts, so one unavailable number suppresses
      itself instead of blanking the work. */
   const [openRead, closedRead, staffRead, outboxRead] = await Promise.allSettled([
-    fetchAttentiveOpenRows(db, { actorId: session.id, now }),
-    fetchClosedRows(db, { from: 0, limit: CLOSED_WINDOW }),
-    fetchStaffNameMap(db),
+    fetchAttentiveOpenRows(session, { now }),
+    fetchClosedRows({ from: 0, limit: CLOSED_WINDOW }),
+    fetchStaffNameMap(),
     countUndelivered(now),
   ]);
 
@@ -107,7 +102,6 @@ export default async function AdminHomePage({
      closed read narrows the list rather than blanking it. */
   const closedRows = closedRead.status === "fulfilled" ? closedRead.value : [];
   const linked = await linkedRequest(
-    db,
     (await searchParams).request,
     [...(openRead.status === "fulfilled" ? openRead.value : []), ...closedRows],
     now,

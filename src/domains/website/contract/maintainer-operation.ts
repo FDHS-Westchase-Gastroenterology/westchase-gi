@@ -67,7 +67,6 @@ export async function runMaintainerOperation<Audit, Snapshot>(options: {
   ): Promise<void>;
   failureCode(error: Readonly<Error | undefined>, snapshot: Snapshot): MaintainerFailureCode;
   providerStatus(error: Readonly<Error>): number | null;
-  afterAttempt(): void;
 }): Promise<MaintainerMutationResult> {
   let audit: Audit;
   try {
@@ -102,8 +101,6 @@ export async function runMaintainerOperation<Audit, Snapshot>(options: {
     await options.finish(audit, outcome, status === null ? {} : { provider_status: status });
   } catch {
     outcome = "unconfirmed";
-  } finally {
-    options.afterAttempt();
   }
 
   if (outcome === "succeeded") return { ok: true };

@@ -1,8 +1,5 @@
 import { staffRequestInputSchema } from "@/domains/requests/contract/intake";
-import type {
-  CreateStaffRequestActionState,
-  IntakeField,
-} from "@/domains/requests/contract/intake";
+import type { CreateStaffRequestResult, IntakeField } from "@/domains/requests/contract/intake";
 
 /* The words a refused field shows under itself, in place of its hint. The
    server's check (actions.ts) stays the authority; the sheet runs the same
@@ -59,9 +56,9 @@ export function checkField(field: CheckedField, value: string): string | null {
 /** The fix the server's last answer gave this field, if any. */
 export function serverErrorFor(
   field: IntakeField,
-  state: Readonly<CreateStaffRequestActionState>,
+  state: Readonly<CreateStaffRequestResult> | null,
 ): string | null {
-  if (state.status !== "error") return null;
+  if (state === null || state.ok) return null;
   const code = state.fieldErrors?.[field];
   if (code === undefined) return null;
   return validationCopy(code) ?? FIELD_FALLBACK[field];

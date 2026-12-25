@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import type {
-  CreateStaffRequestActionState,
+  CreateStaffRequestResult,
   StaffRequestDraft,
 } from "@/domains/requests/contract/intake";
 
@@ -15,7 +15,7 @@ type CheckErrors = Readonly<Partial<Record<CheckedField, string | null>>>;
 /** The fixes the sheet found itself, for the server answer they were found
     against. A new answer from the server replaces them wholesale. */
 interface ClientChecks {
-  readonly for: CreateStaffRequestActionState;
+  readonly for: CreateStaffRequestResult | null;
   readonly errors: CheckErrors;
 }
 
@@ -36,7 +36,7 @@ export interface FieldChecks {
 }
 
 export function useFieldChecks(
-  state: Readonly<CreateStaffRequestActionState>,
+  state: Readonly<CreateStaffRequestResult> | null,
   readOnly: boolean,
 ): FieldChecks {
   const [checks, setChecks] = useState<ClientChecks>(() => ({ for: state, errors: NO_CHECKS }));

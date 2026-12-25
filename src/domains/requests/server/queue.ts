@@ -1,6 +1,5 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { REQUEST_LOCATIONS } from "@/domains/practice/request-locations";
@@ -9,6 +8,9 @@ import { REQUEST_TIMES } from "@/domains/requests/contract/intake";
 import type { RequestTime } from "@/domains/requests/contract/intake";
 import { presentationStatus, storedRequestStateSchema } from "@/domains/requests/contract/workflow";
 import type { RequestStatus } from "@/domains/requests/contract/workflow";
+import { serviceClient } from "@/platform/database/service-client";
+import type { ServiceClient } from "@/platform/database/service-client";
+import type { Actor } from "@/platform/session/auth";
 
 import { orderQueueRows } from "./queue-attention";
 import type { AttentiveRow } from "./queue-attention";
@@ -87,16 +89,15 @@ function toQueueRow({
  * Throws on read failure — the queue's honest-failure path handles it.
  */
 export async function fetchAttentiveOpenRows(
-  db: SupabaseClient,
+  actor: Actor,
   {
-    actorId,
     statuses = [...OPEN_STATUSES],
     now = new Date(),
   }: Readonly<{
-    actorId: string;
     statuses?: readonly OpenStatus[];
     now?: Date;
   }>,
+  db?: ServiceClient,
 ): Promise<WorkedQueueRow[]> {
   const rows: WorkedQueueRow[] = [];
   let offset = 0;
@@ -104,15 +105,10 @@ export async function fetchAttentiveOpenRows(
   // Consumers with their own paging use the same read operation directly.
   for (;;) {
     const page = await readRequestWorklist(
-      db,
-      actorId,
-      {
-        action: "page",
-        statuses,
-        offset,
-        limit: 200,
-      },
+      actor,
+      { action: "page", statuses, offset, limit: 200 },
       now,
+      db,
     );
     if (!page.ok) throw new Error(`Queue read failed: ${page.code}`);
     rows.push(...page.items);
@@ -127,7 +123,6 @@ export async function fetchAttentiveOpenRows(
  * attention set). Throws on read failure.
  */
 export async function fetchClosedRows(
-  db: SupabaseClient,
   {
     from,
     limit,
@@ -137,6 +132,7 @@ export async function fetchClosedRows(
     limit: number;
     searchFilter?: string;
   }>,
+  db: ServiceClient = serviceClient(),
 ): Promise<QueueRow[]> {
   let query = db
     .from("requests")
@@ -164,9 +160,9 @@ const activitySchema = z.array(z.object({ at: z.string(), actor_email: z.string(
  * when the request does not exist; throws on a failed read.
  */
 export async function fetchWorkedRow(
-  db: SupabaseClient,
   requestId: string,
   now: Date = new Date(),
+  db: ServiceClient = serviceClient(),
 ): Promise<WorkedQueueRow | null> {
   const audit = () =>
     db

@@ -7,13 +7,7 @@ import { Button } from "@/design/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import { recoverPasswordAction, setPasswordAction } from "@/domains/staff/sign-in-actions";
-import type { SetPasswordActionState } from "@/domains/staff/sign-in-actions";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
-
-const INITIAL_STATE: SetPasswordActionState = {
-  error: null,
-  changeCommitted: false,
-};
 
 function PasswordField({
   id,
@@ -57,9 +51,10 @@ export function PasswordForm({
   const hasRecoveryToken = recoveryTokenHash !== undefined && recoveryTokenHash !== "";
   const [state, formAction, pending] = useActionState(
     hasRecoveryToken ? recoverPasswordAction : setPasswordAction,
-    INITIAL_STATE,
+    null,
   );
-  const hasError = state.error !== null && state.error !== "";
+  const hasError = state !== null;
+  const changeCommitted = state?.changeCommitted === true;
 
   useLayoutEffect(() => {
     // A server-action error render can restore the document's original URL,
@@ -101,7 +96,7 @@ export function PasswordForm({
             {state.error}
           </p>
         ) : null}
-        {state.changeCommitted && mode === "recovery" ? (
+        {changeCommitted && mode === "recovery" ? (
           <div className="rounded-[var(--radius)] border border-[var(--color-line)] p-4 text-sm text-[var(--color-muted-ink)]">
             <p>Do not repeat the reset. Your new password is already active.</p>
             <Link
@@ -112,7 +107,7 @@ export function PasswordForm({
             </Link>
           </div>
         ) : null}
-        {!state.changeCommitted ? (
+        {!changeCommitted ? (
           <Button
             type="submit"
             disabled={pending}

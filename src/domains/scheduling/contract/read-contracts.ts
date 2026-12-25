@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { REQUEST_LOCATIONS } from "@/domains/practice/request-locations";
 import { appointmentTimeSchema } from "@/platform/time/time";
 
 import {
@@ -122,12 +123,15 @@ const catalogPage = {
   total: z.number().int().nonnegative(),
   next: z.object({ name: z.string(), id: z.uuid() }).nullable(),
 };
-export const schedulingCatalogOutcomeSchema = z.union([
+export const providerCatalogOutcomeSchema = z.union([
   z.object({
     ...catalogPage,
-    entity: z.enum(["provider", "location"]),
+    entity: z.literal("provider"),
     items: z.array(schedulingSummarySchema),
   }),
+  schedulingFailureSchema,
+]);
+export const typeCatalogOutcomeSchema = z.union([
   z.object({
     ...catalogPage,
     entity: z.literal("appointment_type"),
@@ -135,37 +139,8 @@ export const schedulingCatalogOutcomeSchema = z.union([
   }),
   schedulingFailureSchema,
 ]);
-export const schedulingConfigReadOutcomeSchema = z.union([
-  z.object({
-    ok: z.literal(true),
-    entity: z.literal("provider"),
-    record: providerScheduleSchema,
-    history: schedulingHistorySchema,
-  }),
-  z.object({
-    ok: z.literal(true),
-    entity: z.literal("location"),
-    record: schedulingSummarySchema,
-    history: schedulingHistorySchema,
-  }),
-  z.object({
-    ok: z.literal(true),
-    entity: z.literal("appointment_type"),
-    record: appointmentTypeSchema,
-    history: schedulingHistorySchema,
-  }),
-  schedulingFailureSchema,
-]);
-export const appointmentListOutcomeSchema = z.union([
-  z.object({
-    ok: z.literal(true),
-    observedAt: schedulingTimestampSchema,
-    total: z.number().int().nonnegative(),
-    items: z.array(namedAppointmentSchema),
-    next: z.object({ startsAt: schedulingTimestampSchema, id: z.uuid() }).nullable(),
-  }),
-  schedulingFailureSchema,
-]);
+export type ProviderCatalogOutcome = z.output<typeof providerCatalogOutcomeSchema>;
+export type TypeCatalogOutcome = z.output<typeof typeCatalogOutcomeSchema>;
 export const appointmentReadOutcomeSchema = z.union([
   z.object({
     ok: z.literal(true),
@@ -177,6 +152,22 @@ export const appointmentReadOutcomeSchema = z.union([
   }),
   schedulingFailureSchema,
 ]);
+export type AppointmentReadOutcome = z.output<typeof appointmentReadOutcomeSchema>;
+
+/* One day's open starts at a provider and office: for booking a type, or for moving an
+   appointment, which keeps its booked duration. */
+export const appointmentAvailabilityInputSchema = z
+  .strictObject({
+    providerId: z.uuid(),
+    locationId: z.uuid(),
+    date: dateSchema,
+    appointmentTypeId: z.uuid().nullable(),
+    appointmentId: z.uuid().nullable(),
+  })
+  .refine((input) => input.appointmentTypeId !== null || input.appointmentId !== null);
+export type AppointmentAvailabilityInput = Readonly<
+  z.input<typeof appointmentAvailabilityInputSchema>
+>;
 export const appointmentAvailabilityOutcomeSchema = z.union([
   z.object({
     ok: z.literal(true),
@@ -200,7 +191,10 @@ export const appointmentAvailabilityOutcomeSchema = z.union([
   }),
   schedulingFailureSchema,
 ]);
+export type AppointmentAvailabilityOutcome = z.output<typeof appointmentAvailabilityOutcomeSchema>;
 
+// A practice month, YYYY-MM, within the years the summary reads.
+export const monthSchema = z.string().regex(/^2[01]\d{2}-(0[1-9]|1[0-2])$/);
 const dayBase = { date: dateSchema };
 const count = z.number().int().nonnegative();
 export const monthSummaryProviderSchema = z
@@ -264,7 +258,16 @@ export const monthSummaryOutcomeSchema = z.union([
   schedulingFailureSchema,
 ]);
 export type MonthSummaryDay = z.output<typeof monthSummaryDaySchema>;
-export type MonthSummary = Extract<z.output<typeof monthSummaryOutcomeSchema>, { ok: true }>;
+export type MonthSummaryOutcome = z.output<typeof monthSummaryOutcomeSchema>;
+export type MonthSummary = Extract<MonthSummaryOutcome, { ok: true }>;
+
+export const monthAvailabilityInputSchema = z.strictObject({
+  month: monthSchema,
+  appointmentTypeId: z.uuid(),
+  location: z.enum(REQUEST_LOCATIONS),
+  patientId: z.uuid().nullable(),
+});
+export type MonthAvailabilityInput = Readonly<z.input<typeof monthAvailabilityInputSchema>>;
 
 export const MONTH_AVAILABILITY_REASONS = ["booked_out", "no_hours", "time_off"] as const;
 export const monthAvailabilityEntrySchema = z
@@ -335,7 +338,5 @@ export const monthAvailabilityOutcomeSchema = z.union([
 export type MonthAvailabilityReason = (typeof MONTH_AVAILABILITY_REASONS)[number];
 export type MonthAvailabilityEntry = z.output<typeof monthAvailabilityEntrySchema>;
 export type MonthAvailabilityDay = z.output<typeof monthAvailabilityDaySchema>;
-export type MonthAvailability = Extract<
-  z.output<typeof monthAvailabilityOutcomeSchema>,
-  { ok: true }
->;
+export type MonthAvailabilityOutcome = z.output<typeof monthAvailabilityOutcomeSchema>;
+export type MonthAvailability = Extract<MonthAvailabilityOutcome, { ok: true }>;

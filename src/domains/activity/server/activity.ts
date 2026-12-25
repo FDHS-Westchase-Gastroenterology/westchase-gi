@@ -11,8 +11,9 @@ import type {
   ActivityFilters,
   ActivityPage,
 } from "@/domains/activity/contract/activity-contracts";
-import type { Database } from "@/platform/database/client";
-import { rpc } from "@/platform/database/rpc";
+import { call } from "@/platform/database/call";
+import type { CallConnection } from "@/platform/database/call";
+import type { Actor } from "@/platform/session/auth";
 
 function listOrNull<T>(list: readonly T[] | undefined): T[] | null {
   return list === undefined || list.length === 0 ? null : [...new Set(list)];
@@ -29,11 +30,17 @@ function listOrNull<T>(list: readonly T[] | undefined): T[] | null {
  * database and nowhere else.
  */
 export async function readActivity(
-  db: Database,
-  actorId: string,
-  filters: Readonly<ActivityFilters>,
-  cursor: Readonly<ActivityCursor>,
-  limit: number = ACTIVITY_PAGE_SIZE,
+  actor: Actor,
+  {
+    filters,
+    cursor,
+    limit = ACTIVITY_PAGE_SIZE,
+  }: Readonly<{
+    filters: Readonly<ActivityFilters>;
+    cursor: Readonly<ActivityCursor>;
+    limit?: number;
+  }>,
+  db?: CallConnection,
 ): Promise<ActivityPage> {
   const parsedFilters = activityFiltersSchema.safeParse(filters);
   const parsedCursor = activityCursorSchema.safeParse(cursor);
@@ -43,11 +50,10 @@ export async function readActivity(
   if (limit < 1 || limit > 100) return { ok: false, code: "invalid_command" };
   const f = parsedFilters.data;
   const query = f.query?.trim() ?? "";
-  const result = await rpc(
-    db,
+  return call(
     "portal_read_activity",
     {
-      p_actor_id: actorId,
+      p_actor_id: actor.id,
       p_categories: listOrNull(f.categories),
       p_appointment_actions: listOrNull(f.appointmentActions),
       p_provider_id: f.providerId ?? null,
@@ -58,9 +64,7 @@ export async function readActivity(
       p_before_id: parsedCursor.data?.id ?? null,
       p_limit: limit,
     },
-    AbortSignal.timeout(10_000),
+    activityPageSchema,
+    db,
   );
-  if (result.error !== null) return { ok: false, code: "unavailable" };
-  const page = activityPageSchema.safeParse(result.data);
-  return page.success ? page.data : { ok: false, code: "unavailable" };
 }

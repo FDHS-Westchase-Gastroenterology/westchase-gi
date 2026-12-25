@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 
-import { serviceClient } from "@/platform/database/service-client";
 import { requireRole } from "@/platform/session/auth";
 
 import type {
@@ -12,8 +11,7 @@ import type {
   WeekBookCommand,
   WeekRescheduleTimes,
 } from "./contract/appointment-card";
-import type { SchedulingFailureCode, SchedulingOutcome } from "./contract/commands";
-import { dateSchema } from "./contract/commands";
+import type { SchedulingCommandOutcome, SchedulingFailureCode } from "./contract/commands";
 import type {
   DayHoursCommandInput,
   DayHoursCommandOutcome,
@@ -27,11 +25,15 @@ import type {
   SettingsCommandOutcome,
 } from "./contract/settings-contracts";
 import {
+  canPlaceAppointment as checkPlacement,
+  executeAppointmentCommand,
   executeDayHoursCommand,
-  executeSchedulingOperation,
   executeSchedulingSettingsCommand,
+  readAppointment,
+  readAvailability,
   readDayHours,
   readSchedulingSettings,
+  saveWeekProvider,
   undoDayHoursChange,
 } from "./server/service";
 
@@ -54,13 +56,12 @@ function changed() {
 
 /** Remember the single provider staff last picked. A failed write never
    blocks the view: the next visit falls back to the first active one. */
-export async function rememberWeekProvider(providerId: string): Promise<{ readonly ok: boolean }> {
+export async function rememberWeekProvider(
+  providerId: string,
+): Promise<{ readonly ok: true } | Failure> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const outcome = await executeSchedulingOperation(serviceClient(), session.id, {
-    action: "remember_week_provider",
-    providerId,
-  });
-  return { ok: outcome.ok };
+  const outcome = await saveWeekProvider(session, providerId);
+  return outcome.ok ? { ok: true } : { ok: false, code: outcome.code };
 }
 
 export type WeekAppointmentOutcome =
@@ -69,13 +70,8 @@ export type WeekAppointmentOutcome =
 
 export async function readWeekAppointment(id: string): Promise<WeekAppointmentOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const read = await executeSchedulingOperation(serviceClient(), session.id, {
-    action: "read_appointment",
-    id,
-    historyBefore: null,
-  });
+  const read = await readAppointment(session, id);
   if (!read.ok) return { ok: false, code: read.code };
-  if (!("appointment" in read)) return { ok: false, code: "unavailable" };
   const { appointment, request } = read;
   return {
     ok: true,
@@ -123,9 +119,8 @@ export type WeekCommandOutcome =
     }
   | Failure;
 
-function landed(outcome: SchedulingOutcome): WeekCommandOutcome {
+function landed(outcome: SchedulingCommandOutcome): WeekCommandOutcome {
   if (!outcome.ok) return { ok: false, code: outcome.code };
-  if (!("version" in outcome) || !("entity" in outcome)) return { ok: false, code: "unavailable" };
   changed();
   const { request } = outcome;
   return {
@@ -143,8 +138,7 @@ export async function weekAppointmentCommand(
   input: Readonly<{ idempotencyKey: string; command: WeekAppointmentCommand }>,
 ): Promise<WeekCommandOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const outcome = await executeSchedulingOperation(serviceClient(), session.id, {
-    action: "command",
+  const outcome = await executeAppointmentCommand(session, {
     idempotencyKey: input.idempotencyKey,
     command: input.command,
   });
@@ -161,18 +155,14 @@ export async function readRescheduleTimes(
   input: Readonly<{ appointmentId: string; providerId: string; locationId: string; date: string }>,
 ): Promise<WeekRescheduleOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const read = await executeSchedulingOperation(serviceClient(), session.id, {
-    action: "availability",
+  const read = await readAvailability(session, {
     providerId: input.providerId,
     locationId: input.locationId,
     date: input.date,
     appointmentTypeId: null,
-    patientId: null,
     appointmentId: input.appointmentId,
-    intervalMinutes: 15,
   });
   if (!read.ok) return { ok: false, code: read.code };
-  if (!("slots" in read)) return { ok: false, code: "unavailable" };
   return {
     ok: true,
     times: {
@@ -184,14 +174,14 @@ export async function readRescheduleTimes(
 
 export type OpenTimeTypesOutcome =
   | { readonly ok: true; readonly types: readonly OpenTimeType[] }
-  | { readonly ok: false };
+  | Failure;
 
 /** The visit types a provider takes, for the open-time card's choice. Only
    the types leave the settings read: it also carries patient names. */
 export async function readOpenTimeTypes(providerId: string): Promise<OpenTimeTypesOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const settings = await readSchedulingSettings(serviceClient(), session.id);
-  if (!settings.ok) return { ok: false };
+  const settings = await readSchedulingSettings(session);
+  if (!settings.ok) return { ok: false, code: settings.code };
   return {
     ok: true,
     types: settings.types
@@ -228,18 +218,14 @@ export async function readOpenTimeFit(
   }>,
 ): Promise<OpenTimeFitOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const read = await executeSchedulingOperation(serviceClient(), session.id, {
-    action: "availability",
+  const read = await readAvailability(session, {
     providerId: input.providerId,
     locationId: input.locationId,
     date: input.date,
     appointmentTypeId: input.appointmentTypeId,
-    patientId: null,
     appointmentId: null,
-    intervalMinutes: 15,
   });
   if (!read.ok) return { ok: false, code: read.code };
-  if (!("slots" in read)) return { ok: false, code: "unavailable" };
   const at = Date.parse(input.startsAt);
   const match = read.slots.find((slot) => Date.parse(slot.startsAt) === at);
   const next = read.slots.find((slot) => Date.parse(slot.startsAt) > at);
@@ -256,8 +242,7 @@ export async function bookOpenTime(
   input: Readonly<{ idempotencyKey: string; command: WeekBookCommand }>,
 ): Promise<WeekCommandOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const outcome = await executeSchedulingOperation(serviceClient(), session.id, {
-    action: "command",
+  const outcome = await executeAppointmentCommand(session, {
     idempotencyKey: input.idempotencyKey,
     command: { kind: "book", ...input.command, sourceRequestId: null, requestVersion: null },
   });
@@ -276,8 +261,7 @@ export async function undoAppointmentChange(
   }>,
 ): Promise<WeekCommandOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const outcome = await executeSchedulingOperation(serviceClient(), session.id, {
-    action: "command",
+  const outcome = await executeAppointmentCommand(session, {
     idempotencyKey: input.idempotencyKey,
     command: {
       kind: "undo",
@@ -312,12 +296,8 @@ export async function canPlaceAppointment(
   }>,
 ): Promise<CanPlaceAnswer> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const read = await executeSchedulingOperation(serviceClient(), session.id, {
-    action: "can_place",
-    ...input,
-  });
+  const read = await checkPlacement(session, input);
   if (!read.ok) return { ok: false, code: read.code };
-  if (!("placeable" in read)) return { ok: false, code: "unavailable" };
   return read.placeable
     ? { ok: true, placeable: true }
     : { ok: true, placeable: false, refusal: read.refusal, conflictId: read.conflictId ?? null };
@@ -339,24 +319,23 @@ export async function applySettingsCommand(
 ): Promise<SettingsCommandOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
   if (session.role !== "admin") return { ok: false, code: "forbidden" };
-  const outcome = await executeSchedulingSettingsCommand(serviceClient(), session.id, input);
+  const outcome = await executeSchedulingSettingsCommand(session, input);
   // A dry run only reads the bookings a change would cover.
   if (outcome.ok && outcome.dryRun !== true) settingsChanged();
   return outcome;
 }
 
 /* The Day view's Hours sheet (issue #353) sets a provider's hours for one day, or for that
-   weekday from the day on, and undoes the change from the toast. The scheduling service
-   validates and signs each command, and the sheet reads the day fresh each time it opens; the database applies the admin gate, the version check,
-   the office-hours bound and the stranded-booking scan. A staff member who reaches these
-   endpoints is refused here and again by the database. */
+   weekday from the day on, and undoes the change from the toast. The sheet reads the day
+   fresh each time it opens. The scheduling service validates and signs each command, and the
+   database applies the admin gate, the version check, the office-hours bound and the
+   stranded-booking scan. A staff member who reaches these endpoints is refused here and again
+   by the database. */
 
 export async function readDayHoursFor(date: string): Promise<DayHoursOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
   if (session.role !== "admin") return { ok: false, code: "forbidden" };
-  const day = dateSchema.safeParse(date);
-  if (!day.success) return { ok: false, code: "invalid_command" };
-  return readDayHours(serviceClient(), session.id, day.data);
+  return readDayHours(session, date);
 }
 
 export async function setDayHours(
@@ -364,7 +343,7 @@ export async function setDayHours(
 ): Promise<DayHoursCommandOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
   if (session.role !== "admin") return { ok: false, code: "forbidden" };
-  const outcome = await executeDayHoursCommand(serviceClient(), session.id, input);
+  const outcome = await executeDayHoursCommand(session, input);
   // A dry run only answers what the change would do.
   if (outcome.ok && !outcome.dryRun) settingsChanged();
   return outcome;
@@ -375,7 +354,7 @@ export async function undoDayHours(
 ): Promise<DayHoursUndoOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
   if (session.role !== "admin") return { ok: false, code: "forbidden" };
-  const outcome = await undoDayHoursChange(serviceClient(), session.id, input);
+  const outcome = await undoDayHoursChange(session, input);
   if (outcome.ok) settingsChanged();
   return outcome;
 }

@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
-import { serviceClient } from "@/platform/database/service-client";
 import { requireRole } from "@/platform/session/auth";
 import type { FollowUpChoice } from "@/platform/time/business-time";
 
@@ -13,18 +12,15 @@ import { contactCompletionInputSchema } from "./contract/contact-completion";
 import type { ContactCompletionInput } from "./contract/contact-completion";
 import type { HomeLine } from "./contract/home-line";
 import { INTAKE_FIELDS, staffRequestInputSchema } from "./contract/intake";
-import type {
-  CreateStaffRequestActionState,
-  IntakeField,
-  StaffRequestDraft,
-} from "./contract/intake";
+import type { CreateStaffRequestResult, IntakeField, StaffRequestDraft } from "./contract/intake";
 import { requestIdSchema } from "./contract/record";
 import type { FullRecord } from "./contract/record";
 import type { CommandOutcome, ContactOutcome, ManualClosureReason } from "./contract/workflow";
-import { executeRequestCommand } from "./server/commands";
+import { addNote, executeRequestCommand } from "./server/commands";
 import { lineFor } from "./server/home-line-for";
 import { fetchWorkedRow } from "./server/queue";
 import { fetchFullRecord } from "./server/record-reads";
+import { createRequest } from "./server/staff-request";
 
 interface Common {
   readonly requestId: string;
@@ -41,10 +37,7 @@ async function run(
   >,
 ): Promise<CommandOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const result = await executeRequestCommand(serviceClient(), {
-    ...input,
-    actorEmail: session.email,
-  });
+  const result = await executeRequestCommand(session, input);
   if (result.ok) revalidatePath("/admin");
   return result;
 }
@@ -106,62 +99,65 @@ export async function closeRequest(
   });
 }
 
-export type AddRequestNoteState =
-  | { status: "idle" }
-  | { status: "success"; message: string }
-  | { status: "error"; message: string };
+export type AddRequestNoteResult =
+  | { readonly ok: true; readonly message: string }
+  | { readonly ok: false; readonly code: "invalid" | "unavailable"; readonly message: string };
 
 const NOTE_WRITE_ERROR =
   "We couldn’t confirm this note was saved. Your note is still here. Check the notes before trying again.";
+const NOTE_REFUSED = {
+  ok: false,
+  code: "invalid",
+  message: NOTE_WRITE_ERROR,
+} as const satisfies AddRequestNoteResult;
 
 export async function addRequestNote(
-  _state: Readonly<AddRequestNoteState>,
+  _previous: Readonly<AddRequestNoteResult> | null,
   formData: FormData,
-): Promise<AddRequestNoteState> {
+): Promise<AddRequestNoteResult> {
   const session = await requireRole("staff");
 
   const requestId = formData.get("requestId");
   const rawNote = formData.get("note");
-  if (rawNote instanceof File || rawNote === null) {
-    return { status: "error", message: NOTE_WRITE_ERROR };
-  }
+  if (rawNote instanceof File || rawNote === null) return NOTE_REFUSED;
 
   const note = rawNote.trim();
-  if (note.length === 0 || note.length > 2000) {
-    return { status: "error", message: NOTE_WRITE_ERROR };
-  }
-
+  if (note.length === 0 || note.length > 2000) return NOTE_REFUSED;
   if (requestId instanceof File || requestId === null || requestId.trim().length === 0) {
-    return { status: "error", message: NOTE_WRITE_ERROR };
+    return NOTE_REFUSED;
   }
 
-  const { error } = await serviceClient().rpc("portal_add_request_note", {
-    p_actor_email: session.email,
-    p_request_id: requestId,
-    p_note: note,
-    p_note_length: note.length,
-  });
-  if (error) {
-    return { status: "error", message: NOTE_WRITE_ERROR };
-  }
+  const saved = await addNote(session, { requestId, note });
+  if (!saved) return { ok: false, code: "unavailable", message: NOTE_WRITE_ERROR };
 
   revalidatePath("/admin");
-  return { status: "success", message: "Note added." };
+  return { ok: true, message: "Note added." };
 }
 
-export async function readFullRecord(requestId: string): Promise<FullRecord | null> {
+export type ReadFullRecordResult =
+  | { readonly ok: true; readonly record: FullRecord }
+  | { readonly ok: false; readonly code: "not_found" | "unavailable" };
+
+export async function readFullRecord(requestId: string): Promise<ReadFullRecordResult> {
   await requireRole("staff", { unauthenticated: "throw" });
-  return fetchFullRecord(serviceClient(), requestIdSchema.parse(requestId));
+  const id = requestIdSchema.safeParse(requestId);
+  if (!id.success) return { ok: false, code: "unavailable" };
+  try {
+    const record = await fetchFullRecord(id.data);
+    return record === null ? { ok: false, code: "not_found" } : { ok: true, record };
+  } catch {
+    console.error("[requests] full record read failed");
+    return { ok: false, code: "unavailable" };
+  }
 }
 
 const idempotencyKeySchema = z.uuid();
-const createdRequestIdSchema = z.uuid();
 const stringSchema = z.string();
 
 export async function createStaffRequest(
-  _previousState: Readonly<CreateStaffRequestActionState>,
+  _previous: Readonly<CreateStaffRequestResult> | null,
   formData: FormData,
-): Promise<CreateStaffRequestActionState> {
+): Promise<CreateStaffRequestResult> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
 
   const stringValue = (field: IntakeField): string => {
@@ -190,7 +186,7 @@ export async function createStaffRequest(
       }
     }
     return {
-      status: "error",
+      ok: false,
       code: "validation",
       values,
       idempotencyKey: idempotencyKey.success ? idempotencyKey.data : null,
@@ -198,71 +194,34 @@ export async function createStaffRequest(
     };
   }
 
-  const validatedIdempotencyKey = idempotencyKey.data;
-
-  let result;
-  try {
-    result = await serviceClient().rpc("portal_create_staff_request", {
-      p_actor_email: session.email.trim().toLowerCase(),
-      p_idempotency_key: validatedIdempotencyKey,
-      p_request: {
-        name: input.data.name,
-        phone: input.data.phone,
-        email: input.data.email === "" ? null : input.data.email,
-        location: input.data.location,
-        preferred_time: input.data.time,
-        message:
-          input.data.message === undefined || input.data.message === "" ? null : input.data.message,
-      },
-    });
-  } catch {
-    return {
-      status: "error",
-      code: "unavailable",
-      values,
-      idempotencyKey: validatedIdempotencyKey,
-    };
-  }
-
-  if (result.error) {
-    return {
-      status: "error",
-      code: result.error.code === "23505" ? "conflict" : "unavailable",
-      values,
-      idempotencyKey: validatedIdempotencyKey,
-    };
-  }
-
-  const requestId = createdRequestIdSchema.safeParse(result.data);
-  if (!requestId.success) {
-    return {
-      status: "error",
-      code: "unavailable",
-      values,
-      idempotencyKey: validatedIdempotencyKey,
-    };
+  const created = await createRequest(session, {
+    idempotencyKey: idempotencyKey.data,
+    request: input.data,
+  });
+  if (!created.ok) {
+    return { ok: false, code: created.code, values, idempotencyKey: idempotencyKey.data };
   }
 
   revalidatePath("/admin");
-  return { status: "created", requestId: requestId.data, name: input.data.name };
+  return { ok: true, requestId: created.requestId, name: input.data.name };
 }
 
+export type WeekRecordLineResult =
+  | { readonly ok: true; readonly line: HomeLine }
+  | { readonly ok: false; readonly code: "not_found" | "unavailable" };
+
 /** The line the full-record sheet opens with for an appointment's request,
-   built the way Home builds its rows; null when the request is gone or the
-   read failed, and the card says so. The id may come from the address
+   built the way Home builds its rows. The id may come from the address
    (`?request=`), so anything that isn't one is no record. */
-export async function readWeekRecordLine(requestId: string): Promise<HomeLine | null> {
+export async function readWeekRecordLine(requestId: string): Promise<WeekRecordLineResult> {
   await requireRole("staff", { unauthenticated: "throw" });
-  if (!z.uuid().safeParse(requestId).success) return null;
-  const db = serviceClient();
+  if (!z.uuid().safeParse(requestId).success) return { ok: false, code: "not_found" };
   const now = new Date();
   try {
-    const [row, names] = await Promise.all([
-      fetchWorkedRow(db, requestId, now),
-      fetchStaffNameMap(db),
-    ]);
-    return row === null ? null : lineFor(row, now, names);
+    const [row, names] = await Promise.all([fetchWorkedRow(requestId, now), fetchStaffNameMap()]);
+    if (row === null) return { ok: false, code: "not_found" };
+    return { ok: true, line: lineFor(row, now, names) };
   } catch {
-    return null;
+    return { ok: false, code: "unavailable" };
   }
 }

@@ -7,17 +7,11 @@ import { Button } from "@/design/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import { requestPasswordResetAction } from "@/domains/staff/sign-in-actions";
-import type { ResetRequestActionState } from "@/domains/staff/sign-in-actions";
 import {
   PASSWORD_RESET_RESEND_COOLDOWN_SECONDS,
   RESET_REQUEST_MESSAGE,
 } from "@/platform/session/password-flow";
 
-const INITIAL_STATE: ResetRequestActionState = {
-  submitted: false,
-  email: "",
-  requestKey: 0,
-};
 const textActionClassName =
   "inline-flex min-h-11 items-center justify-center py-2 text-sm font-bold text-[var(--color-teal-ink)] underline underline-offset-2";
 
@@ -71,11 +65,11 @@ export function ResetRequestForm({
   onBack?: () => void;
   onEmailChange?: (email: string) => void;
 }>) {
-  const [state, formAction, pending] = useActionState(requestPasswordResetAction, INITIAL_STATE);
+  const [sent, formAction, pending] = useActionState(requestPasswordResetAction, null);
   const [email, setEmail] = useState(initialEmail);
   const [editing, setEditing] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
-  const showEmailForm = !state.submitted || editing;
+  const showEmailForm = sent === null || editing;
 
   useEffect(() => {
     if (showEmailForm) emailRef.current?.focus();
@@ -87,17 +81,15 @@ export function ResetRequestForm({
   }
 
   function backToSignIn() {
-    onEmailChange?.(state.submitted && !editing ? state.email : email);
+    onEmailChange?.(sent !== null && !editing ? sent.email : email);
     onBack?.();
   }
 
-  function changeEmail() {
-    setEmail(state.email);
-    onEmailChange?.(state.email);
-    setEditing(true);
-  }
-
-  if (state.submitted && !editing) {
+  if (sent !== null && !editing) {
+    const changeEmail = () => {
+      updateEmail(sent.email);
+      setEditing(true);
+    };
     return (
       <section className="mt-6" aria-labelledby="reset-result-title">
         <h2 id="reset-result-title" className="text-xl text-[var(--color-ink)]">
@@ -111,9 +103,9 @@ export function ResetRequestForm({
         >
           {RESET_REQUEST_MESSAGE}
         </p>
-        {state.email ? (
+        {sent.email ? (
           <p className="mt-4 text-sm break-words text-[var(--color-ink)]">
-            Request entered for <strong data-testid="reset-request-email">{state.email}</strong>.
+            Request entered for <strong data-testid="reset-request-email">{sent.email}</strong>.
             This only repeats what you entered; it does not confirm an account or inbox delivery.
           </p>
         ) : null}
@@ -130,9 +122,9 @@ export function ResetRequestForm({
             Change email
           </Button>
           <ResendControl
-            key={state.requestKey}
+            key={sent.requestKey}
             action={formAction}
-            email={state.email}
+            email={sent.email}
             pending={pending}
           />
         </div>

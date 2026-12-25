@@ -1,8 +1,5 @@
 import "server-only";
 
-import { createHmac } from "node:crypto";
-
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { resolveRequestCommand } from "@/domains/requests/contract/command-intent";
@@ -16,13 +13,17 @@ import {
   parseClosureReason,
   storedRequestStateSchema,
 } from "@/domains/requests/contract/workflow";
+import { attempt, call } from "@/platform/database/call";
+import { signCommand, signText } from "@/platform/database/command-signature";
+import { serviceClient } from "@/platform/database/service-client";
+import type { ServiceClient } from "@/platform/database/service-client";
+import type { Actor } from "@/platform/session/auth";
 
 interface ExecuteInput {
   readonly requestId: string;
   readonly expectedVersion: number;
   readonly idempotencyKey: string;
   readonly command: RequestCommandInput;
-  readonly actorEmail: string;
   readonly note?: string;
   readonly transitionId?: string;
 }
@@ -85,6 +86,8 @@ const commandFailureSchema = z.object({
     })
     .optional(),
 });
+
+const commandOutcomeSchema = z.union([commandSuccessSchema, commandFailureSchema]);
 
 type CommandSuccessRow = z.infer<typeof commandSuccessSchema>;
 type CommandFailureRow = z.infer<typeof commandFailureSchema>;
@@ -151,37 +154,37 @@ function restoreSnapshotFromRow(
   };
 }
 
-function secret(): string | Buffer {
-  const value = process.env.WORKFLOW_COMMAND_HMAC_KEY?.trim();
-  if (value !== undefined && value !== "") return value;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (serviceRoleKey !== undefined && serviceRoleKey !== "")
-    return createHmac("sha256", serviceRoleKey).update("wgi:workflow-command-key:v1").digest();
-  throw new Error("Workflow command HMAC is unavailable");
+/* The one area whose fallback key is derived from the service-role key, not that key itself. */
+const REQUEST_SIGNING = { label: "request-command", derivesKey: true } as const;
+
+/** Signs the staff's choice; the note goes in as a signature of its own, never as text. */
+function fingerprintOf(input: Readonly<ExecuteInput>, note: string | null): string | null {
+  const noteHmac = note === null ? null : signText(REQUEST_SIGNING, note);
+  if (note !== null && noteHmac === null) return null;
+  return signCommand(REQUEST_SIGNING, {
+    requestId: input.requestId,
+    command: input.command,
+    noteHmac,
+  });
 }
 
-function hmac(value: string): string {
-  return createHmac("sha256", secret())
-    .update("wgi:request-command:v1\0")
-    .update(value)
-    .digest("hex");
-}
-
+/**
+ * Carries out one staff command on a request. The decision is made here, against the version staff
+ * saw, and the database refuses it if that version has moved on. A key sent twice answers with the
+ * first result.
+ */
 export async function executeRequestCommand(
-  db: SupabaseClient,
+  actor: Actor,
   input: Readonly<ExecuteInput>,
   now = new Date(),
+  db: ServiceClient = serviceClient(),
 ): Promise<CommandOutcome> {
   const trimmed = input.note?.trim();
   const note = trimmed !== undefined && trimmed !== "" ? trimmed : null;
   if (note !== null && (note.length > 2000 || note !== input.note))
     return { ok: false, code: "invalid_command" };
-  const canonical = JSON.stringify({
-    requestId: input.requestId,
-    command: input.command,
-    noteHmac: note !== null && note !== "" ? hmac(note) : null,
-  });
-  const fingerprint = hmac(canonical);
+  const fingerprint = fingerprintOf(input, note);
+  if (fingerprint === null) return { ok: false, code: "unavailable" };
   const receipt = await db
     .from("request_command_receipts")
     .select("fingerprint,result")
@@ -194,9 +197,7 @@ export async function executeRequestCommand(
     if (!parsedReceipt.success) return { ok: false, code: "unavailable" };
     if (parsedReceipt.data.fingerprint !== fingerprint)
       return { ok: false, code: "idempotency_conflict" };
-    const replayed = z
-      .union([commandSuccessSchema, commandFailureSchema])
-      .safeParse(parsedReceipt.data.result);
+    const replayed = commandOutcomeSchema.safeParse(parsedReceipt.data.result);
     return replayed.success
       ? (commandOutcomeFromRow(replayed.data) ?? { ok: false, code: "unavailable" })
       : { ok: false, code: "unavailable" };
@@ -251,19 +252,40 @@ export async function executeRequestCommand(
     reasonCode: decision.facts[0]?.code ?? null,
     occurredAt: now.toISOString(),
   };
-  const result = await db.rpc("portal_execute_request_command", {
-    p_actor_email: input.actorEmail,
-    p_request_id: input.requestId,
-    p_expected_version: input.expectedVersion,
-    p_idempotency_key: input.idempotencyKey,
-    p_fingerprint: fingerprint,
-    p_decision: decisionPayload,
-    p_note: note,
-    p_transition_id: input.transitionId ?? null,
-  });
-  if (result.error) return { ok: false, code: "unavailable" };
-  const executed = z.union([commandSuccessSchema, commandFailureSchema]).safeParse(result.data);
-  return executed.success
-    ? (commandOutcomeFromRow(executed.data) ?? { ok: false, code: "unavailable" })
-    : { ok: false, code: "unavailable" };
+  const executed = await call(
+    "portal_execute_request_command",
+    {
+      p_actor_email: actor.email,
+      p_request_id: input.requestId,
+      p_expected_version: input.expectedVersion,
+      p_idempotency_key: input.idempotencyKey,
+      p_fingerprint: fingerprint,
+      p_decision: decisionPayload,
+      p_note: note,
+      p_transition_id: input.transitionId ?? null,
+    },
+    commandOutcomeSchema,
+    db,
+  );
+  return commandOutcomeFromRow(executed) ?? { ok: false, code: "unavailable" };
+}
+
+/** Adds a note to a request. False when the database did not confirm it was saved. */
+export async function addNote(
+  actor: Actor,
+  input: Readonly<{ requestId: string; note: string }>,
+  db?: ServiceClient,
+): Promise<boolean> {
+  const saved = await attempt(
+    "portal_add_request_note",
+    {
+      p_actor_email: actor.email,
+      p_request_id: input.requestId,
+      p_note: input.note,
+      p_note_length: input.note.length,
+    },
+    z.unknown(),
+    db,
+  );
+  return saved.ok;
 }

@@ -1,4 +1,4 @@
-import type { SchedulingInput } from "./commands";
+import type { AppointmentCommandInput } from "./commands";
 
 /* The week view's two click cards (issue #345; Figma section 08, H3 and
    H4): the appointment card, which reads one appointment and offers the
@@ -7,7 +7,7 @@ import type { SchedulingInput } from "./commands";
    ../actions.ts carry these shapes, and the scheduling service re-checks
    every command against the database's own clock. */
 
-type AppointmentCommand = Extract<SchedulingInput, { action: "command" }>["command"];
+type AppointmentCommand = AppointmentCommandInput["command"];
 
 /** What the appointment card can send: every command but booking and undo. */
 export type WeekAppointmentCommand = Exclude<AppointmentCommand, { kind: "book" | "undo" }>;

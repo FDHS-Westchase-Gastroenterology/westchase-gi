@@ -8,8 +8,11 @@ import {
   portalReleaseStateRowSchema,
 } from "@/domains/releases/contract/release-state";
 import type { PortalReleaseState } from "@/domains/releases/contract/release-state";
+import { attempt } from "@/platform/database/call";
+import type { CallConnection } from "@/platform/database/call";
 import { serviceClient } from "@/platform/database/service-client";
-import type { PortalSessionUser } from "@/platform/session/auth";
+import type { ServiceClient } from "@/platform/database/service-client";
+import type { Actor } from "@/platform/session/auth";
 
 export type PortalReleaseMutation =
   | "portal_open_staff_release"
@@ -19,18 +22,19 @@ export type PortalReleaseMutation =
   | "portal_record_staff_release_dismiss";
 
 export async function getPortalReleaseState(
-  session: Readonly<PortalSessionUser>,
+  actor: Actor,
   releaseId: string,
   now: Date = new Date(),
+  db?: ServiceClient,
 ): Promise<PortalReleaseState> {
   const parsedReleaseId = parsePortalReleaseId(releaseId);
   if (parsedReleaseId === null) return { status: "unavailable" };
 
   try {
-    const result = await serviceClient()
+    const result = await (db ?? serviceClient())
       .from("portal_release_states")
       .select("first_opened_at, acknowledged_at, hidden_at")
-      .eq("staff_user_id", session.id)
+      .eq("staff_user_id", actor.id)
       .eq("release_id", parsedReleaseId)
       .maybeSingle();
 
@@ -44,20 +48,17 @@ export async function getPortalReleaseState(
   }
 }
 
+/** Records what a staff member did with a release briefing. False when it was not recorded. */
 export async function mutatePortalReleaseState(
-  session: Readonly<PortalSessionUser>,
-  mutation: PortalReleaseMutation,
-  releaseId: string,
+  actor: Actor,
+  { mutation, releaseId }: Readonly<{ mutation: PortalReleaseMutation; releaseId: string }>,
+  db?: CallConnection,
 ): Promise<boolean> {
-  const result = await serviceClient().rpc(mutation, {
-    p_user_id: session.id,
-    p_release_id: releaseId,
-  });
-  const accepted = z.boolean().safeParse(result.data);
-  if (result.error !== null || !accepted.success) {
-    throw new Error(
-      `Portal release state mutation failed: ${result.error !== null ? result.error.code : "invalid_result"}`,
-    );
-  }
-  return accepted.data;
+  const recorded = await attempt(
+    mutation,
+    { p_user_id: actor.id, p_release_id: releaseId },
+    z.boolean(),
+    db,
+  );
+  return recorded.ok;
 }

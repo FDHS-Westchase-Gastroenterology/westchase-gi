@@ -1,12 +1,11 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-
 import { PRINT_ID_LIMIT } from "@/domains/requests/contract/print-selection";
 import { requestIdSchema } from "@/domains/requests/contract/record";
 import type { FullRecord } from "@/domains/requests/contract/record";
 import { presentationStatus, VIEW_DB_STATUSES } from "@/domains/requests/contract/workflow";
 import type { RequestStatus } from "@/domains/requests/contract/workflow";
+import type { ServiceClient } from "@/platform/database/service-client";
 
 import { fetchFullRecords, fetchFullRecordsByStoredStatus } from "./record-reads";
 
@@ -77,18 +76,16 @@ function oldestFirst(records: readonly FullRecord[]): FullRecord[] | null {
 
 /** Every request in the chosen statuses, oldest first. */
 export async function prepareStatusRequestPrintPacket(
-  input: Readonly<{
-    db: SupabaseClient;
-    statuses: readonly RequestStatus[];
-  }>,
+  statuses: readonly RequestStatus[],
+  db?: ServiceClient,
 ): Promise<RequestPrintPacketResult> {
-  if (input.statuses.length === 0) return { ok: false, reason: "unavailable" };
+  if (statuses.length === 0) return { ok: false, reason: "unavailable" };
 
   try {
-    const dbStatuses = [...new Set(input.statuses.flatMap((status) => VIEW_DB_STATUSES[status]))];
-    const records = await fetchFullRecordsByStoredStatus(input.db, dbStatuses);
+    const dbStatuses = [...new Set(statuses.flatMap((status) => VIEW_DB_STATUSES[status]))];
+    const records = await fetchFullRecordsByStoredStatus(dbStatuses, db);
     const preparedAt = new Date().toISOString();
-    const wanted = new Set<RequestStatus>(input.statuses);
+    const wanted = new Set<RequestStatus>(statuses);
     if (!records.every((record) => wanted.has(presentationStatus(record.state))))
       return { ok: false, reason: "unavailable" };
     const ordered = oldestFirst(records);
@@ -105,22 +102,20 @@ export async function prepareStatusRequestPrintPacket(
  * not fails the whole packet rather than printing part of the list.
  */
 export async function prepareIdRequestPrintPacket(
-  input: Readonly<{
-    db: SupabaseClient;
-    ids: readonly string[];
-  }>,
+  chosen: readonly string[],
+  db?: ServiceClient,
 ): Promise<RequestPrintPacketResult> {
-  const ids = [...new Set(input.ids)];
+  const ids = [...new Set(chosen)];
   if (
     ids.length === 0 ||
-    ids.length !== input.ids.length ||
+    ids.length !== chosen.length ||
     ids.length > PRINT_ID_LIMIT ||
     !ids.every((id) => requestIdSchema.safeParse(id).success)
   )
     return { ok: false, reason: "unavailable" };
 
   try {
-    const records = await fetchFullRecords(input.db, ids);
+    const records = await fetchFullRecords(ids, db);
     const preparedAt = new Date().toISOString();
     if (records.length !== ids.length) return { ok: false, reason: "missing" };
     const ordered = oldestFirst(records);

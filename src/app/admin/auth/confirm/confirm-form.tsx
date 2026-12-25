@@ -8,7 +8,6 @@ import { PasswordForm } from "@/app/admin/set-password/password-form";
 import { Button } from "@/design/ui/button";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { confirmAuthLinkAction } from "@/domains/staff/sign-in-actions";
-import type { ConfirmAuthActionState } from "@/domains/staff/sign-in-actions";
 import { parsePasswordAuthFlow } from "@/platform/session/password-flow";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 
@@ -17,12 +16,10 @@ interface AuthLink {
   type: PasswordAuthFlow;
 }
 
-const INITIAL_STATE: ConfirmAuthActionState = { error: null };
-
 export function ConfirmAuthForm() {
   const [link, setLink] = useState<AuthLink | "invalid" | null>(null);
   const parsedOnce = useRef(false);
-  const [state, formAction, pending] = useActionState(confirmAuthLinkAction, INITIAL_STATE);
+  const [state, formAction, pending] = useActionState(confirmAuthLinkAction, null);
 
   useEffect(() => {
     function parseFragment() {
@@ -93,7 +90,7 @@ export function ConfirmAuthForm() {
     <form action={formAction} className="mt-7 space-y-5">
       <input type="hidden" name="tokenHash" value={link.tokenHash} />
       <input type="hidden" name="type" value={link.type} />
-      {state.error !== null && state.error !== "" ? (
+      {state !== null ? (
         <p
           role="alert"
           className="rounded-[var(--radius)] bg-[var(--color-amber-soft)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]"

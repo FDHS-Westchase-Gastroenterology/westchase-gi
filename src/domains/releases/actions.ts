@@ -21,12 +21,11 @@ async function runPortalReleaseAction(
     return { ok: false, code: "invalid" };
   }
 
-  try {
-    await mutatePortalReleaseState(session, mutation, parsedReleaseId);
-    return { ok: true };
-  } catch {
-    return { ok: false, code: "unavailable" };
-  }
+  const recorded = await mutatePortalReleaseState(session, {
+    mutation,
+    releaseId: parsedReleaseId,
+  });
+  return recorded ? { ok: true } : { ok: false, code: "unavailable" };
 }
 
 export async function openPortalReleaseAction(

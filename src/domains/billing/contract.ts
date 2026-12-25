@@ -47,19 +47,17 @@ export const billingCommandSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("reverse"), ...existingAccount, entryId: z.uuid() }),
 ]);
 
-export const billingInputSchema = z.discriminatedUnion("action", [
-  z.strictObject({
-    action: z.literal("command"),
-    idempotencyKey: z.uuid(),
-    command: billingCommandSchema,
-  }),
-  z.strictObject({
-    action: z.literal("read"),
-    patientId: z.uuid(),
-    beforeVersion: entryVersionSchema.nullable().default(null),
-  }),
-]);
-export type BillingInput = z.input<typeof billingInputSchema>;
+export const billingCommandInputSchema = z.strictObject({
+  idempotencyKey: z.uuid(),
+  command: billingCommandSchema,
+});
+export type BillingCommandInput = z.input<typeof billingCommandInputSchema>;
+
+export const billingReadInputSchema = z.strictObject({
+  patientId: z.uuid(),
+  beforeVersion: entryVersionSchema.nullable().default(null),
+});
+export type BillingReadInput = z.input<typeof billingReadInputSchema>;
 
 export const BILLING_FAILURE_CODES = [
   "invalid_command",
@@ -127,4 +125,3 @@ export const billingReadOutcomeSchema = z.union([
 ]);
 export type BillingReadOutcome = z.output<typeof billingReadOutcomeSchema>;
 export type BillingCommandOutcome = z.output<typeof billingCommandOutcomeSchema>;
-export type BillingOutcome = BillingReadOutcome | BillingCommandOutcome;

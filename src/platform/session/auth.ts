@@ -30,6 +30,9 @@ export interface PortalSessionUser {
   pendingTour: StaffTour | null;
 }
 
+/** Who an operation is done for: the signed-in staff member, as requireRole returned them. */
+export type Actor = Readonly<Pick<PortalSessionUser, "id" | "email" | "role">>;
+
 export interface StaffTourRecord {
   readonly tour: StaffTour;
   readonly status: StaffTourStatus;
@@ -268,4 +271,9 @@ export async function requireRole(
   }
 
   return sessionUser;
+}
+
+/** For an operation only administrators may run: refuses anyone else, whichever caller it has. */
+export function assertAdmin(actor: Actor): void {
+  if (actor.role !== "admin") throw new PortalAuthorizationError(403);
 }

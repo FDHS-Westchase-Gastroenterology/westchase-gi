@@ -2,11 +2,12 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
 import type { AuditAction } from "@/domains/activity/contract/audit-actions";
+import { serviceClient } from "@/platform/database/service-client";
+import type { ServiceClient } from "@/platform/database/service-client";
 import type { JsonObject } from "@/platform/json";
 
 interface AuditWrite {
@@ -34,8 +35,8 @@ function isPreProvenanceSchema(error: Readonly<{ code?: string } | null>): boole
  * treated as a failed mutation, not silently unaudited.
  */
 export async function recordAudit(
-  client: SupabaseClient,
   entry: Readonly<AuditWrite>,
+  client: ServiceClient = serviceClient(),
 ): Promise<void> {
   const legacyAuditRow = {
     actor_email: entry.actorEmail,
@@ -66,8 +67,8 @@ export async function recordAudit(
  * of its own that points back here.
  */
 export async function beginExternalAudit(
-  client: SupabaseClient,
   entry: Readonly<AuditWrite>,
+  client: ServiceClient = serviceClient(),
 ): Promise<ExternalAudit> {
   const correlationId = randomUUID();
   const legacyAuditRow = {
@@ -102,10 +103,10 @@ export async function beginExternalAudit(
  * row the change began under. It shares that row's actor and correlation id.
  */
 export async function finishExternalAudit(
-  client: SupabaseClient,
   audit: Readonly<ExternalAudit>,
   outcome: "succeeded" | "failed" | "unconfirmed",
   detail: JsonObject = {},
+  client: ServiceClient = serviceClient(),
 ): Promise<void> {
   const legacyAuditRow = {
     actor_email: audit.actorEmail,

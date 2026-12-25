@@ -21,8 +21,6 @@ import {
   prepareIdRequestPrintPacket,
   prepareStatusRequestPrintPacket,
 } from "@/domains/requests/server/request-print";
-import { serviceClient } from "@/platform/database/service-client";
-import type { ServiceClient } from "@/platform/database/service-client";
 import { requireRole } from "@/platform/session/auth";
 
 import { PrintPacketControls } from "./print-controls";
@@ -191,22 +189,21 @@ function EmptyPacket({ statusList }: Readonly<{ statusList: string }>) {
   );
 }
 
-async function preparePacket(db: ServiceClient, choice: Readonly<PacketChoice>) {
+async function preparePacket(choice: Readonly<PacketChoice>) {
   return choice.kind === "ids"
-    ? prepareIdRequestPrintPacket({ db, ids: choice.ids })
-    : prepareStatusRequestPrintPacket({ db, statuses: choice.statuses });
+    ? prepareIdRequestPrintPacket(choice.ids)
+    : prepareStatusRequestPrintPacket(choice.statuses);
 }
 
 /* The audit row is written before any patient detail renders: a packet whose
    audit failed is a packet that never printed. Returns whether it was written. */
 async function auditPacket(
-  db: ServiceClient,
   actorEmail: string,
   choice: Readonly<PacketChoice>,
   requestIds: readonly string[],
 ): Promise<boolean> {
   try {
-    await recordAudit(db, {
+    await recordAudit({
       actorEmail,
       action: AUDIT_ACTIONS.REQUESTS_PRINT_NEW,
       entity: "requests",
@@ -242,13 +239,11 @@ export default async function PrintNewRequestsPage({
   if (choice === null) return <InvalidPrintList />;
 
   const newOnly = choice.kind === "status" && choice.newOnly;
-  const db = serviceClient();
-  const packet = await preparePacket(db, choice);
+  const packet = await preparePacket(choice);
   if (!packet.ok && packet.reason === "missing") return <MissingRequest />;
   if (!packet.ok) return <PrintUnavailable retry={retryHref(choice)} newOnly={newOnly} />;
 
   const audited = await auditPacket(
-    db,
     session.email,
     choice,
     packet.records.map((record) => record.id),

@@ -13,11 +13,10 @@ import {
   schedulingVersionSchema,
 } from "@/domains/scheduling/contract/commands";
 import {
-  appointmentListOutcomeSchema,
   appointmentReadOutcomeSchema,
-  schedulingCatalogOutcomeSchema,
+  providerCatalogOutcomeSchema,
   schedulingChangeCommandSchema,
-  schedulingConfigReadOutcomeSchema,
+  typeCatalogOutcomeSchema,
 } from "@/domains/scheduling/contract/read-contracts";
 
 const summaryRow = z.object({
@@ -107,20 +106,6 @@ function appointment(row: Readonly<z.infer<typeof appointmentRow>>) {
   };
 }
 const appointmentDatabaseSchema = appointmentRow.transform(appointment);
-const namedAppointmentDatabaseSchema = appointmentRow
-  .extend({
-    patient_name: z.string(),
-    provider_name: z.string(),
-    location_name: z.string(),
-    appointment_type_name: z.string(),
-  })
-  .transform((row) => ({
-    ...appointment(row),
-    patientName: row.patient_name,
-    providerName: row.provider_name,
-    locationName: row.location_name,
-    appointmentTypeName: row.appointment_type_name,
-  }));
 // The appointment read also carries the patient's phone for the appointment card.
 const readAppointmentDatabaseSchema = appointmentRow
   .extend({
@@ -210,13 +195,18 @@ const catalogFields = {
   total: z.number().int().nonnegative(),
   next: z.object({ name: z.string(), id: z.uuid() }).nullable(),
 };
-export const schedulingCatalogDatabaseSchema = z
+export const providerCatalogDatabaseSchema = z
   .union([
     z.object({
       ...catalogFields,
-      entity: z.enum(["provider", "location"]),
+      entity: z.literal("provider"),
       items: z.array(summaryDatabaseSchema),
     }),
+    schedulingFailureSchema,
+  ])
+  .pipe(providerCatalogOutcomeSchema);
+export const typeCatalogDatabaseSchema = z
+  .union([
     z.object({
       ...catalogFields,
       entity: z.literal("appointment_type"),
@@ -224,42 +214,7 @@ export const schedulingCatalogDatabaseSchema = z
     }),
     schedulingFailureSchema,
   ])
-  .pipe(schedulingCatalogOutcomeSchema);
-export const schedulingConfigDatabaseSchema = z
-  .union([
-    z.object({
-      ok: z.literal(true),
-      entity: z.literal("provider"),
-      record: providerDatabaseSchema,
-      history: historyDatabaseSchema,
-    }),
-    z.object({
-      ok: z.literal(true),
-      entity: z.literal("location"),
-      record: summaryDatabaseSchema,
-      history: historyDatabaseSchema,
-    }),
-    z.object({
-      ok: z.literal(true),
-      entity: z.literal("appointment_type"),
-      record: typeDatabaseSchema,
-      history: historyDatabaseSchema,
-    }),
-    schedulingFailureSchema,
-  ])
-  .pipe(schedulingConfigReadOutcomeSchema);
-export const appointmentListDatabaseSchema = z
-  .union([
-    z.object({
-      ok: z.literal(true),
-      observedAt: schedulingTimestampSchema,
-      total: z.number().int().nonnegative(),
-      items: z.array(namedAppointmentDatabaseSchema),
-      next: z.object({ startsAt: schedulingTimestampSchema, id: z.uuid() }).nullable(),
-    }),
-    schedulingFailureSchema,
-  ])
-  .pipe(appointmentListOutcomeSchema);
+  .pipe(typeCatalogOutcomeSchema);
 export const appointmentReadDatabaseSchema = z
   .union([
     z.object({

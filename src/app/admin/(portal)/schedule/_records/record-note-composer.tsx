@@ -8,7 +8,7 @@ import { Button } from "@/design/ui/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
 import { Textarea } from "@/design/ui/textarea";
 import { addRequestNote } from "@/domains/requests/actions";
-import type { AddRequestNoteState } from "@/domains/requests/actions";
+import type { AddRequestNoteResult } from "@/domains/requests/actions";
 
 /* Add a note, from the foot of the Schedule's records (issue #356): a
    popover over the button with the note composer in it — the
@@ -24,12 +24,11 @@ import type { AddRequestNoteState } from "@/domains/requests/actions";
    keyboard it appears at once. */
 
 const NOTE_TOAST_TEST_ID = "request-note-toast";
-const IDLE: AddRequestNoteState = { status: "idle" };
 
 function noteAdded(
-  state: Readonly<AddRequestNoteState>,
-): state is Extract<AddRequestNoteState, { status: "success" }> {
-  return state.status === "success";
+  result: Readonly<AddRequestNoteResult>,
+): result is Extract<AddRequestNoteResult, { ok: true }> {
+  return result.ok;
 }
 
 export function RecordNoteComposer({
@@ -40,7 +39,7 @@ export function RecordNoteComposer({
   const [keyed, setKeyed] = useState(false);
   const [draft, setDraft] = useState("");
   const [feedback, formAction, pending] = useActionState(
-    async (previous: Readonly<AddRequestNoteState>, formData: FormData) => {
+    async (previous: Readonly<AddRequestNoteResult> | null, formData: FormData) => {
       const attempt = addRequestNote(previous, formData);
       /* One toast per request: the next note updates it in place. */
       toast.promise(followed(attempt, noteAdded), {
@@ -50,16 +49,16 @@ export function RecordNoteComposer({
         success: (result) => result.message,
       });
       const result = await attempt;
-      if (result.status === "success") {
+      if (result.ok) {
         setOpen(false);
         setDraft("");
         onAdded();
       }
       return result;
     },
-    IDLE,
+    null,
   );
-  const showError = feedback.status === "error" && !pending;
+  const failure = feedback === null || feedback.ok || pending ? null : feedback;
 
   return (
     <Popover
@@ -95,8 +94,10 @@ export function RecordNoteComposer({
             value={draft}
             readOnly={pending}
             aria-label="Note"
-            aria-invalid={showError || undefined}
-            aria-describedby={showError ? "wgi-note-guidance wgi-note-error" : "wgi-note-guidance"}
+            aria-invalid={failure !== null || undefined}
+            aria-describedby={
+              failure !== null ? "wgi-note-guidance wgi-note-error" : "wgi-note-guidance"
+            }
             placeholder="What should the next staff member know?"
             data-ui-redact="staff-note"
             onChange={(event) => {
@@ -106,9 +107,9 @@ export function RecordNoteComposer({
           <p id="wgi-note-guidance" className="wgi-note-guidance">
             Keep medical details in the clinical record.
           </p>
-          {showError ? (
+          {failure !== null ? (
             <p id="wgi-note-error" role="alert" className="wgi-note-error">
-              {feedback.message}
+              {failure.message}
             </p>
           ) : null}
           <div className="flex justify-end gap-2">

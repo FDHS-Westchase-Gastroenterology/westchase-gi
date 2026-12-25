@@ -114,17 +114,18 @@ function AddressedRecord({
       // react-doctor-disable-next-line react-doctor/async-defer-await -- the guard below is the staleness check, not a hoistable precondition: `live` is falsified only by this effect's cleanup, which runs while the read is in flight
       const read = await readWeekRecordLine(requestId).catch(() => null);
       if (!live) return;
-      if (read === null) {
+      if (read?.ok !== true) {
         toast("That record couldn't be opened.");
         window.history.replaceState(null, "", recordHref("request", null));
         return;
       }
       /* A request with a patient is that patient's record. */
-      if (read.patientId !== null) {
-        toPatient({ id: read.patientId, name: read.name, phone: read.phoneDigits });
+      const { line: found } = read;
+      if (found.patientId !== null) {
+        toPatient({ id: found.patientId, name: found.name, phone: found.phoneDigits });
         return;
       }
-      setShown(read);
+      setShown(found);
     });
     return () => {
       live = false;
@@ -149,16 +150,17 @@ function AddressedRecord({
           startTransition(async () => {
             const read = await readWeekRecordLine(id).catch(() => null);
             if (
-              read === null ||
+              read?.ok !== true ||
               new URLSearchParams(window.location.search).get("request") !== id
             ) {
               return;
             }
-            if (read.patientId !== null) {
-              toPatient({ id: read.patientId, name: read.name, phone: read.phoneDigits });
+            const { line: found } = read;
+            if (found.patientId !== null) {
+              toPatient({ id: found.patientId, name: found.name, phone: found.phoneDigits });
               return;
             }
-            setShown(read);
+            setShown(found);
           });
         }}
         returnFocus={() =>

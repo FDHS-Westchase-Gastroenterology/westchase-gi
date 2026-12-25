@@ -1,6 +1,5 @@
 import "server-only";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
@@ -17,7 +16,8 @@ import { sendPortalEmail } from "@/platform/email/email-provider";
 import { portalUrl } from "@/platform/http/portal-url";
 import { jsonObjectSchema } from "@/platform/json";
 import type { Json } from "@/platform/json";
-import { requireRole } from "@/platform/session/auth";
+import { assertAdmin } from "@/platform/session/auth";
+import type { Actor } from "@/platform/session/auth";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 import { STAFF_ROLES } from "@/platform/session/roles";
 import type { StaffRole } from "@/platform/session/roles";
@@ -54,11 +54,6 @@ function failure(code: ManagementFailureCode, error: string): ManagementFailure 
 
 function normalizeEmail(email: string): string {
   return email.toLowerCase();
-}
-
-function revalidateManagementViews(): void {
-  revalidatePath("/admin/settings", "layout");
-  revalidatePath("/admin/audit");
 }
 
 async function deliverStaffSetupLink({
@@ -154,14 +149,17 @@ async function rollbackInvite(
   return failure(code, message);
 }
 
-export async function inviteStaffMutation(input: Json): Promise<InviteStaffResult> {
-  const session = await requireRole("admin");
+export async function inviteAccount(
+  actor: Actor,
+  input: Json,
+  db: ServiceClient = serviceClient(),
+): Promise<InviteStaffResult> {
+  assertAdmin(actor);
   const parsed = inviteStaffSchema.safeParse(input);
   if (!parsed.success) {
     return failure("invalid", "Enter a complete email address and choose a role.");
   }
 
-  const db = serviceClient();
   const email = normalizeEmail(parsed.data.email);
   const confirmationUrl = portalUrl("/admin/auth/confirm");
   if (confirmationUrl === null) {
@@ -212,18 +210,20 @@ export async function inviteStaffMutation(input: Json): Promise<InviteStaffResul
   }
 
   try {
-    await recordAudit(db, {
-      actorEmail: session.email,
-      action: AUDIT_ACTIONS.STAFF_INVITE,
-      entity: "staff_profiles",
-      entityId: profile.id,
-      detail: { role: parsed.data.role, active: true, onboarded: false },
-    });
+    await recordAudit(
+      {
+        actorEmail: actor.email,
+        action: AUDIT_ACTIONS.STAFF_INVITE,
+        entity: "staff_profiles",
+        entityId: profile.id,
+        detail: { role: parsed.data.role, active: true, onboarded: false },
+      },
+      db,
+    );
   } catch {
     return rollbackInvite(db, user.id, "unavailable", "The staff account could not be created.");
   }
 
-  revalidateManagementViews();
   return deliverStaffSetupLink({
     email,
     confirmationUrl,
@@ -233,14 +233,17 @@ export async function inviteStaffMutation(input: Json): Promise<InviteStaffResul
   });
 }
 
-export async function resendStaffInviteMutation(input: Json): Promise<InviteStaffResult> {
-  const session = await requireRole("admin");
+export async function resendInvite(
+  actor: Actor,
+  input: Json,
+  db: ServiceClient = serviceClient(),
+): Promise<InviteStaffResult> {
+  assertAdmin(actor);
   const parsed = entityIdSchema.safeParse(input);
   if (!parsed.success) {
     return failure("invalid", "Choose a valid pending staff invitation.");
   }
 
-  const db = serviceClient();
   const { data: profile, error: profileError } = await db
     .from("staff_profiles")
     .select("id, user_id, email, role, active, onboarded_at")
@@ -299,24 +302,26 @@ export async function resendStaffInviteMutation(input: Json): Promise<InviteStaf
     return failure("unavailable", "The staff invitation could not be renewed.");
   }
   try {
-    await recordAudit(db, {
-      actorEmail: session.email,
-      action: AUDIT_ACTIONS.STAFF_INVITE,
-      entity: "staff_profiles",
-      entityId: profile.id,
-      detail: {
-        role: profile.role,
-        active: true,
-        onboarded: false,
-        resend: true,
-        link_type: type,
+    await recordAudit(
+      {
+        actorEmail: actor.email,
+        action: AUDIT_ACTIONS.STAFF_INVITE,
+        entity: "staff_profiles",
+        entityId: profile.id,
+        detail: {
+          role: profile.role,
+          active: true,
+          onboarded: false,
+          resend: true,
+          link_type: type,
+        },
       },
-    });
+      db,
+    );
   } catch {
     return failure("unavailable", "The staff invitation could not be renewed.");
   }
 
-  revalidateManagementViews();
   return deliverStaffSetupLink({
     email: profile.email,
     confirmationUrl,
@@ -335,20 +340,22 @@ async function cancelPendingInvite(
   profile: Readonly<Pick<StaffProfileRow, "id" | "user_id">>,
 ): Promise<MutationResult> {
   try {
-    await recordAudit(db, {
-      actorEmail,
-      action: AUDIT_ACTIONS.STAFF_DEACTIVATE,
-      entity: "staff_profiles",
-      entityId: profile.id,
-      detail: { from: true, to: false, onboarded: false, invite_cancelled: true },
-    });
+    await recordAudit(
+      {
+        actorEmail,
+        action: AUDIT_ACTIONS.STAFF_DEACTIVATE,
+        entity: "staff_profiles",
+        entityId: profile.id,
+        detail: { from: true, to: false, onboarded: false, invite_cancelled: true },
+      },
+      db,
+    );
   } catch {
     return failure("unavailable", "The invite could not be cancelled.");
   }
   if (!(await deleteProvisionedUser(db, profile.user_id))) {
     return failure("unavailable", "The invite could not be cancelled.");
   }
-  revalidateManagementViews();
   return { ok: true };
 }
 
@@ -371,17 +378,20 @@ async function clearCancelledInvite(db: ServiceClient, email: string): Promise<b
   return deleteProvisionedUser(db, stale.user_id);
 }
 
-export async function deactivateStaffMutation(input: Json): Promise<MutationResult> {
-  const session = await requireRole("admin");
+export async function deactivateAccount(
+  actor: Actor,
+  input: Json,
+  db: ServiceClient = serviceClient(),
+): Promise<MutationResult> {
+  assertAdmin(actor);
   const parsed = entityIdSchema.safeParse(input);
   if (!parsed.success) {
     return failure("invalid", "Choose a valid staff account.");
   }
-  if (parsed.data.id === session.id) {
+  if (parsed.data.id === actor.id) {
     return failure("invalid", "You cannot deactivate your own account.");
   }
 
-  const db = serviceClient();
   const { data: current, error: readError } = await db
     .from("staff_profiles")
     .select("id, user_id, active, onboarded_at")
@@ -403,7 +413,7 @@ export async function deactivateStaffMutation(input: Json): Promise<MutationResu
     return { ok: true };
   }
   if (current.onboarded_at === null) {
-    return cancelPendingInvite(db, session.email, current);
+    return cancelPendingInvite(db, actor.email, current);
   }
 
   const { error: profileError } = await db
@@ -427,13 +437,16 @@ export async function deactivateStaffMutation(input: Json): Promise<MutationResu
   }
 
   try {
-    await recordAudit(db, {
-      actorEmail: session.email,
-      action: AUDIT_ACTIONS.STAFF_DEACTIVATE,
-      entity: "staff_profiles",
-      entityId: current.id,
-      detail: { from: true, to: false, auth_backstop: "banned" },
-    });
+    await recordAudit(
+      {
+        actorEmail: actor.email,
+        action: AUDIT_ACTIONS.STAFF_DEACTIVATE,
+        entity: "staff_profiles",
+        entityId: current.id,
+        detail: { from: true, to: false, auth_backstop: "banned" },
+      },
+      db,
+    );
   } catch {
     await Promise.allSettled([
       db.auth.admin.updateUserById(current.user_id, {
@@ -444,21 +457,23 @@ export async function deactivateStaffMutation(input: Json): Promise<MutationResu
     return failure("unavailable", "The staff account could not be deactivated.");
   }
 
-  revalidateManagementViews();
   return { ok: true };
 }
 
-export async function changeStaffRoleMutation(input: Json): Promise<MutationResult> {
-  const session = await requireRole("admin");
+export async function changeRole(
+  actor: Actor,
+  input: Json,
+  db: ServiceClient = serviceClient(),
+): Promise<MutationResult> {
+  assertAdmin(actor);
   const parsed = staffRoleSchema.safeParse(input);
   if (!parsed.success) {
     return failure("invalid", "Choose a valid staff account and role.");
   }
-  if (parsed.data.userId === session.id && parsed.data.role !== "admin") {
+  if (parsed.data.userId === actor.id && parsed.data.role !== "admin") {
     return failure("invalid", "You cannot remove your own admin role.");
   }
 
-  const db = serviceClient();
   const { data: current, error: readError } = await db
     .from("staff_profiles")
     .select("id, user_id, role")
@@ -511,13 +526,16 @@ export async function changeStaffRoleMutation(input: Json): Promise<MutationResu
   }
 
   try {
-    await recordAudit(db, {
-      actorEmail: session.email,
-      action: AUDIT_ACTIONS.STAFF_ROLE,
-      entity: "staff_profiles",
-      entityId: current.id,
-      detail: { from: previousRole, to: parsed.data.role },
-    });
+    await recordAudit(
+      {
+        actorEmail: actor.email,
+        action: AUDIT_ACTIONS.STAFF_ROLE,
+        entity: "staff_profiles",
+        entityId: current.id,
+        detail: { from: previousRole, to: parsed.data.role },
+      },
+      db,
+    );
   } catch {
     await Promise.allSettled([
       db.from("staff_profiles").update({ role: previousRole }).eq("user_id", current.user_id),
@@ -528,7 +546,6 @@ export async function changeStaffRoleMutation(input: Json): Promise<MutationResu
     return failure("unavailable", "The staff role could not be changed.");
   }
 
-  revalidateManagementViews();
   return { ok: true };
 }
 

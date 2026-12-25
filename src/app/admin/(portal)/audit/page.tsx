@@ -1,19 +1,13 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-
 import {
   activityHref,
   parseActivitySearchParams,
 } from "@/domains/activity/contract/activity-contracts";
-import type {
-  ActivityPage,
-  ActivityUrlFilters,
-} from "@/domains/activity/contract/activity-contracts";
+import type { ActivityUrlFilters } from "@/domains/activity/contract/activity-contracts";
 import { readActivity } from "@/domains/activity/server/activity";
 import { parsePage } from "@/domains/requests/contract/request-query";
-import { executeSchedulingOperation } from "@/domains/scheduling/server/service";
-import { database } from "@/platform/database/database";
-import { serviceClient } from "@/platform/database/service-client";
+import { readProviderCatalog } from "@/domains/scheduling/server/service";
 import { requireRole } from "@/platform/session/auth";
+import type { Actor } from "@/platform/session/auth";
 import { initialsOf } from "@/platform/text/names";
 import { practiceDate } from "@/platform/time/week-calendar";
 
@@ -26,43 +20,14 @@ import { TechnicalRecord } from "./_technical/technical-record";
    Settings filter. Administrators also get the release engagement and the
    Technical record: the stored audit rows, 100 a page, at `?page=`. */
 
-async function readFirstPage(
-  actorId: string,
-  filters: Readonly<ActivityUrlFilters>,
-): Promise<ActivityPage> {
-  try {
-    return await readActivity(database(), actorId, filters, null);
-  } catch {
-    return { ok: false, code: "unavailable" };
-  }
-}
-
-async function readProviders(db: SupabaseClient, actorId: string): Promise<ActivityProvider[]> {
-  try {
-    const catalog = await executeSchedulingOperation(db, actorId, {
-      action: "catalog",
-      entity: "provider",
-      query: "",
-      active: true,
-      limit: 100,
-      after: null,
-    });
-    if (
-      !catalog.ok ||
-      !("entity" in catalog) ||
-      catalog.entity !== "provider" ||
-      !("items" in catalog)
-    ) {
-      return [];
-    }
-    return catalog.items.map((provider) => ({
-      id: provider.id,
-      name: provider.name,
-      initials: initialsOf(provider.name),
-    }));
-  } catch {
-    return [];
-  }
+async function readProviders(actor: Actor): Promise<ActivityProvider[]> {
+  const catalog = await readProviderCatalog(actor);
+  if (!catalog.ok) return [];
+  return catalog.items.map((provider) => ({
+    id: provider.id,
+    name: provider.name,
+    initials: initialsOf(provider.name),
+  }));
 }
 
 export default async function AdminAuditPage({
@@ -83,10 +48,9 @@ export default async function AdminAuditPage({
     categories: categories !== undefined && categories.length > 0 ? categories : undefined,
   };
   const now = new Date();
-  const db = serviceClient();
   const [firstPage, providers] = await Promise.all([
-    readFirstPage(session.id, filters),
-    readProviders(db, session.id),
+    readActivity(session, { filters, cursor: null }),
+    readProviders(session),
   ]);
 
   return (

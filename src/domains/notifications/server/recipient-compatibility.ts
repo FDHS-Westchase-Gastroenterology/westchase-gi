@@ -71,16 +71,19 @@ export async function addRecipientWithCompatibility(
   }
 
   try {
-    await recordAudit(db, {
-      actorEmail: input.actorEmail,
-      action: AUDIT_ACTIONS.RECIPIENTS_ADD,
-      entity: "notification_recipients",
-      entityId: recipient.data.id,
-      detail: {
-        active: recipient.data.active,
-        has_label: input.label !== null && input.label !== "",
+    await recordAudit(
+      {
+        actorEmail: input.actorEmail,
+        action: AUDIT_ACTIONS.RECIPIENTS_ADD,
+        entity: "notification_recipients",
+        entityId: recipient.data.id,
+        detail: {
+          active: recipient.data.active,
+          has_label: input.label !== null && input.label !== "",
+        },
       },
-    });
+      db,
+    );
   } catch {
     const initialDeleteFailed = await operationFailed(() =>
       db.from("notification_recipients").delete().eq("id", recipient.data.id),
@@ -137,13 +140,16 @@ export async function toggleRecipientWithCompatibility(
   if (!updatedRow.success) return { ok: false, code: "not_found" };
 
   try {
-    await recordAudit(db, {
-      actorEmail: input.actorEmail,
-      action: AUDIT_ACTIONS.RECIPIENTS_TOGGLE,
-      entity: "notification_recipients",
-      entityId: current.data.id,
-      detail: { from: current.data.active, to: input.active },
-    });
+    await recordAudit(
+      {
+        actorEmail: input.actorEmail,
+        action: AUDIT_ACTIONS.RECIPIENTS_TOGGLE,
+        entity: "notification_recipients",
+        entityId: current.data.id,
+        detail: { from: current.data.active, to: input.active },
+      },
+      db,
+    );
   } catch {
     const rollbackFailed = await operationFailed(() =>
       db
@@ -187,13 +193,16 @@ export async function removeRecipientWithCompatibility(
   if (!removedRow.success) return { ok: false, code: "not_found" };
 
   try {
-    await recordAudit(db, {
-      actorEmail: input.actorEmail,
-      action: AUDIT_ACTIONS.RECIPIENTS_REMOVE,
-      entity: "notification_recipients",
-      entityId: current.data.id,
-      detail: { active: current.data.active },
-    });
+    await recordAudit(
+      {
+        actorEmail: input.actorEmail,
+        action: AUDIT_ACTIONS.RECIPIENTS_REMOVE,
+        entity: "notification_recipients",
+        entityId: current.data.id,
+        detail: { active: current.data.active },
+      },
+      db,
+    );
   } catch {
     const rollbackFailed = await operationFailed(() =>
       db.from("notification_recipients").insert(current.data),

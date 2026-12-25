@@ -1,6 +1,5 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { REQUEST_LOCATIONS } from "@/domains/practice/request-locations";
@@ -8,6 +7,8 @@ import { REQUEST_TIMES } from "@/domains/requests/contract/intake";
 import type { FullRecord } from "@/domains/requests/contract/record";
 import type { RequestWorkSurface } from "@/domains/requests/contract/workflow";
 import { fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
+import { serviceClient } from "@/platform/database/service-client";
+import type { ServiceClient } from "@/platform/database/service-client";
 
 import {
   REQUEST_EVENT_COLUMNS,
@@ -91,12 +92,12 @@ function composeFullRecord(
 }
 
 export async function fetchFullRecord(
-  db: SupabaseClient,
   requestId: string,
+  db: ServiceClient = serviceClient(),
 ): Promise<FullRecord | null> {
   const [request, surface, staffNames] = await Promise.all([
     db.from("requests").select(RECORD_COLUMNS).eq("id", requestId).maybeSingle(),
-    fetchRequestWorkSurface(db, requestId),
+    fetchRequestWorkSurface(requestId, db),
     fetchStaffNameMap(db),
   ]);
   if (request.error) throw new Error("Full record read failed");
@@ -164,8 +165,8 @@ function groupByRequest(rows: readonly unknown[]): Map<string, unknown[]> {
    once. Each request's rows keep the newest-first order the single read
    uses, so composition is identical. */
 async function composeFullRecords(
-  db: SupabaseClient,
   requestRows: readonly unknown[],
+  db: ServiceClient,
 ): Promise<FullRecord[]> {
   const parsed = z.array(batchRowSchema).safeParse(requestRows);
   if (!parsed.success) throw new Error("Invalid full record");
@@ -231,8 +232,8 @@ async function composeFullRecords(
  * lengths. Throws when a read fails or a stored row is invalid.
  */
 export async function fetchFullRecords(
-  db: SupabaseClient,
   ids: readonly string[],
+  db: ServiceClient = serviceClient(),
 ): Promise<FullRecord[]> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return [];
@@ -256,7 +257,7 @@ export async function fetchFullRecords(
     const row = byId.get(id);
     if (row !== undefined) rows.push(row);
   }
-  return composeFullRecords(db, rows);
+  return composeFullRecords(rows, db);
 }
 
 /**
@@ -265,8 +266,8 @@ export async function fetchFullRecords(
  * `fetchFullRecords`. The status packet's read.
  */
 export async function fetchFullRecordsByStoredStatus(
-  db: SupabaseClient,
   states: readonly string[],
+  db: ServiceClient = serviceClient(),
 ): Promise<FullRecord[]> {
   if (states.length === 0) return [];
   const rows = await readEveryRow((from, to) =>
@@ -278,5 +279,5 @@ export async function fetchFullRecordsByStoredStatus(
       .order("id", { ascending: true })
       .range(from, to),
   );
-  return composeFullRecords(db, rows);
+  return composeFullRecords(rows, db);
 }

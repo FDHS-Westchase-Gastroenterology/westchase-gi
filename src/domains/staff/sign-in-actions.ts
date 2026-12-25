@@ -3,11 +3,9 @@
 import { timingSafeEqual } from "node:crypto";
 
 import { redirect } from "next/navigation";
-import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
 import { recordAudit } from "@/domains/activity/server/audit";
-import { serviceClient } from "@/platform/database/service-client";
 import { portalUrl } from "@/platform/http/portal-url";
 import {
   clearPasswordAuthFlow,
@@ -25,24 +23,37 @@ import { serverClient } from "@/platform/session/server-client";
 import { ADDRESS_PATTERN } from "@/platform/text/mailbox";
 
 import { landingHref } from "./contract/tours";
+import { completeOnboarding, recordPasswordReset } from "./server/password-setup";
 
-export interface LoginActionState {
-  error: string | null;
+/* Each action below answers a form, and leaves for the portal when it succeeds. `error` is the
+   sentence the form shows. The sign-in and link refusals have one code each, so an answer never
+   says whether an account exists. */
+
+export interface LoginResult {
+  readonly ok: false;
+  readonly code: "refused";
+  readonly error: string;
 }
 
-export interface ResetRequestActionState {
-  submitted: boolean;
-  email: string;
-  requestKey: number;
+/** Always the same answer, whether or not the address belongs to an account. */
+export interface ResetRequestResult {
+  readonly ok: true;
+  readonly email: string;
+  readonly requestKey: number;
 }
 
-export interface ConfirmAuthActionState {
-  error: string | null;
+export interface ConfirmAuthResult {
+  readonly ok: false;
+  readonly code: "invalid_link";
+  readonly error: string;
 }
 
-export interface SetPasswordActionState {
-  error: string | null;
-  changeCommitted: boolean;
+export interface SetPasswordResult {
+  readonly ok: false;
+  readonly code: "invalid_password" | "refused" | "invalid_link" | "incomplete";
+  readonly error: string;
+  /** The password did change, though what follows it could not finish. */
+  readonly changeCommitted: boolean;
 }
 
 const GENERIC_LOGIN_ERROR = "Unable to sign in. Check your credentials and try again.";
@@ -57,9 +68,26 @@ const RECOVERY_PASSWORD_UPDATED_INCOMPLETE =
 const RECOVERY_SIGN_IN_INCOMPLETE =
   "Your password was changed, but we couldn’t sign you in automatically. Sign in with your new password or ask your portal administrator for help.";
 
-function loginError(): LoginActionState {
-  return { error: GENERIC_LOGIN_ERROR };
-}
+const LOGIN_REFUSED = {
+  ok: false,
+  code: "refused",
+  error: GENERIC_LOGIN_ERROR,
+} as const satisfies LoginResult;
+const LINK_REFUSED = {
+  ok: false,
+  code: "invalid_link",
+  error: INVALID_AUTH_LINK_ERROR,
+} as const satisfies ConfirmAuthResult;
+const PASSWORD_LINK_REFUSED = {
+  ...LINK_REFUSED,
+  changeCommitted: false,
+} as const satisfies SetPasswordResult;
+const PASSWORD_REFUSED = {
+  ok: false,
+  code: "refused",
+  error: SET_PASSWORD_ERROR,
+  changeCommitted: false,
+} as const satisfies SetPasswordResult;
 
 function safeCredentialMatch(actual: string, expected: string): boolean {
   const actualBuffer = Buffer.from(actual);
@@ -106,7 +134,7 @@ function credential(formData: FormData, name: string, trim = true): string {
 async function passwordUpdatedIncomplete(
   flow: PasswordAuthFlow,
   automaticSignInFailed = false,
-): Promise<SetPasswordActionState> {
+): Promise<SetPasswordResult> {
   try {
     await clearPasswordAuthFlow();
   } catch {
@@ -120,6 +148,8 @@ async function passwordUpdatedIncomplete(
   }
 
   return {
+    ok: false,
+    code: "incomplete",
     error:
       flow === "invite"
         ? INVITE_PASSWORD_UPDATED_INCOMPLETE
@@ -130,22 +160,24 @@ async function passwordUpdatedIncomplete(
   };
 }
 
-function validateNewPassword(
-  password: string,
-  confirmation: string,
-): SetPasswordActionState | null {
+function validateNewPassword(password: string, confirmation: string): SetPasswordResult | null {
   if (password.length < 12) {
     return {
+      ok: false,
+      code: "invalid_password",
       error: "Use at least 12 characters for your new password.",
       changeCommitted: false,
     };
   }
   if (password !== confirmation) {
-    return { error: "The passwords do not match.", changeCommitted: false };
+    return {
+      ok: false,
+      code: "invalid_password",
+      error: "The passwords do not match.",
+      changeCommitted: false,
+    };
   }
-  if (password.length > 1024) {
-    return { error: SET_PASSWORD_ERROR, changeCommitted: false };
-  }
+  if (password.length > 1024) return PASSWORD_REFUSED;
   return null;
 }
 
@@ -154,13 +186,13 @@ async function completePasswordChange(
   staff: Readonly<PortalStaffAuthState>,
   flow: PasswordAuthFlow,
   password: string,
-): Promise<SetPasswordActionState | null> {
+): Promise<SetPasswordResult | null> {
   let passwordUpdated = false;
   let recoveryRecorded = false;
   try {
     const updated = await supabase.auth.updateUser({ password });
     if (updated.data.user === null) {
-      return { error: SET_PASSWORD_ERROR, changeCommitted: false };
+      return PASSWORD_REFUSED;
     }
     passwordUpdated = true;
 
@@ -174,11 +206,7 @@ async function completePasswordChange(
         return await passwordUpdatedIncomplete(flow);
       }
 
-      const completion = await serviceClient().rpc("portal_complete_staff_onboarding", {
-        p_user_id: currentStaff.id,
-      });
-      const completed = z.boolean().safeParse(completion.data);
-      if (completion.error !== null || completed.data !== true) {
+      if (!(await completeOnboarding(currentStaff.id))) {
         return await passwordUpdatedIncomplete(flow);
       }
     } else {
@@ -186,11 +214,7 @@ async function completePasswordChange(
         return await passwordUpdatedIncomplete(flow);
       }
 
-      const audit = await serviceClient().rpc("portal_record_staff_password_reset", {
-        p_user_id: currentStaff.id,
-      });
-      const recorded = z.boolean().safeParse(audit.data);
-      if (audit.error !== null || recorded.data !== true) {
+      if (!(await recordPasswordReset(currentStaff.id))) {
         return await passwordUpdatedIncomplete(flow);
       }
       recoveryRecorded = true;
@@ -221,9 +245,7 @@ async function completePasswordChange(
       }
     }
   } catch {
-    return passwordUpdated
-      ? passwordUpdatedIncomplete(flow, recoveryRecorded)
-      : { error: SET_PASSWORD_ERROR, changeCommitted: false };
+    return passwordUpdated ? passwordUpdatedIncomplete(flow, recoveryRecorded) : PASSWORD_REFUSED;
   }
 
   // Setting a password signs the account in, so the Activity log records the sign-in.
@@ -231,17 +253,13 @@ async function completePasswordChange(
   return null;
 }
 
-/**
- * Public by necessity: this is the sole action that establishes a portal
- * session. Every action available after sign-in must call requireRole().
- */
 /** The Activity log's sign-in row. Written only after a sign-in succeeds; a failed write is
     logged without the address and never fails the sign-in. */
 async function recordSignIn(
   user: Readonly<Pick<PortalSessionUser, "id" | "email">>,
 ): Promise<void> {
   try {
-    await recordAudit(serviceClient(), {
+    await recordAudit({
       actorEmail: user.email,
       action: AUDIT_ACTIONS.AUTH_SIGN_IN,
       entity: "staff",
@@ -252,15 +270,19 @@ async function recordSignIn(
   }
 }
 
+/**
+ * Public by necessity: this is the sole action that establishes a portal
+ * session. Every action available after sign-in must call requireRole().
+ */
 export async function loginAction(
-  _state: Readonly<LoginActionState>,
+  _previous: Readonly<LoginResult> | null,
   formData: FormData,
-): Promise<LoginActionState> {
+): Promise<LoginResult> {
   const email = credential(formData, "email");
   const password = credential(formData, "password", false);
 
   if (email === "" || email.length > 254 || password === "" || password.length > 1024) {
-    return loginError();
+    return LOGIN_REFUSED;
   }
 
   let landing = "/admin";
@@ -272,18 +294,18 @@ export async function loginAction(
       password: previewCredentials?.password ?? password,
     });
 
-    if (error !== null) return loginError();
+    if (error !== null) return LOGIN_REFUSED;
 
     // A valid Auth account is not enough: staff_profiles is authoritative.
     const sessionUser = await getSessionUser();
     if (sessionUser === null) {
       await supabase.auth.signOut({ scope: "local" });
-      return loginError();
+      return LOGIN_REFUSED;
     }
     await recordSignIn(sessionUser);
     landing = landingHref(sessionUser.pendingTour);
   } catch {
-    return loginError();
+    return LOGIN_REFUSED;
   }
 
   return redirect(landing);
@@ -304,9 +326,9 @@ export async function logoutAction(): Promise<void> {
  */
 // react-doctor-disable-next-line react-doctor/server-auth-actions
 export async function requestPasswordResetAction(
-  _state: Readonly<ResetRequestActionState>,
+  _previous: Readonly<ResetRequestResult> | null,
   formData: FormData,
-): Promise<ResetRequestActionState> {
+): Promise<ResetRequestResult> {
   const email = credential(formData, "email").toLowerCase();
   const redirectTo = portalUrl("/admin/auth/confirm");
 
@@ -320,7 +342,7 @@ export async function requestPasswordResetAction(
   }
 
   return {
-    submitted: true,
+    ok: true,
     // This is only an echo of the caller's own valid-looking input. It says
     // Nothing about account existence, staff status, or provider delivery.
     email: email.length <= 254 && ADDRESS_PATTERN.test(email) ? email : "",
@@ -334,9 +356,9 @@ export async function requestPasswordResetAction(
  */
 // react-doctor-disable-next-line react-doctor/server-auth-actions
 export async function confirmAuthLinkAction(
-  _state: Readonly<ConfirmAuthActionState>,
+  _previous: Readonly<ConfirmAuthResult> | null,
   formData: FormData,
-): Promise<ConfirmAuthActionState> {
+): Promise<ConfirmAuthResult> {
   const tokenHash = credential(formData, "tokenHash");
   const type = credential(formData, "type");
   if (
@@ -344,7 +366,7 @@ export async function confirmAuthLinkAction(
     tokenHash.length > 2048 ||
     (type !== "invite" && type !== "recovery")
   ) {
-    return { error: INVALID_AUTH_LINK_ERROR };
+    return LINK_REFUSED;
   }
 
   try {
@@ -357,7 +379,7 @@ export async function confirmAuthLinkAction(
 
     if (error !== null || data.user === null) {
       await supabase.auth.signOut({ scope: "local" });
-      return { error: INVALID_AUTH_LINK_ERROR };
+      return LINK_REFUSED;
     }
 
     const staff = await resolveStaffAuthState(data.user);
@@ -367,7 +389,7 @@ export async function confirmAuthLinkAction(
       (type === "invite" && staff.onboardedAt !== null && staff.onboardedAt !== "")
     ) {
       await supabase.auth.signOut({ scope: "local" });
-      return { error: INVALID_AUTH_LINK_ERROR };
+      return LINK_REFUSED;
     }
 
     // A recovery token can rescue a consumed-but-unfinished invitation.
@@ -386,7 +408,7 @@ export async function confirmAuthLinkAction(
     } catch {
       // Best-effort cleanup when cookie storage is unavailable.
     }
-    return { error: INVALID_AUTH_LINK_ERROR };
+    return LINK_REFUSED;
   }
 
   return redirect("/admin/set-password");
@@ -396,9 +418,9 @@ export async function confirmAuthLinkAction(
 // Recent, signed, user-bound invite/recovery flow cookie established above.
 // react-doctor-disable-next-line react-doctor/server-auth-actions
 export async function setPasswordAction(
-  _state: Readonly<SetPasswordActionState>,
+  _previous: Readonly<SetPasswordResult> | null,
   formData: FormData,
-): Promise<SetPasswordActionState> {
+): Promise<SetPasswordResult> {
   const password = credential(formData, "password", false);
   const confirmation = credential(formData, "passwordConfirmation", false);
   const validationError = validateNewPassword(password, confirmation);
@@ -414,7 +436,7 @@ export async function setPasswordAction(
   if (staff === null || !staff.active || flow === null || flow !== expectedFlow) {
     await clearPasswordAuthFlow();
     await supabase.auth.signOut({ scope: "local" });
-    return { error: INVALID_AUTH_LINK_ERROR, changeCommitted: false };
+    return PASSWORD_LINK_REFUSED;
   }
 
   const completionError = await completePasswordChange(supabase, staff, flow, password);
@@ -430,9 +452,9 @@ export async function setPasswordAction(
  */
 // react-doctor-disable-next-line react-doctor/server-auth-actions
 export async function recoverPasswordAction(
-  _state: Readonly<SetPasswordActionState>,
+  _previous: Readonly<SetPasswordResult> | null,
   formData: FormData,
-): Promise<SetPasswordActionState> {
+): Promise<SetPasswordResult> {
   const password = credential(formData, "password", false);
   const confirmation = credential(formData, "passwordConfirmation", false);
   const validationError = validateNewPassword(password, confirmation);
@@ -463,7 +485,7 @@ export async function recoverPasswordAction(
 
     if (staff === null || flow === null) {
       if (tokenHash.length < 20 || tokenHash.length > 2048) {
-        return { error: INVALID_AUTH_LINK_ERROR, changeCommitted: false };
+        return PASSWORD_LINK_REFUSED;
       }
 
       await clearPasswordAuthFlow();
@@ -474,7 +496,7 @@ export async function recoverPasswordAction(
       });
       if (verified.error !== null || verified.data.user === null) {
         await supabase.auth.signOut({ scope: "local" });
-        return { error: INVALID_AUTH_LINK_ERROR, changeCommitted: false };
+        return PASSWORD_LINK_REFUSED;
       }
 
       const verifiedStaff = await resolveStaffAuthState(verified.data.user);
@@ -485,7 +507,7 @@ export async function recoverPasswordAction(
         verifiedStaff.onboardedAt === ""
       ) {
         await supabase.auth.signOut({ scope: "local" });
-        return { error: INVALID_AUTH_LINK_ERROR, changeCommitted: false };
+        return PASSWORD_LINK_REFUSED;
       }
 
       await establishPasswordAuthFlow("recovery", verifiedStaff.id);
@@ -499,7 +521,7 @@ export async function recoverPasswordAction(
     } catch {
       // Best-effort cleanup; the visible failure remains generic.
     }
-    return { error: INVALID_AUTH_LINK_ERROR, changeCommitted: false };
+    return PASSWORD_LINK_REFUSED;
   }
 
   const completionError = await completePasswordChange(supabase, staff, flow, password);

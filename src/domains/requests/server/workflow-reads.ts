@@ -1,6 +1,5 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import {
@@ -16,6 +15,7 @@ import {
   parseWorkflowCommandKind,
   storedRequestStateSchema,
 } from "@/domains/requests/contract/workflow";
+import type { ServiceClient } from "@/platform/database/service-client";
 import { asJsonObject, asJsonString, jsonSchema } from "@/platform/json";
 
 const versionSchema = z.union([z.number(), z.string()]);
@@ -82,8 +82,8 @@ export interface WorkSurfaceRows {
 }
 
 export async function fetchRequestWorkSurface(
-  db: SupabaseClient,
   requestId: string,
+  db: ServiceClient,
 ): Promise<RequestWorkSurface | null> {
   const [request, transitions, events] = await Promise.all([
     db.from("requests").select(REQUEST_WORK_COLUMNS).eq("id", requestId).maybeSingle(),

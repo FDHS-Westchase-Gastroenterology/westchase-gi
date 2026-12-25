@@ -2,32 +2,37 @@
 
 import { z } from "zod";
 
-import type { ClinicalOutcome } from "@/domains/clinical/contract";
-import { executeClinicalOperation } from "@/domains/clinical/server/service";
+import type { ClinicalListOutcome } from "@/domains/clinical/contract";
+import { listClinicalRecords } from "@/domains/clinical/server/service";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 import { lineFor } from "@/domains/requests/server/home-line-for";
 import { fetchWorkedRow } from "@/domains/requests/server/queue";
 import type { WeekPatient } from "@/domains/scheduling/contract/appointment-card";
 import { fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
-import { serviceClient } from "@/platform/database/service-client";
 import { requireRole } from "@/platform/session/auth";
 
-import type { FoundPerson, PatientSummary, PatientVisit } from "./contract";
+import type {
+  FindPeopleOutcome,
+  FoundPerson,
+  PatientSearchOutcome,
+  PatientSummary,
+  PatientVisit,
+} from "./contract";
 import { findPeople, readPatient, searchPatients } from "./server/reads";
 
 export type WeekPatientSearchOutcome =
   | { readonly ok: true; readonly patients: readonly WeekPatient[] }
-  | { readonly ok: false };
+  | Extract<PatientSearchOutcome, { ok: false }>;
 
 export async function searchWeekPatients(query: string): Promise<WeekPatientSearchOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const outcome = await searchPatients(serviceClient(), session.id, {
+  const outcome = await searchPatients(session, {
     query,
     archived: false,
     limit: 8,
     after: null,
   });
-  if (!outcome.ok) return { ok: false };
+  if (!outcome.ok) return outcome;
   return {
     ok: true,
     patients: outcome.patients.map((patient) => ({
@@ -46,7 +51,7 @@ export type SchedulePeopleOutcome =
       readonly total: number;
       readonly people: readonly FoundPerson[];
     }
-  | { readonly ok: false };
+  | Extract<FindPeopleOutcome, { ok: false }>;
 
 /** The Schedule's search (issue #356): patients and open requests by any
    word of the name or the digits of the phone. A POST, so the query stays
@@ -54,8 +59,8 @@ export type SchedulePeopleOutcome =
    says whether anyone exists yet. */
 export async function findSchedulePeople(query: string): Promise<SchedulePeopleOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const outcome = await findPeople(serviceClient(), session.id, { query, limit: 20 });
-  if (!outcome.ok) return { ok: false };
+  const outcome = await findPeople(session, { query, limit: 20 });
+  if (!outcome.ok) return outcome;
   return { ok: true, anyone: outcome.anyone, total: outcome.total, people: outcome.people };
 }
 
@@ -87,9 +92,8 @@ export type SchedulePatientOutcome =
   | { readonly ok: true; readonly record: SchedulePatientRecord }
   | { readonly ok: false; readonly code: "not_found" | "unavailable" };
 
-function clinicalList(outcome: ClinicalOutcome): ScheduleClinicalList {
+function clinicalList(outcome: Readonly<ClinicalListOutcome>): ScheduleClinicalList {
   if (!outcome.ok) return { ok: false, forbidden: outcome.code === "forbidden" };
-  if (!("records" in outcome)) return { ok: false, forbidden: false };
   return {
     ok: true,
     total: outcome.total,
@@ -109,25 +113,18 @@ function clinicalList(outcome: ClinicalOutcome): ScheduleClinicalList {
 export async function readSchedulePatient(patientId: string): Promise<SchedulePatientOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
   if (!z.uuid().safeParse(patientId).success) return { ok: false, code: "not_found" };
-  const db = serviceClient();
-  const clinical = async (kind: "note" | "document_reference"): Promise<ClinicalOutcome> => {
-    try {
-      return await executeClinicalOperation(db, session.id, {
-        action: "list",
-        patientId,
-        query: "",
-        status: null,
-        kind,
-        limit: 50,
-        after: null,
-      });
-    } catch {
-      return { ok: false, code: "unavailable" };
-    }
-  };
+  const clinical = async (kind: "note" | "document_reference") =>
+    listClinicalRecords(session, {
+      patientId,
+      query: "",
+      status: null,
+      kind,
+      limit: 50,
+      after: null,
+    });
   try {
     const [read, notes, documents] = await Promise.all([
-      readPatient(db, session.id, { patientId, historyBefore: null, linksAfter: null }),
+      readPatient(session, { patientId, historyBefore: null, linksAfter: null }),
       clinical("note"),
       clinical("document_reference"),
     ]);
@@ -141,8 +138,8 @@ export async function readSchedulePatient(patientId: string): Promise<SchedulePa
     let requestLine: HomeLine | null = null;
     if (latest !== null) {
       const [row, names] = await Promise.all([
-        fetchWorkedRow(db, latest.requestId, now),
-        fetchStaffNameMap(db),
+        fetchWorkedRow(latest.requestId, now),
+        fetchStaffNameMap(),
       ]);
       requestLine = row === null ? null : lineFor(row, now, names);
     }

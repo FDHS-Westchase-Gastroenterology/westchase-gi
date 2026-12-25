@@ -1,20 +1,21 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-
 import { requestWorklistInputSchema } from "@/domains/requests/contract/worklist";
 import type {
   RequestWorklistInput,
   RequestWorklistOutcome,
 } from "@/domains/requests/contract/worklist";
+import { call } from "@/platform/database/call";
+import type { CallConnection } from "@/platform/database/call";
+import type { Actor } from "@/platform/session/auth";
 
 import { requestWorklistDatabaseSchema } from "./worklist-rows";
 
 export async function readRequestWorklist(
-  db: SupabaseClient,
-  actorId: string,
+  actor: Actor,
   input: Readonly<RequestWorklistInput>,
   now = new Date(),
+  db?: CallConnection,
 ): Promise<RequestWorklistOutcome> {
   const parsed = requestWorklistInputSchema.safeParse(input);
   if (!parsed.success || !Number.isFinite(now.getTime()))
@@ -31,13 +32,10 @@ export async function readRequestWorklist(
       ? { offset: operation.offset, limit: operation.limit }
       : { neighborId: operation.requestId }),
   };
-  const result = await db
-    .rpc("portal_read_request_worklist", {
-      p_actor_id: actorId,
-      p_filter: { ...filter, now: now.toISOString() },
-    })
-    .abortSignal(AbortSignal.timeout(10_000));
-  if (result.error !== null) return { ok: false, code: "unavailable" };
-  const outcome = requestWorklistDatabaseSchema.safeParse(result.data);
-  return outcome.success ? outcome.data : { ok: false, code: "unavailable" };
+  return call(
+    "portal_read_request_worklist",
+    { p_actor_id: actor.id, p_filter: { ...filter, now: now.toISOString() } },
+    requestWorklistDatabaseSchema,
+    db,
+  );
 }

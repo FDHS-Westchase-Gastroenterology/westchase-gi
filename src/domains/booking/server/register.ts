@@ -2,10 +2,12 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { executePatientCommand } from "@/domains/patients/server/commands";
+import { serviceClient } from "@/platform/database/service-client";
+import type { ServiceClient } from "@/platform/database/service-client";
+import type { Actor } from "@/platform/session/auth";
 import { isMailbox } from "@/platform/text/mailbox";
 
 /* The patient a request is booked for (issue #356). Booking needs a
@@ -33,7 +35,7 @@ type RequestRow = z.infer<typeof requestRow>;
 
 /** The request row, null when there is none, or undefined when it could not be read. */
 async function readRequest(
-  db: SupabaseClient,
+  db: ServiceClient,
   requestId: string,
 ): Promise<RequestRow | null | undefined> {
   const result = await db
@@ -60,27 +62,31 @@ function patientEmail(email: string | null): string | null {
 }
 
 export async function patientForRequest(
-  db: SupabaseClient,
-  actorId: string,
+  actor: Actor,
   requestId: string,
+  db: ServiceClient = serviceClient(),
 ): Promise<RequestPatientOutcome> {
   const row = await readRequest(db, requestId);
   if (row === undefined) return { ok: false, code: "unavailable" };
   if (row === null) return { ok: false, code: "request_not_found" };
   const linked = row.patient_request_links?.patient_id;
   if (linked !== undefined) return { ok: true, patientId: linked };
-  const created = await executePatientCommand(db, actorId, {
-    idempotencyKey: randomUUID(),
-    command: {
-      kind: "create",
-      patient: {
-        name: row.name.trim(),
-        phone: patientPhone(row.phone),
-        email: patientEmail(row.email),
+  const created = await executePatientCommand(
+    actor,
+    {
+      idempotencyKey: randomUUID(),
+      command: {
+        kind: "create",
+        patient: {
+          name: row.name.trim(),
+          phone: patientPhone(row.phone),
+          email: patientEmail(row.email),
+        },
+        requestId,
       },
-      requestId,
     },
-  });
+    db,
+  );
   if (created.ok) return { ok: true, patientId: created.patientId };
   if (created.code === "request_link_conflict") {
     const again = await readRequest(db, requestId);

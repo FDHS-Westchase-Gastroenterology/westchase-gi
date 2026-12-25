@@ -56,33 +56,33 @@ export const clinicalCommandSchema = z.discriminatedUnion("kind", [
     enabled: z.boolean(),
   }),
 ]);
-export const clinicalInputSchema = z.discriminatedUnion("action", [
-  z.strictObject({
-    action: z.literal("command"),
-    idempotencyKey: z.uuid(),
-    command: clinicalCommandSchema,
-  }),
-  z.strictObject({
-    action: z.literal("list"),
-    patientId: z.uuid(),
-    query: z.string().trim().max(120).default(""),
-    status: recordStatus.nullable().default(null),
-    kind: recordKind.nullable().default(null),
-    limit: z.number().int().min(1).max(100).default(50),
-    after: z.strictObject({ createdAt: timestamp, id: z.uuid() }).nullable().default(null),
-  }),
-  z.strictObject({
-    action: z.literal("read"),
-    recordId: z.uuid(),
-    beforeVersion: recordVersion.nullable().default(null),
-  }),
-  z.strictObject({
-    action: z.literal("signers"),
-    afterUserId: z.uuid().nullable().default(null),
-    limit: z.number().int().min(1).max(100).default(100),
-  }),
-]);
-export type ClinicalInput = z.input<typeof clinicalInputSchema>;
+export const clinicalCommandInputSchema = z.strictObject({
+  idempotencyKey: z.uuid(),
+  command: clinicalCommandSchema,
+});
+export type ClinicalCommandInput = z.input<typeof clinicalCommandInputSchema>;
+
+export const clinicalListInputSchema = z.strictObject({
+  patientId: z.uuid(),
+  query: z.string().trim().max(120).default(""),
+  status: recordStatus.nullable().default(null),
+  kind: recordKind.nullable().default(null),
+  limit: z.number().int().min(1).max(100).default(50),
+  after: z.strictObject({ createdAt: timestamp, id: z.uuid() }).nullable().default(null),
+});
+export type ClinicalListInput = z.input<typeof clinicalListInputSchema>;
+
+export const clinicalReadInputSchema = z.strictObject({
+  recordId: z.uuid(),
+  beforeVersion: recordVersion.nullable().default(null),
+});
+export type ClinicalReadInput = z.input<typeof clinicalReadInputSchema>;
+
+export const clinicalSignersInputSchema = z.strictObject({
+  afterUserId: z.uuid().nullable().default(null),
+  limit: z.number().int().min(1).max(100).default(100),
+});
+export type ClinicalSignersInput = z.input<typeof clinicalSignersInputSchema>;
 
 export const CLINICAL_FAILURE_CODES = [
   "invalid_command",
@@ -221,8 +221,3 @@ export type ClinicalCommandOutcome = z.output<typeof clinicalCommandOutcomeSchem
 export type ClinicalListOutcome = z.output<typeof clinicalListOutcomeSchema>;
 export type ClinicalReadOutcome = z.output<typeof clinicalReadOutcomeSchema>;
 export type ClinicalSignersOutcome = z.output<typeof clinicalSignersOutcomeSchema>;
-export type ClinicalOutcome =
-  | ClinicalCommandOutcome
-  | ClinicalListOutcome
-  | ClinicalReadOutcome
-  | ClinicalSignersOutcome;
