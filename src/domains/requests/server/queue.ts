@@ -46,12 +46,7 @@ export type WorkedQueueRow = AttentiveQueueRow & { lastActivityBy: string | null
 const COLUMNS =
   "id, name, phone, location, preferred_time, locale, status, created_at, follow_up_at, legacy_review_required, version, patient_request_links(patient_id)";
 
-export type OpenStatus = Exclude<RequestStatus, "closed">;
-export const OPEN_STATUSES = [
-  "new",
-  "contacted",
-  "scheduled",
-] as const satisfies readonly OpenStatus[];
+const OPEN_STATUSES = ["new", "contacted", "scheduled"] as const satisfies readonly RequestStatus[];
 
 const storedQueueRowSchema = z.object({
   id: z.string(),
@@ -84,29 +79,21 @@ function toQueueRow({
 }
 
 /**
- * The attention-ordered open set: open statuses (or one scoped status),
- * each row tagged with its attention bucket and last-activity time.
- * Throws on read failure — the queue's honest-failure path handles it.
+ * The attention-ordered open set, each row tagged with its attention bucket and
+ * last-activity time. Throws on read failure — the queue's honest-failure path handles it.
  */
 export async function fetchAttentiveOpenRows(
   actor: Actor,
-  {
-    statuses = [...OPEN_STATUSES],
-    now = new Date(),
-  }: Readonly<{
-    statuses?: readonly OpenStatus[];
-    now?: Date;
-  }>,
+  now: Date,
   db?: ServiceClient,
 ): Promise<WorkedQueueRow[]> {
   const rows: WorkedQueueRow[] = [];
   let offset = 0;
-  // The existing Home filters need the full open set. Fetch bounded pages;
-  // Consumers with their own paging use the same read operation directly.
+  // Home's filters need the full open set, fetched in bounded pages.
   for (;;) {
     const page = await readRequestWorklist(
       actor,
-      { action: "page", statuses, offset, limit: 200 },
+      { statuses: OPEN_STATUSES, offset, limit: 200 },
       now,
       db,
     );
@@ -118,31 +105,18 @@ export async function fetchAttentiveOpenRows(
   }
 }
 
-/**
- * A window of the closed tail, newest first (the "rest" beneath the
- * attention set). Throws on read failure.
- */
+/** The newest closed requests, the "rest" beneath the attention set. Throws on read failure. */
 export async function fetchClosedRows(
-  {
-    from,
-    limit,
-    searchFilter = "",
-  }: Readonly<{
-    from: number;
-    limit: number;
-    searchFilter?: string;
-  }>,
+  limit: number,
   db: ServiceClient = serviceClient(),
 ): Promise<QueueRow[]> {
-  let query = db
+  const { data, error } = await db
     .from("requests")
     .select(COLUMNS)
     .eq("status", "closed")
     .order("created_at", { ascending: false })
     .order("id", { ascending: true })
-    .range(from, from + limit - 1);
-  if (searchFilter) query = query.or(searchFilter);
-  const { data, error } = await query;
+    .range(0, limit - 1);
   if (error) throw new Error(`Queue read failed: ${error.code}`);
   const parsed = z.array(storedQueueRowSchema).safeParse(data);
   if (!parsed.success) throw new Error("Queue read failed: invalid");
