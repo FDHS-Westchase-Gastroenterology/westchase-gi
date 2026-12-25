@@ -42,16 +42,21 @@
     }
   ],
   "rules": {
+    "anti-slop/architecture-boundaries": "error",
     "anti-slop/no-chained-type-assertions": "error",
     "anti-slop/no-conditional-empty-object-spread": "error",
     "anti-slop/no-contract-vocabulary-redeclaration": [
       "error",
       {
         "owners": [
-          "src/lib/portal/requests/workflow/contracts.ts",
-          "src/lib/portal/contracts.ts",
-          "src/lib/portal/requests/worklist/queue-attention.ts",
-          "src/lib/site.ts"
+          "src/domains/practice/request-locations.ts",
+          "src/domains/practice/site.ts",
+          "src/domains/requests/contract/intake.ts",
+          "src/domains/requests/contract/queue-attention-contracts.ts",
+          "src/domains/requests/contract/workflow.ts",
+          "src/platform/session/password-flow.ts",
+          "src/platform/session/roles.ts",
+          "src/platform/session/tours.ts"
         ]
       }
     ],
@@ -160,11 +165,11 @@
         "paths": [
           {
             "name": "postgres",
-            "message": "Run statements through Database.transaction from @/lib/db/client, which sets the service_role role, the 8-second limits and the error scrub. Only src/lib/db and its tests open the driver."
+            "message": "Run statements through Database.transaction from @/platform/database/client, which sets the service_role role, the 8-second limits and the error scrub. Only src/platform/database and its tests open the driver."
           },
           {
             "name": "drizzle-orm/postgres-js",
-            "message": "Build Drizzle inside Database.transaction from @/lib/db/client, never on its own pool. Only src/lib/db and its tests open the driver."
+            "message": "Build Drizzle inside Database.transaction from @/platform/database/client, never on its own pool. Only src/platform/database and its tests open the driver."
           }
         ]
       }
@@ -386,18 +391,27 @@
       }
     },
     {
-      "files": ["src/app/[locale]/**", "src/app/review/**", "src/components/**"],
+      "files": [
+        "src/app/[locale]/**",
+        "src/app/review/**",
+        "src/design/**",
+        "src/domains/*/contract.ts",
+        "src/domains/*/contract/**",
+        "src/site/**"
+      ],
       "rules": {
         "import/no-nodejs-modules": "error"
       }
     },
     {
       "files": [
-        "src/app/admin/**/*.ts",
-        "src/app/review/ReviewHub.tsx",
-        "src/components/**",
-        "src/lib/**",
-        "src/proxy.ts"
+        "src/app/**/route.ts",
+        "src/design/**",
+        "src/domains/**",
+        "src/platform/**",
+        "src/portal/**",
+        "src/proxy.ts",
+        "src/site/**"
       ],
       "rules": {
         "import/no-default-export": "error"
@@ -420,7 +434,7 @@
       }
     },
     {
-      "files": ["**/src/lib/db/**", "**/test/unit/db/**", "**/test/db/**"],
+      "files": ["src/platform/database/**", "test/unit/db/**", "test/db/**"],
       "rules": {
         "no-restricted-imports": "off"
       }

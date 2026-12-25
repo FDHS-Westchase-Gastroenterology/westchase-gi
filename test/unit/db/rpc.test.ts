@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { rpcStatement } from "@/lib/db/rpc";
+import { rpcStatement } from "@/platform/database/rpc";
 
 void describe("rpcStatement", () => {
   void it("passes the arguments sent, by name, through a typed record of the JSON body", () => {

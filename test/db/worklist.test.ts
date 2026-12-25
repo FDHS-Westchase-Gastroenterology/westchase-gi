@@ -3,13 +3,61 @@ import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import { openDatabase } from "@/lib/db/client";
-import type { Database } from "@/lib/db/client";
-import { REQUEST_STATUSES } from "@/lib/portal/requests/workflow/contracts";
-import { orderQueueRows } from "@/lib/portal/requests/worklist/queue-attention";
-import { requestWorklistDatabaseSchema } from "@/lib/portal/requests/worklist/rows";
+import { REQUEST_LOCATIONS } from "@/domains/practice/request-locations";
+import { REQUEST_TIMES } from "@/domains/requests/contract/intake";
+import { ATTENTION_BUCKETS } from "@/domains/requests/contract/queue-attention-contracts";
+import { REQUEST_STATUSES } from "@/domains/requests/contract/workflow";
+import { orderQueueRows } from "@/domains/requests/server/queue-attention";
+import { openDatabase } from "@/platform/database/client";
+import type { Database } from "@/platform/database/client";
 
 import { databaseTarget } from "./target";
+
+const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+const timestamp = z.iso.datetime({ offset: true });
+const requestWorklistDatabaseSchema = z.union([
+  z.object({
+    ok: z.literal(true),
+    total: count,
+    counts: z.object({ new: count, contacted: count, scheduled: count, closed: count }),
+    items: z.array(
+      z
+        .object({
+          id: z.uuid(),
+          name: z.string(),
+          phone: z.string(),
+          location: z.enum(REQUEST_LOCATIONS),
+          preferred_time: z.enum(REQUEST_TIMES),
+          locale: z.string(),
+          status: z.enum(REQUEST_STATUSES),
+          created_at: timestamp,
+          follow_up_at: timestamp.nullable(),
+          legacy_review_required: z.boolean(),
+          version: count.positive(),
+          bucket: z.enum(ATTENTION_BUCKETS),
+          last_activity_at: timestamp.nullable(),
+          last_activity_by: z.string().nullable(),
+          patient_id: z.uuid().nullable().default(null),
+        })
+        .transform(({ last_activity_at, last_activity_by, patient_id, ...row }) => ({
+          ...row,
+          lastActivityAt: last_activity_at,
+          lastActivityBy: last_activity_by,
+          patientId: patient_id,
+        })),
+    ),
+    nextOffset: count.nullable(),
+    neighbors: z.object({
+      prevId: z.uuid().nullable(),
+      nextId: z.uuid().nullable(),
+      position: count.positive().nullable(),
+    }),
+  }),
+  z.object({
+    ok: z.literal(false),
+    code: z.enum(["invalid_query", "unauthorized", "forbidden", "unavailable"]),
+  }),
+]);
 
 const { postgresUrl } = databaseTarget(process.env);
 

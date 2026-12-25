@@ -103,9 +103,3 @@ export function checkoutInfo(cwd) {
     commonGitDirectory: resolve(cwd, git("rev-parse", "--git-common-dir")),
   };
 }
-
-export function loopbackOrigin(value) {
-  const url = safeOrigin(value);
-  if (!isLoopback(url)) throw new Error("App HTTP verification only accepts a loopback origin");
-  return url.origin;
-}

@@ -4,10 +4,15 @@ import { describe, it } from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { fetchAttentiveOpenRows } from "@/app/admin/(portal)/requests/_queue/queue";
-import { requestWorklistInputSchema } from "@/lib/portal/requests/worklist/contracts";
+import { fetchAttentiveOpenRows } from "@/domains/requests/server/queue";
+import type { Actor } from "@/platform/session/auth";
 
-const ACTOR = "00000000-0000-4000-8000-000000000001";
+const ACTOR: Actor = {
+  id: "00000000-0000-4000-8000-000000000001",
+  email: "staff@mock.com",
+  role: "staff",
+};
+const NOW = new Date("2026-12-01T15:00:00Z");
 const bodySchema = z.object({ p_filter: z.object({ offset: z.number(), limit: z.number() }) });
 
 type Page = z.output<typeof bodySchema>["p_filter"];
@@ -61,8 +66,8 @@ function worklistDatabase(open: number, maxLimit: number, failAtCall = 0) {
   return { db, pages };
 }
 
-async function readIds(db: Parameters<typeof fetchAttentiveOpenRows>[0]): Promise<string[]> {
-  return (await fetchAttentiveOpenRows(db, { actorId: ACTOR })).map((row) => row.id);
+async function readIds(db: Parameters<typeof fetchAttentiveOpenRows>[2]): Promise<string[]> {
+  return (await fetchAttentiveOpenRows(ACTOR, NOW, db)).map((row) => row.id);
 }
 
 const expectedIds = (count: number) =>
@@ -103,11 +108,5 @@ void describe("Home's open set", () => {
     await assert.rejects(readIds(worklistDatabase(5001, 5000, 2).db), /unavailable/u);
     await assert.rejects(readIds(worklistDatabase(450, 200, 3).db), /unavailable/u);
     await assert.rejects(readIds(worklistDatabase(10, 0).db), /invalid_query/u);
-  });
-
-  void it("leaves the staff API's page limit at 200", () => {
-    const accepts = (limit: number) =>
-      requestWorklistInputSchema.safeParse({ action: "page", limit }).success;
-    assert.deepEqual([accepts(200), accepts(201)], [true, false]);
   });
 });

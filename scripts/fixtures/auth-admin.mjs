@@ -2,7 +2,7 @@
    headers and response handling its REST calls share. Plain `node` runs this through
    scripts/seed-portal.mjs, so imports stay relative. Errors carry the operation, the status and
    the provider's message, with every key, password and URL taken out. */
-import { asJsonObject, asJsonString, jsonSchema } from "../../src/lib/json.ts";
+import { asJsonObject, asJsonString, jsonSchema } from "../../src/platform/json.ts";
 
 /**
  * @typedef {{ id: string, email?: string, app_metadata?: Record<string, unknown> }} AuthUser

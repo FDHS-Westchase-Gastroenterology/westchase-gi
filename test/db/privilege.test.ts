@@ -3,8 +3,8 @@ import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import { openDatabase } from "@/lib/db/client";
-import type { Database } from "@/lib/db/client";
+import { openDatabase } from "@/platform/database/client";
+import type { Database } from "@/platform/database/client";
 
 import { databaseTarget } from "./target";
 
@@ -59,7 +59,7 @@ void describe("the app's database session", () => {
 
   void it("runs as service_role, not a superuser, under PostgREST's 8-second limits", async (t) => {
     const [session] = sessionSchema.parse(
-      await db.transaction((sql) =>
+      await db.transaction(async (sql) =>
         sql.unsafe(`
           select current_user::text as "currentUser",
                  session_user::text as "sessionUser",
@@ -82,7 +82,7 @@ void describe("the app's database session", () => {
 
   void it("meets no row-level policy and owns no table, so its grants are all it has", async (t) => {
     const [grants] = grantsSchema.parse(
-      await db.transaction((sql) =>
+      await db.transaction(async (sql) =>
         sql.unsafe(`
           select (select count(*)::int from pg_policies where schemaname = 'public') as "publicPolicies",
                  (select count(*)::int from pg_tables where tableowner = current_user) as "tablesOwned",
@@ -121,13 +121,15 @@ void describe("the app's database session", () => {
 
   void it("is refused an UPDATE or a DELETE of a receipt with 42501", async (t) => {
     await assert.rejects(
-      db.transaction((sql) =>
+      db.transaction(async (sql) =>
         sql.unsafe("update public.staff_request_receipts set request_id = request_id where false"),
       ),
       { name: "DatabaseFailure", code: "42501" },
     );
     await assert.rejects(
-      db.transaction((sql) => sql.unsafe("delete from public.staff_request_receipts where false")),
+      db.transaction(async (sql) =>
+        sql.unsafe("delete from public.staff_request_receipts where false"),
+      ),
       { name: "DatabaseFailure", code: "42501" },
     );
     t.diagnostic("update and delete of staff_request_receipts: 42501, rolled back");
@@ -136,13 +138,13 @@ void describe("the app's database session", () => {
   void it("is refused an UPDATE or a DELETE of an audit row with 42501", async (t) => {
     /* TRUNCATE has no WHERE to make it match nothing, so the grant check above covers it. */
     await assert.rejects(
-      db.transaction((sql) =>
+      db.transaction(async (sql) =>
         sql.unsafe("update public.audit_log set action = action where false"),
       ),
       { name: "DatabaseFailure", code: "42501" },
     );
     await assert.rejects(
-      db.transaction((sql) => sql.unsafe("delete from public.audit_log where false")),
+      db.transaction(async (sql) => sql.unsafe("delete from public.audit_log where false")),
       { name: "DatabaseFailure", code: "42501" },
     );
     t.diagnostic("update and delete of audit_log: 42501, rolled back");
@@ -151,7 +153,7 @@ void describe("the app's database session", () => {
   void it("expires audits only through the definer, which refuses a clock that is not now", async (t) => {
     /* The check runs before the delete, so nothing is removed. */
     await assert.rejects(
-      db.transaction((sql) =>
+      db.transaction(async (sql) =>
         sql.unsafe(`
           select private.portal_delete_expired_audits(
             'privilege.test@mock.com', now() + interval '1 day', gen_random_uuid())`),
@@ -163,7 +165,7 @@ void describe("the app's database session", () => {
 
   void it("needs no request.jwt claims: nothing in public reads them", async (t) => {
     const [readers] = countSchema.parse(
-      await db.transaction((sql) =>
+      await db.transaction(async (sql) =>
         sql.unsafe(`
           select (
             (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
