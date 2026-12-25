@@ -9,8 +9,8 @@ import { buttonVariants } from "@/design/ui/button-variants";
 
 /* The sheet's ways out. Cancel leads and the answer trails, as in every
    Apple sheet: the eye ends on the action. Hosted on Home's glass, each
-   button names its glass role (`data-glass`, home.css "Glass sheets") and
-   the sheet paints the capsule. `data-request-exit` marks the controls a field's
+   button names its glass role (`data-glass`, portal-workbench.css "Glass
+   sheets") and the sheet paints the capsule. `data-request-exit` marks the controls a field's
    blur check must not answer: focus leaving for them means the sheet is
    closing or asking to (staff-request-fields.tsx). */
 

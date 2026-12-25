@@ -14,8 +14,8 @@ import "@/portal/parts/shell/header-commands.css";
 import "./print-requests.css";
 
 /* Print requests, opened from Home's header (issue #332, P1–P4). A native
-   modal dialog wearing Home's glass (home.css "Glass sheets") over the
-   dimmed line, the way Add request opens beside it. Its filters are its
+   modal dialog wearing Home's glass (portal-workbench.css "Glass sheets")
+   over the dimmed line, the way Add request opens beside it. Its filters are its
    own: every open starts from Home's filters exactly as the URL has them,
    and nothing the sheet changes reaches Home or survives the next open.
    Printing changes no status, so there is nothing to confirm or undo.

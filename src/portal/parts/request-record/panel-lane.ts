@@ -13,7 +13,7 @@ import { SHEET } from "./sheet-coexistence";
    the sheet leaves, the panel stays where it was put. Only where the
    viewport is too narrow for both does the panel overlap the sheet — it
    yields no further than the nav's edge — and then it stays on top
-   (home.css raises its layer). */
+   (request-record.css raises its layer). */
 
 /** The layout with the sidebar as a column: the only one where the card
     detaches and the sheet runs beside it. */

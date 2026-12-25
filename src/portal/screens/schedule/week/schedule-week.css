@@ -784,7 +784,7 @@
   line-height: normal;
 }
 
-/* The status wears Home's line badge (.wgi-badge in home.css), so an
+/* The status wears Home's line badge (.wgi-badge in request-filters.css), so an
    appointment's word looks the same as the request it came from. */
 .wgi-week-card-kind {
   display: flex;
@@ -986,7 +986,7 @@
   font-weight: 600;
 }
 
-/* The reschedule day: the record card's calendar (home.css
+/* The reschedule day: the record card's calendar (booking.css
    .wgi-editor-cal) at the card's width, its grid flush with the face. */
 .wgi-week-card-cal .wgi-editor-cal {
   --cell-size: 2.375rem;

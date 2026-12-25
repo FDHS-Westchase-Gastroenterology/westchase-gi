@@ -24,7 +24,7 @@ import "./request-record.css";
    staff note, the history, and the request as submitted behind a
    disclosure — and the three states it shows while the record is not on
    screen. Sections are spaced, not ruled. Geometry and paint live in
-   home.css under `.wgi-sheet*`, `.wgi-history*` and `.wgi-disclosure*`.
+   request-record.css under `.wgi-sheet*`, `.wgi-history*` and `.wgi-disclosure*`.
 
    One scroll region at a time (HIG Scroll views: no nested scroll views
    on one axis). The history takes the height the other sections leave

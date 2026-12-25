@@ -336,8 +336,8 @@ void describe("every file under src has a layer", () => {
     [inFile("src/proxy.ts", code), inFile("src/portal/screens/help/help-screen.tsx", code)],
     [
       ...[
-        "src/lib/helpers.ts",
-        "src/components/button.tsx",
+        "src/shared/helpers.ts",
+        "src/widgets/button.tsx",
         "src/utils.ts",
         "src/portal/shared.ts",
         "src/portal/screens/thing.tsx",
@@ -345,7 +345,7 @@ void describe("every file under src has a layer", () => {
         "src/domains/insurance/contract.ts",
         "src/domains/contract.ts",
       ].map((file) => refused(inFile(file, code), "homeless")),
-      refused(importing(LAYERS.screens.file, "@/lib/helpers"), "homeless"),
+      refused(importing(LAYERS.screens.file, "@/shared/helpers"), "homeless"),
     ],
   );
 });

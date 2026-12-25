@@ -1,7 +1,7 @@
 /* The Schedule's month view (Figma Ypf9ohpRcGWF5C9T9bSvWW, section 08,
    S1) and its day preview (H1, node 656:8201). The --wgi-* paints come
    from wgi-paints.css; the sizes below are the frame's. Unlayered, like
-   home.css, so it outranks the workbench's base outline. */
+   the portal's other stylesheets, so it outranks the workbench's base outline. */
 
 .wgi-schedule {
   display: flex;

@@ -32,7 +32,7 @@ import "./request-record.css";
    authored skeleton while it waits; the name, status, and phone come from
    the list's line first, so the header is never late, only its facts.
    It slides in from the right edge and leaves the same way, faster (the
-   motion is authored in home.css); the content replays its short settle
+   motion is authored in request-record.css); the content replays its short settle
    when the selection retargets, the cue that the record changed. Focus
    moves into the sheet on open and moves freely between list, card and
    sheet while it is open; on close it returns to the card's toggle while
@@ -52,7 +52,7 @@ import "./request-record.css";
    This file is the composition: the read and the header. The frame, its
    dismissal policy and its grip are in record-sheet-frame.tsx, shared
    with the Schedule's records (issue #356). The sections are in full-record-sheet-body.tsx,
-   what they say in requests/_record/record-sections.ts, the panel's box in
+   what they say in record-sections.ts, the panel's box in
    full-record-sheet-geometry.ts, and the rules this sheet and the home
    popovers share in sheet-coexistence.ts. */
 

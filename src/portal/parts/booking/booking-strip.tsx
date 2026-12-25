@@ -22,7 +22,7 @@ import "./booking.css";
    provider and office, and the registry time field. The type and the
    provider are native selects, the portal's compact sizing of the
    project's NativeSelect recipe, each wrapped with a drawn chevron the way
-   the registry's native select is (home.css .wgi-booking-pick). */
+   the registry's native select is (booking.css .wgi-booking-pick). */
 
 const ACTION_LABELS = {
   "retry-read": "Try again",

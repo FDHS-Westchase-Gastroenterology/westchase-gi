@@ -26,7 +26,7 @@ Preview database checks (when applicable; "Not run" is acceptable, never imply a
 
 ## Medical / content provenance
 
-<!-- When copy, credentials, hours, prep instructions, or compliance-sensitive text changes: cite the source. Provider credentials are verbatim (src/lib/patient-site/providers.ts). N/A otherwise. -->
+<!-- When copy, credentials, hours, prep instructions, or compliance-sensitive text changes: cite the source. Provider credentials are verbatim (src/domains/practice/providers.ts). N/A otherwise. -->
 
 ## Risk / rollback
 

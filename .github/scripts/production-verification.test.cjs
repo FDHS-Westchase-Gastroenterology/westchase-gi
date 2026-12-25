@@ -322,7 +322,7 @@ test("the verifier's fixtures match what the application source sends", () => {
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
     assert.ok(config.includes(`{ key: "${name}", value: "${value.toLowerCase()}" }`), name);
   }
-  const dictionaries = "src/lib/patient-site/localization/dictionaries";
+  const dictionaries = "src/site/localization/dictionaries";
   assert.match(read(`${dictionaries}/en.ts`), /heroTitle: "Digestive health, in caring hands"/);
   assert.match(read(`${dictionaries}/es.ts`), /^ {2}contact: \{\n {4}title: "Contáctenos"/m);
   assert.match(read(`${dictionaries}/en.ts`), /^ {2}contact: \{\n {4}title: "Contact Us"/m);

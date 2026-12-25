@@ -17,10 +17,10 @@ import { useCardMonth } from "./use-card-month";
 /* The record card's booking (issue #344): a request linked to a patient
    books straight into the schedule. Home and the Schedule's request record
    also book a requester no patient is linked to yet; the server
-   registers them from the request as Book lands (booking-actions.ts). Its
-   patient record books a patient another visit with no request at all.
-   This holds what the card's booking
-   month, strip and Book share — the draft, the month read, the day
+   registers them from the request as Book lands
+   (domains/booking/actions.ts). Its patient record books a patient
+   another visit with no request at all. This holds what the card's
+   booking month, strip and Book share — the draft, the month read, the day
    popover's handle and the Book attempt — and reads the month only while
    the card is booking. */
 

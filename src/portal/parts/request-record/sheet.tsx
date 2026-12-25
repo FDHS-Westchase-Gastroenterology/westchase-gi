@@ -12,12 +12,12 @@ import "./request-record.css";
    lock, nothing inert behind it, and no backdrop, because a dimmed page
    reads as modal and this surface is not one (the companion model). On the
    sidebar layout the card sits above it, never covered. Enter/exit ride
-   --motion-standard over the sheet and base beats in home.css; `instant`
+   --motion-standard over the sheet and base beats in request-record.css; `instant`
    marks the popup `data-instant` (the attribute Base UI's popovers set on
    their own) for a keyboard-initiated open or close, which never animates.
    The popup carries a stable id so the card's footer can point at it as
    the sheet's toggle. The resize grip is the surface's own affordance and
-   lives with the full-record component. Paint lives in home.css under
+   lives with the full-record component. Paint lives in request-record.css under
    `.wgi-sheet*`. */
 
 type HomeSheetChangeDetails = SheetPrimitive.Root.ChangeEventDetails;

@@ -335,16 +335,16 @@
       transition-duration: var(--pm-reduced-duration, 120ms) !important;
     }
 
-    /* The home dashboard (home.css) is authored unlayered, so — like the
-       workbench — nothing it declares can outrank the reset above. Its
-       surfaces register here: every ui/popover on the wgi motion (the
+    /* The staff portal's own stylesheets are authored unlayered, so — like
+       the workbench — nothing they declare can outrank the reset above.
+       Their surfaces register here: every ui/popover on the wgi motion (the
        record card, the filter editors, the Schedule's day preview, the
        week's click card, the shortcuts list) and the full-record sheet
        keep the charter's cross-fade (their travel is already dropped by
-       the recipe's motion-reduce rules and home.css's transform: none
-       rule), and the sheet's content settle —
+       the recipe's motion-reduce rules and request-record.css's
+       transform: none rule), and the sheet's content settle —
        a keyframe, not a transition — keeps the same beat on the fade-only
-       variant home.css substitutes. The loading shimmer keeps a slowed
+       variant request-record.css substitutes. The loading shimmer keeps a slowed
        pulse instead of freezing mid-frame. The popover's keyboard and
        dismiss states (Base UI's data-instant) stay excluded, as do the
        sheet's keyboard open and close (its own data-instant): keyboard-
@@ -1377,7 +1377,7 @@
     --pm-reduced-duration: 120ms;
     --pm-scrim-duration: 220ms;
 
-    /* Interaction aliases for the staff home (home.css): mint says "you can
+    /* Interaction aliases for the staff home (interaction-states.css): mint says "you can
        interact / this is the record", teal says "keyboard focus", amber says
        "text selected". Hover is the brand mint; press is mint-2 pulled a
        step toward navy so a press reads deeper than the selected fill and

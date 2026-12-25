@@ -7,9 +7,9 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/design/ui
 
 import "./request-record.css";
 
-/* The full record's request details: ui/collapsible under this surface's paint, in home.css under
-   `.wgi-disclosure`. home.css owns the panel's height motion too, so the shared panel's own is
-   off. A closed panel stays mounted-but-hidden only while it animates out. */
+/* The full record's request details: ui/collapsible under this surface's paint, in
+   request-record.css under `.wgi-disclosure`. That file owns the panel's height motion too, so the
+   shared panel's own is off. A closed panel stays mounted-but-hidden only while it animates out. */
 
 function HomeCollapsible({ className, ...props }: ComponentProps<typeof Collapsible>) {
   return <Collapsible className={cn("wgi-disclosure", className)} {...props} />;

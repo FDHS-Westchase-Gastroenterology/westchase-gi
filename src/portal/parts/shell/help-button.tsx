@@ -15,8 +15,8 @@ import type { HelpText, HelpTopic } from "./help-topics";
 /*
  * A help button (issue #358, Figma U4 "Help button on Hours"): a round "?"
  * beside the control it explains, for a step that is hard to guess. It
- * takes a topic id from src/lib/portal/help/help-topics.ts, the list the Help
- * page reads, so the answer is the same in both places.
+ * takes a topic id from help-topics.ts beside it, the list the Help page
+ * reads, so the answer is the same in both places.
  *
  * Composed from ui/ recipes: the trigger is the Button recipe's outline
  * paint, a 28px circle with a 44px target; a ui/tooltip names the topic

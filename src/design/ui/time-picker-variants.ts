@@ -86,8 +86,8 @@ const timePickerOptionVariants = cva(
         /* The registry micro beat as a row takes the band, and the
            portal's press depth when it is clicked into place. */
         /* The press depth is travel, and the portal drops travel rather
-           than duration under reduced motion (home.css's :active group),
-           so the row still tints but no longer sinks. */
+           than duration under reduced motion (the :active group in
+           interaction-states.css), so the row still tints but no longer sinks. */
         wgi: "transition-[color,transform] duration-[var(--motion-micro-duration)] ease-[var(--motion-exit)] active:scale-[0.98] active:duration-0 motion-reduce:active:scale-100",
         /* No transitions at all. */
         none: "transition-none",

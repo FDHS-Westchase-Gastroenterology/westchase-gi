@@ -25,7 +25,7 @@ import { cn } from "cn";
  * - The mark is drawn by an inset ring rather than a filled disc with a
  *   separate indicator dot: a 1.5px line-3 boundary at rest (≥3:1 on paper
  *   and mint), a 5px navy ring around a white center when checked, the same
- *   drawing Home's answer rows use (home.css .wgi-answer). The registry's
+ *   drawing Home's answer rows use (request-record.css .wgi-answer). The registry's
  *   Indicator and its dot are dropped; the ring carries the state.
  * - Focus is the portal's teal-ink ring, shown on the mark.
  * - The registry's `dark:` and `aria-invalid` paints are dropped, as in every

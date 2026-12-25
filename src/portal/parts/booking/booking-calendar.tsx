@@ -35,7 +35,7 @@ import "./booking.css";
    - A tap opens it; the day's hit area is 44px round a 34px disc.
 
    One popover serves every day through a handle, so there is never more
-   than one open (requests/_booking/booking-day-popover.tsx). */
+   than one open (booking-day-popover.tsx). */
 
 /* What the custom day button needs from the calendar that renders it.
    DayPicker owns the button's props; a context carries the rest, so the

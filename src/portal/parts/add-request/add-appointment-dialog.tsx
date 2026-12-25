@@ -20,7 +20,7 @@ import type { StaffRequestFormHandle } from "./use-leave-guard";
    (landed-request.ts) and refreshes the line under it. Home's filter is
    never touched; when it hides the new row, the toast is the confirmation.
 
-   The sheet is Home's glass (home.css "Glass sheets"). Cancel and Escape
+   The sheet is Home's glass (portal-workbench.css "Glass sheets"). Cancel and Escape
    are its ways out, so it has no Close button.
 
    The dialog itself is AddRequestDialog, opened through a handle: Home's

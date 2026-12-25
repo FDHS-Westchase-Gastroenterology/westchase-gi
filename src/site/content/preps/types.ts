@@ -46,7 +46,7 @@ export interface PrepSection {
 export interface PrepDoc {
   /** Route slug under /procedure-prep/. */
   readonly slug: string;
-  /** Matching entry in lib/patient-site/documents.ts (printable-PDF slot). */
+  /** Matching entry in src/site/content/documents.ts (printable-PDF slot). */
   readonly docId: string;
   readonly group: PrepGroupId;
   /** Display title (the handout's own title, disambiguated). */

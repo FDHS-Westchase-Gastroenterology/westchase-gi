@@ -6,8 +6,8 @@ import { OPEN_CARD } from "./sheet-coexistence";
 /* The sheet panel's box: how wide it may be, where it opens, and how it
    gives past its ends. It is the sheet's own concern rather than a recipe's,
    because the numbers come from measuring the live layout — the sidebar's
-   wall, the card beside it, the bleed home.css authors past the viewport
-   edge. */
+   wall, the card beside it, the bleed request-record.css authors past the
+   viewport edge. */
 
 const MIN_WIDTH_PX = 384;
 const KEY_STEP_PX = 32;
@@ -15,8 +15,8 @@ const KEY_STEP_PX = 32;
 const VIEWPORT_SHARE = 0.94;
 
 /* The bounds of a resize, in the sheet's own box width. Below the sidebar
-   breakpoint that box carries an off-screen bleed home.css authors past
-   the viewport edge (so the rubber band's translate never opens a gap
+   breakpoint that box carries an off-screen bleed request-record.css authors
+   past the viewport edge (so the rubber band's translate never opens a gap
    there), measured here rather than repeated as a constant; on the
    sidebar layout the sheet floats inside the canvas and has none. The
    measure is the layout box, not the painted one: on its first frame the

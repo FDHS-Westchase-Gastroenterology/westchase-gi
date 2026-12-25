@@ -7,7 +7,7 @@
 // Route templates are explicit path strings derived from the static patient
 // Routes, content-index slugs (preps / education / blog), and documents.ts
 // Ids — listed here rather than imported so this module stays lean for the
-// Client beacon. Locales come from src/lib/site.ts, the one list.
+// Client beacon. Locales come from src/domains/practice/site.ts, the one list.
 
 import { z } from "zod";
 
@@ -68,7 +68,7 @@ const STATIC_ROUTE_TEMPLATES = [
   "/appointment/received",
 ] as const;
 
-/** Derived from src/lib/patient-site/content/preps/ slug fields. */
+/** Derived from src/site/content/preps/ slug fields. */
 const PREP_SLUGS = [
   "clenpiq-split-dose",
   "clenpiq",
@@ -85,7 +85,7 @@ const PREP_SLUGS = [
   "anti-reflux-diet",
 ] as const;
 
-/** Derived from src/lib/patient-site/content/education/ slug fields. */
+/** Derived from src/site/content/education/ slug fields. */
 const EDUCATION_SLUGS = [
   "colorectal-cancer-screening",
   "upper-endoscopy",
@@ -117,7 +117,7 @@ const EDUCATION_SLUGS = [
   "ulcers",
 ] as const;
 
-/** Derived from src/lib/patient-site/content/blog/ slug fields. */
+/** Derived from src/site/content/blog/ slug fields. */
 const BLOG_SLUGS = [
   "what-a-colonoscopy-involves-and-why-it-matters",
   "understanding-gastroparesis-symptoms-and-management",
@@ -137,7 +137,7 @@ const BLOG_SLUGS = [
   "how-sleep-affects-your-digestive-health",
 ] as const;
 
-/** Derived from src/lib/patient-site/documents.ts ids — doc_download / doc_request_by_text only. */
+/** Derived from src/site/content/documents.ts ids — doc_download / doc_request_by_text only. */
 const DOCUMENT_IDS = [
   "record-release-to-wcgi",
   "record-release-from-wcgi",

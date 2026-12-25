@@ -10,8 +10,8 @@ import { cn } from "cn";
  * Activity log's rows, which open to their before and after (issue #357).
  * Adopted from the shadcn Collapsible (base-nova registry `collapsible`)
  * on the same Base UI parts and slot names. The full-record sheet wears it
- * through requests/_presentation/collapsible.tsx, which adds the paint and
- * the panel motion from home.css.
+ * through src/portal/parts/request-record/collapsible.tsx, which adds the
+ * paint and the panel motion from request-record.css.
  *
  * The root and trigger carry no paint: the consumer's row is the trigger,
  * and Base UI marks it `data-panel-open` for its chevron to read. The
@@ -23,8 +23,8 @@ import { cn } from "cn";
  *   closes it at once, with no travel.
  * - `none`: no motion of its own; the panel opens and closes at once unless
  *   the consumer's class moves it.
- * Consumers: audit/_activity/activity-log-row.tsx (wgi),
- * requests/_presentation/collapsible.tsx (none).
+ * Consumers: activity-log-row.tsx (wgi) and the full record's
+ * collapsible.tsx (none).
  */
 const collapsiblePanelVariants = cva(["overflow-hidden"], {
   variants: {

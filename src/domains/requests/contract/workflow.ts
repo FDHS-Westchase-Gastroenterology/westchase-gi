@@ -8,7 +8,7 @@
 //
 // Staff-facing language rule (spec §2): the durable state is
 // `booked`; every staff surface renders it as **Scheduled**, never
-// "Booked". Presentation labels live with the UI (requests/_presentation/format.ts);
+// "Booked". The words staff read live in format.ts beside this file;
 // This module carries the vocabulary, its parsers, and the two
 // Translations between durable state and staff-facing status.
 

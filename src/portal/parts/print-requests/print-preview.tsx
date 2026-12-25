@@ -115,7 +115,7 @@ export function PrintPreview({
       data-left-out={leftOut || undefined}
     >
       {/* One sheet for every row: blank while the record is read, and the
-          page fades in when it lands (home.css "Print requests sheet"). */}
+          page fades in when it lands (print-requests.css). */}
       <div className="wgi-print-paper" data-state={read?.kind ?? "loading"}>
         {read?.kind === "record" ? (
           <div className="wgi-print-paper-scale" aria-hidden="true">

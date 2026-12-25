@@ -806,9 +806,10 @@
 
   /* ---- Home: The Line ----
      The practice's daily call sheet: its title block, the stamp, the notice
-     for a read that failed, and the operational alerts. The filter bar, the
-     line list, its empty state and the record card live with the route in
-     (home)/home.css, which restyles this title block under .wgi-home. */
+     for a read that failed, and the operational alerts. The line list lives
+     with the screen in home.css, which restyles this title block under
+     .wgi-home; the filter bar, its empty state and the record card live with
+     their parts in request-filters.css and request-record.css. */
   .portal-sheet {
     max-width: 68rem;
   }
@@ -872,7 +873,7 @@
 
   /* A read that failed is not an empty day, so it reads differently: plain
      paper with a way to reload Home, where an empty day is the list's own
-     quiet message (.wgi-empty in (home)/home.css). */
+     quiet message (.wgi-empty in request-filters.css). */
   .portal-sheet-notice {
     margin-block-start: var(--ps-8);
     border: 1px solid var(--color-line-2);

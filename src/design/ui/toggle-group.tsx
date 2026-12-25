@@ -19,7 +19,7 @@ import { createContext, use, useMemo } from "react";
  *
  * Variant is an axis on the group, and every item wears it:
  * - `default` / `outline`: the registry's toggles at its three sizes. The
- *   record card's follow-up restates their paint in home.css.
+ *   record card's follow-up restates their paint in request-record.css.
  * - `time`: open start times to pick one from, three to a row. It brings
  *   the grid, tabular figures and the focus ring; the surface that holds
  *   it paints the chips (the booking popover's mint, the week card's

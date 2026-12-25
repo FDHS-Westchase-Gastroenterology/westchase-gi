@@ -65,7 +65,7 @@ import {
  * under the band, `teal` the field recipe's focus ring.
  *
  * Consumers: the staff record card's start time
- * (src/app/admin/(portal)/requests/_booking/time-picker.tsx).
+ * (src/portal/parts/booking/time-picker.tsx).
  */
 function TimePicker({ className, size, children, ...props }: TimePickerProps) {
   return (

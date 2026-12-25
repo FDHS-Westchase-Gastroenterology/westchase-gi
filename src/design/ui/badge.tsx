@@ -12,8 +12,8 @@ import { cn } from "cn";
  * words beside its color.
  *
  * Importers: the Schedule's appointment statuses
- * (schedule/_appointments/week-appointment-card.tsx and patient-record-sheet.tsx, over
- * Home's .wgi-badge paints) and Help's samples; the staff home has its own
+ * (week-appointment-card.tsx and patient-record-sheet.tsx, over Home's
+ * .wgi-badge paints) and Help's samples; the staff home has its own
  * wrapper.
  *
  * Two axes, decoupled:
@@ -57,7 +57,7 @@ const badgeVariants = cva(
            ink that clears 4.5:1 on both ends. Amber means attention, teal
            means current, mint means settled, and slate recedes as a ghost
            with no fill. The same paint as the staff home's .wgi-badge-*
-           (home.css), so a status looks the same on Home and on the Schedule. */
+           (request-filters.css), so a status looks the same on Home and on the Schedule. */
         attention:
           "border-amber-500 bg-linear-to-b from-amber-300 to-amber-400 text-navy-900 shadow-[inset_0_1px_0_rgb(255_255_255/0.55)]",
         current:

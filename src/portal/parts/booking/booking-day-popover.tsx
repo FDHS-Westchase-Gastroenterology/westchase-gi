@@ -29,7 +29,7 @@ import "./booking.css";
    starts per provider for one day, why a closed day is closed, a start
    lost to someone else struck beside the nearest one still open, and
    "Enter a time…" for a start the month does not offer. One popover serves
-   every day through a handle (requests/_booking/booking-calendar.tsx), so there is
+   every day through a handle (booking-calendar.tsx), so there is
    never more than one open; its payload is the day, and what it lists is
    read from the month at render, so a re-read redraws it in place. */
 

@@ -9,8 +9,7 @@ import { Check, Minus } from "@/design/icons";
 
 /*
  * Brand adaptation of the shadcn Checkbox (base-nova registry `checkbox`)
- * for the Print sheet's request list
- * (requests/print/_selection/print-sheet-body.tsx). Base UI renders a `role="checkbox"` control
+ * for the Print sheet's request list (print-sheet-body.tsx). Base UI renders a `role="checkbox"` control
  * with a hidden native input beside it, so a wrapping FieldLabel and
  * Playwright's `.check()` both work.
  *
@@ -30,8 +29,8 @@ import { Check, Minus } from "@/design/icons";
  * transition-colors, verbatim.
  *
  * Mixed (`indeterminate`) wears the checked paint with a dash in place of
- * the tick, for a select-all box over a partly chosen list (the Home Print
- * sheet, requests/print/_selection/print-requests-sheet.tsx).
+ * the tick, for a select-all box over a partly chosen list (the Print
+ * sheet, print-requests-sheet.tsx).
  */
 const checkboxVariants = cva(
   [

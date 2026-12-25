@@ -14,7 +14,7 @@ import type { DateRange, DayButton } from "react-day-picker";
  * Adapted from the shadcn Calendar (base-nova registry `calendar`) on
  * the same react-day-picker parts and class map. A consumer restyles it
  * through its own class on the root (`wgi-editor-cal` and the surfaces
- * that extend it in home.css) and replaces whole parts through
+ * that extend it in booking.css) and replaces whole parts through
  * `components`, as the booking month's day and the Schedule's month do.
  *
  * Changes from the registry:

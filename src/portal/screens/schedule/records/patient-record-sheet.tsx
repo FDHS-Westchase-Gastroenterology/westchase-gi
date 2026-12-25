@@ -72,7 +72,7 @@ import "@/portal/parts/request-filters/request-filters.css";
 
    The name and phone come from what opened the record (the search row or
    the appointment card) until the read lands, so the header is never
-   empty. Motion is the sheet's own (home.css `.wgi-sheet`): it slides in
+   empty. Motion is the sheet's own (request-record.css `.wgi-sheet`): it slides in
    from the right, its content settles, and the keyboard opens it at once.
    The tabs answer at once. */
 

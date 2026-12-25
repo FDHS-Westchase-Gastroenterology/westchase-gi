@@ -43,6 +43,6 @@ export interface EducationTopic {
   /** One-or-two sentence listing summary. */
   readonly summary: Bi;
   readonly sections: readonly ContentSection[];
-  /** Matching disease-information-sheet id in lib/patient-site/documents.ts, if any. */
+  /** Matching disease-information-sheet id in src/site/content/documents.ts, if any. */
   readonly relatedDocId?: string;
 }

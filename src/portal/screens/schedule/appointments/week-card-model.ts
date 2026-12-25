@@ -78,7 +78,7 @@ export interface StatusBadge {
 }
 
 /* Scheduled wears Home's scheduled paint (the .wgi-badge paints in
-   home.css), so a booking looks the same on both; a patient who is here is
+   request-filters.css), so a booking looks the same on both; a patient who is here is
    current, and a visit that is over recedes. */
 const STATUS_BADGE = {
   scheduled: { label: "Scheduled", variant: "settled" },
@@ -93,7 +93,7 @@ export function statusBadge(status: WeekAppointmentStatus): StatusBadge {
 }
 
 /* The status is a ui/badge in its color-law variant, wearing Home's line
-   badge paints (home.css .wgi-badge) over the recipe's, so Scheduled on
+   badge paints (request-filters.css .wgi-badge) over the recipe's, so Scheduled on
    the week reads as the request's Scheduled on Home. */
 export const BADGE_PAINT = {
   settled: "wgi-badge-scheduled",
