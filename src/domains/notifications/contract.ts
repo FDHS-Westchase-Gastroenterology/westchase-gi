@@ -2,6 +2,7 @@ import type { DeliveryOutcome } from "@/platform/email/email";
 
 /** How often one admin may send the test new-request email from Settings › Notifications. */
 export const NOTIFICATION_TEST_RATE_LIMIT = {
+  domain: "wgi:notification-test-rate-limit:actor:v1\0",
   limit: 3,
   windowSeconds: 10 * 60,
 } as const;

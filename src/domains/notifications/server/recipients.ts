@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHmac, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
@@ -17,7 +17,8 @@ import type {
   Recipient,
 } from "@/domains/notifications/contract";
 import { attempt } from "@/platform/database/call";
-import { serviceClient, serviceRoleKey } from "@/platform/database/service-client";
+import { claimRateLimit } from "@/platform/database/rate-limit";
+import { serviceClient } from "@/platform/database/service-client";
 import type { ServiceClient } from "@/platform/database/service-client";
 import { sendPortalEmail } from "@/platform/email/email-provider";
 import { portalUrl } from "@/platform/http/portal-url";
@@ -40,8 +41,6 @@ import { sendRecipientConfirmation } from "./recipient-email";
 import { addFailureCode, changeFailureCode, isRecipientRpcMissing } from "./recipient-rpc";
 
 // Its own domain, so a test-send bucket never shares a key with intake or telemetry.
-const TEST_SEND_HASH_DOMAIN = "wgi:notification-test-rate-limit:actor:v1\0";
-
 const addRecipientSchema = z.strictObject({
   email: z.string().trim().min(1).max(254).regex(ADDRESS_PATTERN),
   label: z.string().trim().max(120).optional(),
@@ -217,24 +216,6 @@ function changeResult(
   return recipientFailure(change.code, change.code === "not_found" ? GONE : unavailable);
 }
 
-/** Whether this admin may send another test, or null when that cannot be checked. */
-async function testSendAllowed(actor: Actor, db: ServiceClient): Promise<boolean | null> {
-  const claim = await attempt(
-    "portal_check_intake_rate_limit",
-    {
-      p_client_hash: createHmac("sha256", serviceRoleKey())
-        .update(TEST_SEND_HASH_DOMAIN)
-        .update(actor.id)
-        .digest("hex"),
-      p_limit: NOTIFICATION_TEST_RATE_LIMIT.limit,
-      p_window_seconds: NOTIFICATION_TEST_RATE_LIMIT.windowSeconds,
-    },
-    z.boolean(),
-    db,
-  );
-  return claim.ok ? claim.value : null;
-}
-
 /** No input and `{}` both mean every address that is on; `{ recipientId }` names one address. */
 const testNotificationSchema = z
   .strictObject({ recipientId: z.uuid().optional() })
@@ -279,7 +260,7 @@ export async function sendTest(
       : recipientFailure("not_found", GONE);
   }
 
-  const allowed = await testSendAllowed(actor, db);
+  const allowed = await claimRateLimit(NOTIFICATION_TEST_RATE_LIMIT, actor.id, db);
   if (allowed === null) {
     return recipientFailure("unavailable", "The test email couldn't be sent.");
   }
