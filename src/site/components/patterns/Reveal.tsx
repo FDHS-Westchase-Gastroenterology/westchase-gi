@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { ElementType, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import type { RevealDelay } from "./reveal-delay";
 
 interface RevealProps {
   children: ReactNode;
-  as?: ElementType;
   className?: string;
   delay?: RevealDelay;
   variant?: "up" | "fade" | "right";
@@ -21,12 +20,11 @@ interface RevealProps {
  */
 export function Reveal({
   children,
-  as: Tag = "div",
   className = "",
   delay = 0,
   variant = "up",
 }: Readonly<RevealProps>) {
-  const ref = useRef<HTMLElement | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
 
   useEffect(() => {
@@ -62,13 +60,13 @@ export function Reveal({
   }, []);
 
   return (
-    <Tag
+    <div
       ref={ref}
       className={`reveal ${shown ? "is-visible" : ""} ${className}`.trim()}
       data-reveal={variant}
       data-delay={delay || undefined}
     >
       {children}
-    </Tag>
+    </div>
   );
 }

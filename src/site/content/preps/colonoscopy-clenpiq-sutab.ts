@@ -237,15 +237,11 @@ const clenpiqSplit: PrepDoc = {
   sourcePages: "4–5",
   sourceLangs: ["en"],
   sections: {
-    en: [...standardFront(EN, { fiber: true }), ...clenpiqSplitDayBeforeEn, ...avoidAndLiquids(EN)],
-    es: [
-      ...standardFront(ES_T, { fiber: true }),
-      ...clenpiqSplitDayBeforeEs,
-      ...avoidAndLiquids(ES_T),
-    ],
-    vi: [...standardFront(VI, { fiber: true }), ...clenpiqSplitDayBeforeVi, ...avoidAndLiquids(VI)],
-    ko: [...standardFront(KO, { fiber: true }), ...clenpiqSplitDayBeforeKo, ...avoidAndLiquids(KO)],
-    ar: [...standardFront(AR, { fiber: true }), ...clenpiqSplitDayBeforeAr, ...avoidAndLiquids(AR)],
+    en: [...standardFront(EN), ...clenpiqSplitDayBeforeEn, ...avoidAndLiquids(EN)],
+    es: [...standardFront(ES_T), ...clenpiqSplitDayBeforeEs, ...avoidAndLiquids(ES_T)],
+    vi: [...standardFront(VI), ...clenpiqSplitDayBeforeVi, ...avoidAndLiquids(VI)],
+    ko: [...standardFront(KO), ...clenpiqSplitDayBeforeKo, ...avoidAndLiquids(KO)],
+    ar: [...standardFront(AR), ...clenpiqSplitDayBeforeAr, ...avoidAndLiquids(AR)],
   },
 };
 
@@ -473,11 +469,11 @@ const clenpiq: PrepDoc = {
   sourcePages: "6–7",
   sourceLangs: ["en"],
   sections: {
-    en: [...standardFront(EN, { fiber: true }), ...clenpiqDayBeforeEn, ...avoidAndLiquids(EN)],
-    es: [...standardFront(ES_T, { fiber: true }), ...clenpiqDayBeforeEs, ...avoidAndLiquids(ES_T)],
-    vi: [...standardFront(VI, { fiber: true }), ...clenpiqDayBeforeVi, ...avoidAndLiquids(VI)],
-    ko: [...standardFront(KO, { fiber: true }), ...clenpiqDayBeforeKo, ...avoidAndLiquids(KO)],
-    ar: [...standardFront(AR, { fiber: true }), ...clenpiqDayBeforeAr, ...avoidAndLiquids(AR)],
+    en: [...standardFront(EN), ...clenpiqDayBeforeEn, ...avoidAndLiquids(EN)],
+    es: [...standardFront(ES_T), ...clenpiqDayBeforeEs, ...avoidAndLiquids(ES_T)],
+    vi: [...standardFront(VI), ...clenpiqDayBeforeVi, ...avoidAndLiquids(VI)],
+    ko: [...standardFront(KO), ...clenpiqDayBeforeKo, ...avoidAndLiquids(KO)],
+    ar: [...standardFront(AR), ...clenpiqDayBeforeAr, ...avoidAndLiquids(AR)],
   },
 };
 
@@ -696,11 +692,11 @@ const sutab: PrepDoc = {
   sourcePages: "8–9",
   sourceLangs: ["en"],
   sections: {
-    en: [...standardFront(EN, { fiber: true }), ...sutabDayBeforeEn, ...avoidAndLiquids(EN)],
-    es: [...standardFront(ES_T, { fiber: true }), ...sutabDayBeforeEs, ...avoidAndLiquids(ES_T)],
-    vi: [...standardFront(VI, { fiber: true }), ...sutabDayBeforeVi, ...avoidAndLiquids(VI)],
-    ko: [...standardFront(KO, { fiber: true }), ...sutabDayBeforeKo, ...avoidAndLiquids(KO)],
-    ar: [...standardFront(AR, { fiber: true }), ...sutabDayBeforeAr, ...avoidAndLiquids(AR)],
+    en: [...standardFront(EN), ...sutabDayBeforeEn, ...avoidAndLiquids(EN)],
+    es: [...standardFront(ES_T), ...sutabDayBeforeEs, ...avoidAndLiquids(ES_T)],
+    vi: [...standardFront(VI), ...sutabDayBeforeVi, ...avoidAndLiquids(VI)],
+    ko: [...standardFront(KO), ...sutabDayBeforeKo, ...avoidAndLiquids(KO)],
+    ar: [...standardFront(AR), ...sutabDayBeforeAr, ...avoidAndLiquids(AR)],
   },
 };
 
