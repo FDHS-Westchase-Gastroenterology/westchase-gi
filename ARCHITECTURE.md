@@ -939,6 +939,11 @@ types. `function-types.ts` derives each call's TypeScript arguments from it.
 `command-signature.ts` signs commands. The database stores the signature beside the retry key, so
 the same key with different work is refused. Stored signatures outlive a deploy: the bytes must not
 change, and `test/unit/db/command-signature.test.ts` holds them.
+`command.ts` signs and sends one command with `callCommand`.
+
+`from-row.ts` decodes a row with the contract it becomes: `fromRow(contract)` reads each
+`snake_case` column into the `camelCase` field of the same name, and takes a second argument for the
+fields named another way.
 
 ### Staff authentication
 

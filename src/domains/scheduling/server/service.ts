@@ -74,6 +74,7 @@ import type {
 } from "@/domains/scheduling/contract/settings-contracts";
 import { call } from "@/platform/database/call";
 import type { CallConnection } from "@/platform/database/call";
+import { callCommand } from "@/platform/database/command";
 import { signCommand } from "@/platform/database/command-signature";
 import type { Actor } from "@/platform/session/auth";
 import { resolveAppointmentStart } from "@/platform/time/time";
@@ -388,24 +389,13 @@ export async function executeSchedulingSettingsCommand(
 ): Promise<SettingsCommandOutcome> {
   const parsed = schedulingSettingsCommandInputSchema.safeParse(input);
   if (!parsed.success) return INVALID;
-  const { idempotencyKey, command } = parsed.data;
-  const fingerprint = signCommand(SIGNING, {
-    actorId: actor.id,
-    action: "settings_command",
-    command,
-  });
-  if (fingerprint === null) return UNAVAILABLE;
-  return call(
+  return callCommand(
     // The booking interval is the practice's, not a provider's, type's or office's.
-    command.kind === "set_booking_interval"
+    parsed.data.command.kind === "set_booking_interval"
       ? "portal_set_booking_interval"
       : "portal_save_scheduling_settings",
-    {
-      p_actor_id: actor.id,
-      p_idempotency_key: idempotencyKey,
-      p_fingerprint: fingerprint,
-      p_command: command,
-    },
+    actor,
+    { ...SIGNING, action: "settings_command", ...parsed.data },
     settingsCommandOutcomeSchema,
     db,
   );
@@ -440,21 +430,10 @@ export async function executeDayHoursCommand(
 ): Promise<DayHoursCommandOutcome> {
   const parsed = dayHoursCommandInputSchema.safeParse(input);
   if (!parsed.success) return INVALID;
-  const { idempotencyKey, command } = parsed.data;
-  const fingerprint = signCommand(SIGNING, {
-    actorId: actor.id,
-    action: "day_hours_command",
-    command,
-  });
-  if (fingerprint === null) return UNAVAILABLE;
-  return call(
+  return callCommand(
     "portal_set_provider_day_hours",
-    {
-      p_actor_id: actor.id,
-      p_idempotency_key: idempotencyKey,
-      p_fingerprint: fingerprint,
-      p_command: command,
-    },
+    actor,
+    { ...SIGNING, action: "day_hours_command", ...parsed.data },
     dayHoursCommandOutcomeSchema,
     db,
   );
@@ -470,20 +449,14 @@ export async function undoDayHoursChange(
   const parsed = dayHoursUndoInputSchema.safeParse(input);
   if (!parsed.success) return INVALID;
   const { idempotencyKey, changeId, expectedVersion } = parsed.data;
-  const command = { changeId, expectedVersion };
-  const fingerprint = signCommand(SIGNING, {
-    actorId: actor.id,
-    action: "day_hours_undo",
-    command,
-  });
-  if (fingerprint === null) return UNAVAILABLE;
-  return call(
+  return callCommand(
     "portal_undo_provider_day_hours",
+    actor,
     {
-      p_actor_id: actor.id,
-      p_idempotency_key: idempotencyKey,
-      p_fingerprint: fingerprint,
-      p_command: command,
+      ...SIGNING,
+      action: "day_hours_undo",
+      idempotencyKey,
+      command: { changeId, expectedVersion },
     },
     dayHoursUndoOutcomeSchema,
     db,
