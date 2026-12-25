@@ -38,57 +38,25 @@ type Line = Readonly<HomeLine>;
    something: the filter bar and its popovers, and anything typed into. */
 const OWN_KEYS = '.wgi-filter-bar, [data-slot="popover-content"], input, textarea, select';
 
-export function PrintSheetBody({
-  open,
-  lines,
-  nowMs,
-  closedCapped,
-  search,
-  printedAt,
-  printedBy,
-  onClose,
-}: Readonly<{
-  open: boolean;
-  lines: readonly Line[] | null;
-  nowMs: number;
-  closedCapped: boolean;
-  /** Home's search string at the moment the sheet opened. */
-  search: string;
-  printedAt: string;
-  printedBy: string | null;
-  onClose: () => void;
-}>) {
-  if (lines === null) {
-    return (
-      <>
-        <div className="wgi-glass-well wgi-print-unavailable" data-testid="print-unavailable">
-          <div className="wgi-empty">
-            <h2>Today&rsquo;s calls could not load.</h2>
-            <p>This is not an empty day. Reload Home, then print from the live line.</p>
-            <Link href="/admin" className="wgi-empty-clear">
-              Reload Home
-            </Link>
-          </div>
-        </div>
-        <PrintSheetFooter total={0} chosen={[]} printRef={null} onClose={onClose} />
-      </>
-    );
-  }
+/** The sheet when Home's queue could not be read: nothing to filter or print. */
+export function PrintSheetUnavailable({ onClose }: Readonly<{ onClose: () => void }>) {
   return (
-    <PrintSheetContent
-      open={open}
-      lines={lines}
-      nowMs={nowMs}
-      closedCapped={closedCapped}
-      search={search}
-      printedAt={printedAt}
-      printedBy={printedBy}
-      onClose={onClose}
-    />
+    <>
+      <div className="wgi-glass-well wgi-print-unavailable" data-testid="print-unavailable">
+        <div className="wgi-empty">
+          <h2>Today&rsquo;s calls could not load.</h2>
+          <p>This is not an empty day. Reload Home, then print from the live line.</p>
+          <Link href="/admin" className="wgi-empty-clear">
+            Reload Home
+          </Link>
+        </div>
+      </div>
+      <PrintSheetFooter total={0} chosen={[]} printRef={null} onClose={onClose} />
+    </>
   );
 }
 
-function PrintSheetContent({
+export function PrintSheetBody({
   open,
   lines,
   nowMs,
@@ -102,6 +70,7 @@ function PrintSheetContent({
   lines: readonly Line[];
   nowMs: number;
   closedCapped: boolean;
+  /** Home's search string at the moment the sheet opened. */
   search: string;
   printedAt: string;
   printedBy: string | null;
