@@ -3,12 +3,43 @@ import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { SETTLED_TOAST } from "@/design/toast-follow";
-import type { RequestCommand } from "@/domains/requests/contract/command";
+import { commandRequest } from "@/domains/requests/actions";
+import type {
+  RequestCommand,
+  RequestCommandInput,
+  RequestCommandOutcome,
+} from "@/domains/requests/contract/command";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 
-import { savedMessage } from "./record-card-model";
+import { failureFor, savedMessage } from "./record-card-model";
 import type { CardFailure } from "./record-card-model";
-import { failureOf, saveDecision } from "./record-card-save";
+
+class CardSaveError extends Error {
+  readonly failure: CardFailure;
+
+  constructor(failure: Readonly<CardFailure>, options?: Readonly<ErrorOptions>) {
+    super(failure.message, options);
+    this.name = "CardSaveError";
+    this.failure = failure;
+  }
+}
+
+function failureOf(cause: unknown): CardFailure {
+  return cause instanceof CardSaveError ? cause.failure : failureFor("unavailable");
+}
+
+async function saveDecision(
+  input: RequestCommandInput,
+): Promise<Extract<RequestCommandOutcome, { ok: true }>> {
+  let result: RequestCommandOutcome;
+  try {
+    result = await commandRequest(input);
+  } catch (reason) {
+    throw new CardSaveError(failureFor("unavailable"), { cause: reason });
+  }
+  if (result.ok) return result;
+  throw new CardSaveError(failureFor(result.code));
+}
 
 /* The commit: one decision sent, the feedback line it earns, and the three
    ways a save can fail. The save is one promise the

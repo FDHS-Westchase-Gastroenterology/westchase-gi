@@ -44,11 +44,10 @@ interface PortalReleaseContextValue {
   actionError: string | null;
   quickButtonRef: React.RefObject<HTMLButtonElement | null>;
   openHome: (animate: boolean) => void;
-  dismissHome: () => void;
+  dismiss: () => void;
   acknowledge: () => void;
   hide: () => void;
   toggleQuick: (animate: boolean) => void;
-  dismissQuick: () => void;
   openGuide: (navigator: Readonly<PortalNavigator>) => void;
 }
 
@@ -65,6 +64,22 @@ function usePortalRelease(): PortalReleaseContextValue {
   return context;
 }
 
+/** Tracks whether an activation came from a pointer or keyboard so motion only runs on pointer clicks. */
+function usePointerClick(handler: (animate: boolean) => void) {
+  const pointer = useRef(false);
+  return {
+    onPointerDown: () => {
+      pointer.current = true;
+    },
+    onKeyDown: () => {
+      pointer.current = false;
+    },
+    onClick: () => {
+      handler(pointer.current);
+    },
+  };
+}
+
 export function PortalReleaseProvider({
   children,
   eligible,
@@ -75,8 +90,7 @@ export function PortalReleaseProvider({
   initialState: PortalReleaseViewState;
 }>) {
   const pathname = usePathname();
-  const initiallyAvailable = initialState.status === "available";
-  const [available, setAvailable] = useState(initiallyAvailable);
+  const [available, setAvailable] = useState(initialState.status === "available");
   const [homeOpen, setHomeOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickMotion, setQuickMotion] = useState(true);
@@ -95,21 +109,16 @@ export function PortalReleaseProvider({
 
   useEffect(() => {
     if (previousPathname.current === pathname) return undefined;
-
     previousPathname.current = pathname;
     const frame = requestAnimationFrame(() => {
       setQuickOpen(false);
       if (pathname !== "/admin") setHomeOpen(false);
     });
-
     return () => {
       cancelAnimationFrame(frame);
     };
   }, [pathname]);
 
-  /* Every action reports the same way: an error stands until the next action
-     starts, and a refusal reads the same as a call that never arrived.
-     `settled` runs after either. */
   const runAction = useCallback(
     (
       action: (releaseId: string) => Promise<PortalReleaseActionResult>,
@@ -120,8 +129,7 @@ export function PortalReleaseProvider({
       startTransition(async () => {
         let ok = false;
         try {
-          const result = await action(PORTAL_RELEASE_BRIEFING.id);
-          ok = result.ok;
+          ok = (await action(PORTAL_RELEASE_BRIEFING.id)).ok;
         } catch {
           ok = false;
         }
@@ -130,6 +138,41 @@ export function PortalReleaseProvider({
       });
     },
     [],
+  );
+
+  const closePanels = useCallback(() => {
+    setHomeOpen(false);
+    setQuickOpen(false);
+  }, []);
+
+  const recordDismiss = useCallback(() => {
+    runAction(
+      recordPortalReleaseDismissAction,
+      "The summary closed, but the portal could not record that dismissal.",
+    );
+  }, [runAction]);
+
+  const dismiss = useCallback(() => {
+    closePanels();
+    recordDismiss();
+    requestAnimationFrame(() => quickButtonRef.current?.focus());
+  }, [closePanels, recordDismiss]);
+
+  const commitPreference = useCallback(
+    (
+      action: (releaseId: string) => Promise<PortalReleaseActionResult>,
+      failureMessage: string,
+      onSuccess: () => void,
+    ) => {
+      setActionPending(true);
+      runAction(action, failureMessage, (ok) => {
+        setActionPending(false);
+        if (!ok) return;
+        closePanels();
+        onSuccess();
+      });
+    },
+    [closePanels, runAction],
   );
 
   const openHome = useCallback(
@@ -142,48 +185,25 @@ export function PortalReleaseProvider({
     [runAction],
   );
 
-  const recordDismiss = useCallback(() => {
-    runAction(
-      recordPortalReleaseDismissAction,
-      "The summary closed, but the portal could not record that dismissal.",
-    );
-  }, [runAction]);
-
-  const dismissHome = useCallback(() => {
-    setHomeOpen(false);
-    recordDismiss();
-    requestAnimationFrame(() => quickButtonRef.current?.focus());
-  }, [recordDismiss]);
-
   const acknowledge = useCallback(() => {
-    setActionPending(true);
-    runAction(
+    commitPreference(
       acknowledgePortalReleaseAction,
       "The portal could not save that preference. The update will stay available so nothing is lost.",
-      (ok) => {
-        setActionPending(false);
-        if (!ok) return;
-        setHomeOpen(false);
-        setQuickOpen(false);
+      () => {
         requestAnimationFrame(() => quickButtonRef.current?.focus());
       },
     );
-  }, [runAction]);
+  }, [commitPreference]);
 
   const hide = useCallback(() => {
-    setActionPending(true);
-    runAction(
+    commitPreference(
       hidePortalReleaseAction,
       "The portal could not hide the update. It will remain available so the preference is not misrepresented.",
-      (ok) => {
-        setActionPending(false);
-        if (!ok) return;
+      () => {
         setHidden(true);
-        setHomeOpen(false);
-        setQuickOpen(false);
       },
     );
-  }, [runAction]);
+  }, [commitPreference]);
 
   const toggleQuick = useCallback(
     (animate: boolean) => {
@@ -198,12 +218,6 @@ export function PortalReleaseProvider({
     },
     [quickOpen, recordDismiss, runAction],
   );
-
-  const dismissQuick = useCallback(() => {
-    setQuickOpen(false);
-    recordDismiss();
-    requestAnimationFrame(() => quickButtonRef.current?.focus());
-  }, [recordDismiss]);
 
   const openGuide = useCallback(
     (navigator: Readonly<PortalNavigator>) => {
@@ -220,18 +234,12 @@ export function PortalReleaseProvider({
     [runAction],
   );
 
-  const handleEscape = useEffectEvent(() => {
-    setQuickOpen(false);
-    setHomeOpen(false);
-    recordDismiss();
-    requestAnimationFrame(() => quickButtonRef.current?.focus());
-  });
+  const handleEscape = useEffectEvent(dismiss);
 
   useEffect(() => {
     if (!quickOpen && !homeOpen) return undefined;
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      handleEscape();
+      if (event.key === "Escape") handleEscape();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => {
@@ -252,11 +260,10 @@ export function PortalReleaseProvider({
       actionError,
       quickButtonRef,
       openHome,
-      dismissHome,
+      dismiss,
       acknowledge,
       hide,
       toggleQuick,
-      dismissQuick,
       openGuide,
     }),
     [
@@ -264,8 +271,7 @@ export function PortalReleaseProvider({
       actionError,
       actionPending,
       available,
-      dismissHome,
-      dismissQuick,
+      dismiss,
       eligible,
       firstOpenMotion,
       guidePending,
@@ -291,15 +297,13 @@ export function PortalReleaseProvider({
   );
 }
 
+const SIGNAL_LINES = ["long", "medium", "short"] as const;
+
 function ReleaseSignal({
   animate,
   resolved,
   compact = false,
-}: Readonly<{
-  animate: boolean;
-  resolved: boolean;
-  compact?: boolean;
-}>) {
+}: Readonly<{ animate: boolean; resolved: boolean; compact?: boolean }>) {
   return (
     <span
       aria-hidden="true"
@@ -309,18 +313,12 @@ function ReleaseSignal({
       data-compact={compact}
     >
       <span className="release-signal__list">
-        <span className="release-signal__row">
-          <span className="release-signal__dot" />
-          <span className="release-signal__line release-signal__line--long" />
-        </span>
-        <span className="release-signal__row">
-          <span className="release-signal__dot" />
-          <span className="release-signal__line release-signal__line--medium" />
-        </span>
-        <span className="release-signal__row">
-          <span className="release-signal__dot" />
-          <span className="release-signal__line release-signal__line--short" />
-        </span>
+        {SIGNAL_LINES.map((size) => (
+          <span key={size} className="release-signal__row">
+            <span className="release-signal__dot" />
+            <span className={`release-signal__line release-signal__line--${size}`} />
+          </span>
+        ))}
       </span>
       <svg className="release-signal__check" viewBox="0 0 24 24">
         <path d="m6.5 12.5 3.3 3.3 7.7-8" />
@@ -329,17 +327,18 @@ function ReleaseSignal({
   );
 }
 
+const RELEASE_HIGHLIGHTS = [
+  ["Say what happened.", "Pick the call's real outcome — the portal sets the status itself."],
+  ["Save once.", "Outcome, call-again timing, and note save together."],
+  ["Work from the top.", "New requests and due call-agains rise. Scheduled requests stay visible."],
+] as const;
+
 function ReleaseSummary({
   animate,
   id,
   open,
   onClose,
-}: Readonly<{
-  animate: boolean;
-  id: string;
-  open: boolean;
-  onClose: () => void;
-}>) {
+}: Readonly<{ animate: boolean; id: string; open: boolean; onClose: () => void }>) {
   const router = useRouter();
   const { acknowledge, actionError, actionPending, guidePending, hide, openGuide } =
     usePortalRelease();
@@ -377,17 +376,7 @@ function ReleaseSummary({
       </div>
 
       <dl className="mt-5 divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
-        {[
-          [
-            "Say what happened.",
-            "Pick the call's real outcome — the portal sets the status itself.",
-          ],
-          ["Save once.", "Outcome, call-again timing, and note save together."],
-          [
-            "Work from the top.",
-            "New requests and due call-agains rise. Scheduled requests stay visible.",
-          ],
-        ].map(([term, detail], index) => {
+        {RELEASE_HIGHLIGHTS.map(([term, detail], index) => {
           const releaseRowStyle: React.CSSProperties = {};
           Object.assign(releaseRowStyle, { "--release-row": String(index) });
           return (
@@ -455,9 +444,8 @@ function ReleaseSummary({
 }
 
 export function PortalReleaseHomeAnnouncement() {
-  const { dismissHome, firstOpenMotion, homeOpen, openHome, announcementVisible } =
-    usePortalRelease();
-  const pointerActivation = useRef(false);
+  const { dismiss, firstOpenMotion, homeOpen, openHome, announcementVisible } = usePortalRelease();
+  const openProps = usePointerClick(openHome);
 
   if (!announcementVisible && !homeOpen) return null;
 
@@ -483,15 +471,7 @@ export function PortalReleaseHomeAnnouncement() {
           type="button"
           aria-controls="portal-release-home-summary"
           aria-expanded={homeOpen}
-          onPointerDown={() => {
-            pointerActivation.current = true;
-          }}
-          onKeyDown={() => {
-            pointerActivation.current = false;
-          }}
-          onClick={() => {
-            openHome(pointerActivation.current);
-          }}
+          {...openProps}
           className="release-open-button min-h-12"
         >
           <ReleaseSignal animate={firstOpenMotion} resolved={homeOpen} />
@@ -502,16 +482,16 @@ export function PortalReleaseHomeAnnouncement() {
         animate={firstOpenMotion}
         id="portal-release-home-summary"
         open={homeOpen}
-        onClose={dismissHome}
+        onClose={dismiss}
       />
     </aside>
   );
 }
 
 export function PortalReleaseUtility() {
-  const { available, dismissQuick, homeOpen, quickMotion, quickButtonRef, quickOpen, toggleQuick } =
+  const { available, dismiss, homeOpen, quickMotion, quickButtonRef, quickOpen, toggleQuick } =
     usePortalRelease();
-  const pointerActivation = useRef(false);
+  const toggleProps = usePointerClick(toggleQuick);
   const pathname = usePathname();
 
   if (!available || (pathname === "/admin" && homeOpen)) return null;
@@ -530,15 +510,7 @@ export function PortalReleaseUtility() {
           aria-expanded={quickOpen}
           data-animate={quickMotion}
           data-open={quickOpen}
-          onPointerDown={() => {
-            pointerActivation.current = true;
-          }}
-          onKeyDown={() => {
-            pointerActivation.current = false;
-          }}
-          onClick={() => {
-            toggleQuick(pointerActivation.current);
-          }}
+          {...toggleProps}
           className="release-quick-button"
         >
           <ReleaseSignal animate={false} resolved compact />
@@ -554,7 +526,7 @@ export function PortalReleaseUtility() {
           animate={quickMotion}
           id="portal-release-quick-summary"
           open={quickOpen}
-          onClose={dismissQuick}
+          onClose={dismiss}
         />
       </div>
     </aside>

@@ -3,6 +3,10 @@ import type { ReactNode } from "react";
 
 import { ChevronLeft } from "@/design/icons";
 
+function hasContent(node: ReactNode): boolean {
+  return node !== undefined && node !== null && node !== false && node !== "";
+}
+
 export function PortalPageHeader({
   title,
   description,
@@ -26,19 +30,10 @@ export function PortalPageHeader({
           </Link>
         ) : null}
         <h1 className="portal-page-title">{title}</h1>
-        {description !== undefined &&
-        description !== null &&
-        description !== false &&
-        description !== "" ? (
-          <p className="portal-page-description">{description}</p>
-        ) : null}
-        {meta !== undefined && meta !== null && meta !== false && meta !== "" ? (
-          <div className="portal-page-meta">{meta}</div>
-        ) : null}
+        {hasContent(description) ? <p className="portal-page-description">{description}</p> : null}
+        {hasContent(meta) ? <div className="portal-page-meta">{meta}</div> : null}
       </div>
-      {actions !== undefined && actions !== null && actions !== false && actions !== "" ? (
-        <div className="portal-page-actions print-hide">{actions}</div>
-      ) : null}
+      {hasContent(actions) ? <div className="portal-page-actions print-hide">{actions}</div> : null}
     </header>
   );
 }

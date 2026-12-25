@@ -10,7 +10,7 @@ import { practiceLocalDay } from "@/platform/time/week-calendar";
 import { BookButton, RecordBookingMain } from "@/portal/parts/booking/record-booking";
 import { useRecordBooking } from "@/portal/parts/booking/use-record-booking";
 import { dayHorizon } from "@/portal/parts/request-record/record-card-model";
-import { phoneParts } from "@/portal/parts/request-record/record-contact";
+import { phoneParts } from "@/portal/parts/request-record/record-sections";
 
 import { RecordNoteComposer } from "./record-note-composer";
 

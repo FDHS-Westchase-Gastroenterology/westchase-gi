@@ -163,16 +163,9 @@ export function TourProvider({
 
 /* ---------- Targets: the controls a step rings ---------- */
 
-interface Box {
-  readonly top: number;
-  readonly left: number;
-  readonly width: number;
-  readonly height: number;
-}
-
 interface Measure {
   readonly step: string;
-  readonly box: Box;
+  readonly box: DOMRect;
   /** The controls ringed, or the heading the tip falls back to. */
   readonly elements: readonly Element[];
   /** False when the step's controls are missing and the tip stands by the heading. */
@@ -193,7 +186,7 @@ function resolveTargets(targets: readonly string[]): Element[] {
   return [];
 }
 
-function unionBox(elements: readonly Element[]): Box {
+function unionBox(elements: readonly Element[]): DOMRect {
   let top = Infinity;
   let left = Infinity;
   let right = -Infinity;
@@ -205,14 +198,14 @@ function unionBox(elements: readonly Element[]): Box {
     right = Math.max(right, rect.right);
     bottom = Math.max(bottom, rect.bottom);
   }
-  return { top, left, width: right - left, height: bottom - top };
+  return new DOMRect(left, top, right - left, bottom - top);
 }
 
-function sameBox(a: Readonly<Box>, b: Readonly<Box>): boolean {
+function sameBox(a: DOMRectReadOnly, b: DOMRectReadOnly): boolean {
   return a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height;
 }
 
-function offscreen(box: Readonly<Box>): boolean {
+function offscreen(box: DOMRectReadOnly): boolean {
   return box.top < 0 || box.top + box.height > window.innerHeight;
 }
 
@@ -278,10 +271,12 @@ function useTourTarget(step: Readonly<TourStep>, enabled: boolean): Measure | nu
       attributes: true,
       attributeFilter: ["data-tour", "data-open", "data-ending-style", "class", "hidden"],
     });
-    window.addEventListener("scroll", schedule, { capture: true, passive: true });
-    window.addEventListener("resize", schedule);
-    document.addEventListener("transitionend", schedule, true);
-    document.addEventListener("animationend", schedule, true);
+    const controller = new AbortController();
+    const { signal } = controller;
+    window.addEventListener("scroll", schedule, { capture: true, passive: true, signal });
+    window.addEventListener("resize", schedule, { signal });
+    document.addEventListener("transitionend", schedule, { capture: true, signal });
+    document.addEventListener("animationend", schedule, { capture: true, signal });
     const fallbackTimer = setTimeout(schedule, FALLBACK_MS);
     schedule();
 
@@ -290,10 +285,7 @@ function useTourTarget(step: Readonly<TourStep>, enabled: boolean): Measure | nu
       clearTimeout(fallbackTimer);
       mutations.disconnect();
       resize.disconnect();
-      window.removeEventListener("scroll", schedule, { capture: true });
-      window.removeEventListener("resize", schedule);
-      document.removeEventListener("transitionend", schedule, true);
-      document.removeEventListener("animationend", schedule, true);
+      controller.abort();
     };
   }, [enabled, step]);
 
@@ -344,10 +336,7 @@ function TourTip({ state }: Readonly<{ state: TourState }>) {
     if (measure === null) return null;
     const elements = measure.elements;
     return {
-      getBoundingClientRect: () => {
-        const box = unionBox(elements);
-        return DOMRect.fromRect({ x: box.left, y: box.top, width: box.width, height: box.height });
-      },
+      getBoundingClientRect: () => unionBox(elements),
       contextElement: elements[0],
     };
   }, [measure]);

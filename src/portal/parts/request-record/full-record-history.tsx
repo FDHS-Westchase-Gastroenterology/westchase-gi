@@ -29,9 +29,8 @@ import {
   ScrollBar,
 } from "@/design/ui/scroll-area";
 
-import type { HistoryDay, HistoryRow } from "./record-sections";
-import type { HistoryIcon } from "./request-history";
-import { CARD } from "./sheet-coexistence";
+import type { HistoryDay, HistoryIcon, HistoryRow } from "./record-sections";
+import { CARD, HISTORY_POPOVER } from "./sheet-coexistence";
 
 import "./request-record.css";
 import "@/portal/parts/booking/booking.css";
@@ -245,7 +244,7 @@ export function RecordHistory({
     if (!byFocus.current || !handle.isOpen) return;
     if (
       next instanceof Element &&
-      (event.currentTarget.contains(next) || next.closest(".wgi-history-popover") !== null)
+      (event.currentTarget.contains(next) || next.closest(HISTORY_POPOVER) !== null)
     )
       return;
     handle.close();

@@ -7,14 +7,15 @@ import {
   prepareStatusRequestPrintPacket,
 } from "@/domains/requests/server/request-print";
 import { requireRole } from "@/platform/session/auth";
-import { packetChoice, retryHref } from "@/portal/parts/print-requests/packet-choice";
-import type { PacketChoice } from "@/portal/parts/print-requests/packet-choice";
-import { PrintPacket } from "@/portal/parts/print-requests/print-packet";
 import {
   InvalidPrintList,
   MissingRequest,
+  packetChoice,
+  PrintPacket,
   PrintUnavailable,
-} from "@/portal/parts/print-requests/print-packet-states";
+  retryHref,
+} from "@/portal/parts/print-requests/print-packet";
+import type { PacketChoice } from "@/portal/parts/print-requests/print-packet";
 
 export const metadata: Metadata = {
   title: "Print appointment requests | Staff portal",

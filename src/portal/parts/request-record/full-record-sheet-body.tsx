@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 import { ChevronRight } from "@/design/icons";
 import { Button } from "@/design/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/design/ui/collapsible";
 import {
   formatReceived,
   LOCATION_LABELS,
@@ -12,7 +13,6 @@ import {
 } from "@/domains/requests/contract/format";
 import type { FullRecord } from "@/domains/requests/contract/record";
 
-import { HomeCollapsible, HomeCollapsiblePanel, HomeCollapsibleTrigger } from "./collapsible";
 import { RecordHistory } from "./full-record-history";
 import { detailsSummary, originLabel, WEBSITE_ORIGIN } from "./record-sections";
 import type { LatestNote, ReadOutcome, RecordSections } from "./record-sections";
@@ -144,8 +144,8 @@ export function LatestNoteBlock({ note }: Readonly<{ note: LatestNote }>) {
 function RequestDetails({ record }: Readonly<{ record: FullRecord }>) {
   const origin = originLabel(record);
   return (
-    <HomeCollapsible className="wgi-sheet-section">
-      <HomeCollapsibleTrigger>
+    <Collapsible className="wgi-disclosure wgi-sheet-section">
+      <CollapsibleTrigger className="wgi-disclosure-trigger">
         <span className="wgi-disclosure-chevron">
           <ChevronRight width={16} height={16} />
         </span>
@@ -155,8 +155,8 @@ function RequestDetails({ record }: Readonly<{ record: FullRecord }>) {
             <span>{detailsSummary(record)}</span>
           </span>
         </span>
-      </HomeCollapsibleTrigger>
-      <HomeCollapsiblePanel>
+      </CollapsibleTrigger>
+      <CollapsibleContent motion="none" className="wgi-disclosure-panel">
         <dl className="wgi-sheet-dl">
           <dt>Office</dt>
           <dd>{LOCATION_LABELS[record.location]}</dd>
@@ -177,8 +177,8 @@ function RequestDetails({ record }: Readonly<{ record: FullRecord }>) {
             </>
           ) : null}
         </dl>
-      </HomeCollapsiblePanel>
-    </HomeCollapsible>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

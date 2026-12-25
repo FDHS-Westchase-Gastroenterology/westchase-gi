@@ -437,8 +437,7 @@ read shows as a failure, never as an empty list.
 ```text
 RecordCard                                           portal/parts/request-record/record-card.tsx
   └─ useRecordCommit()                               portal/parts/request-record/use-record-commit.ts
-      └─ saveDecision()                              portal/parts/request-record/record-card-save.ts
-          └─ commandRequest()                        domains/requests/actions.ts, requireRole
+      └─ commandRequest()                            domains/requests/actions.ts, requireRole
               └─ executeRequestCommand()             domains/requests/server/commands.ts
                   └─ portal_execute_request_command ► requests, request_transitions, request_events,
                                                       audit_log, request_command_receipts
@@ -1080,12 +1079,12 @@ the adapter or database. The matching change-type check matrix is
 | --- | --- | --- |
 | Intake fields or persistence | `domains/requests/contract/intake.ts` | `site/components/appointment/AppointmentForm.tsx`, both handlers under `app/api/requests/`, `domains/requests/server/intake.ts`, the owning database function |
 | States, commands, or what a status is called | `domains/requests/contract/workflow.ts` | `command.ts` beside it, `domains/requests/server/commands.ts`, `domains/requests/actions.ts`, `portal_execute_request_command` |
-| The record card's questions and Save | `portal/parts/request-record/record-card-model.ts` | `record-card.tsx`, `use-record-commit.ts`, `record-card-save.ts` |
+| The record card's questions and Save | `portal/parts/request-record/record-card-model.ts` | `record-card.tsx`, `use-record-commit.ts` |
 | Queue order and attention groups | `domains/requests/server/queue-attention.ts` | `domains/requests/server/queue.ts`, `portal_read_request_worklist` |
 | What a line says | `domains/requests/server/home-line-for.ts` | `home-line.ts` and `format.ts` in `domains/requests/contract/` |
 | Home's list, rows, or detached card | `portal/screens/home/worklist/` | `portal/screens/home/dashboard/home-dashboard.tsx` |
 | Filters | `domains/requests/contract/filters.ts` | `portal/parts/request-filters/`, which the print sheet also uses |
-| The full-record sheet or its history | `record-sections.ts` and `request-history.ts` in `portal/parts/request-record/` | `full-record-sheet.tsx`, `domains/requests/server/record-reads.ts`; the printed page renders the same sections |
+| The full-record sheet or its history | `portal/parts/request-record/record-sections.ts` | `full-record-sheet.tsx`, `domains/requests/server/record-reads.ts`; the printed page renders the same sections |
 | Booking from a record | `portal/parts/booking/use-record-booking.ts` | `domains/booking/actions.ts`, `domains/booking/server/register.ts`, `domains/scheduling/server/service.ts` |
 | Adding a request | `portal/parts/add-request/staff-request-form.tsx` | `domains/requests/server/staff-request.ts`, `portal_create_staff_request` |
 | Printing requests | `domains/requests/server/request-print.ts` | `app/admin/(portal)/requests/print/page.tsx`, `portal/parts/print-requests/` |

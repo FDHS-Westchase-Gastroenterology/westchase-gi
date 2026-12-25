@@ -9,8 +9,7 @@ import { presentationStatus } from "@/domains/requests/contract/workflow";
 import { LineStatusBadge } from "@/portal/parts/request-filters/badge";
 
 import { SheetBody } from "./full-record-sheet-body";
-import { phoneParts } from "./record-contact";
-import { attemptsLabel, recordSections } from "./record-sections";
+import { attemptsLabel, phoneParts, recordSections } from "./record-sections";
 import type { RecordSections } from "./record-sections";
 import { RecordSheetFrame, SheetContactRow, SheetTitleRow } from "./record-sheet-frame";
 import { CARD_BUTTON } from "./sheet-coexistence";

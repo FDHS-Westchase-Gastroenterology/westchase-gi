@@ -1,4 +1,4 @@
-import { SettingsPaneLinks } from "@/portal/parts/shell/navigation/settings-nav";
+import { SettingsPaneLinks } from "@/portal/parts/shell/navigation/portal-nav";
 
 /* The Settings window (issue #352). From 60rem the portal sidebar becomes
    Settings' own list (settings-nav.tsx); below it the panes sit in a row of

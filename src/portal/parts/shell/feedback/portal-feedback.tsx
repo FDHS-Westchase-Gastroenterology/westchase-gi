@@ -3,9 +3,9 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
-export type PortalFeedbackTone = "status" | "alert";
+type PortalFeedbackTone = "status" | "alert";
 
-export interface PortalFeedback {
+interface PortalFeedback {
   readonly source: string;
   readonly tone: PortalFeedbackTone;
   readonly message: string;

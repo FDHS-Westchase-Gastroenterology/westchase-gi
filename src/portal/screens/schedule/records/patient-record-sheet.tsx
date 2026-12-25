@@ -22,8 +22,7 @@ import {
   LatestNoteBlock,
   PatientMessage,
 } from "@/portal/parts/request-record/full-record-sheet-body";
-import { phoneParts } from "@/portal/parts/request-record/record-contact";
-import { recordSections } from "@/portal/parts/request-record/record-sections";
+import { phoneParts, recordSections } from "@/portal/parts/request-record/record-sections";
 import {
   RecordSheetFrame,
   SheetContactRow,

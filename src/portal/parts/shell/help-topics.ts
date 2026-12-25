@@ -5,7 +5,7 @@
 
 import type { StaffRole } from "@/platform/session/roles";
 
-export type HelpGroupId = "schedule" | "patients" | "settings";
+type HelpGroupId = "schedule" | "patients" | "settings";
 
 export interface HelpGroup {
   readonly id: HelpGroupId;
@@ -24,7 +24,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
 export type HelpText = string;
 
 /** One run of a paragraph, plain or bold. */
-export interface HelpSegment {
+interface HelpSegment {
   readonly text: string;
   readonly strong: boolean;
 }

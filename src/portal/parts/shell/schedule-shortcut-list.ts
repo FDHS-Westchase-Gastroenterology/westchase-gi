@@ -1,14 +1,14 @@
 /* The Schedule's keyboard shortcuts, as its `?` list names them (issue #351) and Help's Keyboard
    card repeats them (issue #358). One list, so the two never disagree. Browser-safe. */
 
-export interface Shortcut {
+interface Shortcut {
   readonly keys: readonly string[];
   readonly does: string;
   /** Help's Keyboard card shows the shortcuts that carry its shorter wording. */
   readonly help?: string;
 }
 
-export interface ShortcutGroup {
+interface ShortcutGroup {
   readonly title: string;
   readonly shortcuts: readonly Shortcut[];
 }
@@ -53,7 +53,7 @@ export const HELP_SHORTCUTS: readonly (Shortcut & { readonly help: string })[] =
 );
 
 /** The spoken name of a key, where its glyph says nothing to a screen reader. */
-export const SPOKEN_KEYS: ReadonlyMap<string, string> = new Map([
+const SPOKEN_KEYS: ReadonlyMap<string, string> = new Map([
   ["↑", "Up arrow"],
   ["↓", "Down arrow"],
   ["←", "Left arrow"],

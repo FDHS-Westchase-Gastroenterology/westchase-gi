@@ -167,4 +167,4 @@ function HelpButton({
   );
 }
 
-export { HelpAnswer, HelpButton, HelpRichText };
+export { HelpAnswer, HelpButton };
