@@ -930,7 +930,7 @@ types. `function-types.ts` derives each call's TypeScript arguments from it.
 `command-signature.ts` signs commands. The database stores the signature beside the retry key, so
 the same key with different work is refused. Stored signatures outlive a deploy: the bytes must not
 change, and `test/unit/db/command-signature.test.ts` holds them.
-`command.ts` signs and sends one command with `callCommand`.
+`command.ts` validates, signs, and sends one command with `checkedCommand`.
 `checked-call.ts` makes a read, or an unsigned write, whose input is checked first. `checkedCall` takes
 the function's name, the input's schema, how the input becomes arguments, and the reply's schema.
 

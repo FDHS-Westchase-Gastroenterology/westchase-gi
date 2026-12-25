@@ -38,6 +38,11 @@ import type {
   ChangeRecipientCompatibilityResult,
 } from "./recipient-compatibility";
 
+/**
+ * PGRST202 is PostgREST's stable schema-cache signal for a function signature
+ * it cannot find. No other failure may reopen the non-atomic compatibility
+ * path: permissions, validation, and infrastructure errors must fail closed.
+ */
 const isRecipientRpcMissing = (sqlstate: string) => sqlstate === "PGRST202";
 const addFailureCode = (sqlstate: string): "conflict" | "unavailable" =>
   sqlstate === "23505" ? "conflict" : "unavailable";
