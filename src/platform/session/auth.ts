@@ -16,7 +16,7 @@ import { parsePasswordAuthFlow } from "./password-flow";
 import type { PasswordAuthFlow } from "./password-flow";
 import { STAFF_ROLES } from "./roles";
 import type { StaffRole } from "./roles";
-import { serverClient } from "./server-client";
+import { bufferedServerClient } from "./server-client";
 import { STAFF_TOURS, STAFF_TOUR_STATUSES, roleTour, toursForRole } from "./tours";
 import type { StaffTour, StaffTourStatus } from "./tours";
 
@@ -166,12 +166,13 @@ export async function resolveStaffAuthState(
  */
 export async function getVerifiedStaffAuthState(): Promise<PortalStaffAuthState | null> {
   try {
-    const authClient = await serverClient();
+    const { client: authClient, commitCookies } = await bufferedServerClient();
     const {
       data: { user },
       error,
     } = await authClient.auth.getUser();
     if (authGaveNoAnswer(error)) throw new PortalUnavailableError();
+    commitCookies();
     if (error !== null || user === null) return null;
     return await resolveStaffAuthState(user);
   } catch (error) {

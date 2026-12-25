@@ -34,3 +34,18 @@ export function serviceClient() {
 }
 
 export type ServiceClient = ReturnType<typeof serviceClient>;
+
+/**
+ * Privileged client that keeps postgrest-js's longer retry schedule (1, 2, 4 s) without layering
+ * `boundedReadFetch`'s inner retry on top. Pass an explicit `.abortSignal(...)` on reads.
+ */
+export function retryingServiceClient() {
+  return createClient(supabaseUrl(), serviceRoleKey(), {
+    auth: {
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      persistSession: false,
+    },
+    db: { retry: true },
+  });
+}

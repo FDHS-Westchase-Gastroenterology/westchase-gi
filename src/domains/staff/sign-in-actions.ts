@@ -45,7 +45,7 @@ export interface ResetRequestResult {
 
 export interface ConfirmAuthResult {
   readonly ok: false;
-  readonly code: "invalid_link";
+  readonly code: "invalid_link" | "unavailable";
   readonly error: string;
 }
 
@@ -64,6 +64,8 @@ const SET_PASSWORD_ERROR =
   "We couldn’t use that password. Choose a different password and try again. If the problem continues, ask your portal administrator for help.";
 const SET_PASSWORD_UNAVAILABLE =
   "The portal can’t be reached right now. Your password was not changed. Wait a moment, then try again.";
+const AUTH_LINK_UNAVAILABLE =
+  "The portal can’t be reached right now. Wait a moment, then try again.";
 const INVITE_PASSWORD_UPDATED_INCOMPLETE =
   "Your password was changed, but account setup could not finish. Ask your portal administrator for a new invitation.";
 const RECOVERY_PASSWORD_UPDATED_INCOMPLETE =
@@ -400,7 +402,10 @@ export async function confirmAuthLinkAction(
     // The database onboarding state, never the token type, decides purpose.
     const flow = staff.onboardedAt !== null && staff.onboardedAt !== "" ? "recovery" : "invite";
     await establishPasswordAuthFlow(flow, staff.id);
-  } catch {
+  } catch (error) {
+    if (error instanceof PortalUnavailableError) {
+      return { ok: false, code: "unavailable", error: AUTH_LINK_UNAVAILABLE };
+    }
     try {
       const supabase = await serverClient();
       await supabase.auth.signOut({ scope: "local" });
@@ -530,7 +535,15 @@ export async function recoverPasswordAction(
       staff = verifiedStaff;
       flow = "recovery";
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof PortalUnavailableError) {
+      return {
+        ok: false,
+        code: "unavailable",
+        error: SET_PASSWORD_UNAVAILABLE,
+        changeCommitted: false,
+      };
+    }
     try {
       await clearPasswordAuthFlow();
       await supabase.auth.signOut({ scope: "local" });

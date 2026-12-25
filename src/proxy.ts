@@ -7,7 +7,7 @@ import { z } from "zod";
 import { LOCALE_COOKIE, localeSet, locales } from "./domains/practice/site";
 import type { Locale } from "./domains/practice/site";
 import { INTAKE_FIELDS } from "./domains/requests/contract/intake";
-import { AUTH_READ_DEADLINE_MS, boundedReadFetch } from "./platform/http/bounded-reads";
+import { AUTH_READ_DEADLINE_MS, boundedAuthFetch } from "./platform/http/bounded-reads";
 import { authGaveNoAnswer } from "./platform/session/availability";
 
 // Legacy URL hygiene (Next 16 proxy convention — middleware.ts is
@@ -150,22 +150,27 @@ async function protectAdminRequest(request: NextRequest): Promise<NextResponse> 
     return applySessionUpdates(response, [], {});
   }
 
+  const cookieJar = new Map(request.cookies.getAll().map(({ name, value }) => [name, value]));
   const pendingCookies: PendingCookie[] = [];
   const pendingHeaders: Record<string, string> = {};
   const supabase = createServerClient(config.url, config.key, {
     cookies: {
       getAll() {
-        return request.cookies.getAll();
+        return [...cookieJar.entries()].map(([name, value]) => ({ name, value }));
       },
       setAll(cookiesToSet, headers) {
         for (const cookie of cookiesToSet) {
-          request.cookies.set(cookie.name, cookie.value);
+          if (cookie.value === "" || cookie.options.maxAge === 0) {
+            cookieJar.delete(cookie.name);
+          } else {
+            cookieJar.set(cookie.name, cookie.value);
+          }
           pendingCookies.push(cookie);
         }
         Object.assign(pendingHeaders, headers);
       },
     },
-    global: { fetch: boundedReadFetch(AUTH_READ_DEADLINE_MS) },
+    global: { fetch: boundedAuthFetch(AUTH_READ_DEADLINE_MS) },
   });
 
   let authenticated = false;
@@ -178,14 +183,31 @@ async function protectAdminRequest(request: NextRequest): Promise<NextResponse> 
     // Provider failures fail closed for protected portal routes.
   }
 
+  // Only forward mutated session cookies when Auth actually answered; an outage refresh failure
+  // Must not wipe staff cookies or hide them from downstream Server Actions.
+  if (!unavailable) {
+    for (const { name, value } of pendingCookies) {
+      request.cookies.set(name, value);
+    }
+  }
+
+  /* Next.js Server Actions expect an RSC payload, not raw JSON 503. Let them reach their own
+     requireRole / getVerifiedStaffAuthState check during an outage so forms keep typed drafts. */
+  const isServerAction = request.headers.has("next-action");
   const response =
     !isPublicAuthPath && !isReviewFlyerAssetPath && !authenticated
       ? unavailable
-        ? unavailableAdminResponse(request)
+        ? isServerAction
+          ? NextResponse.next({ request })
+          : unavailableAdminResponse(request)
         : unauthenticatedAdminResponse(request)
       : NextResponse.next({ request });
 
-  return applySessionUpdates(response, pendingCookies, pendingHeaders);
+  return applySessionUpdates(
+    response,
+    unavailable ? [] : pendingCookies,
+    unavailable ? {} : pendingHeaders,
+  );
 }
 
 export async function proxy(request: NextRequest) {

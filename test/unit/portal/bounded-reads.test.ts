@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
 import { serviceClient } from "@/platform/database/service-client";
-import { boundedReadFetch } from "@/platform/http/bounded-reads";
+import { boundedAuthFetch, boundedReadFetch } from "@/platform/http/bounded-reads";
 
 const URL_UNDER_TEST = "https://outage-test.supabase.co/rest/v1/thing";
 const LONG_MS = 5000;
@@ -145,5 +145,30 @@ void describe("serviceClient", () => {
     await serviceClient().rpc("portal_command").abortSignal(signal);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].signal, signal);
+  });
+});
+
+void describe("boundedAuthFetch", () => {
+  const REFRESH_URL = "https://outage-test.supabase.co/auth/v1/token?grant_type=refresh_token";
+  const PASSWORD_URL = "https://outage-test.supabase.co/auth/v1/token?grant_type=password";
+
+  void it("fails fast as 408 when refresh_token gets 503, drops, or hangs", async () => {
+    for (const answer of [503, "network", "hang"] as const) {
+      calls = [];
+      answers = [answer];
+      const response = await boundedAuthFetch(20)(REFRESH_URL, { method: "POST" });
+      assert.equal(response.status, 408);
+      assert.equal(calls.length, 1);
+    }
+  });
+
+  void it("leaves 400 refresh refusals and password sign-in untouched", async () => {
+    answers = [400];
+    assert.equal((await boundedAuthFetch(LONG_MS)(REFRESH_URL, { method: "POST" })).status, 400);
+
+    calls = [];
+    answers = [503];
+    assert.equal((await boundedAuthFetch(LONG_MS)(PASSWORD_URL, { method: "POST" })).status, 503);
+    assert.deepEqual(calls, [{ method: "POST", signal: null }]);
   });
 });

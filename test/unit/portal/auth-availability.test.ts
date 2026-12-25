@@ -11,8 +11,15 @@ import type { Json } from "@/platform/json";
    stand-in for Supabase. Only `cookies()` is replaced, because it needs a live Next.js request. */
 
 const cookieJar: { name: string; value: string }[] = [];
+const cookieWrites: { name: string; value: string }[] = [];
 Object.assign(globalThis, {
-  testCookieStore: { getAll: () => cookieJar, get: () => null, set: () => null },
+  testCookieStore: {
+    getAll: () => cookieJar,
+    get: () => null,
+    set: (name: string, value: string) => {
+      cookieWrites.push({ name, value });
+    },
+  },
 });
 registerHooks({
   resolve: (specifier, context, nextResolve) =>
@@ -117,6 +124,7 @@ beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "unit-publishable";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "unit-service";
   cookieJar.length = 0;
+  cookieWrites.length = 0;
   calls = [];
   supabase = {
     keys: ok(SIGNING_KEYS),
@@ -212,6 +220,21 @@ void describe("requireRole", () => {
       );
     });
   }
+  void it("does not wipe cookies when an expired token hits a refresh outage", async () => {
+    for (const token of [
+      DOWN,
+      "dropped",
+      { status: 408, body: { message: "timed out" } },
+      { status: 429, body: { message: "slow down" } },
+    ] as const) {
+      cookieJar.length = 0;
+      cookieWrites.length = 0;
+      signIn({ expired: true });
+      supabase.token = token;
+      await assert.rejects(getSessionUser(), PortalUnavailableError);
+      assert.deepEqual(cookieWrites, []);
+    }
+  });
 });
 
 void describe("route handlers in an outage", () => {
@@ -226,11 +249,18 @@ void describe("route handlers in an outage", () => {
 });
 
 void describe("the proxy", () => {
-  const ask = async (path: string, method = "GET") =>
+  const ask = async (
+    path: string,
+    method = "GET",
+    extraHeaders: Readonly<Record<string, string>> = {},
+  ) =>
     proxy(
       new NextRequest(`${ORIGIN}${path}`, {
         method,
-        headers: { cookie: cookieJar.map(({ name, value }) => `${name}=${value}`).join("; ") },
+        headers: {
+          cookie: cookieJar.map(({ name, value }) => `${name}=${value}`).join("; "),
+          ...extraHeaders,
+        },
       }),
     );
   const passedOn = (response: Response) => response.headers.get("x-middleware-next") === "1";
@@ -271,6 +301,19 @@ void describe("the proxy", () => {
     assert.deepEqual(calls, []);
   });
 
+  void it("passes Server Action POSTs through during an outage without wiping cookies", async () => {
+    signIn({ expired: true });
+    supabase.token = { status: 429, body: { message: "slow down" } };
+
+    const page = await ask("/admin/schedule");
+    assert.equal(page.headers.get("x-middleware-rewrite"), `${ORIGIN}/admin/unavailable`);
+    assert.deepEqual(page.cookies.getAll(), []);
+
+    const serverAction = await ask("/admin/schedule", "POST", { "next-action": "act_123" });
+    assert.equal(passedOn(serverAction), true);
+    assert.deepEqual(serverAction.cookies.getAll(), []);
+  });
+
   void it("still opens the sign-in page then", async () => {
     signIn();
     supabase.keys = DOWN;
@@ -283,6 +326,7 @@ void describe("authGaveNoAnswer", () => {
     assert.equal(authGaveNoAnswer(null), false);
     assert.equal(authGaveNoAnswer(new AuthSessionMissingError()), false);
     assert.equal(authGaveNoAnswer(new AuthApiError("no", 403, "bad_jwt")), false);
+    assert.equal(authGaveNoAnswer(new AuthApiError("down", 507, "server_error")), true);
     assert.equal(authGaveNoAnswer(new AuthRetryableFetchError("down", 503)), true);
     assert.equal(authGaveNoAnswer(new AuthRetryableFetchError("timed out", 0)), true);
   });

@@ -10,8 +10,9 @@ const RETRY_WAIT_MS = 150;
 /** The statuses postgrest-js retries: the service, or Cloudflare in front of it, is unavailable. */
 const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([503, 520]);
 
-/** Ends early on an abort; the fetch that follows then rejects with the signal's own reason. */
-async function pause(signal: AbortSignal): Promise<void> {
+/** Ends early on an abort; the caller then rejects with the signal's own reason. */
+function pause(signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve();
   return new Promise((resolve) => {
     const finish = () => {
       clearTimeout(timer);
@@ -23,6 +24,36 @@ async function pause(signal: AbortSignal): Promise<void> {
   });
 }
 
+function requestMethod(input: string | URL | Request, init?: RequestInit): string {
+  return (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+}
+
+function combinedSignal(
+  input: string | URL | Request,
+  init: RequestInit | undefined,
+  deadlineMs: number,
+): { readonly callerSignal: AbortSignal | null; readonly signal: AbortSignal } {
+  const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : null);
+  const deadline = AbortSignal.timeout(deadlineMs);
+  return {
+    callerSignal,
+    signal: callerSignal === null ? deadline : AbortSignal.any([callerSignal, deadline]),
+  };
+}
+
+function isRefreshTokenRequest(input: string | URL | Request, method: string): boolean {
+  if (method !== "POST") return false;
+  try {
+    const url = new URL(input instanceof Request ? input.url : input);
+    return (
+      url.pathname.endsWith("/auth/v1/token") &&
+      url.searchParams.get("grant_type") === "refresh_token"
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * `fetch` for a Supabase client. A GET or HEAD is tried once more after 150 ms when it gets no
  * answer or 503, and both tries share one deadline. Any other method goes to `fetch` untouched:
@@ -30,12 +61,10 @@ async function pause(signal: AbortSignal): Promise<void> {
  */
 export function boundedReadFetch(deadlineMs: number): typeof fetch {
   return async (input, init) => {
-    const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+    const method = requestMethod(input, init);
     if (method !== "GET" && method !== "HEAD") return fetch(input, init);
 
-    const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : null);
-    const deadline = AbortSignal.timeout(deadlineMs);
-    const signal = callerSignal === null ? deadline : AbortSignal.any([callerSignal, deadline]);
+    const { signal } = combinedSignal(input, init, deadlineMs);
 
     try {
       const response = await fetch(input, { ...init, signal });
@@ -45,6 +74,35 @@ export function boundedReadFetch(deadlineMs: number): typeof fetch {
       if (signal.aborted) throw error;
     }
     await pause(signal);
+    signal.throwIfAborted();
     return fetch(input, { ...init, signal });
+  };
+}
+
+/**
+ * `fetch` for a Supabase Auth client. GET/HEAD reads use `boundedReadFetch`. Refresh-token POSTs
+ * share the same deadline and fail fast as 408 on 5xx, network drops, or timeout so auth-js exits
+ * its 30 s retry loop without re-sending a rotating refresh token. Callers must discard session
+ * cookie deletions whenever `authGaveNoAnswer` is true. Other writes pass through untouched.
+ */
+export function boundedAuthFetch(deadlineMs: number): typeof fetch {
+  const read = boundedReadFetch(deadlineMs);
+  return async (input, init) => {
+    const method = requestMethod(input, init);
+    if (!isRefreshTokenRequest(input, method)) return read(input, init);
+
+    const { callerSignal, signal } = combinedSignal(input, init, deadlineMs);
+
+    try {
+      const response = await fetch(input, { ...init, signal });
+      if (response.status >= 500) {
+        await response.body?.cancel();
+        return Response.json({ message: "Unavailable" }, { status: 408 });
+      }
+      return response;
+    } catch (error) {
+      if (callerSignal?.aborted === true) throw error;
+      return Response.json({ message: "Unavailable" }, { status: 408 });
+    }
   };
 }

@@ -27,6 +27,8 @@ export function nullWhenUnavailable(error: Error): null {
 /** Whether Auth failed to answer, as opposed to answering that there is no valid session. */
 export function authGaveNoAnswer(error: AuthError | null): boolean {
   if (error === null) return false;
-  if (isAuthApiError(error)) return error.status === 408 || error.status === 429;
+  if (isAuthApiError(error)) {
+    return error.status === 408 || error.status === 429 || error.status >= 500;
+  }
   return isAuthRetryableFetchError(error) || error.name === "AuthUnknownError";
 }

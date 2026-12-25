@@ -7,6 +7,7 @@ import {
   establishPasswordAuthFlow,
   resolveStaffAuthState,
 } from "@/platform/session/auth";
+import { PortalUnavailableError } from "@/platform/session/availability";
 import { serverClient } from "@/platform/session/server-client";
 
 function trustedRedirect(path: string): NextResponse {
@@ -47,7 +48,13 @@ export async function GET(request: NextRequest) {
       staff.id,
     );
     return trustedRedirect("/admin/set-password");
-  } catch {
+  } catch (error) {
+    if (error instanceof PortalUnavailableError) {
+      return new NextResponse("Portal authentication is unavailable.", {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
     try {
       const supabase = await serverClient();
       await supabase.auth.signOut({ scope: "local" });
