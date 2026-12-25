@@ -582,7 +582,7 @@ export async function resendStaffInviteMutation(input: Json): Promise<InviteStaf
   if (profileError) {
     return failure("unavailable", "The staff invitation could not be read.");
   }
-  if (profile === null || !profile.active) {
+  if (profile?.active !== true) {
     return failure("not_found", "Pending staff invitation not found.");
   }
   if (profile.onboarded_at !== null) {

@@ -85,11 +85,7 @@ function LanguageMenu({ locale, label }: Readonly<{ locale: Locale; label: strin
     if (!open) return undefined;
     function onClick(e: MouseEvent) {
       const target = e.target;
-      if (
-        !(target instanceof Node) ||
-        wrapRef.current === null ||
-        !wrapRef.current.contains(target)
-      ) {
+      if (!(target instanceof Node) || wrapRef.current?.contains(target) !== true) {
         setOpen(false);
       }
     }
@@ -172,11 +168,7 @@ export function Header({ locale, dict }: Readonly<HeaderProps>) {
   useEffect(() => {
     function onClick(e: MouseEvent) {
       const target = e.target;
-      if (
-        !(target instanceof Node) ||
-        barRef.current === null ||
-        !barRef.current.contains(target)
-      ) {
+      if (!(target instanceof Node) || barRef.current?.contains(target) !== true) {
         setOpen(null);
       }
     }
@@ -263,7 +255,7 @@ export function Header({ locale, dict }: Readonly<HeaderProps>) {
               alt=""
               width={300}
               height={146}
-              priority
+              preload
               className="h-14 w-auto flex-none sm:h-[4.25rem]"
             />
             <span className="min-w-0 leading-tight">

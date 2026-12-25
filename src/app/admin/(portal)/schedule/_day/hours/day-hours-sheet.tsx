@@ -95,7 +95,7 @@ import type { HoursDraft, HoursWindow, RowCheck, SavedChange } from "./day-hours
    - A save closes the sheet, re-reads the schedule and raises the undo toast; Undo sends each
      change's undo in reverse, version-checked, so a change made since is never overwritten. */
 
-type Checks = Readonly<Record<string, RowCheck>>;
+type Checks = Readonly<Record<string, RowCheck | undefined>>;
 
 interface LiveDrag {
   readonly providerId: string;

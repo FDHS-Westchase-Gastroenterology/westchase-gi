@@ -43,7 +43,7 @@ void describe("TLS to the pooler", { skip: !pooler }, () => {
   void it("verifies the pooler's certificate against the pinned root", async (t) => {
     const settings = connectionSettings(postgresUrl, undefined);
     assert.deepEqual(settings.ssl, { rejectUnauthorized: true, ca: SUPABASE_ROOT_CA });
-    const rows = await db.transaction((sql) => sql.unsafe("select 1 as one"));
+    const rows = await db.transaction(async (sql) => sql.unsafe("select 1 as one"));
     assert.deepEqual([...rows], [{ one: 1 }]);
     t.diagnostic(`${settings.host}:${settings.port} verified against Supabase Root 2021 CA`);
   });
@@ -65,7 +65,7 @@ void describe("TLS to the pooler", { skip: !pooler }, () => {
     const mismatched = openDatabase(url.toString(), undefined);
     try {
       await assert.rejects(
-        mismatched.transaction((sql) => sql.unsafe("select 1")),
+        mismatched.transaction(async (sql) => sql.unsafe("select 1")),
         { code: "ERR_TLS_CERT_ALTNAME_INVALID" },
       );
       t.diagnostic(`${url.hostname}:${url.port}: ERR_TLS_CERT_ALTNAME_INVALID`);

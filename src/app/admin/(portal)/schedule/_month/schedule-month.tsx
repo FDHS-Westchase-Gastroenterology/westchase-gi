@@ -288,7 +288,7 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
      on screen. */
   useEffect(() => {
     const target = pageFocus;
-    if (target === null || !target.startsWith(view.month)) return;
+    if (target?.startsWith(view.month) !== true) return;
     pageFocus = null;
     document.getElementById(`${baseId}-${target}`)?.focus();
   }, [baseId, view.month]);

@@ -129,7 +129,7 @@ export default async function HomePage({ params }: Readonly<PageProps>) {
               alt={t.heroPhoto}
               width={1784}
               height={882}
-              priority
+              preload
               sizes="(min-width: 1024px) 48rem, 100vw"
               className="w-full rounded-[var(--radius-lg)] shadow-[var(--shadow-card)]"
             />
