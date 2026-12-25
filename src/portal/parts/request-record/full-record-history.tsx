@@ -29,7 +29,8 @@ import {
   ScrollBar,
 } from "@/design/ui/scroll-area";
 
-import type { HistoryDay, HistoryIcon, HistoryRow } from "./record-sections";
+import type { HistoryDay, HistoryRow } from "./record-sections";
+import type { HistoryIcon } from "./request-history";
 import { CARD } from "./sheet-coexistence";
 
 import "./request-record.css";

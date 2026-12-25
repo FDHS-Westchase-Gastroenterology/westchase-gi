@@ -18,7 +18,7 @@ import {
   recordSections,
   undoneAttemptIds,
 } from "@/portal/parts/request-record/record-sections";
-import { historyLine } from "@/portal/parts/request-record/request-history";
+import { historyEvent } from "@/portal/parts/request-record/request-history";
 
 /* What one printed page says, derived from the full record alone so the
    print route, the record's own print button and the Print sheet's
@@ -137,14 +137,14 @@ function historyRows(record: FullRecord): PrintedHistoryRow[] {
     }
     if (entry.kind !== "contact_completed" && entry.kind !== "transition" && entry.kind !== "undo")
       continue;
-    const line = historyLine(entry);
-    if (line === null) continue;
+    const event = historyEvent(entry);
+    if (event === null) continue;
     rows.push({
-      id: line.id,
-      day: cardDay(line.at),
-      event: line.text,
-      who: line.actor === null ? null : actorLabel(record.actorNames, line.actor),
-      undone: line.undone,
+      id: entry.id,
+      day: cardDay(entry.at),
+      event: event.text,
+      who: actorLabel(record.actorNames, entry.actor),
+      undone: "undone" in entry && entry.undone,
     });
   }
   return rows;
