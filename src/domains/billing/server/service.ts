@@ -5,11 +5,8 @@ import {
   billingCommandOutcomeSchema,
   billingReadInputSchema,
 } from "@/domains/billing/contract";
-import type { BillingCommandInput, BillingCommandOutcome } from "@/domains/billing/contract";
-import type { CallConnection } from "@/platform/database/call";
 import { checkedCall } from "@/platform/database/checked-call";
-import { callCommand } from "@/platform/database/command";
-import type { Actor } from "@/platform/session/auth";
+import { checkedCommand } from "@/platform/database/command";
 
 import { billingReadDatabaseSchema } from "./rows";
 
@@ -26,18 +23,9 @@ export const readPatientBilling = checkedCall({
 });
 
 /** Records one entry on a patient's account, or reverses one. */
-export async function executeBillingCommand(
-  actor: Actor,
-  input: Readonly<BillingCommandInput>,
-  db?: CallConnection,
-): Promise<BillingCommandOutcome> {
-  const parsed = billingCommandInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
-  return callCommand(
-    "portal_execute_billing_command",
-    actor,
-    { label: "billing-command", ...parsed.data },
-    billingCommandOutcomeSchema,
-    db,
-  );
-}
+export const executeBillingCommand = checkedCommand({
+  name: "portal_execute_billing_command",
+  label: "billing-command",
+  input: billingCommandInputSchema,
+  reply: billingCommandOutcomeSchema,
+});

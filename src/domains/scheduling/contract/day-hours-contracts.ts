@@ -5,29 +5,27 @@ import { z } from "zod";
 
 import {
   appointmentStatusSchema,
+  closeMinuteSchema,
+  countSchema,
   dateSchema,
+  minuteSchema,
+  openMinuteSchema,
   schedulingFailureSchema,
   schedulingTimestampSchema,
   schedulingVersionSchema,
+  weekdaySchema,
 } from "./commands";
 import { settingsConflictSchema } from "./settings-contracts";
 
-// The sheet's bars snap to the quarter hour, as the weekly-hours bars in Settings do.
-const quarterSchema = z
-  .number()
-  .int()
-  .refine((minute) => minute % 15 === 0);
-const minuteSchema = z.number().int().min(0).max(1440);
-
-export const dayWindowSchema = z
+const dayWindowSchema = z
   .strictObject({
     locationId: z.uuid(),
-    openMinute: quarterSchema.pipe(z.number().min(0).max(1425)),
-    closeMinute: quarterSchema.pipe(z.number().min(15).max(1440)),
+    openMinute: openMinuteSchema,
+    closeMinute: closeMinuteSchema,
   })
   .refine((window) => window.closeMinute > window.openMinute)
   .readonly();
-export type DayWindow = z.output<typeof dayWindowSchema>;
+type DayWindow = z.output<typeof dayWindowSchema>;
 
 /* A provider is in one place at a time, and two windows that touch at one office are one
    window, so the database refuses both; the shape is checked here first. */
@@ -43,10 +41,10 @@ function windowsClash(windows: readonly DayWindow[]) {
   );
 }
 
-export const DAY_HOURS_SCOPES = ["date", "weekday_from"] as const;
+const DAY_HOURS_SCOPES = ["date", "weekday_from"] as const;
 export type DayHoursScope = (typeof DAY_HOURS_SCOPES)[number];
 
-export const dayHoursCommandSchema = z
+const dayHoursCommandSchema = z
   .strictObject({
     providerId: z.uuid(),
     date: dateSchema,
@@ -74,6 +72,14 @@ export const dayHoursUndoInputSchema = z.strictObject({
 });
 export type DayHoursUndoInput = z.input<typeof dayHoursUndoInputSchema>;
 
+const scheduleInUseSchema = z
+  .object({
+    ok: z.literal(false),
+    code: z.literal("schedule_in_use"),
+    conflicts: z.array(settingsConflictSchema).readonly(),
+  })
+  .readonly();
+
 /* A change that would strand a booking is refused with the bookings it would strand, so the
    sheet can name them; every other refusal is a plain code. */
 export const dayHoursCommandOutcomeSchema = z.union([
@@ -85,16 +91,10 @@ export const dayHoursCommandOutcomeSchema = z.union([
       id: z.uuid(),
       version: schedulingVersionSchema,
       changeId: z.uuid().optional(),
-      openCount: z.number().int().nonnegative(),
+      openCount: countSchema,
     })
     .readonly(),
-  z
-    .object({
-      ok: z.literal(false),
-      code: z.literal("schedule_in_use"),
-      conflicts: z.array(settingsConflictSchema).readonly(),
-    })
-    .readonly(),
+  scheduleInUseSchema,
   schedulingFailureSchema.readonly(),
 ]);
 export type DayHoursCommandOutcome = z.output<typeof dayHoursCommandOutcomeSchema>;
@@ -108,13 +108,7 @@ export const dayHoursUndoOutcomeSchema = z.union([
       version: schedulingVersionSchema,
     })
     .readonly(),
-  z
-    .object({
-      ok: z.literal(false),
-      code: z.literal("schedule_in_use"),
-      conflicts: z.array(settingsConflictSchema).readonly(),
-    })
-    .readonly(),
+  scheduleInUseSchema,
   schedulingFailureSchema.readonly(),
 ]);
 export type DayHoursUndoOutcome = z.output<typeof dayHoursUndoOutcomeSchema>;
@@ -123,7 +117,7 @@ const readWindowSchema = z
   .object({ locationId: z.uuid(), openMinute: minuteSchema, closeMinute: minuteSchema })
   .readonly();
 
-export const dayHoursLocationSchema = z
+const dayHoursLocationSchema = z
   .object({
     id: z.uuid(),
     name: z.string(),
@@ -134,7 +128,7 @@ export const dayHoursLocationSchema = z
   })
   .readonly();
 
-export const dayHoursBookingSchema = z
+const dayHoursBookingSchema = z
   .object({
     id: z.uuid(),
     locationId: z.uuid(),
@@ -146,7 +140,7 @@ export const dayHoursBookingSchema = z
   })
   .readonly();
 
-export const dayHoursProviderSchema = z
+const dayHoursProviderSchema = z
   .object({
     id: z.uuid(),
     name: z.string(),
@@ -155,7 +149,7 @@ export const dayHoursProviderSchema = z
     weekly: z.array(readWindowSchema).readonly(),
     // The office their weekly hours use most; null for a provider with no weekly hours.
     homeLocationId: z.uuid().nullable(),
-    usualWeekdays: z.array(z.number().int().min(0).max(6)).readonly(),
+    usualWeekdays: z.array(weekdaySchema).readonly(),
     timeOff: z
       .array(
         z
@@ -174,7 +168,7 @@ export const dayHoursOutcomeSchema = z.union([
       observedAt: schedulingTimestampSchema,
       today: dateSchema,
       date: dateSchema,
-      weekday: z.number().int().min(0).max(6),
+      weekday: weekdaySchema,
       locations: z.array(dayHoursLocationSchema).readonly(),
       providers: z.array(dayHoursProviderSchema).readonly(),
     })

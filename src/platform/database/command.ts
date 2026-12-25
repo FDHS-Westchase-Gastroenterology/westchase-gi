@@ -19,37 +19,52 @@ type CommandFunctionName =
   | "portal_set_provider_day_hours"
   | "portal_undo_provider_day_hours";
 
-interface Command {
+interface InvalidCommand {
+  readonly ok: false;
+  readonly code: "invalid_command";
+}
+
+interface CheckedCommand<
+  Input extends z.ZodType<{ readonly idempotencyKey: string; readonly command: JsonObject }>,
+  Reply extends z.ZodType,
+> {
+  readonly name: CommandFunctionName | ((input: z.output<Input>) => CommandFunctionName);
   readonly label: `${string}-command`;
   /** Signed with the command where one label covers several functions. */
   readonly action?: string;
-  readonly idempotencyKey: string;
-  readonly command: JsonObject;
+  readonly input: Input;
+  readonly reply: Reply;
 }
 
 /**
- * Signs a validated command and sends it, or answers `unavailable` when the server holds no
- * signing key. The command's fields reach receipts and audit metadata only as a keyed digest.
+ * Makes the function that validates, signs, and sends one database command for an actor.
+ * Answers `invalid_command` on schema failure and `unavailable` when no signing key is set.
  */
-export async function callCommand<Schema extends z.ZodType>(
-  name: CommandFunctionName,
-  actor: Actor,
-  { label, action, idempotencyKey, command }: Command,
-  schema: Schema,
-  db?: CallConnection,
-): Promise<z.output<Schema> | Unavailable> {
-  const scope: JsonObject = action === undefined ? {} : { action };
-  const fingerprint = signCommand({ label }, { actorId: actor.id, ...scope, command });
-  if (fingerprint === null) return { ok: false, code: "unavailable" };
-  return call(
-    name,
-    {
-      p_actor_id: actor.id,
-      p_idempotency_key: idempotencyKey,
-      p_fingerprint: fingerprint,
-      p_command: command,
-    },
-    schema,
-    db,
-  );
+export function checkedCommand<
+  Input extends z.ZodType<{ readonly idempotencyKey: string; readonly command: JsonObject }>,
+  Reply extends z.ZodType,
+>({ name, label, action, input: schema, reply }: CheckedCommand<Input, Reply>) {
+  return async (
+    actor: Actor,
+    input: Readonly<z.input<Input>>,
+    db?: CallConnection,
+  ): Promise<z.output<Reply> | Unavailable | InvalidCommand> => {
+    const parsed = schema.safeParse(input);
+    if (!parsed.success) return { ok: false, code: "invalid_command" };
+    const { idempotencyKey, command } = parsed.data;
+    const scope: JsonObject = action === undefined ? {} : { action };
+    const fingerprint = signCommand({ label }, { actorId: actor.id, ...scope, command });
+    if (fingerprint === null) return { ok: false, code: "unavailable" };
+    return call(
+      typeof name === "function" ? name(parsed.data) : name,
+      {
+        p_actor_id: actor.id,
+        p_idempotency_key: idempotencyKey,
+        p_fingerprint: fingerprint,
+        p_command: command,
+      },
+      reply,
+      db,
+    );
+  };
 }

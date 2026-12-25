@@ -2,8 +2,8 @@
 
 import { SegmentedControl } from "@/design/ui/segmented-control";
 import type { SegmentedControlOption } from "@/design/ui/segmented-control";
-import { clockMarks, intervalEvery } from "@/domains/scheduling/contract/booking-interval";
 import type { SchedulingSettings } from "@/domains/scheduling/contract/settings-contracts";
+import { clockMarks, intervalEvery } from "@/domains/scheduling/hours";
 import { useServerValue } from "@/portal/screens/settings/shared/use-server-value";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 

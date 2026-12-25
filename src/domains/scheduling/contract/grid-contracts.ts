@@ -5,13 +5,13 @@ import { z } from "zod";
 import {
   appointmentStatusSchema,
   appointmentTypeIconSchema,
+  countSchema,
   dateSchema,
+  namedSchema,
   schedulingFailureSchema,
   schedulingTimestampSchema,
   schedulingVersionSchema,
 } from "./commands";
-
-const count = z.number().int().nonnegative();
 
 // The week and day reads share their visit, open-time and reference-type shapes.
 const weekAppointmentFields = {
@@ -46,17 +46,17 @@ const scheduleOpenSchema = z
     type: scheduleReferenceTypeSchema,
   })
   .readonly();
-export const weekDaySchema = z
+const weekDaySchema = z
   .object({
     date: dateSchema,
     working: z.array(weekRangeSchema).readonly(),
     appointments: z.array(weekAppointmentSchema).readonly(),
     open: z.array(scheduleOpenSchema).readonly(),
-    seen: count.nullable(),
-    openCount: count.nullable(),
+    seen: countSchema.nullable(),
+    openCount: countSchema.nullable(),
   })
   .readonly();
-export const weekProviderSchema = z
+const weekProviderSchema = z
   .object({ id: z.uuid(), name: z.string(), days: z.array(weekDaySchema).length(7).readonly() })
   .readonly();
 // A practice week starts on Sunday, within the years the week read accepts.
@@ -79,7 +79,7 @@ export const weekScheduleOutcomeSchema = z.union([
       today: dateSchema,
       weekStart: dateSchema,
       timeZone: z.literal("America/New_York"),
-      activeProviderCount: count,
+      activeProviderCount: countSchema,
       referenceType: scheduleReferenceTypeSchema,
       providers: z.array(weekProviderSchema).min(1).max(3).readonly(),
     })
@@ -104,7 +104,7 @@ export type WeekProviderOutcome = z.output<typeof weekProviderOutcomeSchema>;
 
 /* The day read: every provider working the date, each location window named, and the visits
    carry their version so the day can check a patient in or undo a booking. */
-export const dayProviderSchema = z
+const dayProviderSchema = z
   .object({
     id: z.uuid(),
     name: z.string(),
@@ -125,8 +125,8 @@ export const dayProviderSchema = z
       .array(z.object({ ...weekAppointmentFields, version: schedulingVersionSchema }).readonly())
       .readonly(),
     open: z.array(scheduleOpenSchema).readonly(),
-    seen: count.nullable(),
-    openCount: count.nullable(),
+    seen: countSchema.nullable(),
+    openCount: countSchema.nullable(),
   })
   .readonly();
 export const dayScheduleDateSchema = dateSchema.refine((date) => /^2[01]/.test(date));
@@ -138,10 +138,10 @@ export const dayScheduleOutcomeSchema = z.union([
       today: dateSchema,
       date: dateSchema,
       timeZone: z.literal("America/New_York"),
-      activeProviderCount: count,
+      activeProviderCount: countSchema,
       referenceType: scheduleReferenceTypeSchema,
       providers: z.array(dayProviderSchema).readonly(),
-      off: z.array(z.object({ id: z.uuid(), name: z.string() }).readonly()).readonly(),
+      off: z.array(namedSchema).readonly(),
     })
     .readonly(),
   schedulingFailureSchema,
@@ -152,7 +152,7 @@ export type DaySchedule = Extract<DayScheduleOutcome, { ok: true }>;
 
 /* Whether a dragged appointment can land on a candidate provider, location and start. A refusal
    is an answer, not a failure: the Day view shows why while the card is over that time. */
-export const PLACEMENT_REFUSALS = [
+const PLACEMENT_REFUSALS = [
   "slot_booked",
   "type_not_offered",
   "outside_hours",

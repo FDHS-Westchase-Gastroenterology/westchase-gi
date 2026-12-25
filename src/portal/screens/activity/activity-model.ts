@@ -9,7 +9,7 @@ import type {
 } from "@/domains/activity/contract/activity-contracts";
 import { STATUS_LABELS } from "@/domains/requests/contract/format";
 import { parseRequestStatus } from "@/domains/requests/contract/workflow";
-import { clockMarks } from "@/domains/scheduling/contract/booking-interval";
+import { clockMarks } from "@/domains/scheduling/hours";
 import {
   asJsonArray,
   asJsonBoolean,

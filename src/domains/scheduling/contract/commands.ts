@@ -6,6 +6,21 @@ import { appointmentStartSchema } from "@/platform/time/time";
 export const schedulingVersionSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 export const schedulingTimestampSchema = z.iso.datetime({ offset: true });
 export const schedulingEntitySchema = z.enum(["provider", "location", "appointment_type"]);
+export const countSchema = z.number().int().nonnegative();
+export const weekdaySchema = z.number().int().min(0).max(6);
+export const minuteSchema = z.number().int().min(0).max(1440);
+export const quarterMinuteSchema = z
+  .number()
+  .int()
+  .refine((minute) => minute % 15 === 0);
+export const openMinuteSchema = quarterMinuteSchema.pipe(z.number().min(0).max(1425));
+export const closeMinuteSchema = quarterMinuteSchema.pipe(z.number().min(15).max(1440));
+export const namedSchema = z.object({ id: z.uuid(), name: z.string() }).readonly();
+export const visitTimingFields = {
+  durationMinutes: z.number().int().positive(),
+  bufferBeforeMinutes: countSchema,
+  bufferAfterMinutes: countSchema,
+};
 export const appointmentStatusSchema = z.enum([
   "scheduled",
   "checked_in",
@@ -35,7 +50,7 @@ export const appointmentTypeIconSchema = z.enum(APPOINTMENT_TYPE_ICONS);
 export const providerHoursSchema = z
   .strictObject({
     locationId: z.uuid(),
-    weekday: z.number().int().min(0).max(6),
+    weekday: weekdaySchema,
     openMinute: z.number().int().min(0).max(1439),
     closeMinute: z.number().int().min(1).max(1440),
     validFrom: dateSchema,
@@ -61,7 +76,7 @@ export const providerExceptionSchema = z
   );
 
 const existingAppointment = { id: z.uuid(), expectedVersion: schedulingVersionSchema };
-export const appointmentCommandSchema = z.discriminatedUnion("kind", [
+const appointmentCommandSchema = z.discriminatedUnion("kind", [
   z
     .strictObject({
       kind: z.literal("book"),
@@ -128,7 +143,7 @@ type ReadonlyFields<T> = T extends readonly (infer Item)[]
     : T;
 export type AppointmentCommandInput = ReadonlyFields<z.input<typeof appointmentCommandInputSchema>>;
 
-export const SCHEDULING_FAILURE_CODES = [
+const SCHEDULING_FAILURE_CODES = [
   "invalid_command",
   "unauthorized",
   "forbidden",
