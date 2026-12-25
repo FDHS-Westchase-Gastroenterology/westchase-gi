@@ -20,7 +20,7 @@ const workflow = read(".github/workflows/react-doctor.yml");
 
 const SCANS = [
   "src/app/en/page.tsx",
-  "src/lib/util.ts",
+  "src/platform/json.ts",
   "src/app/globals.css",
   "scripts/check.mjs",
   ".github/scripts/helper.cjs",
@@ -124,7 +124,7 @@ for (const file of SKIPS) {
 }
 
 test("a renamed source file still scans", () => {
-  const files = [{ filename: "docs/old.md", previous_filename: "src/components/Old.tsx" }];
+  const files = [{ filename: "docs/old.md", previous_filename: "src/design/ui/old.tsx" }];
   assert.equal(scopeForFiles(files, 1).shouldScan, true);
 });
 

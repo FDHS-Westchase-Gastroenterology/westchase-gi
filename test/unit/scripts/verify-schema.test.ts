@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { z } from "zod";
 
-import { SUPABASE_ROOT_CA } from "@/lib/db/supabase-root-ca";
+import { SUPABASE_ROOT_CA } from "@/platform/database/supabase-root-ca";
 
 import { TABLES } from "../../../scripts/verify-schema.mjs";
 import { CATALOG_ANSWERS } from "./verify-schema/catalog.mjs";

@@ -1,24 +1,35 @@
 import type { Metadata } from "next";
 
 import {
+  readDay,
+  readMonthSummary,
+  readProviderCatalog,
+  readWeek,
+  readWeekProvider,
+} from "@/domains/scheduling/server/service";
+import { requireRole } from "@/platform/session/auth";
+import type { Actor } from "@/platform/session/auth";
+import {
   parseDay,
   parseWeekStart,
   practiceDate,
   practiceWeekStart,
-  weekProviderIds,
-} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
-import { requireRole } from "@/lib/portal/auth/auth";
-import { serviceClient } from "@/lib/portal/infrastructure/server";
-import { executeSchedulingOperation } from "@/lib/portal/scheduling/service";
-
-import { ScheduleDayView } from "./_day/schedule-day";
-import { scheduleDayFor } from "./_day/schedule-day-model";
-import { providerChoice, scheduleWeekFor } from "./_grid/schedule-week-model";
-import { parseMonth, practiceMonth, scheduleMonthFor } from "./_month/schedule-model";
-import { ScheduleMonthView } from "./_month/schedule-month";
-import { ScheduleWeekView } from "./_week/schedule-week";
-
-import "./schedule.css";
+} from "@/platform/time/week-calendar";
+import { ScheduleDayView } from "@/portal/screens/schedule/day/schedule-day";
+import { scheduleDayFor } from "@/portal/screens/schedule/day/schedule-day-model";
+import { weekProviderIds } from "@/portal/screens/schedule/grid/provider-params";
+import {
+  providerChoice,
+  scheduleWeekFor,
+} from "@/portal/screens/schedule/grid/schedule-week-model";
+import {
+  parseMonth,
+  practiceMonth,
+  scheduleMonthFor,
+} from "@/portal/screens/schedule/month/schedule-model";
+import { ScheduleMonthView } from "@/portal/screens/schedule/month/schedule-month";
+import { ScheduleEmpty } from "@/portal/screens/schedule/schedule-empty";
+import { ScheduleWeekView } from "@/portal/screens/schedule/week/schedule-week";
 
 export const metadata: Metadata = {
   title: "Schedule | Staff portal",
@@ -38,24 +49,15 @@ export default async function SchedulePage({
 }: Readonly<{ searchParams: Promise<SearchParams> }>) {
   const session = await requireRole("staff");
   const params = await searchParams;
-  if (params.view === "week") return <WeekPage actor={session.id} params={params} />;
+  if (params.view === "week") return <WeekPage actor={session} params={params} />;
   if (params.view === "day") {
-    const day = await executeSchedulingOperation(serviceClient(), session.id, {
-      action: "day_schedule",
-      date: parseDay(params.date) ?? practiceDate(new Date()),
-      appointmentTypeId: null,
-    });
-    if (!day.ok || !("date" in day) || !("off" in day))
-      throw new Error("The schedule could not be read.");
+    const day = await readDay(session, parseDay(params.date) ?? practiceDate(new Date()));
+    if (!day.ok) throw new Error("The schedule could not be read.");
     return <ScheduleDayView view={scheduleDayFor(day)} admin={session.role === "admin"} />;
   }
   const month = parseMonth(params.month) ?? practiceMonth(new Date());
-  const summary = await executeSchedulingOperation(serviceClient(), session.id, {
-    action: "month_summary",
-    month,
-  });
-  if (!summary.ok || !("referenceType" in summary) || !("month" in summary))
-    throw new Error("The schedule could not be read.");
+  const summary = await readMonthSummary(session, month);
+  if (!summary.ok) throw new Error("The schedule could not be read.");
   return <ScheduleMonthView view={scheduleMonthFor(summary)} />;
 }
 
@@ -65,52 +67,26 @@ async function WeekPage({
   actor,
   params,
 }: Readonly<{
-  actor: string;
+  actor: Actor;
   params: Readonly<Record<string, string | readonly string[] | undefined>>;
 }>) {
-  const db = serviceClient();
   const [catalog, remembered] = await Promise.all([
-    executeSchedulingOperation(db, actor, {
-      action: "catalog",
-      entity: "provider",
-      query: "",
-      active: true,
-      limit: 100,
-      after: null,
-    }),
-    executeSchedulingOperation(db, actor, { action: "week_provider" }),
+    readProviderCatalog(actor),
+    readWeekProvider(actor),
   ]);
-  if (
-    !catalog.ok ||
-    !("entity" in catalog) ||
-    catalog.entity !== "provider" ||
-    !("items" in catalog)
-  )
-    throw new Error("The schedule could not be read.");
+  if (!catalog.ok) throw new Error("The schedule could not be read.");
   const active = catalog.items.map((provider) => providerChoice(provider));
-  if (active.length === 0)
-    return (
-      <section className="wgi-schedule">
-        <h1 className="wgi-schedule-title">Schedule</h1>
-        <p className="wgi-schedule-message">No providers yet.</p>
-      </section>
-    );
+  if (active.length === 0) return <ScheduleEmpty />;
 
   const providerIds = weekProviderIds({
     activeIds: active.map((provider) => provider.id),
     providers: params.providers,
     provider: params.provider,
-    remembered: remembered.ok && "remembered" in remembered ? remembered.providerId : null,
+    remembered: remembered.ok ? remembered.providerId : null,
   });
 
   const weekStart = parseWeekStart(params.week) ?? practiceWeekStart(new Date());
-  const week = await executeSchedulingOperation(db, actor, {
-    action: "week_schedule",
-    weekStart,
-    providerIds,
-    locationId: null,
-    appointmentTypeId: null,
-  });
-  if (!week.ok || !("weekStart" in week)) throw new Error("The schedule could not be read.");
+  const week = await readWeek(actor, { weekStart, providerIds });
+  if (!week.ok) throw new Error("The schedule could not be read.");
   return <ScheduleWeekView view={scheduleWeekFor(week)} catalog={active} />;
 }

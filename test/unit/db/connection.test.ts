@@ -3,8 +3,12 @@ import { randomUUID } from "node:crypto";
 import { describe, it } from "node:test";
 import { inspect } from "node:util";
 
-import { connectionSettings, parsePostgresUrl, supabaseProjectRef } from "@/lib/db/connection";
-import { SUPABASE_ROOT_CA } from "@/lib/db/supabase-root-ca";
+import {
+  connectionSettings,
+  parsePostgresUrl,
+  supabaseProjectRef,
+} from "@/platform/database/connection";
+import { SUPABASE_ROOT_CA } from "@/platform/database/supabase-root-ca";
 
 const REF = "abcdefghijklmnopqrst";
 const OTHER_REF = "tsrqponmlkjihgfedcba";

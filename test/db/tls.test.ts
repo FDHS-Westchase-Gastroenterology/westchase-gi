@@ -4,10 +4,10 @@ import { after, before, describe, it } from "node:test";
 
 import postgres from "postgres";
 
-import { openDatabase } from "@/lib/db/client";
-import type { Database } from "@/lib/db/client";
-import { connectionSettings } from "@/lib/db/connection";
-import { SUPABASE_ROOT_CA } from "@/lib/db/supabase-root-ca";
+import { openDatabase } from "@/platform/database/client";
+import type { Database } from "@/platform/database/client";
+import { connectionSettings } from "@/platform/database/connection";
+import { SUPABASE_ROOT_CA } from "@/platform/database/supabase-root-ca";
 
 import { databaseTarget } from "./target";
 

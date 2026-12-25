@@ -1,34 +1,17 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ArrowRight } from "@/components/icons";
-import { PageHero } from "@/components/patterns/PageHero";
-import { Reveal } from "@/components/patterns/Reveal";
-import { TextBand } from "@/components/patterns/TextBand";
-import { educationByGroup } from "@/lib/patient-site/content/education";
-import type { EducationTopic } from "@/lib/patient-site/content/types";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
-import { localePath } from "@/lib/site";
-// Imports, props and metadata signature repeated across pages. jscpd:ignore-start
-import type { Locale } from "@/lib/site";
+import { ArrowRight } from "@/design/icons";
+import { localePath } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
+import type { EducationTopic } from "@/domains/practice/types";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { educationByGroup } from "@/site/content/education";
+import { metadataFor, readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  // End of the repeat. jscpd:ignore-end
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
-  return pageMetadata(
-    locale,
-    "/patient-education",
-    dict.meta.patientEducation.title,
-    dict.meta.patientEducation.description,
-  );
-}
+export const generateMetadata = metadataFor("/patient-education", "patientEducation");
 
 function TopicList({ topics, locale }: Readonly<{ topics: EducationTopic[]; locale: Locale }>) {
   return (
@@ -56,9 +39,7 @@ function TopicList({ topics, locale }: Readonly<{ topics: EducationTopic[]; loca
 }
 
 export default async function PatientEducationPage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.education;
 
   return (

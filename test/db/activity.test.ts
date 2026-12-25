@@ -4,13 +4,19 @@ import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import { openDatabase } from "@/lib/db/client";
-import type { Database } from "@/lib/db/client";
-import { readActivity } from "@/lib/portal/activity/activity";
+import { readActivity } from "@/domains/activity/server/activity";
+import { openDatabase } from "@/platform/database/client";
+import type { Database } from "@/platform/database/client";
+import type { Actor } from "@/platform/session/auth";
 
 import { databaseTarget } from "./target";
 
 const { postgresUrl } = databaseTarget(process.env);
+
+/** The database decides from the id alone; the rest is what a session would carry. */
+function actor(id: string): Actor {
+  return { id, email: "staff@mock.com", role: "staff" };
+}
 
 void describe("readActivity against the database", () => {
   let db: Database;
@@ -35,14 +41,14 @@ void describe("readActivity against the database", () => {
   });
 
   void it("passes the database's refusal of an unknown actor through", async () => {
-    assert.deepEqual(await readActivity(db, randomUUID(), {}, null), {
+    assert.deepEqual(await readActivity(actor(randomUUID()), { filters: {}, cursor: null }, db), {
       ok: false,
       code: "unauthorized",
     });
   });
 
   void it("reports a database error as unavailable", async () => {
-    assert.deepEqual(await readActivity(db, "not-a-uuid", {}, null), {
+    assert.deepEqual(await readActivity(actor("not-a-uuid"), { filters: {}, cursor: null }, db), {
       ok: false,
       code: "unavailable",
     });
@@ -53,7 +59,11 @@ void describe("readActivity against the database", () => {
       t.skip("no onboarded staff member to read as");
       return;
     }
-    const page = await readActivity(db, staffId, { categories: ["requests"] }, null, 2);
+    const page = await readActivity(
+      actor(staffId),
+      { filters: { categories: ["requests"] }, cursor: null, limit: 2 },
+      db,
+    );
     assert.equal(page.ok, true);
   });
 });

@@ -1,31 +1,18 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ArrowRight, MessageSquare } from "@/components/icons";
-import { PageHero } from "@/components/patterns/PageHero";
-import { Reveal } from "@/components/patterns/Reveal";
-import { TextBand } from "@/components/patterns/TextBand";
-import { blogPosts, formatPosted } from "@/lib/patient-site/content/blog";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
-import { localePath, site } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { ArrowRight, MessageSquare } from "@/design/icons";
+import { localePath, site } from "@/domains/practice/site";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { blogPosts, formatPosted } from "@/site/content/blog";
+import { metadataFor, readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
-  return pageMetadata(locale, "/blog", dict.meta.blog.title, dict.meta.blog.description);
-}
+export const generateMetadata = metadataFor("/blog", "blog");
 
 export default async function BlogPage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.blog;
   const [latest, ...rest] = blogPosts;
 

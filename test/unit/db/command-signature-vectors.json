@@ -1,0 +1,1339 @@
+{
+  "recordedFrom": "15d269cd0a4324b08a6e132dd1ba452db4392999",
+  "vectors": [
+    {
+      "module": "billing",
+      "operation": "command:charge",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "description": "Office visit",
+          "kind": "charge",
+          "patientId": "00000000-0000-4000-8000-000000000003",
+          "expectedVersion": 0,
+          "amountCents": 12500,
+          "serviceDate": "2026-12-01"
+        }
+      },
+      "rpc": "portal_execute_billing_command",
+      "label": "wgi:billing-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"charge\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"expectedVersion\":0,\"description\":\"Office visit\",\"appointmentId\":null,\"externalReference\":null,\"amountCents\":12500,\"serviceDate\":\"2026-12-01\"}}",
+      "digest": "a3a2ea777769830c02123ade39fd69828bd07f7aeebfac2de04b0398fc83c202"
+    },
+    {
+      "module": "billing",
+      "operation": "command:payment",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "payment",
+          "patientId": "00000000-0000-4000-8000-000000000003",
+          "expectedVersion": 1,
+          "description": " Copay ",
+          "amountCents": 4000,
+          "method": "card",
+          "externalReference": "REF-1",
+          "appointmentId": "00000000-0000-4000-8000-000000000004"
+        }
+      },
+      "rpc": "portal_execute_billing_command",
+      "label": "wgi:billing-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"payment\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"expectedVersion\":1,\"description\":\"Copay\",\"appointmentId\":\"00000000-0000-4000-8000-000000000004\",\"externalReference\":\"REF-1\",\"amountCents\":4000,\"method\":\"card\"}}",
+      "digest": "5658d04380dbbbe5bfa19c653bedae65f11514f5f34e22e0cc53c884f9cc7f55"
+    },
+    {
+      "module": "billing",
+      "operation": "command:reverse",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "reverse",
+          "patientId": "00000000-0000-4000-8000-000000000003",
+          "expectedVersion": 2,
+          "description": "Entered twice",
+          "entryId": "00000000-0000-4000-8000-000000000009"
+        }
+      },
+      "rpc": "portal_execute_billing_command",
+      "label": "wgi:billing-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"reverse\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"expectedVersion\":2,\"description\":\"Entered twice\",\"entryId\":\"00000000-0000-4000-8000-000000000009\"}}",
+      "digest": "24f57fb3e652e482e1a5047b6670f43a7a42e4aee74e7e683657c8c2e048f3d6"
+    },
+    {
+      "module": "clinical",
+      "operation": "command:create",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "create",
+          "content": {
+            "noteText": "Fictional note “quoted” é",
+            "title": "Visit",
+            "kind": "note"
+          },
+          "patientId": "00000000-0000-4000-8000-000000000003"
+        }
+      },
+      "rpc": "portal_execute_clinical_command",
+      "label": "wgi:clinical-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"create\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"appointmentId\":null,\"content\":{\"kind\":\"note\",\"title\":\"Visit\",\"serviceDate\":null,\"noteText\":\"Fictional note “quoted” é\"}}}",
+      "digest": "e39a1e3d0849b9822be00e92b43a557c4aaa2642fae196760077f348eb1c3bd3"
+    },
+    {
+      "module": "clinical",
+      "operation": "command:sign",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "sign",
+          "recordId": "00000000-0000-4000-8000-000000000009",
+          "expectedVersion": 1
+        }
+      },
+      "rpc": "portal_execute_clinical_command",
+      "label": "wgi:clinical-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"sign\",\"recordId\":\"00000000-0000-4000-8000-000000000009\",\"expectedVersion\":1}}",
+      "digest": "b233d7d6969d432eb1a047afcecd1b140ed6057bf6d6f3c571f6e90cbca6d747"
+    },
+    {
+      "module": "clinical",
+      "operation": "command:set_signer",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "set_signer",
+          "enabled": true,
+          "userId": "00000000-0000-4000-8000-000000000005",
+          "expectedVersion": 0
+        }
+      },
+      "rpc": "portal_execute_clinical_command",
+      "label": "wgi:clinical-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"set_signer\",\"userId\":\"00000000-0000-4000-8000-000000000005\",\"expectedVersion\":0,\"enabled\":true}}",
+      "digest": "5c9734b75c8fb86f9da8767622e29e8f75f9cdf3b7e786f648cb2819355c654d"
+    },
+    {
+      "module": "patients",
+      "operation": "command:create",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "create",
+          "patient": {
+            "phone": "(813) 555-0100",
+            "name": " Sample Patient "
+          }
+        }
+      },
+      "rpc": "portal_execute_patient_command",
+      "label": "wgi:patient-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"create\",\"patient\":{\"name\":\"Sample Patient\",\"dateOfBirth\":null,\"phone\":\"(813) 555-0100\",\"email\":null},\"requestId\":null}}",
+      "digest": "87a47d1661c35fcc013a81d466a588a6b696361c009e1de06945af1e9c2fcd0d"
+    },
+    {
+      "module": "patients",
+      "operation": "command:update",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "update",
+          "patientId": "00000000-0000-4000-8000-000000000003",
+          "expectedVersion": 2,
+          "patient": {
+            "name": "Sample Patient",
+            "dateOfBirth": "1970-01-02",
+            "email": "sample@mock.com",
+            "phone": null
+          }
+        }
+      },
+      "rpc": "portal_execute_patient_command",
+      "label": "wgi:patient-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"update\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"expectedVersion\":2,\"patient\":{\"name\":\"Sample Patient\",\"dateOfBirth\":\"1970-01-02\",\"phone\":null,\"email\":\"sample@mock.com\"}}}",
+      "digest": "22f279c0264a8671a077e23b50087420a1a2f67f76a5aa21cc46f1e9353d930a"
+    },
+    {
+      "module": "patients",
+      "operation": "command:link_request",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "link_request",
+          "patientId": "00000000-0000-4000-8000-000000000003",
+          "expectedVersion": 2,
+          "requestId": "00000000-0000-4000-8000-000000000008"
+        }
+      },
+      "rpc": "portal_execute_patient_command",
+      "label": "wgi:patient-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"link_request\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"expectedVersion\":2,\"requestId\":\"00000000-0000-4000-8000-000000000008\"}}",
+      "digest": "6e5c460d3d3f17c510c146437f1993eb0cd137f5575e8c3fea7baf60af6f8328"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:book:coordination-omitted",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "book",
+          "patientId": "00000000-0000-4000-8000-000000000003",
+          "providerId": "00000000-0000-4000-8000-000000000005",
+          "locationId": "00000000-0000-4000-8000-000000000006",
+          "appointmentTypeId": "00000000-0000-4000-8000-000000000007",
+          "expectedTypeVersion": 1,
+          "start": {
+            "time": "09:30",
+            "date": "2027-01-05"
+          }
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"book\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"providerId\":\"00000000-0000-4000-8000-000000000005\",\"locationId\":\"00000000-0000-4000-8000-000000000006\",\"appointmentTypeId\":\"00000000-0000-4000-8000-000000000007\",\"expectedTypeVersion\":1,\"sourceRequestId\":null,\"start\":{\"date\":\"2027-01-05\",\"time\":\"09:30\"}}}",
+      "digest": "c403972ca34f71c81a31a81e2167d6d07147b4931990ed7e1fbaa423e4464f91"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:book:coordination-populated",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "book",
+          "patientId": "00000000-0000-4000-8000-000000000003",
+          "providerId": "00000000-0000-4000-8000-000000000005",
+          "locationId": "00000000-0000-4000-8000-000000000006",
+          "appointmentTypeId": "00000000-0000-4000-8000-000000000007",
+          "expectedTypeVersion": 1,
+          "sourceRequestId": "00000000-0000-4000-8000-000000000008",
+          "requestVersion": 3,
+          "start": {
+            "date": "2027-01-05",
+            "time": "09:30"
+          }
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"book\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"providerId\":\"00000000-0000-4000-8000-000000000005\",\"locationId\":\"00000000-0000-4000-8000-000000000006\",\"appointmentTypeId\":\"00000000-0000-4000-8000-000000000007\",\"expectedTypeVersion\":1,\"sourceRequestId\":\"00000000-0000-4000-8000-000000000008\",\"start\":{\"date\":\"2027-01-05\",\"time\":\"09:30\"},\"requestVersion\":3}}",
+      "digest": "c93f1ca34edc34a758c3598cbdcdbe1c9b89ae4aa51a7f7f8fe9f5fb11593704"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:reschedule:coordination-omitted",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "reschedule",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "providerId": "00000000-0000-4000-8000-000000000005",
+          "locationId": "00000000-0000-4000-8000-000000000006",
+          "start": {
+            "date": "2027-01-06",
+            "time": "10:00"
+          }
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"reschedule\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"providerId\":\"00000000-0000-4000-8000-000000000005\",\"locationId\":\"00000000-0000-4000-8000-000000000006\",\"appointmentTypeId\":null,\"expectedTypeVersion\":null,\"start\":{\"date\":\"2027-01-06\",\"time\":\"10:00\"},\"reason\":null}}",
+      "digest": "90c9854394d1b4be83b488542ea51e8a0ba8045db994b4f5b77a06910fbd0ffd"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:reschedule:coordination-populated",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "reschedule",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "providerId": "00000000-0000-4000-8000-000000000005",
+          "locationId": "00000000-0000-4000-8000-000000000006",
+          "start": {
+            "date": "2027-01-06",
+            "time": "10:00"
+          },
+          "reason": "Patient asked",
+          "requestVersion": 5
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"reschedule\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"providerId\":\"00000000-0000-4000-8000-000000000005\",\"locationId\":\"00000000-0000-4000-8000-000000000006\",\"appointmentTypeId\":null,\"expectedTypeVersion\":null,\"start\":{\"date\":\"2027-01-06\",\"time\":\"10:00\"},\"reason\":\"Patient asked\",\"requestVersion\":5}}",
+      "digest": "9fd227ffd2e620615810d478acf68fb012a71045151da8cbab8d117d26bacab9"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:cancel:coordination-omitted",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "cancel",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "reason": "Patient cancelled"
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"cancel\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"reason\":\"Patient cancelled\"}}",
+      "digest": "6ef20448db41c6db27157ed45fd5fc250b7b75e8a0d4bf34fd4bdd83fa6738e7"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:cancel:coordination-explicit-null",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "cancel",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "reason": "Patient cancelled",
+          "requestVersion": null,
+          "callAgainOn": null,
+          "requestOutcome": null
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"cancel\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"reason\":\"Patient cancelled\"}}",
+      "digest": "6ef20448db41c6db27157ed45fd5fc250b7b75e8a0d4bf34fd4bdd83fa6738e7"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:cancel:call-again",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "cancel",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "reason": "Patient cancelled",
+          "requestVersion": 5,
+          "callAgainOn": "2027-01-08",
+          "requestOutcome": "call_again"
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"cancel\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"reason\":\"Patient cancelled\",\"requestVersion\":5,\"callAgainOn\":\"2027-01-08\",\"requestOutcome\":\"call_again\"}}",
+      "digest": "85019938bf12e2f6a8e918fd0557bf44ec4175045aef8b4eeee11f023d29921a"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:cancel:close",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "cancel",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "reason": "Patient cancelled",
+          "requestVersion": 5,
+          "requestOutcome": "close"
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"cancel\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"reason\":\"Patient cancelled\",\"requestVersion\":5,\"requestOutcome\":\"close\"}}",
+      "digest": "b6e5ced9154f87b41ae7bfabd5512947ac3813168a042b42ec9b1433f324033b"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:check_in",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "check_in",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"check_in\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4}}",
+      "digest": "32fe9550e4d6a7505eede3b8e8824eb7d3165e085b59d91d13129a15120efba6"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:undo:coordination-omitted",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "undo",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"undo\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4}}",
+      "digest": "f05262919ccc49c1b7681142ccf24c772f2ac2454ae24239b8b7cce2e4cdf874"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:undo:coordination-populated",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "undo",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "requestVersion": 6
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"undo\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"requestVersion\":6}}",
+      "digest": "11b41888267437a63b3c44ceb3300b02c760e62495b2d1e40321c6b19fc6d1ba"
+    },
+    {
+      "module": "scheduling",
+      "operation": "settings:set_booking_interval",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "set_booking_interval",
+          "id": "00000000-0000-4000-8000-000000000006",
+          "expectedVersion": 1,
+          "minutes": 60
+        }
+      },
+      "rpc": "portal_set_booking_interval",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"settings_command\",\"command\":{\"kind\":\"set_booking_interval\",\"id\":\"00000000-0000-4000-8000-000000000006\",\"expectedVersion\":1,\"minutes\":60}}",
+      "digest": "e1afce3460b54b788ec2a95b27e7bd5871376b2fce7ac5f551b851316321ca36"
+    },
+    {
+      "module": "scheduling",
+      "operation": "settings:set_provider_profile",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "set_provider_profile",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "name": "Sample Provider",
+          "credentials": null,
+          "bookable": true
+        }
+      },
+      "rpc": "portal_save_scheduling_settings",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"settings_command\",\"command\":{\"kind\":\"set_provider_profile\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"name\":\"Sample Provider\",\"credentials\":null,\"bookable\":true}}",
+      "digest": "0b69b0fe5219b17f2bfdda87a6065cdcabcd98853615e0c4e0d727809805304c"
+    },
+    {
+      "module": "scheduling",
+      "operation": "settings:add_provider",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "add_provider",
+          "name": "Sample Provider",
+          "credentials": null,
+          "hours": [
+            {
+              "locationId": "00000000-0000-4000-8000-000000000006",
+              "weekday": 1,
+              "openMinute": 480,
+              "closeMinute": 1020
+            }
+          ]
+        }
+      },
+      "rpc": "portal_save_scheduling_settings",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"settings_command\",\"command\":{\"kind\":\"add_provider\",\"name\":\"Sample Provider\",\"credentials\":null,\"hours\":[{\"locationId\":\"00000000-0000-4000-8000-000000000006\",\"weekday\":1,\"openMinute\":480,\"closeMinute\":1020,\"followsOffice\":false}]}}",
+      "digest": "aaf87210d834a2302d700c1fd5fe67b7d476b17890fa71cded8cf5babc43b414"
+    },
+    {
+      "module": "scheduling",
+      "operation": "day_hours_command",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "providerId": "00000000-0000-4000-8000-000000000005",
+          "date": "2027-01-05",
+          "scope": "date",
+          "windows": [
+            {
+              "closeMinute": 720,
+              "locationId": "00000000-0000-4000-8000-000000000006",
+              "openMinute": 480
+            }
+          ],
+          "expectedVersion": 2,
+          "dryRun": false
+        }
+      },
+      "rpc": "portal_set_provider_day_hours",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"day_hours_command\",\"command\":{\"providerId\":\"00000000-0000-4000-8000-000000000005\",\"date\":\"2027-01-05\",\"scope\":\"date\",\"windows\":[{\"locationId\":\"00000000-0000-4000-8000-000000000006\",\"openMinute\":480,\"closeMinute\":720}],\"expectedVersion\":2,\"dryRun\":false}}",
+      "digest": "578161aca5711c2dfba9f3cd2908d58bc3a2ceaa50c5ff143f27c65e04e0bde5"
+    },
+    {
+      "module": "scheduling",
+      "operation": "day_hours_undo",
+      "keyMode": "configured",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "changeId": "00000000-0000-4000-8000-000000000009",
+        "expectedVersion": 3
+      },
+      "rpc": "portal_undo_provider_day_hours",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"day_hours_undo\",\"command\":{\"changeId\":\"00000000-0000-4000-8000-000000000009\",\"expectedVersion\":3}}",
+      "digest": "0105c87de06521345fc3ff8985c40fb10333694f0800138eb2129c7556f10e47"
+    },
+    {
+      "module": "requests",
+      "operation": "command:contact-no-note",
+      "keyMode": "configured",
+      "actorId": null,
+      "input": {
+        "requestId": "00000000-0000-4000-8000-000000000008",
+        "expectedVersion": 3,
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "actorEmail": "staff@mock.com",
+        "command": {
+          "kind": "record_contact_attempt",
+          "outcome": "voicemail",
+          "callAgain": {
+            "kind": "tomorrow_morning"
+          }
+        }
+      },
+      "rpc": "portal_execute_request_command",
+      "label": "wgi:request-command:v1\u0000",
+      "canonical": "{\"requestId\":\"00000000-0000-4000-8000-000000000008\",\"command\":{\"kind\":\"record_contact_attempt\",\"outcome\":\"voicemail\",\"callAgain\":{\"kind\":\"tomorrow_morning\"}},\"noteHmac\":null}",
+      "digest": "5dc519b1ca4995c28291c533dae1e5e6e35d3465bebe865ef3a0561a2eab9e71"
+    },
+    {
+      "module": "requests",
+      "operation": "command:contact-with-note",
+      "keyMode": "configured",
+      "actorId": null,
+      "input": {
+        "requestId": "00000000-0000-4000-8000-000000000008",
+        "expectedVersion": 3,
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "actorEmail": "staff@mock.com",
+        "command": {
+          "kind": "record_contact_attempt",
+          "outcome": "voicemail",
+          "callAgain": {
+            "kind": "tomorrow_morning"
+          }
+        },
+        "note": "Left a message é"
+      },
+      "rpc": "portal_execute_request_command",
+      "label": "wgi:request-command:v1\u0000",
+      "canonical": "{\"requestId\":\"00000000-0000-4000-8000-000000000008\",\"command\":{\"kind\":\"record_contact_attempt\",\"outcome\":\"voicemail\",\"callAgain\":{\"kind\":\"tomorrow_morning\"}},\"noteHmac\":\"1f5997907424d827672964352bcd0eeb6de7f6d551ea590145f31a1528099a07\"}",
+      "digest": "bac911c3867ceb3c85e3d45848a8bf4adcf6194fd6288a5be52428d5d58662b1"
+    },
+    {
+      "module": "requests",
+      "operation": "command:contact-caller-order",
+      "keyMode": "configured",
+      "actorId": null,
+      "input": {
+        "requestId": "00000000-0000-4000-8000-000000000008",
+        "expectedVersion": 3,
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "actorEmail": "staff@mock.com",
+        "command": {
+          "outcome": "no_answer",
+          "callAgain": {
+            "date": "2027-01-08",
+            "kind": "day"
+          },
+          "kind": "record_contact_attempt"
+        }
+      },
+      "rpc": "portal_execute_request_command",
+      "label": "wgi:request-command:v1\u0000",
+      "canonical": "{\"requestId\":\"00000000-0000-4000-8000-000000000008\",\"command\":{\"outcome\":\"no_answer\",\"callAgain\":{\"date\":\"2027-01-08\",\"kind\":\"day\"},\"kind\":\"record_contact_attempt\"},\"noteHmac\":null}",
+      "digest": "532cb22cad0de30942fda6978ed3aae7a7640e70795a8e9fd014126ccb97f3c7"
+    },
+    {
+      "module": "requests",
+      "operation": "command:booking",
+      "keyMode": "configured",
+      "actorId": null,
+      "input": {
+        "requestId": "00000000-0000-4000-8000-000000000008",
+        "expectedVersion": 3,
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "actorEmail": "staff@mock.com",
+        "command": {
+          "kind": "confirm_booking_handoff",
+          "appointment": {
+            "date": "2027-01-08",
+            "hour": 9,
+            "minute": 30
+          }
+        }
+      },
+      "rpc": "portal_execute_request_command",
+      "label": "wgi:request-command:v1\u0000",
+      "canonical": "{\"requestId\":\"00000000-0000-4000-8000-000000000008\",\"command\":{\"kind\":\"confirm_booking_handoff\",\"appointment\":{\"date\":\"2027-01-08\",\"hour\":9,\"minute\":30}},\"noteHmac\":null}",
+      "digest": "46ebec6b0a3242b430f8c8019d9f8c78dfe3715bf5608667a868f95d429521a8"
+    },
+    {
+      "module": "requests",
+      "operation": "command:close",
+      "keyMode": "configured",
+      "actorId": null,
+      "input": {
+        "requestId": "00000000-0000-4000-8000-000000000008",
+        "expectedVersion": 3,
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "actorEmail": "staff@mock.com",
+        "command": {
+          "kind": "close_request",
+          "reason": "not_actionable"
+        }
+      },
+      "rpc": "portal_execute_request_command",
+      "label": "wgi:request-command:v1\u0000",
+      "canonical": "{\"requestId\":\"00000000-0000-4000-8000-000000000008\",\"command\":{\"kind\":\"close_request\",\"reason\":\"not_actionable\"},\"noteHmac\":null}",
+      "digest": "edcbf663a7efefd13204455ed4edcd4dbc3c9015db6b5ed1bef6ef7f4d313c40"
+    },
+    {
+      "module": "billing",
+      "operation": "command:charge",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "description": "Office visit",
+          "kind": "charge",
+          "patientId": "00000000-0000-4000-8000-000000000003",
+          "expectedVersion": 0,
+          "amountCents": 12500,
+          "serviceDate": "2026-12-01"
+        }
+      },
+      "rpc": "portal_execute_billing_command",
+      "label": "wgi:billing-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"charge\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"expectedVersion\":0,\"description\":\"Office visit\",\"appointmentId\":null,\"externalReference\":null,\"amountCents\":12500,\"serviceDate\":\"2026-12-01\"}}",
+      "digest": "d3875df2c94f9d9fb68db3812fe9ae57200e506c1eb37583185f6c9e719af128"
+    },
+    {
+      "module": "billing",
+      "operation": "command:payment",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "payment",
+          "patientId": "00000000-0000-4000-8000-000000000003",
+          "expectedVersion": 1,
+          "description": " Copay ",
+          "amountCents": 4000,
+          "method": "card",
+          "externalReference": "REF-1",
+          "appointmentId": "00000000-0000-4000-8000-000000000004"
+        }
+      },
+      "rpc": "portal_execute_billing_command",
+      "label": "wgi:billing-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"payment\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"expectedVersion\":1,\"description\":\"Copay\",\"appointmentId\":\"00000000-0000-4000-8000-000000000004\",\"externalReference\":\"REF-1\",\"amountCents\":4000,\"method\":\"card\"}}",
+      "digest": "de817a86a08dbf80daf550fb0ca39fd9194d550be772a6f283ad2a9bd37e22c1"
+    },
+    {
+      "module": "billing",
+      "operation": "command:reverse",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "reverse",
+          "patientId": "00000000-0000-4000-8000-000000000003",
+          "expectedVersion": 2,
+          "description": "Entered twice",
+          "entryId": "00000000-0000-4000-8000-000000000009"
+        }
+      },
+      "rpc": "portal_execute_billing_command",
+      "label": "wgi:billing-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"reverse\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"expectedVersion\":2,\"description\":\"Entered twice\",\"entryId\":\"00000000-0000-4000-8000-000000000009\"}}",
+      "digest": "0592d1d22e0ed42a853ca2665f6ab1a12f6344a75bcf4f8d31f7fc0b42f83821"
+    },
+    {
+      "module": "clinical",
+      "operation": "command:create",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "create",
+          "content": {
+            "noteText": "Fictional note “quoted” é",
+            "title": "Visit",
+            "kind": "note"
+          },
+          "patientId": "00000000-0000-4000-8000-000000000003"
+        }
+      },
+      "rpc": "portal_execute_clinical_command",
+      "label": "wgi:clinical-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"create\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"appointmentId\":null,\"content\":{\"kind\":\"note\",\"title\":\"Visit\",\"serviceDate\":null,\"noteText\":\"Fictional note “quoted” é\"}}}",
+      "digest": "b8271e8696141024911a3ee9d2eb666388e640157e41234ee4071b0b7421a5c2"
+    },
+    {
+      "module": "clinical",
+      "operation": "command:sign",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "sign",
+          "recordId": "00000000-0000-4000-8000-000000000009",
+          "expectedVersion": 1
+        }
+      },
+      "rpc": "portal_execute_clinical_command",
+      "label": "wgi:clinical-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"sign\",\"recordId\":\"00000000-0000-4000-8000-000000000009\",\"expectedVersion\":1}}",
+      "digest": "abfc5f98cd60353a71b438f704a2f83684722f8eead1c300f64c61c3f8b4897a"
+    },
+    {
+      "module": "clinical",
+      "operation": "command:set_signer",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "set_signer",
+          "enabled": true,
+          "userId": "00000000-0000-4000-8000-000000000005",
+          "expectedVersion": 0
+        }
+      },
+      "rpc": "portal_execute_clinical_command",
+      "label": "wgi:clinical-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"set_signer\",\"userId\":\"00000000-0000-4000-8000-000000000005\",\"expectedVersion\":0,\"enabled\":true}}",
+      "digest": "de807ce3a6f388f978dd767cedfe08307ede6b888761a997721d14e82735430d"
+    },
+    {
+      "module": "patients",
+      "operation": "command:create",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "create",
+          "patient": {
+            "phone": "(813) 555-0100",
+            "name": " Sample Patient "
+          }
+        }
+      },
+      "rpc": "portal_execute_patient_command",
+      "label": "wgi:patient-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"create\",\"patient\":{\"name\":\"Sample Patient\",\"dateOfBirth\":null,\"phone\":\"(813) 555-0100\",\"email\":null},\"requestId\":null}}",
+      "digest": "f9f83bd3720b1d00ed0c064e78ceed2538517294a5705e2ac1be9f0cf674511b"
+    },
+    {
+      "module": "patients",
+      "operation": "command:update",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "update",
+          "patientId": "00000000-0000-4000-8000-000000000003",
+          "expectedVersion": 2,
+          "patient": {
+            "name": "Sample Patient",
+            "dateOfBirth": "1970-01-02",
+            "email": "sample@mock.com",
+            "phone": null
+          }
+        }
+      },
+      "rpc": "portal_execute_patient_command",
+      "label": "wgi:patient-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"update\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"expectedVersion\":2,\"patient\":{\"name\":\"Sample Patient\",\"dateOfBirth\":\"1970-01-02\",\"phone\":null,\"email\":\"sample@mock.com\"}}}",
+      "digest": "7c3bb25e1edbb1bc50d9287f1677d68afb7c31816cdcda4b6377feec7921f4ce"
+    },
+    {
+      "module": "patients",
+      "operation": "command:link_request",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "link_request",
+          "patientId": "00000000-0000-4000-8000-000000000003",
+          "expectedVersion": 2,
+          "requestId": "00000000-0000-4000-8000-000000000008"
+        }
+      },
+      "rpc": "portal_execute_patient_command",
+      "label": "wgi:patient-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"command\":{\"kind\":\"link_request\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"expectedVersion\":2,\"requestId\":\"00000000-0000-4000-8000-000000000008\"}}",
+      "digest": "44c180a62a2fd6c74dfa2414d103188e32db539f201bc970610d3199eeaf531f"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:book:coordination-omitted",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "book",
+          "patientId": "00000000-0000-4000-8000-000000000003",
+          "providerId": "00000000-0000-4000-8000-000000000005",
+          "locationId": "00000000-0000-4000-8000-000000000006",
+          "appointmentTypeId": "00000000-0000-4000-8000-000000000007",
+          "expectedTypeVersion": 1,
+          "start": {
+            "time": "09:30",
+            "date": "2027-01-05"
+          }
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"book\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"providerId\":\"00000000-0000-4000-8000-000000000005\",\"locationId\":\"00000000-0000-4000-8000-000000000006\",\"appointmentTypeId\":\"00000000-0000-4000-8000-000000000007\",\"expectedTypeVersion\":1,\"sourceRequestId\":null,\"start\":{\"date\":\"2027-01-05\",\"time\":\"09:30\"}}}",
+      "digest": "b2dc425d6effc78ed487f1bfdf3c42c27cc0570d7b734b1616b06af2ac242643"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:book:coordination-populated",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "book",
+          "patientId": "00000000-0000-4000-8000-000000000003",
+          "providerId": "00000000-0000-4000-8000-000000000005",
+          "locationId": "00000000-0000-4000-8000-000000000006",
+          "appointmentTypeId": "00000000-0000-4000-8000-000000000007",
+          "expectedTypeVersion": 1,
+          "sourceRequestId": "00000000-0000-4000-8000-000000000008",
+          "requestVersion": 3,
+          "start": {
+            "date": "2027-01-05",
+            "time": "09:30"
+          }
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"book\",\"patientId\":\"00000000-0000-4000-8000-000000000003\",\"providerId\":\"00000000-0000-4000-8000-000000000005\",\"locationId\":\"00000000-0000-4000-8000-000000000006\",\"appointmentTypeId\":\"00000000-0000-4000-8000-000000000007\",\"expectedTypeVersion\":1,\"sourceRequestId\":\"00000000-0000-4000-8000-000000000008\",\"start\":{\"date\":\"2027-01-05\",\"time\":\"09:30\"},\"requestVersion\":3}}",
+      "digest": "b1d88864a101d376397c7a07bea4159a4110fadc7e34f1ff1a76d1913f7672a1"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:reschedule:coordination-omitted",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "reschedule",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "providerId": "00000000-0000-4000-8000-000000000005",
+          "locationId": "00000000-0000-4000-8000-000000000006",
+          "start": {
+            "date": "2027-01-06",
+            "time": "10:00"
+          }
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"reschedule\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"providerId\":\"00000000-0000-4000-8000-000000000005\",\"locationId\":\"00000000-0000-4000-8000-000000000006\",\"appointmentTypeId\":null,\"expectedTypeVersion\":null,\"start\":{\"date\":\"2027-01-06\",\"time\":\"10:00\"},\"reason\":null}}",
+      "digest": "8455cc86477548a654975e52dbc236e3265c1a07fdeb736cdf92f1522dae1f5d"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:reschedule:coordination-populated",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "reschedule",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "providerId": "00000000-0000-4000-8000-000000000005",
+          "locationId": "00000000-0000-4000-8000-000000000006",
+          "start": {
+            "date": "2027-01-06",
+            "time": "10:00"
+          },
+          "reason": "Patient asked",
+          "requestVersion": 5
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"reschedule\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"providerId\":\"00000000-0000-4000-8000-000000000005\",\"locationId\":\"00000000-0000-4000-8000-000000000006\",\"appointmentTypeId\":null,\"expectedTypeVersion\":null,\"start\":{\"date\":\"2027-01-06\",\"time\":\"10:00\"},\"reason\":\"Patient asked\",\"requestVersion\":5}}",
+      "digest": "3f2f3357a95bc6d5fe5b62502c6dfd96526d88b287338283b3f8907fd1d059a5"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:cancel:coordination-omitted",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "cancel",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "reason": "Patient cancelled"
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"cancel\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"reason\":\"Patient cancelled\"}}",
+      "digest": "1fc4286328840b407795102ba71e0bc3e1cdc1576a4271e7ec450af33549b115"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:cancel:coordination-explicit-null",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "cancel",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "reason": "Patient cancelled",
+          "requestVersion": null,
+          "callAgainOn": null,
+          "requestOutcome": null
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"cancel\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"reason\":\"Patient cancelled\"}}",
+      "digest": "1fc4286328840b407795102ba71e0bc3e1cdc1576a4271e7ec450af33549b115"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:cancel:call-again",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "cancel",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "reason": "Patient cancelled",
+          "requestVersion": 5,
+          "callAgainOn": "2027-01-08",
+          "requestOutcome": "call_again"
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"cancel\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"reason\":\"Patient cancelled\",\"requestVersion\":5,\"callAgainOn\":\"2027-01-08\",\"requestOutcome\":\"call_again\"}}",
+      "digest": "a00d9de779ddc619d9bae0a36cd53f16c78b820842a399b2fb675f946d17de0a"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:cancel:close",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "cancel",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "reason": "Patient cancelled",
+          "requestVersion": 5,
+          "requestOutcome": "close"
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"cancel\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"reason\":\"Patient cancelled\",\"requestVersion\":5,\"requestOutcome\":\"close\"}}",
+      "digest": "fc71407e2689ec8a48c45ffef8a61eeb6f3cf2232afb5560c940afb457363399"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:check_in",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "check_in",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"check_in\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4}}",
+      "digest": "2877978d0c17ca9a2366465b165cd610e90a20b766729b4d152ca2b5f7beb64b"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:undo:coordination-omitted",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "undo",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"undo\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4}}",
+      "digest": "2094bbdf60b44207007620a00dee3c00277e38143cd22274f20f20378fbde747"
+    },
+    {
+      "module": "scheduling",
+      "operation": "command:undo:coordination-populated",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "action": "command",
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "undo",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "requestVersion": 6
+        }
+      },
+      "rpc": "portal_execute_appointment_command",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"command\",\"command\":{\"kind\":\"undo\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"requestVersion\":6}}",
+      "digest": "1b4b2764397cb630c05a52fdac4cbbc3ec2fc39fde0df284d041138aacebbd25"
+    },
+    {
+      "module": "scheduling",
+      "operation": "settings:set_booking_interval",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "set_booking_interval",
+          "id": "00000000-0000-4000-8000-000000000006",
+          "expectedVersion": 1,
+          "minutes": 60
+        }
+      },
+      "rpc": "portal_set_booking_interval",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"settings_command\",\"command\":{\"kind\":\"set_booking_interval\",\"id\":\"00000000-0000-4000-8000-000000000006\",\"expectedVersion\":1,\"minutes\":60}}",
+      "digest": "621f32b09fdb9f5372347518ad46e87fb3f283ae82c19aaf4badbd80b73f3625"
+    },
+    {
+      "module": "scheduling",
+      "operation": "settings:set_provider_profile",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "set_provider_profile",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "expectedVersion": 4,
+          "name": "Sample Provider",
+          "credentials": null,
+          "bookable": true
+        }
+      },
+      "rpc": "portal_save_scheduling_settings",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"settings_command\",\"command\":{\"kind\":\"set_provider_profile\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"expectedVersion\":4,\"name\":\"Sample Provider\",\"credentials\":null,\"bookable\":true}}",
+      "digest": "426743ca4f2f38f71a5b3d1ad6e6da131355049dd2e47420015703301f60a3d9"
+    },
+    {
+      "module": "scheduling",
+      "operation": "settings:add_provider",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "kind": "add_provider",
+          "name": "Sample Provider",
+          "credentials": null,
+          "hours": [
+            {
+              "locationId": "00000000-0000-4000-8000-000000000006",
+              "weekday": 1,
+              "openMinute": 480,
+              "closeMinute": 1020
+            }
+          ]
+        }
+      },
+      "rpc": "portal_save_scheduling_settings",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"settings_command\",\"command\":{\"kind\":\"add_provider\",\"name\":\"Sample Provider\",\"credentials\":null,\"hours\":[{\"locationId\":\"00000000-0000-4000-8000-000000000006\",\"weekday\":1,\"openMinute\":480,\"closeMinute\":1020,\"followsOffice\":false}]}}",
+      "digest": "b431a58f2f8686f494f535de0ed13011eab61ba78b25ec287fada35b9ec1a5b6"
+    },
+    {
+      "module": "scheduling",
+      "operation": "day_hours_command",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "command": {
+          "providerId": "00000000-0000-4000-8000-000000000005",
+          "date": "2027-01-05",
+          "scope": "date",
+          "windows": [
+            {
+              "closeMinute": 720,
+              "locationId": "00000000-0000-4000-8000-000000000006",
+              "openMinute": 480
+            }
+          ],
+          "expectedVersion": 2,
+          "dryRun": false
+        }
+      },
+      "rpc": "portal_set_provider_day_hours",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"day_hours_command\",\"command\":{\"providerId\":\"00000000-0000-4000-8000-000000000005\",\"date\":\"2027-01-05\",\"scope\":\"date\",\"windows\":[{\"locationId\":\"00000000-0000-4000-8000-000000000006\",\"openMinute\":480,\"closeMinute\":720}],\"expectedVersion\":2,\"dryRun\":false}}",
+      "digest": "4e7c3c8e92834d9e2b218af8671ad1d416aa766b5b0214164417ea07b3fb62c2"
+    },
+    {
+      "module": "scheduling",
+      "operation": "day_hours_undo",
+      "keyMode": "serviceRole",
+      "actorId": "00000000-0000-4000-8000-000000000001",
+      "input": {
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "changeId": "00000000-0000-4000-8000-000000000009",
+        "expectedVersion": 3
+      },
+      "rpc": "portal_undo_provider_day_hours",
+      "label": "wgi:scheduling-command:v1\u0000",
+      "canonical": "{\"actorId\":\"00000000-0000-4000-8000-000000000001\",\"action\":\"day_hours_undo\",\"command\":{\"changeId\":\"00000000-0000-4000-8000-000000000009\",\"expectedVersion\":3}}",
+      "digest": "51015b66ebdbf03e1cf69360e774d018866e54c4672ee64afb8d6d77c9d5294f"
+    },
+    {
+      "module": "requests",
+      "operation": "command:contact-no-note",
+      "keyMode": "serviceRole",
+      "actorId": null,
+      "input": {
+        "requestId": "00000000-0000-4000-8000-000000000008",
+        "expectedVersion": 3,
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "actorEmail": "staff@mock.com",
+        "command": {
+          "kind": "record_contact_attempt",
+          "outcome": "voicemail",
+          "callAgain": {
+            "kind": "tomorrow_morning"
+          }
+        }
+      },
+      "rpc": "portal_execute_request_command",
+      "label": "wgi:request-command:v1\u0000",
+      "canonical": "{\"requestId\":\"00000000-0000-4000-8000-000000000008\",\"command\":{\"kind\":\"record_contact_attempt\",\"outcome\":\"voicemail\",\"callAgain\":{\"kind\":\"tomorrow_morning\"}},\"noteHmac\":null}",
+      "digest": "e665006903b045c649805459e9e1fec56ff6ccda696cc71cb8bd0f420f2137bc"
+    },
+    {
+      "module": "requests",
+      "operation": "command:contact-with-note",
+      "keyMode": "serviceRole",
+      "actorId": null,
+      "input": {
+        "requestId": "00000000-0000-4000-8000-000000000008",
+        "expectedVersion": 3,
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "actorEmail": "staff@mock.com",
+        "command": {
+          "kind": "record_contact_attempt",
+          "outcome": "voicemail",
+          "callAgain": {
+            "kind": "tomorrow_morning"
+          }
+        },
+        "note": "Left a message é"
+      },
+      "rpc": "portal_execute_request_command",
+      "label": "wgi:request-command:v1\u0000",
+      "canonical": "{\"requestId\":\"00000000-0000-4000-8000-000000000008\",\"command\":{\"kind\":\"record_contact_attempt\",\"outcome\":\"voicemail\",\"callAgain\":{\"kind\":\"tomorrow_morning\"}},\"noteHmac\":\"c14bcd6b76f4064799f8e4af4306095598d79d9a495bead00a7a2c133f449fd3\"}",
+      "digest": "68c9a75db3dc50bae4aa86dc2335ae3c95fba5d3c090c1e76d2532578e38d688"
+    },
+    {
+      "module": "requests",
+      "operation": "command:contact-caller-order",
+      "keyMode": "serviceRole",
+      "actorId": null,
+      "input": {
+        "requestId": "00000000-0000-4000-8000-000000000008",
+        "expectedVersion": 3,
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "actorEmail": "staff@mock.com",
+        "command": {
+          "outcome": "no_answer",
+          "callAgain": {
+            "date": "2027-01-08",
+            "kind": "day"
+          },
+          "kind": "record_contact_attempt"
+        }
+      },
+      "rpc": "portal_execute_request_command",
+      "label": "wgi:request-command:v1\u0000",
+      "canonical": "{\"requestId\":\"00000000-0000-4000-8000-000000000008\",\"command\":{\"outcome\":\"no_answer\",\"callAgain\":{\"date\":\"2027-01-08\",\"kind\":\"day\"},\"kind\":\"record_contact_attempt\"},\"noteHmac\":null}",
+      "digest": "47d2230cbb01512eebedbe9552dc5f92ec43efc0738d476bb848801236f34890"
+    },
+    {
+      "module": "requests",
+      "operation": "command:booking",
+      "keyMode": "serviceRole",
+      "actorId": null,
+      "input": {
+        "requestId": "00000000-0000-4000-8000-000000000008",
+        "expectedVersion": 3,
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "actorEmail": "staff@mock.com",
+        "command": {
+          "kind": "confirm_booking_handoff",
+          "appointment": {
+            "date": "2027-01-08",
+            "hour": 9,
+            "minute": 30
+          }
+        }
+      },
+      "rpc": "portal_execute_request_command",
+      "label": "wgi:request-command:v1\u0000",
+      "canonical": "{\"requestId\":\"00000000-0000-4000-8000-000000000008\",\"command\":{\"kind\":\"confirm_booking_handoff\",\"appointment\":{\"date\":\"2027-01-08\",\"hour\":9,\"minute\":30}},\"noteHmac\":null}",
+      "digest": "948b40812ff3dd14b51f49c7bb1ca2f4f6fdba92de5a7db161c5200ee0133f0e"
+    },
+    {
+      "module": "requests",
+      "operation": "command:close",
+      "keyMode": "serviceRole",
+      "actorId": null,
+      "input": {
+        "requestId": "00000000-0000-4000-8000-000000000008",
+        "expectedVersion": 3,
+        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
+        "actorEmail": "staff@mock.com",
+        "command": {
+          "kind": "close_request",
+          "reason": "not_actionable"
+        }
+      },
+      "rpc": "portal_execute_request_command",
+      "label": "wgi:request-command:v1\u0000",
+      "canonical": "{\"requestId\":\"00000000-0000-4000-8000-000000000008\",\"command\":{\"kind\":\"close_request\",\"reason\":\"not_actionable\"},\"noteHmac\":null}",
+      "digest": "e629c30c24d606a7f768d2d6d7a42353e7ce4ad8e85ff259f09d62bd27cf6051"
+    }
+  ]
+}

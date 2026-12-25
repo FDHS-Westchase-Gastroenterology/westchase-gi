@@ -131,7 +131,7 @@ for (const file of SKIPS) {
 }
 
 test("a file moved out of a build input still builds", () => {
-  const files = [{ filename: "docs/old.ts", previous_filename: "src/lib/old.ts" }];
+  const files = [{ filename: "docs/old.ts", previous_filename: "src/domains/old.ts" }];
   assert.equal(scopeForFiles(files, 1).shouldBuild, true);
 });
 

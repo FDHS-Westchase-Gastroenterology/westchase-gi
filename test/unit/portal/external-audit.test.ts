@@ -2,17 +2,17 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { createClient } from "@supabase/supabase-js";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import type { AuditEntry } from "@/app/admin/(portal)/audit/_activity/audit-sentences";
+import type { AuditEntry } from "@/domains/activity/contract/audit-entry";
+import { beginExternalAudit, finishExternalAudit } from "@/domains/activity/server/audit";
 import {
   externalAuditSummary,
   readExternalOutcomes,
-} from "@/app/admin/(portal)/audit/_technical/technical-record-rows";
-import { asJsonObject, jsonSchema } from "@/lib/json";
-import type { Json, JsonObject } from "@/lib/json";
-import { beginExternalAudit, finishExternalAudit } from "@/lib/portal/activity/audit";
+} from "@/domains/activity/server/technical-record-rows";
+import type { ServiceClient } from "@/platform/database/service-client";
+import { asJsonObject, jsonSchema } from "@/platform/json";
+import type { Json, JsonObject } from "@/platform/json";
 
 const BEGIN_ID = "6f9a3c2e-1b4d-4e8f-9a7c-2d5e8f1b3c4a";
 const OPEN_ID = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e";
@@ -32,7 +32,7 @@ interface Answer {
 
 /** A Data API client and the requests it has sent. */
 interface RecordingClient {
-  readonly client: SupabaseClient;
+  readonly client: ServiceClient;
   readonly sent: SentRequest[];
 }
 
@@ -75,14 +75,17 @@ const MISSING_COLUMN = { status: 400, body: { code: "PGRST204", message: "column
 void describe("external audit rows", () => {
   void it("records the outcome as a row of its own and never edits the pending row", async () => {
     const { client, sent } = recordingClient([{ status: 201, body: { id: BEGIN_ID } }]);
-    const audit = await beginExternalAudit(client, {
-      actorEmail: "admin@mock.com",
-      action: "maintainers.invite",
-      entity: "repository_maintainers",
-      entityId: null,
-      detail: { target_login: "octocat" },
-    });
-    await finishExternalAudit(client, audit, "succeeded", { provider_status: 201 });
+    const audit = await beginExternalAudit(
+      {
+        actorEmail: "admin@mock.com",
+        action: "maintainers.invite",
+        entity: "repository_maintainers",
+        entityId: null,
+        detail: { target_login: "octocat" },
+      },
+      client,
+    );
+    await finishExternalAudit(audit, "succeeded", { provider_status: 201 }, client);
 
     assert.deepEqual(
       sent.map(({ method, url }) => `${method} ${url.pathname}`),
@@ -105,9 +108,10 @@ void describe("external audit rows", () => {
   void it("writes the outcome row without provenance on a pre-provenance schema", async () => {
     const { client, sent } = recordingClient([MISSING_COLUMN]);
     await finishExternalAudit(
-      client,
       { id: BEGIN_ID, actorEmail: "admin@mock.com", correlationId: OPEN_ID },
       "failed",
+      {},
+      client,
     );
     const [, legacy] = writes(sent);
     assert.equal(Object.hasOwn(legacy, "source"), false);
@@ -121,9 +125,10 @@ void describe("external audit rows", () => {
     ]);
     await assert.rejects(
       finishExternalAudit(
-        client,
         { id: BEGIN_ID, actorEmail: "admin@mock.com", correlationId: OPEN_ID },
         "succeeded",
+        {},
+        client,
       ),
       { message: "External audit finish failed: 42501" },
     );

@@ -13,7 +13,7 @@ npm run hooks:install        # sets core.hooksPath to .githooks
 npm run dev                  # :3000; never seeds the database
 ```
 
-- `npm run dev` sets `PORTAL_DEV_SIGN_IN=enabled` unless already set in the shell (`src/lib/portal/auth/dev-sign-in.ts` fails closed whenever `APP_ENV` or `VERCEL_ENV` is `production`). Run `PORTAL_DEV_SIGN_IN=off npm run dev` to test the closed sign-in form.
+- `npm run dev` sets `PORTAL_DEV_SIGN_IN=enabled` unless already set in the shell (`src/platform/session/dev-sign-in.ts` fails closed whenever `APP_ENV` or `VERCEL_ENV` is `production`). Run `PORTAL_DEV_SIGN_IN=off npm run dev` to test the closed sign-in form.
 - Node version is pinned in `.nvmrc` (not `engines.node`, so Vercel Project Settings controls Production Node).
 - `.next-e2e` is the only alternate build directory (an unignored build dir enters Tailwind's source scan). Always install `node_modules` per worktree via `npm ci`—never symlink or copy `node_modules` between worktrees.
 
@@ -62,7 +62,8 @@ npm run ui:reference:portal -- http://localhost:3000
 | Change | Read first | Additional checks |
 | --- | --- | --- |
 | Patient copy / locales | [ARCHITECTURE.md](ARCHITECTURE.md#localized-patient-reads) | `npm run build` (enforces 5-locale dictionary parity) |
-| Portal routes / actions / intake | [ARCHITECTURE.md](ARCHITECTURE.md#main-execution-paths) & owning `src/lib/portal/*/contracts.ts` | `npm run test:unit`, `supabase-integration` on exact head |
+| Portal routes / actions / intake | [ARCHITECTURE.md](ARCHITECTURE.md#main-execution-paths) & the owning `src/domains/*/contract.ts` or `contract/` | `npm run test:unit`, `supabase-integration` on exact head |
+| A new folder, or a new import between domains or parts | [ARCHITECTURE.md](ARCHITECTURE.md#which-layer-may-import-which) & `tools/oxlint/anti-slop/rules/architecture-boundaries.ts` | `npm run lint`, `npm run test:unit` |
 | Migrations, RLS, RPCs, or seed | [ARCHITECTURE.md](ARCHITECTURE.md#state-and-persistence) | `verify-schema --target branch`, `npm run test:db`, `npm run db:parity`, green `supabase-integration` |
 | Portal-visible tables/columns | [Portal demo data](#portal-demo-data) | Update `scripts/demo-data/`, run `npm run demo:data -- check` |
 | UI-visible change | [ui-reference/README.md](ui-reference/README.md) | Generate local `ui-reference/` PNGs on demand when comparing surfaces; attach before/after screenshot or short clip in PR |
@@ -78,7 +79,7 @@ npm run ui:reference:portal -- http://localhost:3000
 ## Portal demo data
 
 Fictional datasets shown in the staff portal must satisfy `scripts/demo-data/checks.mjs`:
-- Staff names come from `src/lib/patient-site/providers.ts` (`@preview.westchase.test` clinician accounts).
+- Staff names come from `src/domains/practice/providers.ts` (`@preview.westchase.test` clinician accounts).
 - Patients are fictional (`@mock.com`, `555-01xx`, no fixture strings like `TEST`/`lorem`), with realistic clinical notes and valid non-overlapping schedules.
 
 ```bash
@@ -92,7 +93,7 @@ Any migration adding a portal-visible table or column must update `scripts/demo-
 
 ## shadcn registry procedure
 
-`AGENTS.md` owns the component rules. Use `import { cn } from "cn";` (`src/lib/utils.ts` re-exports it for `components.json` compatibility).
+`AGENTS.md` owns the component rules. Use `import { cn } from "cn";` (`src/design/utils.ts` re-exports it for `components.json` compatibility).
 
 **Reconciliation checklist — run after every shadcn CLI command that touches CSS:**
 
@@ -124,5 +125,5 @@ Any migration adding a portal-visible table or column must update `scripts/demo-
    Requires `SUPABASE_PROJECT_REF_PROD`, `SUPABASE_ACCESS_TOKEN` (`database_read`), and `PORTAL_PROD_ADMIN_EMAIL`. Uses the Management API `/database/query/read-only` endpoint only (no DB URL, password, or writes).
 3. **Environment & credentials:** Set via `printf '%s' "$VALUE" | vercel env add NAME production` (never echo secrets into shell history or `NEXT_PUBLIC_*`). After rotating a credential, redeploy and spot-check; keep Administration-capable GitHub App keys out of Preview.
 4. **Password recovery (Supabase Auth):** Verify Site URL, `/admin/auth/confirm` redirect allowlist, 1-hour OTP expiry, 60s resend cooldown, and disabled public signup independently on Preview and Production (Production also needs custom SMTP and `supabase/templates/recovery.html`).
-5. **Adding a patient PDF:** Drop the file in `public/documents/` and set `file` in `src/lib/patient-site/documents.ts`; never link a missing path.
+5. **Adding a patient PDF:** Drop the file in `public/documents/` and set `file` in `src/site/content/documents.ts`; never link a missing path.
 6. **Incident basics:** Form/DB outages fail honestly with the phone/text line (check Vercel + Supabase status). Missing notifications → check queue first, then Settings → Recipients, `request_events`, and Resend. Secret leak → rotate immediately and then confirm the Trivy secret scans in CI `quality` and `container-image` pass on the fix. They read the current tree and image, not git history, so a key that was ever pushed stays compromised.
