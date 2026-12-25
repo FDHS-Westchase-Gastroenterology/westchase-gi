@@ -170,7 +170,7 @@ Agents:
 - work in non-production environments, on fictional data, and never read production patient
   data;
 - never retrieve secret values (`get-secret-value` and `batch-get-secret-value` are forbidden;
-  see [AWS access rules](../../initiatives/AWS-ACCESS.md#secret-safety));
+  see [AWS agent rules](../../../AWS.md#agent-rules));
 - never put PHI, AWS account IDs, IAM Identity Center identifiers or secret values into the
   repository, issues, pull requests or comments;
 - change production only by opening a pull request that the pipeline deploys after the security

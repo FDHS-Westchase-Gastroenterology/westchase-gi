@@ -18,7 +18,7 @@ The security official owns this list.
 ## Rules
 
 - **PHI goes only to a vendor with a BAA.** Today that is AWS alone, and inside AWS only to the
-  services in [aws-hipaa-eligible-services.md](aws-hipaa-eligible-services.md).
+  services in [AWS.md](../../AWS.md#hipaa-eligible-services).
 - **A vendor without a BAA receives no PHI by design.** The "Data it receives" column is the
   complete description of what it gets. Widening it is a change to this file.
 - **Adding a vendor, or changing what a vendor receives,** goes through

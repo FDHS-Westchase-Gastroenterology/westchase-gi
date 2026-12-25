@@ -43,7 +43,7 @@ const BUILDS = [
 const SKIPS = [
   "README.md",
   "AGENTS.md",
-  "docs/initiatives/AWS-ACCESS.md",
+  "AWS.md",
   "docs/src/example.ts",
   "docs/package.json",
   "supabase/migrations/20260101000000_example.sql",

@@ -59,7 +59,7 @@ Every change to:
    change. A change that affects how ePHI is stored, sent, logged, accessed or deleted, adds an AWS
    service or a vendor, or changes sign-in, keys, network exposure or audit, updates this
    directory in the same pull request: the [risk register](../risk-analysis.md#risk-register),
-   [vendors.md](../vendors.md) or [aws-hipaa-eligible-services.md](../aws-hipaa-eligible-services.md).
+   [vendors.md](../vendors.md) or [AWS.md](../../../AWS.md#hipaa-eligible-services).
 4. **Preview.** Each pull request gets a preview environment with fictional data: at most two at
    once, destroyed when the pull request merges or closes, sharing staging's load balancer and
    database server with a throwaway database each (step 4).
