@@ -26,7 +26,10 @@ async function fakeFetch(_input: string | URL | Request, init?: RequestInit): Pr
   if (answer === "network") throw new TypeError("fetch failed");
   if (answer === "hang") {
     return new Promise((_resolve, reject) => {
+      // A deadline's timer does not keep Node running; a real call's open socket does.
+      const socket = setInterval(() => undefined, LONG_MS);
       signal?.addEventListener("abort", () => {
+        clearInterval(socket);
         reject(signal.reason instanceof Error ? signal.reason : new Error("aborted"));
       });
     });
