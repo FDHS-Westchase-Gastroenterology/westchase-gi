@@ -1,10 +1,10 @@
-// Section builders for the passages every endoscopy handout shares.
-// A "flavor" is one of the wording sets in common.ts (EN / ES_T / ES_O);
-// The builders keep each document's section tree consistent while letting
-// Every locale carry its own source wording.
+// The blocks a preparation sheet is written with, and the sections that
+// Several sheets share. A "flavor" is one of the wording sets in common.ts:
+// The shared sections keep each document's section tree consistent while
+// Letting every locale carry its own source wording.
 
 import type { EN } from "./common";
-import type { PrepSection } from "./types";
+import type { PrepBlock, PrepSection } from "./types";
 
 type DeepReadonly<T> = T extends (...args: never[]) => void
   ? T
@@ -17,77 +17,97 @@ type DeepReadonly<T> = T extends (...args: never[]) => void
 /** Flavor is an immutable bilingual copy table (English is the source of truth). */
 export type Flavor = DeepReadonly<typeof EN>;
 
-/** "Please bring the following items with you" + jewelry/clothing note. */
-export function bringSection(f: Readonly<Flavor>): PrepSection {
-  return {
-    heading: f.bringHeading,
-    blocks: [
-      { kind: "list", style: "steps", items: f.bringItems },
-      { kind: "p", text: f.jewelryClothes },
-    ],
-  };
+/** A paragraph. */
+export function p(text: string): PrepBlock {
+  return { kind: "p", text };
 }
 
-/** Companion, rest, diabetic, and medication reminders. */
-export function remindersSection(
-  f: Readonly<Flavor>,
+/** The amber panel: the handout's boxed or starred warning, one line per paragraph. */
+export function note(...text: readonly string[]): PrepBlock {
+  return { kind: "note", text };
+}
+
+/** A plain bulleted list. */
+export function bullets(...items: readonly string[]): PrepBlock {
+  return { kind: "list", style: "bullet", items };
+}
+
+/** A numbered list. */
+export function steps(...items: readonly string[]): PrepBlock {
+  return { kind: "list", style: "steps", items };
+}
+
+/** A list of things to do or to have. */
+export function checks(...items: readonly string[]): PrepBlock {
+  return { kind: "list", style: "check", items };
+}
+
+/** A list of things to stay away from. */
+export function avoids(...items: readonly string[]): PrepBlock {
+  return { kind: "list", style: "avoid", items };
+}
+
+/** The dosing table: one column per regimen, and the line printed under it. */
+export function schedule(
+  columns: readonly { readonly title: string; readonly items: readonly string[] }[],
+  footer: string,
+): PrepBlock {
+  return { kind: "schedule", columns, footer };
+}
+
+/** A table: its column headings, then its rows. */
+export function table(head: readonly string[], rows: readonly string[][]): PrepBlock {
+  return { kind: "table", head, rows };
+}
+
+/** Blocks under a heading. */
+export function section(heading: string, blocks: readonly PrepBlock[]): PrepSection {
+  return { heading, blocks };
+}
+
+/** What to bring, the reminders (companion, rest, diabetic, medication), and the boxed
+ *  follow-up note: on every sheet but the capsule study and the diet guidelines. */
+export function standardSections(
+  f: Flavor,
   opts: Readonly<{ fiber: boolean; companion?: string }>,
-): PrepSection {
-  return {
-    heading: f.remindersHeading,
-    blocks: [
-      { kind: "p", text: opts.companion ?? f.companion },
-      { kind: "p", text: f.rest },
-      { kind: "p", text: f.diabeticIntro },
-      { kind: "list", style: "bullet", items: f.diabeticItems },
-      {
-        kind: "list",
-        style: "bullet",
-        items: [
-          f.anticoagulants,
-          f.nsaids,
-          f.aspirin,
-          f.dietPills,
-          f.glp1,
-          ...(opts.fiber ? [f.fiber] : []),
-        ],
-      },
-    ],
-  };
-}
-
-/** The boxed follow-up-appointment note. */
-export function followUpSection(f: Readonly<Flavor>): PrepSection {
-  return { blocks: [{ kind: "note", text: [f.followUp] }] };
-}
-
-/** Appointment line, day-of rules, what to bring, standard reminders,
- *  and the follow-up note — the shared front page of the endoscopy sheets. */
-export function standardFront(f: Readonly<Flavor>): PrepSection[] {
+): PrepSection[] {
   return [
-    {
-      blocks: [
-        { kind: "p", text: f.readCarefully },
-        { kind: "p", text: f.appointmentLine },
-        { kind: "note", text: [f.dayOfNpo] },
-      ],
-    },
-    bringSection(f),
-    remindersSection(f, { fiber: true }),
-    followUpSection(f),
+    section(f.bringHeading, [steps(...f.bringItems), p(f.jewelryClothes)]),
+    section(f.remindersHeading, [
+      p(opts.companion ?? f.companion),
+      p(f.rest),
+      p(f.diabeticIntro),
+      bullets(...f.diabeticItems),
+      bullets(
+        f.anticoagulants,
+        f.nsaids,
+        f.aspirin,
+        f.dietPills,
+        f.glp1,
+        ...(opts.fiber ? [f.fiber] : []),
+      ),
+    ]),
+    { blocks: [note(f.followUp)] },
   ];
 }
 
-/** The closing "do not eat/drink" + "recommended liquids" pair. */
-export function avoidAndLiquids(f: Readonly<Flavor>): PrepSection[] {
+/** A colonoscopy sheet, top to bottom. The sheets differ in the prep they name and in its
+ *  regimen: what the patient takes, and when, on the day before. */
+export function colonoscopySheet(
+  f: Flavor,
+  prep: string,
+  regimen: readonly PrepBlock[],
+): PrepSection[] {
   return [
-    {
-      heading: f.avoidHeading,
-      blocks: [{ kind: "list", style: "avoid", items: f.avoidItems }],
-    },
-    {
-      heading: f.liquidsHeading,
-      blocks: [{ kind: "list", style: "check", items: f.liquidsItems }],
-    },
+    { blocks: [p(f.readCarefully), p(f.appointmentLine), note(f.dayOfNpo)] },
+    ...standardSections(f, { fiber: true }),
+    section(f.dayBeforeHeading, [
+      p(f.noSolids),
+      p(f.drinkHourly(prep)),
+      ...regimen,
+      p(f.hydrate(prep)),
+    ]),
+    section(f.avoidHeading, [avoids(...f.avoidItems)]),
+    section(f.liquidsHeading, [checks(...f.liquidsItems)]),
   ];
 }

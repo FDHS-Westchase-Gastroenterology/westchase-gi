@@ -6,10 +6,10 @@
 // English runs 2/4/6 pm; both verified against the scan, flagged for the
 // Practice as a wording question, never silently aligned).
 
-import { standardFront, avoidAndLiquids } from "./builders";
+import { colonoscopySheet, p, steps } from "./builders";
 import type { Flavor } from "./builders";
 import { EN, ES_T, ES_O, VI, KO, AR } from "./common";
-import type { PrepDoc, PrepSection } from "./types";
+import type { PrepDoc } from "./types";
 
 const purchaseEn =
   "**You will need to purchase one 10-ounce bottle of Magnesium Citrate, one 238-gram bottle of MiraLAX powder, and 4 tablets of Dulcolax 5 mg (Bisacodyl)** at your local pharmacy, in the laxative aisle.";
@@ -44,121 +44,6 @@ const mixStepAr =
    Colonoscopy prep — MiraLAX, all the day before (scan pp. 11–12, EN)
  * ------------------------------------------------------------------ */
 
-const miralaxDayBeforeEn: PrepSection[] = [
-  {
-    heading: EN.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: EN.noSolids },
-      { kind: "p", text: EN.drinkHourly("MiraLAX") },
-      { kind: "p", text: purchaseEn },
-      {
-        kind: "list",
-        style: "steps",
-        items: [
-          mixStepEn,
-          "At **1:00 pm**, take the two Dulcolax tablets by mouth.",
-          "At **3:00 pm**, drink the 10-ounce bottle of Magnesium Citrate.",
-          "At **5:00 pm**, start drinking one 8-ounce glass of MiraLAX prep every 15 minutes until all of it is taken.",
-          "At **9:00 pm**, take the two remaining Dulcolax tablets by mouth.",
-        ],
-      },
-      { kind: "p", text: EN.hydrate("MiraLAX") },
-    ],
-  },
-];
-
-const miralaxDayBeforeEs: PrepSection[] = [
-  {
-    heading: ES_T.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: ES_T.noSolids },
-      { kind: "p", text: ES_T.drinkHourly("MiraLAX") },
-      { kind: "p", text: purchaseEsT },
-      {
-        kind: "list",
-        style: "steps",
-        items: [
-          "En la mañana, mezcle toda la botella de MiraLAX en polvo con 64 onzas de agua o 64 onzas de Gatorade **(si es Gatorade: que no sea rojo, púrpura o azul).** Agite bien hasta disolver el polvo y póngalo a enfriar en el refrigerador.",
-          "A la **1:00 pm**, tome dos tabletas de Dulcolax por vía oral.",
-          "A las **3:00 pm**, tome la botella de 10 onzas de Magnesium Citrate.",
-          "A las **5:00 pm**, empiece a tomar un vaso de 8 onzas de la preparación de MiraLAX cada 15 minutos hasta terminarla toda.",
-          "A las **9:00 pm**, tome las dos tabletas restantes de Dulcolax por vía oral.",
-        ],
-      },
-      { kind: "p", text: ES_T.hydrate("MiraLAX") },
-    ],
-  },
-];
-
-const miralaxDayBeforeVi: PrepSection[] = [
-  {
-    heading: VI.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: VI.noSolids },
-      { kind: "p", text: VI.drinkHourly("MiraLAX") },
-      { kind: "p", text: purchaseVi },
-      {
-        kind: "list",
-        style: "steps",
-        items: [
-          mixStepVi,
-          "Lúc **1:00 pm**, dùng hai viên Dulcolax bằng đường uống.",
-          "Lúc **3:00 pm**, uống chai Magnesium Citrate 10 ounce.",
-          "Lúc **5:00 pm**, bắt đầu uống một ly 8 ounce dung dịch MiraLAX mỗi 15 phút cho đến khi uống hết.",
-          "Lúc **9:00 pm**, dùng hai viên Dulcolax còn lại bằng đường uống.",
-        ],
-      },
-      { kind: "p", text: VI.hydrate("MiraLAX") },
-    ],
-  },
-];
-
-const miralaxDayBeforeKo: PrepSection[] = [
-  {
-    heading: KO.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: KO.noSolids },
-      { kind: "p", text: KO.drinkHourly("MiraLAX") },
-      { kind: "p", text: purchaseKo },
-      {
-        kind: "list",
-        style: "steps",
-        items: [
-          mixStepKo,
-          "**1:00 pm**에 Dulcolax 정제 2정을 경구로 복용하십시오.",
-          "**3:00 pm**에 Magnesium Citrate 10온스 병을 마시십시오.",
-          "**5:00 pm**에 MiraLAX 준비액 8온스 한 잔을 15분마다 마시기 시작하여 전량을 복용하십시오.",
-          "**9:00 pm**에 남은 Dulcolax 정제 2정을 경구로 복용하십시오.",
-        ],
-      },
-      { kind: "p", text: KO.hydrate("MiraLAX") },
-    ],
-  },
-];
-
-const miralaxDayBeforeAr: PrepSection[] = [
-  {
-    heading: AR.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: AR.noSolids },
-      { kind: "p", text: AR.drinkHourly("MiraLAX") },
-      { kind: "p", text: purchaseAr },
-      {
-        kind: "list",
-        style: "steps",
-        items: [
-          mixStepAr,
-          "في الساعة **1:00 pm**، تناول قرصي Dulcolax عن طريق الفم.",
-          "في الساعة **3:00 pm**، اشرب زجاجة Magnesium Citrate سعة 10 أونصات.",
-          "في الساعة **5:00 pm**، ابدأ بشرب كوب واحد سعة 8 أونصات من تحضير MiraLAX كل 15 دقيقة حتى تنهي الكمية كلها.",
-          "في الساعة **9:00 pm**، تناول قرصي Dulcolax المتبقيين عن طريق الفم.",
-        ],
-      },
-      { kind: "p", text: AR.hydrate("MiraLAX") },
-    ],
-  },
-];
-
 const miralax: PrepDoc = {
   slug: "miralax",
   docId: "prep-colonoscopy-miralax",
@@ -187,11 +72,56 @@ const miralax: PrepDoc = {
   sourcePages: "11–12",
   sourceLangs: ["en"],
   sections: {
-    en: [...standardFront(EN), ...miralaxDayBeforeEn, ...avoidAndLiquids(EN)],
-    es: [...standardFront(ES_T), ...miralaxDayBeforeEs, ...avoidAndLiquids(ES_T)],
-    vi: [...standardFront(VI), ...miralaxDayBeforeVi, ...avoidAndLiquids(VI)],
-    ko: [...standardFront(KO), ...miralaxDayBeforeKo, ...avoidAndLiquids(KO)],
-    ar: [...standardFront(AR), ...miralaxDayBeforeAr, ...avoidAndLiquids(AR)],
+    en: colonoscopySheet(EN, "MiraLAX", [
+      p(purchaseEn),
+      steps(
+        mixStepEn,
+        "At **1:00 pm**, take the two Dulcolax tablets by mouth.",
+        "At **3:00 pm**, drink the 10-ounce bottle of Magnesium Citrate.",
+        "At **5:00 pm**, start drinking one 8-ounce glass of MiraLAX prep every 15 minutes until all of it is taken.",
+        "At **9:00 pm**, take the two remaining Dulcolax tablets by mouth.",
+      ),
+    ]),
+    es: colonoscopySheet(ES_T, "MiraLAX", [
+      p(purchaseEsT),
+      steps(
+        "En la mañana, mezcle toda la botella de MiraLAX en polvo con 64 onzas de agua o 64 onzas de Gatorade **(si es Gatorade: que no sea rojo, púrpura o azul).** Agite bien hasta disolver el polvo y póngalo a enfriar en el refrigerador.",
+        "A la **1:00 pm**, tome dos tabletas de Dulcolax por vía oral.",
+        "A las **3:00 pm**, tome la botella de 10 onzas de Magnesium Citrate.",
+        "A las **5:00 pm**, empiece a tomar un vaso de 8 onzas de la preparación de MiraLAX cada 15 minutos hasta terminarla toda.",
+        "A las **9:00 pm**, tome las dos tabletas restantes de Dulcolax por vía oral.",
+      ),
+    ]),
+    vi: colonoscopySheet(VI, "MiraLAX", [
+      p(purchaseVi),
+      steps(
+        mixStepVi,
+        "Lúc **1:00 pm**, dùng hai viên Dulcolax bằng đường uống.",
+        "Lúc **3:00 pm**, uống chai Magnesium Citrate 10 ounce.",
+        "Lúc **5:00 pm**, bắt đầu uống một ly 8 ounce dung dịch MiraLAX mỗi 15 phút cho đến khi uống hết.",
+        "Lúc **9:00 pm**, dùng hai viên Dulcolax còn lại bằng đường uống.",
+      ),
+    ]),
+    ko: colonoscopySheet(KO, "MiraLAX", [
+      p(purchaseKo),
+      steps(
+        mixStepKo,
+        "**1:00 pm**에 Dulcolax 정제 2정을 경구로 복용하십시오.",
+        "**3:00 pm**에 Magnesium Citrate 10온스 병을 마시십시오.",
+        "**5:00 pm**에 MiraLAX 준비액 8온스 한 잔을 15분마다 마시기 시작하여 전량을 복용하십시오.",
+        "**9:00 pm**에 남은 Dulcolax 정제 2정을 경구로 복용하십시오.",
+      ),
+    ]),
+    ar: colonoscopySheet(AR, "MiraLAX", [
+      p(purchaseAr),
+      steps(
+        mixStepAr,
+        "في الساعة **1:00 pm**، تناول قرصي Dulcolax عن طريق الفم.",
+        "في الساعة **3:00 pm**، اشرب زجاجة Magnesium Citrate سعة 10 أونصات.",
+        "في الساعة **5:00 pm**، ابدأ بشرب كوب واحد سعة 8 أونصات من تحضير MiraLAX كل 15 دقيقة حتى تنهي الكمية كلها.",
+        "في الساعة **9:00 pm**، تناول قرصي Dulcolax المتبقيين عن طريق الفم.",
+      ),
+    ]),
   },
 };
 
@@ -199,131 +129,6 @@ const miralax: PrepDoc = {
    Colonoscopy split-dose prep — MiraLAX
    (EN original pp. 15–16; ES original pp. 13–14 — kept verbatim per side)
  * ------------------------------------------------------------------ */
-
-const miralaxSplitDayBeforeEn: PrepSection[] = [
-  {
-    heading: EN.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: EN.noSolids },
-      { kind: "p", text: EN.drinkHourly("MiraLAX") },
-      { kind: "p", text: purchaseEn },
-      {
-        kind: "list",
-        style: "steps",
-        items: [
-          mixStepEn,
-          "At **2:00 pm**, take the two Dulcolax tablets by mouth.",
-          "At **4:00 pm**, drink the 10-ounce bottle of Magnesium Citrate.",
-          "At **6:00 pm**, start drinking one 8-ounce glass of MiraLAX prep every 15 minutes until **half of the bottle** is taken.",
-          "Take the **second half** of the remaining MiraLAX prep at ___ on ___",
-          "After you finish step 5, take the two Dulcolax tablets by mouth.",
-        ],
-      },
-      { kind: "p", text: EN.hydrate("MiraLAX") },
-    ],
-  },
-];
-
-// The practice's own Spanish sheet (pp. 13–14). Its schedule genuinely
-// Differs from the English sheet's (1/3/5 pm vs 2/4/6 pm) — reproduced as-is.
-const miralaxSplitDayBeforeEs: PrepSection[] = [
-  {
-    heading: ES_O.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: ES_O.noSolids },
-      { kind: "p", text: ES_O.drinkHourly("MiraLAX") },
-      {
-        kind: "p",
-        text: "**Ingredientes para comprar en su farmacia local (pasillo de laxantes): una (1) botella de 10 onzas de Magnesium Citrate, una (1) botella de 238 gramos de MiraLAX en polvo y cuatro (4) tabletas de Dulcolax (Bisacodyl) de 5 mg.**",
-      },
-      {
-        kind: "list",
-        style: "steps",
-        items: [
-          "En la mañana, disuelva toda la botella de MiraLAX con 64 onzas de agua o 64 onzas de Gatorade (que no sea rojo, púrpura o azul). Mezcle bien hasta disolver el polvo y póngalo en el refrigerador.",
-          "A la **1:00 pm**, tome dos (2) tabletas de Dulcolax.",
-          "A las **3:00 pm**, tome una botella de Magnesium Citrate de 10 onzas.",
-          "A las **5:00 pm**, empiece a tomar 8 onzas de la preparación de MiraLAX cada quince (15) minutos hasta tomar la **mitad** del contenido. Trate de tomar un vaso a la vez, en vez de pequeños sorbos.",
-          "Tome la **segunda mitad** del MiraLAX a las ___ el ___",
-          "Después de terminar el paso 5, tome las dos últimas tabletas de Dulcolax.",
-        ],
-      },
-      { kind: "p", text: ES_O.hydrate("MiraLAX") },
-    ],
-  },
-];
-
-const miralaxSplitDayBeforeVi: PrepSection[] = [
-  {
-    heading: VI.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: VI.noSolids },
-      { kind: "p", text: VI.drinkHourly("MiraLAX") },
-      { kind: "p", text: purchaseVi },
-      {
-        kind: "list",
-        style: "steps",
-        items: [
-          mixStepVi,
-          "Lúc **2:00 pm**, dùng hai viên Dulcolax bằng đường uống.",
-          "Lúc **4:00 pm**, uống chai Magnesium Citrate 10 ounce.",
-          "Lúc **6:00 pm**, bắt đầu uống một ly 8 ounce dung dịch MiraLAX mỗi 15 phút cho đến khi uống **một nửa chai**.",
-          "Uống **nửa thứ hai** của phần dung dịch MiraLAX còn lại lúc ___ ngày ___",
-          "Sau khi hoàn tất bước 5, dùng hai viên Dulcolax bằng đường uống.",
-        ],
-      },
-      { kind: "p", text: VI.hydrate("MiraLAX") },
-    ],
-  },
-];
-
-const miralaxSplitDayBeforeKo: PrepSection[] = [
-  {
-    heading: KO.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: KO.noSolids },
-      { kind: "p", text: KO.drinkHourly("MiraLAX") },
-      { kind: "p", text: purchaseKo },
-      {
-        kind: "list",
-        style: "steps",
-        items: [
-          mixStepKo,
-          "**2:00 pm**에 Dulcolax 정제 2정을 경구로 복용하십시오.",
-          "**4:00 pm**에 Magnesium Citrate 10온스 병을 마시십시오.",
-          "**6:00 pm**부터 MiraLAX 준비액 8온스 한 잔을 15분마다 마시기 시작하여 **병의 절반**까지 복용하십시오.",
-          "남은 MiraLAX 준비액의 **나머지 절반**은 시각 ___, 날짜 ___에 복용하십시오.",
-          "5단계를 마친 후 Dulcolax 정제 2정을 경구로 복용하십시오.",
-        ],
-      },
-      { kind: "p", text: KO.hydrate("MiraLAX") },
-    ],
-  },
-];
-
-const miralaxSplitDayBeforeAr: PrepSection[] = [
-  {
-    heading: AR.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: AR.noSolids },
-      { kind: "p", text: AR.drinkHourly("MiraLAX") },
-      { kind: "p", text: purchaseAr },
-      {
-        kind: "list",
-        style: "steps",
-        items: [
-          mixStepAr,
-          "في الساعة **2:00 pm**، تناول قرصي Dulcolax عن طريق الفم.",
-          "في الساعة **4:00 pm**، اشرب زجاجة Magnesium Citrate سعة 10 أونصات.",
-          "في الساعة **6:00 pm**، ابدأ بشرب كوب واحد سعة 8 أونصات من تحضير MiraLAX كل 15 دقيقة حتى تنهي **نصف الزجاجة**.",
-          "تناول **النصف الثاني** المتبقي من تحضير MiraLAX في الساعة ___ بتاريخ ___",
-          "بعد إكمال الخطوة 5، تناول قرصي Dulcolax عن طريق الفم.",
-        ],
-      },
-      { kind: "p", text: AR.hydrate("MiraLAX") },
-    ],
-  },
-];
 
 const miralaxSplit: PrepDoc = {
   slug: "miralax-split-dose",
@@ -353,11 +158,65 @@ const miralaxSplit: PrepDoc = {
   sourcePages: "13–16",
   sourceLangs: ["en", "es"],
   sections: {
-    en: [...standardFront(EN), ...miralaxSplitDayBeforeEn, ...avoidAndLiquids(EN)],
-    es: [...standardFront(ES_O), ...miralaxSplitDayBeforeEs, ...avoidAndLiquids(ES_O)],
-    vi: [...standardFront(VI), ...miralaxSplitDayBeforeVi, ...avoidAndLiquids(VI)],
-    ko: [...standardFront(KO), ...miralaxSplitDayBeforeKo, ...avoidAndLiquids(KO)],
-    ar: [...standardFront(AR), ...miralaxSplitDayBeforeAr, ...avoidAndLiquids(AR)],
+    en: colonoscopySheet(EN, "MiraLAX", [
+      p(purchaseEn),
+      steps(
+        mixStepEn,
+        "At **2:00 pm**, take the two Dulcolax tablets by mouth.",
+        "At **4:00 pm**, drink the 10-ounce bottle of Magnesium Citrate.",
+        "At **6:00 pm**, start drinking one 8-ounce glass of MiraLAX prep every 15 minutes until **half of the bottle** is taken.",
+        "Take the **second half** of the remaining MiraLAX prep at ___ on ___",
+        "After you finish step 5, take the two Dulcolax tablets by mouth.",
+      ),
+    ]),
+    // The practice's own Spanish sheet (pp. 13–14). Its schedule genuinely
+    // Differs from the English sheet's (1/3/5 pm vs 2/4/6 pm) — reproduced as-is.
+    es: colonoscopySheet(ES_O, "MiraLAX", [
+      p(
+        "**Ingredientes para comprar en su farmacia local (pasillo de laxantes): una (1) botella de 10 onzas de Magnesium Citrate, una (1) botella de 238 gramos de MiraLAX en polvo y cuatro (4) tabletas de Dulcolax (Bisacodyl) de 5 mg.**",
+      ),
+      steps(
+        "En la mañana, disuelva toda la botella de MiraLAX con 64 onzas de agua o 64 onzas de Gatorade (que no sea rojo, púrpura o azul). Mezcle bien hasta disolver el polvo y póngalo en el refrigerador.",
+        "A la **1:00 pm**, tome dos (2) tabletas de Dulcolax.",
+        "A las **3:00 pm**, tome una botella de Magnesium Citrate de 10 onzas.",
+        "A las **5:00 pm**, empiece a tomar 8 onzas de la preparación de MiraLAX cada quince (15) minutos hasta tomar la **mitad** del contenido. Trate de tomar un vaso a la vez, en vez de pequeños sorbos.",
+        "Tome la **segunda mitad** del MiraLAX a las ___ el ___",
+        "Después de terminar el paso 5, tome las dos últimas tabletas de Dulcolax.",
+      ),
+    ]),
+    vi: colonoscopySheet(VI, "MiraLAX", [
+      p(purchaseVi),
+      steps(
+        mixStepVi,
+        "Lúc **2:00 pm**, dùng hai viên Dulcolax bằng đường uống.",
+        "Lúc **4:00 pm**, uống chai Magnesium Citrate 10 ounce.",
+        "Lúc **6:00 pm**, bắt đầu uống một ly 8 ounce dung dịch MiraLAX mỗi 15 phút cho đến khi uống **một nửa chai**.",
+        "Uống **nửa thứ hai** của phần dung dịch MiraLAX còn lại lúc ___ ngày ___",
+        "Sau khi hoàn tất bước 5, dùng hai viên Dulcolax bằng đường uống.",
+      ),
+    ]),
+    ko: colonoscopySheet(KO, "MiraLAX", [
+      p(purchaseKo),
+      steps(
+        mixStepKo,
+        "**2:00 pm**에 Dulcolax 정제 2정을 경구로 복용하십시오.",
+        "**4:00 pm**에 Magnesium Citrate 10온스 병을 마시십시오.",
+        "**6:00 pm**부터 MiraLAX 준비액 8온스 한 잔을 15분마다 마시기 시작하여 **병의 절반**까지 복용하십시오.",
+        "남은 MiraLAX 준비액의 **나머지 절반**은 시각 ___, 날짜 ___에 복용하십시오.",
+        "5단계를 마친 후 Dulcolax 정제 2정을 경구로 복용하십시오.",
+      ),
+    ]),
+    ar: colonoscopySheet(AR, "MiraLAX", [
+      p(purchaseAr),
+      steps(
+        mixStepAr,
+        "في الساعة **2:00 pm**، تناول قرصي Dulcolax عن طريق الفم.",
+        "في الساعة **4:00 pm**، اشرب زجاجة Magnesium Citrate سعة 10 أونصات.",
+        "في الساعة **6:00 pm**، ابدأ بشرب كوب واحد سعة 8 أونصات من تحضير MiraLAX كل 15 دقيقة حتى تنهي **نصف الزجاجة**.",
+        "تناول **النصف الثاني** المتبقي من تحضير MiraLAX في الساعة ___ بتاريخ ___",
+        "بعد إكمال الخطوة 5، تناول قرصي Dulcolax عن طريق الفم.",
+      ),
+    ]),
   },
 };
 
@@ -388,6 +247,31 @@ const EN_G: Flavor = {
     "**Dairy, fruit juices, sherbets, milkshakes**",
     "**Any solid food**",
   ],
+  liquidsItems: [
+    "Water",
+    "Gatorade (no red, blue or purple)",
+    "Clear apple or grape juice (no pulp)",
+    "Ginger ale or Sprite (non-alcoholic drinks)",
+    "Black coffee (no dairy products)",
+    "Chicken, beef or vegetable broth or consommé (no solids) — must be clear",
+    "Jello with no solids (no red, blue or purple)",
+    "Coffee with sugar only (no milk or dairy substitutes)",
+  ],
+};
+
+const ES_G: Flavor = {
+  ...ES_O,
+  // The Spanish sheet's own recommended-liquids list (longer than the shared one).
+  liquidsItems: [
+    "Agua",
+    "Gatorade (que no sea rojo, azul o púrpura)",
+    "Jugos claros de manzana o uva (sin pulpa)",
+    "Ginger ale o Sprite (bebidas sin alcohol)",
+    "Café negro (sin productos lácteos)",
+    "Caldo o consomé de pollo, carne o vegetal (sin sólidos) — debe ser claro",
+    "Gelatina sin sólidos (que no sea roja, azul o púrpura)",
+    "Café con azúcar solamente (sin productos de leche o sustitutos lácteos)",
+  ],
 };
 
 const VI_G: Flavor = {
@@ -408,6 +292,16 @@ const VI_G: Flavor = {
     "**Bất kỳ thức ăn có màu đỏ, xanh dương hoặc tím**",
     "**Sữa, nước ép trái cây, sherbet, sữa lắc**",
     "**Bất kỳ thức ăn đặc nào**",
+  ],
+  liquidsItems: [
+    "Nước lọc",
+    "Gatorade (không màu đỏ, xanh dương hoặc tím)",
+    "Nước ép táo hoặc nho loại trong (không có bã)",
+    "Ginger ale hoặc Sprite (đồ uống không cồn)",
+    "Cà phê đen (không sản phẩm từ sữa)",
+    "Nước dùng hoặc consommé gà, bò hoặc rau củ (không có miếng đặc) — phải trong",
+    "Thạch Jello không có miếng đặc (không màu đỏ, xanh dương hoặc tím)",
+    "Cà phê chỉ với đường (không sữa hoặc sản phẩm thay thế sữa)",
   ],
 };
 
@@ -430,6 +324,16 @@ const KO_G: Flavor = {
     "**유제품, 과일 주스, 셔벗, 밀크셰이크**",
     "**모든 고형 음식**",
   ],
+  liquidsItems: [
+    "물",
+    "Gatorade (빨간색, 파란색, 보라색 제외)",
+    "맑은 사과 주스 또는 포도 주스 (과육 없음)",
+    "Ginger ale 또는 Sprite (무알코올 음료)",
+    "블랙커피 (유제품 제외)",
+    "닭고기, 소고기 또는 채소 맑은 국물/콩소메 (건더기 없음) — 반드시 맑아야 합니다",
+    "고형물이 없는 Jello (빨간색, 파란색, 보라색 제외)",
+    "설탕만 넣은 커피 (우유 또는 유제품 대체품 제외)",
+  ],
 };
 
 const AR_G: Flavor = {
@@ -450,205 +354,17 @@ const AR_G: Flavor = {
     "**منتجات الألبان، عصائر الفاكهة، الشربات، الميلك شيك**",
     "**أي طعام صلب**",
   ],
+  liquidsItems: [
+    "الماء",
+    "Gatorade (ليس الأحمر أو الأزرق أو الأرجواني)",
+    "عصير تفاح أو عنب صافي (بدون لُب)",
+    "Ginger ale أو Sprite (مشروبات غير كحولية)",
+    "قهوة سوداء (بدون منتجات ألبان)",
+    "مرق أو consommé من الدجاج أو اللحم البقري أو الخضار (بدون قطع صلبة) — يجب أن يكون صافيًا",
+    "Jello بدون قطع صلبة (ليس أحمر أو أزرق أو أرجواني)",
+    "قهوة مع السكر فقط (بدون الحليب أو بدائل الألبان)",
+  ],
 };
-
-const golytelyLiquidsEn = [
-  "Water",
-  "Gatorade (no red, blue or purple)",
-  "Clear apple or grape juice (no pulp)",
-  "Ginger ale or Sprite (non-alcoholic drinks)",
-  "Black coffee (no dairy products)",
-  "Chicken, beef or vegetable broth or consommé (no solids) — must be clear",
-  "Jello with no solids (no red, blue or purple)",
-  "Coffee with sugar only (no milk or dairy substitutes)",
-];
-
-// The Spanish sheet's own recommended-liquids list (longer than the shared one).
-const golytelyLiquidsEs = [
-  "Agua",
-  "Gatorade (que no sea rojo, azul o púrpura)",
-  "Jugos claros de manzana o uva (sin pulpa)",
-  "Ginger ale o Sprite (bebidas sin alcohol)",
-  "Café negro (sin productos lácteos)",
-  "Caldo o consomé de pollo, carne o vegetal (sin sólidos) — debe ser claro",
-  "Gelatina sin sólidos (que no sea roja, azul o púrpura)",
-  "Café con azúcar solamente (sin productos de leche o sustitutos lácteos)",
-];
-
-const golytelyLiquidsVi = [
-  "Nước lọc",
-  "Gatorade (không màu đỏ, xanh dương hoặc tím)",
-  "Nước ép táo hoặc nho loại trong (không có bã)",
-  "Ginger ale hoặc Sprite (đồ uống không cồn)",
-  "Cà phê đen (không sản phẩm từ sữa)",
-  "Nước dùng hoặc consommé gà, bò hoặc rau củ (không có miếng đặc) — phải trong",
-  "Thạch Jello không có miếng đặc (không màu đỏ, xanh dương hoặc tím)",
-  "Cà phê chỉ với đường (không sữa hoặc sản phẩm thay thế sữa)",
-];
-
-const golytelyLiquidsKo = [
-  "물",
-  "Gatorade (빨간색, 파란색, 보라색 제외)",
-  "맑은 사과 주스 또는 포도 주스 (과육 없음)",
-  "Ginger ale 또는 Sprite (무알코올 음료)",
-  "블랙커피 (유제품 제외)",
-  "닭고기, 소고기 또는 채소 맑은 국물/콩소메 (건더기 없음) — 반드시 맑아야 합니다",
-  "고형물이 없는 Jello (빨간색, 파란색, 보라색 제외)",
-  "설탕만 넣은 커피 (우유 또는 유제품 대체품 제외)",
-];
-
-const golytelyLiquidsAr = [
-  "الماء",
-  "Gatorade (ليس الأحمر أو الأزرق أو الأرجواني)",
-  "عصير تفاح أو عنب صافي (بدون لُب)",
-  "Ginger ale أو Sprite (مشروبات غير كحولية)",
-  "قهوة سوداء (بدون منتجات ألبان)",
-  "مرق أو consommé من الدجاج أو اللحم البقري أو الخضار (بدون قطع صلبة) — يجب أن يكون صافيًا",
-  "Jello بدون قطع صلبة (ليس أحمر أو أزرق أو أرجواني)",
-  "قهوة مع السكر فقط (بدون الحليب أو بدائل الألبان)",
-];
-
-const golytelyDayBeforeEn: PrepSection[] = [
-  {
-    heading: EN.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: EN.noSolids },
-      { kind: "p", text: EN.drinkHourly("Golytely") },
-      {
-        kind: "list",
-        style: "steps",
-        items: [
-          "On the morning of the day before, add water to the Golytely container up to the indicated line.",
-          // The Spanish original's dual start time is genuine (verified
-          // Against the scan) — reproduced as-is.
-          "At **3:00 pm or 6:00 pm**, start drinking 8 ounces of Golytely every 15 minutes until all of the contents are finished.",
-          "One hour after finishing the Golytely solution, take 2 tablets of Dulcolax 5 mg (Bisacodyl) — available without a prescription.",
-        ],
-      },
-      { kind: "p", text: EN_G.hydrate("Golytely") },
-    ],
-  },
-  {
-    heading: EN.avoidHeading,
-    blocks: [{ kind: "list", style: "avoid", items: EN_G.avoidItems }],
-  },
-  {
-    heading: EN.liquidsHeading,
-    blocks: [{ kind: "list", style: "check", items: golytelyLiquidsEn }],
-  },
-];
-
-const golytelyDayBeforeEs: PrepSection[] = [
-  {
-    heading: ES_O.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: ES_O.noSolids },
-      { kind: "p", text: ES_O.drinkHourly("Golytely") },
-      {
-        kind: "list",
-        style: "steps",
-        items: [
-          "Por la mañana del día anterior, añada agua al contenedor de Golytely hasta la línea indicada.",
-          "A las **3:00 pm o 6:00 pm**, comience a tomar 8 onzas de Golytely cada 15 minutos hasta terminar todo el contenido.",
-          "Una hora después de terminar la solución de Golytely, tome 2 tabletas de Dulcolax de 5 mg (Bisacodyl); este producto no requiere receta médica.",
-        ],
-      },
-      { kind: "p", text: ES_O.hydrate("Golytely") },
-    ],
-  },
-  {
-    heading: ES_O.avoidHeading,
-    blocks: [{ kind: "list", style: "avoid", items: ES_O.avoidItems }],
-  },
-  {
-    heading: ES_O.liquidsHeading,
-    blocks: [{ kind: "list", style: "check", items: golytelyLiquidsEs }],
-  },
-];
-
-const golytelyDayBeforeVi: PrepSection[] = [
-  {
-    heading: VI.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: VI.noSolids },
-      { kind: "p", text: VI.drinkHourly("Golytely") },
-      {
-        kind: "list",
-        style: "steps",
-        items: [
-          "Vào buổi sáng của ngày hôm trước, thêm nước vào bình Golytely đến vạch chỉ định.",
-          "Lúc **3:00 pm hoặc 6:00 pm**, bắt đầu uống 8 ounce Golytely mỗi 15 phút cho đến khi uống hết toàn bộ.",
-          "Một giờ sau khi uống xong dung dịch Golytely, dùng 2 viên Dulcolax 5 mg (Bisacodyl) — có bán không cần toa.",
-        ],
-      },
-      { kind: "p", text: VI_G.hydrate("Golytely") },
-    ],
-  },
-  {
-    heading: VI.avoidHeading,
-    blocks: [{ kind: "list", style: "avoid", items: VI_G.avoidItems }],
-  },
-  {
-    heading: VI.liquidsHeading,
-    blocks: [{ kind: "list", style: "check", items: golytelyLiquidsVi }],
-  },
-];
-
-const golytelyDayBeforeKo: PrepSection[] = [
-  {
-    heading: KO.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: KO.noSolids },
-      { kind: "p", text: KO.drinkHourly("Golytely") },
-      {
-        kind: "list",
-        style: "steps",
-        items: [
-          "전날 아침에 Golytely 용기에 표시선까지 물을 채우십시오.",
-          "**3:00 pm 또는 6:00 pm**에 15분마다 8온스의 Golytely를 마시기 시작하여 내용물을 모두 복용하십시오.",
-          "Golytely 용액을 모두 마신 1시간 후 Dulcolax 5 mg (Bisacodyl) 2정을 복용하십시오 — 처방전 없이 구입할 수 있습니다.",
-        ],
-      },
-      { kind: "p", text: KO_G.hydrate("Golytely") },
-    ],
-  },
-  {
-    heading: KO.avoidHeading,
-    blocks: [{ kind: "list", style: "avoid", items: KO_G.avoidItems }],
-  },
-  {
-    heading: KO.liquidsHeading,
-    blocks: [{ kind: "list", style: "check", items: golytelyLiquidsKo }],
-  },
-];
-
-const golytelyDayBeforeAr: PrepSection[] = [
-  {
-    heading: AR.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: AR.noSolids },
-      { kind: "p", text: AR.drinkHourly("Golytely") },
-      {
-        kind: "list",
-        style: "steps",
-        items: [
-          "في صباح اليوم السابق، أضف الماء إلى عبوة Golytely حتى الخط المحدد.",
-          "في **3:00 pm أو 6:00 pm**، ابدأ بشرب 8 أونصات من Golytely كل 15 دقيقة حتى تنتهي من كامل المحتوى.",
-          "بعد ساعة واحدة من إنهاء محلول Golytely، تناول قرصين من Dulcolax 5 mg (Bisacodyl) — متوفر بدون وصفة طبية.",
-        ],
-      },
-      { kind: "p", text: AR_G.hydrate("Golytely") },
-    ],
-  },
-  {
-    heading: AR.avoidHeading,
-    blocks: [{ kind: "list", style: "avoid", items: AR_G.avoidItems }],
-  },
-  {
-    heading: AR.liquidsHeading,
-    blocks: [{ kind: "list", style: "check", items: golytelyLiquidsAr }],
-  },
-];
 
 const golytely: PrepDoc = {
   slug: "golytely",
@@ -678,55 +394,49 @@ const golytely: PrepDoc = {
   sourcePages: "17–18",
   sourceLangs: ["es"],
   sections: {
-    en: [...standardFront(EN_G), ...golytelyDayBeforeEn],
-    es: [...standardFront(ES_O), ...golytelyDayBeforeEs],
-    vi: [...standardFront(VI_G), ...golytelyDayBeforeVi],
-    ko: [...standardFront(KO_G), ...golytelyDayBeforeKo],
-    ar: [...standardFront(AR_G), ...golytelyDayBeforeAr],
+    en: colonoscopySheet(EN_G, "Golytely", [
+      steps(
+        "On the morning of the day before, add water to the Golytely container up to the indicated line.",
+        // The Spanish original's dual start time is genuine (verified
+        // Against the scan) — reproduced as-is.
+        "At **3:00 pm or 6:00 pm**, start drinking 8 ounces of Golytely every 15 minutes until all of the contents are finished.",
+        "One hour after finishing the Golytely solution, take 2 tablets of Dulcolax 5 mg (Bisacodyl) — available without a prescription.",
+      ),
+    ]),
+    es: colonoscopySheet(ES_G, "Golytely", [
+      steps(
+        "Por la mañana del día anterior, añada agua al contenedor de Golytely hasta la línea indicada.",
+        "A las **3:00 pm o 6:00 pm**, comience a tomar 8 onzas de Golytely cada 15 minutos hasta terminar todo el contenido.",
+        "Una hora después de terminar la solución de Golytely, tome 2 tabletas de Dulcolax de 5 mg (Bisacodyl); este producto no requiere receta médica.",
+      ),
+    ]),
+    vi: colonoscopySheet(VI_G, "Golytely", [
+      steps(
+        "Vào buổi sáng của ngày hôm trước, thêm nước vào bình Golytely đến vạch chỉ định.",
+        "Lúc **3:00 pm hoặc 6:00 pm**, bắt đầu uống 8 ounce Golytely mỗi 15 phút cho đến khi uống hết toàn bộ.",
+        "Một giờ sau khi uống xong dung dịch Golytely, dùng 2 viên Dulcolax 5 mg (Bisacodyl) — có bán không cần toa.",
+      ),
+    ]),
+    ko: colonoscopySheet(KO_G, "Golytely", [
+      steps(
+        "전날 아침에 Golytely 용기에 표시선까지 물을 채우십시오.",
+        "**3:00 pm 또는 6:00 pm**에 15분마다 8온스의 Golytely를 마시기 시작하여 내용물을 모두 복용하십시오.",
+        "Golytely 용액을 모두 마신 1시간 후 Dulcolax 5 mg (Bisacodyl) 2정을 복용하십시오 — 처방전 없이 구입할 수 있습니다.",
+      ),
+    ]),
+    ar: colonoscopySheet(AR_G, "Golytely", [
+      steps(
+        "في صباح اليوم السابق، أضف الماء إلى عبوة Golytely حتى الخط المحدد.",
+        "في **3:00 pm أو 6:00 pm**، ابدأ بشرب 8 أونصات من Golytely كل 15 دقيقة حتى تنتهي من كامل المحتوى.",
+        "بعد ساعة واحدة من إنهاء محلول Golytely، تناول قرصين من Dulcolax 5 mg (Bisacodyl) — متوفر بدون وصفة طبية.",
+      ),
+    ]),
   },
 };
 
 /* ------------------------------------------------------------------ *
    Golytely split-dose prep (scan pp. 20–21, EN)
  * ------------------------------------------------------------------ */
-
-const golytelySplitStepsEn = [
-  "At 10:00 am, fill the Golytely laxative powder container with water. Shake well until the powder is dissolved; chill in the refrigerator.",
-  "Starting at **4:00 pm**, drink one 8-ounce glass every fifteen (15) minutes until **half** is taken. Try to drink one full glass at a time instead of sipping.",
-  // Source wording (verified against the scan 2026-07-07): step 3 refers
-  // Forward to "step 4" — reproduced as-is.
-  "**One hour** after completing **step 4**, take two (2) tablets of Dulcolax (Bisacodyl) 5 mg by mouth.",
-  "At ___ on ___, **finish the second half** of your Golytely prep.",
-];
-
-const golytelySplitStepsEs = [
-  "A las 10:00 am, llene con agua el contenedor del polvo laxante Golytely. Agite bien hasta disolver el polvo y póngalo a enfriar en el refrigerador.",
-  "A partir de las **4:00 pm**, tome un vaso de 8 onzas cada quince (15) minutos hasta terminar la **mitad**. Trate de tomar un vaso completo a la vez, en vez de pequeños sorbos.",
-  // Reproduces the English original's forward reference to step 4.
-  "**Una hora** después de completar el **paso 4**, tome dos (2) tabletas de Dulcolax (Bisacodyl) de 5 mg por vía oral.",
-  "A las ___ el ___, **termine la segunda mitad** de su preparación de Golytely.",
-];
-
-const golytelySplitStepsVi = [
-  "Lúc 10:00 am, đổ nước vào bình bột nhuận tràng Golytely. Lắc kỹ cho đến khi bột tan hết; để lạnh trong tủ lạnh.",
-  "Bắt đầu lúc **4:00 pm**, uống một ly 8 ounce mỗi mười lăm (15) phút cho đến khi uống **một nửa**. Cố gắng uống trọn một ly mỗi lần thay vì nhấp từng ngụm.",
-  "**Một giờ** sau khi hoàn tất **bước 4**, dùng hai (2) viên Dulcolax (Bisacodyl) 5 mg bằng đường uống.",
-  "Lúc ___ ngày ___, **uống hết nửa thứ hai** của dung dịch Golytely.",
-];
-
-const golytelySplitStepsKo = [
-  "10:00 am에 Golytely 완하제 분말 용기에 물을 채우십시오. 분말이 녹을 때까지 잘 흔든 뒤 냉장고에 넣어 차게 보관하십시오.",
-  "**4:00 pm**부터 15분마다 8온스 한 잔씩 마셔 **절반**을 복용하십시오. 조금씩 나눠 마시기보다 한 번에 한 잔씩 마시도록 하십시오.",
-  "**4단계**를 마친 **1시간 후**, Dulcolax (Bisacodyl) 5 mg 2정을 경구로 복용하십시오.",
-  "시각 ___, 날짜 ___에 Golytely 준비액의 **두 번째 절반을 모두 복용하십시오**.",
-];
-
-const golytelySplitStepsAr = [
-  "في الساعة 10:00 am، املأ عبوة مسحوق Golytely الملين بالماء. رجّها جيدًا حتى يذوب المسحوق، ثم ضعها في الثلاجة لتبرد.",
-  "ابتداءً من **4:00 pm**، اشرب كوبًا سعة 8 أونصات كل خمس عشرة (15) دقيقة حتى تنتهي من **النصف**. حاول شرب كوب كامل كل مرة بدل الرشفات الصغيرة.",
-  "بعد **ساعة واحدة** من إكمال **الخطوة 4**، تناول قرصين (2) من Dulcolax (Bisacodyl) عيار 5 mg عن طريق الفم.",
-  "في الساعة ___ بتاريخ ___، **أكمِل النصف الثاني** من تحضير Golytely.",
-];
 
 const golytelySplit: PrepDoc = {
   slug: "golytely-split-dose",
@@ -756,71 +466,49 @@ const golytelySplit: PrepDoc = {
   sourcePages: "20–21",
   sourceLangs: ["en"],
   sections: {
-    en: [
-      ...standardFront(EN),
-      {
-        heading: EN.dayBeforeHeading,
-        blocks: [
-          { kind: "p", text: EN.noSolids },
-          { kind: "p", text: EN.drinkHourly("Golytely") },
-          { kind: "list", style: "steps", items: golytelySplitStepsEn },
-          { kind: "p", text: EN.hydrate("Golytely") },
-        ],
-      },
-      ...avoidAndLiquids(EN),
-    ],
-    es: [
-      ...standardFront(ES_T),
-      {
-        heading: ES_T.dayBeforeHeading,
-        blocks: [
-          { kind: "p", text: ES_T.noSolids },
-          { kind: "p", text: ES_T.drinkHourly("Golytely") },
-          { kind: "list", style: "steps", items: golytelySplitStepsEs },
-          { kind: "p", text: ES_T.hydrate("Golytely") },
-        ],
-      },
-      ...avoidAndLiquids(ES_T),
-    ],
-    vi: [
-      ...standardFront(VI),
-      {
-        heading: VI.dayBeforeHeading,
-        blocks: [
-          { kind: "p", text: VI.noSolids },
-          { kind: "p", text: VI.drinkHourly("Golytely") },
-          { kind: "list", style: "steps", items: golytelySplitStepsVi },
-          { kind: "p", text: VI.hydrate("Golytely") },
-        ],
-      },
-      ...avoidAndLiquids(VI),
-    ],
-    ko: [
-      ...standardFront(KO),
-      {
-        heading: KO.dayBeforeHeading,
-        blocks: [
-          { kind: "p", text: KO.noSolids },
-          { kind: "p", text: KO.drinkHourly("Golytely") },
-          { kind: "list", style: "steps", items: golytelySplitStepsKo },
-          { kind: "p", text: KO.hydrate("Golytely") },
-        ],
-      },
-      ...avoidAndLiquids(KO),
-    ],
-    ar: [
-      ...standardFront(AR),
-      {
-        heading: AR.dayBeforeHeading,
-        blocks: [
-          { kind: "p", text: AR.noSolids },
-          { kind: "p", text: AR.drinkHourly("Golytely") },
-          { kind: "list", style: "steps", items: golytelySplitStepsAr },
-          { kind: "p", text: AR.hydrate("Golytely") },
-        ],
-      },
-      ...avoidAndLiquids(AR),
-    ],
+    en: colonoscopySheet(EN, "Golytely", [
+      steps(
+        "At 10:00 am, fill the Golytely laxative powder container with water. Shake well until the powder is dissolved; chill in the refrigerator.",
+        "Starting at **4:00 pm**, drink one 8-ounce glass every fifteen (15) minutes until **half** is taken. Try to drink one full glass at a time instead of sipping.",
+        // Source wording (verified against the scan 2026-07-07): step 3 refers
+        // Forward to "step 4" — reproduced as-is.
+        "**One hour** after completing **step 4**, take two (2) tablets of Dulcolax (Bisacodyl) 5 mg by mouth.",
+        "At ___ on ___, **finish the second half** of your Golytely prep.",
+      ),
+    ]),
+    es: colonoscopySheet(ES_T, "Golytely", [
+      steps(
+        "A las 10:00 am, llene con agua el contenedor del polvo laxante Golytely. Agite bien hasta disolver el polvo y póngalo a enfriar en el refrigerador.",
+        "A partir de las **4:00 pm**, tome un vaso de 8 onzas cada quince (15) minutos hasta terminar la **mitad**. Trate de tomar un vaso completo a la vez, en vez de pequeños sorbos.",
+        // Reproduces the English original's forward reference to step 4.
+        "**Una hora** después de completar el **paso 4**, tome dos (2) tabletas de Dulcolax (Bisacodyl) de 5 mg por vía oral.",
+        "A las ___ el ___, **termine la segunda mitad** de su preparación de Golytely.",
+      ),
+    ]),
+    vi: colonoscopySheet(VI, "Golytely", [
+      steps(
+        "Lúc 10:00 am, đổ nước vào bình bột nhuận tràng Golytely. Lắc kỹ cho đến khi bột tan hết; để lạnh trong tủ lạnh.",
+        "Bắt đầu lúc **4:00 pm**, uống một ly 8 ounce mỗi mười lăm (15) phút cho đến khi uống **một nửa**. Cố gắng uống trọn một ly mỗi lần thay vì nhấp từng ngụm.",
+        "**Một giờ** sau khi hoàn tất **bước 4**, dùng hai (2) viên Dulcolax (Bisacodyl) 5 mg bằng đường uống.",
+        "Lúc ___ ngày ___, **uống hết nửa thứ hai** của dung dịch Golytely.",
+      ),
+    ]),
+    ko: colonoscopySheet(KO, "Golytely", [
+      steps(
+        "10:00 am에 Golytely 완하제 분말 용기에 물을 채우십시오. 분말이 녹을 때까지 잘 흔든 뒤 냉장고에 넣어 차게 보관하십시오.",
+        "**4:00 pm**부터 15분마다 8온스 한 잔씩 마셔 **절반**을 복용하십시오. 조금씩 나눠 마시기보다 한 번에 한 잔씩 마시도록 하십시오.",
+        "**4단계**를 마친 **1시간 후**, Dulcolax (Bisacodyl) 5 mg 2정을 경구로 복용하십시오.",
+        "시각 ___, 날짜 ___에 Golytely 준비액의 **두 번째 절반을 모두 복용하십시오**.",
+      ),
+    ]),
+    ar: colonoscopySheet(AR, "Golytely", [
+      steps(
+        "في الساعة 10:00 am، املأ عبوة مسحوق Golytely الملين بالماء. رجّها جيدًا حتى يذوب المسحوق، ثم ضعها في الثلاجة لتبرد.",
+        "ابتداءً من **4:00 pm**، اشرب كوبًا سعة 8 أونصات كل خمس عشرة (15) دقيقة حتى تنتهي من **النصف**. حاول شرب كوب كامل كل مرة بدل الرشفات الصغيرة.",
+        "بعد **ساعة واحدة** من إكمال **الخطوة 4**، تناول قرصين (2) من Dulcolax (Bisacodyl) عيار 5 mg عن طريق الفم.",
+        "في الساعة ___ بتاريخ ___، **أكمِل النصف الثاني** من تحضير Golytely.",
+      ),
+    ]),
   },
 };
 

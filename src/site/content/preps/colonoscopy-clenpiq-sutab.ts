@@ -3,211 +3,13 @@
 // Bodies are faithful translations (no Spanish originals exist for these).
 // VI/KO/AR bodies are machine translations of the EN passages (2026-07-08), pending native-speaker verification by clinic staff.
 
-import { standardFront, avoidAndLiquids } from "./builders";
+import { colonoscopySheet, p, schedule } from "./builders";
 import { EN, ES_T, VI, KO, AR } from "./common";
-import type { PrepDoc, PrepSection } from "./types";
+import type { PrepDoc } from "./types";
 
 /* ------------------------------------------------------------------ *
    Clenpiq split-dose (scan pp. 4–5)
  * ------------------------------------------------------------------ */
-
-const clenpiqSplitDayBeforeEn: PrepSection[] = [
-  {
-    heading: EN.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: EN.noSolids },
-      { kind: "p", text: EN.drinkHourly("Clenpiq") },
-      {
-        kind: "p",
-        text: "Clenpiq preparation consists of two (2) regimens taken with the clear liquid of your choice.",
-      },
-      {
-        kind: "schedule",
-        columns: [
-          {
-            title: "Night before your procedure ___",
-            items: [
-              "**First regimen — take at 4 PM.** A. Take as instructed.",
-              "Drink five (5) 8-ounce glasses of clear liquids before your second dose of Clenpiq.",
-            ],
-          },
-          {
-            title: "Morning of your procedure ___",
-            items: [
-              "**Second regimen — take at ___ AM.** B. Repeat step A.",
-              // Source wording (verified against the scan 2026-07-07):
-              // The morning-of column says "before bedtime".
-              "Drink three (3) 8-ounce glasses of clear liquids before bedtime.",
-            ],
-          },
-        ],
-        footer: "There has to be a **six (6) hour time span between each regimen.**",
-      },
-      {
-        kind: "p",
-        text: "**One hour** after completing the **second regimen**, take two (2) tablets of Dulcolax (Bisacodyl) 5 mg by mouth.",
-      },
-      { kind: "p", text: EN.hydrate("Clenpiq") },
-    ],
-  },
-];
-
-const clenpiqSplitDayBeforeEs: PrepSection[] = [
-  {
-    heading: ES_T.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: ES_T.noSolids },
-      { kind: "p", text: ES_T.drinkHourly("Clenpiq") },
-      {
-        kind: "p",
-        text: "La preparación con Clenpiq consiste en dos (2) regímenes, tomados con el líquido claro de su preferencia.",
-      },
-      {
-        kind: "schedule",
-        columns: [
-          {
-            title: "La noche antes de su procedimiento ___",
-            items: [
-              "**Primer régimen — tome a las 4 PM.** A. Tómelo según las instrucciones.",
-              "Tome cinco (5) vasos de 8 onzas de líquidos claros antes de su segunda dosis de Clenpiq.",
-            ],
-          },
-          {
-            title: "La mañana de su procedimiento ___",
-            items: [
-              "**Segundo régimen — tome a las ___ AM.** B. Repita el paso A.",
-              // Reproduces the English original's "before bedtime" wording.
-              "Tome tres (3) vasos de 8 onzas de líquidos claros antes de acostarse.",
-            ],
-          },
-        ],
-        footer: "Debe haber un intervalo de **seis (6) horas entre cada régimen.**",
-      },
-      {
-        kind: "p",
-        text: "**Una hora** después de completar el **segundo régimen**, tome dos (2) tabletas de Dulcolax (Bisacodyl) de 5 mg por vía oral.",
-      },
-      { kind: "p", text: ES_T.hydrate("Clenpiq") },
-    ],
-  },
-];
-
-const clenpiqSplitDayBeforeVi: PrepSection[] = [
-  {
-    heading: VI.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: VI.noSolids },
-      { kind: "p", text: VI.drinkHourly("Clenpiq") },
-      {
-        kind: "p",
-        text: "Chuẩn bị Clenpiq gồm hai (2) liệu trình, dùng với loại chất lỏng trong mà quý vị chọn.",
-      },
-      {
-        kind: "schedule",
-        columns: [
-          {
-            title: "Đêm trước ngày làm thủ thuật của quý vị ___",
-            items: [
-              "**Liệu trình thứ nhất — dùng lúc 4 PM.** A. Dùng theo hướng dẫn.",
-              "Uống năm (5) ly chất lỏng trong loại 8 ounce trước liều Clenpiq thứ hai của quý vị.",
-            ],
-          },
-          {
-            title: "Buổi sáng ngày làm thủ thuật của quý vị ___",
-            items: [
-              "**Liệu trình thứ hai — dùng lúc ___ AM.** B. Lặp lại bước A.",
-              "Uống ba (3) ly chất lỏng trong loại 8 ounce trước khi đi ngủ.",
-            ],
-          },
-        ],
-        footer: "Phải có khoảng thời gian **sáu (6) giờ giữa mỗi liệu trình.**",
-      },
-      {
-        kind: "p",
-        text: "**Một giờ** sau khi hoàn tất **liệu trình thứ hai**, dùng hai (2) viên Dulcolax (Bisacodyl) 5 mg bằng đường uống.",
-      },
-      { kind: "p", text: VI.hydrate("Clenpiq") },
-    ],
-  },
-];
-
-const clenpiqSplitDayBeforeKo: PrepSection[] = [
-  {
-    heading: KO.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: KO.noSolids },
-      { kind: "p", text: KO.drinkHourly("Clenpiq") },
-      {
-        kind: "p",
-        text: "Clenpiq 준비는 선택하신 맑은 액체와 함께 복용하는 두 (2) 회 복용 일정으로 구성됩니다.",
-      },
-      {
-        kind: "schedule",
-        columns: [
-          {
-            title: "시술 전날 밤 ___",
-            items: [
-              "**첫 번째 복용 일정 — 4 PM에 복용하십시오.** A. 안내에 따라 복용하십시오.",
-              "두 번째 Clenpiq 복용 전에 맑은 액체 8온스 다섯 (5) 잔을 드십시오.",
-            ],
-          },
-          {
-            title: "시술 당일 아침 ___",
-            items: [
-              "**두 번째 복용 일정 — ___ AM에 복용하십시오.** B. A 단계를 반복하십시오.",
-              "취침 전에 맑은 액체 8온스 세 (3) 잔을 드십시오.",
-            ],
-          },
-        ],
-        footer: "각 복용 일정 사이에는 반드시 **여섯 (6) 시간 간격**이 있어야 합니다.",
-      },
-      {
-        kind: "p",
-        text: "**두 번째 복용 일정**을 마친 **1시간 후**, Dulcolax (Bisacodyl) 5 mg 2정을 경구로 복용하십시오.",
-      },
-      { kind: "p", text: KO.hydrate("Clenpiq") },
-    ],
-  },
-];
-
-const clenpiqSplitDayBeforeAr: PrepSection[] = [
-  {
-    heading: AR.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: AR.noSolids },
-      { kind: "p", text: AR.drinkHourly("Clenpiq") },
-      {
-        kind: "p",
-        text: "يتكوّن تحضير Clenpiq من نظامين (2) يتم تناولهما مع السائل الصافي الذي تختاره.",
-      },
-      {
-        kind: "schedule",
-        columns: [
-          {
-            title: "ليلة ما قبل الإجراء ___",
-            items: [
-              "**النظام الأول — تناوله الساعة 4 PM.** أ. تناوله حسب التعليمات.",
-              "اشرب خمسة (5) أكواب سعة 8 أونصات من السوائل الصافية قبل الجرعة الثانية من Clenpiq.",
-            ],
-          },
-          {
-            title: "صباح يوم الإجراء ___",
-            items: [
-              "**النظام الثاني — تناوله الساعة ___ AM.** ب. كرر الخطوة أ.",
-              "اشرب ثلاثة (3) أكواب سعة 8 أونصات من السوائل الصافية قبل وقت النوم.",
-            ],
-          },
-        ],
-        footer: "يجب أن يكون هناك فارق زمني قدره **ست (6) ساعات بين كل نظام.**",
-      },
-      {
-        kind: "p",
-        text: "بعد **ساعة واحدة** من إكمال **النظام الثاني**، تناول قرصين (2) من Dulcolax (Bisacodyl) عيار 5 mg عن طريق الفم.",
-      },
-      { kind: "p", text: AR.hydrate("Clenpiq") },
-    ],
-  },
-];
 
 const clenpiqSplit: PrepDoc = {
   slug: "clenpiq-split-dose",
@@ -237,209 +39,144 @@ const clenpiqSplit: PrepDoc = {
   sourcePages: "4–5",
   sourceLangs: ["en"],
   sections: {
-    en: [...standardFront(EN), ...clenpiqSplitDayBeforeEn, ...avoidAndLiquids(EN)],
-    es: [...standardFront(ES_T), ...clenpiqSplitDayBeforeEs, ...avoidAndLiquids(ES_T)],
-    vi: [...standardFront(VI), ...clenpiqSplitDayBeforeVi, ...avoidAndLiquids(VI)],
-    ko: [...standardFront(KO), ...clenpiqSplitDayBeforeKo, ...avoidAndLiquids(KO)],
-    ar: [...standardFront(AR), ...clenpiqSplitDayBeforeAr, ...avoidAndLiquids(AR)],
+    en: colonoscopySheet(EN, "Clenpiq", [
+      p(
+        "Clenpiq preparation consists of two (2) regimens taken with the clear liquid of your choice.",
+      ),
+      schedule(
+        [
+          {
+            title: "Night before your procedure ___",
+            items: [
+              "**First regimen — take at 4 PM.** A. Take as instructed.",
+              "Drink five (5) 8-ounce glasses of clear liquids before your second dose of Clenpiq.",
+            ],
+          },
+          {
+            title: "Morning of your procedure ___",
+            items: [
+              "**Second regimen — take at ___ AM.** B. Repeat step A.",
+              // Source wording (verified against the scan 2026-07-07):
+              // The morning-of column says "before bedtime".
+              "Drink three (3) 8-ounce glasses of clear liquids before bedtime.",
+            ],
+          },
+        ],
+        "There has to be a **six (6) hour time span between each regimen.**",
+      ),
+      p(
+        "**One hour** after completing the **second regimen**, take two (2) tablets of Dulcolax (Bisacodyl) 5 mg by mouth.",
+      ),
+    ]),
+    es: colonoscopySheet(ES_T, "Clenpiq", [
+      p(
+        "La preparación con Clenpiq consiste en dos (2) regímenes, tomados con el líquido claro de su preferencia.",
+      ),
+      schedule(
+        [
+          {
+            title: "La noche antes de su procedimiento ___",
+            items: [
+              "**Primer régimen — tome a las 4 PM.** A. Tómelo según las instrucciones.",
+              "Tome cinco (5) vasos de 8 onzas de líquidos claros antes de su segunda dosis de Clenpiq.",
+            ],
+          },
+          {
+            title: "La mañana de su procedimiento ___",
+            items: [
+              "**Segundo régimen — tome a las ___ AM.** B. Repita el paso A.",
+              // Reproduces the English original's "before bedtime" wording.
+              "Tome tres (3) vasos de 8 onzas de líquidos claros antes de acostarse.",
+            ],
+          },
+        ],
+        "Debe haber un intervalo de **seis (6) horas entre cada régimen.**",
+      ),
+      p(
+        "**Una hora** después de completar el **segundo régimen**, tome dos (2) tabletas de Dulcolax (Bisacodyl) de 5 mg por vía oral.",
+      ),
+    ]),
+    vi: colonoscopySheet(VI, "Clenpiq", [
+      p("Chuẩn bị Clenpiq gồm hai (2) liệu trình, dùng với loại chất lỏng trong mà quý vị chọn."),
+      schedule(
+        [
+          {
+            title: "Đêm trước ngày làm thủ thuật của quý vị ___",
+            items: [
+              "**Liệu trình thứ nhất — dùng lúc 4 PM.** A. Dùng theo hướng dẫn.",
+              "Uống năm (5) ly chất lỏng trong loại 8 ounce trước liều Clenpiq thứ hai của quý vị.",
+            ],
+          },
+          {
+            title: "Buổi sáng ngày làm thủ thuật của quý vị ___",
+            items: [
+              "**Liệu trình thứ hai — dùng lúc ___ AM.** B. Lặp lại bước A.",
+              "Uống ba (3) ly chất lỏng trong loại 8 ounce trước khi đi ngủ.",
+            ],
+          },
+        ],
+        "Phải có khoảng thời gian **sáu (6) giờ giữa mỗi liệu trình.**",
+      ),
+      p(
+        "**Một giờ** sau khi hoàn tất **liệu trình thứ hai**, dùng hai (2) viên Dulcolax (Bisacodyl) 5 mg bằng đường uống.",
+      ),
+    ]),
+    ko: colonoscopySheet(KO, "Clenpiq", [
+      p("Clenpiq 준비는 선택하신 맑은 액체와 함께 복용하는 두 (2) 회 복용 일정으로 구성됩니다."),
+      schedule(
+        [
+          {
+            title: "시술 전날 밤 ___",
+            items: [
+              "**첫 번째 복용 일정 — 4 PM에 복용하십시오.** A. 안내에 따라 복용하십시오.",
+              "두 번째 Clenpiq 복용 전에 맑은 액체 8온스 다섯 (5) 잔을 드십시오.",
+            ],
+          },
+          {
+            title: "시술 당일 아침 ___",
+            items: [
+              "**두 번째 복용 일정 — ___ AM에 복용하십시오.** B. A 단계를 반복하십시오.",
+              "취침 전에 맑은 액체 8온스 세 (3) 잔을 드십시오.",
+            ],
+          },
+        ],
+        "각 복용 일정 사이에는 반드시 **여섯 (6) 시간 간격**이 있어야 합니다.",
+      ),
+      p(
+        "**두 번째 복용 일정**을 마친 **1시간 후**, Dulcolax (Bisacodyl) 5 mg 2정을 경구로 복용하십시오.",
+      ),
+    ]),
+    ar: colonoscopySheet(AR, "Clenpiq", [
+      p("يتكوّن تحضير Clenpiq من نظامين (2) يتم تناولهما مع السائل الصافي الذي تختاره."),
+      schedule(
+        [
+          {
+            title: "ليلة ما قبل الإجراء ___",
+            items: [
+              "**النظام الأول — تناوله الساعة 4 PM.** أ. تناوله حسب التعليمات.",
+              "اشرب خمسة (5) أكواب سعة 8 أونصات من السوائل الصافية قبل الجرعة الثانية من Clenpiq.",
+            ],
+          },
+          {
+            title: "صباح يوم الإجراء ___",
+            items: [
+              "**النظام الثاني — تناوله الساعة ___ AM.** ب. كرر الخطوة أ.",
+              "اشرب ثلاثة (3) أكواب سعة 8 أونصات من السوائل الصافية قبل وقت النوم.",
+            ],
+          },
+        ],
+        "يجب أن يكون هناك فارق زمني قدره **ست (6) ساعات بين كل نظام.**",
+      ),
+      p(
+        "بعد **ساعة واحدة** من إكمال **النظام الثاني**، تناول قرصين (2) من Dulcolax (Bisacodyl) عيار 5 mg عن طريق الفم.",
+      ),
+    ]),
   },
 };
 
 /* ------------------------------------------------------------------ *
    Clenpiq, both doses the day before (scan pp. 6–7)
  * ------------------------------------------------------------------ */
-
-const clenpiqDayBeforeEn: PrepSection[] = [
-  {
-    heading: EN.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: EN.noSolids },
-      { kind: "p", text: EN.drinkHourly("Clenpiq") },
-      {
-        kind: "p",
-        text: "Clenpiq preparation consists of two (2) regimens taken with the clear liquid of your choice — both on the day before your procedure.",
-      },
-      {
-        kind: "schedule",
-        columns: [
-          {
-            title: "First regimen — take at 4 PM",
-            items: [
-              "A. Take as instructed.",
-              "Drink five (5) 8-ounce glasses of clear liquids before your second dose of Clenpiq.",
-            ],
-          },
-          {
-            title: "Second regimen — take at 10 PM",
-            items: [
-              "B. Repeat step A.",
-              "Drink three (3) 8-ounce glasses of clear liquids before bedtime.",
-            ],
-          },
-        ],
-        footer: "There has to be a **six (6) hour time span between each regimen.**",
-      },
-      {
-        kind: "p",
-        text: "**One hour** after completing the **second regimen**, take two (2) tablets of Dulcolax (Bisacodyl) 5 mg by mouth.",
-      },
-      { kind: "p", text: EN.hydrate("Clenpiq") },
-    ],
-  },
-];
-
-const clenpiqDayBeforeEs: PrepSection[] = [
-  {
-    heading: ES_T.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: ES_T.noSolids },
-      { kind: "p", text: ES_T.drinkHourly("Clenpiq") },
-      {
-        kind: "p",
-        text: "La preparación con Clenpiq consiste en dos (2) regímenes, tomados con el líquido claro de su preferencia — ambos el día anterior a su procedimiento.",
-      },
-      {
-        kind: "schedule",
-        columns: [
-          {
-            title: "Primer régimen — tome a las 4 PM",
-            items: [
-              "A. Tómelo según las instrucciones.",
-              "Tome cinco (5) vasos de 8 onzas de líquidos claros antes de su segunda dosis de Clenpiq.",
-            ],
-          },
-          {
-            title: "Segundo régimen — tome a las 10 PM",
-            items: [
-              "B. Repita el paso A.",
-              "Tome tres (3) vasos de 8 onzas de líquidos claros antes de acostarse.",
-            ],
-          },
-        ],
-        footer: "Debe haber un intervalo de **seis (6) horas entre cada régimen.**",
-      },
-      {
-        kind: "p",
-        text: "**Una hora** después de completar el **segundo régimen**, tome dos (2) tabletas de Dulcolax (Bisacodyl) de 5 mg por vía oral.",
-      },
-      { kind: "p", text: ES_T.hydrate("Clenpiq") },
-    ],
-  },
-];
-
-const clenpiqDayBeforeVi: PrepSection[] = [
-  {
-    heading: VI.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: VI.noSolids },
-      { kind: "p", text: VI.drinkHourly("Clenpiq") },
-      {
-        kind: "p",
-        text: "Chuẩn bị Clenpiq gồm hai (2) liệu trình, dùng với loại chất lỏng trong mà quý vị chọn — cả hai đều vào ngày trước thủ thuật của quý vị.",
-      },
-      {
-        kind: "schedule",
-        columns: [
-          {
-            title: "Liệu trình thứ nhất — dùng lúc 4 PM",
-            items: [
-              "A. Dùng theo hướng dẫn.",
-              "Uống năm (5) ly chất lỏng trong loại 8 ounce trước liều Clenpiq thứ hai của quý vị.",
-            ],
-          },
-          {
-            title: "Liệu trình thứ hai — dùng lúc 10 PM",
-            items: [
-              "B. Lặp lại bước A.",
-              "Uống ba (3) ly chất lỏng trong loại 8 ounce trước khi đi ngủ.",
-            ],
-          },
-        ],
-        footer: "Phải có khoảng thời gian **sáu (6) giờ giữa mỗi liệu trình.**",
-      },
-      {
-        kind: "p",
-        text: "**Một giờ** sau khi hoàn tất **liệu trình thứ hai**, dùng hai (2) viên Dulcolax (Bisacodyl) 5 mg bằng đường uống.",
-      },
-      { kind: "p", text: VI.hydrate("Clenpiq") },
-    ],
-  },
-];
-
-const clenpiqDayBeforeKo: PrepSection[] = [
-  {
-    heading: KO.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: KO.noSolids },
-      { kind: "p", text: KO.drinkHourly("Clenpiq") },
-      {
-        kind: "p",
-        text: "Clenpiq 준비는 선택하신 맑은 액체와 함께 복용하는 두 (2) 회 복용 일정으로 구성되며, 두 번 모두 시술 전날에 진행합니다.",
-      },
-      {
-        kind: "schedule",
-        columns: [
-          {
-            title: "첫 번째 복용 일정 — 4 PM에 복용하십시오",
-            items: [
-              "A. 안내에 따라 복용하십시오.",
-              "두 번째 Clenpiq 복용 전에 맑은 액체 8온스 다섯 (5) 잔을 드십시오.",
-            ],
-          },
-          {
-            title: "두 번째 복용 일정 — 10 PM에 복용하십시오",
-            items: ["B. A 단계를 반복하십시오.", "취침 전에 맑은 액체 8온스 세 (3) 잔을 드십시오."],
-          },
-        ],
-        footer: "각 복용 일정 사이에는 반드시 **여섯 (6) 시간 간격**이 있어야 합니다.",
-      },
-      {
-        kind: "p",
-        text: "**두 번째 복용 일정**을 마친 **1시간 후**, Dulcolax (Bisacodyl) 5 mg 2정을 경구로 복용하십시오.",
-      },
-      { kind: "p", text: KO.hydrate("Clenpiq") },
-    ],
-  },
-];
-
-const clenpiqDayBeforeAr: PrepSection[] = [
-  {
-    heading: AR.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: AR.noSolids },
-      { kind: "p", text: AR.drinkHourly("Clenpiq") },
-      {
-        kind: "p",
-        text: "يتكوّن تحضير Clenpiq من نظامين (2) يتم تناولهما مع السائل الصافي الذي تختاره — وكلاهما في اليوم السابق لإجرائك.",
-      },
-      {
-        kind: "schedule",
-        columns: [
-          {
-            title: "النظام الأول — تناوله الساعة 4 PM",
-            items: [
-              "أ. تناوله حسب التعليمات.",
-              "اشرب خمسة (5) أكواب سعة 8 أونصات من السوائل الصافية قبل الجرعة الثانية من Clenpiq.",
-            ],
-          },
-          {
-            title: "النظام الثاني — تناوله الساعة 10 PM",
-            items: [
-              "ب. كرر الخطوة أ.",
-              "اشرب ثلاثة (3) أكواب سعة 8 أونصات من السوائل الصافية قبل وقت النوم.",
-            ],
-          },
-        ],
-        footer: "يجب أن يكون هناك فارق زمني قدره **ست (6) ساعات بين كل نظام.**",
-      },
-      {
-        kind: "p",
-        text: "بعد **ساعة واحدة** من إكمال **النظام الثاني**، تناول قرصين (2) من Dulcolax (Bisacodyl) عيار 5 mg عن طريق الفم.",
-      },
-      { kind: "p", text: AR.hydrate("Clenpiq") },
-    ],
-  },
-];
 
 const clenpiq: PrepDoc = {
   slug: "clenpiq",
@@ -469,200 +206,144 @@ const clenpiq: PrepDoc = {
   sourcePages: "6–7",
   sourceLangs: ["en"],
   sections: {
-    en: [...standardFront(EN), ...clenpiqDayBeforeEn, ...avoidAndLiquids(EN)],
-    es: [...standardFront(ES_T), ...clenpiqDayBeforeEs, ...avoidAndLiquids(ES_T)],
-    vi: [...standardFront(VI), ...clenpiqDayBeforeVi, ...avoidAndLiquids(VI)],
-    ko: [...standardFront(KO), ...clenpiqDayBeforeKo, ...avoidAndLiquids(KO)],
-    ar: [...standardFront(AR), ...clenpiqDayBeforeAr, ...avoidAndLiquids(AR)],
+    en: colonoscopySheet(EN, "Clenpiq", [
+      p(
+        "Clenpiq preparation consists of two (2) regimens taken with the clear liquid of your choice — both on the day before your procedure.",
+      ),
+      schedule(
+        [
+          {
+            title: "First regimen — take at 4 PM",
+            items: [
+              "A. Take as instructed.",
+              "Drink five (5) 8-ounce glasses of clear liquids before your second dose of Clenpiq.",
+            ],
+          },
+          {
+            title: "Second regimen — take at 10 PM",
+            items: [
+              "B. Repeat step A.",
+              "Drink three (3) 8-ounce glasses of clear liquids before bedtime.",
+            ],
+          },
+        ],
+        "There has to be a **six (6) hour time span between each regimen.**",
+      ),
+      p(
+        "**One hour** after completing the **second regimen**, take two (2) tablets of Dulcolax (Bisacodyl) 5 mg by mouth.",
+      ),
+    ]),
+    es: colonoscopySheet(ES_T, "Clenpiq", [
+      p(
+        "La preparación con Clenpiq consiste en dos (2) regímenes, tomados con el líquido claro de su preferencia — ambos el día anterior a su procedimiento.",
+      ),
+      schedule(
+        [
+          {
+            title: "Primer régimen — tome a las 4 PM",
+            items: [
+              "A. Tómelo según las instrucciones.",
+              "Tome cinco (5) vasos de 8 onzas de líquidos claros antes de su segunda dosis de Clenpiq.",
+            ],
+          },
+          {
+            title: "Segundo régimen — tome a las 10 PM",
+            items: [
+              "B. Repita el paso A.",
+              "Tome tres (3) vasos de 8 onzas de líquidos claros antes de acostarse.",
+            ],
+          },
+        ],
+        "Debe haber un intervalo de **seis (6) horas entre cada régimen.**",
+      ),
+      p(
+        "**Una hora** después de completar el **segundo régimen**, tome dos (2) tabletas de Dulcolax (Bisacodyl) de 5 mg por vía oral.",
+      ),
+    ]),
+    vi: colonoscopySheet(VI, "Clenpiq", [
+      p(
+        "Chuẩn bị Clenpiq gồm hai (2) liệu trình, dùng với loại chất lỏng trong mà quý vị chọn — cả hai đều vào ngày trước thủ thuật của quý vị.",
+      ),
+      schedule(
+        [
+          {
+            title: "Liệu trình thứ nhất — dùng lúc 4 PM",
+            items: [
+              "A. Dùng theo hướng dẫn.",
+              "Uống năm (5) ly chất lỏng trong loại 8 ounce trước liều Clenpiq thứ hai của quý vị.",
+            ],
+          },
+          {
+            title: "Liệu trình thứ hai — dùng lúc 10 PM",
+            items: [
+              "B. Lặp lại bước A.",
+              "Uống ba (3) ly chất lỏng trong loại 8 ounce trước khi đi ngủ.",
+            ],
+          },
+        ],
+        "Phải có khoảng thời gian **sáu (6) giờ giữa mỗi liệu trình.**",
+      ),
+      p(
+        "**Một giờ** sau khi hoàn tất **liệu trình thứ hai**, dùng hai (2) viên Dulcolax (Bisacodyl) 5 mg bằng đường uống.",
+      ),
+    ]),
+    ko: colonoscopySheet(KO, "Clenpiq", [
+      p(
+        "Clenpiq 준비는 선택하신 맑은 액체와 함께 복용하는 두 (2) 회 복용 일정으로 구성되며, 두 번 모두 시술 전날에 진행합니다.",
+      ),
+      schedule(
+        [
+          {
+            title: "첫 번째 복용 일정 — 4 PM에 복용하십시오",
+            items: [
+              "A. 안내에 따라 복용하십시오.",
+              "두 번째 Clenpiq 복용 전에 맑은 액체 8온스 다섯 (5) 잔을 드십시오.",
+            ],
+          },
+          {
+            title: "두 번째 복용 일정 — 10 PM에 복용하십시오",
+            items: ["B. A 단계를 반복하십시오.", "취침 전에 맑은 액체 8온스 세 (3) 잔을 드십시오."],
+          },
+        ],
+        "각 복용 일정 사이에는 반드시 **여섯 (6) 시간 간격**이 있어야 합니다.",
+      ),
+      p(
+        "**두 번째 복용 일정**을 마친 **1시간 후**, Dulcolax (Bisacodyl) 5 mg 2정을 경구로 복용하십시오.",
+      ),
+    ]),
+    ar: colonoscopySheet(AR, "Clenpiq", [
+      p(
+        "يتكوّن تحضير Clenpiq من نظامين (2) يتم تناولهما مع السائل الصافي الذي تختاره — وكلاهما في اليوم السابق لإجرائك.",
+      ),
+      schedule(
+        [
+          {
+            title: "النظام الأول — تناوله الساعة 4 PM",
+            items: [
+              "أ. تناوله حسب التعليمات.",
+              "اشرب خمسة (5) أكواب سعة 8 أونصات من السوائل الصافية قبل الجرعة الثانية من Clenpiq.",
+            ],
+          },
+          {
+            title: "النظام الثاني — تناوله الساعة 10 PM",
+            items: [
+              "ب. كرر الخطوة أ.",
+              "اشرب ثلاثة (3) أكواب سعة 8 أونصات من السوائل الصافية قبل وقت النوم.",
+            ],
+          },
+        ],
+        "يجب أن يكون هناك فارق زمني قدره **ست (6) ساعات بين كل نظام.**",
+      ),
+      p(
+        "بعد **ساعة واحدة** من إكمال **النظام الثاني**، تناول قرصين (2) من Dulcolax (Bisacodyl) عيار 5 mg عن طريق الفم.",
+      ),
+    ]),
   },
 };
 
 /* ------------------------------------------------------------------ *
    Sutab (scan pp. 8–9)
  * ------------------------------------------------------------------ */
-
-const sutabDayBeforeEn: PrepSection[] = [
-  {
-    heading: EN.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: EN.noSolids },
-      { kind: "p", text: EN.drinkHourly("Sutab") },
-      { kind: "p", text: "**Sutab preparation consists of two (2) regimens.**" },
-      {
-        kind: "schedule",
-        columns: [
-          {
-            title: "First regimen — take at 2 PM",
-            items: [
-              "A. Fill the container with 16 ounces of water (up to the fill line). Swallow each tablet with a sip of water within 20 minutes.",
-              "B. Approximately 1 hour after the last tablet is swallowed, fill the provided container to the fill line and drink the entire amount over 30 minutes.",
-              "C. Approximately 30 minutes after finishing the second container of water, fill the provided container to the fill line and drink the entire amount over 30 minutes.",
-              "Drink two (2) additional containers filled to the 16-ounce line with water over the next hour.",
-            ],
-          },
-          {
-            title: "Second regimen — take at 8 PM",
-            items: [
-              "D. After six (6) hours of the first dosing, fill the container with 16 ounces of water (up to the fill line). Swallow each tablet with a sip of water within 20 minutes.",
-              "E. Approximately 1 hour after the last tablet is swallowed, fill the provided container to the fill line and drink the entire amount over 30 minutes.",
-              "F. Approximately 30 minutes after finishing the second container of water, fill the provided container to the fill line and drink the entire amount over 30 minutes.",
-              "Drink two (2) additional containers filled to the 16-ounce line with water over the next hour.",
-            ],
-          },
-        ],
-        footer: "There has to be a **six (6) hour time span between each regimen.**",
-      },
-      { kind: "p", text: EN.hydrate("Sutab") },
-    ],
-  },
-];
-
-const sutabDayBeforeEs: PrepSection[] = [
-  {
-    heading: ES_T.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: ES_T.noSolids },
-      { kind: "p", text: ES_T.drinkHourly("Sutab") },
-      {
-        kind: "p",
-        text: "**La preparación con Sutab consiste en dos (2) regímenes.**",
-      },
-      {
-        kind: "schedule",
-        columns: [
-          {
-            title: "Primer régimen — tome a las 2 PM",
-            items: [
-              "A. Llene el envase con 16 onzas de agua (hasta la línea). Trague cada tableta con un sorbo de agua, dentro de un período de 20 minutos.",
-              "B. Aproximadamente 1 hora después de tragar la última tableta, llene el envase provisto hasta la línea y beba todo el contenido en 30 minutos.",
-              "C. Aproximadamente 30 minutos después de terminar el segundo envase de agua, llene el envase provisto hasta la línea y beba todo el contenido en 30 minutos.",
-              "Tome dos (2) envases adicionales llenos de agua hasta la línea de 16 onzas durante la siguiente hora.",
-            ],
-          },
-          {
-            title: "Segundo régimen — tome a las 8 PM",
-            items: [
-              "D. Seis (6) horas después de la primera dosis, llene el envase con 16 onzas de agua (hasta la línea). Trague cada tableta con un sorbo de agua, dentro de un período de 20 minutos.",
-              "E. Aproximadamente 1 hora después de tragar la última tableta, llene el envase provisto hasta la línea y beba todo el contenido en 30 minutos.",
-              "F. Aproximadamente 30 minutos después de terminar el segundo envase de agua, llene el envase provisto hasta la línea y beba todo el contenido en 30 minutos.",
-              "Tome dos (2) envases adicionales llenos de agua hasta la línea de 16 onzas durante la siguiente hora.",
-            ],
-          },
-        ],
-        footer: "Debe haber un intervalo de **seis (6) horas entre cada régimen.**",
-      },
-      { kind: "p", text: ES_T.hydrate("Sutab") },
-    ],
-  },
-];
-
-const sutabDayBeforeVi: PrepSection[] = [
-  {
-    heading: VI.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: VI.noSolids },
-      { kind: "p", text: VI.drinkHourly("Sutab") },
-      { kind: "p", text: "**Chuẩn bị Sutab gồm hai (2) liệu trình.**" },
-      {
-        kind: "schedule",
-        columns: [
-          {
-            title: "Liệu trình thứ nhất — dùng lúc 2 PM",
-            items: [
-              "A. Đổ 16 ounce nước vào bình (đến vạch châm đầy). Nuốt từng viên thuốc với một ngụm nước, trong vòng 20 phút.",
-              "B. Khoảng 1 giờ sau khi nuốt viên cuối cùng, đổ nước vào bình được cấp đến vạch châm đầy và uống hết toàn bộ trong 30 phút.",
-              "C. Khoảng 30 phút sau khi uống xong bình nước thứ hai, đổ nước vào bình được cấp đến vạch châm đầy và uống hết toàn bộ trong 30 phút.",
-              "Uống thêm hai (2) bình nước nữa, mỗi bình đổ nước đến vạch 16 ounce, trong một giờ tiếp theo.",
-            ],
-          },
-          {
-            title: "Liệu trình thứ hai — dùng lúc 8 PM",
-            items: [
-              "D. Sau sáu (6) giờ kể từ lần dùng thuốc đầu tiên, đổ 16 ounce nước vào bình (đến vạch châm đầy). Nuốt từng viên thuốc với một ngụm nước, trong vòng 20 phút.",
-              "E. Khoảng 1 giờ sau khi nuốt viên cuối cùng, đổ nước vào bình được cấp đến vạch châm đầy và uống hết toàn bộ trong 30 phút.",
-              "F. Khoảng 30 phút sau khi uống xong bình nước thứ hai, đổ nước vào bình được cấp đến vạch châm đầy và uống hết toàn bộ trong 30 phút.",
-              "Uống thêm hai (2) bình nước nữa, mỗi bình đổ nước đến vạch 16 ounce, trong một giờ tiếp theo.",
-            ],
-          },
-        ],
-        footer: "Phải có khoảng thời gian **sáu (6) giờ giữa mỗi liệu trình.**",
-      },
-      { kind: "p", text: VI.hydrate("Sutab") },
-    ],
-  },
-];
-
-const sutabDayBeforeKo: PrepSection[] = [
-  {
-    heading: KO.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: KO.noSolids },
-      { kind: "p", text: KO.drinkHourly("Sutab") },
-      { kind: "p", text: "**Sutab 준비는 두 (2) 회 복용 일정으로 구성됩니다.**" },
-      {
-        kind: "schedule",
-        columns: [
-          {
-            title: "첫 번째 복용 일정 — 2 PM에 복용하십시오",
-            items: [
-              "A. 용기에 16온스 표시선까지 물을 채우십시오. 20분 이내에 물 한 모금과 함께 각 정제를 삼키십시오.",
-              "B. 마지막 정제를 삼킨 약 1시간 후, 제공된 용기를 표시선까지 채운 다음 30분에 걸쳐 전량을 마시십시오.",
-              "C. 두 번째 물 용기를 마친 약 30분 후, 제공된 용기를 표시선까지 채운 다음 30분에 걸쳐 전량을 마시십시오.",
-              "다음 1시간 동안 16온스 표시선까지 채운 물 용기 두 (2) 개를 추가로 마시십시오.",
-            ],
-          },
-          {
-            title: "두 번째 복용 일정 — 8 PM에 복용하십시오",
-            items: [
-              "D. 첫 번째 복용 후 여섯 (6) 시간이 지나면, 용기에 16온스 표시선까지 물을 채우십시오. 20분 이내에 물 한 모금과 함께 각 정제를 삼키십시오.",
-              "E. 마지막 정제를 삼킨 약 1시간 후, 제공된 용기를 표시선까지 채운 다음 30분에 걸쳐 전량을 마시십시오.",
-              "F. 두 번째 물 용기를 마친 약 30분 후, 제공된 용기를 표시선까지 채운 다음 30분에 걸쳐 전량을 마시십시오.",
-              "다음 1시간 동안 16온스 표시선까지 채운 물 용기 두 (2) 개를 추가로 마시십시오.",
-            ],
-          },
-        ],
-        footer: "각 복용 일정 사이에는 반드시 **여섯 (6) 시간 간격**이 있어야 합니다.",
-      },
-      { kind: "p", text: KO.hydrate("Sutab") },
-    ],
-  },
-];
-
-const sutabDayBeforeAr: PrepSection[] = [
-  {
-    heading: AR.dayBeforeHeading,
-    blocks: [
-      { kind: "p", text: AR.noSolids },
-      { kind: "p", text: AR.drinkHourly("Sutab") },
-      { kind: "p", text: "**يتكوّن تحضير Sutab من نظامين (2).**" },
-      {
-        kind: "schedule",
-        columns: [
-          {
-            title: "النظام الأول — تناوله الساعة 2 PM",
-            items: [
-              "أ. املأ الوعاء بالماء حتى خط 16 أونصة. ابتلع كل قرص مع رشفة ماء خلال 20 دقيقة.",
-              "ب. بعد حوالي 1 ساعة من ابتلاع آخر قرص، املأ الوعاء المرفق حتى خط التعبئة واشرب الكمية كاملة خلال 30 دقيقة.",
-              "ج. بعد حوالي 30 دقيقة من إنهاء الوعاء الثاني من الماء، املأ الوعاء المرفق حتى خط التعبئة واشرب الكمية كاملة خلال 30 دقيقة.",
-              "اشرب وعاءين (2) إضافيين مملوءين بالماء حتى خط 16 أونصة خلال الساعة التالية.",
-            ],
-          },
-          {
-            title: "النظام الثاني — تناوله الساعة 8 PM",
-            items: [
-              "د. بعد ست (6) ساعات من الجرعة الأولى، املأ الوعاء بالماء حتى خط 16 أونصة. ابتلع كل قرص مع رشفة ماء خلال 20 دقيقة.",
-              "هـ. بعد حوالي 1 ساعة من ابتلاع آخر قرص، املأ الوعاء المرفق حتى خط التعبئة واشرب الكمية كاملة خلال 30 دقيقة.",
-              "و. بعد حوالي 30 دقيقة من إنهاء الوعاء الثاني من الماء، املأ الوعاء المرفق حتى خط التعبئة واشرب الكمية كاملة خلال 30 دقيقة.",
-              "اشرب وعاءين (2) إضافيين مملوءين بالماء حتى خط 16 أونصة خلال الساعة التالية.",
-            ],
-          },
-        ],
-        footer: "يجب أن يكون هناك فارق زمني قدره **ست (6) ساعات بين كل نظام.**",
-      },
-      { kind: "p", text: AR.hydrate("Sutab") },
-    ],
-  },
-];
 
 const sutab: PrepDoc = {
   slug: "sutab",
@@ -692,11 +373,136 @@ const sutab: PrepDoc = {
   sourcePages: "8–9",
   sourceLangs: ["en"],
   sections: {
-    en: [...standardFront(EN), ...sutabDayBeforeEn, ...avoidAndLiquids(EN)],
-    es: [...standardFront(ES_T), ...sutabDayBeforeEs, ...avoidAndLiquids(ES_T)],
-    vi: [...standardFront(VI), ...sutabDayBeforeVi, ...avoidAndLiquids(VI)],
-    ko: [...standardFront(KO), ...sutabDayBeforeKo, ...avoidAndLiquids(KO)],
-    ar: [...standardFront(AR), ...sutabDayBeforeAr, ...avoidAndLiquids(AR)],
+    en: colonoscopySheet(EN, "Sutab", [
+      p("**Sutab preparation consists of two (2) regimens.**"),
+      schedule(
+        [
+          {
+            title: "First regimen — take at 2 PM",
+            items: [
+              "A. Fill the container with 16 ounces of water (up to the fill line). Swallow each tablet with a sip of water within 20 minutes.",
+              "B. Approximately 1 hour after the last tablet is swallowed, fill the provided container to the fill line and drink the entire amount over 30 minutes.",
+              "C. Approximately 30 minutes after finishing the second container of water, fill the provided container to the fill line and drink the entire amount over 30 minutes.",
+              "Drink two (2) additional containers filled to the 16-ounce line with water over the next hour.",
+            ],
+          },
+          {
+            title: "Second regimen — take at 8 PM",
+            items: [
+              "D. After six (6) hours of the first dosing, fill the container with 16 ounces of water (up to the fill line). Swallow each tablet with a sip of water within 20 minutes.",
+              "E. Approximately 1 hour after the last tablet is swallowed, fill the provided container to the fill line and drink the entire amount over 30 minutes.",
+              "F. Approximately 30 minutes after finishing the second container of water, fill the provided container to the fill line and drink the entire amount over 30 minutes.",
+              "Drink two (2) additional containers filled to the 16-ounce line with water over the next hour.",
+            ],
+          },
+        ],
+        "There has to be a **six (6) hour time span between each regimen.**",
+      ),
+    ]),
+    es: colonoscopySheet(ES_T, "Sutab", [
+      p("**La preparación con Sutab consiste en dos (2) regímenes.**"),
+      schedule(
+        [
+          {
+            title: "Primer régimen — tome a las 2 PM",
+            items: [
+              "A. Llene el envase con 16 onzas de agua (hasta la línea). Trague cada tableta con un sorbo de agua, dentro de un período de 20 minutos.",
+              "B. Aproximadamente 1 hora después de tragar la última tableta, llene el envase provisto hasta la línea y beba todo el contenido en 30 minutos.",
+              "C. Aproximadamente 30 minutos después de terminar el segundo envase de agua, llene el envase provisto hasta la línea y beba todo el contenido en 30 minutos.",
+              "Tome dos (2) envases adicionales llenos de agua hasta la línea de 16 onzas durante la siguiente hora.",
+            ],
+          },
+          {
+            title: "Segundo régimen — tome a las 8 PM",
+            items: [
+              "D. Seis (6) horas después de la primera dosis, llene el envase con 16 onzas de agua (hasta la línea). Trague cada tableta con un sorbo de agua, dentro de un período de 20 minutos.",
+              "E. Aproximadamente 1 hora después de tragar la última tableta, llene el envase provisto hasta la línea y beba todo el contenido en 30 minutos.",
+              "F. Aproximadamente 30 minutos después de terminar el segundo envase de agua, llene el envase provisto hasta la línea y beba todo el contenido en 30 minutos.",
+              "Tome dos (2) envases adicionales llenos de agua hasta la línea de 16 onzas durante la siguiente hora.",
+            ],
+          },
+        ],
+        "Debe haber un intervalo de **seis (6) horas entre cada régimen.**",
+      ),
+    ]),
+    vi: colonoscopySheet(VI, "Sutab", [
+      p("**Chuẩn bị Sutab gồm hai (2) liệu trình.**"),
+      schedule(
+        [
+          {
+            title: "Liệu trình thứ nhất — dùng lúc 2 PM",
+            items: [
+              "A. Đổ 16 ounce nước vào bình (đến vạch châm đầy). Nuốt từng viên thuốc với một ngụm nước, trong vòng 20 phút.",
+              "B. Khoảng 1 giờ sau khi nuốt viên cuối cùng, đổ nước vào bình được cấp đến vạch châm đầy và uống hết toàn bộ trong 30 phút.",
+              "C. Khoảng 30 phút sau khi uống xong bình nước thứ hai, đổ nước vào bình được cấp đến vạch châm đầy và uống hết toàn bộ trong 30 phút.",
+              "Uống thêm hai (2) bình nước nữa, mỗi bình đổ nước đến vạch 16 ounce, trong một giờ tiếp theo.",
+            ],
+          },
+          {
+            title: "Liệu trình thứ hai — dùng lúc 8 PM",
+            items: [
+              "D. Sau sáu (6) giờ kể từ lần dùng thuốc đầu tiên, đổ 16 ounce nước vào bình (đến vạch châm đầy). Nuốt từng viên thuốc với một ngụm nước, trong vòng 20 phút.",
+              "E. Khoảng 1 giờ sau khi nuốt viên cuối cùng, đổ nước vào bình được cấp đến vạch châm đầy và uống hết toàn bộ trong 30 phút.",
+              "F. Khoảng 30 phút sau khi uống xong bình nước thứ hai, đổ nước vào bình được cấp đến vạch châm đầy và uống hết toàn bộ trong 30 phút.",
+              "Uống thêm hai (2) bình nước nữa, mỗi bình đổ nước đến vạch 16 ounce, trong một giờ tiếp theo.",
+            ],
+          },
+        ],
+        "Phải có khoảng thời gian **sáu (6) giờ giữa mỗi liệu trình.**",
+      ),
+    ]),
+    ko: colonoscopySheet(KO, "Sutab", [
+      p("**Sutab 준비는 두 (2) 회 복용 일정으로 구성됩니다.**"),
+      schedule(
+        [
+          {
+            title: "첫 번째 복용 일정 — 2 PM에 복용하십시오",
+            items: [
+              "A. 용기에 16온스 표시선까지 물을 채우십시오. 20분 이내에 물 한 모금과 함께 각 정제를 삼키십시오.",
+              "B. 마지막 정제를 삼킨 약 1시간 후, 제공된 용기를 표시선까지 채운 다음 30분에 걸쳐 전량을 마시십시오.",
+              "C. 두 번째 물 용기를 마친 약 30분 후, 제공된 용기를 표시선까지 채운 다음 30분에 걸쳐 전량을 마시십시오.",
+              "다음 1시간 동안 16온스 표시선까지 채운 물 용기 두 (2) 개를 추가로 마시십시오.",
+            ],
+          },
+          {
+            title: "두 번째 복용 일정 — 8 PM에 복용하십시오",
+            items: [
+              "D. 첫 번째 복용 후 여섯 (6) 시간이 지나면, 용기에 16온스 표시선까지 물을 채우십시오. 20분 이내에 물 한 모금과 함께 각 정제를 삼키십시오.",
+              "E. 마지막 정제를 삼킨 약 1시간 후, 제공된 용기를 표시선까지 채운 다음 30분에 걸쳐 전량을 마시십시오.",
+              "F. 두 번째 물 용기를 마친 약 30분 후, 제공된 용기를 표시선까지 채운 다음 30분에 걸쳐 전량을 마시십시오.",
+              "다음 1시간 동안 16온스 표시선까지 채운 물 용기 두 (2) 개를 추가로 마시십시오.",
+            ],
+          },
+        ],
+        "각 복용 일정 사이에는 반드시 **여섯 (6) 시간 간격**이 있어야 합니다.",
+      ),
+    ]),
+    ar: colonoscopySheet(AR, "Sutab", [
+      p("**يتكوّن تحضير Sutab من نظامين (2).**"),
+      schedule(
+        [
+          {
+            title: "النظام الأول — تناوله الساعة 2 PM",
+            items: [
+              "أ. املأ الوعاء بالماء حتى خط 16 أونصة. ابتلع كل قرص مع رشفة ماء خلال 20 دقيقة.",
+              "ب. بعد حوالي 1 ساعة من ابتلاع آخر قرص، املأ الوعاء المرفق حتى خط التعبئة واشرب الكمية كاملة خلال 30 دقيقة.",
+              "ج. بعد حوالي 30 دقيقة من إنهاء الوعاء الثاني من الماء، املأ الوعاء المرفق حتى خط التعبئة واشرب الكمية كاملة خلال 30 دقيقة.",
+              "اشرب وعاءين (2) إضافيين مملوءين بالماء حتى خط 16 أونصة خلال الساعة التالية.",
+            ],
+          },
+          {
+            title: "النظام الثاني — تناوله الساعة 8 PM",
+            items: [
+              "د. بعد ست (6) ساعات من الجرعة الأولى، املأ الوعاء بالماء حتى خط 16 أونصة. ابتلع كل قرص مع رشفة ماء خلال 20 دقيقة.",
+              "هـ. بعد حوالي 1 ساعة من ابتلاع آخر قرص، املأ الوعاء المرفق حتى خط التعبئة واشرب الكمية كاملة خلال 30 دقيقة.",
+              "و. بعد حوالي 30 دقيقة من إنهاء الوعاء الثاني من الماء، املأ الوعاء المرفق حتى خط التعبئة واشرب الكمية كاملة خلال 30 دقيقة.",
+              "اشرب وعاءين (2) إضافيين مملوءين بالماء حتى خط 16 أونصة خلال الساعة التالية.",
+            ],
+          },
+        ],
+        "يجب أن يكون هناك فارق زمني قدره **ست (6) ساعات بين كل نظام.**",
+      ),
+    ]),
   },
 };
 
