@@ -89,6 +89,8 @@ after(() => {
 
 const answersFile = join(emptyDirectory(), "answers.json");
 writeFileSync(answersFile, JSON.stringify(CATALOG_ANSWERS));
+/** This file starts some 40 processes. They share compiled code. */
+const compileCache = emptyDirectory();
 
 /** Runs the real command with only `env`, away from any `.env.local`, and no way to the network. */
 async function verify(
@@ -101,7 +103,12 @@ async function verify(
     ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--import", OUTBOUND, script, ...args],
     {
       cwd,
-      env: { ...env, NODE_ENV: "test", VERIFY_SCHEMA_TEST_ANSWERS: answersFile },
+      env: {
+        ...env,
+        NODE_ENV: "test",
+        NODE_COMPILE_CACHE: compileCache,
+        VERIFY_SCHEMA_TEST_ANSWERS: answersFile,
+      },
       stdio: ["ignore", "pipe", "pipe", "pipe"],
     },
   );
@@ -138,6 +145,13 @@ function assertObservational(sql: string) {
   assert.doesNotMatch(code, /\b(?:public|private)\.\w+\s*\(/, `calls the application: ${sql}`);
 }
 
+/** One plain Production run, shared by the tests that only read what it sent and printed. */
+let plainProductionRun: ReturnType<typeof verify> | undefined;
+async function verifyProduction() {
+  plainProductionRun ??= verify(["--target", "prod"], PRODUCTION_ENV);
+  return plainProductionRun;
+}
+
 void describe("verify-schema --target prod", { concurrency: 4 }, () => {
   void it("only sends SELECTs to the read-only endpoint, whatever credentials are present", async () => {
     const run = await verify(["--target", "prod"], TEMPTING_PRODUCTION_ENV);
@@ -159,7 +173,7 @@ void describe("verify-schema --target prod", { concurrency: 4 }, () => {
   });
 
   void it("reports each Preview-only check as not run, never as verified", async () => {
-    const { stdout } = await verify(["--target", "prod"], PRODUCTION_ENV);
+    const { stdout } = await verifyProduction();
     const lines = stdout.trimEnd().split("\n");
     for (const check of PREVIEW_ONLY_CHECKS) {
       assert.deepEqual(
@@ -271,7 +285,7 @@ void describe("the Preview Branch connection", { concurrency: 4 }, () => {
     void it(`sends the same catalog SQL as Production over one verified connection to ${name}`, async () => {
       const [preview, production] = await Promise.all([
         verify(["--target", "branch"], { ...PREVIEW_ENV, POSTGRES_URL: url }),
-        verify(["--target", "prod"], PRODUCTION_ENV),
+        verifyProduction(),
       ]);
       assert.equal(preview.status, 0, preview.stderr);
       assertOneConnection(preview, address);
