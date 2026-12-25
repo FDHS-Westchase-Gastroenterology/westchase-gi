@@ -106,12 +106,12 @@ void describe("the app's database session", () => {
     assert.equal(grants.tablesOwned, 0);
     assert.notEqual(grants.receiptsOwner, "service_role");
     assert.notEqual(grants.auditLogOwner, "service_role");
-    // Migration 20260817164844: receipts are read and written, never changed or removed.
+    // Receipts are read and written, never changed or removed.
     assert.equal(grants.receiptsSelect, true);
     assert.equal(grants.receiptsInsert, true);
     assert.equal(grants.receiptsUpdate, false);
     assert.equal(grants.receiptsDelete, false);
-    // Migration 20261013221033: the audit log is append-only too.
+    // The audit log is append-only too.
     assert.equal(grants.auditLogSelect, true);
     assert.equal(grants.auditLogInsert, true);
     assert.equal(grants.auditLogUpdate, false);
