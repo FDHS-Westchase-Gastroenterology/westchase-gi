@@ -727,38 +727,6 @@
     0 0 0 4px var(--color-teal);
 }
 
-.wgi-week-card-arrow {
-  width: 10px;
-  height: 10px;
-  border: 1px solid var(--wgi-rule);
-  background: #fff;
-  transform: rotate(45deg);
-}
-
-.wgi-week-card-arrow[data-side="right"] {
-  left: -6px;
-  border-top-color: transparent;
-  border-right-color: transparent;
-}
-
-.wgi-week-card-arrow[data-side="left"] {
-  right: -6px;
-  border-bottom-color: transparent;
-  border-left-color: transparent;
-}
-
-.wgi-week-card-arrow[data-side="bottom"] {
-  top: -6px;
-  border-right-color: transparent;
-  border-bottom-color: transparent;
-}
-
-.wgi-week-card-arrow[data-side="top"] {
-  bottom: -6px;
-  border-top-color: transparent;
-  border-left-color: transparent;
-}
-
 .wgi-week-card-body {
   display: flex;
   flex-direction: column;

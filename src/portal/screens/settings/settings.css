@@ -27,11 +27,6 @@
     transform var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-settings-command:focus-visible {
-  outline: 2px solid var(--color-teal-700);
-  outline-offset: 2px;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .wgi-settings-command:hover {
     background: linear-gradient(var(--color-slate-50), var(--color-slate-100));
@@ -69,11 +64,6 @@
   border-radius: var(--wgi-row-radius);
   padding: 0.625rem;
   transition: background-color var(--motion-micro-duration) var(--motion-exit);
-}
-
-.settings-list-row:focus-visible {
-  outline: 2px solid var(--color-teal-700);
-  outline-offset: -2px;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -372,11 +362,6 @@
   transition: background-color var(--motion-micro-duration) var(--motion-exit);
 }
 
-.settings-text-command:focus-visible {
-  outline: 2px solid var(--color-teal-700);
-  outline-offset: 1px;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .settings-text-command:hover {
     background: var(--wgi-hover);
@@ -402,11 +387,6 @@
   border-radius: 8px;
   color: var(--wgi-muted-ink);
   transition: background-color var(--motion-micro-duration) var(--motion-exit);
-}
-
-.settings-row-more:focus-visible {
-  outline: 2px solid var(--color-teal-700);
-  outline-offset: -2px;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -453,11 +433,6 @@
   color: var(--wgi-name-ink);
   font-size: 0.8125rem;
   transition: background-color var(--motion-micro-duration) var(--motion-exit);
-}
-
-.settings-reason:focus-visible {
-  outline: 2px solid var(--color-teal-700);
-  outline-offset: 1px;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -559,10 +534,6 @@
    and every row share the columns. */
 .settings-types {
   --types-columns: 3.25rem minmax(0, 1fr) 16.5rem 6.25rem 2rem;
-  overflow: clip;
-  border: 1px solid var(--wgi-rule);
-  border-radius: 16px;
-  background: #ffffff;
 }
 
 .settings-types-head,
@@ -571,17 +542,6 @@
   grid-template-columns: var(--types-columns);
   align-items: center;
   padding-inline-end: 4rem;
-}
-
-.settings-types-head {
-  min-height: 2.25rem;
-  border-bottom: 1px solid var(--wgi-rule);
-  background: var(--wgi-surface);
-  color: var(--wgi-muted-ink);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 /* A flex column, so a lifted row's z-index applies. */
@@ -626,11 +586,6 @@
   transition:
     opacity var(--motion-micro-duration) var(--motion-exit),
     background-color var(--motion-micro-duration) var(--motion-exit);
-}
-
-.settings-type-grip:focus-visible {
-  outline: 2px solid var(--color-teal-700);
-  outline-offset: -2px;
 }
 
 .settings-type-row.is-lifted .settings-type-grip {
@@ -735,11 +690,6 @@
   color: var(--color-navy-800);
 }
 
-.settings-icon-choice:focus-visible {
-  outline: 2px solid var(--color-teal-700);
-  outline-offset: 2px;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .settings-icon-choice:not([data-pressed]):hover {
     background: var(--wgi-band);
@@ -823,11 +773,6 @@
   overflow: clip;
   border-top: 1px solid var(--wgi-rule);
   background: var(--wgi-band);
-}
-
-.settings-location-map:focus-visible {
-  outline: 2px solid var(--color-teal-700);
-  outline-offset: -2px;
 }
 
 .settings-location-map-picture {
@@ -921,11 +866,6 @@ button.settings-closure {
   transition: background-color var(--motion-micro-duration) var(--motion-exit);
 }
 
-button.settings-closure:focus-visible {
-  outline: 2px solid var(--color-teal-700);
-  outline-offset: 1px;
-}
-
 .settings-location-needs {
   padding: 0 1.25rem 1rem;
 }
@@ -983,7 +923,9 @@ button.settings-closure:focus-visible {
 
 /* One white card: a small-caps head, then rows on one grid. Each surface
    names its columns; the last column holds the row's ••• menu. */
-.settings-table {
+.settings-types,
+.settings-table,
+.settings-software {
   overflow: clip;
   border: 1px solid var(--wgi-rule);
   border-radius: 16px;
@@ -1007,6 +949,7 @@ button.settings-closure:focus-visible {
   padding-inline: 1.25rem 1rem;
 }
 
+.settings-types-head,
 .settings-table-head {
   min-height: 2.25rem;
   border-bottom: 1px solid var(--wgi-rule);
@@ -1088,11 +1031,6 @@ button.settings-closure:focus-visible {
 .settings-role-pill.is-menu {
   padding-inline-end: 0.5rem;
   transition: background-color var(--motion-micro-duration) var(--motion-exit);
-}
-
-.settings-role-pill.is-menu:focus-visible {
-  outline: 2px solid var(--color-teal-700);
-  outline-offset: 2px;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1181,13 +1119,6 @@ button.settings-closure:focus-visible {
 
 /* ---- Software (St7) ---- */
 
-.settings-software {
-  overflow: clip;
-  border: 1px solid var(--wgi-rule);
-  border-radius: 16px;
-  background: #ffffff;
-}
-
 .settings-software-runs {
   display: flex;
   flex-direction: column;
@@ -1256,11 +1187,6 @@ button.settings-closure:focus-visible {
   font-weight: 600;
 }
 
-a.settings-software-link:focus-visible {
-  outline: 2px solid var(--color-teal-700);
-  outline-offset: 2px;
-}
-
 @media (hover: hover) and (pointer: fine) {
   a.settings-software-link:hover,
   .settings-software-details > summary:hover .settings-software-link {
@@ -1278,11 +1204,6 @@ a.settings-software-link:focus-visible {
 
 .settings-software-details > summary::-webkit-details-marker {
   display: none;
-}
-
-.settings-software-details > summary:focus-visible {
-  outline: 2px solid var(--color-teal-700);
-  outline-offset: -2px;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1380,4 +1301,29 @@ button.settings-closure:active,
 
 .settings-row-more:active {
   background: var(--color-slate-200);
+}
+
+/* Shared teal focus rings across Settings controls (outer, inset, tight). */
+.wgi-settings-command:focus-visible,
+.settings-icon-choice:focus-visible,
+.settings-role-pill.is-menu:focus-visible,
+a.settings-software-link:focus-visible {
+  outline: 2px solid var(--color-teal-700);
+  outline-offset: 2px;
+}
+
+.settings-list-row:focus-visible,
+.settings-row-more:focus-visible,
+.settings-type-grip:focus-visible,
+.settings-location-map:focus-visible,
+.settings-software-details > summary:focus-visible {
+  outline: 2px solid var(--color-teal-700);
+  outline-offset: -2px;
+}
+
+.settings-text-command:focus-visible,
+.settings-reason:focus-visible,
+button.settings-closure:focus-visible {
+  outline: 2px solid var(--color-teal-700);
+  outline-offset: 1px;
 }

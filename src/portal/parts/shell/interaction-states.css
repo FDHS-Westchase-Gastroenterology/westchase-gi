@@ -21,6 +21,13 @@
    portal-workbench.css and the site's base outline on the portaled
    surfaces. */
 .wgi-home :where(a, button, input, [tabindex]):focus-visible,
+.wgi-schedule :where(a, button, input, [tabindex]):focus-visible,
+.wgi-activity :where(a, button, input, [tabindex]):focus-visible,
+.wgi-activity-popover :where(a, button, input, [tabindex]):focus-visible,
+.wgi-flyers :where(a, button, [tabindex]):focus-visible,
+.wgi-flyers-popover :where(a, button, [tabindex]):focus-visible,
+.wgi-help :where(a, button, input, [tabindex]):focus-visible,
+.wgi-help-popover :where(a, button, input, [tabindex]):focus-visible,
 [data-paint="card"]:where([data-slot="popover-content"])
   :where(
     a,

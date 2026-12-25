@@ -1024,11 +1024,6 @@
   color: var(--wgi-icon-ink);
 }
 
-.wgi-hours-pill:focus-visible {
-  outline: 2px solid var(--color-teal-700);
-  outline-offset: 2px;
-}
-
 .wgi-hours-pill[aria-busy="true"] {
   cursor: progress;
 }
@@ -1245,11 +1240,6 @@
   color: var(--wgi-icon-ink);
 }
 
-.wgi-hours-place:focus-visible {
-  outline: 2px solid var(--color-teal-700);
-  outline-offset: 1px;
-}
-
 .wgi-hours-place:active {
   background: var(--color-slate-100);
 }
@@ -1265,28 +1255,29 @@
 
 .wgi-hours-slider,
 .wgi-hours-bar,
+.wgi-hours-away,
 .wgi-hours-was {
   position: absolute;
   top: 4px;
 }
 
-.wgi-hours-bar {
+.wgi-hours-bar,
+.wgi-hours-away,
+.wgi-hours-was {
   height: 22px;
   box-sizing: border-box;
-  border: 1px solid var(--color-mint-500);
   border-radius: 7px;
+}
+
+.wgi-hours-bar {
+  border: 1px solid var(--color-mint-500);
   background: linear-gradient(var(--color-mint-100), var(--color-mint-200));
   opacity: 0.7;
 }
 
 /* Time off on the day: a hatched band over the bars, under the drag pill. */
 .wgi-hours-away {
-  position: absolute;
   z-index: 1;
-  top: 4px;
-  height: 22px;
-  box-sizing: border-box;
-  border-radius: 7px;
   background: repeating-linear-gradient(
     135deg,
     var(--color-slate-200) 0 4px,
@@ -1297,10 +1288,7 @@
 
 /* Where the bar was before this drag, so the change reads against it. */
 .wgi-hours-was {
-  height: 22px;
-  box-sizing: border-box;
   border: 1px dashed var(--color-mint-700);
-  border-radius: 7px;
   pointer-events: none;
 }
 
@@ -1404,11 +1392,6 @@
   cursor: pointer;
 }
 
-.wgi-hours-reschedule:focus-visible {
-  outline: 2px solid var(--color-teal-700);
-  outline-offset: 1px;
-}
-
 .wgi-hours-refused {
   margin: 0.25rem 0 0.375rem;
   color: var(--color-coral-700);
@@ -1434,9 +1417,14 @@
   text-decoration: none;
 }
 
-.wgi-hours-settings-link:focus-visible {
+:is(.wgi-hours-pill, .wgi-hours-settings-link):focus-visible {
   outline: 2px solid var(--color-teal-700);
   outline-offset: 2px;
+}
+
+:is(.wgi-hours-place, .wgi-hours-reschedule):focus-visible {
+  outline: 2px solid var(--color-teal-700);
+  outline-offset: 1px;
 }
 
 .wgi-hours-error {

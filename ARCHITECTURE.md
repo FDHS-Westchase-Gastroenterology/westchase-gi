@@ -214,7 +214,7 @@ specificity, and load order never decides.
 | --- | --- | --- |
 | `app/globals.css` | Brand tokens, motion, base elements, the reduced-motion reset | The three root layouts |
 | `portal/parts/shell/portal-workbench.css` | The portal's frame, forms, and glass dialogs | `app/admin/layout.tsx` |
-| `portal/parts/shell/interaction-states.css`, `wgi-paints.css` | Focus, press, and selection states; the shared `--wgi-*` paints | `app/admin/(portal)/layout.tsx` |
+| `portal/parts/shell/interaction-states.css`, `screen-chrome.css`, `wgi-paints.css` | Focus, press, and selection states; shared screen canvas/header/search chrome; shared `--wgi-*` paints | `app/admin/(portal)/layout.tsx` |
 | `portal/parts/shell/header-commands.css` | The command buttons in a screen's header | Home, the Schedule's search, and the print sheet |
 | `portal/parts/{request-record,booking,request-filters,print-requests}/*.css` | Each part's own classes | The part's components, and screens that wear those classes |
 | `portal/screens/**/*.css` | One screen | That screen |

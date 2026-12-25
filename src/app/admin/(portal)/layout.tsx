@@ -10,6 +10,7 @@ import { PortalFrame } from "@/portal/parts/shell/portal-frame";
 import { PortalReleaseProvider } from "@/portal/parts/shell/releases/portal-release-briefing";
 
 import "@/portal/parts/shell/interaction-states.css";
+import "@/portal/parts/shell/screen-chrome.css";
 import "@/portal/parts/shell/wgi-paints.css";
 
 export default async function PortalLayout({

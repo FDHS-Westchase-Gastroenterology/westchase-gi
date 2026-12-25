@@ -9,38 +9,10 @@
    Reduced motion: the blanket reset in globals.css, so they appear and
    leave at once. */
 
-.wgi-flyers {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  max-width: 76rem;
-  margin: 0 auto;
-  color: var(--color-body);
-}
-
-/* The Schedule's canvas: 32px above the heading and 48px either side. */
-@media (min-width: 60rem) {
-  .portal-content:has(> .wgi-flyers) {
-    padding: 2rem 3rem 1.5rem;
-  }
-}
-
-.wgi-flyers :where(a, button, [tabindex]):focus-visible,
-.wgi-flyers-popover :where(a, button, [tabindex]):focus-visible {
-  outline: none;
-  box-shadow:
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
-}
-
 /* ---------- Header: the Schedule's title and a lede, Print several on the right ---------- */
 
 .wgi-flyers-head {
-  display: flex;
-  flex-wrap: wrap;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem 1.5rem;
 }
 
 .wgi-flyers-heading {
@@ -48,16 +20,6 @@
   max-width: 40rem;
   flex-direction: column;
   gap: 0.375rem;
-}
-
-.wgi-flyers-title {
-  margin: 0;
-  color: var(--wgi-name-ink);
-  font-family: var(--font-body), Arial, sans-serif;
-  font-size: 2.25rem;
-  font-weight: 700;
-  letter-spacing: -0.54px;
-  line-height: 1.1;
 }
 
 .wgi-flyers-lede {
