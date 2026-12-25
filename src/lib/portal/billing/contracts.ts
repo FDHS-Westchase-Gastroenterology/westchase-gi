@@ -76,7 +76,6 @@ export const BILLING_FAILURE_CODES = [
   "idempotency_conflict",
   "unavailable",
 ] as const;
-export type BillingFailureCode = (typeof BILLING_FAILURE_CODES)[number];
 export const billingFailureSchema = z.object({
   ok: z.literal(false),
   code: z.enum(BILLING_FAILURE_CODES),

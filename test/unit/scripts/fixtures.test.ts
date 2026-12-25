@@ -17,11 +17,7 @@ import {
 import { generateDemoData } from "../../../scripts/demo-data/generate.mjs";
 import { clinicianRoster } from "../../../scripts/demo-data/roster.mjs";
 import { scopeBlockers, seedRows } from "../../../scripts/dev-patients-store.mjs";
-import {
-  assertWriteIntent,
-  loopbackOrigin,
-  resolveDevTarget,
-} from "../../../scripts/dev-patients-target.mjs";
+import { assertWriteIntent, resolveDevTarget } from "../../../scripts/dev-patients-target.mjs";
 import {
   countsFromEnv,
   generatePatients,
@@ -352,8 +348,6 @@ void describe("fixture targets", () => {
       assert.throws(() => {
         assertWriteIntent(TARGET, options, env);
       });
-    assert.equal(loopbackOrigin("http://localhost:3000"), "http://localhost:3000");
-    assert.throws(() => loopbackOrigin(URL_BASE), /loopback origin/);
   });
 
   void it("demo-data takes the Preview Branch's own database, in session mode", () => {

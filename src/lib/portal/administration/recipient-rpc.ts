@@ -48,8 +48,8 @@ export async function runRecipientMutationTransport<Data, CompatibilityResult>(
   };
 }
 
-/** Keep Postgres/PostgREST details behind the shared mutation boundary so the
- * Server Action and HTTP transports report the same stable failure codes. */
+/** Keep Postgres/PostgREST details behind the shared mutation boundary, so a
+ * Server Action reports stable failure codes. */
 export function recipientRpcFailureCode(
   operation: RecipientRpcOperation,
   postgresCode: string | undefined,

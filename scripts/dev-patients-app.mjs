@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import { createClient } from "@supabase/supabase-js";
 
 import {
@@ -7,10 +5,8 @@ import {
   normalizeRequestState,
   REQUEST_STATUSES,
 } from "../src/lib/portal/requests/workflow/contracts.ts";
-import { requestWorklistOutcomeSchema } from "../src/lib/portal/requests/worklist/contracts.ts";
 import { readRequestWorklist } from "../src/lib/portal/requests/worklist/service.ts";
 import { digest } from "./dev-patients-store.mjs";
-import { loopbackOrigin } from "./dev-patients-target.mjs";
 
 async function compareWorklist(readPage, requests) {
   const items = [];
@@ -47,7 +43,7 @@ async function compareWorklist(readPage, requests) {
   return { checked: true, total: items.length };
 }
 
-export async function verifyAppRead(target, store, requests, env, now, options) {
+export async function verifyAppRead(target, store, requests, env, now) {
   if (!env.PORTAL_SEED_ADMIN_EMAIL)
     throw new Error("App verification requires PORTAL_SEED_ADMIN_EMAIL");
   const staff = await store.rows(
@@ -59,45 +55,10 @@ export async function verifyAppRead(target, store, requests, env, now, options) 
   const db = createClient(target.url, target.serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const result = {
+  return {
     serverReadModel: await compareWorklist(
       (input) => readRequestWorklist(db, actor.user_id, input, now),
       requests,
     ),
-    http: {
-      checked: false,
-      reason:
-        "Supply --app-url and an existing --storage-state to check authenticated HTTP without signing in",
-    },
   };
-  if (!options.appUrl && !options.storageState) return result;
-  if (!options.appUrl || !options.storageState)
-    throw new Error("App HTTP verification requires both --app-url and --storage-state");
-  const origin = loopbackOrigin(options.appUrl);
-  const saved = JSON.parse(readFileSync(options.storageState, "utf8"));
-  const host = new URL(origin).hostname;
-  const cookies = saved.cookies.filter(
-    (cookie) =>
-      cookie.domain.replace(/^\./u, "") === host &&
-      (cookie.expires === -1 || cookie.expires > Date.now() / 1000),
-  );
-  if (!cookies.length) throw new Error("No existing unexpired app cookies in storage state");
-  result.http = await compareWorklist(async (input) => {
-    const response = await fetch(`${origin}/api/admin/request-worklist`, {
-      method: "POST",
-      redirect: "error",
-      signal: AbortSignal.timeout(15000),
-      headers: {
-        "Content-Type": "application/json",
-        Origin: origin,
-        Cookie: cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join("; "),
-      },
-      body: JSON.stringify(input),
-    });
-    if (!response.ok) throw new Error(`App HTTP read failed (HTTP ${String(response.status)})`);
-    const parsed = requestWorklistOutcomeSchema.safeParse(await response.json());
-    if (!parsed.success) throw new Error("App HTTP response does not match the worklist contract");
-    return parsed.data;
-  }, requests);
-  return result;
 }

@@ -105,7 +105,6 @@ export const CLINICAL_FAILURE_CODES = [
   "empty_note",
   "already_entered_in_error",
 ] as const;
-export type ClinicalFailureCode = (typeof CLINICAL_FAILURE_CODES)[number];
 export const clinicalFailureSchema = z.object({
   ok: z.literal(false),
   code: z.enum(CLINICAL_FAILURE_CODES),

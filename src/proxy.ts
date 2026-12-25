@@ -110,12 +110,6 @@ function applySessionUpdates(
 }
 
 function unauthenticatedAdminResponse(request: NextRequest): NextResponse {
-  if (request.nextUrl.pathname === "/admin/settings/mutations") {
-    return NextResponse.json(
-      { ok: false, error: "Unauthenticated" },
-      { status: 401, headers: { "X-Content-Type-Options": "nosniff" } },
-    );
-  }
   return NextResponse.redirect(new URL("/admin/login", request.url));
 }
 

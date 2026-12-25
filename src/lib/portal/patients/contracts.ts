@@ -64,7 +64,6 @@ export const PATIENT_FAILURE_CODES = [
   "unchanged",
   "unavailable",
 ] as const;
-export type PatientFailureCode = (typeof PATIENT_FAILURE_CODES)[number];
 
 export const patientFailureSchema = z.object({
   ok: z.literal(false),
