@@ -19,7 +19,7 @@ import {
   checkoutInfo,
   loadSeedEnvironment,
   resolveDevTarget,
-} from "./dev-patients-target.mjs";
+} from "./fixtures/targets.mjs";
 
 const CI_WORKFLOW = "supabase-dependency-integration.yml";
 

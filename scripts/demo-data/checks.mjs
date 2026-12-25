@@ -13,14 +13,7 @@ const FIXTURE_MARK = /\bTEST\b/;
 const GENDERED = /\b(he|him|his|himself|she|her|hers|herself|mr|mrs|ms|miss|sir|ma'am)\b/i;
 const WHOLE_SECOND = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$/;
 
-const groupBy = (list, column) => {
-  const map = new Map();
-  for (const row of list) {
-    if (!map.has(row[column])) map.set(row[column], []);
-    map.get(row[column]).push(row);
-  }
-  return map;
-};
+const groupBy = (list, column) => Map.groupBy(list, (row) => row[column]);
 const ms = (v) => Date.parse(v);
 
 function integrity({ rows }, problem) {

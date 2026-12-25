@@ -19,26 +19,12 @@ import { z } from "zod";
 import { databaseFunctions } from "../src/platform/database/functions.ts";
 import { asJsonObject, asJsonString, jsonSchema } from "../src/platform/json.ts";
 import { withBranchDatabase } from "./branch-database.mjs";
-
-function providerErrorObject(payload) {
-  const parsed = jsonSchema.safeParse(payload);
-  if (!parsed.success) return null;
-  return asJsonObject(parsed.data);
-}
-
-function providerErrorMessage(payload) {
-  const object = providerErrorObject(payload);
-  if (!object) return null;
-  return (
-    asJsonString(object.message) ??
-    asJsonString(object.msg) ??
-    asJsonString(object.error_description) ??
-    asJsonString(object.error)
-  );
-}
+import { parseBody, providerMessage, serviceHeaders } from "./fixtures/auth-admin.mjs";
+import { requireEnv as requireEnvFrom } from "./fixtures/targets.mjs";
 
 function providerErrorCode(payload) {
-  const object = providerErrorObject(payload);
+  const parsed = jsonSchema.safeParse(payload);
+  const object = parsed.success ? asJsonObject(parsed.data) : null;
   return object ? asJsonString(object.code) : null;
 }
 
@@ -162,38 +148,49 @@ const RETIRED_RPC_SIGNATURES = [
 ];
 
 const RPCS = Object.keys(RPC_CONTRACTS).sort();
-const AUDIT_RPC_SOURCES = {
-  portal_acknowledge_staff_release: "staff",
-  portal_add_notification_recipient: "staff",
-  portal_add_request_note: "staff",
-  portal_close_request: "staff",
-  portal_complete_staff_onboarding: "staff",
-  portal_create_staff_request: "staff",
-  portal_delete_request_early: "staff",
-  portal_apply_request_command: "staff",
-  portal_execute_patient_command: "staff",
-  portal_execute_billing_command: "staff",
-  portal_execute_clinical_command: "staff",
-  portal_save_scheduling_config: "staff",
-  portal_save_scheduling_settings: "staff",
-  portal_set_booking_interval: "staff",
-  portal_execute_appointment_command: "staff",
-  portal_log_call_outcome: "staff",
-  portal_undo_call_outcome: "staff",
-  portal_hide_staff_release: "staff",
-  portal_open_staff_release: "staff",
-  portal_prepare_new_request_print_packet: "staff",
-  portal_record_staff_password_reset: "staff",
-  portal_record_staff_release_dismiss: "staff",
-  portal_record_staff_release_guide_open: "staff",
-  portal_remove_notification_recipient: "staff",
-  portal_run_data_lifecycle: "system",
-  portal_set_request_legal_hold: "staff",
-  portal_set_staff_tour: "staff",
-  portal_toggle_notification_recipient: "staff",
-  portal_update_recipient_label: "staff",
-  portal_update_request_status: "staff",
-};
+const STAFF_AUDIT_RPCS = new Set([
+  "portal_acknowledge_staff_release",
+  "portal_add_notification_recipient",
+  "portal_add_request_note",
+  "portal_apply_request_command",
+  "portal_close_request",
+  "portal_complete_staff_onboarding",
+  "portal_create_staff_request",
+  "portal_delete_request_early",
+  "portal_execute_appointment_command",
+  "portal_execute_billing_command",
+  "portal_execute_clinical_command",
+  "portal_execute_patient_command",
+  "portal_hide_staff_release",
+  "portal_log_call_outcome",
+  "portal_open_staff_release",
+  "portal_prepare_new_request_print_packet",
+  "portal_record_staff_password_reset",
+  "portal_record_staff_release_dismiss",
+  "portal_record_staff_release_guide_open",
+  "portal_remove_notification_recipient",
+  "portal_save_scheduling_config",
+  "portal_save_scheduling_settings",
+  "portal_set_booking_interval",
+  "portal_set_request_legal_hold",
+  "portal_set_staff_tour",
+  "portal_toggle_notification_recipient",
+  "portal_undo_call_outcome",
+  "portal_update_recipient_label",
+  "portal_update_request_status",
+]);
+const APPEND_ONLY_TABLES = new Set([
+  "audit_log",
+  "staff_request_receipts",
+  "patient_command_receipts",
+  "patient_billing_entries",
+  "patient_billing_receipts",
+  "patient_clinical_revisions",
+  "clinical_command_receipts",
+  "patient_revisions",
+  "scheduling_changes",
+  "scheduling_command_receipts",
+]);
 /** The migrations the checks below rely on, oldest dependency first, and what each one brought. */
 const REQUIRED_MIGRATIONS = {
   "20260906214913_patient_registry_and_request_links": "Patient registry and request-link",
@@ -497,10 +494,40 @@ const columnQuery = (table, column, select = "data_type, is_nullable, column_def
   from information_schema.columns
   where table_schema = 'public' and table_name = '${table}' and column_name = '${column}';
 `;
+const columnsQuery = (
+  table,
+  {
+    columns = null,
+    select = "column_name, data_type, is_nullable, column_default",
+    orderBy = "column_name",
+  } = {},
+) => `
+  select ${select}
+  from information_schema.columns
+  where table_schema = 'public' and table_name = '${table}'${columns ? ` and column_name in (${sqlList(columns)})` : ""}
+  order by ${orderBy};
+`;
 const constraintQuery = (table, constraint) => `
   select pg_catalog.pg_get_constraintdef(oid) as definition
   from pg_catalog.pg_constraint
   where conrelid = '${table}'::pg_catalog.regclass and conname = '${constraint}';
+`;
+const constraintsQuery = (
+  table,
+  {
+    select = "conname, pg_catalog.pg_get_constraintdef(oid) as definition",
+    names = null,
+    orderBy = null,
+  } = {},
+) => `
+  select ${select}
+  from pg_catalog.pg_constraint
+  where conrelid = '${table}'::pg_catalog.regclass${names ? ` and conname in (${sqlList(names)})` : ""}${orderBy ? ` order by ${orderBy}` : ""};
+`;
+const triggerQuery = (table, name) => `
+  select pg_catalog.pg_get_triggerdef(oid) as definition
+  from pg_catalog.pg_trigger
+  where tgrelid = '${table}'::pg_catalog.regclass and tgname = '${name}' and tgenabled <> 'D';
 `;
 /** One `<grantee>_<privilege>` column per privilege the role holds on the table row `c`. */
 const tablePrivileges = (role, ...privileges) =>
@@ -583,19 +610,11 @@ const CATALOG_QUERIES = {
   `,
   onboardingColumn: columnQuery("staff_profiles", "onboarded_at"),
   retiredTourColumn: columnQuery("staff_profiles", "portal_tour_dismissed_at", "column_name"),
-  staffTourColumn: `
-    select column_name, data_type, is_nullable
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'staff_tours'
-    order by ordinal_position;
-  `,
-  staffTourConstraint: `
-    select conname, pg_catalog.pg_get_constraintdef(oid) as definition
-    from pg_catalog.pg_constraint
-    where conrelid = 'public.staff_tours'::pg_catalog.regclass
-    order by conname;
-  `,
+  staffTourColumn: columnsQuery("staff_tours", {
+    select: "column_name, data_type, is_nullable",
+    orderBy: "ordinal_position",
+  }),
+  staffTourConstraint: constraintsQuery("public.staff_tours", { orderBy: "conname" }),
   staffTourAcl: `
     select
       c.relrowsecurity,
@@ -607,19 +626,11 @@ const CATALOG_QUERIES = {
     where n.nspname = 'public' and c.relname = 'staff_tours' and c.relkind = 'r';
   `,
   requestLocationColumn: columnQuery("scheduling_locations", "request_location"),
-  portalReleaseColumn: `
-    select column_name, data_type, is_nullable, column_default
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'portal_release_states'
-    order by ordinal_position;
-  `,
-  portalReleaseConstraint: `
-    select conname, contype, pg_catalog.pg_get_constraintdef(oid) as definition
-    from pg_catalog.pg_constraint
-    where conrelid = 'public.portal_release_states'::pg_catalog.regclass
-    order by conname;
-  `,
+  portalReleaseColumn: columnsQuery("portal_release_states", { orderBy: "ordinal_position" }),
+  portalReleaseConstraint: constraintsQuery("public.portal_release_states", {
+    select: "conname, contype, pg_catalog.pg_get_constraintdef(oid) as definition",
+    orderBy: "conname",
+  }),
   table: `
     select table_name
     from information_schema.tables
@@ -633,30 +644,13 @@ const CATALOG_QUERIES = {
     where table_schema = 'public'
       and table_name in (${sqlList(RETIRED_TABLES)});
   `,
-  requestLifecycleColumn: `
-    select column_name, data_type, is_nullable, column_default
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'requests'
-      and column_name in (${sqlList(LIFECYCLE_COLUMNS)})
-    order by column_name;
-  `,
-  auditProvenanceColumn: `
-    select column_name, data_type, is_nullable, column_default
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'audit_log'
-      and column_name in ('source', 'correlation_id')
-    order by column_name;
-  `,
+  requestLifecycleColumn: columnsQuery("requests", { columns: LIFECYCLE_COLUMNS }),
+  auditProvenanceColumn: columnsQuery("audit_log", { columns: ["source", "correlation_id"] }),
   auditSourceConstraint: constraintQuery("public.audit_log", "audit_log_source_valid"),
-  requestConstraint: `
-    select conname, pg_catalog.pg_get_constraintdef(oid) as definition
-    from pg_catalog.pg_constraint
-    where conrelid = 'public.requests'::pg_catalog.regclass
-      and conname in (${sqlList(REQUEST_CONSTRAINTS)})
-    order by conname;
-  `,
+  requestConstraint: constraintsQuery("public.requests", {
+    names: REQUEST_CONSTRAINTS,
+    orderBy: "conname",
+  }),
   transitionEvidence: `
     select
       c.column_name,
@@ -720,20 +714,23 @@ const CATALOG_QUERIES = {
       and c.relname in (${sqlList(TABLES)})
     order by c.relname;
   `,
-  appointmentConstraints: `select conname, contype, pg_get_constraintdef(oid) as definition
-    from pg_constraint where conrelid = 'public.appointments'::regclass;`,
-  ownershipTriggers: `select pg_get_triggerdef(oid) as definition from pg_trigger
-    where tgrelid = 'public.appointments'::regclass and tgname = 'appointments_preserve_patient' and tgenabled <> 'D';`,
+  appointmentConstraints: constraintsQuery("public.appointments", {
+    select: "conname, contype, pg_catalog.pg_get_constraintdef(oid) as definition",
+  }),
+  ownershipTriggers: triggerQuery("public.appointments", "appointments_preserve_patient"),
   coordinationTriggers: `select tgname,tgdeferrable,tginitdeferred,pg_get_triggerdef(oid) as definition from pg_trigger
     where tgname in ('requests_appointment_consistent','appointments_request_consistent')
     and tgrelid in ('public.requests'::regclass,'public.appointments'::regclass) and tgenabled<>'D';`,
-  billingConstraints: `select contype, pg_get_constraintdef(oid) as definition
-    from pg_constraint where conrelid = 'public.patient_billing_entries'::regclass;`,
-  clinicalConstraints: `select contype, pg_get_constraintdef(oid) as definition
-    from pg_constraint where conrelid = 'public.patient_clinical_records'::regclass;`,
-  clinicalTriggers: `select pg_get_triggerdef(oid) as definition from pg_trigger
-    where tgrelid = 'public.patient_clinical_records'::regclass
-    and tgname = 'patient_clinical_records_preserve' and tgenabled <> 'D';`,
+  billingConstraints: constraintsQuery("public.patient_billing_entries", {
+    select: "contype, pg_catalog.pg_get_constraintdef(oid) as definition",
+  }),
+  clinicalConstraints: constraintsQuery("public.patient_clinical_records", {
+    select: "contype, pg_catalog.pg_get_constraintdef(oid) as definition",
+  }),
+  clinicalTriggers: triggerQuery(
+    "public.patient_clinical_records",
+    "patient_clinical_records_preserve",
+  ),
   rpc: `
     select
       p.proname,
@@ -794,11 +791,7 @@ function parseTarget(args) {
   return targets[0];
 }
 
-function requireEnv(...names) {
-  const name = names.find((candidate) => process.env[candidate]);
-  assert(name, `Missing required environment variable: ${names.join(" or ")}`);
-  return process.env[name];
-}
+const requireEnv = (...names) => requireEnvFrom(process.env, ...names);
 
 /** Reads a project reference and refuses aliases that name different projects. */
 function requireProjectRef(...names) {
@@ -881,22 +874,11 @@ function assert(condition, message) {
   }
 }
 
-async function parseResponse(response) {
-  const text = await response.text();
-  if (!text) return null;
-
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-}
-
 async function readResponse(response, operation) {
-  const payload = await parseResponse(response);
+  const payload = parseBody(await response.text());
 
   if (!response.ok) {
-    const message = providerErrorMessage(payload);
+    const message = providerMessage(payload);
     throw new Error(`${operation} failed (${response.status})${message ? `: ${message}` : ""}`);
   }
 
@@ -937,13 +919,6 @@ async function queryProductionReadOnly({ accessToken, ref, query }) {
   throw new Error("Database verification query returned an unexpected shape");
 }
 
-function serviceHeaders(serviceKey) {
-  return {
-    apikey: serviceKey,
-    Authorization: `Bearer ${serviceKey}`,
-  };
-}
-
 async function selectRows({ url, serviceKey, table, query }) {
   const response = await fetch(`${url}/rest/v1/${table}?${query}`, {
     headers: serviceHeaders(serviceKey),
@@ -968,13 +943,10 @@ async function deleteRows({ url, serviceKey, table, query }) {
 async function callServiceRpc({ url, serviceKey, name, body }) {
   const response = await fetch(`${url}/rest/v1/rpc/${name}`, {
     method: "POST",
-    headers: {
-      ...serviceHeaders(serviceKey),
-      "Content-Type": "application/json",
-    },
+    headers: serviceHeaders(serviceKey),
     body: JSON.stringify(body),
   });
-  return { response, payload: await parseResponse(response) };
+  return { response, payload: parseBody(await response.text()) };
 }
 
 async function assertStaffRequestCreation({ url, serviceKey, ref, queryDatabase }) {
@@ -1093,7 +1065,7 @@ async function assertSelectDeniedAsUser({ url, anonKey, accessToken, table, quer
       Authorization: `Bearer ${accessToken}`,
     },
   });
-  const payload = await parseResponse(response);
+  const payload = parseBody(await response.text());
 
   assert(!response.ok, `Authenticated read of ${table} unexpectedly succeeded`);
   const code = providerErrorCode(payload);
@@ -1251,18 +1223,15 @@ async function verifyAuditExpiry(read) {
     "private.portal_delete_expired_audits must be executable by service_role alone",
   );
   const definition = expiry.definition.toLowerCase();
-  const count = (pattern) => definition.match(pattern)?.length ?? 0;
   assert(
-    definition.includes("statement_timestamp") &&
-      definition.includes("row_security_active('public.audit_log')") &&
-      definition.includes("row_security_active('public.requests')") &&
-      definition.includes("audit.at <= p_now - interval '6 years'") &&
-      definition.includes("retention_hold_at is not null") &&
-      definition.includes("'audit.retention_delete'") &&
-      count(/insert into public\.audit_log/g) === 1 &&
-      count(/\bsource\s*,/g) === 1 &&
-      count(/\bcorrelation_id\s*,/g) === 1 &&
-      count(/'system'/g) >= 1,
+    hasTokens(definition, [
+      "statement_timestamp",
+      "row_security_active('public.audit_log')",
+      "row_security_active('public.requests')",
+      "audit.at <= p_now - interval '6 years'",
+      "retention_hold_at is not null",
+      "'audit.retention_delete'",
+    ]) && hasClassifiedAuditWrites(definition, "system", 1),
     "private.portal_delete_expired_audits must check its clock and row security, keep held requests' history, and record the expiry as system",
   );
 }
@@ -1278,6 +1247,33 @@ const TIMESTAMP = "timestamp with time zone";
 const NULLABLE = { is_nullable: "YES", column_default: null };
 
 const columnNamed = (rows, name) => rows.find((row) => row.column_name === name);
+const hasTokens = (text, tokens) => tokens.every((token) => text.includes(token));
+
+function hasClassifiedAuditWrites(definition, source, exactWrites = null) {
+  const count = (pattern) => definition.match(pattern)?.length ?? 0;
+  const writes = count(/insert into public\.audit_log/g);
+  return (
+    (exactWrites === null ? writes > 0 : writes === exactWrites) &&
+    count(/\bsource\s*,/g) === writes &&
+    count(/\bcorrelation_id\s*,/g) === writes &&
+    count(new RegExp(`'${source}'`, "g")) >= writes
+  );
+}
+
+function assertForeignKeys(rows, specs, extraToken, describeFailure) {
+  for (const [column, target] of specs) {
+    assert(
+      rows.some(
+        (row) =>
+          row.contype === "f" &&
+          row.definition.includes(`FOREIGN KEY (${column}, patient_id)`) &&
+          referencesTable(row.definition, target) &&
+          (extraToken === null || row.definition.includes(extraToken)),
+      ),
+      describeFailure(column),
+    );
+  }
+}
 
 function appearsIn(text, pattern) {
   return pattern instanceof RegExp ? pattern.test(text) : text.includes(pattern);
@@ -1491,12 +1487,13 @@ async function verifyCatalog(target, read) {
   );
 
   const auditSourceConstraintRows = await read("auditSourceConstraint");
-  const auditSourceConstraint = auditSourceConstraintRows[0]?.definition?.toLowerCase() ?? "";
   assert(
     auditSourceConstraintRows.length === 1 &&
-      auditSourceConstraint.includes("'staff'") &&
-      auditSourceConstraint.includes("'system'") &&
-      auditSourceConstraint.includes("'acceptance'"),
+      hasTokens(auditSourceConstraintRows[0]?.definition?.toLowerCase() ?? "", [
+        "'staff'",
+        "'system'",
+        "'acceptance'",
+      ]),
     "audit_log.source must allow only staff, system, acceptance, or null",
   );
 
@@ -1518,22 +1515,28 @@ async function verifyCatalog(target, read) {
   );
 
   const transitionEvidenceRows = await read("transitionEvidence");
-  const transitionEvidence = transitionEvidenceRows[0];
-  const transitionEvidenceConstraint = transitionEvidence?.definition?.toLowerCase() ?? "";
   assert(
     transitionEvidenceRows.length === 1 &&
-      holds(transitionEvidence, { data_type: TIMESTAMP, ...NULLABLE, convalidated: false }) &&
-      transitionEvidenceConstraint.includes("reopen_request") &&
-      transitionEvidenceConstraint.includes("set_call_again") &&
-      transitionEvidenceConstraint.includes("call_again_at is not null"),
+      holds(transitionEvidenceRows[0], {
+        data_type: TIMESTAMP,
+        ...NULLABLE,
+        convalidated: false,
+      }) &&
+      hasTokens(transitionEvidenceRows[0]?.definition?.toLowerCase() ?? "", [
+        "reopen_request",
+        "set_call_again",
+        "call_again_at is not null",
+      ]),
     "request_transitions must enforce new call-again evidence without rewriting truthful legacy transitions",
   );
 
   const transitionCommandRows = await read("transitionCommand");
   assert(
     transitionCommandRows.length === 1 &&
-      transitionCommandRows[0].definition.toLowerCase().includes("set_call_again") &&
-      transitionCommandRows[0].definition.toLowerCase().includes("record_contact_and_close"),
+      hasTokens(transitionCommandRows[0].definition.toLowerCase(), [
+        "set_call_again",
+        "record_contact_and_close",
+      ]),
     "request_transitions command vocabulary must include call-again repair and contact completion",
   );
 
@@ -1559,14 +1562,15 @@ async function verifyCatalog(target, read) {
   }
 
   const analyticsEventConstraintRows = await read("analyticsEventConstraint");
-  const analyticsEventConstraint = analyticsEventConstraintRows[0]?.definition?.toLowerCase() ?? "";
   assert(
     analyticsEventConstraintRows.length === 1 &&
-      analyticsEventConstraint.includes("'page_view'") &&
-      analyticsEventConstraint.includes("'form_throttled'") &&
-      analyticsEventConstraint.includes("'cta_tap_hushforms'") &&
-      analyticsEventConstraint.includes("'chooser_kept_current'") &&
-      analyticsEventConstraint.includes("'doc_request_by_text'"),
+      hasTokens(analyticsEventConstraintRows[0]?.definition?.toLowerCase() ?? "", [
+        "'page_view'",
+        "'form_throttled'",
+        "'cta_tap_hushforms'",
+        "'chooser_kept_current'",
+        "'doc_request_by_text'",
+      ]),
     "analytics_daily.event must include the frozen patient telemetry vocabulary",
   );
 
@@ -1604,20 +1608,7 @@ async function verifyCatalog(target, read) {
       row.anon_column_select === false && row.authenticated_column_select === false,
       `A public API role can read columns of ${row.table_name}`,
     );
-    if (
-      [
-        "audit_log",
-        "staff_request_receipts",
-        "patient_command_receipts",
-        "patient_billing_entries",
-        "patient_billing_receipts",
-        "patient_clinical_revisions",
-        "clinical_command_receipts",
-        "patient_revisions",
-        "scheduling_changes",
-        "scheduling_command_receipts",
-      ].includes(row.table_name)
-    ) {
+    if (APPEND_ONLY_TABLES.has(row.table_name)) {
       assert(
         row.service_select &&
           row.service_insert &&
@@ -1647,28 +1638,28 @@ async function verifyCatalog(target, read) {
     const constraint = appointmentConstraints.find((row) => row.conname === name);
     assert(
       constraint?.contype === "x" &&
-        constraint.definition.includes(`${owner} WITH =`) &&
-        constraint.definition.includes(`tstzrange(${start}, ${end}, '[)'::text) WITH &&`) &&
-        constraint.definition.includes("status <> 'cancelled'::text"),
+        hasTokens(constraint.definition, [
+          `${owner} WITH =`,
+          `tstzrange(${start}, ${end}, '[)'::text) WITH &&`,
+          "status <> 'cancelled'::text",
+        ]),
       `${name} must reject overlaps in every non-cancelled appointment`,
     );
   }
-  assert(
-    appointmentConstraints.some(
-      (row) =>
-        row.contype === "f" &&
-        row.definition.includes("FOREIGN KEY (source_request_id, patient_id)") &&
-        referencesTable(row.definition, "patient_request_links(request_id, patient_id)") &&
-        row.definition.includes("ON DELETE SET NULL (source_request_id)"),
-    ),
-    "Intake cleanup must remove only the source link, preserving the appointment and patient",
+  assertForeignKeys(
+    appointmentConstraints,
+    [["source_request_id", "patient_request_links(request_id, patient_id)"]],
+    "ON DELETE SET NULL (source_request_id)",
+    () => "Intake cleanup must remove only the source link, preserving the appointment and patient",
   );
   const ownershipTriggers = await read("ownershipTriggers");
   assert(
     ownershipTriggers.length === 1 &&
-      ownershipTriggers[0].definition.includes("BEFORE UPDATE OF patient_id") &&
-      ownershipTriggers[0].definition.includes("request_workflow_managed") &&
-      ownershipTriggers[0].definition.includes("portal_preserve_appointment_patient()"),
+      hasTokens(ownershipTriggers[0].definition, [
+        "BEFORE UPDATE OF patient_id",
+        "request_workflow_managed",
+        "portal_preserve_appointment_patient()",
+      ]),
     "Appointment patient ownership must remain immutable",
   );
   const coordinationTriggers = await read("coordinationTriggers");
@@ -1684,20 +1675,15 @@ async function verifyCatalog(target, read) {
   );
 
   const billingConstraints = await read("billingConstraints");
-  for (const [column, target] of [
-    ["appointment_id", "appointments(id, patient_id)"],
-    ["source_entry_id", "patient_billing_entries(id, patient_id)"],
-  ]) {
-    assert(
-      billingConstraints.some(
-        (row) =>
-          row.contype === "f" &&
-          row.definition.includes(`FOREIGN KEY (${column}, patient_id)`) &&
-          referencesTable(row.definition, target),
-      ),
-      `Billing ${column} must belong to the ledger patient`,
-    );
-  }
+  assertForeignKeys(
+    billingConstraints,
+    [
+      ["appointment_id", "appointments(id, patient_id)"],
+      ["source_entry_id", "patient_billing_entries(id, patient_id)"],
+    ],
+    null,
+    (column) => `Billing ${column} must belong to the ledger patient`,
+  );
   assert(
     billingConstraints.some(
       (row) => row.contype === "u" && row.definition.includes("UNIQUE (patient_id, version)"),
@@ -1706,26 +1692,22 @@ async function verifyCatalog(target, read) {
   );
 
   const clinicalConstraints = await read("clinicalConstraints");
-  for (const [column, target] of [
-    ["appointment_id", "appointments(id, patient_id)"],
-    ["amends_id", "patient_clinical_records(id, patient_id)"],
-  ]) {
-    assert(
-      clinicalConstraints.some(
-        (row) =>
-          row.contype === "f" &&
-          row.definition.includes(`FOREIGN KEY (${column}, patient_id)`) &&
-          referencesTable(row.definition, target) &&
-          row.definition.includes("ON DELETE RESTRICT"),
-      ),
-      `Clinical ${column} must preserve its patient relationship`,
-    );
-  }
+  assertForeignKeys(
+    clinicalConstraints,
+    [
+      ["appointment_id", "appointments(id, patient_id)"],
+      ["amends_id", "patient_clinical_records(id, patient_id)"],
+    ],
+    "ON DELETE RESTRICT",
+    (column) => `Clinical ${column} must preserve its patient relationship`,
+  );
   const clinicalTriggers = await read("clinicalTriggers");
   assert(
     clinicalTriggers.length === 1 &&
-      clinicalTriggers[0].definition.includes("BEFORE UPDATE") &&
-      clinicalTriggers[0].definition.includes("portal_preserve_clinical_record()"),
+      hasTokens(clinicalTriggers[0].definition, [
+        "BEFORE UPDATE",
+        "portal_preserve_clinical_record()",
+      ]),
     "Clinical ownership and signed content must remain protected",
   );
 
@@ -1751,17 +1733,15 @@ async function verifyCatalog(target, read) {
     assert(!rpc.authenticated_execute, `${rpc.proname} is executable by authenticated`);
     assert(rpc.service_execute, `${rpc.proname} is not executable by service_role`);
     const definition = rpc.definition.toLowerCase();
-    const auditSource = AUDIT_RPC_SOURCES[rpc.proname];
+    const auditSource =
+      rpc.proname === "portal_run_data_lifecycle"
+        ? "system"
+        : STAFF_AUDIT_RPCS.has(rpc.proname)
+          ? "staff"
+          : null;
     if (auditSource) {
-      const auditWrites = definition.match(/insert into public\.audit_log/g)?.length ?? 0;
-      const sourceColumns = definition.match(/\bsource\s*,/g)?.length ?? 0;
-      const correlationColumns = definition.match(/\bcorrelation_id\s*,/g)?.length ?? 0;
-      const sourceValues = definition.match(new RegExp(`'${auditSource}'`, "g"))?.length ?? 0;
       assert(
-        auditWrites > 0 &&
-          sourceColumns === auditWrites &&
-          correlationColumns === auditWrites &&
-          sourceValues >= auditWrites,
+        hasClassifiedAuditWrites(definition, auditSource),
         `${rpc.proname} must classify every audit as ${auditSource} with one operation correlation id`,
       );
     }
@@ -1789,35 +1769,23 @@ async function verifyCatalog(target, read) {
     `Retired portal RPCs still exist: ${retiredIdentities.map((row) => row.proname).join(", ")}`,
   );
 
-  console.log(`Verified ${target} tables (${actualTables.length}): ${actualTables.join(", ")}`);
-  console.log(`Verified ${target} RLS: 0 public tables without row security`);
-  for (const migration of Object.keys(REQUIRED_MIGRATIONS)) {
-    console.log(`Verified ${target} migration: ${migration}`);
+  for (const summary of [
+    `tables (${actualTables.length}): ${actualTables.join(", ")}`,
+    "RLS: 0 public tables without row security",
+    ...Object.keys(REQUIRED_MIGRATIONS).map((migration) => `migration: ${migration}`),
+    "appointment-request workflow: versioned state shape, legacy-review safety, immutable command evidence, outbox, and hold-aware deletion",
+    "intake limiter: persistent private table, RLS, service-only ACL",
+    "analytics_daily: persistent private table, RLS, service-only ACL, event vocabulary",
+    "portal_release_states: per-staff key, bounded release id and engagement counters, RLS, service-only ACL",
+    "staff_profiles.onboarded_at: nullable timestamptz, no default",
+    "staff_tours: per-account tour key, tour and status vocabulary, RLS, service-only ACL; portal_tour_dismissed_at retired",
+    "audit provenance: nullable historical columns, constrained source vocabulary, correlated classified writes",
+    `policies=${actualPolicies.length}, least-privilege table ACLs=${privilegeRows.length}`,
+    `service-only SECURITY INVOKER RPCs=${actualRpcs.length}`,
+    `retired portal objects absent: tables=${RETIRED_TABLES.length}, RPCs=${RETIRED_RPC_SIGNATURES.length}`,
+  ]) {
+    console.log(`Verified ${target} ${summary}`);
   }
-  console.log(
-    `Verified ${target} appointment-request workflow: versioned state shape, legacy-review safety, immutable command evidence, outbox, and hold-aware deletion`,
-  );
-  console.log(`Verified ${target} intake limiter: persistent private table, RLS, service-only ACL`);
-  console.log(
-    `Verified ${target} analytics_daily: persistent private table, RLS, service-only ACL, event vocabulary`,
-  );
-  console.log(
-    `Verified ${target} portal_release_states: per-staff key, bounded release id and engagement counters, RLS, service-only ACL`,
-  );
-  console.log(`Verified ${target} staff_profiles.onboarded_at: nullable timestamptz, no default`);
-  console.log(
-    `Verified ${target} staff_tours: per-account tour key, tour and status vocabulary, RLS, service-only ACL; portal_tour_dismissed_at retired`,
-  );
-  console.log(
-    `Verified ${target} audit provenance: nullable historical columns, constrained source vocabulary, correlated classified writes`,
-  );
-  console.log(
-    `Verified ${target} policies=${actualPolicies.length}, least-privilege table ACLs=${privilegeRows.length}`,
-  );
-  console.log(`Verified ${target} service-only SECURITY INVOKER RPCs=${actualRpcs.length}`);
-  console.log(
-    `Verified ${target} retired portal objects absent: tables=${RETIRED_TABLES.length}, RPCs=${RETIRED_RPC_SIGNATURES.length}`,
-  );
 }
 
 /** Signs in and writes fictional rows, then removes them. Preview Branches only. */

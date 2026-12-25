@@ -52,112 +52,51 @@ function portalCredentials() {
   );
 }
 
+const VIEWPORTS = {
+  desktop: { width: 1440, height: 900 },
+  mobile: { width: 390, height: 844 },
+};
+
+const publicCapture = (device, name, path, extra = {}) => ({
+  name: `${device}-${name}`,
+  path,
+  viewport: VIEWPORTS[device],
+  ready: "main h1",
+  ...extra,
+});
+
 const publicCaptures = [
-  {
-    name: "desktop-en-home",
-    path: "/en",
-    viewport: { width: 1440, height: 900 },
-    locale: "en",
-    ready: "main h1",
-  },
+  publicCapture("desktop", "en-home", "/en", { locale: "en" }),
   // The English-evidence first visit is banner + hero alone: the chooser only
   // Interrupts on a locale mismatch (I4).
-  {
-    name: "desktop-en-home-first-visit",
-    path: "/en",
-    viewport: { width: 1440, height: 900 },
-    firstVisit: true,
-    ready: "main h1",
-  },
+  publicCapture("desktop", "en-home-first-visit", "/en", { firstVisit: true }),
   // The one standing interruption: the chooser when the browser's language
   // Mismatches the served locale, with that language suggested.
-  {
-    name: "desktop-en-home-locale-hint",
-    path: "/en",
-    viewport: { width: 1440, height: 900 },
+  publicCapture("desktop", "en-home-locale-hint", "/en", {
     firstVisit: true,
     browserLocale: "es",
     ready: "dialog.language-dialog[open]",
-  },
-  {
-    name: "desktop-en-services",
-    path: "/en/services",
-    viewport: { width: 1440, height: 900 },
-    locale: "en",
-    ready: "main h1",
-  },
-  {
-    name: "desktop-en-physicians",
-    path: "/en/physicians",
-    viewport: { width: 1440, height: 900 },
-    locale: "en",
-    ready: "main h1",
-  },
-  {
-    name: "desktop-en-appointment",
-    path: "/en/appointment",
-    viewport: { width: 1440, height: 900 },
+  }),
+  publicCapture("desktop", "en-services", "/en/services", { locale: "en" }),
+  publicCapture("desktop", "en-physicians", "/en/physicians", { locale: "en" }),
+  publicCapture("desktop", "en-appointment", "/en/appointment", {
     locale: "en",
     ready: "main form",
-  },
-  {
-    name: "desktop-en-contact",
-    path: "/en/contact",
-    viewport: { width: 1440, height: 900 },
+  }),
+  publicCapture("desktop", "en-contact", "/en/contact", { locale: "en", ready: "main form" }),
+  publicCapture("desktop", "ar-home", "/ar", { locale: "ar" }),
+  publicCapture("desktop", "review", "/review"),
+  publicCapture("desktop", "admin-login", "/admin/login", { ready: "form" }),
+  publicCapture("mobile", "en-home", "/en", { locale: "en" }),
+  publicCapture("mobile", "en-menu", "/en", {
     locale: "en",
-    ready: "main form",
-  },
-  {
-    name: "desktop-ar-home",
-    path: "/ar",
-    viewport: { width: 1440, height: 900 },
-    locale: "ar",
-    ready: "main h1",
-  },
-  {
-    name: "desktop-review",
-    path: "/review",
-    viewport: { width: 1440, height: 900 },
-    ready: "main h1",
-  },
-  {
-    name: "desktop-admin-login",
-    path: "/admin/login",
-    viewport: { width: 1440, height: 900 },
-    ready: "form",
-  },
-  {
-    name: "mobile-en-home",
-    path: "/en",
-    viewport: { width: 390, height: 844 },
-    locale: "en",
-    ready: "main h1",
-  },
-  {
-    name: "mobile-en-menu",
-    path: "/en",
-    viewport: { width: 390, height: 844 },
-    locale: "en",
-    ready: "main h1",
     afterReady: async (page) => {
       await page.getByRole("button", { name: "Menu", exact: true }).click();
       await page.getByRole("button", { name: "Close", exact: true }).waitFor();
     },
-  },
-  {
-    name: "mobile-en-procedure-prep",
-    path: "/en/procedure-prep",
-    viewport: { width: 390, height: 844 },
-    locale: "en",
-    ready: "main h1",
-  },
-  {
-    name: "mobile-ar-home",
-    path: "/ar",
-    viewport: { width: 390, height: 844 },
-    locale: "ar",
-    ready: "main h1",
-  },
+  }),
+  publicCapture("mobile", "en-procedure-prep", "/en/procedure-prep", { locale: "en" }),
+  publicCapture("mobile", "ar-home", "/ar", { locale: "ar" }),
 ];
 
 /* The states below open and read; none of them saves. An answer or a day picked on the card is a
@@ -217,11 +156,6 @@ async function openAppointmentCard(page) {
   await page.locator(".wgi-week-card .wgi-week-card-record").waitFor({ state: "visible" });
 }
 
-const VIEWPORTS = {
-  desktop: { width: 1440, height: 900 },
-  mobile: { width: 390, height: 844 },
-};
-
 /* The portal screens captured as they open, each at both widths unless marked desktop only. */
 const PORTAL_SCREENS = [
   { screen: "home", path: "/admin", ready: "main h1" },
@@ -261,85 +195,58 @@ const PORTAL_SCREENS = [
   { screen: "help", path: "/admin/help", ready: "main h1" },
 ];
 
-function screenCapture(device, { screen, path, ready }) {
-  return { name: `${device}-portal-${screen}`, path, viewport: VIEWPORTS[device], ready };
-}
+const screenCapture = (device, { screen, path, ready }) => ({
+  name: `${device}-portal-${screen}`,
+  path,
+  viewport: VIEWPORTS[device],
+  ready,
+});
+
+const desktopPortal = (screen, path, ready, afterReady) => ({
+  name: `desktop-portal-${screen}`,
+  path,
+  viewport: VIEWPORTS.desktop,
+  ready,
+  afterReady,
+});
 
 const portalCaptures = [
   ...PORTAL_SCREENS.map((entry) => screenCapture("desktop", entry)),
-  {
-    name: "desktop-portal-request-card",
-    path: "/admin",
-    viewport: { width: 1440, height: 900 },
-    ready: '[data-testid="home-line-list"]',
-    afterReady: openRequestCard,
-  },
-  {
-    name: "desktop-portal-full-record",
-    path: "/admin",
-    viewport: { width: 1440, height: 900 },
-    ready: '[data-testid="home-line-list"]',
-    afterReady: async (page) => {
-      await openRequestCard(page);
-      await page.getByRole("button", { name: "Open full record", exact: true }).click();
-      await page.locator(LOADED_RECORD).waitFor({ state: "visible" });
-    },
-  },
-  {
-    name: "desktop-portal-booking-month",
-    path: "/admin",
-    viewport: { width: 1440, height: 900 },
-    ready: '[data-testid="home-line-list"]',
-    afterReady: openBookingMonth,
-  },
-  {
-    name: "desktop-portal-day-popover",
-    path: "/admin",
-    viewport: { width: 1440, height: 900 },
-    ready: '[data-testid="home-line-list"]',
-    afterReady: async (page) => {
-      await openBookingMonth(page);
-      await page.locator(OPEN_BOOKING_DAY).first().hover();
-      await page.locator(".wgi-day-popover").waitFor({ state: "visible" });
-    },
-  },
-  {
-    name: "desktop-portal-add-request",
-    path: "/admin",
-    viewport: { width: 1440, height: 900 },
-    ready: '[data-testid="home-add-patient-request"]',
-    afterReady: async (page) => {
+  desktopPortal("request-card", "/admin", '[data-testid="home-line-list"]', openRequestCard),
+  desktopPortal("full-record", "/admin", '[data-testid="home-line-list"]', async (page) => {
+    await openRequestCard(page);
+    await page.getByRole("button", { name: "Open full record", exact: true }).click();
+    await page.locator(LOADED_RECORD).waitFor({ state: "visible" });
+  }),
+  desktopPortal("booking-month", "/admin", '[data-testid="home-line-list"]', openBookingMonth),
+  desktopPortal("day-popover", "/admin", '[data-testid="home-line-list"]', async (page) => {
+    await openBookingMonth(page);
+    await page.locator(OPEN_BOOKING_DAY).first().hover();
+    await page.locator(".wgi-day-popover").waitFor({ state: "visible" });
+  }),
+  desktopPortal(
+    "add-request",
+    "/admin",
+    '[data-testid="home-add-patient-request"]',
+    async (page) => {
       await page.getByTestId("home-add-patient-request").click();
       await page.locator('[data-testid="add-appointment-dialog"] form').waitFor();
     },
-  },
-  {
-    name: "desktop-portal-print-sheet",
-    path: "/admin",
-    viewport: { width: 1440, height: 900 },
-    ready: '[data-testid="home-print-requests"]',
-    afterReady: async (page) => {
-      await page.getByTestId("home-print-requests").click();
-      await page.locator('.wgi-print-paper[data-state="record"]').waitFor({ state: "visible" });
-    },
-  },
-  {
-    name: "desktop-portal-appointment-card",
-    path: "/admin/schedule?view=day",
-    viewport: { width: 1440, height: 900 },
-    ready: ".wgi-hours-pill",
-    afterReady: openAppointmentCard,
-  },
-  {
-    name: "desktop-portal-day-hours",
-    path: "/admin/schedule?view=day",
-    viewport: { width: 1440, height: 900 },
-    ready: ".wgi-hours-pill",
-    afterReady: async (page) => {
-      await page.locator(".wgi-hours-pill").click();
-      await page.locator(".wgi-hours-sheet .wgi-hours-row").first().waitFor();
-    },
-  },
+  ),
+  desktopPortal("print-sheet", "/admin", '[data-testid="home-print-requests"]', async (page) => {
+    await page.getByTestId("home-print-requests").click();
+    await page.locator('.wgi-print-paper[data-state="record"]').waitFor({ state: "visible" });
+  }),
+  desktopPortal(
+    "appointment-card",
+    "/admin/schedule?view=day",
+    ".wgi-hours-pill",
+    openAppointmentCard,
+  ),
+  desktopPortal("day-hours", "/admin/schedule?view=day", ".wgi-hours-pill", async (page) => {
+    await page.locator(".wgi-hours-pill").click();
+    await page.locator(".wgi-hours-sheet .wgi-hours-row").first().waitFor();
+  }),
   ...PORTAL_SCREENS.filter((entry) => !entry.desktopOnly).map((entry) =>
     screenCapture("mobile", entry),
   ),
@@ -430,22 +337,28 @@ async function redactPortalData(page) {
         control.classList.add("btn-navy");
       }
     }
-    document
-      .querySelectorAll(
-        '[data-testid="queue-overview-unavailable"] > :not([data-testid="queue-overview-headline"])',
-      )
-      .forEach((element) => element.remove());
-    document.querySelector('[data-testid="queue-overview-oldest"]')?.remove();
-    document.querySelector(".portal-attention-next")?.remove();
-    document.querySelector('[data-testid="no-recipients-warning"]')?.remove();
-    document.querySelector('[data-testid="delivery-failure-warning"]')?.remove();
-    document
-      .querySelectorAll("[data-tour-tip], .wgi-tour-ring")
-      .forEach((element) => element.remove());
-    document.querySelector('[data-testid="portal-release-announcement"]')?.remove();
-    document.querySelector('[data-testid="portal-release-utility"]')?.remove();
-    document.querySelector("nextjs-portal")?.remove();
+    const removeSelectors = [
+      '[data-testid="queue-overview-unavailable"] > :not([data-testid="queue-overview-headline"])',
+      '[data-testid="queue-overview-oldest"]',
+      ".portal-attention-next",
+      '[data-testid="no-recipients-warning"]',
+      '[data-testid="delivery-failure-warning"]',
+      "[data-tour-tip]",
+      ".wgi-tour-ring",
+      '[data-testid="portal-release-announcement"]',
+      '[data-testid="portal-release-utility"]',
+      "nextjs-portal",
+    ];
+    document.querySelectorAll(removeSelectors.join(", ")).forEach((element) => element.remove());
   });
+}
+
+async function saveScreenshot(page, name) {
+  await page.screenshot({
+    path: resolve(outputDirectory, `${name}.png`),
+    style: "nextjs-portal { display: none !important; }",
+  });
+  console.log(`Captured ${name}.png`);
 }
 
 async function capturePortalReferences(browser, credentials) {
@@ -502,16 +415,12 @@ async function capturePortalReferences(browser, credentials) {
       await redactPortalData(page);
       await settle(page);
       await assertNoHorizontalOverflow(page, capture.name);
-      await page.screenshot({
-        path: resolve(outputDirectory, `${capture.name}.png`),
-        style: "nextjs-portal { display: none !important; }",
-      });
+      await saveScreenshot(page, capture.name);
       if (capture.name.startsWith("mobile-")) {
         await page.setViewportSize({ width: 320, height: capture.viewport.height });
         await settle(page);
         await assertNoHorizontalOverflow(page, `${capture.name} at 320px`);
       }
-      console.log(`Captured ${capture.name}.png`);
     }
   } finally {
     await context.close();
@@ -556,11 +465,7 @@ try {
         await settle(page);
         await capture.afterReady?.(page);
         await settle(page);
-        await page.screenshot({
-          path: resolve(outputDirectory, `${capture.name}.png`),
-          style: "nextjs-portal { display: none !important; }",
-        });
-        console.log(`Captured ${capture.name}.png`);
+        await saveScreenshot(page, capture.name);
       } finally {
         await context.close();
       }

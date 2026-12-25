@@ -13,10 +13,11 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const DATABASE = "wgi_fresh";
 const root = new URL("..", import.meta.url).pathname;
@@ -56,9 +57,9 @@ function applyMigrations(psql) {
   return migrations.length;
 }
 
-function functionQuery() {
+export function serviceFunctionsQuery(selectExpr = "coalesce(json_agg(f order by f.name), '[]')") {
   return `
-    select coalesce(json_agg(f order by f.name), '[]') from (
+    select ${selectExpr} from (
       select p.proname as name,
              coalesce(p.proargnames, '{}') as "argNames",
              array(
@@ -80,7 +81,7 @@ function functionQuery() {
 }
 
 function generateFunctions(psql) {
-  const functions = JSON.parse(psql(["-d", DATABASE, "-A", "-t", "-c", functionQuery()]));
+  const functions = JSON.parse(psql(["-d", DATABASE, "-A", "-t", "-c", serviceFunctionsQuery()]));
   const record = (args) => `{ ${args.map(([name, type]) => `${name}: "${type}"`).join(", ")} }`;
   const registry = functions.map((fn) => {
     if (fn.hasModes) throw new Error(`${fn.name} declares OUT or INOUT arguments`);
@@ -105,44 +106,46 @@ ${registry.join("\n")}
   return functions.length;
 }
 
-const workDir = mkdtempSync(join(tmpdir(), "wgi-db-generate-"));
-const dataDir = join(workDir, "data");
-let started = false;
-try {
-  const port = await freePort();
-  run("initdb", ["-D", dataDir, "-U", "postgres", "--auth=trust"]);
-  run("pg_ctl", [
-    "-D",
-    dataDir,
-    "-l",
-    join(workDir, "postgres.log"),
-    "-o",
-    `-p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,
-    "-w",
-    "start",
-  ]);
-  started = true;
-  const psql = (args) =>
-    run("psql", [
-      "-h",
-      "127.0.0.1",
-      "-p",
-      String(port),
-      "-U",
-      "postgres",
-      "-X",
-      "-q",
-      ...args,
-      "-v",
-      "ON_ERROR_STOP=1",
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const workDir = mkdtempSync(join(tmpdir(), "wgi-db-generate-"));
+  const dataDir = join(workDir, "data");
+  let started = false;
+  try {
+    const port = await freePort();
+    run("initdb", ["-D", dataDir, "-U", "postgres", "--auth=trust"]);
+    run("pg_ctl", [
+      "-D",
+      dataDir,
+      "-l",
+      join(workDir, "postgres.log"),
+      "-o",
+      `-p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,
+      "-w",
+      "start",
     ]);
-  const migrations = applyMigrations(psql);
-  const functions = generateFunctions(psql);
-  run("npx", ["oxfmt", functionsFile], { cwd: root });
-  console.log(
-    `Applied ${migrations} migrations; wrote ${functions} functions to src/platform/database/functions.ts`,
-  );
-} finally {
-  if (started) run("pg_ctl", ["-D", dataDir, "-m", "fast", "-w", "stop"]);
-  rmSync(workDir, { recursive: true, force: true });
+    started = true;
+    const psql = (args) =>
+      run("psql", [
+        "-h",
+        "127.0.0.1",
+        "-p",
+        String(port),
+        "-U",
+        "postgres",
+        "-X",
+        "-q",
+        ...args,
+        "-v",
+        "ON_ERROR_STOP=1",
+      ]);
+    const migrations = applyMigrations(psql);
+    const functions = generateFunctions(psql);
+    run("npx", ["oxfmt", functionsFile], { cwd: root });
+    console.log(
+      `Applied ${migrations} migrations; wrote ${functions} functions to src/platform/database/functions.ts`,
+    );
+  } finally {
+    if (started) run("pg_ctl", ["-D", dataDir, "-m", "fast", "-w", "stop"]);
+    rmSync(workDir, { recursive: true, force: true });
+  }
 }
