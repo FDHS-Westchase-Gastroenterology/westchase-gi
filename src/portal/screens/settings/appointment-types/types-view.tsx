@@ -19,6 +19,7 @@ import { shortName } from "@/domains/scheduling/hours";
 import { initialsOf } from "@/platform/text/names";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
 import { visitLength } from "@/portal/screens/settings/shared/settings-model";
+import { useServerValue } from "@/portal/screens/settings/shared/use-server-value";
 import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
@@ -83,21 +84,16 @@ export function TypesView({
   const send = useSettingsCommand();
   const reducedMotion = useReducedMotion() === true;
   const { types, providers, canEdit } = settings;
-  const serverKey = types.map((type) => type.id).join(",");
+  const serverOrder: readonly string[] = types.map((type) => type.id);
   /* The order on screen: the server's until a row moves, then the moved
      order until a read with a different order lands. An Undo puts the row
      back itself (commitMove), because its read can match the order last seen. */
-  const [order, setOrder] = useState<readonly string[]>(() => types.map((type) => type.id));
-  const [seenKey, setSeenKey] = useState(serverKey);
+  const [order, setOrder] = useServerValue(serverOrder, serverOrder.join(","));
   const [lifted, setLifted] = useState<Lifted | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [deleting, setDeleting] = useState<SettingsType | null>(null);
   const [grips] = useState(() => new Map<string, HTMLButtonElement>());
   const groupRef = useRef<HTMLUListElement>(null);
-  if (seenKey !== serverKey) {
-    setSeenKey(serverKey);
-    setOrder(types.map((type) => type.id));
-  }
   const byId = new Map(types.map((type) => [type.id, type]));
   const shown = order.flatMap((id) => {
     const type = byId.get(id);
@@ -128,8 +124,8 @@ export function TypesView({
           inverse: { ...command, position: before + 1 },
           slot: `order:${id}`,
           /* A later router update can replace the move's read before it
-             renders. The Undo's read then carries the order seenKey already
-             holds and resyncs nothing, so the row goes back here, where the
+             renders. The Undo's read then carries the order last seen
+             and resyncs nothing, so the row goes back here, where the
              inverse puts it on the server. */
           onUndone: () => {
             setOrder((current) => {
@@ -141,7 +137,7 @@ export function TypesView({
         },
       },
     ).then((outcome) => {
-      if (!outcome.ok) setOrder(types.map((each) => each.id));
+      if (!outcome.ok) setOrder(serverOrder);
     });
   }
 
@@ -323,12 +319,7 @@ function TypeRow({
   const controls = useDragControls();
   /* The switch shows the change at once; the server's answer replaces it
      when the type's version moves on. */
-  const [seenVersion, setSeenVersion] = useState(type.version);
-  const [active, setActive] = useState(type.active);
-  if (seenVersion !== type.version) {
-    setSeenVersion(type.version);
-    setActive(type.active);
-  }
+  const [active, setActive] = useServerValue(type.active, type.version);
   const seenSet = new Set(type.providerIds);
   const seenBy = providers.filter((provider) => seenSet.has(provider.id));
   const seenLine = seenByLine(seenBy, providers);

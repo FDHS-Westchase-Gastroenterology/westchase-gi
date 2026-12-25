@@ -23,6 +23,7 @@ import type {
 import { initialsOf } from "@/platform/text/names";
 import { NeedsNewTime } from "@/portal/screens/settings/shared/needs-new-time";
 import { currentHours, providerSubline } from "@/portal/screens/settings/shared/settings-model";
+import { useServerValue } from "@/portal/screens/settings/shared/use-server-value";
 import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";
 
 import { AddProviderDialog } from "./add-provider-dialog";
@@ -52,12 +53,7 @@ export function ProvidersView({
   initialId: string | null;
   adding: boolean;
 }>) {
-  const [chosenId, setChosenId] = useState(initialId);
-  const [seenInitial, setSeenInitial] = useState(initialId);
-  if (seenInitial !== initialId) {
-    setSeenInitial(initialId);
-    setChosenId(initialId);
-  }
+  const [chosenId, setChosenId] = useServerValue(initialId, initialId);
   const { providers, retiredProviders, locations, today } = settings;
   const retired = retiredProviders.find((provider) => provider.id === chosenId);
   const chosen =
@@ -200,18 +196,8 @@ function ProviderDetail({
   const [dialog, setDialog] = useState<"profile" | "retire" | null>(null);
   /* The switch and the type pills show the change at once; the server's
      answer replaces the draft when that part's version moves on. */
-  const [seenProfile, setSeenProfile] = useState(provider.profileVersion);
-  const [seenTypes, setSeenTypes] = useState(provider.typesVersion);
-  const [bookable, setBookable] = useState(provider.bookable);
-  const [typeIds, setTypeIds] = useState<readonly string[]>(provider.typeIds);
-  if (seenProfile !== provider.profileVersion) {
-    setSeenProfile(provider.profileVersion);
-    setBookable(provider.bookable);
-  }
-  if (seenTypes !== provider.typesVersion) {
-    setSeenTypes(provider.typesVersion);
-    setTypeIds(provider.typeIds);
-  }
+  const [bookable, setBookable] = useServerValue(provider.bookable, provider.profileVersion);
+  const [typeIds, setTypeIds] = useServerValue(provider.typeIds, provider.typesVersion);
   const seen = new Set(typeIds);
   const shownTypes = types.filter((type) => type.active || seen.has(type.id));
   const waiting = needsNewTime.filter((entry) => entry.providerId === provider.id);

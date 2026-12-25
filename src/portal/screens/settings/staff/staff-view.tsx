@@ -24,6 +24,7 @@ import type { StaffRole } from "@/platform/session/roles";
 import { initialsOf } from "@/platform/text/names";
 import { ConfirmDialog } from "@/portal/screens/settings/shared/settings-dialog";
 import { useLeaveAddress } from "@/portal/screens/settings/shared/use-leave-address";
+import { useServerValue } from "@/portal/screens/settings/shared/use-server-value";
 
 import { InviteDialog } from "./invite-dialog";
 import type { SentInvite } from "./invite-dialog";
@@ -355,12 +356,7 @@ function RoleCell({
   onRole: (role: StaffRole) => Promise<void>;
 }>) {
   /* The pill shows the new role at once; the server's answer settles it. */
-  const [role, setRole] = useState(person.role);
-  const [seenRole, setSeenRole] = useState(person.role);
-  if (seenRole !== person.role) {
-    setSeenRole(person.role);
-    setRole(person.role);
-  }
+  const [role, setRole] = useServerValue(person.role, person.role);
   return (
     <span>
       {canEdit && !isSelf ? (

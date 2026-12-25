@@ -20,6 +20,7 @@ import type { Recipient, TestNotificationResult } from "@/domains/notifications/
 import type { DeliveryOutcome } from "@/platform/email/email";
 import { ConfirmDialog } from "@/portal/screens/settings/shared/settings-dialog";
 import { useLeaveAddress } from "@/portal/screens/settings/shared/use-leave-address";
+import { useServerValue } from "@/portal/screens/settings/shared/use-server-value";
 
 import { RecipientDialog } from "./recipient-dialog";
 
@@ -340,12 +341,7 @@ function RecipientRowView({
   onRemove: () => void;
 }>) {
   /* The switch moves at once; the server's answer settles it either way. */
-  const [active, setActive] = useState(recipient.active);
-  const [seen, setSeen] = useState(recipient.active);
-  if (seen !== recipient.active) {
-    setSeen(recipient.active);
-    setActive(recipient.active);
-  }
+  const [active, setActive] = useServerValue(recipient.active, recipient.active);
   const name = nameOf(recipient);
   const line = [recipient.label === null ? null : recipient.email, active ? null : "paused"]
     .filter((part) => part !== null)

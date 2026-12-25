@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
-
 import { SegmentedControl } from "@/design/ui/segmented-control";
 import type { SegmentedControlOption } from "@/design/ui/segmented-control";
 import { clockMarks, intervalEvery } from "@/domains/scheduling/contract/booking-interval";
 import type { SchedulingSettings } from "@/domains/scheduling/contract/settings-contracts";
+import { useServerValue } from "@/portal/screens/settings/shared/use-server-value";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 /* The practice clock: the marks an opening may start on, counted from
@@ -45,12 +44,7 @@ export function BookingIntervalBand({
 }>) {
   /* The choice moves at once; the server's answer replaces it when the
      practice's version moves on, or puts it back when the save fails. */
-  const [seenVersion, setSeenVersion] = useState(practice.version);
-  const [saved, setSaved] = useState(practice.bookingIntervalMinutes);
-  if (seenVersion !== practice.version) {
-    setSeenVersion(practice.version);
-    setSaved(practice.bookingIntervalMinutes);
-  }
+  const [saved, setSaved] = useServerValue(practice.bookingIntervalMinutes, practice.version);
 
   function choose(minutes: number) {
     if (minutes === saved) return;
