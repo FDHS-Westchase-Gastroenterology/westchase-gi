@@ -8,6 +8,8 @@
 
 import type { EducationTopic } from "@/domains/practice/types";
 
+import { headings } from "./headings";
+
 export const conditionsB: EducationTopic[] = [
   {
     slug: "abdominal-pain",
@@ -107,13 +109,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to contact a gastroenterologist",
-          es: "Cuándo consultar a un gastroenterólogo",
-          vi: "Khi nào cần đến gặp bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى تراجع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToContactAGastroenterologist,
         paragraphs: [
           {
             en: "Seek medical care right away for sudden, severe pain, pain with fever or repeated vomiting, a rigid or swollen abdomen, or blood in vomit or stool. Make an appointment if pain lasts more than a few days, keeps coming back, wakes you from sleep, or arrives with weight loss or a change in bowel habits.",
@@ -164,13 +160,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Common symptoms",
-          es: "Síntomas comunes",
-          vi: "Các triệu chứng thường gặp",
-          ko: "흔한 증상",
-          ar: "الأعراض الشائعة",
-        },
+        heading: headings.commonSymptoms,
         paragraphs: [
           {
             en: "Barrett's esophagus does not cause symptoms of its own. Most people learn they have it during an evaluation for long-standing reflux symptoms such as heartburn, regurgitation of food or sour liquid, difficulty swallowing, or chest discomfort. Some people with Barrett's esophagus have never had noticeable heartburn at all.",
@@ -225,13 +215,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to contact a gastroenterologist",
-          es: "Cuándo consultar a un gastroenterólogo",
-          vi: "Khi nào cần đến gặp bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى تراجع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToContactAGastroenterologist,
         paragraphs: [
           {
             en: "Talk with a gastroenterologist if you have had heartburn or reflux for many years, especially if it occurs several times a week or requires daily medicine. Difficulty swallowing, food sticking, unintended weight loss, vomiting blood, or black stools deserve prompt evaluation. If you have already been diagnosed with Barrett's esophagus, keep your recommended surveillance appointments even when you feel well.",
@@ -282,13 +266,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Common symptoms",
-          es: "Síntomas comunes",
-          vi: "Các triệu chứng thường gặp",
-          ko: "흔한 증상",
-          ar: "الأعراض الشائعة",
-        },
+        heading: headings.commonSymptoms,
         paragraphs: [
           {
             en: "People with constipation may have fewer bowel movements than usual, strain to pass stool, or pass stools that are hard and lumpy. Some feel unable to empty completely, or notice bloating and a sluggish, uncomfortable abdomen. Symptoms that build gradually and vary with diet are common; a sudden, unexplained change in bowel habits is more concerning.",
@@ -318,13 +296,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Treatment approaches",
-          es: "Opciones de tratamiento",
-          vi: "Các phương pháp điều trị",
-          ko: "치료 방법",
-          ar: "طرق العلاج",
-        },
+        heading: headings.treatmentApproaches,
         paragraphs: [
           {
             en: "Treatment usually starts with simple measures: more fiber from fruits, vegetables, and whole grains; enough fluids; and regular physical activity. Fiber supplements and gentle over-the-counter laxatives can help when diet alone is not enough.",
@@ -343,13 +315,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to contact a gastroenterologist",
-          es: "Cuándo consultar a un gastroenterólogo",
-          vi: "Khi nào cần đến gặp bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى تراجع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToContactAGastroenterologist,
         paragraphs: [
           {
             en: "See a doctor promptly if constipation begins suddenly without explanation, or if it comes with blood in the stool, black stools, unintended weight loss, severe pain, or vomiting. Also make an appointment if constipation lasts more than a few weeks despite home measures, or if you regularly depend on laxatives to have a bowel movement.",
@@ -400,13 +366,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Common symptoms",
-          es: "Síntomas comunes",
-          vi: "Các triệu chứng thường gặp",
-          ko: "흔한 증상",
-          ar: "الأعراض الشائعة",
-        },
+        heading: headings.commonSymptoms,
         paragraphs: [
           {
             en: "Allergic reactions usually begin within minutes to a couple of hours after eating and can include hives, itching, swelling of the lips or throat, vomiting, wheezing, or dizziness. A severe allergic reaction, called anaphylaxis, is a medical emergency. Intolerances tend to cause digestive symptoms — bloating, gas, cramping, and diarrhea — that build more gradually and depend on how much of the food was eaten.",
@@ -461,13 +421,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to contact a gastroenterologist",
-          es: "Cuándo consultar a un gastroenterólogo",
-          vi: "Khi nào cần đến gặp bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى تراجع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToContactAGastroenterologist,
         paragraphs: [
           {
             en: "Seek an evaluation if digestive symptoms after eating keep returning, if you find yourself restricting more and more foods without clear answers, or if symptoms come with unintended weight loss, blood in the stool, or anemia. Any reaction that involves throat swelling or difficulty breathing needs emergency care first, followed by a formal allergy evaluation.",
@@ -518,13 +472,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Common symptoms",
-          es: "Síntomas comunes",
-          vi: "Các triệu chứng thường gặp",
-          ko: "흔한 증상",
-          ar: "الأعراض الشائعة",
-        },
+        heading: headings.commonSymptoms,
         paragraphs: [
           {
             en: "The classic symptom is a steady pain in the upper right or upper middle abdomen, often after a heavy or fatty meal, sometimes spreading to the back or the right shoulder blade. Attacks may last from thirty minutes to several hours and can come with nausea or vomiting. Fever, chills, or yellowing of the skin and eyes (jaundice) suggest a blocked duct or an infection and need urgent attention.",
@@ -554,13 +502,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Treatment approaches",
-          es: "Opciones de tratamiento",
-          vi: "Các phương pháp điều trị",
-          ko: "치료 방법",
-          ar: "طرق العلاج",
-        },
+        heading: headings.treatmentApproaches,
         paragraphs: [
           {
             en: "Gallstones found by chance that cause no symptoms usually need no treatment. For stones that cause attacks, the standard treatment is surgical removal of the gallbladder, most often done through small incisions; the body digests food well without a gallbladder. A stone lodged in the bile duct can usually be removed without surgery, using an endoscopic procedure called ERCP.",
@@ -572,13 +514,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to contact a gastroenterologist",
-          es: "Cuándo consultar a un gastroenterólogo",
-          vi: "Khi nào cần đến gặp bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى تراجع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToContactAGastroenterologist,
         paragraphs: [
           {
             en: "Make an appointment if you have repeated episodes of upper abdominal pain after meals, especially with nausea. Seek emergency care for pain that does not ease after several hours, or for pain with fever, chills, persistent vomiting, or jaundice — these can signal a blocked duct, an infected gallbladder, or pancreatitis.",
@@ -629,13 +565,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Common symptoms",
-          es: "Síntomas comunes",
-          vi: "Các triệu chứng thường gặp",
-          ko: "흔한 증상",
-          ar: "الأعراض الشائعة",
-        },
+        heading: headings.commonSymptoms,
         paragraphs: [
           {
             en: "Early hemochromatosis often causes no symptoms; many people are found through routine blood work or family screening. When symptoms appear, they are often general: fatigue, joint aches (classically in the knuckles), and abdominal discomfort. Later signs can include a bronze or gray skin tone, diabetes, heart problems, or evidence of liver disease. Because these changes develop slowly, the diagnosis is easy to miss without testing.",
@@ -665,13 +595,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Treatment",
-          es: "Tratamiento",
-          vi: "Điều trị",
-          ko: "치료",
-          ar: "العلاج",
-        },
+        heading: headings.treatment,
         paragraphs: [
           {
             en: "Treatment is straightforward: blood is removed at regular intervals, a process called therapeutic phlebotomy that feels much like donating blood. Each session removes iron along with the blood, and over months the body's iron stores come back toward normal. After that, maintenance sessions a few times a year usually keep iron in a safe range.",
@@ -690,13 +614,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to contact a gastroenterologist",
-          es: "Cuándo consultar a un gastroenterólogo",
-          vi: "Khi nào cần đến gặp bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى تراجع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToContactAGastroenterologist,
         paragraphs: [
           {
             en: "See a doctor if blood work shows high iron or ferritin, if a close relative has hemochromatosis, or if you have unexplained fatigue, joint pain, and abnormal liver tests together. A gastroenterologist can confirm the diagnosis, check whether the liver has been affected, and set up a treatment and monitoring plan.",
@@ -747,13 +665,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Common symptoms",
-          es: "Síntomas comunes",
-          vi: "Các triệu chứng thường gặp",
-          ko: "흔한 증상",
-          ar: "الأعراض الشائعة",
-        },
+        heading: headings.commonSymptoms,
         paragraphs: [
           {
             en: "Typical symptoms include diarrhea that persists for weeks, abdominal pain and cramping, blood in the stool, urgency, fatigue, and unintended weight loss. Some people also have symptoms outside the gut, such as joint pain, skin problems, or eye irritation. Symptoms vary widely from person to person and can change over time.",
@@ -783,13 +695,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Treatment approaches",
-          es: "Opciones de tratamiento",
-          vi: "Các phương pháp điều trị",
-          ko: "치료 방법",
-          ar: "طرق العلاج",
-        },
+        heading: headings.treatmentApproaches,
         paragraphs: [
           {
             en: "Treatment aims to calm the inflammation, relieve symptoms, and keep the disease in remission. Options range from anti-inflammatory and immune-modulating medicines to newer targeted therapies given as injections or infusions; the right choice depends on the type, location, and severity of your disease.",
@@ -808,13 +714,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to contact a gastroenterologist",
-          es: "Cuándo consultar a un gastroenterólogo",
-          vi: "Khi nào cần đến gặp bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى تراجع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToContactAGastroenterologist,
         paragraphs: [
           {
             en: "See a gastroenterologist for diarrhea that lasts more than a couple of weeks, blood in the stool, bowel movements that wake you at night, or abdominal pain with weight loss. If you already have IBD, contact your care team early during a flare — fever, worsening pain, persistent bleeding, or dehydration should not wait for the next routine visit.",
@@ -919,13 +819,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to contact a gastroenterologist",
-          es: "Cuándo consultar a un gastroenterólogo",
-          vi: "Khi nào cần đến gặp bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى تراجع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToContactAGastroenterologist,
         paragraphs: [
           {
             en: "Make an appointment if bloating or gas pain is persistent, worsening, or interfering with daily life, or if changes at home have not helped. Seek evaluation promptly if gas symptoms come with unintended weight loss, blood in the stool, persistent diarrhea, vomiting, fever, or a change in bowel habits — those features point beyond ordinary gas.",
@@ -976,13 +870,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Common symptoms",
-          es: "Síntomas comunes",
-          vi: "Các triệu chứng thường gặp",
-          ko: "흔한 증상",
-          ar: "الأعراض الشائعة",
-        },
+        heading: headings.commonSymptoms,
         paragraphs: [
           {
             en: "Early liver disease is usually silent, which is why it is often discovered through routine blood work. When signs do appear, they can include fatigue, discomfort in the upper right abdomen, nausea, itching, easy bruising, swelling in the legs or abdomen, and yellowing of the skin or eyes (jaundice). Dark urine and pale stools can also signal a liver or bile duct problem.",
@@ -1012,13 +900,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Treatment approaches",
-          es: "Opciones de tratamiento",
-          vi: "Các phương pháp điều trị",
-          ko: "치료 방법",
-          ar: "طرق العلاج",
-        },
+        heading: headings.treatmentApproaches,
         paragraphs: [
           {
             en: "Treatment depends on the cause. For fatty liver disease, the foundation is gradual weight loss through diet and regular physical activity, along with good control of diabetes, blood pressure, and cholesterol; even modest weight loss can reduce the fat in the liver.",
@@ -1037,13 +919,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to contact a gastroenterologist",
-          es: "Cuándo consultar a un gastroenterólogo",
-          vi: "Khi nào cần đến gặp bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى تراجع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToContactAGastroenterologist,
         paragraphs: [
           {
             en: "See a gastroenterologist if your blood tests show elevated liver enzymes, if imaging shows fat in the liver, or if you have risk factors such as diabetes and have never had your liver checked. Seek care promptly for jaundice, vomiting blood, black stools, new confusion, or rapid swelling of the abdomen — these can signal advanced disease and need urgent attention.",
@@ -1094,13 +970,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Common symptoms",
-          es: "Síntomas comunes",
-          vi: "Các triệu chứng thường gặp",
-          ko: "흔한 증상",
-          ar: "الأعراض الشائعة",
-        },
+        heading: headings.commonSymptoms,
         paragraphs: [
           {
             en: "Rectal conditions usually announce themselves with bleeding — bright red blood on the toilet paper or in the bowl — pain or burning with bowel movements, itching, swelling or a lump near the anus, mucus discharge, or a feeling of incomplete emptying. Because symptoms of minor conditions overlap with those of more serious ones, including rectal cancer, new or persistent symptoms should be evaluated rather than assumed to be hemorrhoids.",
@@ -1130,13 +1000,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Treatment approaches",
-          es: "Opciones de tratamiento",
-          vi: "Các phương pháp điều trị",
-          ko: "치료 방법",
-          ar: "طرق العلاج",
-        },
+        heading: headings.treatmentApproaches,
         paragraphs: [
           {
             en: "Many rectal conditions improve with simple measures: more fiber and fluids to soften the stool, not straining or sitting on the toilet for long periods, warm sitz baths, and short courses of over-the-counter creams.",
@@ -1155,13 +1019,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to contact a gastroenterologist",
-          es: "Cuándo consultar a un gastroenterólogo",
-          vi: "Khi nào cần đến gặp bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى تراجع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToContactAGastroenterologist,
         paragraphs: [
           {
             en: "Any rectal bleeding deserves an evaluation, even if you suspect hemorrhoids — especially if you are over forty-five, have a family history of colorectal cancer, or notice blood mixed into the stool. Also seek care for severe or worsening anal pain, a painful lump, fever with rectal pain, a change in bowel habits, or symptoms that persist despite a week or two of home care.",
@@ -1212,13 +1070,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Common symptoms",
-          es: "Síntomas comunes",
-          vi: "Các triệu chứng thường gặp",
-          ko: "흔한 증상",
-          ar: "الأعراض الشائعة",
-        },
+        heading: headings.commonSymptoms,
         paragraphs: [
           {
             en: "The most common symptom is a burning or gnawing pain in the upper abdomen, often between meals or during the night, that may ease for a while with food or antacids. Other symptoms include bloating, feeling full quickly, nausea, and loss of appetite. Some ulcers — especially those caused by NSAIDs — produce no pain at all and first show themselves with bleeding.",
@@ -1248,13 +1100,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Treatment approaches",
-          es: "Opciones de tratamiento",
-          vi: "Các phương pháp điều trị",
-          ko: "치료 방법",
-          ar: "طرق العلاج",
-        },
+        heading: headings.treatmentApproaches,
         paragraphs: [
           {
             en: "Most ulcers heal with a course of acid-reducing medicine, usually a proton pump inhibitor, which lowers acid so the lining can repair itself. If H. pylori is present, it is treated with a combination of antibiotics plus acid reduction, and follow-up testing confirms the infection is gone.",
@@ -1273,13 +1119,7 @@ export const conditionsB: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to contact a gastroenterologist",
-          es: "Cuándo consultar a un gastroenterólogo",
-          vi: "Khi nào cần đến gặp bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى تراجع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToContactAGastroenterologist,
         paragraphs: [
           {
             en: "Make an appointment for upper abdominal pain that keeps returning, especially if you take NSAIDs regularly. Seek emergency care for vomiting blood or material that looks like coffee grounds, black or tarry stools, sudden severe abdominal pain, or lightheadedness along with stomach symptoms — these can signal a bleeding or perforated ulcer.",

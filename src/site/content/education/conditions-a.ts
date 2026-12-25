@@ -5,6 +5,8 @@
 
 import type { EducationTopic } from "@/domains/practice/types";
 
+import { headings } from "./headings";
+
 export const conditionsA: EducationTopic[] = [
   {
     slug: "diet-and-colon-health",
@@ -112,13 +114,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to talk to a gastroenterologist",
-          es: "Cuándo hablar con un gastroenterólogo",
-          vi: "Khi nào nên trao đổi với bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى ينبغي التحدث مع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToTalkToAGastroenterologist,
         paragraphs: [
           {
             en: "Make an appointment if you notice blood in the stool, black or tarry stools, unintended weight loss, persistent pain, or a lasting change in your bowel habits. Those symptoms call for an evaluation rather than dietary trial and error. It is also worth reviewing your colon cancer screening plan with your care team, because screening can find problems long before symptoms appear.",
@@ -169,13 +165,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Common symptoms",
-          es: "Síntomas comunes",
-          vi: "Các triệu chứng thường gặp",
-          ko: "흔한 증상",
-          ar: "الأعراض الشائعة",
-        },
+        heading: headings.commonSymptoms,
         paragraphs: [
           {
             en: "The core symptoms are abdominal pain or cramping connected to bowel movements, together with loose stools that occur more often than normal. Many people also notice bloating, gas, mucus in the stool, or sudden urges that make it hard to delay a trip to the bathroom.",
@@ -212,13 +202,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Treatment and management",
-          es: "Tratamiento y manejo",
-          vi: "Điều trị và kiểm soát",
-          ko: "치료 및 관리",
-          ar: "العلاج والتدبير",
-        },
+        heading: headings.treatmentAndManagement,
         paragraphs: [
           {
             en: "Care usually starts with everyday measures: identifying trigger foods, eating meals on a regular schedule, limiting caffeine and alcohol, and finding workable ways to manage stress. Some people improve with a structured eating plan, such as a diet low in certain fermentable carbohydrates, which is best followed with professional guidance.",
@@ -237,13 +221,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to talk to a gastroenterologist",
-          es: "Cuándo hablar con un gastroenterólogo",
-          vi: "Khi nào nên trao đổi với bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى ينبغي التحدث مع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToTalkToAGastroenterologist,
         paragraphs: [
           {
             en: "See a gastroenterologist if diarrhea or abdominal pain keeps returning, limits your work or travel, or simply worries you. Seek care promptly if you notice blood in the stool, unexplained weight loss, or fever, or if colon cancer, celiac disease, or inflammatory bowel disease runs in your family. A confident diagnosis is the first step toward relief.",
@@ -294,13 +272,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Common symptoms",
-          es: "Síntomas comunes",
-          vi: "Các triệu chứng thường gặp",
-          ko: "흔한 증상",
-          ar: "الأعراض الشائعة",
-        },
+        heading: headings.commonSymptoms,
         paragraphs: [
           {
             en: "Typical symptoms include diarrhea that may contain blood or mucus, cramping abdominal pain, and a frequent or urgent need to move the bowels. During flares, some people also have fatigue, poor appetite, weight loss, or fever.",
@@ -319,13 +291,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "How it is diagnosed",
-          es: "Cómo se diagnostica",
-          vi: "Cách chẩn đoán",
-          ko: "진단 방법",
-          ar: "كيفية التشخيص",
-        },
+        heading: headings.howItIsDiagnosed,
         paragraphs: [
           {
             en: "Diagnosis brings together several pieces of information. Blood and stool tests look for inflammation, anemia, and infection. The central test is a colonoscopy, which allows your gastroenterologist to examine the lining of the colon directly and collect small tissue samples called biopsies. Biopsy results confirm the diagnosis and help distinguish ulcerative colitis from other conditions, including Crohn's disease.",
@@ -337,13 +303,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Treatment and management",
-          es: "Tratamiento y manejo",
-          vi: "Điều trị và kiểm soát",
-          ko: "치료 및 관리",
-          ar: "العلاج والتدبير",
-        },
+        heading: headings.treatmentAndManagement,
         paragraphs: [
           {
             en: "Treatment aims to calm the inflammation, relieve symptoms, and then keep the disease in remission. Several families of medicines are used, from anti-inflammatory drugs that work within the intestine to therapies that adjust the immune response. The best choice depends on how much of the colon is involved and how active the disease is.",
@@ -362,13 +322,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to talk to a gastroenterologist",
-          es: "Cuándo hablar con un gastroenterólogo",
-          vi: "Khi nào nên trao đổi với bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى ينبغي التحدث مع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToTalkToAGastroenterologist,
         paragraphs: [
           {
             en: "Talk to a gastroenterologist if you have ongoing diarrhea, blood in your stool, or abdominal pain that keeps returning. If you already live with ulcerative colitis, contact your care team when a flare does not settle, new symptoms appear, or your medicines cause concerns. Consistent follow-up is one of the strongest tools for staying in remission.",
@@ -488,13 +442,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to talk to a gastroenterologist",
-          es: "Cuándo hablar con un gastroenterólogo",
-          vi: "Khi nào nên trao đổi với bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى ينبغي التحدث مع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToTalkToAGastroenterologist,
         paragraphs: [
           {
             en: "Most adults should begin discussing colon cancer screening with their care team at age 45, and sooner when polyps or colon cancer run in the family. Whatever your age, make an appointment if you notice rectal bleeding, unexplained anemia or fatigue, or a lasting change in your bowel habits.",
@@ -545,13 +493,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Common symptoms",
-          es: "Síntomas comunes",
-          vi: "Các triệu chứng thường gặp",
-          ko: "흔한 증상",
-          ar: "الأعراض الشائعة",
-        },
+        heading: headings.commonSymptoms,
         paragraphs: [
           {
             en: "Most people with diverticulosis never notice it. Some have occasional mild cramping, bloating, or irregular bowel habits.",
@@ -570,13 +512,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "How it is diagnosed",
-          es: "Cómo se diagnostica",
-          vi: "Cách chẩn đoán",
-          ko: "진단 방법",
-          ar: "كيفية التشخيص",
-        },
+        heading: headings.howItIsDiagnosed,
         paragraphs: [
           {
             en: "Diverticulosis itself is usually discovered during a screening colonoscopy or on imaging done for another purpose. When diverticulitis is suspected, a CT scan of the abdomen is the usual test, because it shows inflammation around the pouches, and blood tests help gauge the severity. After an episode of diverticulitis has fully settled, your gastroenterologist may recommend a colonoscopy to examine the colon.",
@@ -588,13 +524,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Treatment and management",
-          es: "Tratamiento y manejo",
-          vi: "Điều trị và kiểm soát",
-          ko: "치료 및 관리",
-          ar: "العلاج والتدبير",
-        },
+        heading: headings.treatmentAndManagement,
         paragraphs: [
           {
             en: "Diverticulosis without symptoms needs no treatment. A fiber-rich diet with plenty of fluids supports soft, regular bowel movements and may lower the chance of complications, and staying active and keeping a healthy weight help as well. Despite a long-standing belief, most people with diverticulosis do not need to avoid nuts, seeds, or popcorn.",
@@ -613,13 +543,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to talk to a gastroenterologist",
-          es: "Cuándo hablar con un gastroenterólogo",
-          vi: "Khi nào nên trao đổi với bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى ينبغي التحدث مع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToTalkToAGastroenterologist,
         paragraphs: [
           {
             en: "Seek care promptly if you develop steady abdominal pain with fever, or any bleeding from the rectum. If you have had diverticulitis before, a gastroenterologist can help you plan sensible follow-up and lower the chance of another episode.",
@@ -714,13 +638,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Treatment",
-          es: "Tratamiento",
-          vi: "Điều trị",
-          ko: "치료",
-          ar: "العلاج",
-        },
+        heading: headings.treatment,
         paragraphs: [
           {
             en: "Treatment depends on the cause. Hemorrhoids often improve with more fiber, more fluids, and less straining, and persistent ones can be treated in the office with simple techniques such as rubber band ligation. Anal fissures usually heal with measures that soften the stool and prescription ointments that relax the anal muscle. Polyps are removed during colonoscopy, and other sources are treated on their own terms.",
@@ -732,13 +650,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to talk to a gastroenterologist",
-          es: "Cuándo hablar con un gastroenterólogo",
-          vi: "Khi nào nên trao đổi với bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى ينبغي التحدث مع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToTalkToAGastroenterologist,
         paragraphs: [
           {
             en: "Any rectal bleeding deserves a conversation with a medical professional, even when it seems minor or stops on its own. Seek care promptly if bleeding is heavy or keeps returning, if your stools turn black or tarry, or if bleeding comes with dizziness, weakness, abdominal pain, or unintended weight loss. In most cases, a clear answer brings both effective treatment and real peace of mind.",
@@ -789,13 +701,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Common symptoms",
-          es: "Síntomas comunes",
-          vi: "Các triệu chứng thường gặp",
-          ko: "흔한 증상",
-          ar: "الأعراض الشائعة",
-        },
+        heading: headings.commonSymptoms,
         paragraphs: [
           {
             en: "Frequent symptoms include abdominal pain or cramping, persistent diarrhea, fatigue, reduced appetite, and weight loss. Some people develop mouth sores or pain and drainage around the anus.",
@@ -814,13 +720,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "How it is diagnosed",
-          es: "Cómo se diagnostica",
-          vi: "Cách chẩn đoán",
-          ko: "진단 방법",
-          ar: "كيفية التشخيص",
-        },
+        heading: headings.howItIsDiagnosed,
         paragraphs: [
           {
             en: "No single test settles the question, so your gastroenterologist gathers evidence from several directions. Blood and stool tests look for inflammation and rule out infection. A colonoscopy with biopsies examines the colon and the end of the small intestine, while imaging studies such as CT or MRI scans show segments of small bowel that a scope cannot easily reach. Together, these results confirm the diagnosis and map where the disease is active.",
@@ -832,13 +732,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Treatment and management",
-          es: "Tratamiento y manejo",
-          vi: "Điều trị và kiểm soát",
-          ko: "치료 및 관리",
-          ar: "العلاج والتدبير",
-        },
+        heading: headings.treatmentAndManagement,
         paragraphs: [
           {
             en: "Treatment aims to quiet the inflammation, relieve symptoms, and maintain remission. Options range from anti-inflammatory and immune-modifying medicines to biologic therapies that block specific steps in the inflammatory process. Good nutrition and regular follow-up strengthen any plan, and quitting smoking matters greatly, because smoking makes Crohn's disease harder to control.",
@@ -857,13 +751,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to talk to a gastroenterologist",
-          es: "Cuándo hablar con un gastroenterólogo",
-          vi: "Khi nào nên trao đổi với bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى ينبغي التحدث مع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToTalkToAGastroenterologist,
         paragraphs: [
           {
             en: "See a gastroenterologist if you have persistent diarrhea, recurring abdominal pain, unexplained weight loss, or blood in your stool. If you already live with Crohn's disease, keep your care team informed about flares, new symptoms, or medication side effects. A steady partnership with your gastroenterologist is central to living well with this condition.",
@@ -915,13 +803,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Common symptoms",
-          es: "Síntomas comunes",
-          vi: "Các triệu chứng thường gặp",
-          ko: "흔한 증상",
-          ar: "الأعراض الشائعة",
-        },
+        heading: headings.commonSymptoms,
         paragraphs: [
           {
             en: "Heartburn, a burning sensation behind the breastbone, is the most recognizable symptom, along with regurgitation, the feeling of sour liquid or food rising into the throat or mouth. Symptoms are often worse after meals, when bending over, or when lying down at night.",
@@ -940,13 +822,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "How it is diagnosed",
-          es: "Cómo se diagnostica",
-          vi: "Cách chẩn đoán",
-          ko: "진단 방법",
-          ar: "كيفية التشخيص",
-        },
+        heading: headings.howItIsDiagnosed,
         paragraphs: [
           {
             en: "When symptoms are typical, your gastroenterologist may begin with lifestyle changes and acid-reducing medicine, and a good response helps support the diagnosis. If symptoms persist, keep returning, or include warning signs, an upper endoscopy allows the doctor to look directly at the esophagus and check for irritation or other changes. Specialized tests that measure acid exposure or esophageal muscle function are available when the picture is less clear.",
@@ -958,13 +834,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Treatment and management",
-          es: "Tratamiento y manejo",
-          vi: "Điều trị và kiểm soát",
-          ko: "치료 및 관리",
-          ar: "العلاج والتدبير",
-        },
+        heading: headings.treatmentAndManagement,
         paragraphs: [
           {
             en: "Daily habits make a real difference: eating smaller meals, finishing dinner a few hours before bedtime, raising the head of the bed, limiting personal trigger foods such as fried dishes, alcohol, and caffeine, reaching a healthy weight, and not smoking.",
@@ -983,13 +853,7 @@ export const conditionsA: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "When to talk to a gastroenterologist",
-          es: "Cuándo hablar con un gastroenterólogo",
-          vi: "Khi nào nên trao đổi với bác sĩ chuyên khoa tiêu hóa",
-          ko: "소화기내과 전문의와 상담해야 할 때",
-          ar: "متى ينبغي التحدث مع طبيب الجهاز الهضمي",
-        },
+        heading: headings.whenToTalkToAGastroenterologist,
         paragraphs: [
           {
             en: "Talk to a gastroenterologist if heartburn happens more than a couple of times a week, returns whenever medicine stops, or has gone on for years without a fresh look. Seek care promptly for trouble swallowing, food getting stuck, repeated vomiting, black stools, or unintended weight loss. Chest pain should always be evaluated urgently to rule out heart problems first.",

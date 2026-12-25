@@ -6,6 +6,8 @@
 
 import type { EducationTopic } from "@/domains/practice/types";
 
+import { headings } from "./headings";
+
 export const procedures: EducationTopic[] = [
   {
     slug: "colorectal-cancer-screening",
@@ -88,13 +90,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "How to prepare",
-          es: "Cómo prepararse",
-          vi: "Cách chuẩn bị",
-          ko: "준비 방법",
-          ar: "كيف تستعد",
-        },
+        heading: headings.howToPrepare,
         paragraphs: [
           {
             en: "Stool tests require little preparation beyond following the kit instructions. Colonoscopy requires a bowel preparation: a day of clear liquids and a prescribed laxative solution that empties the colon so your doctor can see clearly. Your care team will give you step-by-step instructions and adjust your regular medicines if needed.",
@@ -196,13 +192,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "How to prepare",
-          es: "Cómo prepararse",
-          vi: "Cách chuẩn bị",
-          ko: "준비 방법",
-          ar: "كيف تستعد",
-        },
+        heading: headings.howToPrepare,
         paragraphs: [
           {
             en: "Your stomach needs to be empty, so you will be asked not to eat or drink for several hours beforehand; your instructions will list the exact times. Tell your care team about all the medicines you take, especially blood thinners and diabetes medicines, and arrange for someone to drive you home, since you will receive sedation.",
@@ -214,13 +204,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "During the procedure",
-          es: "Durante el procedimiento",
-          vi: "Trong khi làm thủ thuật",
-          ko: "시술 중",
-          ar: "أثناء الإجراء",
-        },
+        heading: headings.duringTheProcedure,
         paragraphs: [
           {
             en: "Medicine given through a small IV keeps you relaxed and drowsy, and many patients sleep through the exam entirely. A plastic mouthguard protects your teeth, and the tube does not interfere with your breathing.",
@@ -239,13 +223,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Afterward",
-          es: "Después del procedimiento",
-          vi: "Sau thủ thuật",
-          ko: "시술 후",
-          ar: "بعد الإجراء",
-        },
+        heading: headings.afterward,
         paragraphs: [
           {
             en: "You will rest in a recovery area until the sedation wears off. A mildly sore throat or a bloated feeling is common and fades quickly. Plan to take the rest of the day off from driving, work, and important decisions.",
@@ -303,13 +281,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Why it is recommended",
-          es: "Por qué se recomienda",
-          vi: "Vì sao được đề nghị thực hiện",
-          ko: "권장되는 이유",
-          ar: "لماذا يوصى به",
-        },
+        heading: headings.whyItIsRecommended,
         paragraphs: [
           {
             en: "Your gastroenterologist may suggest EUS to take a closer look at something found on a CT scan or other imaging, to evaluate cysts or masses in the pancreas, to search for stones in the bile duct, or to examine a lump beneath the lining of the esophagus, stomach, or rectum.",
@@ -328,13 +300,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "How to prepare",
-          es: "Cómo prepararse",
-          vi: "Cách chuẩn bị",
-          ko: "준비 방법",
-          ar: "كيف تستعد",
-        },
+        heading: headings.howToPrepare,
         paragraphs: [
           {
             en: "For an upper EUS your stomach must be empty, so you will not eat or drink for several hours beforehand. If the rectum is the area being examined, you may be asked to use an enema or a light prep. Review your medicines with your care team, especially blood thinners, since a needle sample may be taken, and arrange a ride home.",
@@ -346,13 +312,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "During the procedure",
-          es: "Durante el procedimiento",
-          vi: "Trong khi làm thủ thuật",
-          ko: "시술 중",
-          ar: "أثناء الإجراء",
-        },
+        heading: headings.duringTheProcedure,
         paragraphs: [
           {
             en: "You will receive sedation through an IV, and most patients remember little or nothing of the exam. The endoscope is passed gently through the mouth, or the rectum, depending on the area being studied, while your doctor watches the ultrasound images. Any needle sampling happens while you are sedated, so you will not feel it. Most exams are finished within an hour.",
@@ -364,13 +324,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Afterward",
-          es: "Después del procedimiento",
-          vi: "Sau thủ thuật",
-          ko: "시술 후",
-          ar: "بعد الإجراء",
-        },
+        heading: headings.afterward,
         paragraphs: [
           {
             en: "After a short recovery you can usually go home the same day, perhaps with a mild sore throat or some bloating that settles on its own. Do not drive for the rest of the day.",
@@ -478,13 +432,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "During the procedure",
-          es: "Durante el procedimiento",
-          vi: "Trong khi làm thủ thuật",
-          ko: "시술 중",
-          ar: "أثناء الإجراء",
-        },
+        heading: headings.duringTheProcedure,
         paragraphs: [
           {
             en: "Sedation is given through a small IV, and most patients sleep comfortably and feel little or nothing. While you rest on your side, the doctor guides the colonoscope through the colon and examines the lining carefully.",
@@ -567,13 +515,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Why it is recommended",
-          es: "Por qué se recomienda",
-          vi: "Vì sao được đề nghị thực hiện",
-          ko: "권장되는 이유",
-          ar: "لماذا يوصى به",
-        },
+        heading: headings.whyItIsRecommended,
         paragraphs: [
           {
             en: "Your gastroenterologist may recommend capsule endoscopy when the source of a problem seems to lie in the small intestine — for example, unexplained bleeding or iron-deficiency anemia after a normal upper endoscopy and colonoscopy, suspected Crohn's disease of the small bowel, or the need to check for small-intestine polyps or tumors.",
@@ -585,13 +527,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "How to prepare",
-          es: "Cómo prepararse",
-          vi: "Cách chuẩn bị",
-          ko: "준비 방법",
-          ar: "كيف تستعد",
-        },
+        heading: headings.howToPrepare,
         paragraphs: [
           {
             en: "You will typically stop eating the evening before the test, and your doctor may prescribe a light prep so the images are clear. Ask which of your medicines you should take that morning.",
@@ -717,13 +653,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "How to prepare",
-          es: "Cómo prepararse",
-          vi: "Cách chuẩn bị",
-          ko: "준비 방법",
-          ar: "كيف تستعد",
-        },
+        heading: headings.howToPrepare,
         paragraphs: [
           {
             en: "You will fast for several hours beforehand. Your care team will review your medicines, blood thinners in particular, and usually gives a dose of antibiotics before the procedure to lower the chance of infection. Because sedation is used, plan for someone to accompany you and take you home.",
@@ -842,13 +772,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "How to prepare",
-          es: "Cómo prepararse",
-          vi: "Cách chuẩn bị",
-          ko: "준비 방법",
-          ar: "كيف تستعد",
-        },
+        heading: headings.howToPrepare,
         paragraphs: [
           {
             en: "You will be asked not to eat or drink for several hours before the catheter is placed. Some acid-reducing and motility medicines change the results, so your care team will tell you exactly which ones to pause and when; do not stop anything on your own. Sedation is generally not used, because the tests depend on your normal swallowing.",
@@ -949,13 +873,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Why it is recommended",
-          es: "Por qué se recomienda",
-          vi: "Vì sao được đề nghị thực hiện",
-          ko: "권장되는 이유",
-          ar: "لماذا يوصى به",
-        },
+        heading: headings.whyItIsRecommended,
         paragraphs: [
           {
             en: "ERCP is used most often when a duct is blocked or narrowed. Common reasons include gallstones that have moved into the bile duct, jaundice (a yellowing of the skin or eyes), bile leaks after gallbladder surgery, narrowing caused by inflammation or a tumor, and certain problems of the pancreas.",
@@ -974,13 +892,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "How to prepare",
-          es: "Cómo prepararse",
-          vi: "Cách chuẩn bị",
-          ko: "준비 방법",
-          ar: "كيف تستعد",
-        },
+        heading: headings.howToPrepare,
         paragraphs: [
           {
             en: "You will fast for several hours beforehand. Tell your care team about all of your medicines, especially blood thinners, and about any allergies, including past reactions to contrast dye. Because X-rays are used, let the team know if there is any chance you are pregnant, and arrange for someone to take you home.",
@@ -992,13 +904,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "During the procedure",
-          es: "Durante el procedimiento",
-          vi: "Trong khi làm thủ thuật",
-          ko: "시술 중",
-          ar: "أثناء الإجراء",
-        },
+        heading: headings.duringTheProcedure,
         paragraphs: [
           {
             en: "ERCP is done with deep sedation or anesthesia, so you rest comfortably throughout. While you lie on your side or stomach, the endoscope is passed through your mouth to the point where the ducts empty into the intestine. A slender catheter is guided into the duct, contrast dye is injected, and X-ray pictures reveal any blockage; treatment follows in the same session as needed. Depending on what is done, the procedure may take from about half an hour to well over an hour.",
@@ -1010,13 +916,7 @@ export const procedures: EducationTopic[] = [
         ],
       },
       {
-        heading: {
-          en: "Afterward",
-          es: "Después del procedimiento",
-          vi: "Sau thủ thuật",
-          ko: "시술 후",
-          ar: "بعد الإجراء",
-        },
+        heading: headings.afterward,
         paragraphs: [
           {
             en: "You will be observed while the sedation wears off. Recovery is a little longer than after a routine endoscopy, and some patients stay overnight for observation. A sore throat and some bloating are common and pass.",
