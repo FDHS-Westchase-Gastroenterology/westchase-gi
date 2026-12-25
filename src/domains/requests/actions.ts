@@ -6,98 +6,28 @@ import { z } from "zod";
 import { fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
 import { requireRole } from "@/platform/session/auth";
 import { nullWhenUnavailable } from "@/platform/session/availability";
-import type { FollowUpChoice } from "@/platform/time/business-time";
 
-import type { RequestCommandInput } from "./contract/command-intent";
-import { contactCompletionInputSchema } from "./contract/contact-completion";
-import type { ContactCompletionInput } from "./contract/contact-completion";
+import { requestCommandInputSchema } from "./contract/command";
+import type { RequestCommandInput, RequestCommandOutcome } from "./contract/command";
 import type { HomeLine } from "./contract/home-line";
 import { INTAKE_FIELDS, staffRequestInputSchema } from "./contract/intake";
 import type { CreateStaffRequestResult, IntakeField, StaffRequestDraft } from "./contract/intake";
 import { requestIdSchema } from "./contract/record";
 import type { FullRecord } from "./contract/record";
-import type { CommandOutcome, ContactOutcome, ManualClosureReason } from "./contract/workflow";
 import { addNote, executeRequestCommand } from "./server/commands";
 import { lineFor } from "./server/home-line-for";
 import { fetchWorkedRow } from "./server/queue";
 import { fetchFullRecords } from "./server/record-reads";
 import { createRequest } from "./server/staff-request";
 
-interface Common {
-  readonly requestId: string;
-  readonly expectedVersion: number;
-  readonly idempotencyKey: string;
-}
-
-async function run(
-  input: Readonly<
-    Common & {
-      command: RequestCommandInput;
-      note?: string;
-    }
-  >,
-): Promise<CommandOutcome> {
+/** Records one staff decision about a request. Input that is no command is refused unread. */
+export async function commandRequest(input: RequestCommandInput): Promise<RequestCommandOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
-  const result = await executeRequestCommand(session, input);
-  if (result.ok) revalidatePath("/admin");
-  return result;
-}
-
-export async function recordContactAttempt(
-  input: Readonly<
-    Common & {
-      outcome: ContactOutcome;
-      /** A missing callback is invalid. Use recordContactAndClose for No call. */
-      callAgain: Readonly<FollowUpChoice> | null;
-      note?: string;
-    }
-  >,
-): Promise<CommandOutcome> {
-  return run({
-    ...input,
-    command: {
-      kind: "record_contact_attempt",
-      outcome: input.outcome,
-      callAgain: input.callAgain,
-    },
-  });
-}
-
-/** Record the contact fact and finish the request as one reversible decision. */
-export async function recordContactAndClose(
-  input: Readonly<ContactCompletionInput>,
-): Promise<CommandOutcome> {
-  const parsed = contactCompletionInputSchema.safeParse(input);
+  const parsed = requestCommandInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_command" };
-  return run({
-    ...parsed.data,
-    command: { kind: "record_contact_and_close", outcome: parsed.data.outcome },
-  });
-}
-
-export interface AppointmentChoice {
-  readonly date: string;
-  readonly hour: number;
-  readonly minute: number;
-}
-
-export async function confirmBookingHandoff(
-  input: Readonly<Common & { appointment: Readonly<AppointmentChoice> }>,
-): Promise<CommandOutcome> {
-  return run({
-    ...input,
-    command: { kind: "confirm_booking_handoff", appointment: input.appointment },
-  });
-}
-
-export async function closeRequest(
-  input: Readonly<Common & { reason: ManualClosureReason; note?: string }>,
-): Promise<CommandOutcome> {
-  return run({
-    ...input,
-    command: { kind: "close_request", reason: input.reason },
-    note: input.note,
-  });
+  const outcome = await executeRequestCommand(session, parsed.data);
+  if (outcome.ok) revalidatePath("/admin");
+  return outcome;
 }
 
 export type AddRequestNoteResult =

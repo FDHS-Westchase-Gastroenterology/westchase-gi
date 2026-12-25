@@ -271,9 +271,9 @@ Appointment request ──── may be linked to one ───► Patient
   to that same patient.
 - Clinical records and billing entries belong to a patient. Any appointment they cite must be that
   patient's.
-- **A booking handoff is not an appointment.** `confirmBookingHandoff` records on the request that
-  a visit was booked, with the time staff entered. `bookFromCard` reserves a slot, creates the
-  appointment, and marks the request Booked in one transaction.
+- **Only the booking calendar books a request.** `bookFromCard` reserves a slot, creates the
+  appointment, and marks the request Booked in one transaction. Older history also holds booking
+  handoffs, which recorded a time staff entered and made no appointment.
 - Each entity has its own lifetime. Deleting an expired request removes its links and leaves the
   patient, appointments, clinical records, and ledger in place
   ([Patient-request data lifecycle](#patient-request-data-lifecycle)).
@@ -338,7 +338,7 @@ version, and retry key wherever a command can conflict.
 
 | File | Actions | Called from | Reaches |
 | --- | --- | --- | --- |
-| `domains/requests/actions.ts` | `recordContactAttempt`, `recordContactAndClose`, `confirmBookingHandoff`, `closeRequest` | The record card, through `use-record-commit.ts` | `server/commands.ts` → `portal_execute_request_command` |
+| `domains/requests/actions.ts` | `commandRequest` | The record card, through `use-record-commit.ts` | `server/commands.ts` → `portal_execute_request_command` |
 | the same file | `addRequestNote` | The note composer on the Schedule's patient and request records | `server/commands.ts` → `portal_add_request_note` |
 | the same file | `createStaffRequest` | The Add request dialog | `server/staff-request.ts` → `portal_create_staff_request` |
 | the same file | `readFullRecord`, `readWeekRecordLine` | The full-record sheet and the print preview; a request opened on the Schedule | `server/record-reads.ts`; `server/queue.ts` |
@@ -437,17 +437,15 @@ read shows as a failure, never as an empty list.
 ```text
 RecordCard                                           portal/parts/request-record/record-card.tsx
   └─ useRecordCommit()                               portal/parts/request-record/use-record-commit.ts
-      └─ saveCardCommand()                           portal/parts/request-record/record-card-save.ts
-          └─ recordContactAttempt()                  domains/requests/actions.ts, requireRole
-              └─ executeRequestCommand()             domains/requests/server/commands.ts, saved receipt first
-                  ├─ resolveRequestCommand()         domains/requests/contract/command-intent.ts
-                  ├─ decide()                        domains/requests/contract/machine.ts
+      └─ saveDecision()                              portal/parts/request-record/record-card-save.ts
+          └─ commandRequest()                        domains/requests/actions.ts, requireRole
+              └─ executeRequestCommand()             domains/requests/server/commands.ts
                   └─ portal_execute_request_command ► requests, request_transitions, request_events,
                                                       audit_log, request_command_receipts
 ```
 
-No call, Booked by hand, and Not actionable take the same path through `recordContactAndClose`,
-`confirmBookingHandoff`, and `closeRequest`.
+No call and Close request take the same path. Appointment scheduled opens the booking calendar
+instead.
 
 **Staff book an appointment from a record.**
 
@@ -607,24 +605,19 @@ can use the same function without changing ordering rules.
 
 ### Appointment-request commands
 
-The staff workflow has a read side and a command side:
+A command says what staff chose. Postgres decides whether the request may take it:
 
 ```text
-domains/requests/contract/workflow.ts ─► legal controls rendered by the UI
-
-domains/requests/actions.ts
-  └─► requireRole()
-      └─► server/commands.ts                            durable retry lookup
-          └─► contract/command-intent.ts                resolves the staff's date choice, one clock
-              └─► contract/machine.ts decide()          pure policy
-                  └─► portal_execute_request_command    atomic database boundary
+domains/requests/actions.ts commandRequest()
+  └─► requireRole(), contract/command.ts                who is asking, and a command that exists
+      └─► server/commands.ts                            signs the choice, resolves its date
+          └─► portal_execute_request_command            receipt, lock, version, legality, write
 ```
 
-The pure decision function owns legal state transitions. The command shell binds each request,
-expected version, idempotency key, and payload fingerprint. The RPC locks the current row,
-rechecks version and command semantics, updates the request, appends immutable transition
-evidence, writes any note and audit effects, and stores the replayable result as one transaction.
-Successful actions revalidate the affected portal routes.
+There is no second copy of the rules in TypeScript. The RPC answers a repeated key from its
+receipt, locks the current row, rechecks version and command semantics, updates the request,
+appends immutable transition evidence, writes any note and audit effects, and stores the
+replayable result as one transaction. Successful actions revalidate the affected portal routes.
 Date choices are fingerprinted before resolution. A retry after midnight or after an explicit
 date passes replays its original stored result instead of choosing a new date or rejecting a
 save that already succeeded.
@@ -633,16 +626,16 @@ The database Undo command appends a compensating transition and restores a saved
 snapshot only when the target is still the latest eligible transition. It never deletes history.
 No portal surface issues a request Undo; history still renders past Undo events.
 
-Read `workflow.ts` and `machine.ts` in `domains/requests/contract/` before changing states,
-commands, queue ordering, history, Undo, staff-facing labels, or workflow controls.
+Read `workflow.ts` and `command.ts` in `domains/requests/contract/`, and the latest
+`portal_execute_request_command` migration, before changing states, commands, queue ordering,
+history, Undo, staff-facing labels, or workflow controls.
 
-Contact completion uses the explicit `recordContactAndClose` Server Action. It accepts a request
-ID, expected version, idempotency key, contact result (`reached`, `voicemail`, or `no_answer`),
-and an optional note. It is legal from New and Contacted. The database saves the contact fact,
+Contact completion is the explicit `record_contact_and_close` command. It carries the contact
+result (`reached`, `voicemail`, or `no_answer`) and an optional note. It is legal from New and Contacted. The database saves the contact fact,
 closes the request with `no_further_contact`, clears its callback, and appends history, audit,
 and a replay receipt in one transaction. It increments the request version once.
 
-`No call` is this explicit completion intent. A missing callback on `recordContactAttempt`
+`No call` is this explicit completion intent. A missing callback on `record_contact_attempt`
 remains invalid; it never implicitly closes a request. A changed save against a stale version
 is rejected. Concurrent copies of the same save return the same durable receipt after taking
 the request lock. The completion reason is not available through ordinary close or legacy
@@ -1086,7 +1079,7 @@ the adapter or database. The matching change-type check matrix is
 | To change | Open first | Then |
 | --- | --- | --- |
 | Intake fields or persistence | `domains/requests/contract/intake.ts` | `site/components/appointment/AppointmentForm.tsx`, both handlers under `app/api/requests/`, `domains/requests/server/intake.ts`, the owning database function |
-| States, commands, or what a status is called | `domains/requests/contract/workflow.ts` | `machine.ts` beside it, `domains/requests/server/commands.ts`, `domains/requests/actions.ts`, `portal_execute_request_command` |
+| States, commands, or what a status is called | `domains/requests/contract/workflow.ts` | `command.ts` beside it, `domains/requests/server/commands.ts`, `domains/requests/actions.ts`, `portal_execute_request_command` |
 | The record card's questions and Save | `portal/parts/request-record/record-card-model.ts` | `record-card.tsx`, `use-record-commit.ts`, `record-card-save.ts` |
 | Queue order and attention groups | `domains/requests/server/queue-attention.ts` | `domains/requests/server/queue.ts`, `portal_read_request_worklist` |
 | What a line says | `domains/requests/server/home-line-for.ts` | `home-line.ts` and `format.ts` in `domains/requests/contract/` |

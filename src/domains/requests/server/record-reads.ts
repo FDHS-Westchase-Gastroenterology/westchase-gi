@@ -3,15 +3,13 @@ import "server-only";
 import { z } from "zod";
 
 import { REQUEST_LOCATIONS } from "@/domains/practice/request-locations";
-import {
-  CONTACT_COMPLETION_REASON,
-  parseContactCompletionResult,
-} from "@/domains/requests/contract/contact-completion";
 import { REQUEST_TIMES } from "@/domains/requests/contract/intake";
 import type { FullRecord } from "@/domains/requests/contract/record";
 import {
+  CONTACT_COMPLETION_REASON,
   normalizeRequestState,
   parseClosureReason,
+  parseContactCompletionResult,
   parseContactOutcome,
   parseWorkflowCommandKind,
   storedRequestStateSchema,

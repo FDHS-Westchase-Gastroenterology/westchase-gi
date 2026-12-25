@@ -1,42 +1,11 @@
+import { commandRequest } from "@/domains/requests/actions";
 import type {
-  closeRequest,
-  confirmBookingHandoff,
-  recordContactAndClose,
-  recordContactAttempt,
-} from "@/domains/requests/actions";
-import type { CommandOutcome, CommandSuccess } from "@/domains/requests/contract/workflow";
+  RequestCommandInput,
+  RequestCommandOutcome,
+} from "@/domains/requests/contract/command";
 
 import { failureFor } from "./record-card-model";
-import type { CardCommand, CardFailure } from "./record-card-model";
-
-interface CardActions {
-  readonly recordContactAttempt: typeof recordContactAttempt;
-  readonly recordContactAndClose: typeof recordContactAndClose;
-  readonly closeRequest: typeof closeRequest;
-  readonly confirmBookingHandoff: typeof confirmBookingHandoff;
-}
-
-/** Dispatch one decision, preserving the version and retry identity supplied by the card. */
-export async function saveCardCommand(
-  command: Readonly<CardCommand>,
-  common: Readonly<{ requestId: string; expectedVersion: number; idempotencyKey: string }>,
-  actions: Readonly<CardActions>,
-): Promise<CommandOutcome> {
-  if (command.kind === "attempt") {
-    return actions.recordContactAttempt({
-      ...common,
-      outcome: command.outcome,
-      callAgain: command.callAgain,
-    });
-  }
-  if (command.kind === "complete_contact") {
-    return actions.recordContactAndClose({ ...common, outcome: command.outcome });
-  }
-  if (command.kind === "close") {
-    return actions.closeRequest({ ...common, reason: command.reason });
-  }
-  return actions.confirmBookingHandoff({ ...common, appointment: command.appointment });
-}
+import type { CardFailure } from "./record-card-model";
 
 /** A save that did not succeed, as the rejection the toast follows: the card's
    failure rides on the error, so the toast and the card read one rule. */
@@ -60,10 +29,12 @@ export function failureOf(cause: unknown): CardFailure {
 /** One decision as one promise with the card's meaning of success: it resolves
    only once the server confirmed the command and rejects with a CardSaveError
    otherwise, so `toast.promise` and the card settle on the same outcome. */
-export async function followSave(run: () => Promise<CommandOutcome>): Promise<CommandSuccess> {
-  let result: CommandOutcome;
+export async function saveDecision(
+  input: RequestCommandInput,
+): Promise<Extract<RequestCommandOutcome, { ok: true }>> {
+  let result: RequestCommandOutcome;
   try {
-    result = await run();
+    result = await commandRequest(input);
   } catch (reason) {
     throw new CardSaveError(failureFor("unavailable"), { cause: reason });
   }

@@ -626,30 +626,6 @@
     },
     {
       "module": "requests",
-      "operation": "command:booking",
-      "keyMode": "configured",
-      "actorId": null,
-      "input": {
-        "requestId": "00000000-0000-4000-8000-000000000008",
-        "expectedVersion": 3,
-        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
-        "actorEmail": "staff@mock.com",
-        "command": {
-          "kind": "confirm_booking_handoff",
-          "appointment": {
-            "date": "2027-01-08",
-            "hour": 9,
-            "minute": 30
-          }
-        }
-      },
-      "rpc": "portal_execute_request_command",
-      "label": "wgi:request-command:v1\u0000",
-      "canonical": "{\"requestId\":\"00000000-0000-4000-8000-000000000008\",\"command\":{\"kind\":\"confirm_booking_handoff\",\"appointment\":{\"date\":\"2027-01-08\",\"hour\":9,\"minute\":30}},\"noteHmac\":null}",
-      "digest": "46ebec6b0a3242b430f8c8019d9f8c78dfe3715bf5608667a868f95d429521a8"
-    },
-    {
-      "module": "requests",
       "operation": "command:close",
       "keyMode": "configured",
       "actorId": null,
@@ -1290,30 +1266,6 @@
       "label": "wgi:request-command:v1\u0000",
       "canonical": "{\"requestId\":\"00000000-0000-4000-8000-000000000008\",\"command\":{\"outcome\":\"no_answer\",\"callAgain\":{\"date\":\"2027-01-08\",\"kind\":\"day\"},\"kind\":\"record_contact_attempt\"},\"noteHmac\":null}",
       "digest": "47d2230cbb01512eebedbe9552dc5f92ec43efc0738d476bb848801236f34890"
-    },
-    {
-      "module": "requests",
-      "operation": "command:booking",
-      "keyMode": "serviceRole",
-      "actorId": null,
-      "input": {
-        "requestId": "00000000-0000-4000-8000-000000000008",
-        "expectedVersion": 3,
-        "idempotencyKey": "00000000-0000-4000-8000-000000000002",
-        "actorEmail": "staff@mock.com",
-        "command": {
-          "kind": "confirm_booking_handoff",
-          "appointment": {
-            "date": "2027-01-08",
-            "hour": 9,
-            "minute": 30
-          }
-        }
-      },
-      "rpc": "portal_execute_request_command",
-      "label": "wgi:request-command:v1\u0000",
-      "canonical": "{\"requestId\":\"00000000-0000-4000-8000-000000000008\",\"command\":{\"kind\":\"confirm_booking_handoff\",\"appointment\":{\"date\":\"2027-01-08\",\"hour\":9,\"minute\":30}},\"noteHmac\":null}",
-      "digest": "948b40812ff3dd14b51f49c7bb1ca2f4f6fdba92de5a7db161c5200ee0133f0e"
     },
     {
       "module": "requests",

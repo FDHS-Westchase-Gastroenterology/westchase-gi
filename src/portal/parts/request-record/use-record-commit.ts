@@ -3,20 +3,15 @@ import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { SETTLED_TOAST } from "@/design/toast-follow";
-import {
-  closeRequest,
-  confirmBookingHandoff,
-  recordContactAttempt,
-  recordContactAndClose,
-} from "@/domains/requests/actions";
+import type { RequestCommand } from "@/domains/requests/contract/command";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 
 import { savedMessage } from "./record-card-model";
-import type { CardCommand, CardFailure } from "./record-card-model";
-import { failureOf, followSave, saveCardCommand } from "./record-card-save";
+import type { CardFailure } from "./record-card-model";
+import { failureOf, saveDecision } from "./record-card-save";
 
-/* The commit: which server action the draft means, the feedback line it
-   earns, and the three ways a save can fail. The save is one promise the
+/* The commit: one decision sent, the feedback line it earns, and the three
+   ways a save can fail. The save is one promise the
    toast follows (ui/toaster.tsx on Sonner, mounted in the portal layout so
    the result outlives this card): "Saving…" while the action runs, the
    saved line once the server confirmed it, the failure otherwise. An
@@ -35,28 +30,18 @@ export function useRecordCommit(line: Readonly<HomeLine>, onSaved: () => void) {
   const keyRef = useRef<string | null>(null);
   const lastRun = useRef<(() => void) | null>(null);
 
-  function common() {
-    keyRef.current ??= crypto.randomUUID();
-    return {
-      requestId: line.id,
-      expectedVersion: line.version,
-      idempotencyKey: keyRef.current,
-    };
-  }
-
-  function save(command: Readonly<CardCommand>) {
+  function save(command: RequestCommand) {
     const attempt = () => {
       if (pending) return;
       setFailure(null);
-      const input = common();
-      const outcome = followSave(async () =>
-        saveCardCommand(command, input, {
-          recordContactAttempt,
-          recordContactAndClose,
-          closeRequest,
-          confirmBookingHandoff,
-        }),
-      );
+      keyRef.current ??= crypto.randomUUID();
+      const idempotencyKey = keyRef.current;
+      const outcome = saveDecision({
+        requestId: line.id,
+        expectedVersion: line.version,
+        idempotencyKey,
+        command,
+      });
 
       /* One toast per attempt, keyed by the attempt's identity: Try again
          updates it in place instead of stacking a second. Sonner merges an
@@ -64,7 +49,7 @@ export function useRecordCommit(line: Readonly<HomeLine>, onSaved: () => void) {
          uncertain failure set (no timeout, a close button, Try again) is
          reset by name when the retry starts and when it lands. */
       toast.promise(outcome, {
-        id: `${SAVE_TOAST_TEST_ID}:${input.idempotencyKey}`,
+        id: `${SAVE_TOAST_TEST_ID}:${idempotencyKey}`,
         testId: SAVE_TOAST_TEST_ID,
         ...SETTLED_TOAST,
         loading: "Saving…",

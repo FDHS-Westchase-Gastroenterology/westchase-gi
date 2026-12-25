@@ -2,10 +2,15 @@ import type { RequestLocation } from "@/domains/practice/request-locations";
 import { locales } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 
-import type { ContactCompletionResult } from "./contact-completion";
 import type { RequestTime } from "./intake";
 import { presentationStatus } from "./workflow";
-import type { ClosureReason, ContactOutcome, RequestState, RequestStatus } from "./workflow";
+import type {
+  ClosureReason,
+  ContactCompletionResult,
+  ContactOutcome,
+  RequestState,
+  RequestStatus,
+} from "./workflow";
 
 export const STATUS_LABELS = {
   new: "New",
