@@ -4,9 +4,9 @@ import { after, before, describe, it } from "node:test";
 import type { TransactionSql } from "postgres";
 import { z } from "zod";
 
+import { monthAvailabilityOutcomeSchema } from "@/domains/scheduling/contract/read-contracts";
 import { openDatabase } from "@/platform/database/client";
 import type { Database } from "@/platform/database/client";
-import { monthAvailabilityOutcomeSchema } from "@/domains/scheduling/contract/read-contracts";
 
 import { databaseTarget } from "./target";
 
