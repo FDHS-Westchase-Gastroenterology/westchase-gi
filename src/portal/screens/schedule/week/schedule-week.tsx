@@ -6,13 +6,11 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
 import { ChevronDown, ChevronLeft, ChevronRight } from "@/design/icons";
-import { Popover } from "@/design/ui/popover";
 import { createPopoverHandle } from "@/design/ui/popover-behavior";
 import { TooltipContent } from "@/design/ui/tooltip";
 import { rememberWeekProvider } from "@/domains/scheduling/actions";
 import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
-import { useUndoLanded } from "@/portal/screens/schedule/appointments/week-card-parts";
-import { WeekCardPopup } from "@/portal/screens/schedule/appointments/week-cards";
+import { WeekCardPopover } from "@/portal/screens/schedule/appointments/week-cards";
 import type { WeekCardPayload } from "@/portal/screens/schedule/appointments/week-cards";
 import type {
   ScheduleWeek,
@@ -23,7 +21,6 @@ import {
   ScheduleToolsWithShortcuts,
   usePendingSection,
 } from "@/portal/screens/schedule/navigation/schedule-toolbar";
-import { useSchedulePeople } from "@/portal/screens/schedule/search/schedule-people";
 
 import { WeekGrid } from "./week-grid";
 import type { Grid, TipPayload } from "./week-grid";
@@ -78,8 +75,6 @@ export function ScheduleWeekView({
   const [card] = useState(() => createPopoverHandle<WeekCardPayload>());
   /* Opened from the keyboard: the card appears and leaves at once. */
   const [keyed, setKeyed] = useState(false);
-  const { openRecord } = useSchedulePeople();
-  const landed = useUndoLanded();
   const grid: Grid = { view, baseId, tip, band, card, onKeyed: setKeyed };
 
   return (
@@ -94,25 +89,7 @@ export function ScheduleWeekView({
       <Tooltip.Root handle={band} disableHoverablePopup trackCursorAxis="y">
         {renderTip}
       </Tooltip.Root>
-      <Popover handle={card}>
-        {({ payload }) =>
-          payload === undefined ? null : (
-            <WeekCardPopup
-              key={payload.kind === "appointment" ? payload.cell.id : payload.cell.key}
-              payload={payload}
-              keyed={keyed}
-              onDone={(_message, change) => {
-                card.close();
-                landed(change);
-              }}
-              onOpenRecord={(patient, appointmentId) => {
-                card.close();
-                openRecord(patient, appointmentId, keyed);
-              }}
-            />
-          )
-        }
-      </Popover>
+      <WeekCardPopover card={card} keyed={keyed} />
     </section>
   );
 }

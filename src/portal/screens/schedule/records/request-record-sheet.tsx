@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 
-import { Calendar, ChevronRight, Plus } from "@/design/icons";
+import { Calendar, Plus } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { Popover, PopoverContent } from "@/design/ui/popover";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
@@ -20,8 +19,9 @@ import { recordSections } from "@/portal/parts/request-record/record-sections";
 import { RecordSheetFrame } from "@/portal/parts/request-record/record-sheet-frame";
 import { useRecordRead } from "@/portal/parts/request-record/use-record-read";
 
-import { cameToUs, notBookedText } from "./patient-record-model";
+import { notBookedText } from "./patient-record-model";
 import { RecordNoteComposer } from "./record-note-composer";
+import { RequestOrigin, RequestUnread } from "./request-read";
 
 import "@/portal/parts/request-record/request-record.css";
 import "./patient-record.css";
@@ -135,48 +135,16 @@ type RequestRecordBodyProps = Readonly<{
 }>;
 
 function RequestRecordBody({ outcome, record, sections, onRetry }: RequestRecordBodyProps) {
-  if (outcome === null) {
-    return (
-      <div className="wgi-sheet-skeleton" role="status">
-        <span className="sr-only">Loading the request</span>
-        <i data-stands-for="section-title" />
-        <i data-stands-for="detail-row" />
-        <i data-stands-for="detail-value" />
-      </div>
-    );
-  }
   if (record === null || sections === null) {
-    const gone = outcome.kind === "gone";
-    return (
-      <div className="wgi-sheet-state" role="alert">
-        <p className="wgi-sheet-state-title">
-          {gone ? "This request no longer exists." : "The request could not be loaded."}
-        </p>
-        {gone ? null : (
-          <Button type="button" variant="outline" size="sm" className="mt-3" onClick={onRetry}>
-            Try again
-          </Button>
-        )}
-      </div>
-    );
+    return <RequestUnread outcome={outcome} onRetry={onRetry} />;
   }
   const message = record.message?.trim() ?? "";
   return (
     <>
       {sections.latestNote === null ? null : <LatestNoteBlock note={sections.latestNote} />}
-      <section className="wgi-sheet-section" aria-labelledby="wgi-sheet-origin-label">
-        <h3 id="wgi-sheet-origin-label" className="wgi-sheet-label">
-          Their request
-        </h3>
-        <p className="wgi-sheet-origin">
-          <span>{cameToUs(record)}</span>
-          <Link href={`/admin?request=${record.id}`} className="wgi-sheet-history-link">
-            History · {sections.rowCount}
-            <ChevronRight aria-hidden="true" />
-          </Link>
-        </p>
+      <RequestOrigin title="Their request" record={record} rowCount={sections.rowCount}>
         {message === "" ? null : <MessageQuote message={message} />}
-      </section>
+      </RequestOrigin>
     </>
   );
 }
