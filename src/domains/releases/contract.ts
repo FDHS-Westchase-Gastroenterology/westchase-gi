@@ -2,7 +2,19 @@ import { z } from "zod";
 
 import { jsonTimestampSchema } from "@/platform/json";
 
-export const PORTAL_RELEASE_WINDOW_MS = 48 * 60 * 60 * 1000;
+export const PORTAL_RELEASE_BRIEFING = {
+  id: "2026-08-06-appointment-workflow",
+  publishedAt: "2026-08-06T05:00:00-04:00",
+  guideHref: "/admin/help#appointment-workflow-guide",
+} as const;
+
+const PORTAL_RELEASE_WINDOW_MS = 48 * 60 * 60 * 1000;
+
+export function isPortalReleaseEligible(onboardedAt: string): boolean {
+  const onboarded = Date.parse(onboardedAt);
+  const published = Date.parse(PORTAL_RELEASE_BRIEFING.publishedAt);
+  return Number.isFinite(onboarded) && onboarded < published;
+}
 
 export type PortalReleaseState =
   | { status: "unseen" }

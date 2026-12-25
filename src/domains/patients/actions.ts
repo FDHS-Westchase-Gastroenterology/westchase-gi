@@ -5,10 +5,8 @@ import { z } from "zod";
 import type { ClinicalListOutcome } from "@/domains/clinical/contract";
 import { listClinicalRecords } from "@/domains/clinical/server/service";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
-import { lineFor } from "@/domains/requests/server/home-line-for";
-import { fetchWorkedRow } from "@/domains/requests/server/queue";
+import { readHomeLine } from "@/domains/requests/server/home-line-for";
 import type { WeekPatient } from "@/domains/scheduling/contract/appointment-card";
-import { fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
 import { requireRole } from "@/platform/session/auth";
 
 import type {
@@ -20,7 +18,7 @@ import type {
 } from "./contract";
 import { findPeople, readPatient, searchPatients } from "./server/reads";
 
-export type WeekPatientSearchOutcome =
+type WeekPatientSearchOutcome =
   | { readonly ok: true; readonly patients: readonly WeekPatient[] }
   | Extract<PatientSearchOutcome, { ok: false }>;
 
@@ -65,7 +63,7 @@ export async function findSchedulePeople(query: string): Promise<SchedulePeopleO
 }
 
 /** A clinical record as the patient record's Clinical and Documents tabs list it. */
-export interface ScheduleClinicalItem {
+interface ScheduleClinicalItem {
   readonly id: string;
   readonly title: string;
   readonly serviceDate: string | null;
@@ -134,15 +132,7 @@ export async function readSchedulePatient(patientId: string): Promise<SchedulePa
       (best, link) => (best === null || link.receivedAt > best.receivedAt ? link : best),
       null,
     );
-    const now = new Date();
-    let requestLine: HomeLine | null = null;
-    if (latest !== null) {
-      const [row, names] = await Promise.all([
-        fetchWorkedRow(latest.requestId, now),
-        fetchStaffNameMap(),
-      ]);
-      requestLine = row === null ? null : lineFor(row, now, names);
-    }
+    const requestLine = latest === null ? null : await readHomeLine(latest.requestId, new Date());
     return {
       ok: true,
       record: {

@@ -8,10 +8,11 @@ import {
   TIME_LABELS,
 } from "@/domains/requests/contract/format";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
-import { displayNameOrEmail } from "@/domains/staff/server/staff-identity";
+import { displayNameOrEmail, fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
 import { practiceDayNumber } from "@/platform/time/business-time";
 import { cardDay, monthDay } from "@/platform/time/week-calendar";
 
+import { fetchWorkedRow } from "./queue";
 import type { WorkedQueueRow } from "./queue";
 
 /* One request as a Home line: every display string assembled against a
@@ -122,4 +123,10 @@ export function lineFor(
       row.lastActivityAt === null ? null : rel(Date.parse(row.lastActivityAt), nowMs),
     followUpSet: row.follow_up_at !== null,
   };
+}
+
+/** Reads one request and builds the Home line the sheet opens with, or null if absent. */
+export async function readHomeLine(requestId: string, now: Date): Promise<HomeLine | null> {
+  const [row, names] = await Promise.all([fetchWorkedRow(requestId, now), fetchStaffNameMap()]);
+  return row === null ? null : lineFor(row, now, names);
 }

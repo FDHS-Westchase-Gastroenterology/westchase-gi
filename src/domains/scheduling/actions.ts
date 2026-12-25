@@ -134,20 +134,21 @@ function landed(outcome: SchedulingCommandOutcome): WeekCommandOutcome {
   };
 }
 
+async function runAppointmentCommand(
+  idempotencyKey: string,
+  command: Parameters<typeof executeAppointmentCommand>[1]["command"],
+): Promise<WeekCommandOutcome> {
+  const session = await requireRole("staff", { unauthenticated: "throw" });
+  return landed(await executeAppointmentCommand(session, { idempotencyKey, command }));
+}
+
 export async function weekAppointmentCommand(
   input: Readonly<{ idempotencyKey: string; command: WeekAppointmentCommand }>,
 ): Promise<WeekCommandOutcome> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
-  const outcome = await executeAppointmentCommand(session, {
-    idempotencyKey: input.idempotencyKey,
-    command: input.command,
-  });
-  return landed(outcome);
+  return runAppointmentCommand(input.idempotencyKey, input.command);
 }
 
-export type WeekRescheduleOutcome =
-  | { readonly ok: true; readonly times: WeekRescheduleTimes }
-  | Failure;
+type WeekRescheduleOutcome = { readonly ok: true; readonly times: WeekRescheduleTimes } | Failure;
 
 /** One day's open starts for moving an appointment: its own provider and
    office, keeping its booked duration. */
@@ -172,7 +173,7 @@ export async function readRescheduleTimes(
   };
 }
 
-export type OpenTimeTypesOutcome =
+type OpenTimeTypesOutcome =
   | { readonly ok: true; readonly types: readonly OpenTimeType[] }
   | Failure;
 
@@ -241,12 +242,12 @@ export async function readOpenTimeFit(
 export async function bookOpenTime(
   input: Readonly<{ idempotencyKey: string; command: WeekBookCommand }>,
 ): Promise<WeekCommandOutcome> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
-  const outcome = await executeAppointmentCommand(session, {
-    idempotencyKey: input.idempotencyKey,
-    command: { kind: "book", ...input.command, sourceRequestId: null, requestVersion: null },
+  return runAppointmentCommand(input.idempotencyKey, {
+    kind: "book",
+    ...input.command,
+    sourceRequestId: null,
+    requestVersion: null,
   });
-  return landed(outcome);
 }
 
 /** Undo the appointment's latest change: the server reverts it only while
@@ -260,20 +261,15 @@ export async function undoAppointmentChange(
     requestVersion?: number | null;
   }>,
 ): Promise<WeekCommandOutcome> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
-  const outcome = await executeAppointmentCommand(session, {
-    idempotencyKey: input.idempotencyKey,
-    command: {
-      kind: "undo",
-      id: input.id,
-      expectedVersion: input.expectedVersion,
-      requestVersion: input.requestVersion ?? null,
-    },
+  return runAppointmentCommand(input.idempotencyKey, {
+    kind: "undo",
+    id: input.id,
+    expectedVersion: input.expectedVersion,
+    requestVersion: input.requestVersion ?? null,
   });
-  return landed(outcome);
 }
 
-export type CanPlaceAnswer =
+type CanPlaceAnswer =
   | { readonly ok: true; readonly placeable: true }
   | {
       readonly ok: true;
@@ -324,13 +320,6 @@ export async function applySettingsCommand(
   if (outcome.ok && outcome.dryRun !== true) settingsChanged();
   return outcome;
 }
-
-/* The Day view's Hours sheet (issue #353) sets a provider's hours for one day, or for that
-   weekday from the day on, and undoes the change from the toast. The sheet reads the day
-   fresh each time it opens. The scheduling service validates and signs each command, and the
-   database applies the admin gate, the version check, the office-hours bound and the
-   stranded-booking scan. A staff member who reaches these endpoints is refused here and again
-   by the database. */
 
 export async function readDayHoursFor(date: string): Promise<DayHoursOutcome> {
   const session = await requireRole("staff", { unauthenticated: "throw" });

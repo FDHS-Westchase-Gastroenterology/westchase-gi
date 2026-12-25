@@ -194,7 +194,7 @@ export async function sendInvitation(actor: Actor, input: Json): Promise<Maintai
   if (target.userId === GITHUB_OWNER_ID) return failure("conflict");
   if (
     github.initial.maintainers.some(({ userId }) => userId === target.userId) ||
-    github.initial.invitations.some(({ userId }) => userId === target.userId)
+    invitationIsActive(github.initial, target.userId)
   ) {
     return failure("conflict");
   }

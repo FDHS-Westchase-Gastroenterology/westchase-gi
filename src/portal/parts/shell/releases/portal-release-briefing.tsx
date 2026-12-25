@@ -25,8 +25,8 @@ import {
   recordPortalReleaseGuideOpenAction,
 } from "@/domains/releases/actions";
 import type { PortalReleaseActionResult } from "@/domains/releases/actions";
-import { PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract/release-briefing-content";
-import type { PortalReleaseViewState } from "@/domains/releases/contract/release-briefing-content";
+import { PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract";
+import type { PortalReleaseState as PortalReleaseViewState } from "@/domains/releases/contract";
 
 interface PortalNavigator {
   push: (href: string) => void;

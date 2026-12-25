@@ -29,6 +29,31 @@ function isPreProvenanceSchema(error: Readonly<{ code?: string } | null>): boole
   return error?.code === "PGRST204";
 }
 
+function auditRows(entry: Readonly<AuditWrite>, correlationId: string) {
+  const legacy = {
+    actor_email: entry.actorEmail,
+    action: entry.action,
+    entity: entry.entity,
+    entity_id: entry.entityId,
+    detail: entry.detail ?? {},
+  };
+  return { legacy, current: { ...legacy, source: "staff", correlation_id: correlationId } };
+}
+
+async function insertAuditRow(
+  entry: Readonly<AuditWrite>,
+  correlationId: string,
+  failurePrefix: string,
+  client: ServiceClient,
+): Promise<void> {
+  const { current, legacy } = auditRows(entry, correlationId);
+  let { error } = await client.from("audit_log").insert(current);
+  if (isPreProvenanceSchema(error)) {
+    ({ error } = await client.from("audit_log").insert(legacy));
+  }
+  if (error !== null) throw new Error(`${failurePrefix}: ${error.code}`);
+}
+
 /**
  * Every staff-visible mutation writes exactly one audit row. Failures are
  * surfaced to the caller — a mutation whose audit write failed should be
@@ -38,27 +63,7 @@ export async function recordAudit(
   entry: Readonly<AuditWrite>,
   client: ServiceClient = serviceClient(),
 ): Promise<void> {
-  const legacyAuditRow = {
-    actor_email: entry.actorEmail,
-    action: entry.action,
-    entity: entry.entity,
-    entity_id: entry.entityId,
-    detail: entry.detail ?? {},
-  };
-  const auditRow = {
-    ...legacyAuditRow,
-    source: "staff",
-    correlation_id: randomUUID(),
-  };
-  let { error } = await client.from("audit_log").insert(auditRow);
-
-  if (isPreProvenanceSchema(error)) {
-    ({ error } = await client.from("audit_log").insert(legacyAuditRow));
-  }
-
-  if (error !== null) {
-    throw new Error(`Audit write failed: ${error.code}`);
-  }
+  await insertAuditRow(entry, randomUUID(), "Audit write failed", client);
 }
 
 /**
@@ -71,24 +76,14 @@ export async function beginExternalAudit(
   client: ServiceClient = serviceClient(),
 ): Promise<ExternalAudit> {
   const correlationId = randomUUID();
-  const legacyAuditRow = {
-    actor_email: entry.actorEmail,
-    action: entry.action,
-    entity: entry.entity,
-    entity_id: entry.entityId,
-    detail: { ...entry.detail, outcome: "pending" },
-  };
-  const auditRow = {
-    ...legacyAuditRow,
-    source: "staff",
-    correlation_id: correlationId,
-  };
-  let result = await client.from("audit_log").insert(auditRow).select("id").single();
-
+  const { current, legacy } = auditRows(
+    { ...entry, detail: { ...entry.detail, outcome: "pending" } },
+    correlationId,
+  );
+  let result = await client.from("audit_log").insert(current).select("id").single();
   if (isPreProvenanceSchema(result.error)) {
-    result = await client.from("audit_log").insert(legacyAuditRow).select("id").single();
+    result = await client.from("audit_log").insert(legacy).select("id").single();
   }
-
   const parsed = z.object({ id: z.string() }).safeParse(result.data);
   if (result.error !== null || !parsed.success) {
     throw new Error(
@@ -108,25 +103,16 @@ export async function finishExternalAudit(
   detail: JsonObject = {},
   client: ServiceClient = serviceClient(),
 ): Promise<void> {
-  const legacyAuditRow = {
-    actor_email: audit.actorEmail,
-    action: AUDIT_ACTIONS.AUDIT_EXTERNAL_OUTCOME,
-    entity: "audit_log",
-    entity_id: audit.id,
-    detail: { ...detail, outcome },
-  };
-  const auditRow = {
-    ...legacyAuditRow,
-    source: "staff",
-    correlation_id: audit.correlationId,
-  };
-  let { error } = await client.from("audit_log").insert(auditRow);
-
-  if (isPreProvenanceSchema(error)) {
-    ({ error } = await client.from("audit_log").insert(legacyAuditRow));
-  }
-
-  if (error !== null) {
-    throw new Error(`External audit finish failed: ${error.code}`);
-  }
+  await insertAuditRow(
+    {
+      actorEmail: audit.actorEmail,
+      action: AUDIT_ACTIONS.AUDIT_EXTERNAL_OUTCOME,
+      entity: "audit_log",
+      entityId: audit.id,
+      detail: { ...detail, outcome },
+    },
+    audit.correlationId,
+    "External audit finish failed",
+    client,
+  );
 }

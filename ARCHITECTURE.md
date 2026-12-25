@@ -285,7 +285,7 @@ The screen changes state only by calling Server Actions.
 
 | Screen | Reads on load | Changes state through |
 | --- | --- | --- |
-| Home, `/admin` → `portal/screens/home/` | `readHomeList` in `domains/requests/server/home-list.ts`; undelivered notices from `domains/notifications/server/delivery.ts` | The record card, booking, and Add request parts |
+| Home, `/admin` → `portal/screens/home/` | `readHomeList` in `domains/requests/server/home-list.ts`; undelivered notices from `domains/notifications/server/intake-notification.ts` | The record card, booking, and Add request parts |
 | Schedule, `/admin/schedule` → `portal/screens/schedule/` | `domains/scheduling/server/service.ts`, for the view being shown | `domains/scheduling/actions.ts`; a record opened here uses the same parts as Home, and its notes use `domains/requests/actions.ts` |
 | Settings: providers, locations, appointment types → `portal/screens/settings/` | `readSchedulingSettings` in `domains/scheduling/server/service.ts` | `portal/screens/settings/shared/use-settings-command.ts` → `domains/scheduling/actions.ts` |
 | Settings: staff | `domains/staff/server/staff-list.ts` | `domains/staff/actions.ts` |
@@ -1119,11 +1119,11 @@ the adapter or database. The matching change-type check matrix is
 | Signing in and passwords | `domains/staff/sign-in-actions.ts` | `portal/screens/sign-in/`, `domains/staff/server/password-setup.ts` |
 | Navigation and the page frame | `portal/parts/shell/portal-frame.tsx` | `portal/parts/shell/navigation/`, `app/admin/(portal)/layout.tsx` |
 | Tours | `domains/staff/contract/tours.ts` | `portal/parts/shell/onboarding/`, `portal/screens/help/help-screen.tsx` |
-| The release announcement | `domains/releases/contract/release-briefing-content.ts` | `portal/parts/shell/releases/` |
+| The release announcement | `domains/releases/contract.ts` | `portal/parts/shell/releases/` |
 | Activity sentences and filters | `portal/screens/activity/audit-sentences.ts`, `domains/activity/contract/activity-contracts.ts` | `domains/activity/server/activity.ts` (the read, scoped by role), `portal/screens/activity/activity-model.ts` |
 | The administrator's Technical record | `domains/activity/server/technical-record-rows.ts` | `portal/screens/activity/technical/technical-record.tsx` |
 | Review flyers | `domains/practice/review-targets.json` | `portal/screens/flyers/`, `private/review-flyers/`, `scripts/verify-review-flyers.mjs` |
-| Email | `domains/notifications/server/intake-notification.ts`, `domains/notifications/server/recipient-email.ts`, or `domains/staff/server/management-email.ts` for the words | `platform/email/email.ts` for the interface, `platform/email/email-provider.ts` for the adapter |
+| Email | `domains/notifications/server/intake-notification.ts` or `domains/staff/server/management-email.ts` for the words | `platform/email/email.ts` for the interface, `platform/email/email-provider.ts` for the adapter |
 
 ### Across both products
 

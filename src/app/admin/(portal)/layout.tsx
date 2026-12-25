@@ -2,10 +2,7 @@ import { redirect } from "next/navigation";
 
 import { Toaster } from "@/design/ui/toaster";
 import { TooltipProvider } from "@/design/ui/tooltip";
-import {
-  isPortalReleaseEligible,
-  PORTAL_RELEASE_BRIEFING,
-} from "@/domains/releases/contract/release-briefing-content";
+import { isPortalReleaseEligible, PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract";
 import { getPortalReleaseState } from "@/domains/releases/server/release-briefing";
 import { getSessionUser } from "@/platform/session/auth";
 import { TourProvider } from "@/portal/parts/shell/onboarding/tour-runner";

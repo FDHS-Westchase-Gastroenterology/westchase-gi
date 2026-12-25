@@ -56,26 +56,20 @@ function normalizeEmail(email: string): string {
   return email.toLowerCase();
 }
 
-async function deliverStaffSetupLink({
-  email,
-  confirmationUrl,
-  tokenHash,
-  type,
-  userId,
-}: Readonly<{
-  email: string;
-  confirmationUrl: string;
-  tokenHash: string;
-  type: PasswordAuthFlow;
-  userId: string;
-}>): Promise<Exclude<InviteStaffResult, ManagementFailure>> {
-  return sendStaffSetupLink(sendPortalEmail, {
-    email,
-    confirmationUrl,
-    tokenHash,
+async function generateSetupToken(
+  db: ServiceClient,
+  type: PasswordAuthFlow,
+  email: string,
+  userId: string,
+  confirmationUrl: string,
+): Promise<string | null> {
+  const { data, error } = await db.auth.admin.generateLink({
     type,
-    userId,
+    email,
+    options: { redirectTo: confirmationUrl },
   });
+  const tokenHash = data.properties?.hashed_token ?? null;
+  return error !== null || tokenHash === null || data.user.id !== userId ? null : tokenHash;
 }
 
 function authErrorCode(error: Readonly<{ code?: string }> | null): string {
@@ -181,13 +175,8 @@ export async function inviteAccount(
     return authCreateFailure(authErrorCode(createError));
   }
 
-  const { data: generated, error: linkError } = await db.auth.admin.generateLink({
-    type: "invite",
-    email,
-    options: { redirectTo: confirmationUrl },
-  });
-  const tokenHash = generated.properties?.hashed_token ?? null;
-  if (linkError !== null || tokenHash === null || generated.user.id !== user.id) {
+  const tokenHash = await generateSetupToken(db, "invite", email, user.id, confirmationUrl);
+  if (tokenHash === null) {
     return rollbackInvite(db, user.id, "unavailable", "The staff invitation could not be created.");
   }
   const { data: profile, error: profileError } = await db
@@ -224,7 +213,7 @@ export async function inviteAccount(
     return rollbackInvite(db, user.id, "unavailable", "The staff account could not be created.");
   }
 
-  return deliverStaffSetupLink({
+  return sendStaffSetupLink(sendPortalEmail, {
     email,
     confirmationUrl,
     tokenHash,
@@ -292,13 +281,14 @@ export async function resendInvite(
     return failure("unavailable", "The staff invitation could not be renewed.");
   }
 
-  const { data: generated, error: linkError } = await db.auth.admin.generateLink({
+  const tokenHash = await generateSetupToken(
+    db,
     type,
-    email: profile.email,
-    options: { redirectTo: confirmationUrl },
-  });
-  const tokenHash = generated.properties?.hashed_token ?? null;
-  if (linkError !== null || tokenHash === null || generated.user.id !== profile.user_id) {
+    profile.email,
+    profile.user_id,
+    confirmationUrl,
+  );
+  if (tokenHash === null) {
     return failure("unavailable", "The staff invitation could not be renewed.");
   }
   try {
@@ -322,7 +312,7 @@ export async function resendInvite(
     return failure("unavailable", "The staff invitation could not be renewed.");
   }
 
-  return deliverStaffSetupLink({
+  return sendStaffSetupLink(sendPortalEmail, {
     email: profile.email,
     confirmationUrl,
     tokenHash,
@@ -552,7 +542,7 @@ export async function changeRole(
 /** Row shapes mirrored from supabase/migrations. Narrow queries pass Pick<>
  * so the claimed type never exceeds the columns actually selected. */
 
-export interface StaffProfileRow {
+interface StaffProfileRow {
   id: string;
   user_id: string;
   email: string;

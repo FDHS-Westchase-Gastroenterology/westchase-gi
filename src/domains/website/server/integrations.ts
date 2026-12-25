@@ -14,15 +14,36 @@ import type {
 import { jsonSchema } from "@/platform/json";
 import type { Json } from "@/platform/json";
 
-import { GitHubApiError, readGitHubResponse } from "./github-response";
-
 const GITHUB_API = "https://api.github.com";
 const GITHUB_API_VERSION = "2026-03-10";
 const GITHUB_ACCOUNT = "FDHS-Westchase-Gastroenterology";
 export const GITHUB_OWNER_ID = 305283597;
 const GITHUB_REPOSITORY_NAME = "westchase-gi";
 export const GITHUB_REPOSITORY_ID = 1289668601;
-export const CANONICAL_REPOSITORY = `${GITHUB_ACCOUNT}/${GITHUB_REPOSITORY_NAME}`;
+const CANONICAL_REPOSITORY = `${GITHUB_ACCOUNT}/${GITHUB_REPOSITORY_NAME}`;
+
+export class GitHubApiError extends Error {
+  readonly status: number | null;
+  readonly kind: "provider" | "invalid_response";
+
+  constructor(status: number | null, kind: "provider" | "invalid_response" = "provider") {
+    super("GitHub API request failed");
+    this.status = status;
+    this.kind = kind;
+  }
+}
+
+async function readGitHubResponse(response: Response): Promise<{ status: number; data: Json }> {
+  if (!response.ok) throw new GitHubApiError(response.status);
+  if (response.status === 204) return { status: response.status, data: null };
+  const body = await response.text();
+  if (!body) return { status: response.status, data: null };
+  try {
+    return { status: response.status, data: jsonSchema.parse(JSON.parse(body)) };
+  } catch {
+    throw new GitHubApiError(null, "invalid_response");
+  }
+}
 
 interface GitHubMaintainerSnapshot {
   readonly ownerLogin: string;
@@ -31,7 +52,7 @@ interface GitHubMaintainerSnapshot {
   readonly invitations: readonly GitHubMaintainerInvitation[] | null;
 }
 
-export type GitHubMaintainerRead =
+type GitHubMaintainerRead =
   | { state: "not_configured" | "unavailable" }
   | ({ state: "connected" } & GitHubMaintainerSnapshot);
 

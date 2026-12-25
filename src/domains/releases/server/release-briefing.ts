@@ -2,11 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
-import {
-  derivePortalReleaseState,
-  portalReleaseStateRowSchema,
-} from "@/domains/releases/contract/release-state";
-import type { PortalReleaseState } from "@/domains/releases/contract/release-state";
+import { derivePortalReleaseState, portalReleaseStateRowSchema } from "@/domains/releases/contract";
+import type { PortalReleaseState } from "@/domains/releases/contract";
 import { attempt } from "@/platform/database/call";
 import type { CallConnection } from "@/platform/database/call";
 import { serviceClient } from "@/platform/database/service-client";

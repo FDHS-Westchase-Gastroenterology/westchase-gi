@@ -4,8 +4,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import type { AuditEntry } from "@/domains/activity/contract/activity-contracts";
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
-import type { AuditEntry } from "@/domains/activity/contract/audit-entry";
 import { serviceClient } from "@/platform/database/service-client";
 import type { ServiceClient } from "@/platform/database/service-client";
 import { asJsonObject, asJsonString, jsonSchema } from "@/platform/json";

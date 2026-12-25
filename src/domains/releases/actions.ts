@@ -2,7 +2,7 @@
 
 import { requireRole } from "@/platform/session/auth";
 
-import { PORTAL_RELEASE_BRIEFING } from "./contract/release-briefing-content";
+import { PORTAL_RELEASE_BRIEFING } from "./contract";
 import { mutatePortalReleaseState } from "./server/release-briefing";
 import type { PortalReleaseMutation } from "./server/release-briefing";
 

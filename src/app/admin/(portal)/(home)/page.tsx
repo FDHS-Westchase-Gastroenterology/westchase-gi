@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { countUndelivered } from "@/domains/notifications/server/delivery";
+import { countUndelivered } from "@/domains/notifications/server/intake-notification";
 import { readHomeList } from "@/domains/requests/server/home-list";
 import { requireRole } from "@/platform/session/auth";
 import { fullDay } from "@/platform/time/week-calendar";

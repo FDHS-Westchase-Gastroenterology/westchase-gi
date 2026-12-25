@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import type { SendPortalEmail } from "@/platform/email/email";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 
-export type ManagementEmailDelivery =
+type ManagementEmailDelivery =
   | { ok: true; delivery: "accepted" }
   | { ok: true; delivery: "failed"; fallbackSetupUrl: string };
 

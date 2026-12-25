@@ -5,11 +5,23 @@
 import { z } from "zod";
 
 import { jsonObjectSchema, jsonSchema } from "@/platform/json";
+import type { Json } from "@/platform/json";
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
+/** The audit_log columns the Technical record reads. */
+export interface AuditEntry {
+  readonly id: string;
+  readonly actor_email: string;
+  readonly action: string;
+  readonly entity: string;
+  readonly entity_id: string | null;
+  readonly detail: Json;
+  readonly at: string;
+}
+
 /** What a row is about, as the log's chips name it. Computed by the database, which filters on it. */
-export const ACTIVITY_CATEGORIES = [
+const ACTIVITY_CATEGORIES = [
   "appointments",
   "requests",
   "schedule",
@@ -85,7 +97,7 @@ export const activityCursorSchema = z
   .nullable();
 export type ActivityCursor = z.output<typeof activityCursorSchema>;
 
-export const ACTIVITY_SOURCES = ["audit", "scheduling", "patient"] as const;
+const ACTIVITY_SOURCES = ["audit", "scheduling", "patient"] as const;
 
 /**
  * One row of the log, with everything needed to phrase and expand it.
@@ -99,7 +111,7 @@ export const ACTIVITY_SOURCES = ["audit", "scheduling", "patient"] as const;
  * - `detail` is the audit row's detail (null for the other sources); `before` and `after` are
  *   the scheduling or patient record either side of the change.
  */
-export const activityRowSchema = z.object({
+const activityRowSchema = z.object({
   source: z.enum(ACTIVITY_SOURCES),
   id: z.uuid(),
   occurredAt: timestampSchema,
@@ -134,7 +146,7 @@ export const activityRowSchema = z.object({
 });
 export type ActivityRow = z.output<typeof activityRowSchema>;
 
-export const ACTIVITY_FAILURE_CODES = ["unauthorized", "invalid_command", "unavailable"] as const;
+const ACTIVITY_FAILURE_CODES = ["unauthorized", "invalid_command", "unavailable"] as const;
 export type ActivityFailureCode = (typeof ACTIVITY_FAILURE_CODES)[number];
 
 /**
