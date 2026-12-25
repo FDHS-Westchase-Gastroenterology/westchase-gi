@@ -8,8 +8,7 @@ import { cn } from "cn";
    only, repainted through the portal bridge. The sheet is the record's
    inspector: non-modal beside the record card, and undimmed — no scroll
    lock, nothing inert behind it, and no backdrop, because a dimmed page
-   reads as modal and this surface is not one
-   (plans/full-record-sheet-decisions.md, the companion model). On the
+   reads as modal and this surface is not one (the companion model). On the
    sidebar layout the card sits above it, never covered. Enter/exit ride
    --motion-standard over the sheet and base beats in home.css; `instant`
    marks the popup `data-instant` (the attribute Base UI's popovers set on

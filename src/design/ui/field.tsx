@@ -24,12 +24,12 @@ import { Separator } from "./separator";
  * `FieldDescription` and `FieldError` carry a `size` axis. `default` is the
  * registry's text-sm line. `note` is the Add request sheet's quieter line
  * under a field: 13px and snug, and the fix is set at body weight because
- * a leading icon carries its emphasis (design-system/forms.md "Fields").
+ * a leading icon carries its emphasis.
  *
  * Consumers: every form in both products — the staff request form and the
  * request search, the record card's start time, the print chooser, the three
  * settings managers, the three auth forms, and the patient site's
- * AppointmentForm (design-system/forms.md "Fields").
+ * AppointmentForm.
  */
 
 function FieldSet({ className, ...props }: ComponentProps<"fieldset">) {

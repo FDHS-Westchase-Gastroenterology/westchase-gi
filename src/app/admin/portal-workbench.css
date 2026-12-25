@@ -1584,7 +1584,7 @@
    not on .portal-confirm-dialog, because the recipients manager keeps its
    paper and 48% scrim. The frost is
    one surface, briefly open: never reuse it on a large or long-lived one. */
-/* The glass inks (design-system/tokens.md "Recorded exceptions"): the slab runs top to
+/* The glass inks: the slab runs top to
    bottom under the frost; solid is its Reduce Transparency stand-in; the
    shadow and scrim are the navy-slate the sheet floats over. Declared on the
    backdrop too, which does not inherit from its dialog in every browser. */

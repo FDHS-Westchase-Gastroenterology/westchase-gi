@@ -4,7 +4,7 @@ import type { PopoverChangeDetails } from "@/design/ui/popover-behavior";
 /* The surfaces that share the screen, and the rules for dismissing each.
    The full-record sheet is the record's inspector — undimmed and
    non-modal — and the record card is its companion, a popover beside its
-   row (plans/full-record-sheet-decisions.md): staff work the phone with
+   row: staff work the phone with
    both in view, so a press or a focus move into the sheet is work on this
    same record, not a dismissal of the card. A card dragged into a panel
    (use-card-detach.ts) stops being a popover for dismissal too: a panel

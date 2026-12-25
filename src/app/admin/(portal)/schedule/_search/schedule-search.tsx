@@ -38,7 +38,7 @@ import {
    with nobody in it yet, the field says so as soon as it is focused.
 
    No motion: the popup answers a keystroke, and keyboard-initiated
-   actions never animate (design-system/motion.md). The query stays in
+   actions never animate. The query stays in
    this component's state: never in the address, storage or telemetry. */
 
 const SEARCH_REST_MS = 200;

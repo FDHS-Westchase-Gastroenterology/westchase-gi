@@ -17,8 +17,7 @@ import { Separator } from "./separator";
  *
  * Consumer: the staff home's full record sheet, which renders its notes and
  * history as extra-small items in an `ItemGroup` and adds the entry states
- * through its own `.wgi-sheet-items` hook
- * (design-system/surfaces.md "Lists").
+ * through its own `.wgi-sheet-items` hook.
  */
 
 function ItemGroup({ className, ...props }: ComponentProps<"div">) {

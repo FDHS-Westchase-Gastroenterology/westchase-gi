@@ -19,7 +19,7 @@ import { cn } from "cn";
  * mode paint are dropped: no product surface uses them.
  *
  * No motion. A tab answers a click or an arrow key, and keyboard-initiated
- * changes never animate (design-system/motion.md); the pill is painted on
+ * changes never animate; the pill is painted on
  * the chosen tab itself rather than slid under it.
  */
 

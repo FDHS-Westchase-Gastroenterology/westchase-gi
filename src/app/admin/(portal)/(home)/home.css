@@ -10,7 +10,7 @@
    in Display P3 (the layer after the shared paint rule, and .portal-scope in
    globals.css), as the Figma file shows it.
 
-   Three colors say three things (design-system/color.md "Roles", Apple-inspired
+   Three colors say three things (Apple-inspired
    restraint): mint is "you can interact here" and "this is the record",
    teal is keyboard focus, amber is text selected for copying.
 
@@ -446,8 +446,8 @@
   }
 }
 
-/* An applied filter is navy glass (issue #327, Figma section 06 After;
-   design-system/color.md "The glass gradient"): navy-50 to navy-100 under
+/* An applied filter is navy glass (issue #327, Figma section 06 After):
+   navy-50 to navy-100 under
    a 1.2px navy-800 stroke and a white 0.8 highlight. The key reads navy-700
    (5.8 / 5.3 on the two ends), the value slate-950 and the remove mark
    navy-800. A suggestion stays dashed, transparent and in the muted ink, so
@@ -2147,8 +2147,7 @@ a.appt-phone {
 
 /* The wheels are a popover over the month: they sit just above the strip,
    never over the field that raised them (HIG Popovers), and grow out of
-   that field and shrink back into it (design-system/motion.md "Rules of use", spatial
-   consistency). time-picker.tsx sets the transform origin at the
+   that field and shrink back into it. time-picker.tsx sets the transform origin at the
    trigger; the arrival, the exit and the reduced-motion temperament are
    the motion.dev presets in src/design/motion.ts. */
 .wgi-time-sheet {
@@ -2706,8 +2705,7 @@ a.appt-phone {
 
 /* The sheet is the record's inspector: it runs beside the record card,
    undimmed — no backdrop and no blur, because dimming the page says modal
-   and this surface is not one (design-system/overlays.md "Companion
-   surfaces"; Apple HIG's panels and inspectors). The card stays on top of
+   and this surface is not one (Apple HIG's panels and inspectors). The card stays on top of
    the sheet on the sidebar layout, never covered, and it is the wall the
    sheet resizes against (full-record-sheet-geometry.ts).
 
@@ -2722,8 +2720,7 @@ a.appt-phone {
 
    It slides in from off the right edge on the sheet beat (420ms) of the
    standard curve and leaves along the same path on the base beat (240ms):
-   exits are quieter than entrances, and the path in is the path out
-   (design-system/motion.md "Rules of use", spatial consistency). The
+   exits are quieter than entrances, and the path in is the path out. The
    travel is the sheet's width plus its inset, so the floating sheet
    starts and ends wholly off screen. Transitions rather than keyframes,
    so a close during the entrance reverses from wherever the sheet is. The
@@ -4245,7 +4242,7 @@ a.appt-phone {
 }
 
 /* The record's skeleton: the sections' own shapes on the list skeleton's
-   shared opacity loop (DESIGN.md keeps the authored shape; a generic block
+   shared opacity loop (keep the authored shape; a generic block
    is a downgrade). */
 .wgi-sheet-skeleton {
   display: flex;

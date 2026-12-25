@@ -139,7 +139,7 @@ export function HomeDashboard({ lines, nowMs, closedCapped }: HomeDashboardProps
             setSelectedId(id);
             /* The sheet follows the most recently opened card: another
                row's card retargets an open sheet to that record without
-               re-entering (plans/full-record-sheet-decisions.md, Phase 0). */
+               re-entering. */
             if (sheetId !== null && sheetId !== id) {
               window.history.replaceState(null, "", recordHref("request", id));
             }

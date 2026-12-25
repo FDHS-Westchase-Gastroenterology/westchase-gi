@@ -61,7 +61,7 @@
   --wgi-cmd-fill-end: var(--color-slate-50);
   --wgi-cmd-stroke: var(--color-slate-300);
   /* Status badges wear the glass gradient (issue #327, Figma section 06
-     After, node 238:1828; design-system/color.md "The glass gradient"): a
+     After, node 238:1828): a
      vertical fill from ramp step n to n+1, a stroke one step deeper, and
      the first ink that clears 4.5:1 against both ends. Loudness comes from
      where the fill sits on its ramp: New is the loudest, Closed a ghost.

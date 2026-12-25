@@ -19,8 +19,7 @@ import { PopoverContainer } from "./popover-behavior";
  * container context, hover intent, and passes the positioner's placement
  * and collision options through, because each surface knows where it
  * stands; the handle, hover intent and container live in
- * popover-behavior.ts. A list of commands is a menu, and a label is a tooltip
- * (design-system/overlays.md).
+ * popover-behavior.ts. A list of commands is a menu, and a label is a tooltip.
  *
  * Paint is an axis:
  * - `paper` (default): white on a 1px line edge, 16px corners and the
@@ -31,8 +30,7 @@ import { PopoverContainer } from "./popover-behavior";
  *   restates width, corners, inset or shadow where its frame differs.
  * Width and inset belong to the consumer, which knows its content.
  *
- * Motion is its own axis (design-system/components.md "Component API
- * rules"). `wgi` (default): the popover temperament — grows from the
+ * Motion is its own axis. `wgi` (default): the popover temperament — grows from the
  * trigger at scale(0.95) with opacity on the staff home's base beat and
  * leaves on the fast one, both on --motion-standard; Base UI's
  * data-instant (a keyboard open, a dismissal) skips it. `none` is for a

@@ -1,6 +1,5 @@
 // Appointment-request workflow contracts — the UI-facing shape of the
-// To-be state machine defined in
-// Docs/appointment-request-workflow-specification.md (Parts III–IV).
+// To-be state machine.
 //
 // This module is pure and importable from client and server code alike.
 // It owns the vocabulary the staff UI and the command shell share:

@@ -10,7 +10,7 @@ import { cn } from "cn";
  *
  * Consumers: the full record sheet's rules between sections, and the `Field`
  * and `Item` families, which compose it for `FieldSeparator` and
- * `ItemSeparator` (design-system/surfaces.md "Rules and scrolling").
+ * `ItemSeparator`.
  */
 
 function Separator({ className, orientation = "horizontal", ...props }: SeparatorPrimitive.Props) {

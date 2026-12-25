@@ -1,8 +1,7 @@
 import { cva } from "class-variance-authority";
 
 /*
- * The Button recipe, server-safe (design-system/components.md
- * "Component tiers").
+ * The Button recipe, server-safe.
  * Lives apart from button.tsx so zero-JS surfaces (patient-site anchor
  * CTAs) can wear the recipe through className without importing the
  * client component.
@@ -12,8 +11,7 @@ import { cva } from "class-variance-authority";
  *   the warm call to action, outline the quiet secondary, ghost-light
  *   the on-navy ghost.
  * - `size` is geometry. `default`, `lg` and `icon` hold the 44px minimum
- *   target; `sm` renders 36px, an open decision recorded in
- *   design-system/roadmap.md "11. Button sm targets".
+ *   target; `sm` renders 36px, an open decision.
  * - `motion` is animation temperament. The default, `wgi`, is the
  *   authored .btn physics (200ms quint journey, the -2px hover lift,
  *   an instant 0.98 press) — defaults produce the brand, so no call
@@ -32,8 +30,7 @@ import { cva } from "class-variance-authority";
  * read (and commented) on its own; cva joins them back into one string.
  *
  * The consumer notes below are orientation, not a census: file paths only,
- * because line numbers rot. design-system/buttons.md "Variants" carries the
- * counts and keeps them dated.
+ * because line numbers rot.
  */
 export const buttonVariants = cva(
   [
@@ -102,8 +99,7 @@ export const buttonVariants = cva(
       },
       variant: {
         /* Navy primary — every <Button> without a variant prop: portal
-           save/search/sign-in controls, patient AppointmentForm submit.
-           36 files: design-system/buttons.md "Variants". */
+           save/search/sign-in controls, patient AppointmentForm submit. */
         default: [
           // Resting paint
           "bg-primary text-primary-foreground",
@@ -122,7 +118,7 @@ export const buttonVariants = cva(
         /* Quiet secondary — the widest-worn variant (26 files, and four
            more that switch between default and outline): portal
            cancels, pagination, error/not-found, patient back-links, Header,
-           ReviewHub. Full list: design-system/buttons.md "Variants". */
+           ReviewHub. */
         outline: [
           // Resting paint: transparent, inked, inset hairline
           "bg-transparent text-ink shadow-[inset_0_0_0_1.5px_var(--color-line-2)]",

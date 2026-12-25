@@ -2,7 +2,7 @@
 
 Setup, verification, Preview database rules, shadcn CSS reconciliation, and shipping to production.
 For system architecture and module owners, see [ARCHITECTURE.md](ARCHITECTURE.md); for hard agent rules,
-[AGENTS.md](AGENTS.md); for design tokens and UI constraints, [DESIGN.md](DESIGN.md).
+[AGENTS.md](AGENTS.md).
 
 ## Setup
 
@@ -65,7 +65,7 @@ npm run ui:reference:portal -- http://localhost:3000
 | Portal routes / actions / intake | [ARCHITECTURE.md](ARCHITECTURE.md#main-execution-paths) & owning `src/lib/portal/*/contracts.ts` | `npm run test:unit`, `supabase-integration` on exact head |
 | Migrations, RLS, RPCs, or seed | [ARCHITECTURE.md](ARCHITECTURE.md#state-and-persistence) | `verify-schema --target branch`, `npm run test:db`, `npm run db:parity`, green `supabase-integration` |
 | Portal-visible tables/columns | [Portal demo data](#portal-demo-data) | Update `scripts/demo-data/`, run `npm run demo:data -- check` |
-| UI-visible change | [DESIGN.md](DESIGN.md) & [ui-reference/README.md](ui-reference/README.md) | Generate local `ui-reference/` PNGs on demand when comparing surfaces; attach before/after screenshot or short clip in PR |
+| UI-visible change | [ui-reference/README.md](ui-reference/README.md) | Generate local `ui-reference/` PNGs on demand when comparing surfaces; attach before/after screenshot or short clip in PR |
 | CI / dependency automation | `.github/workflows/` & `.github/scripts/` | `node --test .github/scripts/*.test.cjs` |
 
 ## Supabase Preview Branch workflow
@@ -92,7 +92,7 @@ Any migration adding a portal-visible table or column must update `scripts/demo-
 
 ## shadcn registry procedure
 
-`AGENTS.md` and [DESIGN.md](DESIGN.md) own the component rules. Use `import { cn } from "cn";` (`src/lib/utils.ts` re-exports it for `components.json` compatibility).
+`AGENTS.md` owns the component rules. Use `import { cn } from "cn";` (`src/lib/utils.ts` re-exports it for `components.json` compatibility).
 
 **Reconciliation checklist — run after every shadcn CLI command that touches CSS:**
 
