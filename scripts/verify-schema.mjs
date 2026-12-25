@@ -193,14 +193,6 @@ const APPEND_ONLY_TABLES = new Set([
 ]);
 /** The migrations the checks below rely on, oldest dependency first, and what each one brought. */
 const REQUIRED_MIGRATIONS = {
-  "20260906214913_patient_registry_and_request_links": "Patient registry and request-link",
-  "20260906222923_scheduling_providers_and_appointments": "Provider availability and appointment",
-  "20260906231144_patient_billing_ledger": "Patient billing ledger",
-  "20260907000133_complete_request_worklists": "Complete request worklist",
-  "20260907003004_optional_patient_clinical_records": "Optional patient clinical record",
-  "20260907010143_coordinate_requests_and_appointments": "Coordinated request and appointment",
-  "20260930203000_schedule_month_summary": "Schedule month summary",
-  "20260930230000_card_booking_month_availability": "Card booking month availability",
   "20260714224219_close_portal_data_api_and_atomic_audits": "Phase C",
   "20260715023258_complete_staff_onboarding": "Onboarding",
   "20260715025435_serialize_password_reset_deactivation": "Password-reset lock",
@@ -217,13 +209,9 @@ const REQUIRED_MIGRATIONS = {
   "20260729105736_fix_portal_release_guide_timestamp": "Portal release guide fix",
   "20260729172311_add_atomic_call_outcome_undo": "Call-outcome undo",
   "20260802005123_atomic_notification_recipient_mutations": "Recipient-mutations",
-  "20260806120000_appointment_workflow_authority": "Appointment-workflow authority",
-  "20260809214522_prepare_new_request_print_packet": "New-request print-packet",
-  "20260809221925_repair_print_packet_coalesce": "Print-packet coalesce repair",
-  "20260809222335_fix_print_packet_return_statement": "Print-packet return-statement fix",
-  "20260817153511_create_staff_authored_requests": "Staff-request creation",
-  "20260817164844_restrict_receipt_service_grant": "Receipt service-grant restriction",
-  "20260822201152_queue_integrity_call_again_authority": "Queue-integrity call-again",
+  "20261225185500_portal_workflow_and_domains_schema": "Portal workflow and domains schema",
+  "20261225185600_portal_workflow_and_records_rpcs": "Portal workflow and records RPCs",
+  "20261225185700_portal_scheduling_rpcs": "Portal scheduling RPCs",
 };
 
 /** Both in name order, which is the order their queries return. */
