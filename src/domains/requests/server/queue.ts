@@ -47,6 +47,8 @@ const COLUMNS =
   "id, name, phone, location, preferred_time, locale, status, created_at, follow_up_at, legacy_review_required, version, patient_request_links(patient_id)";
 
 const OPEN_STATUSES = ["new", "contacted", "scheduled"] as const satisfies readonly RequestStatus[];
+const OPEN_SET_PAGE_LIMIT = 5_000;
+const WORKLIST_PAGE_LIMIT = 200;
 
 const storedQueueRowSchema = z.object({
   id: z.string(),
@@ -89,14 +91,21 @@ export async function fetchAttentiveOpenRows(
 ): Promise<WorkedQueueRow[]> {
   const rows: WorkedQueueRow[] = [];
   let offset = 0;
-  // Home's filters need the full open set, fetched in bounded pages.
+  let limit = OPEN_SET_PAGE_LIMIT;
+  // Home's filters need the full open set. One page holds it; past that size
+  // The loop keeps reading, so no open request is ever left out.
   for (;;) {
     const page = await readRequestWorklist(
       actor,
-      { statuses: OPEN_STATUSES, offset, limit: 200 },
+      { statuses: OPEN_STATUSES, offset, limit },
       now,
       db,
     );
+    // Until its migration lands, the database refuses a page this large before reading a row.
+    if (!page.ok && page.code === "invalid_query" && limit > WORKLIST_PAGE_LIMIT) {
+      limit = WORKLIST_PAGE_LIMIT;
+      continue;
+    }
     if (!page.ok) throw new Error(`Queue read failed: ${page.code}`);
     rows.push(...page.items);
     if (page.nextOffset === null) return rows;
@@ -129,7 +138,7 @@ const activitySchema = z.array(z.object({ at: z.string(), actor_email: z.string(
 
 /**
  * One request as the worklist reads it: its attention bucket, its newest
- * activity, and who did it, on the same rules as portal_request_worklist_rows
+ * activity, and who did it, on the same rules as portal_read_request_worklist
  * (the newest request audit entry, and the newest one with an actor). Null
  * when the request does not exist; throws on a failed read.
  */

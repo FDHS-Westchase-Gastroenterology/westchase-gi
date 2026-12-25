@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
+import { after } from "next/server";
 import { z } from "zod";
 
 import { createAppointmentNotificationEvents } from "@/domains/notifications/server/intake-notification";
@@ -233,10 +234,17 @@ async function notifyActiveRecipients(client: ServiceClient, requestId: string) 
   );
 }
 
+/**
+ * Stores a patient's request and answers. The staff emails go out through `defer`, which runs
+ * them once the reply has been sent, so the patient never waits for the email provider. A
+ * server killed in between leaves the outbox rows `pending`; Home counts those as delivery
+ * trouble (`deliveryTroubleFilter`). `after` throws outside a request, so tests pass their own.
+ */
 export async function processIntake(
   rawInput: Json | null,
   headers: Headers,
   issueReceipt = false,
+  defer: (task: () => Promise<void>) => void = after,
 ): Promise<IntakeResult> {
   if (honeypotIsFilled(rawInput)) {
     return {
@@ -323,14 +331,19 @@ export async function processIntake(
     ? await issueRequestReceipt(client, requestId, input.locale)
     : undefined;
 
+  // The durable request is authoritative; notification failures never
+  // Downgrade the accepted response. The task catches its own errors because
+  // Next logs whatever escapes it in full.
   try {
-    await notifyActiveRecipients(client, requestId);
-  } catch {
-    // The durable request is authoritative; notification failures never
-    // Downgrade the accepted response.
-    logOperationalFailure("notification fan-out failed", {
-      requestId,
+    defer(async () => {
+      try {
+        await notifyActiveRecipients(client, requestId);
+      } catch {
+        logOperationalFailure("notification fan-out failed", { requestId });
+      }
     });
+  } catch {
+    logOperationalFailure("notification scheduling failed", { requestId });
   }
 
   return {
