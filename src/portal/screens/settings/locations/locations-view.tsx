@@ -11,7 +11,6 @@ import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui
 import { placeUrl } from "@/domains/practice/site";
 import type {
   SchedulingSettings,
-  SettingsConflict,
   SettingsLocation,
   SettingsProvider,
 } from "@/domains/scheduling/contract/settings-contracts";
@@ -20,14 +19,13 @@ import {
   dayRuns,
   longDay,
   placeName,
-  settingsFailureMessage,
   shortName,
   weekRank,
 } from "@/domains/scheduling/hours";
 import { initialsOf } from "@/platform/text/names";
-import { ConflictList, NeedsNewTime } from "@/portal/screens/settings/shared/needs-new-time";
-import { appointmentCount, currentHours } from "@/portal/screens/settings/shared/settings-model";
-import { SettingsSheet } from "@/portal/screens/settings/shared/settings-sheet";
+import { NeedsNewTime } from "@/portal/screens/settings/shared/needs-new-time";
+import { RetireDialog } from "@/portal/screens/settings/shared/retire-dialog";
+import { currentHours } from "@/portal/screens/settings/shared/settings-model";
 import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
@@ -101,91 +99,22 @@ function RetireOfficeDialog({
   send: SettingsSend;
   onClose: () => void;
 }>) {
-  const [blocked, setBlocked] = useState<readonly SettingsConflict[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const place = placeName(location);
 
   async function retire() {
-    setPending(true);
-    setError(null);
-    try {
-      const outcome = await send(
-        { kind: "retire_location", id: location.id, expectedVersion: location.detailsVersion },
-        { quiet: true },
-      );
-      if (outcome.ok) {
-        toast.success(`${place} is retired`);
-        onClose();
-      } else if (outcome.code === "schedule_in_use" && outcome.conflicts !== undefined)
-        setBlocked(outcome.conflicts);
-      else setError(settingsFailureMessage(outcome.code));
-    } finally {
-      setPending(false);
-    }
+    const outcome = await send(
+      { kind: "retire_location", id: location.id, expectedVersion: location.detailsVersion },
+      { quiet: true },
+    );
+    if (outcome.ok) toast.success(`${place} is retired`);
+    return outcome;
   }
 
   return (
-    <SettingsSheet
-      title={blocked === null ? `Retire ${place}?` : `${place} still has bookings`}
-      testId="retire-office-dialog"
-      busy={pending}
-      onClose={onClose}
-      onSubmit={() => {
-        if (blocked === null) void retire();
-        else onClose();
-      }}
-      footer={
-        blocked === null ? (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              data-glass="secondary"
-              data-initial-focus
-              disabled={pending}
-              onClick={onClose}
-            >
-              Keep {place}
-            </Button>
-            <button
-              type="submit"
-              disabled={pending}
-              className="portal-confirm-dialog-destructive min-h-11 disabled:opacity-60"
-            >
-              {pending ? "Retiring…" : "Retire"}
-            </button>
-          </>
-        ) : (
-          <Button type="submit" data-glass="primary" data-initial-focus>
-            Done
-          </Button>
-        )
-      }
-    >
-      {blocked === null ? (
-        <div className="flex flex-col gap-3">
-          <p className="text-[0.875rem] leading-5 text-(--wgi-name-ink)">
-            {place} leaves the schedule and can&apos;t be booked. Every provider&apos;s hours there
-            end today; their hours at other offices stay.
-          </p>
-          {error === null ? null : (
-            <p role="alert" className="settings-notice">
-              {error}
-            </p>
-          )}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <p className="text-[0.875rem] leading-5 text-(--wgi-name-ink)">
-            {appointmentCount(blocked.length)} {blocked.length === 1 ? "is" : "are"} still booked
-            there. Move {blocked.length === 1 ? "it" : "them"} to another office or cancel{" "}
-            {blocked.length === 1 ? "it" : "them"}, then retire {place}.
-          </p>
-          <ConflictList conflicts={blocked} />
-        </div>
-      )}
-    </SettingsSheet>
+    <RetireDialog what="office" name={place} retire={retire} onClose={onClose}>
+      {place} leaves the schedule and can&apos;t be booked. Every provider&apos;s hours there end
+      today; their hours at other offices stay.
+    </RetireDialog>
   );
 }
 

@@ -1,10 +1,7 @@
 "use client";
 
-import { useState } from "react";
-
-import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
-import { Button } from "@/design/ui/button";
 import type { SettingsType } from "@/domains/scheduling/contract/settings-contracts";
+import { ConfirmDialog } from "@/portal/screens/settings/shared/settings-dialog";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 /* Delete an appointment type (issue #352). Only a type no appointment has
@@ -21,76 +18,29 @@ export function DeleteTypeDialog({
   send: SettingsSend;
   onClose: () => void;
 }>) {
-  const [pending, setPending] = useState(false);
-
   async function remove() {
-    setPending(true);
-    try {
-      const outcome = await send({
-        kind: "delete_appointment_type",
-        id: type.id,
-        expectedVersion: type.version,
-      });
-      if (outcome.ok) onClose();
-    } finally {
-      setPending(false);
-    }
+    const outcome = await send({
+      kind: "delete_appointment_type",
+      id: type.id,
+      expectedVersion: type.version,
+    });
+    if (outcome.ok) onClose();
+    return null;
   }
 
   return (
-    <dialog
-      ref={(dialog) => {
-        if (dialog !== null && !dialog.open) showModalWithInitialFocus(dialog);
-      }}
-      aria-modal="true"
-      aria-labelledby="delete-type-title"
-      aria-describedby="delete-type-copy"
-      data-testid="delete-type-dialog"
-      className="portal-confirm-dialog"
-      onKeyDown={keepTabInDialog}
-      onClickCapture={(event) => {
-        event.currentTarget.toggleAttribute("data-instant", event.detail === 0);
-      }}
-      onCancel={(event) => {
-        event.preventDefault();
-        event.currentTarget.toggleAttribute("data-instant", true);
-        if (!pending) onClose();
-      }}
+    <ConfirmDialog
+      testId="delete-type-dialog"
+      title={`Delete ${type.name}?`}
+      keepLabel="Cancel"
+      confirmLabel="Delete type"
+      busyLabel="Deleting…"
+      failure="That didn't go through. Try again."
+      confirm={remove}
+      onClose={onClose}
     >
-      <div className="portal-confirm-dialog-body">
-        <div className="portal-confirm-dialog-heading">
-          <h2 id="delete-type-title" className="portal-confirm-dialog-title">
-            Delete {type.name}?
-          </h2>
-          <button
-            type="button"
-            disabled={pending}
-            className="portal-confirm-dialog-close"
-            onClick={onClose}
-          >
-            Close
-          </button>
-        </div>
-        <p id="delete-type-copy">
-          No appointment has used it. Staff will no longer see it when booking, and this can&apos;t
-          be undone.
-        </p>
-      </div>
-      <div className="portal-confirm-dialog-actions">
-        <Button type="button" data-initial-focus disabled={pending} onClick={onClose}>
-          Cancel
-        </Button>
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => {
-            void remove();
-          }}
-          className="portal-confirm-dialog-destructive min-h-11 disabled:opacity-60"
-        >
-          {pending ? "Deleting…" : "Delete type"}
-        </button>
-      </div>
-    </dialog>
+      No appointment has used it. Staff will no longer see it when booking, and this can&apos;t be
+      undone.
+    </ConfirmDialog>
   );
 }

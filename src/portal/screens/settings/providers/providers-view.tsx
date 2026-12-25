@@ -26,7 +26,7 @@ import { currentHours, providerSubline } from "@/portal/screens/settings/shared/
 import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";
 
 import { AddProviderDialog } from "./add-provider-dialog";
-import { ProfileDialog, RetireDialog } from "./profile-dialogs";
+import { ProfileDialog, RetireProviderDialog } from "./profile-dialogs";
 import { TimeOff } from "./time-off";
 import { WeeklyHours } from "./weekly-hours";
 
@@ -372,7 +372,7 @@ function ProviderDetail({
         />
       ) : null}
       {dialog === "retire" ? (
-        <RetireDialog
+        <RetireProviderDialog
           provider={provider}
           send={send}
           onClose={() => {

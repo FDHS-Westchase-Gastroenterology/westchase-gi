@@ -3,13 +3,12 @@
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
-import { Button } from "@/design/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import { addNotificationRecipient, updateRecipientLabel } from "@/domains/notifications/actions";
 import type { Recipient } from "@/domains/notifications/contract";
 import type { DeliveryOutcome } from "@/platform/email/email";
+import { FormDialog } from "@/portal/screens/settings/shared/settings-dialog";
 
 /* Add an address, or rename one (issue #355, Figma St6). Adding opens from
    the header through the address (?add=1), so Back closes it; the label is
@@ -97,92 +96,49 @@ export function RecipientDialog({
   }
 
   return (
-    <dialog
-      ref={(dialog) => {
-        if (dialog !== null && !dialog.open) showModalWithInitialFocus(dialog);
-      }}
-      aria-modal="true"
-      aria-labelledby="recipient-dialog-title"
-      aria-describedby="recipient-dialog-lead"
-      data-testid="recipient-dialog"
-      className="portal-confirm-dialog"
-      onKeyDown={keepTabInDialog}
-      onClickCapture={(event) => {
-        event.currentTarget.toggleAttribute("data-instant", event.detail === 0);
-      }}
-      onCancel={(event) => {
-        event.preventDefault();
-        event.currentTarget.toggleAttribute("data-instant", true);
-        if (!pending) onLeave();
+    <FormDialog
+      testId="recipient-dialog"
+      title={editing === null ? "Add an email" : "Edit label"}
+      lead={
+        editing === null ? (
+          "It gets an email for each new request, and a confirmation email now."
+        ) : (
+          <span data-ui-redact>{editing.email}</span>
+        )
+      }
+      busy={pending}
+      submitLabel={SUBMIT_LABEL[editing === null ? "add" : "rename"][pending ? "pending" : "idle"]}
+      onClose={onLeave}
+      onSubmit={() => {
+        void submit();
       }}
     >
-      <form
-        className="contents"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        <div className="portal-confirm-dialog-body">
-          <div className="portal-confirm-dialog-heading">
-            <div>
-              <h2 id="recipient-dialog-title" className="portal-confirm-dialog-title">
-                {editing === null ? "Add an email" : "Edit label"}
-              </h2>
-              <p id="recipient-dialog-lead" className="settings-dialog-lead">
-                {editing === null ? (
-                  "It gets an email for each new request, and a confirmation email now."
-                ) : (
-                  <span data-ui-redact>{editing.email}</span>
-                )}
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={pending}
-              className="portal-confirm-dialog-close"
-              onClick={onLeave}
-            >
-              Close
-            </button>
-          </div>
-          <FieldGroup>
-            {editing === null ? (
-              <EmailField
-                inputRef={emailRef}
-                value={email}
-                error={emailError}
-                disabled={pending}
-                onChange={(next) => {
-                  setEmail(next);
-                  if (emailError !== null) setEmailError(null);
-                }}
-              />
-            ) : null}
-            <LabelField
-              inputRef={labelRef}
-              value={label}
-              error={labelError}
-              renaming={editing !== null}
-              disabled={pending}
-              onChange={(next) => {
-                setLabel(next);
-                if (labelError !== null) setLabelError(null);
-              }}
-            />
-          </FieldGroup>
-        </div>
-        <div className="portal-confirm-dialog-actions">
-          <Button type="button" variant="outline" disabled={pending} onClick={onLeave}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={pending}>
-            {SUBMIT_LABEL[editing === null ? "add" : "rename"][pending ? "pending" : "idle"]}
-          </Button>
-        </div>
-      </form>
-    </dialog>
+      <FieldGroup>
+        {editing === null ? (
+          <EmailField
+            inputRef={emailRef}
+            value={email}
+            error={emailError}
+            disabled={pending}
+            onChange={(next) => {
+              setEmail(next);
+              if (emailError !== null) setEmailError(null);
+            }}
+          />
+        ) : null}
+        <LabelField
+          inputRef={labelRef}
+          value={label}
+          error={labelError}
+          renaming={editing !== null}
+          disabled={pending}
+          onChange={(next) => {
+            setLabel(next);
+            if (labelError !== null) setLabelError(null);
+          }}
+        />
+      </FieldGroup>
+    </FormDialog>
   );
 }
 

@@ -26,6 +26,7 @@ import {
 } from "@/domains/scheduling/hours";
 import { addDays } from "@/platform/time/week-calendar";
 import { ConflictList } from "@/portal/screens/settings/shared/needs-new-time";
+import { SettingsError } from "@/portal/screens/settings/shared/settings-error";
 import { appointmentCount } from "@/portal/screens/settings/shared/settings-model";
 import { SettingsSheet } from "@/portal/screens/settings/shared/settings-sheet";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
@@ -505,11 +506,7 @@ export function HoursEditorDialog({
               />
             ))}
           </ul>
-          {error === null ? null : (
-            <p role="alert" className="settings-notice">
-              {error}
-            </p>
-          )}
+          <SettingsError message={error} />
         </div>
       ) : (
         <ConflictStep conflicts={conflicts} name={provider.name} />

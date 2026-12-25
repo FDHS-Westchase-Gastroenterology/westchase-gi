@@ -1,11 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
 import { Check } from "@/design/icons";
-import { Button } from "@/design/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import {
@@ -25,6 +22,8 @@ import type {
   SettingsType,
 } from "@/domains/scheduling/contract/settings-contracts";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
+import { SettingsSheet, SheetActions } from "@/portal/screens/settings/shared/settings-sheet";
+import { useLeaveAddress } from "@/portal/screens/settings/shared/use-leave-address";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 /* Add or edit an appointment type (issue #352, Figma St3). The header's Add
@@ -70,7 +69,7 @@ export function TypeEditorDialog({
   providers: readonly SettingsProvider[];
   send: SettingsSend;
 }>) {
-  const router = useRouter();
+  const leave = useLeaveAddress("add", "type", "field");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [picker, setPicker] = useState<Picker | null>(null);
   const [name, setName] = useState(() => type?.name ?? "");
@@ -129,13 +128,6 @@ export function TypeEditorDialog({
       </Field>
     );
   }
-  const title = type === null ? "Add type" : `Edit ${type.name}`;
-
-  function leave() {
-    const address = new URL(window.location.href);
-    for (const key of ["add", "type", "field"]) address.searchParams.delete(key);
-    router.replace(`${address.pathname}${address.search}`, { scroll: false });
-  }
 
   async function save() {
     if (!valid) return;
@@ -192,163 +184,113 @@ export function TypeEditorDialog({
   }
 
   return (
-    <dialog
-      ref={(dialog) => {
-        dialogRef.current = dialog;
-        if (dialog !== null && !dialog.open) {
-          dialog.toggleAttribute(
-            "data-instant",
-            document.activeElement?.matches(":focus-visible") === true,
-          );
-          showModalWithInitialFocus(dialog);
-        }
+    <SettingsSheet
+      title={type === null ? "Add type" : `Edit ${type.name}`}
+      testId="type-editor-dialog"
+      className="settings-type-editor"
+      dialogRef={dialogRef}
+      busy={pending && picker === null}
+      onClose={() => {
+        /* Escape in an open list closes the list, not the sheet. */
+        if (picker === null) leave();
+        else setPicker(null);
       }}
-      aria-modal="true"
-      aria-labelledby="type-editor-title"
-      data-testid="type-editor-dialog"
-      className="portal-confirm-dialog wgi-glass-sheet settings-type-editor"
-      onKeyDown={keepTabInDialog}
-      onPointerDownCapture={(event) => {
-        event.currentTarget.toggleAttribute("data-instant", false);
+      onSubmit={() => {
+        void save();
       }}
-      onKeyDownCapture={(event) => {
-        event.currentTarget.toggleAttribute("data-instant", true);
-      }}
-      onCancel={(event) => {
-        event.preventDefault();
-        event.currentTarget.toggleAttribute("data-instant", true);
-        if (picker !== null) {
-          setPicker(null);
-          return;
-        }
-        if (!pending) leave();
-      }}
+      footer={
+        <SheetActions
+          busy={pending}
+          valid={valid}
+          submitLabel={pending ? "Saving…" : type === null ? "Add type" : "Save"}
+          onCancel={() => {
+            leave();
+          }}
+        />
+      }
     >
-      <form
-        className="contents"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <header className="wgi-glass-sheet-header">
-          <h2 id="type-editor-title">{title}</h2>
-        </header>
-        <div className="wgi-glass-well">
-          <FieldGroup className="wgi-settings">
-            <Field>
-              <FieldLabel htmlFor="type-name-input">Name</FieldLabel>
-              <Input
-                id="type-name-input"
-                data-initial-focus
-                required
-                maxLength={120}
-                autoComplete="off"
-                placeholder="Procedure consult"
-                value={name}
-                onChange={(event) => {
-                  setName(event.target.value);
-                }}
-              />
-            </Field>
-            <Field>
-              <FieldLabel id="type-icon-label">Icon</FieldLabel>
-              <ToggleGroup
-                value={[icon]}
-                aria-labelledby="type-icon-label"
-                className="flex-wrap gap-1.5"
-                onValueChange={(next: readonly string[]) => {
-                  const [chosen] = next;
-                  if (isIcon(chosen)) setIcon(chosen);
-                }}
-              >
-                {APPOINTMENT_TYPE_ICONS.map((choice) => (
-                  <ToggleGroupItem
-                    key={choice}
-                    value={choice}
-                    aria-label={ICON_NAMES[choice]}
-                    className="settings-icon-choice"
-                  >
-                    <TypeIcon icon={choice} className="size-[1.125rem]" />
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </Field>
-            {minutesField("length", "Length", length, withValue(LENGTHS, length), setLength)}
-            <div className="settings-type-extras">
-              {minutesField(
-                "before",
-                "Prep time before",
-                before,
-                withValue(EXTRAS, before),
-                setBefore,
-              )}
-              {minutesField(
-                "after",
-                "Clean-up time after",
-                after,
-                withValue(EXTRAS, after),
-                setAfter,
-              )}
-            </div>
-            {before + after === 0 ? null : (
-              <FieldDescription>
-                The provider is held {before + length + after} minutes for each visit.
-              </FieldDescription>
-            )}
-            <Field>
-              <FieldLabel htmlFor="type-description-input">What it is for</FieldLabel>
-              <Textarea
-                id="type-description-input"
-                maxLength={200}
-                rows={2}
-                placeholder="Before a colonoscopy or upper endoscopy."
-                value={description}
-                onChange={(event) => {
-                  setDescription(event.target.value);
-                }}
-              />
-            </Field>
-            <Field>
-              <FieldLabel id="type-providers-label">Seen by</FieldLabel>
-              <ToggleGroup
-                multiple
-                value={[...providerIds]}
-                aria-labelledby="type-providers-label"
-                className="flex-wrap"
-                onValueChange={(next: readonly string[]) => {
-                  setProviderIds(next);
-                }}
-              >
-                {providers.map((provider) => (
-                  <ToggleGroupItem
-                    key={provider.id}
-                    value={provider.id}
-                    className="settings-type-pill"
-                  >
-                    <Check aria-hidden="true" className="settings-type-pill-check size-3.5" />
-                    {provider.name}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </Field>
-          </FieldGroup>
-        </div>
-        <div className="portal-confirm-dialog-actions wgi-glass-footer">
-          <Button
-            type="button"
-            variant="outline"
-            data-glass="secondary"
-            disabled={pending}
-            onClick={leave}
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="type-name-input">Name</FieldLabel>
+          <Input
+            id="type-name-input"
+            data-initial-focus
+            required
+            maxLength={120}
+            autoComplete="off"
+            placeholder="Procedure consult"
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+            }}
+          />
+        </Field>
+        <Field>
+          <FieldLabel id="type-icon-label">Icon</FieldLabel>
+          <ToggleGroup
+            value={[icon]}
+            aria-labelledby="type-icon-label"
+            className="flex-wrap gap-1.5"
+            onValueChange={(next: readonly string[]) => {
+              const [chosen] = next;
+              if (isIcon(chosen)) setIcon(chosen);
+            }}
           >
-            Cancel
-          </Button>
-          <Button type="submit" data-glass="primary" disabled={!valid || pending}>
-            {pending ? "Saving…" : type === null ? "Add type" : "Save"}
-          </Button>
+            {APPOINTMENT_TYPE_ICONS.map((choice) => (
+              <ToggleGroupItem
+                key={choice}
+                value={choice}
+                aria-label={ICON_NAMES[choice]}
+                className="settings-icon-choice"
+              >
+                <TypeIcon icon={choice} className="size-[1.125rem]" />
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </Field>
+        {minutesField("length", "Length", length, withValue(LENGTHS, length), setLength)}
+        <div className="settings-type-extras">
+          {minutesField("before", "Prep time before", before, withValue(EXTRAS, before), setBefore)}
+          {minutesField("after", "Clean-up time after", after, withValue(EXTRAS, after), setAfter)}
         </div>
-      </form>
-    </dialog>
+        {before + after === 0 ? null : (
+          <FieldDescription>
+            The provider is held {before + length + after} minutes for each visit.
+          </FieldDescription>
+        )}
+        <Field>
+          <FieldLabel htmlFor="type-description-input">What it is for</FieldLabel>
+          <Textarea
+            id="type-description-input"
+            maxLength={200}
+            rows={2}
+            placeholder="Before a colonoscopy or upper endoscopy."
+            value={description}
+            onChange={(event) => {
+              setDescription(event.target.value);
+            }}
+          />
+        </Field>
+        <Field>
+          <FieldLabel id="type-providers-label">Seen by</FieldLabel>
+          <ToggleGroup
+            multiple
+            value={[...providerIds]}
+            aria-labelledby="type-providers-label"
+            className="flex-wrap"
+            onValueChange={(next: readonly string[]) => {
+              setProviderIds(next);
+            }}
+          >
+            {providers.map((provider) => (
+              <ToggleGroupItem key={provider.id} value={provider.id} className="settings-type-pill">
+                <Check aria-hidden="true" className="settings-type-pill-check size-3.5" />
+                {provider.name}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </Field>
+      </FieldGroup>
+    </SettingsSheet>
   );
 }

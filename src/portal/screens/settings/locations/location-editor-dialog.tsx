@@ -1,9 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button } from "@/design/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import { NativeSelect } from "@/design/ui/native-select";
@@ -22,8 +20,10 @@ import {
   shortName,
 } from "@/domains/scheduling/hours";
 import { ConflictList } from "@/portal/screens/settings/shared/needs-new-time";
+import { SettingsError } from "@/portal/screens/settings/shared/settings-error";
 import { appointmentCount, weekdayList } from "@/portal/screens/settings/shared/settings-model";
-import { SettingsSheet } from "@/portal/screens/settings/shared/settings-sheet";
+import { SettingsSheet, SheetActions } from "@/portal/screens/settings/shared/settings-sheet";
+import { useLeaveAddress } from "@/portal/screens/settings/shared/use-leave-address";
 import type {
   SettingsSend,
   SettingsUndo,
@@ -273,7 +273,7 @@ export function LocationEditorDialog({
   location: SettingsLocation;
   send: SettingsSend;
 }>) {
-  const router = useRouter();
+  const leave = useLeaveAddress("edit");
   const [address, setAddress] = useState<Address>(() => ({
     name: location.name,
     street: location.street ?? "",
@@ -294,12 +294,6 @@ export function LocationEditorDialog({
     POSTAL.test(address.postal.trim()) &&
     openDays.length > 0 &&
     openDays.every((day) => day.closeMinute > day.openMinute);
-
-  function leave() {
-    const here = new URL(window.location.href);
-    here.searchParams.delete("edit");
-    router.replace(`${here.pathname}${here.search}`, { scroll: false });
-  }
 
   function command(keepBooked: boolean, dryRun: boolean) {
     const values = {
@@ -403,28 +397,25 @@ export function LocationEditorDialog({
       testId="location-editor-dialog"
       className="settings-location-editor"
       busy={pending}
-      onClose={leave}
+      onClose={() => {
+        leave();
+      }}
       onSubmit={() => {
         void submit();
       }}
       footer={
-        <>
-          <Button
-            type="button"
-            variant="outline"
-            data-glass="secondary"
-            disabled={pending}
-            onClick={() => {
-              if (review === null) leave();
-              else setReview(null);
-            }}
-          >
-            {review === null ? "Cancel" : "Back"}
-          </Button>
-          <Button type="submit" data-glass="primary" disabled={!valid || pending}>
-            {pending ? "Saving…" : review === null ? "Save" : "Save and update their hours"}
-          </Button>
-        </>
+        <SheetActions
+          busy={pending}
+          valid={valid}
+          submitLabel={
+            pending ? "Saving…" : review === null ? "Save" : "Save and update their hours"
+          }
+          cancelLabel={review === null ? "Cancel" : "Back"}
+          onCancel={() => {
+            if (review === null) leave();
+            else setReview(null);
+          }}
+        />
       }
     >
       <div
@@ -447,11 +438,7 @@ export function LocationEditorDialog({
         ) : (
           <OfficeReview review={review} />
         )}
-        {error === null ? null : (
-          <p role="alert" className="settings-notice">
-            {error}
-          </p>
-        )}
+        <SettingsError message={error} />
       </div>
     </SettingsSheet>
   );

@@ -5,9 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
 import { Ellipsis, Mail } from "@/design/icons";
-import { Button } from "@/design/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/design/ui/empty";
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
 import { Switch } from "@/design/ui/switch";
@@ -20,6 +18,8 @@ import {
 import { RECIPIENTS_INTRO } from "@/domains/notifications/contract";
 import type { Recipient, TestNotificationResult } from "@/domains/notifications/contract";
 import type { DeliveryOutcome } from "@/platform/email/email";
+import { ConfirmDialog } from "@/portal/screens/settings/shared/settings-dialog";
+import { useLeaveAddress } from "@/portal/screens/settings/shared/use-leave-address";
 
 import { RecipientDialog } from "./recipient-dialog";
 
@@ -95,14 +95,9 @@ export function NotificationsView({
   preview: EmailPreview;
 }>) {
   const router = useRouter();
+  const leaveAdd = useLeaveAddress("add");
   const [editing, setEditing] = useState<Recipient | null>(null);
   const [removing, setRemoving] = useState<Recipient | null>(null);
-
-  function leaveAdd() {
-    const address = new URL(window.location.href);
-    address.searchParams.delete("add");
-    router.replace(`${address.pathname}${address.search}`, { scroll: false });
-  }
 
   async function toggle(recipient: Readonly<Recipient>, active: boolean) {
     const result = await toggleNotificationRecipient({ recipientId: recipient.id, active });
@@ -435,88 +430,33 @@ function RemoveRecipientDialog({
   onClose: () => void;
   onDone: () => void;
 }>) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const name = nameOf(recipient);
 
-  async function confirm() {
-    setPending(true);
-    setError(null);
-    try {
-      const result = await removeNotificationRecipient({ id: recipient.id });
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      toast.success(`${name} removed`);
-      onDone();
-    } catch {
-      setError("That address couldn't be removed. Try again.");
-    } finally {
-      setPending(false);
-    }
+  async function remove() {
+    const result = await removeNotificationRecipient({ id: recipient.id });
+    if (!result.ok) return result.error;
+    toast.success(`${name} removed`);
+    onDone();
+    return null;
   }
 
   return (
-    <dialog
-      ref={(dialog) => {
-        if (dialog !== null && !dialog.open) showModalWithInitialFocus(dialog);
-      }}
-      aria-modal="true"
-      aria-labelledby="remove-recipient-title"
-      aria-describedby="remove-recipient-copy"
-      data-testid="remove-recipient-dialog"
-      className="portal-confirm-dialog"
-      onKeyDown={keepTabInDialog}
-      onClickCapture={(event) => {
-        event.currentTarget.toggleAttribute("data-instant", event.detail === 0);
-      }}
-      onCancel={(event) => {
-        event.preventDefault();
-        event.currentTarget.toggleAttribute("data-instant", true);
-        if (!pending) onClose();
-      }}
+    <ConfirmDialog
+      testId="remove-recipient-dialog"
+      title={
+        <>
+          Remove <span data-ui-redact>{name}</span>?
+        </>
+      }
+      keepLabel="Keep it"
+      confirmLabel="Remove"
+      busyLabel="Removing…"
+      failure="That address couldn't be removed. Try again."
+      confirm={remove}
+      onClose={onClose}
     >
-      <div className="portal-confirm-dialog-body">
-        <div className="portal-confirm-dialog-heading">
-          <h2 id="remove-recipient-title" className="portal-confirm-dialog-title">
-            Remove <span data-ui-redact>{name}</span>?
-          </h2>
-          <button
-            type="button"
-            disabled={pending}
-            className="portal-confirm-dialog-close"
-            onClick={onClose}
-          >
-            Close
-          </button>
-        </div>
-        <p id="remove-recipient-copy">
-          <span data-ui-redact>{recipient.email}</span> stops getting request emails. To pause it
-          for a while instead, turn its switch off.
-        </p>
-        {error === null ? null : (
-          <p role="alert" className="settings-notice">
-            {error}
-          </p>
-        )}
-      </div>
-      <div className="portal-confirm-dialog-actions">
-        <Button type="button" data-initial-focus disabled={pending} onClick={onClose}>
-          Keep it
-        </Button>
-        <button
-          type="button"
-          data-action="confirm-remove"
-          disabled={pending}
-          onClick={() => {
-            void confirm();
-          }}
-          className="portal-confirm-dialog-destructive min-h-11 disabled:opacity-60"
-        >
-          {pending ? "Removing…" : "Remove"}
-        </button>
-      </div>
-    </dialog>
+      <span data-ui-redact>{recipient.email}</span> stops getting request emails. To pause it for a
+      while instead, turn its switch off.
+    </ConfirmDialog>
   );
 }
