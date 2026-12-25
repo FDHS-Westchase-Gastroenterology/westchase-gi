@@ -3,8 +3,7 @@
 import { useId, useReducer } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
-import { Phone, PhoneOff } from "@/design/icons";
-import { ChevronGlyph, CloseGlyph, PhoneGlyph } from "@/design/icons/glyphs";
+import { ChevronRight, Phone, PhoneOff, X } from "@/design/icons";
 import { CalendarDay } from "@/design/ui/calendar";
 import { Field, FieldLabel } from "@/design/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/design/ui/radio-group";
@@ -247,7 +246,7 @@ function RecordFoot({
           }}
         >
           {fullOpen ? "Hide full record" : "Open full record"}
-          <ChevronGlyph size={14} />
+          <ChevronRight width={14} height={14} />
         </button>
       )}
       {children}
@@ -359,11 +358,11 @@ export function RecordCard({
             aria-label="Close record card"
             onClick={onClose}
           >
-            <CloseGlyph size={16} />
+            <X width={16} height={16} />
           </button>
         </div>
         <a href={line.tel} className="wgi-record-call" data-ui-redact="patient-contact">
-          <PhoneGlyph size={15} />
+          <Phone width={15} height={15} />
           {line.phoneDisplay}
         </a>
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import { CloseGlyph, PhoneGlyph } from "@/design/icons/glyphs";
+import { Phone, X } from "@/design/icons";
 import { isMailbox } from "@/platform/text/mailbox";
 
 import { useSheetResize } from "./full-record-sheet-geometry";
@@ -134,7 +134,7 @@ export function SheetTitleRow({ name }: Readonly<{ name: string }>) {
       <HomeSheetClose
         render={<button type="button" className="wgi-sheet-close" aria-label="Close full record" />}
       >
-        <CloseGlyph size={16} />
+        <X width={16} height={16} />
       </HomeSheetClose>
     </>
   );
@@ -162,7 +162,7 @@ export function SheetContactRow({
         <span className="wgi-sheet-empty">No phone on file</span>
       ) : (
         <a href={tel} className="wgi-record-call wgi-sheet-call" data-ui-redact="patient-contact">
-          <PhoneGlyph size={15} />
+          <Phone width={15} height={15} />
           {phoneDisplay}
         </a>
       )}
