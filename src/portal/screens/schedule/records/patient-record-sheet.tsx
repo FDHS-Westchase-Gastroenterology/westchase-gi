@@ -36,7 +36,6 @@ import type { RecordHint } from "@/portal/screens/schedule/appointments/week-car
 import { PatientRecordFoot } from "./patient-booking-card";
 import {
   birthLabel,
-  cameToUs,
   dateLabel,
   isToday,
   patientStanding,
@@ -48,6 +47,7 @@ import {
   visitWord,
 } from "./patient-record-model";
 import type { VisitGroups } from "./patient-record-model";
+import { RequestOrigin, RequestUnread } from "./request-read";
 
 import "@/portal/parts/request-record/request-record.css";
 import "./patient-record.css";
@@ -348,48 +348,14 @@ function Standing({
 function RequestTab({ line }: Readonly<{ line: Readonly<HomeLine> }>) {
   const { outcome, record, retry } = useRecordRead(line, line.id);
   const sections = useMemo(() => (record === null ? null : recordSections(record)), [record]);
-  if (outcome === null) {
-    return (
-      <div className="wgi-sheet-skeleton" role="status">
-        <span className="sr-only">Loading the request</span>
-        <i data-stands-for="section-title" />
-        <i data-stands-for="detail-row" />
-        <i data-stands-for="detail-value" />
-      </div>
-    );
-  }
   if (record === null || sections === null) {
-    return (
-      <div className="wgi-sheet-state" role="alert">
-        <p className="wgi-sheet-state-title">
-          {outcome.kind === "gone"
-            ? "This request no longer exists."
-            : "The request could not be loaded."}
-        </p>
-        {outcome.kind === "gone" ? null : (
-          <Button type="button" variant="outline" size="sm" className="mt-3" onClick={retry}>
-            Try again
-          </Button>
-        )}
-      </div>
-    );
+    return <RequestUnread outcome={outcome} onRetry={retry} />;
   }
   return (
     <>
       <PatientMessage message={record.message?.trim() ?? ""} />
       {sections.latestNote === null ? null : <LatestNoteBlock note={sections.latestNote} />}
-      <section className="wgi-sheet-section" aria-labelledby="wgi-sheet-origin-label">
-        <h3 id="wgi-sheet-origin-label" className="wgi-sheet-label">
-          How they came to us
-        </h3>
-        <p className="wgi-sheet-origin">
-          <span>{cameToUs(record)}</span>
-          <Link href={`/admin?request=${record.id}`} className="wgi-sheet-history-link">
-            History · {sections.rowCount}
-            <ChevronRight aria-hidden="true" />
-          </Link>
-        </p>
-      </section>
+      <RequestOrigin title="How they came to us" record={record} rowCount={sections.rowCount} />
     </>
   );
 }

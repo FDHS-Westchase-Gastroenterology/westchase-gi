@@ -16,13 +16,11 @@ import "@/portal/screens/schedule/week/schedule-week.css";
    failure line, one command in flight at a time, and the undo toast a
    landed command raises on the week and the day. */
 
-/** The words a command's toast says once it lands: the week's sentence is
-   the subject and the rest; the day's headline drops what its detail line,
-   when and where, already says. */
+/** The words a command's toast says once it lands. */
 export interface Said {
   readonly subject: string;
   readonly rest: string;
-  /** The day's headline when it is shorter than the sentence: "X is booked". */
+  /** The headline when it is shorter than subject and rest: "X is booked". */
   readonly headline?: string;
   /** The line under the headline. */
   readonly detail: string | null;
@@ -36,9 +34,7 @@ export interface Said {
 export interface Landed {
   readonly id: string;
   readonly version: number;
-  /** "James Okonkwo is booked at 2:00 PM.": the week's toast. */
-  readonly message: string;
-  /** "James Okonkwo is booked": the day's toast, over its detail. */
+  /** "James Okonkwo is booked": the toast, over its detail. */
   readonly headline: string;
   readonly detail: string | null;
   /** The request the command moved with the appointment; its Undo sends
@@ -46,7 +42,7 @@ export interface Landed {
   readonly request: WeekCommandRequest | null;
 }
 
-export type DoneHandler = (message: string, landed: Landed) => void;
+export type DoneHandler = (landed: Landed) => void;
 
 /** Who a record opens on before it is read: its header is never empty. */
 export interface RecordHint {
@@ -88,11 +84,9 @@ export function useCommand(onDone: DoneHandler) {
       try {
         const outcome = await attempt(crypto.randomUUID());
         if (outcome.ok) {
-          const message = `${said.subject}${said.rest}.`;
-          onDone(message, {
+          onDone({
             id: outcome.id,
             version: outcome.version,
-            message,
             headline: said.headline ?? `${said.subject}${said.rest}`,
             detail: said.detailAfter?.(outcome.request) ?? said.detail,
             request: outcome.request,
@@ -124,9 +118,7 @@ export function useCommand(onDone: DoneHandler) {
    so the server can tell the change is still the latest. */
 export function useUndoLanded() {
   const router = useRouter();
-  return function landed(
-    change: Readonly<Pick<Landed, "id" | "version" | "headline" | "detail" | "request">>,
-  ) {
+  return function landed(change: Readonly<Landed>) {
     const idempotencyKey = crypto.randomUUID();
     showUndoToast({
       headline: change.headline,

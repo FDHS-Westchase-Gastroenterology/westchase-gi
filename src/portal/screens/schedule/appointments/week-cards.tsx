@@ -1,12 +1,15 @@
 "use client";
 
-import { PopoverArrow, PopoverContent } from "@/design/ui/popover";
+import { Popover, PopoverArrow, PopoverContent } from "@/design/ui/popover";
+import type { PopoverHandle } from "@/design/ui/popover-behavior";
 import type {
   WeekAppointmentCell,
   WeekOpenCell,
 } from "@/portal/screens/schedule/grid/schedule-week-model";
+import { useSchedulePeople } from "@/portal/screens/schedule/search/schedule-people";
 
 import { AppointmentCard } from "./week-appointment-card";
+import { useUndoLanded } from "./week-card-parts";
 import type { CardHandlers } from "./week-card-parts";
 import { OpenTimeCard } from "./week-open-card";
 
@@ -39,7 +42,56 @@ export type WeekCardPayload =
 
 const CARD_COLLISION = { side: "flip", align: "shift", fallbackAxisSide: "end" } as const;
 
-export function WeekCardPopup({
+/** The one card a view's cells share, opened on a cell through `card`. */
+export function WeekCardPopover({
+  card,
+  keyed,
+  rescheduling = null,
+  onClosed,
+}: Readonly<{
+  card: PopoverHandle<WeekCardPayload>;
+  /** Opened from the keyboard: the card appears and leaves at once. */
+  keyed: boolean;
+  /** The appointment whose card opens on its Reschedule face. */
+  rescheduling?: string | null;
+  onClosed?: () => void;
+}>) {
+  const { openRecord } = useSchedulePeople();
+  const landed = useUndoLanded();
+  return (
+    <Popover
+      handle={card}
+      onOpenChange={(open) => {
+        if (!open) onClosed?.();
+      }}
+    >
+      {({ payload }) =>
+        payload === undefined ? null : (
+          <WeekCardPopup
+            key={payload.kind === "appointment" ? payload.cell.id : payload.cell.key}
+            payload={payload}
+            face={
+              payload.kind === "appointment" && payload.cell.id === rescheduling
+                ? "reschedule"
+                : undefined
+            }
+            keyed={keyed}
+            onDone={(change) => {
+              card.close();
+              landed(change);
+            }}
+            onOpenRecord={(patient, appointmentId) => {
+              card.close();
+              openRecord(patient, appointmentId, keyed);
+            }}
+          />
+        )
+      }
+    </Popover>
+  );
+}
+
+function WeekCardPopup({
   payload,
   keyed,
   face,
