@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { buttonVariants } from "@/components/ui/button-variants";
-import { notFoundCopy } from "@/lib/patient-site/localization/not-found-copy";
-import { localePath, locales } from "@/lib/site";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { localePath, locales } from "@/domains/practice/site";
+import { notFoundCopy } from "@/site/localization/not-found-copy";
 
 export default function NotFound() {
   const pathname = usePathname() || "/en";

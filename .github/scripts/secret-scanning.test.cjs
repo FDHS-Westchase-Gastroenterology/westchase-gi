@@ -158,7 +158,7 @@ const BLOCKED = [
   "secrets",
   "secrets/foo",
   "a/secrets/b",
-  "src/lib/secrets/key.ts",
+  "src/platform/secrets/key.ts",
   "secrets/clé.txt",
 ];
 const ALLOWED = [

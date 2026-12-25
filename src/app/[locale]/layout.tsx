@@ -3,17 +3,19 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 
-import { JsonLd } from "@/components/patient/JsonLd";
-import { Footer } from "@/components/patient/navigation/Footer";
-import { Header } from "@/components/patient/navigation/Header";
-import { LanguageChooser } from "@/components/patient/navigation/LanguageChooser";
-import { NoticeBanner } from "@/components/patient/NoticeBanner";
-import { fontVariables } from "@/lib/fonts/fonts";
-import { LocaleFonts } from "@/lib/fonts/locale-fonts";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { site, localePath, localeDir, locales, BANNER_KEY } from "@/lib/site";
-import type { Locale } from "@/lib/site";
-import { TelemetryReporter } from "@/lib/telemetry/telemetry-client";
+import { fontVariables } from "@/design/fonts/fonts";
+import { site, localePath, localeDir, locales, BANNER_KEY } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
+import { JsonLd } from "@/site/components/JsonLd";
+import { Footer } from "@/site/components/navigation/Footer";
+import { Header } from "@/site/components/navigation/Header";
+import { LanguageChooser } from "@/site/components/navigation/LanguageChooser";
+import { NoticeBanner } from "@/site/components/NoticeBanner";
+import { readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
+import { getDictionary, isLocale } from "@/site/localization/i18n";
+import { LocaleFonts } from "@/site/localization/locale-fonts";
+import { TelemetryReporter } from "@/site/telemetry/telemetry-client";
 
 import "@/app/globals.css";
 
@@ -23,14 +25,8 @@ export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
 }
 
-export async function generateMetadata({
-  params,
-}: Readonly<{
-  params: Promise<{ locale: string }>;
-}>): Promise<Metadata> {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
+  const { dict } = await readPage(params);
   return {
     metadataBase: new URL(site.url),
     title: {

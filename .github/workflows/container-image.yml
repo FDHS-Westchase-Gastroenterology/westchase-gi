@@ -2,9 +2,10 @@ name: Container image
 
 # Builds the production image from the Dockerfile, runs it, and scans it, on
 # every trunk push, every manual run, and every pull request that changes a
-# build input. Other pull requests pass without a build. That choice is made
-# inside the job: a `paths:` filter here would leave the required check pending
-# forever. Nothing is pushed and the job receives no secrets. Pushing to ECR on
+# build input. Other pull requests pass without a build, and so does the pull
+# request that ships the portal trunk while its push run builds the same tree.
+# That choice is made inside the job: a `paths:` filter here would leave the
+# required check pending forever. Nothing is pushed and the job receives no secrets. Pushing to ECR on
 # merge, tagged with the commit SHA, adds an OIDC role assumption, an ECR login
 # and `push: true` to the build step once that repository and role exist.
 

@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
 
-import { fontVariables } from "@/lib/fonts/fonts";
-import { LocaleFonts } from "@/lib/fonts/locale-fonts";
-import { locales, site } from "@/lib/site";
+import { fontVariables } from "@/design/fonts/fonts";
+import { locales, site } from "@/domains/practice/site";
+import { LocaleFonts } from "@/site/localization/locale-fonts";
 
 import "@/app/globals.css";
 

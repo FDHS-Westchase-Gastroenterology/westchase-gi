@@ -5,8 +5,8 @@ import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
 
-import { notFoundCopy } from "@/lib/patient-site/localization/not-found-copy";
-import { locales } from "@/lib/site";
+import { locales } from "@/domains/practice/site";
+import { notFoundCopy } from "@/site/localization/not-found-copy";
 
 const root = resolve(import.meta.dirname, "../../..");
 const source = (file: string) => readFileSync(join(root, file), "utf8");
@@ -42,14 +42,14 @@ function bundledWith(entry: string, seen = new Set<string>()): Set<string> {
   return seen;
 }
 
-const scriptFonts = ["vietnamese", "korean", "arabic"].map((s) => `src/lib/fonts/${s}-fonts.tsx`);
+const scriptFonts = ["vietnamese", "korean", "arabic"].map((s) => `src/design/fonts/${s}-fonts.tsx`);
 
 void describe("patient page weight", () => {
   void it("splits each script's font CSS from the shared stylesheet", () => {
     // One static import anywhere is enough for the bundler to merge them back.
     for (const layout of ["src/app/[locale]/layout.tsx", "src/app/review/layout.tsx"]) {
       const bundled = bundledWith(layout);
-      assert.ok(bundled.has("src/lib/fonts/locale-fonts.tsx"), layout);
+      assert.ok(bundled.has("src/site/localization/locale-fonts.tsx"), layout);
       assert.deepEqual(
         scriptFonts.filter((file) => bundled.has(file)),
         [],
@@ -91,7 +91,8 @@ void describe("patient page weight", () => {
   });
 
   void it("does not prefetch the patient site from the staff portal", () => {
-    const links = source("src/app/admin/(portal)/layout.tsx").match(/<Link href="\/"[^>]*>/g) ?? [];
+    const links =
+      source("src/portal/parts/shell/portal-frame.tsx").match(/<Link href="\/"[^>]*>/g) ?? [];
     assert.equal(links.length, 2);
     for (const link of links) assert.match(link, /prefetch=\{false\}/);
   });

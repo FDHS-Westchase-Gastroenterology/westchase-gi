@@ -1,8 +1,14 @@
 "use strict";
 
+/* oxlint-disable typescript/no-require-imports -- CommonJS workflow module intentionally uses require(). */
+
 // Decides whether the container-image job runs its full build, route checks and
 // Scans. Every push and manual run does. A pull request does when it changes a
-// File below, or when its file list cannot be trusted to be complete.
+// File below, or when its file list cannot be trusted to be complete. The pull
+// Request that ships a trunk does not when the trunk's own push run builds the
+// Same tree.
+
+const { PUSH_BUILT_BRANCHES, pushRunBuildsSameTree } = require("./trunk-push-scope.cjs");
 
 // GitHub's list-files endpoint stops at this many files without saying so.
 const MAX_LISTED_FILES = 3000;
@@ -24,6 +30,7 @@ const BUILD_INPUTS = [
   /^private\/review-flyers\//u,
   /^\.github\/workflows\/container-image\.yml$/u,
   /^\.github\/scripts\/container-image-scope\.cjs$/u,
+  /^\.github\/scripts\/trunk-push-scope\.cjs$/u,
   /^\.github\/scripts\/check-trivy-secret-canary\.cjs$/u,
   /^\.github\/trivy-secret\.yaml$/u,
   // Trivy reads these from the working directory without being told to.
@@ -67,6 +74,9 @@ async function resolveScope({ github, context }) {
   if (context.eventName !== "pull_request") {
     return { shouldBuild: true, reason: `${context.eventName} runs always build` };
   }
+  if (await pushRunBuildsSameTree({ github, context })) {
+    return { shouldBuild: false, reason: "the push run for this commit builds the same tree" };
+  }
   try {
     const { number, changed_files: expectedCount } = context.payload.pull_request;
     const files = await github.paginate(github.rest.pulls.listFiles, {
@@ -94,4 +104,11 @@ async function run({ github, context, core }) {
   await core.summary.addRaw(`**${outcome}:** \`${plain}\``, true).write();
 }
 
-module.exports = { MAX_LISTED_FILES, isBuildInput, resolveScope, run, scopeForFiles };
+module.exports = {
+  MAX_LISTED_FILES,
+  PUSH_BUILT_BRANCHES,
+  isBuildInput,
+  resolveScope,
+  run,
+  scopeForFiles,
+};

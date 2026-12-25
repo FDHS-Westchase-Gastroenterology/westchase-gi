@@ -26,8 +26,6 @@ Options:
   --env-file PATH                Default .env.local in this checkout; process wins
   --confirm-target REF           Required for regenerate/recover (local for loopback)
   --shared-preview-ready         Confirm other users/CI are coordinated for Preview
-  --app-url http://localhost:3000 Optional HTTP verification, with --storage-state
-  --storage-state PATH           Existing Playwright cookies; never signs in
 
 npm run dev only starts Next. DEV_SEED does not trigger automatic seeding.
 Explicit regenerate/recover work even when DEV_SEED=0. Inspect is the default.
@@ -46,8 +44,6 @@ async function main() {
       "env-file": { type: "string" },
       "confirm-target": { type: "string" },
       "shared-preview-ready": { type: "boolean", default: false },
-      "app-url": { type: "string" },
-      "storage-state": { type: "string" },
     },
   });
   if (values.help) {
@@ -65,8 +61,6 @@ async function main() {
     seed: values.seed,
     confirmTarget: values["confirm-target"],
     sharedPreviewReady: values["shared-preview-ready"],
-    appUrl: values["app-url"],
-    storageState: values["storage-state"],
   };
   const now = new Date(values.now || Date.now());
   const scenario = generateScenario(options.profile, env, options.seed, now);
