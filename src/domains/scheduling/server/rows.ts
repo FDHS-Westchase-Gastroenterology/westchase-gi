@@ -7,6 +7,7 @@ import {
   providerHoursSchema,
   schedulingFailureSchema,
   schedulingRequestSchema,
+  schedulingVersionSchema,
 } from "@/domains/scheduling/contract/commands";
 import {
   appointmentReadOutcomeSchema,
@@ -55,6 +56,16 @@ const changeOf = <Entity extends string, Snapshot extends z.ZodType>(
     before: snapshot.nullable(),
     after: snapshot,
   });
+/* A change that touched no request leaves these out of its contract. */
+const requestColumns = z.looseObject({
+  request_id: z.uuid().nullable().default(null),
+  request_before: schedulingRequestSchema
+    .omit({ id: true, version: true })
+    .nullable()
+    .default(null),
+  request_after_version: schedulingVersionSchema.nullable().default(null),
+  request_transition_id: z.uuid().nullable().default(null),
+});
 /* `entity` tells the four snapshots apart here; the contract does not carry it. */
 const changeRow = fromRow(
   z.discriminatedUnion("entity", [
@@ -68,15 +79,16 @@ const changeRow = fromRow(
     after: row.after_record,
     actor: { id: row.actor_id, email: row.actor_email },
     requestChange:
-      (row.request_before ?? null) !== null && (row.request_after_version ?? null) !== null
-        ? {
-            requestId: row.request_id ?? null,
+      row.request_before === null || row.request_after_version === null
+        ? null
+        : {
+            requestId: row.request_id,
             before: row.request_before,
             afterVersion: row.request_after_version,
-            transitionId: row.request_transition_id ?? null,
-          }
-        : null,
+            transitionId: row.request_transition_id,
+          },
   }),
+  requestColumns,
 ).transform(({ entity: _entity, ...change }) => change);
 
 export const providerCatalogDatabaseSchema = z.union([

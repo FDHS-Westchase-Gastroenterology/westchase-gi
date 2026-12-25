@@ -23,18 +23,32 @@ const summaryFields: Parameters<typeof fromRow>[1] = (row) => ({
       ? null
       : { id: row.signed_by, email: row.signed_by_email, at: row.signed_at },
 });
-const summaryRow = fromRow(clinicalSummarySchema, summaryFields);
-const recordRow = fromRow(clinicalRecordSchema, (row) => ({
-  ...summaryFields(row),
-  document:
-    row.record_kind === "note"
-      ? null
-      : {
-          source: row.document_source,
-          reference: row.document_reference,
-          sha256: row.document_sha256,
-        },
-}));
+/* An unsigned record leaves these out of its contract, and a note its document. */
+const signerColumns = z.looseObject({
+  signed_by: z.uuid().nullable(),
+  signed_by_email: z.string().nullable(),
+});
+const documentColumns = signerColumns.extend({
+  document_source: z.string().nullable(),
+  document_reference: z.string().nullable(),
+  document_sha256: z.string().nullable(),
+});
+const summaryRow = fromRow(clinicalSummarySchema, summaryFields, signerColumns);
+const recordRow = fromRow(
+  clinicalRecordSchema,
+  (row) => ({
+    ...summaryFields(row),
+    document:
+      row.record_kind === "note"
+        ? null
+        : {
+            source: row.document_source,
+            reference: row.document_reference,
+            sha256: row.document_sha256,
+          },
+  }),
+  documentColumns,
+);
 const revisionRow = fromRow(
   clinicalRevisionSchema.extend({ before: recordRow.nullable(), after: recordRow }),
   (row) => ({
