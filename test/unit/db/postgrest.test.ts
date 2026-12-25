@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { requestError, toPostgrestTimestamp } from "@/lib/db/postgrest";
+import { requestError, toPostgrestTimestamp } from "@/platform/database/postgrest";
 
 void describe("toPostgrestTimestamp", () => {
   void it("writes PostgreSQL's timestamptz text the way PostgREST's JSON did", () => {

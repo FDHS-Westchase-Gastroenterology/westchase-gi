@@ -1,4 +1,4 @@
-import { serviceClient } from "@/lib/portal/infrastructure/server";
+import { hasWorkflowColumns } from "@/domains/requests/server/preview-schema";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -71,12 +71,7 @@ export async function GET() {
   }
 
   try {
-    const requests = await serviceClient().from("requests").select("id,appointment_at").limit(1);
-    const transitions = await serviceClient()
-      .from("request_transitions")
-      .select("id,call_again_at,appointment_at")
-      .limit(1);
-    const schemaCompatible = requests.error === null && transitions.error === null;
+    const schemaCompatible = await hasWorkflowColumns();
 
     return response(
       {

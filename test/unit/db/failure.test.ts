@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { DrizzleQueryError } from "drizzle-orm";
 
-import { DatabaseFailure, databaseError, scrubbed } from "@/lib/db/failure";
-import { requestError } from "@/lib/db/postgrest";
+import { DatabaseFailure, databaseError, scrubbed } from "@/platform/database/failure";
+import { requestError } from "@/platform/database/postgrest";
 
 void describe("scrubbed", () => {
   void it("passes an error that did not come from the database through unchanged", () => {

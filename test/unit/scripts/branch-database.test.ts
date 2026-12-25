@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { SUPABASE_ROOT_CA } from "@/lib/db/supabase-root-ca";
+import { SUPABASE_ROOT_CA } from "@/platform/database/supabase-root-ca";
 
 import { branchConnectionOptions, withBranchDatabase } from "../../../scripts/branch-database.mjs";
 

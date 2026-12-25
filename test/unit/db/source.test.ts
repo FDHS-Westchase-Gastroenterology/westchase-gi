@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { DatabaseNotConfigured, databaseSource } from "@/lib/db/source";
+import { DatabaseNotConfigured, databaseSource } from "@/platform/database/source";
 
 const POSTGRES_URL = "postgres://postgres.abcdefghijklmnopqrst:secret@db.example.com:6543/postgres";
 const SUPABASE_URL = "https://abcdefghijklmnopqrst.supabase.co";

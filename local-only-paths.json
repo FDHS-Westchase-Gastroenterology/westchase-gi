@@ -18,7 +18,7 @@
     "",
     "ROOT CAUSE, measured: in every case the files were committed FIRST and the .gitignore entry was added AFTERWARDS. A .gitignore rule has no effect on a file git already tracks, so each rule looked like a fix while doing nothing. See whyItLeaked on each entry. That is why the guard checks TRACKED files rather than trusting .gitignore.",
     "",
-    "docs/ is local-only by owner decision on 2026-09-05. It previously held three architecture decision records and a workflow specification; those were deleted on purpose and are not to be restored. They remain reachable in git history if ever needed. The exceptions, since 2026-10-13, are docs/initiatives/, docs/migration/ and docs/compliance/: the initiative tickets, the migration inventory they point at and the HIPAA compliance documents are tracked because agents must be able to read them and the compliance record must be retained.",
+    "docs/ is local-only by owner decision on 2026-09-05, and its remaining tracked subdirectories (docs/initiatives/, docs/migration/, docs/compliance/) along with DESIGN.md, design-system/ and plans/ were deleted by owner decision on 2026-12-24 to remove overly prescriptive documentation. Prior tracked files—including the compliance record—remain reachable in git history, and supabase-platform-shim.sql moved to scripts/supabase-platform-shim.sql.",
     "",
     "An entry may carry \"except\": a list of paths beneath it that stay trackable. The guard does not flag them, and the generated .gitignore block writes each as a `!/path` negation after the entry's rule. That only works when the entry's gitignore value ignores the directory's contents (`/docs/*`) rather than the directory itself (`/docs/`), because git cannot re-include a file whose parent directory is excluded; the checker refuses an except under a rule that ends in `/`."
   ],
@@ -30,6 +30,12 @@
       "firstTracked": "e8a0c14 2026-07-07",
       "ignoreRuleAdded": null,
       "whyItLeaked": "Never given an ignore rule at all in two months. Still tracked on origin/main: 149 files."
+    },
+    {
+      "path": ".claude/",
+      "gitignore": "/.claude/",
+      "reason": "Deleted by owner decision; kept out of Git so project-level Claude Code configuration, hooks, rules, and worktrees are not re-committed.",
+      "firstTracked": "a6d3fe7e 2026-08-30"
     },
     {
       "path": ".codex/skills/",
@@ -46,7 +52,7 @@
     {
       "path": ".design-sync/",
       "gitignore": "/.design-sync/",
-      "reason": "Machine-local Claude Design pipeline source, configuration, component metadata, previews, and build output.",
+      "reason": "Deleted by owner decision (2026-12-24); kept out of Git so the retired Claude Design pipeline directory is not re-committed.",
       "firstTracked": "823b332 2026-08-30",
       "ignoreRuleAdded": "596d410 2026-08-30 (narrow) / ec71662 2026-09-02 (broad)",
       "whyItLeaked": "Fourteen narrow rules landed the same day but matched none of the files actually generated; a rule that worked took three more days."
@@ -54,7 +60,7 @@
     {
       "path": ".ds-sync/",
       "gitignore": "/.ds-sync/",
-      "reason": "Machine-local toolchain that builds, validates, and captures the Claude Design bundle.",
+      "reason": "Deleted by owner decision (2026-12-24); kept out of Git so the retired Claude Design sync toolchain is not re-committed.",
       "firstTracked": null
     },
     {
@@ -94,13 +100,13 @@
     {
       "path": "ds-bundle/",
       "gitignore": "/ds-bundle/",
-      "reason": "Generated Claude Design bundle for review and sync; rebuilt from the local pipeline and repository components.",
+      "reason": "Generated output of the retired Claude Design sync pipeline (.design-sync/ and .ds-sync/, deleted 2026-12-24); kept out of Git so it is not re-committed.",
       "firstTracked": null
     },
     {
       "path": "plans/",
       "gitignore": "/plans/",
-      "reason": "Local planning notes.",
+      "reason": "Deleted by owner decision (2026-12-24); kept out of Git so local planning notes are not re-committed.",
       "firstTracked": "abf52ec 2026-08-27",
       "ignoreRuleAdded": "528f7b1 2026-09-02",
       "whyItLeaked": "Rule added six days after the files were tracked."
@@ -118,10 +124,21 @@
       "firstTracked": null
     },
     {
+      "path": "DESIGN.md",
+      "gitignore": "/DESIGN.md",
+      "reason": "Deleted by owner decision (2026-12-24); kept out of Git so the removed design guide is not re-committed.",
+      "firstTracked": null
+    },
+    {
+      "path": "design-system/",
+      "gitignore": "/design-system/",
+      "reason": "Deleted by owner decision (2026-12-24); kept out of Git so the removed design-system guides are not re-committed.",
+      "firstTracked": null
+    },
+    {
       "path": "docs/",
-      "gitignore": "/docs/*",
-      "except": ["docs/initiatives/", "docs/migration/", "docs/compliance/"],
-      "reason": "Local briefs, screenshots and generated component inventories. The owner deleted this tree deliberately on 2026-09-05 and does not want it restored; the architecture decision records it used to hold remain in git history and are recoverable with `git show origin/main~1:docs/adr/0001-...`. The tracked exceptions are `docs/initiatives/`, the initiative tickets; `docs/migration/`, the AWS migration inventory those tickets point at; and `docs/compliance/`, the HIPAA risk analysis, policies, vendor list and BAA template. Agents must be able to read them from the repository, and 45 CFR 164.316(b)(2)(i) requires the compliance documentation to be retained for six years, so they are committed (owner decision 2026-10-13).",
+      "gitignore": "/docs/",
+      "reason": "Deleted by owner decision (2026-12-24), including docs/initiatives/, docs/migration/ (supabase-platform-shim.sql moved to scripts/supabase-platform-shim.sql), and docs/compliance/ (prior versions remain in git history for six-year retention). Kept out of Git so the tree is not re-committed.",
       "firstTracked": "73fd00b3 2026-07-13",
       "ignoreRuleAdded": "455fdc2b 2026-09-02",
       "whyItLeaked": "Tracked from the first week of the project; the ignore rule arrived seven weeks later and therefore never applied."
@@ -167,10 +184,6 @@
     {
       "path": "private/",
       "reason": "Review-flyer PDFs and QR codes verified by scripts/verify-review-flyers.mjs."
-    },
-    {
-      "path": ".claude/",
-      "reason": "Shared Claude Code launch configuration and repository rules are tracked by owner instruction. Skills live in the global skill directories."
     }
   ]
 }

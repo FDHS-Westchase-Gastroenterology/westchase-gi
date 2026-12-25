@@ -4,9 +4,9 @@ import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import { openDatabase } from "@/lib/db/client";
-import type { Database } from "@/lib/db/client";
-import { rpc } from "@/lib/db/rpc";
+import { openDatabase } from "@/platform/database/client";
+import type { Database } from "@/platform/database/client";
+import { rpc } from "@/platform/database/rpc";
 
 import { databaseTarget } from "./target";
 
@@ -20,7 +20,7 @@ void describe("rpc against the database", () => {
 
   before(async () => {
     db = openDatabase(postgresUrl, undefined);
-    const rows = await db.transaction((sql) =>
+    const rows = await db.transaction(async (sql) =>
       sql.unsafe(
         "select user_id::text as id from public.staff_profiles where active and onboarded_at is not null limit 1",
       ),
@@ -40,7 +40,7 @@ void describe("rpc against the database", () => {
     const [direct] = z
       .tuple([z.object({ minutes: z.number() })])
       .parse(
-        await db.transaction((sql) =>
+        await db.transaction(async (sql) =>
           sql.unsafe("select public.portal_booking_interval() as minutes"),
         ),
       );

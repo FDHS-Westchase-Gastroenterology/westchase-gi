@@ -1,38 +1,20 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 
-import { ExternalLink, Star } from "@/components/icons";
-import { LocationCards } from "@/components/patient/locations/LocationCards";
-import { PageHero } from "@/components/patterns/PageHero";
-import { Reveal } from "@/components/patterns/Reveal";
-import { revealDelay } from "@/components/patterns/reveal-delay";
-import { TextBand } from "@/components/patterns/TextBand";
-import { buttonVariants } from "@/components/ui/button-variants";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
-import { site } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { ExternalLink, Star } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { site } from "@/domains/practice/site";
+import { LocationCards } from "@/site/components/locations/LocationCards";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { revealDelay } from "@/site/components/patterns/reveal-delay";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { metadataFor, readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
-  return pageMetadata(
-    locale,
-    "/office-gallery",
-    dict.meta.gallery.title,
-    dict.meta.gallery.description,
-  );
-}
+export const generateMetadata = metadataFor("/office-gallery", "gallery");
 
 export default async function GalleryPage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.gallery;
 
   // The Tampa storefront from the practice's site, plus practice-provided
