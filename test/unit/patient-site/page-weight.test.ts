@@ -42,7 +42,9 @@ function bundledWith(entry: string, seen = new Set<string>()): Set<string> {
   return seen;
 }
 
-const scriptFonts = ["vietnamese", "korean", "arabic"].map((s) => `src/design/fonts/${s}-fonts.tsx`);
+const scriptFonts = ["vietnamese", "korean", "arabic"].map(
+  (s) => `src/design/fonts/${s}-fonts.tsx`,
+);
 
 void describe("patient page weight", () => {
   void it("splits each script's font CSS from the shared stylesheet", () => {
