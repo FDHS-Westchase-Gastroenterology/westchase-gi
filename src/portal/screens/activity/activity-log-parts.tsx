@@ -39,10 +39,11 @@ import type {
   ActivityUrlFilters,
   AppointmentAction,
 } from "@/domains/activity/contract/activity-contracts";
+import { practiceDate } from "@/platform/time/week-calendar";
 
 import { ActivityDateRange } from "./activity-date-range";
 import { ActivityLogRow } from "./activity-log-row";
-import { activityDay, activityDayBand } from "./activity-model";
+import { activityDayBand } from "./activity-model";
 
 /* The Activity log's parts (issue #357): the header's search, the filter
    bar, the failure and empty states, and the day-grouped list. They hold no
@@ -61,7 +62,7 @@ const ANY_PROVIDER = "";
 function byDay(rows: readonly ActivityRow[]): { day: string; rows: ActivityRow[] }[] {
   const days: { day: string; rows: ActivityRow[] }[] = [];
   for (const row of rows) {
-    const day = activityDay(row.occurredAt);
+    const day = practiceDate(row.occurredAt);
     const last = days.at(-1);
     if (last?.day === day) last.rows.push(row);
     else days.push({ day, rows: [row] });

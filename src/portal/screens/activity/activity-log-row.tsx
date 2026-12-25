@@ -23,14 +23,13 @@ import { Avatar, AvatarFallback } from "@/design/ui/avatar";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/design/ui/collapsible";
 import type { ActivityRow } from "@/domains/activity/contract/activity-contracts";
+import { practiceDate, practiceTime } from "@/platform/time/week-calendar";
 
 import {
   activityActor,
   activityChange,
-  activityDay,
   activityInitials,
   activityMeta,
-  activityTimeLabel,
   phraseActivityRow,
 } from "./activity-model";
 
@@ -103,7 +102,7 @@ function recordHref(row: Readonly<ActivityRow>): string | null {
 
 function scheduleHref(row: Readonly<ActivityRow>): string | null {
   if (row.appointmentStart === null) return null;
-  return `/admin/schedule?view=day&date=${activityDay(row.appointmentStart)}`;
+  return `/admin/schedule?view=day&date=${practiceDate(row.appointmentStart)}`;
 }
 
 export function ActivityLogRow({ row, now }: Readonly<{ row: ActivityRow; now: Date }>) {
@@ -125,7 +124,7 @@ export function ActivityLogRow({ row, now }: Readonly<{ row: ActivityRow; now: D
             <strong>{actor}</strong> {emphasize(sentence, [row.patientName, row.providerName])}
           </span>
           <time className="wgi-activity-time" dateTime={row.occurredAt}>
-            {activityTimeLabel(row.occurredAt)}
+            {practiceTime(row.occurredAt)}
           </time>
           <ChevronRight className="wgi-activity-chevron" aria-hidden="true" />
         </CollapsibleTrigger>

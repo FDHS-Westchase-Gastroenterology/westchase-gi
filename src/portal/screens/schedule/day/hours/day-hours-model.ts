@@ -16,11 +16,10 @@ import {
   placeName,
   reasonLabel,
   settingsFailureMessage,
-  shortDate,
   shortName,
 } from "@/domains/scheduling/hours";
 import type { MinuteSpan } from "@/domains/scheduling/hours";
-import { endMinute, practiceMinute } from "@/platform/time/week-calendar";
+import { endMinute, practiceMinute, shortDate } from "@/platform/time/week-calendar";
 import { failureMessage } from "@/portal/screens/schedule/appointments/week-card-model";
 
 /* The Day view's Hours sheet (issue #353): the words and window arithmetic behind it. Minutes

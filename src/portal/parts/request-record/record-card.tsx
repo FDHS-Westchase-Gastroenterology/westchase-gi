@@ -10,7 +10,7 @@ import { RadioGroup, RadioGroupItem } from "@/design/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
 import { prefersText } from "@/domains/requests/contract/home-line";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
-import { practiceLocalDay } from "@/platform/time/appointment-input";
+import { practiceLocalDay } from "@/platform/time/week-calendar";
 import { BookButton, RecordBookingMain } from "@/portal/parts/booking/record-booking";
 import { useRecordBooking } from "@/portal/parts/booking/use-record-booking";
 import { LineStatusBadge } from "@/portal/parts/request-filters/badge";

@@ -1,6 +1,13 @@
 import { z } from "zod";
 
 import type { MonthSummary, MonthSummaryDay } from "@/domains/scheduling/contract/read-contracts";
+import {
+  calendarFormat,
+  fullDate,
+  noon,
+  practiceDate,
+  practiceTime,
+} from "@/platform/time/week-calendar";
 import { dayHref } from "@/portal/parts/shell/schedule-links";
 
 /* The Schedule's month view (Figma Ypf9ohpRcGWF5C9T9bSvWW, section 08,
@@ -8,26 +15,9 @@ import { dayHref } from "@/portal/parts/shell/schedule-links";
    read the same strings. Dates are practice-local YYYY-MM-DD; a weekday
    comes from the date itself in UTC, never from the server's clock. */
 
-const PRACTICE_TZ = "America/New_York";
 const MONTH_PARAM = z.string().regex(/^2[01]\d{2}-(0[1-9]|1[0-2])$/u);
 
-const MONTH_TITLE = new Intl.DateTimeFormat("en-US", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const DAY_HEADING = new Intl.DateTimeFormat("en-US", {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-  timeZone: "UTC",
-});
-const OPEN_TIME = new Intl.DateTimeFormat("en-US", {
-  hour: "numeric",
-  minute: "2-digit",
-  timeZone: PRACTICE_TZ,
-});
-const NY_DAY = new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone: PRACTICE_TZ });
+const monthTitle = calendarFormat({ month: "long", year: "numeric" });
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
@@ -90,17 +80,13 @@ export interface ScheduleMonth {
   readonly weeks: readonly (readonly ScheduleCell[])[];
 }
 
-function noon(date: string): Date {
-  return new Date(`${date}T12:00:00Z`);
-}
-
 export function weekdayOf(date: string): number {
   return noon(date).getUTCDay();
 }
 
 /** The practice's current month, YYYY-MM. */
 export function practiceMonth(now: Readonly<Date>): string {
-  return NY_DAY.format(now).slice(0, 7);
+  return practiceDate(now).slice(0, 7);
 }
 
 /** A `?month=` value when it names a month the schedule reads, else null. */
@@ -140,13 +126,13 @@ function previewFor(
       times:
         provider.open === 0
           ? ""
-          : provider.firstOpen.map((start) => OPEN_TIME.format(new Date(start))).join(" · "),
+          : provider.firstOpen.map((start) => practiceTime(start)).join(" · "),
     })),
   };
 }
 
 function cellFor(day: MonthSummaryDay, today: string): ScheduleCell {
-  const heading = DAY_HEADING.format(noon(day.date));
+  const heading = fullDate(day.date);
   const isToday = day.date === today;
   const base = {
     date: day.date,
@@ -191,7 +177,7 @@ export function scheduleMonthFor(summary: MonthSummary): ScheduleMonth {
   for (let start = 0; start < cells.length; start += 7) weeks.push(cells.slice(start, start + 7));
   return {
     month,
-    title: MONTH_TITLE.format(noon(`${month}-01`)),
+    title: monthTitle(`${month}-01`),
     previous: shiftMonth(month, -1),
     next: shiftMonth(month, 1),
     columns,

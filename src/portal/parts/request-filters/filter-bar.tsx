@@ -15,7 +15,6 @@ import {
   filterValueLabel,
   HOME_FILTERS,
   matchesPreset,
-  msToNyDay,
   nyEndOfDayMs,
   nyStartOfDayMs,
 } from "@/domains/requests/contract/filters";
@@ -30,6 +29,7 @@ import type {
 } from "@/domains/requests/contract/filters";
 import { suggestionId } from "@/domains/requests/contract/home-line";
 import type { FilterSuggestion } from "@/domains/requests/contract/home-line";
+import { practiceDate } from "@/platform/time/week-calendar";
 
 import { AnyRow, MultiSelectRows, RowTick } from "./filter-options";
 import { SuggestionPill } from "./suggestion-pill";
@@ -397,10 +397,10 @@ function DateEditor({
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"list" | "range">(isCustomRange ? "range" : "list");
   const [fromDraft, setFromDraft] = useState(() =>
-    range !== null && isCustomRange ? msToNyDay(range.from) : "",
+    range !== null && isCustomRange ? practiceDate(range.from) : "",
   );
   const [toDraft, setToDraft] = useState(() =>
-    range !== null && isCustomRange ? msToNyDay(range.to) : "",
+    range !== null && isCustomRange ? practiceDate(range.to) : "",
   );
 
   /* Day strings compare as dates (YYYY-MM-DD), so a reversed draft cannot apply. */
@@ -435,7 +435,7 @@ function DateEditor({
             className="wgi-editor-cal"
             from={fromDraft}
             to={toDraft}
-            fallbackMonth={msToNyDay(nowMs)}
+            fallbackMonth={practiceDate(nowMs)}
             onChange={(from, to) => {
               setFromDraft(from);
               setToDraft(to);

@@ -1,7 +1,15 @@
 import type { PatientVisit } from "@/domains/patients/contract";
 import type { FullRecord } from "@/domains/requests/contract/record";
 import { shortName } from "@/domains/scheduling/hours";
-import { cardDay, practiceDate, practiceTime, timeRange } from "@/platform/time/week-calendar";
+import {
+  calendarFormat,
+  cardDay,
+  monthDay,
+  monthDayYear,
+  practiceDate,
+  practiceTime,
+  timeRange,
+} from "@/platform/time/week-calendar";
 import { originLabel } from "@/portal/parts/request-record/record-sections";
 import { statusBadge } from "@/portal/screens/schedule/appointments/week-card-model";
 import type { StatusBadge } from "@/portal/screens/schedule/appointments/week-card-model";
@@ -10,12 +18,6 @@ import type { StatusBadge } from "@/portal/screens/schedule/appointments/week-ca
    two groups, each visit's one line and the word on its right, the line
    under the name that says where the patient stands, and how they came
    to the practice. Pure, so the sheet and its specs read the same words. */
-
-const MONTH_DAY = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  timeZone: "America/New_York",
-});
 
 export interface VisitGroups {
   /** Today and later, soonest first. */
@@ -128,44 +130,20 @@ export function cameToUs(record: FullRecord): string {
   const origin = originLabel(record);
   const parts = [
     origin === "Website form" ? "Website request" : origin === "Not recorded" ? "Request" : origin,
-    MONTH_DAY.format(new Date(record.createdAt)),
+    monthDay(record.createdAt),
   ];
   if (record.bookingConfirmedAt !== null) {
-    const sameDay =
-      practiceDate(new Date(record.bookingConfirmedAt)) ===
-      practiceDate(new Date(record.createdAt));
-    parts.push(
-      sameDay
-        ? "booked the same day"
-        : `booked ${MONTH_DAY.format(new Date(record.bookingConfirmedAt))}`,
-    );
+    const sameDay = practiceDate(record.bookingConfirmedAt) === practiceDate(record.createdAt);
+    parts.push(sameDay ? "booked the same day" : `booked ${monthDay(record.bookingConfirmedAt)}`);
   }
   return parts.join(" · ");
 }
 
-const PRACTICE_DATE = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "America/New_York",
-});
-
-const CALENDAR_DATE = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 /** "Sep 3, 2026": when the patient joined the portal. */
-export function sinceLabel(iso: string): string {
-  return PRACTICE_DATE.format(new Date(iso));
-}
+export const sinceLabel = monthDayYear;
 
 /** "May 4, 1961" from a stored calendar date (a date, not an instant). */
-export function dateLabel(date: string): string {
-  return CALENDAR_DATE.format(new Date(`${date}T12:00:00Z`));
-}
+export const dateLabel = calendarFormat({ month: "short", day: "numeric", year: "numeric" });
 
 /** A stored date of birth, or that there is none. */
 export function birthLabel(date: string | null): string {

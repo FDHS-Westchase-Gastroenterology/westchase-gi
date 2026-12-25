@@ -3,8 +3,8 @@ import type { WeekDay, WeekSchedule } from "@/domains/scheduling/contract/grid-c
 import { initialsOf, surnameOf } from "@/platform/text/names";
 import {
   addDays,
+  fullDate,
   monthOfWeek,
-  noon,
   practiceTime,
   shiftWeek,
   timeRange,
@@ -34,12 +34,6 @@ const WEEKDAY_NAMES = [
   "Saturday",
 ] as const;
 
-const DAY_HEADING = new Intl.DateTimeFormat("en-US", {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-  timeZone: "UTC",
-});
 /** A cell this short or shorter carries its status in place of its type. */
 const SHORT_MINUTES = 30;
 
@@ -248,7 +242,7 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
       day: Number(date.slice(8)),
       today: date === today,
     };
-    const heading = `${DAY_HEADING.format(noon(date))}${base.today ? ", today" : ""}`;
+    const heading = `${fullDate(date)}${base.today ? ", today" : ""}`;
     const idle = days.every((day) => day.working.length === 0 && day.appointments.length === 0);
     if (idle) {
       const hint = `No hours ${weekdayName}`;

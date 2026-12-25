@@ -18,61 +18,43 @@ import {
   asJsonString,
 } from "@/platform/json";
 import type { Json, JsonObject } from "@/platform/json";
+import {
+  calendarFormat,
+  cardDay,
+  fullDay,
+  noon,
+  practiceDate,
+  practiceMinute,
+  practiceTime,
+  shortDate,
+} from "@/platform/time/week-calendar";
 
 import { describeAction } from "./audit-sentences";
 import type { ActionDescription } from "./audit-sentences";
 
-const PRACTICE_TZ = "America/New_York";
-
-const NY_DAY = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  timeZone: PRACTICE_TZ,
-});
-
-const NY_TIME = new Intl.DateTimeFormat("en-US", {
-  hour: "numeric",
-  minute: "2-digit",
-  timeZone: PRACTICE_TZ,
-});
-
-const NY_MIDNIGHT = new Intl.DateTimeFormat("en-US", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: PRACTICE_TZ,
-});
-
-// A calendar date ("2026-11-26") names the same day everywhere; format it in UTC.
-const CALENDAR_DAY = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
-
 /** "Thu, Sep 17 at 2:00 PM", practice-local. */
 export function activitySlotLabel(iso: string): string {
-  const at = new Date(iso);
-  return `${NY_DAY.format(at)} at ${NY_TIME.format(at)}`;
+  return `${cardDay(iso)} at ${practiceTime(iso)}`;
 }
 
+function isCalendarDate(date: string): boolean {
+  return !Number.isNaN(noon(date).getTime());
+}
+
+/** "Thu, Nov 26" for a calendar date; a value that is no date reads as it was stored. */
 function calendarDayLabel(date: string): string {
-  const at = new Date(`${date}T00:00:00Z`);
-  return Number.isNaN(at.getTime()) ? date : CALENDAR_DAY.format(at);
+  return isCalendarDate(date) ? shortDate(date) : date;
 }
 
-const WEEKDAY = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" });
+const weekdayName = calendarFormat({ weekday: "long" });
 
 /** "Wednesday" for 2026-10-07. */
 function weekdayOf(date: string): string {
-  const at = new Date(`${date}T00:00:00Z`);
-  return Number.isNaN(at.getTime()) ? "weekday" : WEEKDAY.format(at);
+  return isCalendarDate(date) ? weekdayName(date) : "weekday";
 }
 
 function isPracticeMidnight(at: Date): boolean {
-  return NY_MIDNIGHT.format(at) === "00:00";
+  return practiceMinute(at) === 0;
 }
 
 /** A time-off span: whole days read as days, anything else with its times. */
@@ -83,13 +65,13 @@ function spanLabel(startsAt: string, endsAt: string): string {
   if (isPracticeMidnight(start) && isPracticeMidnight(end)) {
     // The end is the midnight after the last day off.
     const last = new Date(end.getTime() - 12 * 3_600_000);
-    const first = NY_DAY.format(start);
-    const final = NY_DAY.format(last);
+    const first = cardDay(start);
+    const final = cardDay(last);
     return first === final ? first : `${first} – ${final}`;
   }
-  const sameDay = NY_DAY.format(start) === NY_DAY.format(end);
+  const sameDay = cardDay(start) === cardDay(end);
   return sameDay
-    ? `${NY_DAY.format(start)}, ${NY_TIME.format(start)} – ${NY_TIME.format(end)}`
+    ? `${cardDay(start)}, ${practiceTime(start)} – ${practiceTime(end)}`
     : `${activitySlotLabel(startsAt)} – ${activitySlotLabel(endsAt)}`;
 }
 
@@ -326,39 +308,13 @@ export function activityActor(row: Readonly<ActivityRow>): string {
 
 // ---- The row's frame: its day band, its time, and what opens beneath it ----
 
-const NY_DATE_KEY = new Intl.DateTimeFormat("en-CA", {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  timeZone: PRACTICE_TZ,
-});
-
-const NY_LONG_DAY = new Intl.DateTimeFormat("en-US", {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-  timeZone: PRACTICE_TZ,
-});
-
-/** The practice-local day an instant falls on, YYYY-MM-DD. */
-export function activityDay(iso: string): string {
-  return NY_DATE_KEY.format(new Date(iso));
-}
-
 /** A day band: "Today · Wednesday, September 16", "Yesterday · …", or the day alone. */
 export function activityDayBand(iso: string, now: Date): string {
-  const day = activityDay(iso);
-  const long = NY_LONG_DAY.format(new Date(iso));
-  const today = NY_DATE_KEY.format(now);
-  const yesterday = NY_DATE_KEY.format(new Date(now.getTime() - 86_400_000));
-  if (day === today) return `Today · ${long}`;
-  if (day === yesterday) return `Yesterday · ${long}`;
+  const day = practiceDate(iso);
+  const long = fullDay(iso);
+  if (day === practiceDate(now)) return `Today · ${long}`;
+  if (day === practiceDate(now.getTime() - 86_400_000)) return `Yesterday · ${long}`;
   return long;
-}
-
-/** The row's time, "2:04 PM", practice-local. */
-export function activityTimeLabel(iso: string): string {
-  return NY_TIME.format(new Date(iso));
 }
 
 /** Two letters for the actor's avatar: the first and last word's initials. */

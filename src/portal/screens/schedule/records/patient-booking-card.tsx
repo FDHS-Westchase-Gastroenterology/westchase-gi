@@ -6,7 +6,7 @@ import { Phone, Plus, X } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { Popover, PopoverContent } from "@/design/ui/popover";
 import type { SchedulePatientRecord } from "@/domains/patients/actions";
-import { practiceLocalDay } from "@/platform/time/appointment-input";
+import { practiceLocalDay } from "@/platform/time/week-calendar";
 import { BookButton, RecordBookingMain } from "@/portal/parts/booking/record-booking";
 import { useRecordBooking } from "@/portal/parts/booking/use-record-booking";
 import { dayHorizon } from "@/portal/parts/request-record/record-card-model";

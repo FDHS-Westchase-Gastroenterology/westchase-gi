@@ -1,8 +1,7 @@
 import type { RequestCommand } from "@/domains/requests/contract/command";
 import { followUpShortLabel } from "@/domains/requests/contract/format";
 import type { CommandRejection, RequestStatus } from "@/domains/requests/contract/workflow";
-import { readoutDay } from "@/platform/time/readout-day";
-import { addDays } from "@/platform/time/week-calendar";
+import { addDays, shortDate } from "@/platform/time/week-calendar";
 
 /* The card records nothing until Save. Contact answers offer an explicit
    callback or No call, which records the contact result and closes the request.
@@ -110,7 +109,7 @@ export function cardReadoutFor(draft: Readonly<CardDraft>, today: string): CardR
   if (draft.answer === null) return null;
   if (!needsDay(draft)) return { label: "No callback", value: "Request closes", missing: false };
   return canCallBackOn(draft.day, today)
-    ? { label: "Call back", value: readoutDay(draft.day), missing: false }
+    ? { label: "Call back", value: shortDate(draft.day), missing: false }
     : { label: "Call back", value: "Pick a day", missing: true };
 }
 

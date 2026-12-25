@@ -1,8 +1,8 @@
 import type { CardBookCommand } from "@/domains/booking/contract";
 import type { SchedulingFailureCode } from "@/domains/scheduling/contract/commands";
 import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
-import { readoutDay } from "@/platform/time/readout-day";
 import { clockLabel, timeWithinDay } from "@/platform/time/record-card-time";
+import { shortDate } from "@/platform/time/week-calendar";
 
 import { dayIsOpen, dayOf } from "./card-booking-days";
 import type { TakenTime } from "./card-booking-days";
@@ -257,7 +257,7 @@ export function bookingReadout(
   if (availability === null || draft.day === "" || !timeWithinDay(draft.time)) return null;
   if (draft.providerId === "" || draft.locationId === "") return null;
   return {
-    value: `${readoutDay(draft.day)} · ${clockLabel(draft.time)}`,
+    value: `${shortDate(draft.day)} · ${clockLabel(draft.time)}`,
     detail: [
       providerName(availability, draft.providerId),
       locationName(availability, draft.locationId),
@@ -326,9 +326,9 @@ export function bookingStripLine(
     return monthHasNoOpen(availability)
       ? waiting("No open times this month", "Appointment", "next-month")
       : waiting("Choose a time");
-  if (draft.squeeze) return waiting(`${readoutDay(draft.day)} · Enter a time`);
+  if (draft.squeeze) return waiting(`${shortDate(draft.day)} · Enter a time`);
   const day = dayOf(availability, draft.day);
   return dayIsOpen(day)
-    ? waiting(`${readoutDay(draft.day)} · Choose a time`)
-    : waiting(`${readoutDay(draft.day)} · Enter a time`, "No open times");
+    ? waiting(`${shortDate(draft.day)} · Choose a time`)
+    : waiting(`${shortDate(draft.day)} · Enter a time`, "No open times");
 }

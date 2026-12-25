@@ -20,9 +20,8 @@ import {
   longDay,
   placeName,
   settingsFailureMessage,
-  shortDate,
 } from "@/domains/scheduling/hours";
-import { addDays } from "@/platform/time/week-calendar";
+import { addDays, shortDate } from "@/platform/time/week-calendar";
 import { HoursSelects } from "@/portal/screens/settings/shared/hours-selects";
 import { ConflictList } from "@/portal/screens/settings/shared/needs-new-time";
 import { SettingsError } from "@/portal/screens/settings/shared/settings-error";

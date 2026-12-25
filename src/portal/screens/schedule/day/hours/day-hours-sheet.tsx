@@ -32,11 +32,10 @@ import {
   placeName,
   rulerAt,
   rulerLabels,
-  shortDate,
   shortName,
 } from "@/domains/scheduling/hours";
 import type { MinuteSpan } from "@/domains/scheduling/hours";
-import { endMinute, practiceTime } from "@/platform/time/week-calendar";
+import { calendarFormat, endMinute, practiceTime, shortDate } from "@/platform/time/week-calendar";
 import { HelpButton } from "@/portal/parts/shell/help-button";
 
 import {
@@ -114,11 +113,7 @@ const DRAG_HINT = "Drag the ends of a bar to change a provider’s hours.";
 const PREFETCH_MS = 30_000;
 // How long a row waits after its last change before it asks the database.
 const CHECK_PAUSE = 250;
-const LONG_DATE = new Intl.DateTimeFormat("en-US", {
-  month: "long",
-  day: "numeric",
-  timeZone: "UTC",
-});
+const longDate = calendarFormat({ month: "long", day: "numeric" });
 
 /* ---- The Hours pill ---- */
 
@@ -575,8 +570,7 @@ function HoursSheet({
       <PopoverContainer value={editor.dialog}>
         <header className="wgi-hours-head">
           <h2 id={titleId} className="portal-confirm-dialog-title">
-            Hours for {shortDate(hours.date).split(",").at(0)},{" "}
-            {LONG_DATE.format(new Date(`${hours.date}T12:00:00Z`))}
+            Hours for {shortDate(hours.date).split(",").at(0)}, {longDate(hours.date)}
           </h2>
           <p className="wgi-hours-subtitle" aria-live="polite">
             {subtitleOf(editor, hours, added)}

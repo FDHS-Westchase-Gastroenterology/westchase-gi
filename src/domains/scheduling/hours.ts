@@ -149,18 +149,6 @@ export function reasonLabel(reason: TimeOffReason): string {
   return REASON_LABEL[reason];
 }
 
-const SHORT_DATE = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
-
-/** "Mon, Oct 5". */
-export function shortDate(date: string): string {
-  return SHORT_DATE.format(new Date(`${date}T12:00:00Z`));
-}
-
 export interface MinuteSpan {
   readonly open: number;
   readonly close: number;

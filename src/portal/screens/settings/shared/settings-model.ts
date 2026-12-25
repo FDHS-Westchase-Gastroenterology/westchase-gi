@@ -9,11 +9,10 @@ import {
   dayRuns,
   longDay,
   placeName,
-  shortDate,
   shortDay,
   weekRank,
 } from "@/domains/scheduling/hours";
-import { addDays, practiceDate } from "@/platform/time/week-calendar";
+import { addDays, practiceDate, shortDate } from "@/platform/time/week-calendar";
 
 /* ---- Picking times and days ---- */
 

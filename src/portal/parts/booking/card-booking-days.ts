@@ -3,6 +3,7 @@ import type {
   MonthAvailabilityDay,
   MonthAvailabilityReason,
 } from "@/domains/scheduling/contract/read-contracts";
+import { calendarFormat, fullDate } from "@/platform/time/week-calendar";
 
 /* One booking month's days, read for the record card (issue #344; Figma
    Ypf9ohpRcGWF5C9T9bSvWW, 09d–09e): whether a day has an open start, what
@@ -12,18 +13,7 @@ import type {
 
 /* ---- Days ---- */
 
-const LONG_DAY = new Intl.DateTimeFormat("en-US", {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-  timeZone: "UTC",
-});
-const WEEKDAY = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" });
-
-/** "Tuesday, September 22" for a practice-local YYYY-MM-DD. */
-export function longDay(day: string): string {
-  return LONG_DAY.format(new Date(`${day}T12:00:00Z`));
-}
+const weekdayName = calendarFormat({ weekday: "long" });
 
 export function dayOf(
   availability: Readonly<MonthAvailability> | null,
@@ -47,8 +37,8 @@ export function dayAccessibleName(
   date: string,
   day: Readonly<MonthAvailabilityDay> | null,
 ): string {
-  if (day === null || day.past) return longDay(date);
-  return `${longDay(date)}, ${day.open === 0 ? "no open times" : plural(day.open, "open time", "open times")}`;
+  if (day === null || day.past) return fullDate(date);
+  return `${fullDate(date)}, ${day.open === 0 ? "no open times" : plural(day.open, "open time", "open times")}`;
 }
 
 /** "4 open · 10 of 14 booked", the popover's subtitle. */
@@ -127,7 +117,7 @@ export function daySubtitle(
 }
 
 export function reasonLabel(reason: MonthAvailabilityReason | null, date: string): string {
-  if (reason === "no_hours") return `Not in on ${WEEKDAY.format(new Date(`${date}T12:00:00Z`))}s`;
+  if (reason === "no_hours") return `Not in on ${weekdayName(date)}s`;
   if (reason === "time_off") return "Time off";
   return "Fully booked";
 }

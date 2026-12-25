@@ -10,6 +10,7 @@ import {
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 import { displayNameOrEmail } from "@/domains/staff/server/staff-identity";
 import { practiceDayNumber } from "@/platform/time/business-time";
+import { cardDay, monthDay } from "@/platform/time/week-calendar";
 
 import type { WorkedQueueRow } from "./queue";
 
@@ -17,20 +18,6 @@ import type { WorkedQueueRow } from "./queue";
    single clock on the server, so SSR and hydration agree. Home builds its
    list with it, and the schedule builds the one line the full-record sheet
    opens with from an appointment's request. */
-
-const PRACTICE_TZ = "America/New_York";
-
-const NY_MONTH_DAY = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  timeZone: PRACTICE_TZ,
-});
-const NY_WEEKDAY_MONTH_DAY = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  timeZone: PRACTICE_TZ,
-});
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -74,7 +61,7 @@ export function lineFor(
     case "follow_up": {
       const due = new Date(row.follow_up_at ?? row.created_at);
       const overdue = practiceDayNumber(due) < practiceDayNumber(now);
-      timing = overdue ? `Overdue since ${NY_MONTH_DAY.format(due)}` : "Due today";
+      timing = overdue ? `Overdue since ${monthDay(due)}` : "Due today";
       if (overdue) stamp = "Overdue";
       followUp = overdue ? "overdue" : "due_today";
       break;
@@ -88,7 +75,7 @@ export function lineFor(
         timing = `Last activity ${rel(Date.parse(row.lastActivityAt ?? row.created_at), nowMs)}`;
         followUp = "needs_date";
       } else {
-        timing = `Back ${NY_WEEKDAY_MONTH_DAY.format(new Date(row.follow_up_at))}`;
+        timing = `Back ${cardDay(row.follow_up_at)}`;
         followUp = "upcoming";
       }
       break;

@@ -1,6 +1,7 @@
 import { STATUS_LABELS } from "@/domains/requests/contract/format";
 import { formatStatusList } from "@/domains/requests/contract/print-selection";
 import type { FullRecord } from "@/domains/requests/contract/record";
+import { practiceFormat } from "@/platform/time/week-calendar";
 import { PortalFeedbackProvider } from "@/portal/parts/shell/feedback/portal-feedback";
 import { PortalPageHeader } from "@/portal/parts/shell/portal-page-header";
 
@@ -9,14 +10,13 @@ import { PrintPacketControls } from "./print-controls";
 import { EmptyPacket, PacketQueueLink } from "./print-packet-states";
 import { RequestPrintPage } from "./request-print-page";
 
-const referenceTime = new Intl.DateTimeFormat("en-US", {
+const referenceTime = practiceFormat({
   month: "long",
   day: "numeric",
   year: "numeric",
   hour: "numeric",
   minute: "2-digit",
   hour12: true,
-  timeZone: "America/New_York",
   timeZoneName: "short",
 });
 
@@ -59,7 +59,7 @@ export function PrintPacket({
           description={description}
           meta={
             <>
-              <span>Prepared {referenceTime.format(new Date(preparedAt))}</span>
+              <span>Prepared {referenceTime(preparedAt)}</span>
               <span>Secure clinic copy</span>
             </>
           }
