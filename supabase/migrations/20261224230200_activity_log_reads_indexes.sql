@@ -408,8 +408,8 @@ begin
 end;
 $$;
 
-drop function public.portal_activity_rows(text, boolean, text[], text[], uuid, timestamptz, timestamptz,
-  jsonb, integer, timestamptz, uuid, integer);
+-- portal_activity_rows is no longer used. It stays for now because branches that share a Preview
+-- database still check that it exists; a later migration drops it once they have this change.
 drop index public.audit_log_activity_idx;
 alter index public.audit_log_activity_new_idx rename to audit_log_activity_idx;
 drop index public.scheduling_changes_occurred_idx;
