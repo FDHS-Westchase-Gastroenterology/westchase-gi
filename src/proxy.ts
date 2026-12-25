@@ -1,5 +1,4 @@
 import { createServerClient } from "@supabase/ssr";
-import type { CookieOptions } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -8,7 +7,8 @@ import { LOCALE_COOKIE, localeSet, locales } from "./domains/practice/site";
 import type { Locale } from "./domains/practice/site";
 import { INTAKE_FIELDS } from "./domains/requests/contract/intake";
 import { AUTH_READ_DEADLINE_MS, boundedAuthFetch } from "./platform/http/bounded-reads";
-import { authGaveNoAnswer } from "./platform/session/availability";
+import { authGaveNoAnswer, createCookieBuffer } from "./platform/session/availability";
+import type { BufferedCookie } from "./platform/session/availability";
 
 // Legacy URL hygiene (Next 16 proxy convention — middleware.ts is
 // Deprecated): the old site's form fell back to GET on some paths, so
@@ -21,12 +21,6 @@ const LEGACY_FORM_PATH = new RegExp(`^/(?:${locales.join("|")})/(?:contact|appoi
 
 /** A static page with no portal data (src/app/admin/unavailable/page.tsx). */
 const UNAVAILABLE_PATH = "/admin/unavailable";
-
-interface PendingCookie {
-  readonly name: string;
-  readonly value: string;
-  readonly options: CookieOptions;
-}
 
 function portalSupabaseConfig(): { url: string; key: string } | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
@@ -100,7 +94,7 @@ function scrubLegacyPatientQuery(request: NextRequest): NextResponse | null {
 
 function applySessionUpdates(
   response: NextResponse,
-  cookies: readonly PendingCookie[],
+  cookies: readonly BufferedCookie[],
   headers: Readonly<Record<string, string>>,
 ): NextResponse {
   for (const { name, value, options } of cookies) {
@@ -150,28 +144,9 @@ async function protectAdminRequest(request: NextRequest): Promise<NextResponse> 
     return applySessionUpdates(response, [], {});
   }
 
-  const cookieJar = new Map(request.cookies.getAll().map(({ name, value }) => [name, value]));
-  const pendingCookies: PendingCookie[] = [];
-  const latestWrites = new Map<string, PendingCookie>();
-  const pendingHeaders: Record<string, string> = {};
+  const buffer = createCookieBuffer(request.cookies.getAll());
   const supabase = createServerClient(config.url, config.key, {
-    cookies: {
-      getAll() {
-        return [...cookieJar.entries()].map(([name, value]) => ({ name, value }));
-      },
-      setAll(cookiesToSet, headers) {
-        for (const cookie of cookiesToSet) {
-          if (cookie.value === "" || cookie.options.maxAge === 0) {
-            cookieJar.delete(cookie.name);
-          } else {
-            cookieJar.set(cookie.name, cookie.value);
-          }
-          pendingCookies.push(cookie);
-          latestWrites.set(cookie.name, cookie);
-        }
-        Object.assign(pendingHeaders, headers);
-      },
-    },
+    cookies: buffer.cookies,
     global: { fetch: boundedAuthFetch(AUTH_READ_DEADLINE_MS) },
   });
 
@@ -187,12 +162,9 @@ async function protectAdminRequest(request: NextRequest): Promise<NextResponse> 
 
   /* Keep rotated session cookies when a refresh succeeded before a later outage (e.g., JWKS),
      but discard pure session deletions so an outage never wipes staff cookies. */
-  const hasSessionWrite = [...latestWrites.values()].some(
-    (cookie) => cookie.value !== "" && cookie.options.maxAge !== 0,
-  );
-  const commitUpdates = !unavailable || hasSessionWrite;
+  const commitUpdates = !unavailable || buffer.hasSessionWrite();
   if (commitUpdates) {
-    for (const { name, value } of pendingCookies) {
+    for (const { name, value } of buffer.pending) {
       request.cookies.set(name, value);
     }
   }
@@ -211,8 +183,8 @@ async function protectAdminRequest(request: NextRequest): Promise<NextResponse> 
 
   return applySessionUpdates(
     response,
-    commitUpdates ? pendingCookies : [],
-    commitUpdates ? pendingHeaders : {},
+    commitUpdates ? buffer.pending : [],
+    commitUpdates ? buffer.pendingHeaders : {},
   );
 }
 

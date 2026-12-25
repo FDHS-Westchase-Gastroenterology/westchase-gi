@@ -16,7 +16,7 @@ import { parsePasswordAuthFlow } from "./password-flow";
 import type { PasswordAuthFlow } from "./password-flow";
 import { STAFF_ROLES } from "./roles";
 import type { StaffRole } from "./roles";
-import { bufferedServerClient } from "./server-client";
+import { bufferedServerClient, serverClient } from "./server-client";
 import { STAFF_TOURS, STAFF_TOUR_STATUSES, roleTour, toursForRole } from "./tours";
 import type { StaffTour, StaffTourStatus } from "./tours";
 
@@ -94,7 +94,7 @@ function passwordFlowSignature(payload: string): string {
   return createHmac("sha256", passwordFlowSecret()).update(payload).digest("base64url");
 }
 
-function safeSignatureMatch(actual: string, expected: string): boolean {
+export function timingSafeStringEqual(actual: string, expected: string): boolean {
   const actualBuffer = Buffer.from(actual);
   const expectedBuffer = Buffer.from(expected);
   return (
@@ -231,7 +231,7 @@ export async function readPasswordAuthFlow(userId: string): Promise<PasswordAuth
 
   const payload = `${version}.${flow}.${tokenUserId}.${expires}`;
   try {
-    return safeSignatureMatch(signature, passwordFlowSignature(payload)) ? flow : null;
+    return timingSafeStringEqual(signature, passwordFlowSignature(payload)) ? flow : null;
   } catch {
     return null;
   }
@@ -240,6 +240,23 @@ export async function readPasswordAuthFlow(userId: string): Promise<PasswordAuth
 export async function clearPasswordAuthFlow(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(PASSWORD_FLOW_COOKIE);
+}
+
+/** Best-effort teardown of both the signed password-flow cookie and the local Auth session. */
+export async function clearAuthSession(
+  supabase?: Readonly<Awaited<ReturnType<typeof serverClient>>>,
+): Promise<void> {
+  try {
+    await clearPasswordAuthFlow();
+  } catch {
+    // Best-effort cleanup when cookie storage is unavailable.
+  }
+  try {
+    const client = supabase ?? (await serverClient());
+    await client.auth.signOut({ scope: "local" });
+  } catch {
+    // Best-effort local session cleanup; never expose provider details.
+  }
 }
 
 /**
@@ -292,4 +309,19 @@ export async function requireRole(
 /** For an operation only administrators may run: refuses anyone else, whichever caller it has. */
 export function assertAdmin(actor: Actor): void {
   if (actor.role !== "admin") throw new PortalAuthorizationError(403);
+}
+
+/** Route-handler role guard returning an error Response (401, 403, or 503) on denial or outage. */
+export async function requireRouteRole(role: StaffRole): Promise<Response | null> {
+  try {
+    await requireRole(role, { unauthenticated: "throw" });
+    return null;
+  } catch (error) {
+    if (!(error instanceof PortalAuthorizationError)) {
+      return new Response("Unavailable", { status: 503 });
+    }
+    return new Response(error.status === 401 ? "Unauthenticated" : "Forbidden", {
+      status: error.status,
+    });
+  }
 }

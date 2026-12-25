@@ -57,42 +57,22 @@ export async function GET() {
     process.env.SUPABASE_PREVIEW_BRANCH === "1";
   const safeClientKey = clientKeyIsSafe();
 
-  if (!refsAgree || !safeClientKey) {
-    return response(
+  const attestation = (schemaCompatible: boolean) =>
+    response(
       {
-        ok: false,
-        projectRef: urlProjectRef,
-        gitCommitSha: process.env.VERCEL_GIT_COMMIT_SHA ?? null,
-        clientKeySafe: safeClientKey,
-        schemaCompatible: false,
-      },
-      503,
-    );
-  }
-
-  try {
-    const schemaCompatible = await hasWorkflowColumns();
-
-    return response(
-      {
-        ok: schemaCompatible,
+        ok: refsAgree && safeClientKey && schemaCompatible,
         projectRef: urlProjectRef,
         gitCommitSha: process.env.VERCEL_GIT_COMMIT_SHA ?? null,
         clientKeySafe: safeClientKey,
         schemaCompatible,
       },
-      schemaCompatible ? 200 : 503,
+      refsAgree && safeClientKey && schemaCompatible ? 200 : 503,
     );
+
+  if (!refsAgree || !safeClientKey) return attestation(false);
+  try {
+    return attestation(await hasWorkflowColumns());
   } catch {
-    return response(
-      {
-        ok: false,
-        projectRef: urlProjectRef,
-        gitCommitSha: process.env.VERCEL_GIT_COMMIT_SHA ?? null,
-        clientKeySafe: safeClientKey,
-        schemaCompatible: false,
-      },
-      503,
-    );
+    return attestation(false);
   }
 }

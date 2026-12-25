@@ -1,13 +1,12 @@
 "use server";
 
-import { timingSafeEqual } from "node:crypto";
-
 import { redirect } from "next/navigation";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
 import { recordAudit } from "@/domains/activity/server/audit";
 import { portalUrl } from "@/platform/http/portal-url";
 import {
+  clearAuthSession,
   clearPasswordAuthFlow,
   establishPasswordAuthFlow,
   getSessionUser,
@@ -15,10 +14,12 @@ import {
   readPasswordAuthFlow,
   requireRole,
   resolveStaffAuthState,
+  timingSafeStringEqual,
 } from "@/platform/session/auth";
 import type { PortalSessionUser, PortalStaffAuthState } from "@/platform/session/auth";
 import { nullWhenUnavailable, PortalUnavailableError } from "@/platform/session/availability";
 import { devSignInEnabled } from "@/platform/session/dev-sign-in";
+import { expectedPasswordFlow } from "@/platform/session/password-flow";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 import { serverClient } from "@/platform/session/server-client";
 import { ADDRESS_PATTERN } from "@/platform/text/mailbox";
@@ -30,26 +31,26 @@ import { completeOnboarding, recordPasswordReset } from "./server/password-setup
    sentence the form shows. The sign-in and link refusals have one code each, so an answer never
    says whether an account exists. */
 
-export interface LoginResult {
+interface LoginResult {
   readonly ok: false;
   readonly code: "refused";
   readonly error: string;
 }
 
 /** Always the same answer, whether or not the address belongs to an account. */
-export interface ResetRequestResult {
+interface ResetRequestResult {
   readonly ok: true;
   readonly email: string;
   readonly requestKey: number;
 }
 
-export interface ConfirmAuthResult {
+interface ConfirmAuthResult {
   readonly ok: false;
   readonly code: "invalid_link" | "unavailable";
   readonly error: string;
 }
 
-export interface SetPasswordResult {
+interface SetPasswordResult {
   readonly ok: false;
   readonly code: "invalid_password" | "refused" | "invalid_link" | "incomplete" | "unavailable";
   readonly error: string;
@@ -94,14 +95,6 @@ const PASSWORD_REFUSED = {
   changeCommitted: false,
 } as const satisfies SetPasswordResult;
 
-function safeCredentialMatch(actual: string, expected: string): boolean {
-  const actualBuffer = Buffer.from(actual);
-  const expectedBuffer = Buffer.from(expected);
-  return (
-    actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer)
-  );
-}
-
 function previewLoginCredentials(
   submittedEmail: string,
   submittedPassword: string,
@@ -125,9 +118,10 @@ function previewLoginCredentials(
     return null;
   }
 
-  const usernameMatches = safeCredentialMatch(submittedEmail, username);
-  const passwordMatches = safeCredentialMatch(submittedPassword, password);
-  return usernameMatches && passwordMatches ? { email, password: seedPassword } : null;
+  return timingSafeStringEqual(submittedEmail, username) &&
+    timingSafeStringEqual(submittedPassword, password)
+    ? { email, password: seedPassword }
+    : null;
 }
 
 function credential(formData: FormData, name: string, trim = true): string {
@@ -140,17 +134,7 @@ async function passwordUpdatedIncomplete(
   flow: PasswordAuthFlow,
   automaticSignInFailed = false,
 ): Promise<SetPasswordResult> {
-  try {
-    await clearPasswordAuthFlow();
-  } catch {
-    // Best-effort cleanup; the response still states the committed outcome.
-  }
-  try {
-    const supabase = await serverClient();
-    await supabase.auth.signOut({ scope: "local" });
-  } catch {
-    // Best-effort session cleanup after the Auth password already changed.
-  }
+  await clearAuthSession();
 
   return {
     ok: false,
@@ -206,19 +190,15 @@ async function completePasswordChange(
       return await passwordUpdatedIncomplete(flow);
     }
 
-    if (flow === "invite") {
-      if (currentStaff.onboardedAt !== null && currentStaff.onboardedAt !== "") {
-        return await passwordUpdatedIncomplete(flow);
-      }
+    if (expectedPasswordFlow(currentStaff.onboardedAt) !== flow) {
+      return await passwordUpdatedIncomplete(flow);
+    }
 
+    if (flow === "invite") {
       if (!(await completeOnboarding(currentStaff.id))) {
         return await passwordUpdatedIncomplete(flow);
       }
     } else {
-      if (currentStaff.onboardedAt === null || currentStaff.onboardedAt === "") {
-        return await passwordUpdatedIncomplete(flow);
-      }
-
       if (!(await recordPasswordReset(currentStaff.id))) {
         return await passwordUpdatedIncomplete(flow);
       }
@@ -392,7 +372,7 @@ export async function confirmAuthLinkAction(
     if (
       staff === null ||
       !staff.active ||
-      (type === "invite" && staff.onboardedAt !== null && staff.onboardedAt !== "")
+      (type === "invite" && expectedPasswordFlow(staff.onboardedAt) === "recovery")
     ) {
       await supabase.auth.signOut({ scope: "local" });
       return LINK_REFUSED;
@@ -400,23 +380,12 @@ export async function confirmAuthLinkAction(
 
     // A recovery token can rescue a consumed-but-unfinished invitation.
     // The database onboarding state, never the token type, decides purpose.
-    const flow = staff.onboardedAt !== null && staff.onboardedAt !== "" ? "recovery" : "invite";
-    await establishPasswordAuthFlow(flow, staff.id);
+    await establishPasswordAuthFlow(expectedPasswordFlow(staff.onboardedAt), staff.id);
   } catch (error) {
     if (error instanceof PortalUnavailableError) {
       return { ok: false, code: "unavailable", error: AUTH_LINK_UNAVAILABLE };
     }
-    try {
-      const supabase = await serverClient();
-      await supabase.auth.signOut({ scope: "local" });
-    } catch {
-      // Best-effort cleanup; the visible outcome remains intentionally generic.
-    }
-    try {
-      await clearPasswordAuthFlow();
-    } catch {
-      // Best-effort cleanup when cookie storage is unavailable.
-    }
+    await clearAuthSession();
     return LINK_REFUSED;
   }
 
@@ -449,12 +418,13 @@ export async function setPasswordAction(
   }
   const supabase = await serverClient();
   const flow = staff !== null ? await readPasswordAuthFlow(staff.id) : null;
-  const expectedFlow =
-    staff !== null && staff.onboardedAt !== null && staff.onboardedAt !== ""
-      ? "recovery"
-      : "invite";
 
-  if (staff === null || !staff.active || flow === null || flow !== expectedFlow) {
+  if (
+    staff === null ||
+    !staff.active ||
+    flow === null ||
+    flow !== expectedPasswordFlow(staff.onboardedAt)
+  ) {
     await clearPasswordAuthFlow();
     await supabase.auth.signOut({ scope: "local" });
     return PASSWORD_LINK_REFUSED;
@@ -495,8 +465,7 @@ export async function recoverPasswordAction(
       const candidateFlow = candidate !== null ? await readPasswordAuthFlow(candidate.id) : null;
       if (
         candidate?.active === true &&
-        candidate.onboardedAt !== null &&
-        candidate.onboardedAt !== "" &&
+        expectedPasswordFlow(candidate.onboardedAt) === "recovery" &&
         candidateFlow === "recovery"
       ) {
         staff = candidate;
@@ -522,10 +491,8 @@ export async function recoverPasswordAction(
 
       const verifiedStaff = await resolveStaffAuthState(verified.data.user);
       if (
-        verifiedStaff === null ||
-        !verifiedStaff.active ||
-        verifiedStaff.onboardedAt === null ||
-        verifiedStaff.onboardedAt === ""
+        verifiedStaff?.active !== true ||
+        expectedPasswordFlow(verifiedStaff.onboardedAt) !== "recovery"
       ) {
         await supabase.auth.signOut({ scope: "local" });
         return PASSWORD_LINK_REFUSED;
@@ -544,12 +511,7 @@ export async function recoverPasswordAction(
         changeCommitted: false,
       };
     }
-    try {
-      await clearPasswordAuthFlow();
-      await supabase.auth.signOut({ scope: "local" });
-    } catch {
-      // Best-effort cleanup; the visible failure remains generic.
-    }
+    await clearAuthSession(supabase);
     return PASSWORD_LINK_REFUSED;
   }
 

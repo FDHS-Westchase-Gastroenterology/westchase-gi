@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { getVerifiedStaffAuthState, readPasswordAuthFlow } from "@/platform/session/auth";
+import { expectedPasswordFlow } from "@/platform/session/password-flow";
 import { SetPasswordScreen } from "@/portal/screens/sign-in/set-password-screen";
 
 export default async function SetPasswordPage() {
@@ -8,9 +9,7 @@ export default async function SetPasswordPage() {
   if (staff?.active !== true) redirect("/admin/login?auth=invalid");
 
   const flow = await readPasswordAuthFlow(staff.id);
-  const expectedFlow =
-    staff.onboardedAt !== null && staff.onboardedAt !== "" ? "recovery" : "invite";
-  if (flow === null || flow !== expectedFlow) {
+  if (flow === null || flow !== expectedPasswordFlow(staff.onboardedAt)) {
     redirect("/admin/login?auth=invalid");
   }
 

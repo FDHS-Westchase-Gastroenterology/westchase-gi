@@ -85,7 +85,7 @@ export type CreateStaffRequestResult =
       fieldErrors?: Partial<Record<IntakeField, string>>;
     };
 
-export const INTAKE_FAILURE_CODES = ["validation", "rate_limited", "unavailable"] as const;
+const INTAKE_FAILURE_CODES = ["validation", "rate_limited", "unavailable"] as const;
 
 /** The only response shapes POST /api/requests may produce. */
 export const intakeResponseSchema = z.union([
