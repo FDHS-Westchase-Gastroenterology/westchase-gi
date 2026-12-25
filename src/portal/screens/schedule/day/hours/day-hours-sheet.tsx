@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useRef, useState } from "react";
+import { createContext, startTransition, use, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import { toast } from "sonner";
 
@@ -35,15 +35,19 @@ import {
   shortName,
 } from "@/domains/scheduling/hours";
 import type { MinuteSpan } from "@/domains/scheduling/hours";
-import { calendarFormat, endMinute, practiceTime, shortDate } from "@/platform/time/week-calendar";
+import {
+  calendarFormat,
+  endMinute,
+  practiceMinute,
+  practiceTime,
+  shortDate,
+} from "@/platform/time/week-calendar";
 import { HelpButton } from "@/portal/parts/shell/help-button";
 
 import {
   addedLine,
-  rowAway,
-  closedLine,
   baselineOf,
-  bookingStart,
+  closedLine,
   firstName,
   homeOf,
   hoursFailureMessage,
@@ -56,6 +60,7 @@ import {
   nowMinute,
   offText,
   officeHours,
+  rowAway,
   sameWindows,
   saveLabel,
   savedDetail,
@@ -63,7 +68,6 @@ import {
   scopeLine,
   sheetSpan,
   strandedIds,
-  switchedOff,
   switchedOn,
   timeOffLine,
   undoFailureMessage,
@@ -77,19 +81,7 @@ import "@/portal/screens/schedule/schedule.css";
 import "@/portal/screens/schedule/day/schedule-day.css";
 
 /* The Day view's Hours sheet (issue #353; Figma page 02, H1–H4): every bookable provider's hours
-   on the viewed day as bars on one ruler, for an admin to drag, switch on or off, and save for
-   that day or for the weekday from that day on.
-
-   - The Hours pill reads the day when it is pressed (and starts reading on hover), then the
-     sheet drops from the top over the dimmed day. It is a native modal <dialog> wearing the
-     portal's .portal-confirm-dialog parts; schedule-day.css widens it and gives it its drop.
-   - Each change is sent as a dry run the moment a bar is let go or a switch is flipped. The
-     server answers with the open times the day would have, or the visits the change would
-     strand; Save waits until every changed row has been answered and none strands a visit.
-   - Bars snap to the quarter hour and stay inside the office's hours. On today the quarter hour
-     now falls in is a lock: what has passed stays as it was, in either scope.
-   - A save closes the sheet, re-reads the schedule and raises the undo toast; Undo sends each
-     change's undo in reverse, version-checked, so a change made since is never overwritten. */
+   on the viewed day as bars on one ruler, with dry-run conflict checks and version-checked Undo. */
 
 interface LiveDrag {
   readonly providerId: string;
@@ -107,9 +99,7 @@ function scopeOptions(weekday: string): readonly SegmentedControlOption<DayHours
 const READ_FAILED = "The hours couldn't be read. Try again.";
 const SEND_FAILED = "The hours couldn't be saved. Check the schedule and try again.";
 const DRAG_HINT = "Drag the ends of a bar to change a provider’s hours.";
-// A read started on hover is used by the press that follows it, if it is this fresh.
 const PREFETCH_MS = 30_000;
-// How long a row waits after its last change before it asks the database.
 const CHECK_PAUSE = 250;
 const longDate = calendarFormat({ month: "long", day: "numeric" });
 
@@ -133,7 +123,6 @@ export function HoursButton({
     const started = early.current;
     if (started?.date === date && Date.now() - started.at < PREFETCH_MS) return started.read;
     const next = readDayHoursFor(date);
-    // The read may never be awaited; its failure is answered when it is.
     next.catch(() => undefined);
     early.current = { date, at: Date.now(), read: next };
     return next;
@@ -202,7 +191,26 @@ interface SaveResult {
   } | null;
 }
 
-/** What the server says a row's change would do, without writing it. */
+async function submitDayHours(
+  hours: Readonly<DayHours>,
+  provider: Readonly<DayHoursProvider>,
+  scope: DayHoursScope,
+  windows: readonly HoursWindow[],
+  dryRun: boolean,
+) {
+  return setDayHours({
+    idempotencyKey: crypto.randomUUID(),
+    command: {
+      providerId: provider.id,
+      date: hours.date,
+      scope,
+      windows,
+      expectedVersion: provider.version,
+      dryRun,
+    },
+  });
+}
+
 async function askDryRun(
   hours: Readonly<DayHours>,
   provider: Readonly<DayHoursProvider>,
@@ -210,17 +218,7 @@ async function askDryRun(
   windows: readonly HoursWindow[],
 ): Promise<RowCheck> {
   try {
-    const outcome = await setDayHours({
-      idempotencyKey: crypto.randomUUID(),
-      command: {
-        providerId: provider.id,
-        date: hours.date,
-        scope,
-        windows,
-        expectedVersion: provider.version,
-        dryRun: true,
-      },
-    });
+    const outcome = await submitDayHours(hours, provider, scope, windows, true);
     if (outcome.ok) return { state: "ok", openCount: outcome.openCount };
     if ("conflicts" in outcome) return { state: "conflict", conflicts: outcome.conflicts };
     return { state: "refused", message: hoursFailureMessage(outcome.code) };
@@ -229,7 +227,6 @@ async function askDryRun(
   }
 }
 
-/** Each provider's change is its own command; they run in turn so a refusal stops the rest. */
 async function saveInTurn(
   hours: Readonly<DayHours>,
   scope: DayHoursScope,
@@ -241,17 +238,7 @@ async function saveInTurn(
   const saved: Saved[] = [];
   try {
     for (const { provider, windows } of sending) {
-      const outcome = await setDayHours({
-        idempotencyKey: crypto.randomUUID(),
-        command: {
-          providerId: provider.id,
-          date: hours.date,
-          scope,
-          windows,
-          expectedVersion: provider.version,
-          dryRun: false,
-        },
-      });
+      const outcome = await submitDayHours(hours, provider, scope, windows, false);
       if (!outcome.ok)
         return {
           saved,
@@ -276,7 +263,6 @@ async function saveInTurn(
   return { saved, failure: null, conflict: null };
 }
 
-/** The toast after a save; Undo sends each change's undo in reverse, version-checked. */
 function raiseUndo(
   hours: Readonly<DayHours>,
   saved: readonly Saved[],
@@ -310,16 +296,12 @@ function barStyle(span: Readonly<MinuteSpan>, open: number, close: number): CSSP
   return { left: `${String(left)}%`, width: `${String(Math.max(0, right - left))}%` };
 }
 
-/** The track's faint lines, one an hour across the ruler's span. */
 function hourLines(span: Readonly<MinuteSpan>): CSSProperties {
   return { backgroundSize: `${String(6000 / (span.close - span.open))}% 100%` };
 }
 
-/** What one provider's line holds in one scope: each scope keeps its own draft, answer and settled
-    hours. A line nobody has changed has none of them, and shows the hours the day was read with. */
 interface HoursLine {
   readonly draft?: readonly HoursWindow[];
-  /** The last hours the server said would work. */
   readonly settled?: readonly HoursWindow[];
   readonly check?: RowCheck;
 }
@@ -328,29 +310,10 @@ function lineKey(scope: DayHoursScope, providerId: string): string {
   return `${scope}:${providerId}`;
 }
 
-interface HoursEditor {
-  readonly dialog: RefObject<HTMLDialogElement | null>;
-  readonly scope: DayHoursScope;
-  readonly lock: number | null;
-  readonly live: LiveDrag | null;
-  readonly saving: boolean;
-  readonly error: string | null;
-  readonly ready: boolean;
-  readonly changed: readonly DayHoursProvider[];
-  readonly draftOf: (provider: Readonly<DayHoursProvider>) => readonly HoursWindow[];
-  readonly settledOf: (provider: Readonly<DayHoursProvider>) => readonly HoursWindow[];
-  readonly checkOf: (providerId: string) => RowCheck | undefined;
-  readonly chooseScope: (next: DayHoursScope) => void;
-  readonly drag: (providerId: string, index: number, windows: readonly HoursWindow[]) => void;
-  readonly commit: (provider: Readonly<DayHoursProvider>, next: readonly HoursWindow[]) => void;
-  readonly save: () => void;
-  readonly close: (rescheduleId: string | null, keyed: boolean) => void;
-}
-
 function useHoursEditor(
   hours: Readonly<DayHours>,
   onClosed: (rescheduleId: string | null) => void,
-): HoursEditor {
+) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const sent = useRef(new Map<string, number>());
@@ -376,7 +339,6 @@ function useHoursEditor(
     changed.every((provider) => lineOf(provider.id)?.check?.state === "ok") &&
     !saving;
 
-  /** Close with the sheet's exit, then unmount; a reschedule opens its card after. */
   function close(rescheduleId: string | null, keyed: boolean) {
     for (const timer of waiting.current.values()) window.clearTimeout(timer);
     const node = dialog.current;
@@ -393,9 +355,6 @@ function useHoursEditor(
     );
   }
 
-  /* Each row asks on its own line: a newer ask for the row drops an older answer, and the ask
-     waits for a pause so a run of arrow keys sends one dry run, not one per quarter hour (the
-     framework runs a page's server actions one after another). */
   function check(provider: Readonly<DayHoursProvider>, windows: readonly HoursWindow[]) {
     const atScope = scope;
     const line = lineKey(atScope, provider.id);
@@ -411,12 +370,14 @@ function useHoursEditor(
       amend(line, next.state === "ok" ? { check: next, settled: windows } : { check: next });
     };
     answer({ state: "checking" });
-    const send = () => {
-      startTransition(async () => {
-        answer(await askDryRun(hours, provider, atScope, windows));
-      });
-    };
-    waiting.current.set(line, window.setTimeout(send, CHECK_PAUSE));
+    waiting.current.set(
+      line,
+      window.setTimeout(() => {
+        startTransition(async () => {
+          answer(await askDryRun(hours, provider, atScope, windows));
+        });
+      }, CHECK_PAUSE),
+    );
   }
 
   function commit(provider: Readonly<DayHoursProvider>, next: readonly HoursWindow[]) {
@@ -463,14 +424,15 @@ function useHoursEditor(
     ready,
     changed,
     draftOf,
-    settledOf: (provider) => lineOf(provider.id)?.settled ?? baselineOf(provider, scope),
-    checkOf: (providerId) => lineOf(providerId)?.check,
-    chooseScope: (next) => {
+    settledOf: (provider: Readonly<DayHoursProvider>) =>
+      lineOf(provider.id)?.settled ?? baselineOf(provider, scope),
+    checkOf: (providerId: string) => lineOf(providerId)?.check,
+    chooseScope: (next: DayHoursScope) => {
       setLive(null);
       setError(null);
       setScope(next);
     },
-    drag: (providerId, index, windows) => {
+    drag: (providerId: string, index: number, windows: readonly HoursWindow[]) => {
       setLive({ providerId, index, windows });
     },
     commit,
@@ -479,10 +441,25 @@ function useHoursEditor(
   };
 }
 
+type HoursEditor = ReturnType<typeof useHoursEditor>;
+
+interface HoursSheetContextValue {
+  readonly hours: DayHours;
+  readonly span: MinuteSpan;
+  readonly now: number | null;
+  readonly editor: HoursEditor;
+}
+
+const HoursSheetContext = createContext<HoursSheetContextValue | null>(null);
+
+function useHoursSheet(): HoursSheetContextValue {
+  const value = use(HoursSheetContext);
+  if (value === null) throw new Error("HoursSheet parts must render inside HoursSheet.");
+  return value;
+}
+
 /* ---- The sheet ---- */
 
-/** The subtitle: who was just added and what their day holds, why nothing can change, or how to
-    change it. */
 function subtitleOf(
   editor: Readonly<HoursEditor>,
   hours: Readonly<DayHours>,
@@ -505,10 +482,9 @@ function HoursSheet({
   onClosed: (rescheduleId: string | null) => void;
 }>) {
   const editor = useHoursEditor(hours, onClosed);
-  const { scope, lock, live } = editor;
+  const { scope, lock } = editor;
   const titleId = `${hours.date}-hours-title`;
   const span = sheetSpan(hours.locations);
-  // Past shading, the now-mark and the booking ticks belong to one day, not to every weekday.
   const now = scope === "date" ? nowMinute(hours) : null;
   const added = editor.changed.filter(
     (provider) =>
@@ -542,81 +518,57 @@ function HoursSheet({
       }}
       onCancel={(event) => {
         event.preventDefault();
-        /* Escape inside the open help popover closes the popover, not the sheet under it. */
         if (event.currentTarget.querySelector('[data-slot="popover-content"][data-open]')) return;
         editor.close(null, true);
       }}
     >
       <PopoverContainer value={editor.dialog}>
-        <header className="wgi-hours-head">
-          <h2 id={titleId} className="portal-confirm-dialog-title">
-            Hours for {shortDate(hours.date).split(",").at(0)}, {longDate(hours.date)}
-          </h2>
-          <p className="wgi-hours-subtitle" aria-live="polite">
-            {subtitleOf(editor, hours, added)}
-          </p>
-        </header>
-        <ScopeBand hours={hours} scope={scope} onChange={editor.chooseScope} />
-        <div className="wgi-hours-rows">
-          <HoursRuler span={span} now={now} />
-          {groups.map(({ place, providers }) => (
-            <section key={place.id} className="wgi-hours-group" aria-label={placeName(place)}>
-              <h3 className="wgi-hours-group-head">
-                <span className="wgi-hours-group-name">{placeName(place)}</span>
-                {`${String(providers.filter((provider) => editor.draftOf(provider).length > 0 && rowAway(provider, scope, span) === undefined).length)} of ${String(providers.length)} working`}
-              </h3>
-              {providers.map((provider) => (
-                <HoursRow
-                  key={provider.id}
-                  provider={provider}
-                  hours={hours}
-                  scope={scope}
-                  span={span}
-                  lock={lock}
-                  now={now}
-                  draft={editor.draftOf(provider)}
-                  settledWindows={editor.settledOf(provider)}
-                  live={live?.providerId === provider.id ? live : null}
-                  rowCheck={editor.checkOf(provider.id)}
-                  isAdded={addedIds.has(provider.id)}
-                  onDrag={(index, windows) => {
-                    editor.drag(provider.id, index, windows);
-                  }}
-                  onCommit={(windows) => {
-                    editor.commit(provider, windows);
-                  }}
-                  onReschedule={(id) => {
-                    editor.close(id, false);
-                  }}
-                />
-              ))}
-            </section>
-          ))}
-        </div>
-        <HoursFoot
-          hours={hours}
-          editor={editor}
-          settingsFor={editor.changed.at(0) ?? hours.providers.at(0)}
-        />
+        <HoursSheetContext value={{ hours, span, now, editor }}>
+          <header className="wgi-hours-head">
+            <h2 id={titleId} className="portal-confirm-dialog-title">
+              Hours for {shortDate(hours.date).split(",").at(0)}, {longDate(hours.date)}
+            </h2>
+            <p className="wgi-hours-subtitle" aria-live="polite">
+              {subtitleOf(editor, hours, added)}
+            </p>
+          </header>
+          <ScopeBand />
+          <div className="wgi-hours-rows">
+            <HoursRuler />
+            {groups.map(({ place, providers }) => (
+              <section key={place.id} className="wgi-hours-group" aria-label={placeName(place)}>
+                <h3 className="wgi-hours-group-head">
+                  <span className="wgi-hours-group-name">{placeName(place)}</span>
+                  {`${String(providers.filter((provider) => editor.draftOf(provider).length > 0 && rowAway(provider, scope, span) === undefined).length)} of ${String(providers.length)} working`}
+                </h3>
+                {providers.map((provider) => (
+                  <HoursRow
+                    key={provider.id}
+                    provider={provider}
+                    isAdded={addedIds.has(provider.id)}
+                  />
+                ))}
+              </section>
+            ))}
+          </div>
+          <HoursFoot />
+        </HoursSheetContext>
       </PopoverContainer>
     </dialog>
   );
 }
 
-function ScopeBand({
-  hours,
-  scope,
-  onChange,
-}: Readonly<{ hours: DayHours; scope: DayHoursScope; onChange: (next: DayHoursScope) => void }>) {
-  const line = scopeLine(scope, hours);
+function ScopeBand() {
+  const { hours, editor } = useHoursSheet();
+  const line = scopeLine(editor.scope, hours);
   return (
     <div className="wgi-hours-scope">
       <SegmentedControl<DayHoursScope>
         aria-label="Which days"
         options={scopeOptions(longDay(hours.weekday))}
-        value={scope}
+        value={editor.scope}
         className="wgi-hours-scope-switch"
-        onValueChange={onChange}
+        onValueChange={editor.chooseScope}
       />
       <p className="wgi-hours-scope-line">
         {line.lead === "" ? null : <strong>{line.lead}</strong>}
@@ -626,7 +578,8 @@ function ScopeBand({
   );
 }
 
-function HoursRuler({ span, now }: Readonly<{ span: MinuteSpan; now: number | null }>) {
+function HoursRuler() {
+  const { span, now } = useHoursSheet();
   return (
     <div aria-hidden="true" className="wgi-hours-ruler">
       <span className="wgi-hours-ruler-marks">
@@ -643,15 +596,9 @@ function HoursRuler({ span, now }: Readonly<{ span: MinuteSpan; now: number | nu
   );
 }
 
-function HoursFoot({
-  hours,
-  editor,
-  settingsFor,
-}: Readonly<{
-  hours: DayHours;
-  editor: HoursEditor;
-  settingsFor: DayHoursProvider | undefined;
-}>) {
+function HoursFoot() {
+  const { hours, editor } = useHoursSheet();
+  const settingsFor = editor.changed.at(0) ?? hours.providers.at(0);
   return (
     <footer className="wgi-hours-foot">
       <HelpButton
@@ -694,30 +641,19 @@ function HoursFoot({
 
 /* ---- A provider's row ---- */
 
-interface RowProps {
-  readonly provider: DayHoursProvider;
-  readonly hours: DayHours;
-  readonly scope: DayHoursScope;
-  readonly span: MinuteSpan;
-  readonly lock: number | null;
-  readonly now: number | null;
-  readonly draft: readonly HoursWindow[];
-  readonly settledWindows: readonly HoursWindow[];
-  readonly live: LiveDrag | null;
-  readonly rowCheck: RowCheck | undefined;
-  readonly isAdded: boolean;
-  readonly onDrag: (index: number, windows: readonly HoursWindow[]) => void;
-  readonly onCommit: (windows: readonly HoursWindow[]) => void;
-  readonly onReschedule: (appointmentId: string) => void;
-}
-
-function HoursRow(props: RowProps) {
-  const { provider, hours, scope, lock, draft, settledWindows, live, rowCheck, onCommit } = props;
+function HoursRow({
+  provider,
+  isAdded,
+}: Readonly<{ provider: DayHoursProvider; isAdded: boolean }>) {
+  const { span, editor } = useHoursSheet();
+  const draft = editor.draftOf(provider);
+  const live = editor.live?.providerId === provider.id ? editor.live : null;
+  const rowCheck = editor.checkOf(provider.id);
   const shown = live === null ? draft : live.windows;
-  const working = worksAhead(draft, lock) || draft.length > 0;
+  const working = draft.length > 0;
   const conflict = rowCheck?.state === "conflict" ? rowCheck : null;
   const nameId = `${provider.id}-hours-name`;
-  const away = rowAway(provider, scope, props.span);
+  const away = rowAway(provider, editor.scope, span);
   const track = useRef<HTMLDivElement>(null);
 
   return (
@@ -726,38 +662,39 @@ function HoursRow(props: RowProps) {
         className="wgi-hours-row"
         data-off={working ? undefined : ""}
         data-away={away === undefined ? undefined : ""}
-        data-added={props.isAdded ? "" : undefined}
+        data-added={isAdded ? "" : undefined}
         data-conflict={conflict === null ? undefined : ""}
       >
-        <RowWho {...props} nameId={nameId} working={working} shown={shown} away={away} />
+        <RowWho
+          provider={provider}
+          nameId={nameId}
+          working={working}
+          shown={shown}
+          away={away}
+          isAdded={isAdded}
+        />
         <RowTrack
-          {...props}
+          provider={provider}
           trackRef={track}
           working={working}
           away={away !== undefined}
           shown={shown}
+          live={live}
           showWas={live !== null || conflict !== null}
         />
-        <RowSwitch {...props} nameId={nameId} away={away !== undefined} />
+        <RowSwitch provider={provider} nameId={nameId} away={away !== undefined} />
       </div>
       {conflict === null ? null : (
         <ConflictBanner
           provider={provider}
-          hours={hours}
-          scope={scope}
-          lock={lock}
           conflicts={conflict.conflicts}
-          settledWindows={settledWindows}
-          draft={draft}
           onKeep={() => {
-            onCommit(settledWindows);
-            // The banner and its button leave with the conflict; the bar's end takes focus.
+            editor.commit(provider, editor.settledOf(provider));
             requestAnimationFrame(() => {
               const ends = track.current?.querySelectorAll<HTMLInputElement>("input[type=range]");
               (ends === undefined ? undefined : [...ends].at(-1))?.focus();
             });
           }}
-          onReschedule={props.onReschedule}
         />
       )}
       {rowCheck?.state === "refused" ? (
@@ -784,30 +721,31 @@ function subLine(
     : `${hoursWords(shown)} · ${timeOffLine(partial)}`;
 }
 
-/** The row's on/off switch. Time off for the whole day is set in Settings, so it stays off. */
 function RowSwitch({
   provider,
-  hours,
-  lock,
-  draft,
-  onCommit,
   nameId,
   away,
-}: Readonly<RowProps & { nameId: string; away: boolean }>) {
+}: Readonly<{ provider: DayHoursProvider; nameId: string; away: boolean }>) {
+  const { hours, editor } = useHoursSheet();
+  const { lock } = editor;
+  const draft = editor.draftOf(provider);
   const awayId = `${provider.id}-hours-away`;
   const canWork = switchedOn(provider, hours.locations, lock).some(
     (window) => lock === null || window.closeMinute > lock,
   );
+  const workingAhead = worksAhead(draft, lock);
   return (
     <>
       <Switch
-        checked={worksAhead(draft, lock)}
-        disabled={away || (!canWork && !worksAhead(draft, lock))}
+        checked={workingAhead}
+        disabled={away || (!canWork && !workingAhead)}
         aria-labelledby={nameId}
         aria-describedby={away ? awayId : undefined}
-        aria-label={undefined}
         onCheckedChange={(on: boolean) => {
-          onCommit(on ? switchedOn(provider, hours.locations, lock) : switchedOff(provider, lock));
+          editor.commit(
+            provider,
+            on ? switchedOn(provider, hours.locations, lock) : keepPast([], provider.windows, lock),
+          );
         }}
       />
       {away ? (
@@ -819,27 +757,23 @@ function RowSwitch({
   );
 }
 
-/** The provider's name, and under it their hours, or the office menu for someone just added. */
 function RowWho({
   provider,
-  hours,
-  scope,
-  lock,
-  draft,
-  isAdded,
-  onCommit,
   nameId,
   working,
   shown,
   away,
-}: Readonly<
-  RowProps & {
-    nameId: string;
-    working: boolean;
-    shown: readonly HoursWindow[];
-    away: DayHoursProvider["timeOff"][number] | undefined;
-  }
->) {
+  isAdded,
+}: Readonly<{
+  provider: DayHoursProvider;
+  nameId: string;
+  working: boolean;
+  shown: readonly HoursWindow[];
+  away: DayHoursProvider["timeOff"][number] | undefined;
+  isAdded: boolean;
+}>) {
+  const { hours, editor } = useHoursSheet();
+  const draft = editor.draftOf(provider);
   const place = hours.locations.find((location) => location.id === draft.at(0)?.locationId);
   return (
     <div className="wgi-hours-who">
@@ -860,7 +794,7 @@ function RowWho({
             <MenuRadioGroup
               value={place?.id ?? ""}
               onValueChange={(id: string) => {
-                onCommit(movedTo(draft, id, provider, hours.locations, lock));
+                editor.commit(provider, movedTo(draft, id, provider, hours.locations, editor.lock));
               }}
             >
               {hours.locations.map((location) => (
@@ -877,40 +811,33 @@ function RowWho({
           </MenuContent>
         </Menu>
       ) : (
-        <span className="wgi-hours-sub">{subLine(provider, shown, working, scope, away)}</span>
+        <span className="wgi-hours-sub">
+          {subLine(provider, shown, working, editor.scope, away)}
+        </span>
       )}
     </div>
   );
 }
 
-/** The track: past shading, the last good hours dashed while a change is open, each window's
-    bar, the drag pill and the booking ticks. */
 function RowTrack({
   provider,
-  hours,
-  scope,
-  span,
-  lock,
-  now,
-  draft,
-  settledWindows,
-  live,
-  onDrag,
-  onCommit,
   trackRef,
   working,
   away,
   shown,
+  live,
   showWas,
-}: Readonly<
-  RowProps & {
-    trackRef: RefObject<HTMLDivElement | null>;
-    working: boolean;
-    away: boolean;
-    shown: readonly HoursWindow[];
-    showWas: boolean;
-  }
->) {
+}: Readonly<{
+  provider: DayHoursProvider;
+  trackRef: RefObject<HTMLDivElement | null>;
+  working: boolean;
+  away: boolean;
+  shown: readonly HoursWindow[];
+  live: LiveDrag | null;
+  showWas: boolean;
+}>) {
+  const { hours, span, now, editor } = useHoursSheet();
+  const draft = editor.draftOf(provider);
   const stranded = strandedIds(provider, shown);
   return (
     <div ref={trackRef} className="wgi-hours-track" style={hourLines(span)}>
@@ -918,17 +845,19 @@ function RowTrack({
         <span className="wgi-hours-past" style={barStyle(span, span.open, now)} />
       ) : null}
       {working || away ? null : (
-        <span className="wgi-hours-off">{offText(scope, hours.weekday)}</span>
+        <span className="wgi-hours-off">{offText(editor.scope, hours.weekday)}</span>
       )}
       {showWas
-        ? settledWindows.map((window) => (
-            <span
-              key={`was-${String(window.openMinute)}`}
-              aria-hidden="true"
-              className="wgi-hours-was"
-              style={barStyle(span, window.openMinute, window.closeMinute)}
-            />
-          ))
+        ? editor
+            .settledOf(provider)
+            .map((window) => (
+              <span
+                key={`was-${String(window.openMinute)}`}
+                aria-hidden="true"
+                className="wgi-hours-was"
+                style={barStyle(span, window.openMinute, window.closeMinute)}
+              />
+            ))
         : null}
       {away
         ? null
@@ -936,19 +865,14 @@ function RowTrack({
             <WindowBar
               // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- a day's windows are positional: the first stays the first while its ends are dragged, and keying by its minutes would remount the slider under the pointer
               key={index}
-              label={`${provider.name}${draft.length > 1 ? `, window ${String(index + 1)}` : ""}`}
+              provider={provider}
               index={index}
               window={window}
               current={shown.at(index) ?? window}
               draft={draft}
-              hours={hours}
-              span={span}
-              lock={lock}
-              onDrag={onDrag}
-              onCommit={onCommit}
             />
           ))}
-      {scope === "date"
+      {editor.scope === "date"
         ? provider.timeOff.map((entry) => (
             <span
               key={`${String(entry.startMinute)}-${String(entry.endMinute)}`}
@@ -959,14 +883,14 @@ function RowTrack({
           ))
         : null}
       {live === null ? null : <DragPill span={span} live={live} draft={draft} />}
-      {scope === "date"
+      {editor.scope === "date"
         ? provider.bookings.map((booking) => (
             <span
               key={booking.id}
               aria-hidden="true"
               className="wgi-hours-tick"
               data-stranded={stranded.has(booking.id) ? "" : undefined}
-              style={barStyle(span, bookingStart(booking), endMinute(booking.endsAt))}
+              style={barStyle(span, practiceMinute(booking.startsAt), endMinute(booking.endsAt))}
             />
           ))
         : null}
@@ -984,7 +908,6 @@ function windowsWith(
   );
 }
 
-/** A started window keeps its start; its end can come back no earlier than now. */
 function clampEnds(
   window: Readonly<HoursWindow>,
   value: readonly number[],
@@ -996,30 +919,22 @@ function clampEnds(
   return [open, close];
 }
 
-/** One window: a two-ended slider, or a still bar once it has passed. */
 function WindowBar({
-  label,
+  provider,
   index,
   window,
   current,
   draft,
-  hours,
-  span,
-  lock,
-  onDrag,
-  onCommit,
 }: Readonly<{
-  label: string;
+  provider: DayHoursProvider;
   index: number;
   window: HoursWindow;
   current: HoursWindow;
   draft: readonly HoursWindow[];
-  hours: DayHours;
-  span: MinuteSpan;
-  lock: number | null;
-  onDrag: (index: number, windows: readonly HoursWindow[]) => void;
-  onCommit: (windows: readonly HoursWindow[]) => void;
 }>) {
+  const { hours, span, editor } = useHoursSheet();
+  const { lock } = editor;
+  const label = `${provider.name}${draft.length > 1 ? `, window ${String(index + 1)}` : ""}`;
   if (lock !== null && window.closeMinute <= lock)
     return (
       <span
@@ -1046,16 +961,15 @@ function WindowBar({
       thumbLabel={(thumb) => `${label} ${thumb === 0 ? "start" : "end"}`}
       thumbValueText={(minute) => clockOf(minute)}
       onValueChange={(value: readonly number[]) => {
-        onDrag(index, windowsWith(draft, index, clampEnds(window, value, lock)));
+        editor.drag(provider.id, index, windowsWith(draft, index, clampEnds(window, value, lock)));
       }}
       onValueCommitted={(value: readonly number[]) => {
-        onCommit(windowsWith(draft, index, clampEnds(window, value, lock)));
+        editor.commit(provider, windowsWith(draft, index, clampEnds(window, value, lock)));
       }}
     />
   );
 }
 
-/** "Ends 2:00 PM" over the end being dragged, or "Starts 9:00 AM" over the start. */
 function DragPill({
   span,
   live,
@@ -1090,26 +1004,22 @@ function conflictWhen(conflict: Readonly<DayHoursConflict>, hours: Readonly<DayH
 
 function ConflictBanner({
   provider,
-  hours,
-  scope,
-  lock,
   conflicts,
-  settledWindows,
-  draft,
   onKeep,
-  onReschedule,
 }: Readonly<{
   provider: DayHoursProvider;
-  hours: DayHours;
-  scope: DayHoursScope;
-  lock: number | null;
   conflicts: readonly DayHoursConflict[];
-  settledWindows: readonly HoursWindow[];
-  draft: readonly HoursWindow[];
   onKeep: () => void;
-  onReschedule: (appointmentId: string) => void;
 }>) {
-  const keep = keepChoice(settledWindows, draft, provider, scope, hours.weekday, lock);
+  const { hours, editor } = useHoursSheet();
+  const keep = keepChoice(
+    editor.settledOf(provider),
+    editor.draftOf(provider),
+    provider,
+    editor.scope,
+    hours.weekday,
+    editor.lock,
+  );
   const first = conflicts.at(0);
   if (first === undefined) return null;
   const doctor = shortName(provider.name);
@@ -1148,7 +1058,7 @@ function ConflictBanner({
             type="button"
             className="wgi-hours-reschedule"
             onClick={() => {
-              onReschedule(movable.id);
+              editor.close(movable.id, false);
             }}
           >
             Reschedule <Patient>{firstName(movable.patientName)}</Patient> ›
