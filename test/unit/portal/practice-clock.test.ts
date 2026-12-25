@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { nyEndOfDayMs, nyStartOfDayMs } from "@/domains/requests/contract/filters/received";
+import { nyEndOfDayMs, nyStartOfDayMs } from "@/domains/requests/contract/filters";
 import { previousBusinessMorningBoundary, resolveFollowUpAt } from "@/platform/time/business-time";
 import {
   clockLabel,

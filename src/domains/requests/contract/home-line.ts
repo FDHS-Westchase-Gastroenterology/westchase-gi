@@ -2,8 +2,7 @@ import type { RequestLocation } from "@/domains/practice/request-locations";
 
 import { datePresets, filterByKey, filterValueLabel, statusLeaf, unionRaw } from "./filters";
 import type { ActiveFilter, FilterKey, FollowUpValue, StatusLeaf } from "./filters";
-import type { AttentionBucket } from "./queue-attention-contracts";
-import type { RequestStatus } from "./workflow";
+import type { AttentionBucket, RequestStatus } from "./workflow";
 
 /* One line of the flat list. Every display string is precomputed on the
    server against one `now`, so SSR and hydration read the same text; the raw

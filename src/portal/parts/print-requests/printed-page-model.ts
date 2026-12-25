@@ -1,4 +1,4 @@
-import { STATUS_WORDS } from "@/domains/requests/contract/filters/status";
+import { STATUS_WORDS } from "@/domains/requests/contract/filters";
 import {
   CLOSURE_REASON_LABELS,
   CONTACT_OUTCOME_LABELS,

@@ -1,8 +1,7 @@
 import "server-only";
 
-import { ATTENTION_BUCKETS } from "@/domains/requests/contract/queue-attention-contracts";
-import type { AttentionBucket } from "@/domains/requests/contract/queue-attention-contracts";
-import type { RequestStatus } from "@/domains/requests/contract/workflow";
+import { ATTENTION_BUCKETS } from "@/domains/requests/contract/workflow";
+import type { AttentionBucket, RequestStatus } from "@/domains/requests/contract/workflow";
 import { practiceDayNumber, previousBusinessMorningBoundary } from "@/platform/time/business-time";
 
 export interface QueueAttentionRow {

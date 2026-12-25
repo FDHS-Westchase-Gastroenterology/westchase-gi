@@ -8,7 +8,7 @@ import {
   withParam,
   writeActiveFilters,
 } from "@/domains/requests/contract/filters";
-import type { ActiveFilter, FilterKey } from "@/domains/requests/contract/filters/types";
+import type { ActiveFilter, FilterKey } from "@/domains/requests/contract/filters";
 
 /* Provider-less hooks (brief §4.3): a filter's value is a pure function of
    the current search params, so this needs no context. Writes go through the

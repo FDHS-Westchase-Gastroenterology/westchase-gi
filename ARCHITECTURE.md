@@ -1084,7 +1084,7 @@ the adapter or database. The matching change-type check matrix is
 | Queue order and attention groups | `domains/requests/server/queue-attention.ts` | `domains/requests/server/queue.ts`, `portal_read_request_worklist` |
 | What a line says | `domains/requests/server/home-line-for.ts` | `home-line.ts` and `format.ts` in `domains/requests/contract/` |
 | Home's list, rows, or detached card | `portal/screens/home/worklist/` | `portal/screens/home/dashboard/home-dashboard.tsx` |
-| Filters | `domains/requests/contract/filters/index.ts` | `portal/parts/request-filters/`, which the print sheet also uses |
+| Filters | `domains/requests/contract/filters.ts` | `portal/parts/request-filters/`, which the print sheet also uses |
 | The full-record sheet or its history | `record-sections.ts` and `request-history.ts` in `portal/parts/request-record/` | `full-record-sheet.tsx`, `domains/requests/server/record-reads.ts`; the printed page renders the same sections |
 | Booking from a record | `portal/parts/booking/use-record-booking.ts` | `domains/booking/actions.ts`, `domains/booking/server/register.ts`, `domains/scheduling/server/service.ts` |
 | Adding a request | `portal/parts/add-request/staff-request-form.tsx` | `domains/requests/server/staff-request.ts`, `portal_create_staff_request` |

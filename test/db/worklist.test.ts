@@ -5,8 +5,7 @@ import { z } from "zod";
 
 import { REQUEST_LOCATIONS } from "@/domains/practice/request-locations";
 import { REQUEST_TIMES } from "@/domains/requests/contract/intake";
-import { ATTENTION_BUCKETS } from "@/domains/requests/contract/queue-attention-contracts";
-import { REQUEST_STATUSES } from "@/domains/requests/contract/workflow";
+import { ATTENTION_BUCKETS, REQUEST_STATUSES } from "@/domains/requests/contract/workflow";
 import { orderQueueRows } from "@/domains/requests/server/queue-attention";
 import { openDatabase } from "@/platform/database/client";
 import type { Database } from "@/platform/database/client";

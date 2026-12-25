@@ -201,6 +201,14 @@ export function parseActivitySearchParams(
   };
 }
 
+const MAX_TECHNICAL_PAGE = 10_000;
+
+/** Bounded 1-based page number from `?page=`. */
+export function parsePage(value: SearchParamValue): number {
+  const parsed = Number(firstParam(value));
+  return Number.isSafeInteger(parsed) && parsed > 0 ? Math.min(parsed, MAX_TECHNICAL_PAGE) : 1;
+}
+
 /** The address for a set of filters; with none it is `/admin/audit`. Search is never included. */
 export function activityHref(filters: ActivityUrlFilters): string {
   const params = new URLSearchParams();
