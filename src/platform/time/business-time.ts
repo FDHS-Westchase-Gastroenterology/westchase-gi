@@ -63,7 +63,8 @@ function nyClock(date: Date): PracticeClock {
   };
 }
 
-function nyDayNumber(date: Date): number {
+/** The practice's date for an instant, counted in days, so two dates subtract. */
+export function practiceDayNumber(date: Date): number {
   return Math.round(Date.parse(`${NY_DAY.format(date)}T00:00:00Z`) / 86_400_000);
 }
 
@@ -171,7 +172,7 @@ export function resolveFollowUpAt(
 // Weekday, the boundary is the previous business day's 08:00; on weekends it
 // Is Friday 08:00.)
 export function previousBusinessMorningBoundary(now: Date = new Date()): Date {
-  let day = nyDayNumber(now) - 1;
+  let day = practiceDayNumber(now) - 1;
   for (;;) {
     const ymd = dayNumberToYmd(day);
     const probeIso = atPracticeLocal(ymd, 12, 0);

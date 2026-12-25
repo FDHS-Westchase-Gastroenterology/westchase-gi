@@ -9,6 +9,7 @@ import {
 } from "@/domains/requests/contract/format";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 import { displayNameOrEmail } from "@/domains/staff/server/staff-identity";
+import { practiceDayNumber } from "@/platform/time/business-time";
 
 import type { WorkedQueueRow } from "./queue";
 
@@ -31,18 +32,9 @@ const NY_WEEKDAY_MONTH_DAY = new Intl.DateTimeFormat("en-US", {
   timeZone: PRACTICE_TZ,
 });
 
-const NY_DAY = new Intl.DateTimeFormat("en-CA", {
-  dateStyle: "short",
-  timeZone: PRACTICE_TZ,
-});
-
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
-
-function practiceDayNumber(date: Date): number {
-  return Math.round(Date.parse(`${NY_DAY.format(date)}T00:00:00Z`) / DAY_MS);
-}
 
 /** "37m" under an hour, "5h" under a day, then "12d" — the reference's rhythm. */
 function rel(ms: number, nowMs: number): string {

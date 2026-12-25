@@ -1,6 +1,7 @@
 import type { RequestLocation } from "@/domains/practice/request-locations";
 import { locales } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
+import { practiceDayNumber } from "@/platform/time/business-time";
 
 import type { RequestTime } from "./intake";
 import { presentationStatus } from "./workflow";
@@ -178,20 +179,11 @@ const shortMonthDay = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
 });
 
-const nyDay = new Intl.DateTimeFormat("en-CA", {
-  dateStyle: "short",
-  timeZone: "America/New_York",
-});
-
-function nyDayNumber(date: Date): number {
-  return Math.round(Date.parse(`${nyDay.format(date)}T00:00:00Z`) / 86_400_000);
-}
-
 export function followUpShortLabel(iso: string, now: Date = new Date()): string {
   const date = new Date(iso);
   const hour = Number(followUpHour.format(date));
   const part = hour < 12 ? "morning" : "afternoon";
-  const dayDiff = nyDayNumber(date) - nyDayNumber(now);
+  const dayDiff = practiceDayNumber(date) - practiceDayNumber(now);
   if (dayDiff <= 0) return `this ${part}`;
   if (dayDiff === 1) return `tomorrow ${part}`;
   if (dayDiff <= 6) return `${shortWeekday.format(date)} ${part}`;

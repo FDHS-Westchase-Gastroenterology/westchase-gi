@@ -3,7 +3,7 @@ import "server-only";
 import { ATTENTION_BUCKETS } from "@/domains/requests/contract/queue-attention-contracts";
 import type { AttentionBucket } from "@/domains/requests/contract/queue-attention-contracts";
 import type { RequestStatus } from "@/domains/requests/contract/workflow";
-import { previousBusinessMorningBoundary } from "@/platform/time/business-time";
+import { practiceDayNumber, previousBusinessMorningBoundary } from "@/platform/time/business-time";
 
 export interface QueueAttentionRow {
   id: string;
@@ -21,17 +21,6 @@ export type AttentiveRow<T extends QueueAttentionRow> = T & {
   bucket: AttentionBucket;
   lastActivityAt: string | null; // Newest staff-work audit time for the row, if any
 };
-
-const PRACTICE_TZ = "America/New_York";
-
-const NY_DAY = new Intl.DateTimeFormat("en-CA", {
-  dateStyle: "short",
-  timeZone: PRACTICE_TZ,
-});
-
-function practiceDayNumber(date: Date): number {
-  return Math.round(Date.parse(`${NY_DAY.format(date)}T00:00:00Z`) / 86_400_000);
-}
 
 function contactedFollowUp(row: Readonly<QueueAttentionRow>): string | null {
   return row.status === "contacted" ? row.follow_up_at : null;
