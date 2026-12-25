@@ -16,7 +16,7 @@ Hard rules, environment facts, and pointers to the single owner of each topic. T
 | System map, module owners, trust boundaries, change-type → files | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Setup, verification, Preview DB rules, demo data, shadcn CSS reconciliation, shipping | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Brand anchors, product constraints, component tiers, motion registry, accessibility | [DESIGN.md](DESIGN.md) |
-| AWS account (`wgi` profile, holds all envs), BAA, regions, `aws login` recovery | [docs/initiatives/AWS-ACCESS.md](docs/initiatives/AWS-ACCESS.md) |
+| AWS account (`wgi` profile, holds all envs), BAA, regions, `aws login`, HIPAA services, INIT-1 | [AWS.md](AWS.md) |
 | HIPAA compliance policies, risk analysis, initiatives, migration inventory | `docs/compliance/`, `docs/initiatives/`, `docs/migration/` |
 | Visual baseline captures (patient site + staff portal) | [ui-reference/README.md](ui-reference/README.md) |
 | User-facing overview and custody split | [README.md](README.md) |
@@ -39,7 +39,7 @@ Hard rules, environment facts, and pointers to the single owner of each topic. T
 - **MCP servers are opt-in:** Every session starts every server in `.mcp.json`, so the repo ships none. Add one only for the session's own work, in local scope: `claude mcp add -s local terraform -- terraform-mcp-server stdio`, or `claude mcp add -s local playwright -- npx -y @playwright/mcp@0.0.83 --browser chrome --headless --isolated --output-dir screenshots/playwright-mcp`. It loads in the next session. Remove it afterwards with `claude mcp remove -s local <name>`.
 - **AWS / MCP fallbacks:** Claude sessions inherit `AWS_PROFILE=wgi` and `JAVA_HOME`; other harnesses pass `--profile wgi` to `aws`. If an MCP server needs auth, use its CLI fallback (`aws --profile wgi`, `gh`, `supabase`, `vercel`, `npx playwright`) and note it once in your final report.
 - **Shared machine:** One heavy command at a time. `npm run gates` takes a turn by itself; run other builds, type checks and full test runs as `npm run solo -- <command>` ([CONTRIBUTING.md](CONTRIBUTING.md#shared-machine)).
-- **Destructive ops:** This repo has no in-repo PreToolUse hook (`.claude/` was removed). Always get explicit owner approval before destroying infrastructure, modifying Terraform state, deleting AWS/Supabase/Vercel/GitHub resources or database objects, or rewriting remote branches. Never force-push or delete `main`, and never retrieve secret values with `secretsmanager get-secret-value` or `batch-get-secret-value` (see [docs/initiatives/AWS-ACCESS.md](docs/initiatives/AWS-ACCESS.md#agent-rules)).
+- **Destructive ops:** This repo has no in-repo PreToolUse hook (`.claude/` was removed). Always get explicit owner approval before destroying infrastructure, modifying Terraform state, deleting AWS/Supabase/Vercel/GitHub resources or database objects, or rewriting remote branches. Never force-push or delete `main`, and never retrieve secret values with `secretsmanager get-secret-value` or `batch-get-secret-value` (see [AWS.md](AWS.md#agent-rules)).
 - **Skills:** Installed globally under `~/.claude/skills/` (symlinked to `~/.agents/skills/`). Do not install skills inside this repo. Use `wgi-supabase-branching`, `supabase`, and `supabase-postgres-best-practices` for DB/Auth/RLS work.
 
 <!-- BEGIN:nextjs-agent-rules -->

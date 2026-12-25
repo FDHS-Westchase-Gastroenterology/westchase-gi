@@ -1,13 +1,13 @@
 # Supabase and Vercel dependency map
 
 Everything the app relies on Supabase or Vercel for, so the AWS side can be built with nothing
-left to discover. INIT-1 step 1 ([`INIT-1-aws-migration.md`](../initiatives/INIT-1-aws-migration.md)).
+left to discover. INIT-1 step 1 ([`AWS.md`](../../AWS.md#init-1-migration-steps)).
 
 Taken on 2026-10-13 from PR #224 (`portal/appointment-workflow-experience` at `cc46e59a`),
 plus read-only catalog queries against the PR #224 Preview database and Production. Counts are
 of that tree; re-grep before relying on an exact number.
 
-**Replaces with** names the AWS piece INIT-1 "Already decided" settles on. A dash means INIT-1
+**Replaces with** names the AWS piece [AWS.md](../../AWS.md#target-architecture) settles on. A dash means INIT-1
 says nothing and the builder picks. Where INIT-1 was silent on something that changes the plan,
 the default this map sets is in [Settled defaults](#settled-defaults).
 

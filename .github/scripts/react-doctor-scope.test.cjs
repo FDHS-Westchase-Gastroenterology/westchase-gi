@@ -38,7 +38,7 @@ const SCANS = [
 const SKIPS = [
   "README.md",
   "AGENTS.md",
-  "docs/initiatives/AWS-ACCESS.md",
+  "AWS.md",
   ".github/workflows/ci.yml",
   ".github/workflows/container-image.yml",
   ".github/trivy-secret.yaml",
