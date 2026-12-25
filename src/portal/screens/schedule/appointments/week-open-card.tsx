@@ -51,20 +51,17 @@ function useVisitChoice(cell: Readonly<WeekOpenCell>) {
 
   useEffect(
     () =>
-      readWhileLive(
-        async () => readOpenTimeTypes(providerId),
-        (outcome) => {
-          setTypeList(outcome?.ok === true ? outcome.types : null);
-        },
-      ),
+      readWhileLive(readOpenTimeTypes, providerId, (outcome) => {
+        setTypeList(outcome?.ok === true ? outcome.types : null);
+      }),
     [providerId],
   );
 
   useEffect(() => {
     if (picked === null || picked === cell.type.id) return undefined;
     return readWhileLive(
-      async () =>
-        readOpenTimeFit({ providerId, locationId, date, appointmentTypeId: picked, startsAt }),
+      readOpenTimeFit,
+      { providerId, locationId, date, appointmentTypeId: picked, startsAt },
       (outcome) => {
         setFitRead({ typeId: picked, outcome: outcome ?? { ok: false, code: "unavailable" } });
       },
@@ -273,13 +270,9 @@ function PatientSearch({
 
   useEffect(() => {
     if (term.length < 2) return undefined;
-    return readAfterRest(
-      SEARCH_REST_MS,
-      async () => searchWeekPatients(term),
-      (outcome) => {
-        setFound({ query: term, patients: outcome?.ok === true ? outcome.patients : null });
-      },
-    );
+    return readAfterRest(SEARCH_REST_MS, searchWeekPatients, term, (outcome) => {
+      setFound({ query: term, patients: outcome?.ok === true ? outcome.patients : null });
+    });
   }, [term]);
 
   const results = found?.query === term ? found.patients : undefined;

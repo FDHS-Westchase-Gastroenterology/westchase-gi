@@ -15,7 +15,6 @@ import {
 import type { ReactNode, RefObject } from "react";
 import { toast } from "sonner";
 
-import { readWhileLive } from "@/design/live-read";
 import type { FoundPerson } from "@/domains/patients/contract";
 import { readWeekRecordLine } from "@/domains/requests/actions";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
@@ -110,23 +109,27 @@ function AddressedRecord({
      Back, a pasted link, or a person the search found. */
   useEffect(() => {
     if (requestId === null || shown?.id === requestId) return undefined;
-    return readWhileLive(
-      async () => readWeekRecordLine(requestId),
-      (read) => {
-        if (read?.ok !== true) {
-          toast("That record couldn't be opened.");
-          window.history.replaceState(null, "", recordHref("request", null));
-          return;
-        }
-        /* A request with a patient is that patient's record. */
-        const { line: found } = read;
-        if (found.patientId !== null) {
-          toPatient({ id: found.patientId, name: found.name, phone: found.phoneDigits });
-          return;
-        }
-        setShown(found);
-      },
-    );
+    let live = true;
+    startTransition(async () => {
+      // react-doctor-disable-next-line react-doctor/async-defer-await -- the guard below is the staleness check, not a hoistable precondition: `live` is falsified only by this effect's cleanup, which runs while the read is in flight
+      const read = await readWeekRecordLine(requestId).catch(() => null);
+      if (!live) return;
+      if (read?.ok !== true) {
+        toast("That record couldn't be opened.");
+        window.history.replaceState(null, "", recordHref("request", null));
+        return;
+      }
+      /* A request with a patient is that patient's record. */
+      const { line: found } = read;
+      if (found.patientId !== null) {
+        toPatient({ id: found.patientId, name: found.name, phone: found.phoneDigits });
+        return;
+      }
+      setShown(found);
+    });
+    return () => {
+      live = false;
+    };
   }, [requestId, shown, setShown, toPatient]);
 
   return (

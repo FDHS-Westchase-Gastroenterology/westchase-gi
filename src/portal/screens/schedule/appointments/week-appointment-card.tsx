@@ -53,12 +53,9 @@ export function AppointmentCard({
 
   useEffect(
     () =>
-      readWhileLive(
-        async () => readWeekAppointment(cell.id),
-        (outcome) => {
-          setRead(outcome ?? { ok: false, code: "unavailable" });
-        },
-      ),
+      readWhileLive(readWeekAppointment, cell.id, (outcome) => {
+        setRead(outcome ?? { ok: false, code: "unavailable" });
+      }),
     [cell.id, attempt],
   );
 

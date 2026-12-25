@@ -64,7 +64,8 @@ export function useCardMonth(
   useEffect(() => {
     if (!active) return undefined;
     return readWhileLive(
-      async () => readCardMonth({ month, appointmentTypeId: typeId, location, patientId }),
+      readCardMonth,
+      { month, appointmentTypeId: typeId, location, patientId },
       (outcome) => {
         if (outcome?.ok === true)
           setRead({ types: outcome.types, availability: outcome.availability });

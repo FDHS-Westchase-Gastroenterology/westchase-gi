@@ -51,13 +51,13 @@ export function RescheduleFace({
   useEffect(
     () =>
       readWhileLive(
-        async () =>
-          readRescheduleTimes({
-            appointmentId: detail.id,
-            providerId: detail.providerId,
-            locationId: detail.locationId,
-            date,
-          }),
+        readRescheduleTimes,
+        {
+          appointmentId: detail.id,
+          providerId: detail.providerId,
+          locationId: detail.locationId,
+          date,
+        },
         (outcome) => {
           setTimes({ date, read: outcome?.ok === true ? outcome.times : null });
         },

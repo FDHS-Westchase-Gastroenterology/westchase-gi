@@ -4,22 +4,24 @@ import { startTransition } from "react";
    starts at once, as a transition, and its answer is dropped when the inputs
    change or the component leaves before it lands. */
 
-/** Starts `read` and hands its answer to `land`, unless the effect that asked was cleaned up first.
-    A read that throws lands as `null`. Returns that cleanup. */
-export function readWhileLive<T>(
-  read: () => Promise<T>,
-  land: (answer: T | null) => void,
+/** Calls `read(input)` and hands its answer to `land`, unless the effect that asked was cleaned up
+    first. A read that throws, or an answer `land` throws on, lands as `null`; an answer is an
+    object, so `null` is never one. Returns that cleanup. The answer lands in the same turn it
+    would have in `await read(input)` written at the call. */
+export function readWhileLive<Input, Answer extends object>(
+  read: (input: Input) => Promise<Answer>,
+  input: Input,
+  land: (answer: Answer | null) => void,
 ): () => void {
   let live = true;
   startTransition(async () => {
-    let answer: T | null;
     try {
       // react-doctor-disable-next-line react-doctor/async-defer-await -- the guard below is the staleness check, not a hoistable precondition: `live` is falsified only by the cleanup, which runs while the read is in flight
-      answer = await read();
+      const answer = await read(input);
+      if (live) land(answer);
     } catch {
-      answer = null;
+      if (live) land(null);
     }
-    if (live) land(answer);
   });
   return () => {
     live = false;
@@ -27,14 +29,15 @@ export function readWhileLive<T>(
 }
 
 /** `readWhileLive` once `restMs` pass without a cleanup, so a run of typing sends one read. */
-export function readAfterRest<T>(
+export function readAfterRest<Input, Answer extends object>(
   restMs: number,
-  read: () => Promise<T>,
-  land: (answer: T | null) => void,
+  read: (input: Input) => Promise<Answer>,
+  input: Input,
+  land: (answer: Answer | null) => void,
 ): () => void {
   let drop: (() => void) | null = null;
   const timer = window.setTimeout(() => {
-    drop = readWhileLive(read, land);
+    drop = readWhileLive(read, input, land);
   }, restMs);
   return () => {
     window.clearTimeout(timer);

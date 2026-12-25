@@ -98,17 +98,12 @@ function usePatientRead(
 
   useEffect(() => {
     if (shownId === null) return undefined;
-    return readWhileLive(
-      async () => readSchedulePatient(shownId),
-      (outcome) => {
-        setRead({ id: shownId, outcome: outcome ?? { ok: false, code: "unavailable" } });
-        if (outcome !== null) setReads((count) => count + 1);
-        /* The grid outlines the appointments of the record on screen. */
-        onVisits(
-          new Set(outcome?.ok === true ? outcome.record.visits.map((visit) => visit.id) : []),
-        );
-      },
-    );
+    return readWhileLive(readSchedulePatient, shownId, (outcome) => {
+      setRead({ id: shownId, outcome: outcome ?? { ok: false, code: "unavailable" } });
+      if (outcome !== null) setReads((count) => count + 1);
+      /* The grid outlines the appointments of the record on screen. */
+      onVisits(new Set(outcome?.ok === true ? outcome.record.visits.map((visit) => visit.id) : []));
+    });
   }, [shownId, attempt, onVisits]);
 
   return {

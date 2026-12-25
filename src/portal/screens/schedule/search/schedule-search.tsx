@@ -108,14 +108,10 @@ function usePeopleSearch(term: string): PeopleSearch {
 
   useEffect(() => {
     if (term.length < SEARCH_MIN) return undefined;
-    return readAfterRest(
-      SEARCH_REST_MS,
-      async () => findSchedulePeople(term),
-      (outcome) => {
-        setFound({ query: term, outcome });
-        if (outcome?.ok === true) setAnyone(outcome.anyone);
-      },
-    );
+    return readAfterRest(SEARCH_REST_MS, findSchedulePeople, term, (outcome) => {
+      setFound({ query: term, outcome });
+      if (outcome?.ok === true) setAnyone(outcome.anyone);
+    });
   }, [term]);
 
   /* The first focus asks once whether anyone is in the portal at all, so

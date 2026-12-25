@@ -40,18 +40,15 @@ export function useRecordRead(line: Readonly<HomeLine> | null, shownId: string |
      open. A read that lands after the sheet moved on is dropped. */
   useEffect(() => {
     if (id === null || version === null) return undefined;
-    return readWhileLive(
-      async () => readFullRecord(id),
-      (result) => {
-        setRead({
-          id,
-          outcome:
-            result?.ok === true
-              ? { kind: "record", record: result.record }
-              : { kind: result?.code === "not_found" ? "gone" : "unavailable" },
-        });
-      },
-    );
+    return readWhileLive(readFullRecord, id, (result) => {
+      setRead({
+        id,
+        outcome:
+          result?.ok === true
+            ? { kind: "record", record: result.record }
+            : { kind: result?.code === "not_found" ? "gone" : "unavailable" },
+      });
+    });
   }, [id, version, attempt]);
 
   /* A read is the sheet's only while it is a read of the record on screen:
