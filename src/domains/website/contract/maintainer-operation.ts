@@ -1,5 +1,3 @@
-import type { JsonObject } from "@/platform/json";
-
 export type MaintainerFailureCode =
   | "invalid"
   | "not_found"
@@ -53,62 +51,4 @@ export function invitationIsCancelled(
 
 export function maintainerIsRevoked(state: Readonly<MaintainerState>, userId: number): boolean {
   return !invitationIsActive(state, userId);
-}
-
-export async function runMaintainerOperation<Audit, Snapshot>(options: {
-  begin(): Promise<Audit>;
-  perform(): Promise<number>;
-  refresh(): Promise<Snapshot>;
-  desired(snapshot: Snapshot): boolean;
-  finish(
-    audit: Audit,
-    outcome: "succeeded" | "failed" | "unconfirmed",
-    detail: JsonObject,
-  ): Promise<void>;
-  failureCode(error: Readonly<Error | undefined>, snapshot: Snapshot): MaintainerFailureCode;
-  providerStatus(error: Readonly<Error>): number | null;
-}): Promise<MaintainerMutationResult> {
-  let audit: Audit;
-  try {
-    audit = await options.begin();
-  } catch {
-    return { ok: false, code: "unavailable" };
-  }
-
-  let providerError: Error | undefined;
-  let status: number | null = null;
-  try {
-    status = await options.perform();
-  } catch (error) {
-    if (error instanceof Error) {
-      providerError = error;
-      status = options.providerStatus(error);
-    } else {
-      status = null;
-    }
-  }
-
-  let outcome: "succeeded" | "failed" | "unconfirmed";
-  let snapshot: Snapshot | undefined;
-  try {
-    snapshot = await options.refresh();
-    outcome = options.desired(snapshot) ? "succeeded" : "failed";
-  } catch {
-    outcome = "unconfirmed";
-  }
-
-  try {
-    await options.finish(audit, outcome, status === null ? {} : { provider_status: status });
-  } catch {
-    outcome = "unconfirmed";
-  }
-
-  if (outcome === "succeeded") return { ok: true };
-  if (outcome === "unconfirmed") {
-    return { ok: false, code: "unconfirmed" };
-  }
-  return {
-    ok: false,
-    code: snapshot !== undefined ? options.failureCode(providerError, snapshot) : "unavailable",
-  };
 }

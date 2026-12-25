@@ -507,7 +507,7 @@ Notifications                                        portal/screens/settings/not
 Software                                             portal/screens/settings/software/
   └─ inviteMaintainer(), …                           domains/website/actions.ts, administrators
       └─ sendInvitation(), …                         domains/website/server/maintainers.ts
-          └─ runMaintainerOperation()                domains/website/contract/maintainer-operation.ts
+          └─ execute()                               domains/website/server/maintainers.ts
               ├─ pending, then resolved  ──────────► audit_log
               └─ GitHub App API  ──────────────────► GitHub
 ```
