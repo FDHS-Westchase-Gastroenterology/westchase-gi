@@ -44,7 +44,7 @@ void describe("portal_read_request_worklist against the database", () => {
 
   before(async () => {
     db = openDatabase(postgresUrl, undefined);
-    const rows = await db.transaction((sql) =>
+    const rows = await db.transaction(async (sql) =>
       sql.unsafe(
         "select user_id::text as id from public.staff_profiles where active and onboarded_at is not null limit 1",
       ),
@@ -62,7 +62,7 @@ void describe("portal_read_request_worklist against the database", () => {
 
   /** One statement, so every value it selects comes from the same snapshot. */
   async function select(columns: string, clocks: readonly string[] = CLOCKS) {
-    return db.transaction((sql) => sql.unsafe(`select ${columns}`, [staffId, clocks]));
+    return db.transaction(async (sql) => sql.unsafe(`select ${columns}`, [staffId, clocks]));
   }
   const read = (filter: string) => `public.portal_read_request_worklist($1::uuid, ${filter})`;
 
