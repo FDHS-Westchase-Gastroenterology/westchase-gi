@@ -3,12 +3,12 @@
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
-import { Input } from "@/design/ui/input";
+import { FieldDescription, FieldError, FieldGroup } from "@/design/ui/field";
 import { addNotificationRecipient, updateRecipientLabel } from "@/domains/notifications/actions";
 import type { Recipient } from "@/domains/notifications/contract";
 import type { DeliveryOutcome } from "@/platform/email/email";
 import { FormDialog } from "@/portal/screens/settings/shared/settings-dialog";
+import { TextField } from "@/portal/screens/settings/shared/text-field";
 
 /* Add an address, or rename one (issue #355, Figma St6). Adding opens from
    the header through the address (?add=1), so Back closes it; the label is
@@ -142,42 +142,35 @@ export function RecipientDialog({
   );
 }
 
-function EmailField({
-  inputRef,
-  value,
-  error,
-  disabled,
-  onChange,
-}: Readonly<{
-  inputRef: RefObject<HTMLInputElement | null>;
-  value: string;
-  error: string | null;
-  disabled: boolean;
-  onChange: (value: string) => void;
-}>) {
+interface LineProps {
+  readonly inputRef: RefObject<HTMLInputElement | null>;
+  readonly value: string;
+  readonly error: string | null;
+  readonly disabled: boolean;
+  readonly onChange: (value: string) => void;
+}
+
+function EmailField({ inputRef, value, error, disabled, onChange }: LineProps) {
   return (
-    <Field data-invalid={error !== null || undefined}>
-      <FieldLabel htmlFor="recipient-email">Email</FieldLabel>
-      <Input
-        ref={inputRef}
-        id="recipient-email"
-        type="email"
-        data-initial-focus
-        required
-        autoComplete="off"
-        maxLength={254}
-        placeholder="frontdesk@westchasegi.com"
-        data-ui-redact
-        value={value}
-        aria-invalid={error !== null || undefined}
-        aria-describedby={error === null ? undefined : "recipient-email-error"}
-        disabled={disabled}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
+    <TextField
+      ref={inputRef}
+      id="recipient-email"
+      label="Email"
+      type="email"
+      data-initial-focus
+      required
+      autoComplete="off"
+      maxLength={254}
+      placeholder="frontdesk@westchasegi.com"
+      data-ui-redact
+      value={value}
+      aria-invalid={error !== null || undefined}
+      aria-describedby={error === null ? undefined : "recipient-email-error"}
+      disabled={disabled}
+      onChange={onChange}
+    >
       {error === null ? null : <FieldError id="recipient-email-error">{error}</FieldError>}
-    </Field>
+    </TextField>
   );
 }
 
@@ -188,33 +181,23 @@ function LabelField({
   renaming,
   disabled,
   onChange,
-}: Readonly<{
-  inputRef: RefObject<HTMLInputElement | null>;
-  value: string;
-  error: string | null;
-  renaming: boolean;
-  disabled: boolean;
-  onChange: (value: string) => void;
-}>) {
+}: LineProps & { readonly renaming: boolean }) {
   return (
-    <Field data-invalid={error !== null || undefined}>
-      <FieldLabel htmlFor="recipient-label">Label{renaming ? "" : " (optional)"}</FieldLabel>
-      <Input
-        ref={inputRef}
-        id="recipient-label"
-        type="text"
-        data-initial-focus={renaming || undefined}
-        autoComplete="off"
-        maxLength={120}
-        placeholder="Front desk inbox"
-        value={value}
-        aria-invalid={error !== null || undefined}
-        aria-describedby={error === null ? "recipient-label-hint" : "recipient-label-error"}
-        disabled={disabled}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
+    <TextField
+      ref={inputRef}
+      id="recipient-label"
+      label={renaming ? "Label" : "Label (optional)"}
+      type="text"
+      data-initial-focus={renaming || undefined}
+      autoComplete="off"
+      maxLength={120}
+      placeholder="Front desk inbox"
+      value={value}
+      aria-invalid={error !== null || undefined}
+      aria-describedby={error === null ? "recipient-label-hint" : "recipient-label-error"}
+      disabled={disabled}
+      onChange={onChange}
+    >
       {error === null ? (
         <FieldDescription id="recipient-label-hint">
           Who reads it. Leave it empty to show the address alone.
@@ -222,6 +205,6 @@ function LabelField({
       ) : (
         <FieldError id="recipient-label-error">{error}</FieldError>
       )}
-    </Field>
+    </TextField>
   );
 }
