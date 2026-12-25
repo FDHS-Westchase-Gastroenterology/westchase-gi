@@ -43,7 +43,7 @@ import {
   weekOfDraft,
   weekOn,
 } from "./providers-model";
-import type { DraftBlock, WeekDraft, WeekWindow } from "./providers-model";
+import type { WeekDraft, WeekWindow } from "./providers-model";
 
 /* Edit hours (issue #352): a provider's whole week, set from a start date.
    Every day is a row: a switch for whether they work it, the office, and
@@ -92,19 +92,18 @@ function timeChoices(open: number, close: number, current: number, edge: "from" 
 function BlockRow({
   block,
   index,
-  weekday,
   settings,
   onChange,
   onRemove,
 }: Readonly<{
-  block: DraftBlock;
+  block: WeekWindow;
   index: number;
-  weekday: number;
   settings: SchedulingSettings;
-  onChange: (block: DraftBlock) => void;
+  onChange: (block: WeekWindow) => void;
   onRemove: (() => void) | null;
 }>) {
   const { locations } = settings;
+  const { weekday, openMinute, closeMinute } = block;
   const day = longDay(weekday);
   const which = index === 0 ? day : `${day}, later`;
   const location = locations.find((each) => each.id === block.locationId);
@@ -117,7 +116,7 @@ function BlockRow({
         value={block.locationId}
         onChange={(event) => {
           const next = locations.find((each) => each.id === event.target.value);
-          if (next !== undefined) onChange(moveBlock(block, weekday, next));
+          if (next !== undefined) onChange(moveBlock(block, next));
         }}
       >
         {locations.map((each) => (
@@ -128,21 +127,21 @@ function BlockRow({
         ))}
       </NativeSelect>
       {block.followsOffice ? (
-        <span className="settings-hours-office-times">{clockRange(block.open, block.close)}</span>
+        <span className="settings-hours-office-times">{clockRange(openMinute, closeMinute)}</span>
       ) : (
         <HoursSelects
-          from={block.open}
-          until={block.close}
+          from={openMinute}
+          until={closeMinute}
           labels={{ from: `${which}: from`, until: `${which}: until` }}
           choices={{
-            from: timeChoices(office.open, office.close, block.open, "from"),
-            until: timeChoices(office.open, office.close, block.close, "until"),
+            from: timeChoices(office.open, office.close, openMinute, "from"),
+            until: timeChoices(office.open, office.close, closeMinute, "until"),
           }}
-          onFrom={(open) => {
-            onChange({ ...block, open });
+          onFrom={(from) => {
+            onChange({ ...block, openMinute: from });
           }}
-          onUntil={(close) => {
-            onChange({ ...block, close });
+          onUntil={(until) => {
+            onChange({ ...block, closeMinute: until });
           }}
         />
       )}
@@ -224,16 +223,16 @@ function DayEditor({
   onChange,
 }: Readonly<{
   weekday: number;
-  blocks: readonly DraftBlock[];
+  blocks: readonly WeekWindow[];
   draft: WeekDraft;
   problem: string | null;
   settings: SchedulingSettings;
-  onChange: (blocks: readonly DraftBlock[]) => void;
+  onChange: (blocks: readonly WeekWindow[]) => void;
 }>) {
   const { locations } = settings;
   const first = blocks.at(0);
   const following = first?.followsOffice === true;
-  const later = following ? null : laterBlock(blocks, weekday, locations);
+  const later = following ? null : laterBlock(blocks, locations);
   const canFollow =
     first !== undefined &&
     hasOfficeDay(
@@ -259,7 +258,6 @@ function DayEditor({
             key={index}
             block={block}
             index={index}
-            weekday={weekday}
             settings={settings}
             onChange={(changed) => {
               onChange(blocks.map((each, at) => (at === index ? changed : each)));
@@ -292,9 +290,7 @@ function DayEditor({
               disabled={!canFollow}
               onCheckedChange={(checked) => {
                 onChange(
-                  checked
-                    ? [officeBlock(first, weekday, locations)]
-                    : [{ ...first, followsOffice: false }],
+                  checked ? [officeBlock(first, locations)] : [{ ...first, followsOffice: false }],
                 );
               }}
             />
@@ -388,7 +384,7 @@ export function HoursEditorDialog({
   const next = weekOfDraft(draft);
   const problems = new Map(
     WEEK_ORDER.flatMap((weekday) => {
-      const problem = dayProblem(draft.get(weekday) ?? [], weekday, locations);
+      const problem = dayProblem(draft.get(weekday) ?? [], locations);
       return problem === null ? [] : [[weekday, problem] as const];
     }),
   );

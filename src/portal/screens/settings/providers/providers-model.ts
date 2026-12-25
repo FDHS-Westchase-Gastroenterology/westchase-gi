@@ -184,41 +184,16 @@ export function dayLine(windows: readonly WeekWindow[], locations: readonly Sett
 
 /* ---- The Edit hours sheet's draft ---- */
 
-/** One block of a working day. A block on office hours is the whole of its office's day. */
-export interface DraftBlock {
-  readonly locationId: string;
-  readonly open: number;
-  readonly close: number;
-  readonly followsOffice: boolean;
-}
-
-/** Each weekday's blocks, Monday first; a day with none is a day off. */
-export type WeekDraft = ReadonlyMap<number, readonly DraftBlock[]>;
+/** Each weekday's blocks, Monday first; a day with none is a day off. A block is a window of
+    the week, and stays in its place in the day while its times change. */
+export type WeekDraft = ReadonlyMap<number, readonly WeekWindow[]>;
 
 export function draftOf(week: readonly WeekWindow[]): WeekDraft {
-  return new Map(
-    WEEK_ORDER.map((weekday) => [
-      weekday,
-      dayWindows(week, weekday).map((window) => ({
-        locationId: window.locationId,
-        open: window.openMinute,
-        close: window.closeMinute,
-        followsOffice: window.followsOffice,
-      })),
-    ]),
-  );
+  return new Map(WEEK_ORDER.map((weekday) => [weekday, dayWindows(week, weekday)]));
 }
 
 export function weekOfDraft(draft: WeekDraft): WeekWindow[] {
-  return WEEK_ORDER.flatMap((weekday) =>
-    (draft.get(weekday) ?? []).map((block) => ({
-      locationId: block.locationId,
-      weekday,
-      openMinute: block.open,
-      closeMinute: block.close,
-      followsOffice: block.followsOffice,
-    })),
-  );
+  return WEEK_ORDER.flatMap((weekday) => draft.get(weekday) ?? []);
 }
 
 /** Whether `location` has hours of its own on `weekday` to follow. */
@@ -231,7 +206,7 @@ export function startDay(
   draft: WeekDraft,
   weekday: number,
   locations: readonly SettingsLocation[],
-): readonly DraftBlock[] {
+): readonly WeekWindow[] {
   const office = officeFor(weekOfDraft(draft), weekday, locations);
   const hours = officeDay(office ?? undefined, weekday);
   return office === null || hours === null
@@ -239,8 +214,9 @@ export function startDay(
     : [
         {
           locationId: office.id,
-          open: hours.open,
-          close: hours.close,
+          weekday,
+          openMinute: hours.open,
+          closeMinute: hours.close,
           followsOffice: hasOfficeDay(office, weekday),
         },
       ];
@@ -248,79 +224,65 @@ export function startDay(
 
 /** A block moved to another office: one on office hours takes the new office's day; a custom
     one keeps its times inside the new office's hours. */
-export function moveBlock(
-  block: Readonly<DraftBlock>,
-  weekday: number,
-  to: Readonly<SettingsLocation>,
-): DraftBlock {
-  const now = officeDay(to, weekday) ?? { open: block.open, close: block.close };
-  if (block.followsOffice)
-    return {
-      locationId: to.id,
-      open: now.open,
-      close: now.close,
-      followsOffice: hasOfficeDay(to, weekday),
-    };
-  const open = Math.max(block.open, now.open);
-  const close = Math.min(block.close, now.close);
-  return close > open
-    ? { locationId: to.id, open, close, followsOffice: false }
-    : { locationId: to.id, open: now.open, close: now.close, followsOffice: false };
+export function moveBlock(block: Readonly<WeekWindow>, to: Readonly<SettingsLocation>): WeekWindow {
+  const now = officeDay(to, block.weekday) ?? { open: block.openMinute, close: block.closeMinute };
+  const moved = { ...block, locationId: to.id, openMinute: now.open, closeMinute: now.close };
+  if (block.followsOffice) return { ...moved, followsOffice: hasOfficeDay(to, block.weekday) };
+  const openMinute = Math.max(block.openMinute, now.open);
+  const closeMinute = Math.min(block.closeMinute, now.close);
+  return closeMinute > openMinute ? { ...moved, openMinute, closeMinute } : moved;
 }
 
 /** A day put on office hours: one block, its office's whole day. */
 export function officeBlock(
-  block: Readonly<DraftBlock>,
-  weekday: number,
+  block: Readonly<WeekWindow>,
   locations: readonly SettingsLocation[],
-): DraftBlock {
+): WeekWindow {
   const location = locations.find((each) => each.id === block.locationId);
-  const office = officeDay(location, weekday) ?? { open: block.open, close: block.close };
+  const office = officeDay(location, block.weekday);
   return {
-    locationId: block.locationId,
-    open: office.open,
-    close: office.close,
+    ...block,
+    openMinute: office?.open ?? block.openMinute,
+    closeMinute: office?.close ?? block.closeMinute,
     followsOffice: true,
   };
 }
 
 /** More hours later in the day: an hour after the last block ends, to the office's close. */
 export function laterBlock(
-  blocks: readonly DraftBlock[],
-  weekday: number,
+  blocks: readonly WeekWindow[],
   locations: readonly SettingsLocation[],
-): DraftBlock | null {
+): WeekWindow | null {
   const last = blocks.at(-1);
   if (last === undefined) return null;
   const office = officeDay(
     locations.find((location) => location.id === last.locationId),
-    weekday,
+    last.weekday,
   );
   if (office === null) return null;
-  const open = last.close + 60;
-  return office.close - open >= 15
-    ? { locationId: last.locationId, open, close: office.close, followsOffice: false }
+  const openMinute = last.closeMinute + 60;
+  return office.close - openMinute >= 15
+    ? { ...last, openMinute, closeMinute: office.close, followsOffice: false }
     : null;
 }
 
 /** What is wrong with a day's blocks, or null. Blocks keep inside their office's hours, end
     after they start, and leave a gap after one another. */
 export function dayProblem(
-  blocks: readonly DraftBlock[],
-  weekday: number,
+  blocks: readonly WeekWindow[],
   locations: readonly SettingsLocation[],
 ): string | null {
   const byId = new Map(locations.map((location) => [location.id, location]));
   for (const [index, block] of blocks.entries()) {
     const location = byId.get(block.locationId);
-    const office = officeDay(location, weekday);
+    const office = officeDay(location, block.weekday);
     if (office === null)
       return `${location === undefined ? "That office" : placeName(location)} is closed that day.`;
-    if (block.close <= block.open) return "Each block ends after it starts.";
-    if (block.open < office.open || block.close > office.close)
+    if (block.closeMinute <= block.openMinute) return "Each block ends after it starts.";
+    if (block.openMinute < office.open || block.closeMinute > office.close)
       return `${location === undefined ? "The office" : placeName(location)} is open ${clockRange(office.open, office.close)}.`;
     const before = index === 0 ? undefined : blocks.at(index - 1);
-    if (before !== undefined && block.open <= before.close)
+    if (before !== undefined && block.openMinute <= before.closeMinute)
       return "Leave a gap between blocks, or join them into one.";
   }
   return null;
