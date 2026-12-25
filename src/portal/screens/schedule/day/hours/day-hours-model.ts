@@ -34,9 +34,6 @@ export interface HoursWindow {
   readonly closeMinute: number;
 }
 
-/** Each provider's windows, by provider id. */
-export type HoursDraft = Readonly<Record<string, readonly HoursWindow[]>>;
-
 /** What the server said about a row's change; an unchanged row has none. */
 export type RowCheck =
   | { readonly state: "checking" }
