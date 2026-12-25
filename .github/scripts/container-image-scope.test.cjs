@@ -4,8 +4,6 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const {
   MAX_LISTED_FILES,
   PUSH_BUILT_BRANCHES,
@@ -14,10 +12,21 @@ const {
   run,
   scopeForFiles,
 } = require("./container-image-scope.cjs");
+const {
+  fakeCore,
+  jobSteps,
+  listed,
+  pullRequest,
+  readRepo: read,
+  section: workflowSection,
+  trunkPullRequest: makeTrunkPullRequest,
+} = require("./workflow-test-helpers.cjs");
 
-const ROOT = path.join(__dirname, "..", "..");
-const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const workflow = read(".github/workflows/container-image.yml");
+const section = (key) => workflowSection(workflow, key);
+const steps = () => jobSteps(workflow);
+const trunkPullRequest = (options = {}) =>
+  makeTrunkPullRequest({ ref: PUSH_BUILT_BRANCHES[0], ...options });
 
 const BUILDS = [
   "Dockerfile",
@@ -34,6 +43,7 @@ const BUILDS = [
   "private/review-flyers/any-flyer.pdf",
   ".github/workflows/container-image.yml",
   ".github/scripts/container-image-scope.cjs",
+  ".github/scripts/pr-scope.cjs",
   ".github/scripts/check-trivy-secret-canary.cjs",
   ".github/trivy-secret.yaml",
   ".trivyignore",
@@ -55,66 +65,6 @@ const SKIPS = [
   ".github/scripts/container-image-scope.test.cjs",
   ".github/scripts/secret-scanning.test.cjs",
 ];
-
-const listed = (...names) => names.map((filename) => ({ filename }));
-
-function pullRequest(files, changedFiles = files.length) {
-  const calls = [];
-  const listFiles = () => {};
-  return {
-    calls,
-    context: {
-      eventName: "pull_request",
-      repo: { owner: "owner", repo: "repo" },
-      payload: { pull_request: { number: 7, changed_files: changedFiles } },
-    },
-    github: {
-      rest: { pulls: { listFiles } },
-      async paginate(endpoint, options) {
-        assert.equal(endpoint, listFiles);
-        calls.push(options);
-        return files;
-      },
-    },
-  };
-}
-
-function fakeCore() {
-  const written = { outputs: {}, summary: "" };
-  const summary = {
-    addRaw(text) {
-      written.summary += text;
-      return summary;
-    },
-    async write() {},
-  };
-  return {
-    written,
-    core: {
-      setOutput: (name, value) => {
-        written.outputs[name] = value;
-      },
-      info: () => {},
-      summary,
-    },
-  };
-}
-
-/** The lines nested under a top-level workflow key. */
-function section(key) {
-  const lines = workflow.split("\n");
-  const start = lines.indexOf(`${key}:`);
-  assert.notEqual(start, -1, `${key} is missing`);
-  const length = lines.slice(start + 1).findIndex((line) => /^\S/u.test(line));
-  return lines.slice(start + 1, length === -1 ? undefined : start + 1 + length).join("\n");
-}
-
-/** Each step of the job, as text. */
-const steps = () =>
-  section("jobs")
-    .split(/^ {4}steps:\n/mu)[1]
-    .split(/^ {6}- /mu)
-    .slice(1);
 
 for (const file of BUILDS) {
   test(`${file} runs the full pipeline`, () => {
@@ -168,25 +118,6 @@ test("a failed listing builds", async () => {
   assert.match(scope.reason, /HTTP 502/u);
   assert.doesNotMatch(scope.reason, /request details/u);
 });
-
-/** The pull request that ships the portal trunk, `behind` commits behind its base. */
-function trunkPullRequest({ behind = 0, headRepo = "owner/repo", ref = PUSH_BUILT_BRANCHES[0] }) {
-  const request = pullRequest(listed("src/proxy.ts"));
-  const compared = [];
-  request.context.payload.pull_request.head = {
-    ref,
-    sha: "head-sha",
-    repo: { full_name: headRepo },
-  };
-  request.context.payload.pull_request.base = { ref: "main", repo: { full_name: "owner/repo" } };
-  request.github.rest.repos = {
-    async compareCommitsWithBasehead({ basehead }) {
-      compared.push(basehead);
-      return { data: { behind_by: behind } };
-    },
-  };
-  return { ...request, compared };
-}
 
 test("the trunk's pull request leaves the build to the push run for the same tree", async () => {
   const { compared, ...request } = trunkPullRequest({});

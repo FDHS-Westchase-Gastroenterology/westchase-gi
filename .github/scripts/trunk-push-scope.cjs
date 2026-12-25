@@ -1,8 +1,12 @@
 "use strict";
 
+/* oxlint-disable typescript/no-require-imports -- CommonJS workflow module intentionally uses require(). */
+
 // Shared check for workflows that run on every push to an integration branch
 // Which also ships through a pull request. The pull request copy only adds work
 // When the base branch has commits the pushed head does not yet contain.
+
+const { reportScope } = require("./pr-scope.cjs");
 
 // Branches whose every push runs both `ci.yml` and `container-image.yml`, and
 // Which also ship through a pull request, so each commit would run twice.
@@ -41,12 +45,14 @@ async function resolveQualityScope({ github, context }) {
 
 async function runQualityScope({ github, context, core }) {
   const { shouldRun, reason } = await resolveQualityScope({ github, context });
-  // Set before the summary is written, so a summary failure cannot lose it.
-  core.setOutput("should_run", String(shouldRun));
-  const plain = reason.replaceAll(/[^\w ./()[\]-]/gu, "?");
-  const outcome = shouldRun ? "Full quality suite" : "Quality suite skipped";
-  core.info(`${outcome}: ${plain}`);
-  await core.summary.addRaw(`**${outcome}:** \`${plain}\``, true).write();
+  await reportScope({
+    core,
+    outputName: "should_run",
+    value: shouldRun,
+    reason,
+    runHeading: "Full quality suite",
+    skipHeading: "Quality suite skipped",
+  });
 }
 
 module.exports = {

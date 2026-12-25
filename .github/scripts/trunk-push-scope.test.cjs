@@ -4,76 +4,25 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { isBuildInput } = require("./container-image-scope.cjs");
 const {
   PUSH_BUILT_BRANCHES,
   resolveQualityScope,
   runQualityScope,
 } = require("./trunk-push-scope.cjs");
+const {
+  fakeCore,
+  jobSteps,
+  readRepo,
+  section,
+  trunkPullRequest: makeTrunkPullRequest,
+} = require("./workflow-test-helpers.cjs");
 
-const readWorkflow = (name) =>
-  fs.readFileSync(path.join(__dirname, "..", "workflows", name), "utf8");
-const ciWorkflow = readWorkflow("ci.yml");
-const containerWorkflow = readWorkflow("container-image.yml");
-
-const section = (workflow, name) => {
-  const start = workflow.indexOf(`\n${name}:\n`);
-  assert.notEqual(start, -1, `${name}: missing`);
-  const body = workflow.slice(start + name.length + 3);
-  const next = body.search(/^\S/mu);
-  return next === -1 ? body : body.slice(0, next);
-};
-
-const ciSteps = () =>
-  section(ciWorkflow, "jobs")
-    .split(/^ {4}steps:\n/mu)[1]
-    .split(/^ {6}- /mu)
-    .slice(1);
-
-function trunkPullRequest({ behind = 0, headRepo = "owner/repo", ref = PUSH_BUILT_BRANCHES[0] }) {
-  const compared = [];
-  const github = {
-    rest: {
-      repos: {
-        async compareCommitsWithBasehead({ basehead }) {
-          compared.push(basehead);
-          return { data: { behind_by: behind } };
-        },
-      },
-    },
-  };
-  const context = {
-    eventName: "pull_request",
-    repo: { owner: "owner", repo: "repo" },
-    payload: {
-      pull_request: {
-        head: { ref, sha: "head-sha", repo: { full_name: headRepo } },
-        base: { ref: "main", repo: { full_name: "owner/repo" } },
-      },
-    },
-  };
-  return { github, context, compared };
-}
-
-function fakeCore() {
-  const written = { outputs: {}, summary: "" };
-  const core = {
-    setOutput(name, value) {
-      written.outputs[name] = value;
-    },
-    info() {},
-    summary: {
-      addRaw(text) {
-        written.summary += text;
-        return core.summary;
-      },
-      async write() {},
-    },
-  };
-  return { core, written };
-}
+const ciWorkflow = readRepo(".github/workflows/ci.yml");
+const containerWorkflow = readRepo(".github/workflows/container-image.yml");
+const ciSteps = () => jobSteps(ciWorkflow);
+const trunkPullRequest = (options = {}) =>
+  makeTrunkPullRequest({ ref: PUSH_BUILT_BRANCHES[0], ...options });
 
 test("the trunk's pull request leaves quality to the push run for the same tree", async () => {
   const { compared, ...request } = trunkPullRequest({});
