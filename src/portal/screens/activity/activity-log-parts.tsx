@@ -33,8 +33,6 @@ import {
 } from "@/domains/activity/contract/activity-contracts";
 import type {
   ActivityCategory,
-  ActivityCursor,
-  ActivityFailureCode,
   ActivityRow,
   ActivityUrlFilters,
   AppointmentAction,
@@ -44,10 +42,12 @@ import { practiceDate } from "@/platform/time/week-calendar";
 import { ActivityDateRange } from "./activity-date-range";
 import { ActivityLogRow } from "./activity-log-row";
 import { activityDayBand } from "./activity-model";
+import { hasFilters } from "./activity-reader";
+import type { ActivityReader } from "./activity-reader";
 
 /* The Activity log's parts (issue #357): the header's search, the filter
    bar, the failure and empty states, and the day-grouped list. They hold no
-   state; activity-log.tsx owns the filters, the search and the reads. */
+   state; activity-reader.ts owns the filters, the search and the reads. */
 
 export interface ActivityProvider {
   readonly id: string;
@@ -283,28 +283,24 @@ function ActivityNotice({
 }
 
 function ActivityDays({
-  rows,
+  log,
   at,
-  cursor,
-  loadingMore,
-  moreFailed,
   sentinel,
   firstDay,
-  onMore,
 }: Readonly<{
-  rows: readonly ActivityRow[];
+  log: ActivityReader;
   at: Date;
-  cursor: ActivityCursor;
-  loadingMore: boolean;
-  moreFailed: boolean;
   sentinel: RefObject<HTMLDivElement | null>;
   /** The log holds only sign-ins: the first-day sentence closes it. */
   firstDay: boolean;
-  onMore: () => void;
 }>) {
+  const { cursor, loadingMore } = log;
+  const onMore = () => {
+    void log.readMore();
+  };
   return (
     <>
-      {byDay(rows).map((group) => (
+      {byDay(log.rows).map((group) => (
         <section
           key={group.day}
           className="wgi-activity-day"
@@ -326,7 +322,7 @@ function ActivityDays({
       ) : null}
       {cursor === null ? null : (
         <div ref={sentinel} className="wgi-activity-more">
-          {moreFailed ? (
+          {log.moreFailed ? (
             <p className="wgi-activity-more-error" data-testid="activity-more-error">
               The next changes could not be loaded.{" "}
               <button type="button" className="wgi-activity-clear" onClick={onMore}>
@@ -365,28 +361,19 @@ function ActivityFirstDay() {
   );
 }
 
-function ActivityEmpty({
-  firstDay,
-  appointments,
-  hidden,
-  filtered,
-  onClear,
-}: Readonly<{
-  firstDay: boolean;
-  appointments: boolean;
-  hidden: number;
-  filtered: boolean;
-  onClear: () => void;
-}>) {
+function ActivityEmpty({ log, firstDay }: Readonly<{ log: ActivityReader; firstDay: boolean }>) {
+  const { hidden, shown } = log;
+  const appointmentsOnly =
+    activityHref(shown.filters) === "/admin/audit?category=appointments" && shown.query === "";
   if (firstDay) return <ActivityFirstDay />;
-  if (appointments) {
+  if (appointmentsOnly) {
     return (
       <ActivityNotice
         testId="activity-empty-appointments"
         icon={Calendar}
         title="No appointment changes yet"
         text="Bookings, check-ins, moves and cancellations appear here as soon as someone makes one."
-        action={{ label: "Show everything", onClick: onClear }}
+        action={{ label: "Show everything", onClick: log.clearAll }}
       />
     );
   }
@@ -394,19 +381,15 @@ function ActivityEmpty({
     <ActivityNotice
       testId="activity-empty-filtered"
       icon={Search}
-      title={filtered ? "Nothing matches" : "Nothing to show"}
+      title={log.filtered ? "Nothing matches" : "Nothing to show"}
       text={
         hidden > 0
           ? `${hidden.toLocaleString("en-US")} ${hidden === 1 ? "change is" : "changes are"} hidden by these filters.`
           : "No change fits this search and these filters."
       }
-      action={{ label: "Clear all", testId: "activity-clear-all", onClick: onClear }}
+      action={{ label: "Clear all", testId: "activity-clear-all", onClick: log.clearAll }}
     />
   );
-}
-
-function hasFilters(filters: ActivityUrlFilters): boolean {
-  return activityHref(filters) !== "/admin/audit";
 }
 
 export function ActivityHiddenLine({
@@ -430,38 +413,12 @@ export function ActivityHiddenLine({
 
 /** What the feed holds: a failure, an empty state, or the days. */
 export function ActivityFeed({
-  failed,
-  loading,
-  rows,
+  log,
   at,
-  cursor,
-  loadingMore,
-  moreFailed,
-  hidden,
-  shown,
-  filtered,
   sentinel,
-  onRetry,
-  onClear,
-  onMore,
-}: Readonly<{
-  failed: ActivityFailureCode | null;
-  loading: boolean;
-  rows: readonly ActivityRow[];
-  at: Date;
-  cursor: ActivityCursor;
-  loadingMore: boolean;
-  moreFailed: boolean;
-  hidden: number;
-  /** What the list on screen was read with: the empty states speak to it. */
-  shown: Readonly<{ filters: ActivityUrlFilters; query: string }>;
-  filtered: boolean;
-  sentinel: RefObject<HTMLDivElement | null>;
-  onRetry: () => void;
-  onClear: () => void;
-  onMore: () => void;
-}>) {
-  const quiet = !hasFilters(shown.filters) && shown.query === "" && hidden === 0;
+}: Readonly<{ log: ActivityReader; at: Date; sentinel: RefObject<HTMLDivElement | null> }>) {
+  const { failed, loading, rows, shown } = log;
+  const quiet = !hasFilters(shown.filters) && shown.query === "" && log.hidden === 0;
   let body;
   if (failed === "unavailable" || failed === "unauthorized") {
     body = (
@@ -470,7 +427,7 @@ export function ActivityFeed({
         icon={Activity}
         title="The log could not be loaded"
         text="Nothing was changed. Check the connection, then try again."
-        action={{ label: "Try again", onClick: onRetry }}
+        action={{ label: "Try again", onClick: log.retry }}
       />
     );
   } else if (failed === "invalid_command") {
@@ -480,32 +437,18 @@ export function ActivityFeed({
         icon={Search}
         title="That search or filter could not be applied"
         text="A search can hold up to eight words. Shorten it, or clear the filters to see everything."
-        action={{ label: "Clear all", onClick: onClear }}
+        action={{ label: "Clear all", onClick: log.clearAll }}
       />
     );
   } else if (rows.length === 0) {
-    body = (
-      <ActivityEmpty
-        firstDay={quiet}
-        appointments={
-          activityHref(shown.filters) === "/admin/audit?category=appointments" && shown.query === ""
-        }
-        hidden={hidden}
-        filtered={filtered}
-        onClear={onClear}
-      />
-    );
+    body = <ActivityEmpty log={log} firstDay={quiet} />;
   } else {
     body = (
       <ActivityDays
-        rows={rows}
+        log={log}
         at={at}
-        cursor={cursor}
-        loadingMore={loadingMore}
-        moreFailed={moreFailed}
         sentinel={sentinel}
-        firstDay={quiet && cursor === null && rows.every((row) => row.category === "sign_ins")}
-        onMore={onMore}
+        firstDay={quiet && log.cursor === null && rows.every((row) => row.category === "sign_ins")}
       />
     );
   }
