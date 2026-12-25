@@ -4,16 +4,13 @@ import { notFound } from "next/navigation";
 
 import { ArrowRight } from "@/design/icons";
 import { localePath, locales, site } from "@/domains/practice/site";
-// Import repeated across the article pages. jscpd:ignore-start
-import type { Locale } from "@/domains/practice/site";
 import { ArticleBody } from "@/site/components/content/ArticleBody";
 import { JsonLd } from "@/site/components/JsonLd";
 import { Reveal } from "@/site/components/patterns/Reveal";
 import { TextBand } from "@/site/components/patterns/TextBand";
 import { blogPosts, formatPosted, getPost } from "@/site/content/blog";
+import { readPage } from "@/site/content/localized-page";
 import { pageMetadata } from "@/site/content/metadata";
-import { getDictionary, isLocale } from "@/site/localization/i18n";
-// End of the repeat. jscpd:ignore-end
 
 interface PageProps {
   params: Promise<{ locale: string; slug: string }>;
@@ -24,8 +21,7 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw, slug } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
+  const { locale, slug } = await readPage(params);
   const post = getPost(slug);
   if (!post) return {};
   return pageMetadata(locale, `/blog/${post.slug}`, post.title[locale], post.teaser[locale]);
@@ -49,9 +45,7 @@ function PostSchema({ slug }: Readonly<{ slug: string }>) {
 }
 
 export default async function BlogPostPage({ params }: Readonly<PageProps>) {
-  const { locale: raw, slug } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, slug, dict } = await readPage(params);
   const t = dict.blog;
   const post = getPost(slug);
   if (!post) notFound();

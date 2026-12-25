@@ -1,40 +1,20 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ArrowRight, ExternalLink } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { localePath } from "@/domains/practice/site";
-import type { Locale } from "@/domains/practice/site";
 import { DocumentList } from "@/site/components/content/DocumentList";
 import { PageHero } from "@/site/components/patterns/PageHero";
 import { Reveal } from "@/site/components/patterns/Reveal";
 import { TextBand } from "@/site/components/patterns/TextBand";
-import { pageMetadata } from "@/site/content/metadata";
+import { metadataFor, readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 import { patientResources, professionalOrgs, patientEducation } from "@/site/content/resources";
-import { getDictionary, isLocale } from "@/site/localization/i18n";
 
-// Props and metadata signature repeated across pages. jscpd:ignore-start
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  // End of the repeat. jscpd:ignore-end
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
-  return pageMetadata(
-    locale,
-    "/resources",
-    dict.meta.resources.title,
-    dict.meta.resources.description,
-  );
-}
+export const generateMetadata = metadataFor("/resources", "resources");
 
 export default async function ResourcesPage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.resources;
 
   return (

@@ -1,39 +1,19 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 
 import { ArrowRight } from "@/design/icons";
 import { localePath } from "@/domains/practice/site";
-import type { Locale } from "@/domains/practice/site";
 import { PageHero } from "@/site/components/patterns/PageHero";
 import { Reveal } from "@/site/components/patterns/Reveal";
 import { TextBand } from "@/site/components/patterns/TextBand";
-import { pageMetadata } from "@/site/content/metadata";
+import { metadataFor, readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 import { conditions, procedures } from "@/site/content/services";
-// Imports and props repeated across pages, except the services data. jscpd:ignore-start
-import { getDictionary, isLocale } from "@/site/localization/i18n";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-// End of the repeat. jscpd:ignore-end
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
-  return pageMetadata(
-    locale,
-    "/services",
-    dict.meta.services.title,
-    dict.meta.services.description,
-  );
-}
+export const generateMetadata = metadataFor("/services", "services");
 
 export default async function ServicesPage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.services;
 
   return (

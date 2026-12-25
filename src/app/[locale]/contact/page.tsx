@@ -1,6 +1,3 @@
-import type { Metadata } from "next";
-
-import type { Locale } from "@/domains/practice/site";
 import { AppointmentForm } from "@/site/components/appointment/AppointmentForm";
 import { HoursTable } from "@/site/components/locations/HoursTable";
 import { LocationCards } from "@/site/components/locations/LocationCards";
@@ -8,26 +5,13 @@ import { LocationMaps } from "@/site/components/locations/LocationMaps";
 import { PageHero } from "@/site/components/patterns/PageHero";
 import { Reveal } from "@/site/components/patterns/Reveal";
 import { TextBand } from "@/site/components/patterns/TextBand";
-import { pageMetadata } from "@/site/content/metadata";
-import { getDictionary, isLocale } from "@/site/localization/i18n";
+import { metadataFor, readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  // Locale lookup repeated across pages. jscpd:ignore-start
-  const { locale: raw } = await params;
-  // End of the repeat. jscpd:ignore-end
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
-  return pageMetadata(locale, "/contact", dict.meta.contact.title, dict.meta.contact.description);
-}
+export const generateMetadata = metadataFor("/contact", "contact");
 
 export default async function ContactPage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.contact;
 
   return (
