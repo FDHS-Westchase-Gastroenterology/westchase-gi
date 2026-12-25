@@ -49,14 +49,18 @@ interface Placed {
   readonly label: string;
 }
 
-export interface WeekAppointmentCell extends Placed {
+/** What the week and day views' blocks for a visit both carry. */
+export interface AppointmentCell extends Placed {
   readonly kind: "appointment";
   readonly id: string;
-  readonly state: WeekCellState;
   readonly name: string;
   readonly type: string;
   /** The type's icon, leading the type on the block. */
   readonly icon: AppointmentTypeIcon;
+}
+
+export interface WeekAppointmentCell extends AppointmentCell {
+  readonly state: WeekCellState;
   /** "Here" or "No-show": the statuses staff act on; null otherwise. */
   readonly status: string | null;
   readonly short: boolean;
@@ -125,8 +129,6 @@ export interface WeekProviderChoice {
 
 export interface ScheduleWeek {
   readonly weekStart: string;
-  readonly today: string;
-  readonly observedAt: string;
   readonly compare: boolean;
   readonly providers: readonly WeekProviderChoice[];
   readonly title: string;
@@ -324,8 +326,6 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
   const names = providers.map((provider) => provider.name);
   return {
     weekStart,
-    today,
-    observedAt,
     compare,
     providers,
     title: compare ? `${providers.length} providers` : providers[0].name,

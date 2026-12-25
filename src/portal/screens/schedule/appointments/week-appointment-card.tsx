@@ -16,7 +16,7 @@ import type {
   WeekAppointmentDetail,
 } from "@/domains/scheduling/contract/appointment-card";
 import { appointmentAt, appointmentWhen } from "@/platform/time/week-calendar";
-import type { WeekAppointmentCell } from "@/portal/screens/schedule/grid/schedule-week-model";
+import type { AppointmentCell } from "@/portal/screens/schedule/grid/schedule-week-model";
 
 import { CancelFace, RescheduleFace } from "./week-card-faces";
 import {
@@ -45,7 +45,7 @@ export function AppointmentCard({
   face,
   onDone,
   onOpenRecord,
-}: Readonly<CardHandlers & { cell: WeekAppointmentCell; face?: "reschedule" }>) {
+}: Readonly<CardHandlers & { cell: Pick<AppointmentCell, "id" | "name">; face?: "reschedule" }>) {
   const titleId = useId();
   const [read, setRead] = useState<WeekAppointmentOutcome | null>(null);
   const [attempt, setAttempt] = useState(0);
