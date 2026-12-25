@@ -37,7 +37,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
  * - The provider renders no wrapper: the shell already lays out the
  *   sidebar beside its stage. The mobile sheet path and SidebarMenuSkeleton
  *   are left out; the phone has its own bar, and skeletons are authored per
- *   surface (design-system/adoption.md "Standing findings").
+ *   surface.
  * - No paint. The registry's utilities would outrank the shell's layered
  *   CSS, so the sidebar's frame, rail and links are drawn in
  *   portal-workbench.css on the navy `--sidebar-*` bridge. The parts carry

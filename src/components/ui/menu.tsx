@@ -13,7 +13,7 @@ import { Check } from "@/components/icons";
  * shadcn DropdownMenu (base-nova registry `dropdown-menu`) on the same
  * Base UI Menu parts, without the submenu and shortcut parts no product
  * surface uses yet. A menu holds commands and choices only; a
- * preview read beside its source is a popover (design-system/overlays.md).
+ * preview read beside its source is a popover.
  *
  * Paper: white with a 1px line edge, 12px corners and the popover shadow,
  * inset 6px, its rows 2px apart (W1b). Items are 8px-cornered rows of 14px
@@ -28,8 +28,7 @@ import { Check } from "@/components/icons";
  * flyer's downloads (issue #357). It wears the item's row, and like every
  * other item it closes the menu when chosen.
  *
- * Motion is its own axis (design-system/components.md "Component API
- * rules"). `wgi` (default): the popover temperament — grows from the
+ * Motion is its own axis. `wgi` (default): the popover temperament — grows from the
  * trigger at scale(0.95) with opacity on the staff home's base beat and
  * leaves on the fast one, both on --motion-standard; Base UI's
  * data-instant (a keyboard open, a dismissal) skips it. Reduced motion:

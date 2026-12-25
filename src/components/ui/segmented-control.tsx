@@ -40,8 +40,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
  * it `aria-disabled` (it is a span, never a native disabled control), the
  * arrow keys pass over it, and a tooltip on hover or focus says why.
  *
- * Motion is its own axis (design-system/components.md "Component API
- * rules"). `wgi` (default): the thumb slides with `translate` on the staff
+ * Motion is its own axis. `wgi` (default): the thumb slides with `translate` on the staff
  * home's fast beat, --motion-fast-duration on --motion-standard, and a
  * CSS transition re-targets from wherever the thumb is when the choice
  * changes again. The label weight swaps at once; its ink rides the same

@@ -22,7 +22,7 @@ import type { RequestLocation, RequestTime, StaffRequestDraft } from "@/lib/port
 import type { CheckedField } from "./staff-request-validation";
 import type { FieldChecks } from "./use-field-checks";
 
-/* The Add sheet's field parts (design-system/forms.md "Fields"). Each typed
+/* The Add sheet's field parts. Each typed
    field has one note line under it: its hint at rest, and the fix in its
    place once the field is refused, so the eye finds the fix where it
    already reads the hint (A2). A field with no hint opens the line when a

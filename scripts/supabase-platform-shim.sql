@@ -3,7 +3,7 @@
 -- The 55 files in supabase/migrations/ assume these roles, schemas, extensions and auth functions
 -- already exist. On Supabase the platform creates them; on RDS (or any plain Postgres 17) this file
 -- must run first. It is the minimum that let every migration and supabase/seed.sql apply on a
--- fresh Postgres 17.11 on 2026-10-13 (see docs/migration/migration-order.md). It is a stand-in
+-- fresh Postgres 17.11 on 2026-10-13. It is a stand-in
 -- for a local proof, not the production design: on AWS the auth schema is replaced by Cognito
 -- claims (INIT-1), and the roles become whatever the app's database users turn out to be.
 --

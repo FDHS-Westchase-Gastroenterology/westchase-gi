@@ -1,6 +1,6 @@
 # AWS
 
-Single owner for AWS access, agent guardrails, HIPAA service eligibility, and INIT-1 migration status. Prior full docs (`docs/initiatives/AWS-ACCESS.md`, `docs/compliance/aws-hipaa-eligible-services.md`, `docs/initiatives/INIT-1-aws-migration.md`) remain in Git history.
+Single owner for AWS access, agent guardrails, HIPAA service eligibility, and INIT-1 migration status. Prior `docs/` files (including AWS, initiative, migration, and compliance records) remain in Git history.
 
 ## Account, BAA, and auth
 
@@ -18,7 +18,7 @@ Single owner for AWS access, agent guardrails, HIPAA service eligibility, and IN
 
 ## HIPAA-eligible services
 
-Checked against AWS's [HIPAA Eligible Services Reference](https://aws.amazon.com/compliance/hipaa-eligible-services-reference/) (Sep 3, 2026); [AWS HIPAA compliance](https://aws.amazon.com/compliance/hipaa-compliance/). All ePHI stays in `us-east-2` inside `wgi`. Update this section whenever adding an AWS service and review it at each [periodic evaluation](docs/compliance/security-official.md#periodic-evaluation).
+Checked against AWS's [HIPAA Eligible Services Reference](https://aws.amazon.com/compliance/hipaa-eligible-services-reference/) (Sep 3, 2026); [AWS HIPAA compliance](https://aws.amazon.com/compliance/hipaa-compliance/). All ePHI stays in `us-east-2` inside `wgi`. Update this section whenever adding an AWS service and review it during periodic evaluations.
 
 - **ePHI (eligible):** RDS (PostgreSQL), ECS/Fargate, ELB (ALB), WAF, VPC, S3 (audit/tfstate/exports; CMK-encrypted, public access blocked), CloudWatch Logs (CMK-encrypted; PHI-free by design).
 - **No ePHI (eligible):** KMS (CMKs), Cognito, Lambda (custom email sender → Resend), Secrets Manager, ECR, ACM, Route 53, CloudTrail, GuardDuty (`us-east-2`/`us-east-1`), EBS (default encryption), Config, CloudWatch, EventBridge, SNS, Organizations, IAM Identity Center.
@@ -33,9 +33,9 @@ Checked against AWS's [HIPAA Eligible Services Reference](https://aws.amazon.com
 
 ## INIT-1 migration steps
 
-**Status (last updated 2026-10-13):** Step 1 mapping done (#402); Step 2 (AWS foundation) is next. No migration code merged yet—app still runs on Supabase and Vercel. Detail map: [inventory.md](docs/migration/inventory.md).
+**Status (last updated 2026-10-13):** Step 1 mapping done (#402); Step 2 (AWS foundation) is next. No migration code merged yet—app still runs on Supabase and Vercel.
 
-1. **Strip & map** — `[x]` Dependency map, migration-order proof, file-date fix (#402); `[ ]` billing/Vercel analytics removal deferred (non-blocking, [inventory §12](docs/migration/inventory.md#12-removal-deferred-billing-and-analytics)).
+1. **Strip & map** — `[x]` Dependency map, migration-order proof, file-date fix (#402); `[ ]` billing/Vercel analytics removal deferred (non-blocking).
 2. **AWS foundation** — `[ ]` Terraform, KMS CMKs, VPC, CloudTrail, GuardDuty, Route 53, OIDC, empty Secrets Manager containers.
 3. **DB, auth, data & email** — `[ ]` RDS + PITR, Drizzle, Cognito + MFA, access log, custom email sender Lambda → Resend.
 4. **Hosting & pipeline** — `[ ]` Fargate, ALB/WAF, CSP, GitHub Actions OIDC deploy, PR previews (≤2), CloudWatch/SNS alarms.
