@@ -1,5 +1,5 @@
 import type { PopoverChangeDetails } from "@/design/ui/popover-behavior";
-import { DAY_POPOVER } from "@/portal/parts/booking/day-popover";
+import { DAY_POPOVER } from "@/portal/parts/booking/card-booking-model";
 
 import type { HomeSheetChangeDetails } from "./sheet";
 

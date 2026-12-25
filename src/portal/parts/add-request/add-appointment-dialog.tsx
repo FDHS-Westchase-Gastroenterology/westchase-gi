@@ -4,10 +4,14 @@ import { useRouter } from "next/navigation";
 import { useCallback, useId, useImperativeHandle, useRef, useState } from "react";
 import type { Ref } from "react";
 
+import type { StaffRequestDraft } from "@/domains/requests/contract/intake";
+
 import { clearLanded, markLanded } from "./landed-request";
-import type { StaffRequestPrefill } from "./staff-request-draft";
 import { StaffRequestForm } from "./staff-request-form";
-import type { StaffRequestFormHandle } from "./use-leave-guard";
+import type { StaffRequestFormHandle } from "./staff-request-form";
+
+/** What the form opens with when the Schedule's search starts it (issue #356): the name, or the number, that was typed. */
+export type StaffRequestPrefill = Readonly<Partial<Pick<StaffRequestDraft, "name" | "phone">>>;
 
 /* Adding a walk-in or a phoned-in request used to cost two navigations: out to
    a page and back again. Coming to the portal is already an interruption to the

@@ -1,7 +1,7 @@
 import type { PersonStanding } from "@/domains/patients/contract";
 import { shortName } from "@/domains/scheduling/hours";
 import { cardDay, practiceDate, practiceTime } from "@/platform/time/week-calendar";
-import type { StaffRequestPrefill } from "@/portal/parts/add-request/staff-request-draft";
+import type { StaffRequestPrefill } from "@/portal/parts/add-request/add-appointment-dialog";
 
 /* What the Schedule's search (issue #356) says about the people it finds:
    the part of each name the query matched, the one line under the name

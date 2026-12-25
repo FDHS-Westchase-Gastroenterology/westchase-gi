@@ -1,6 +1,14 @@
-import { useEffect, useReducer, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useReducer, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 
+import { readWhileLive } from "@/design/live-read";
+import { followed, SETTLED_TOAST } from "@/design/toast-follow";
+import { bookFromCard, readCardMonth } from "@/domains/booking/actions";
+import type { CardBookOutcome } from "@/domains/booking/actions";
+import type { CardBookCommand, CardType } from "@/domains/booking/contract";
 import type { RequestLocation } from "@/domains/practice/request-locations";
+import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
 
 import { useDayPopover } from "./booking-day-popover";
 import {
@@ -8,63 +16,183 @@ import {
   bookCommandFor,
   bookingReducer,
   bookingStripLine,
+  bookRefusal,
   initialBooking,
+  startWasTaken,
 } from "./card-booking-model";
-import type { BookingEvent, BookingSubject, StripAction } from "./card-booking-model";
-import { useCardBooking } from "./use-card-booking";
-import { useCardMonth } from "./use-card-month";
+import type { BookingEvent, BookingSubject, BookRefusal, StripAction } from "./card-booking-model";
 
-/* The record card's booking (issue #344): a request linked to a patient
-   books straight into the schedule. Home and the Schedule's request record
-   also book a requester no patient is linked to yet; the server
-   registers them from the request as Book lands
-   (domains/booking/actions.ts). Its patient record books a patient
-   another visit with no request at all. This holds what the card's
-   booking month, strip and Book share — the draft, the month read, the day
-   popover's handle and the Book attempt — and reads the month only while
-   the card is booking. */
+/* The record card's booking (issue #344): month availability reads, Book
+   attempt + retry/refusal state, and the shared draft/popover state for
+   Home, Schedule request records, and Schedule patient records. */
+
+export type CardMonthStatus = "loading" | "ready" | "failed";
+
+type CardBookingFailure = "taken" | "refused" | "failed";
+
+const BOOK_TOAST_TEST_ID = "home-book-toast";
+
+function booked(result: CardBookOutcome): result is { readonly ok: true } {
+  return result.ok;
+}
+
+function useCardMonth({
+  month,
+  typeId,
+  location,
+  active,
+  patientId,
+}: Readonly<{
+  month: string;
+  typeId: string | null;
+  location: RequestLocation;
+  active: boolean;
+  patientId: string | null;
+}>) {
+  const [landed, setLanded] = useState<{ readonly key: string; readonly ok: boolean } | null>(null);
+  const [read, setRead] = useState<{
+    readonly types: readonly CardType[];
+    readonly availability: MonthAvailability;
+  } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const key = `${month}|${typeId ?? ""}|${String(attempt)}`;
+
+  useEffect(() => {
+    if (!active) return undefined;
+    return readWhileLive(
+      readCardMonth,
+      { month, appointmentTypeId: typeId, location, patientId },
+      (outcome) => {
+        if (outcome?.ok === true)
+          setRead({ types: outcome.types, availability: outcome.availability });
+        setLanded({ key, ok: outcome?.ok === true });
+      },
+    );
+  }, [key, month, typeId, location, active, patientId]);
+
+  const shownType = typeId ?? read?.availability.appointmentType.id ?? null;
+  const availability =
+    read?.availability.month === month && read.availability.appointmentType.id === shownType
+      ? read.availability
+      : null;
+  const roster = read?.availability.appointmentType.id === shownType ? read.availability : null;
+  const current = landed?.key === key ? landed : null;
+  const status: CardMonthStatus = current === null ? "loading" : current.ok ? "ready" : "failed";
+  return {
+    status,
+    types: read?.types ?? [],
+    typeId: shownType,
+    availability,
+    roster,
+    reread: () => {
+      setAttempt((count) => count + 1);
+    },
+  };
+}
+
+function useCardBooking(
+  name: string,
+  handlers: Readonly<{ onBooked: () => void; onTaken: () => void }>,
+) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [failure, setFailure] = useState<CardBookingFailure | null>(null);
+  const [refusal, setRefusal] = useState<BookRefusal | null>(null);
+  const keyRef = useRef<string | null>(null);
+  const lastCommand = useRef<CardBookCommand | null>(null);
+
+  function reset() {
+    keyRef.current = null;
+    setFailure(null);
+    setRefusal(null);
+  }
+
+  function book(command: Readonly<CardBookCommand>) {
+    if (pending) return;
+    keyRef.current ??= crypto.randomUUID();
+    const idempotencyKey = keyRef.current;
+    lastCommand.current = command;
+    setFailure(null);
+    setRefusal(null);
+    const attempt = bookFromCard({ idempotencyKey, command });
+    toast.promise(followed(attempt, booked), {
+      id: `${BOOK_TOAST_TEST_ID}:${idempotencyKey}`,
+      testId: BOOK_TOAST_TEST_ID,
+      ...SETTLED_TOAST,
+      loading: "Booking…",
+      success: { message: `${name} is Scheduled.`, ...SETTLED_TOAST },
+    });
+
+    startTransition(async () => {
+      let outcome: CardBookOutcome;
+      try {
+        outcome = await attempt;
+      } catch {
+        setFailure("failed");
+        return;
+      }
+      if (!outcome.ok) {
+        if (startWasTaken(outcome.code)) {
+          keyRef.current = null;
+          setFailure("taken");
+          handlers.onTaken();
+          return;
+        }
+        const refused = bookRefusal(outcome.code);
+        if (refused !== null) {
+          keyRef.current = null;
+          setRefusal(refused);
+          setFailure("refused");
+          return;
+        }
+        setFailure("failed");
+        return;
+      }
+      keyRef.current = null;
+      handlers.onBooked();
+      router.refresh();
+    });
+  }
+
+  return {
+    pending,
+    failure,
+    refusal,
+    book,
+    retry: () => {
+      if (lastCommand.current !== null) book(lastCommand.current);
+    },
+    reset,
+    reload: () => {
+      reset();
+      router.refresh();
+    },
+  };
+}
 
 export function useRecordBooking(
-  subject: Readonly<
-    BookingSubject & {
-      /** Who the toast names. */
-      name: string;
-      /** The office the month opens on. */
-      location: RequestLocation;
-    }
-  >,
-  options: Readonly<{
-    /** The card is booking an appointment: read the month. */
-    active: boolean;
-    /** Practice-local today. */
-    today: string;
-    onBooked: () => void;
-  }>,
+  subject: Readonly<BookingSubject & { name: string; location: RequestLocation }>,
+  options: Readonly<{ active: boolean; today: string; onBooked: () => void }>,
 ) {
-  const { patientId } = subject;
   const [draft, dispatch] = useReducer(bookingReducer, options.today, initialBooking);
   const month = useCardMonth({
     month: draft.month,
     typeId: draft.typeId,
     location: subject.location,
     active: options.active,
-    patientId,
+    patientId: subject.patientId,
   });
   const popover = useDayPopover();
-  /* The day whose popover goes back up once Book lets go of the card. */
   const reopen = useRef<string | null>(null);
   const book = useCardBooking(subject.name, {
     onBooked: options.onBooked,
     onTaken: () => {
-      /* The start went to someone else: strike it, re-read, and put the
-         day's popover back up with the nearest open start. */
       reopen.current = draft.day;
       dispatch({ type: "taken" });
       month.reread();
     },
   });
-  /* While Book is pending the card is locked and its days are not popover
-     triggers, so the lost day's popover opens when the attempt settles. */
+
   useEffect(() => {
     if (book.pending || reopen.current === null) return;
     const day = reopen.current;
@@ -72,9 +200,6 @@ export function useRecordBooking(
     popover.openNow(day);
   }, [book.pending, popover]);
 
-  /* The month's read, or while it loads or failed, the last read of the
-     type: a squeeze-in names its provider and time itself (issue #344:
-     the disc is a hint, never a gate). */
   const known = month.availability ?? month.roster;
   const command = bookCommandFor({ ...draft, typeId: month.typeId }, known, subject);
 
@@ -92,7 +217,6 @@ export function useRecordBooking(
       bookFailed: book.failure === "failed",
       refusal: book.failure === "refused" ? book.refusal : null,
     }),
-    /** A new pick is a new attempt: a failed Book's key goes with it. */
     pick: (event: Readonly<BookingEvent>) => {
       book.reset();
       dispatch(event);

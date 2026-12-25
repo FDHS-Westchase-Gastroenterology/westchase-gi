@@ -5,16 +5,15 @@ import type { FocusEvent, KeyboardEvent } from "react";
 import { getDefaultClassNames } from "react-day-picker";
 import type { DayButtonProps } from "react-day-picker";
 
-import { Calendar } from "@/design/ui/calendar";
+import { Calendar, dateToDay, parseDay } from "@/design/ui/calendar";
 import { Popover, PopoverTrigger } from "@/design/ui/popover";
 import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
 
 import { DayPopup } from "./booking-day-popover";
 import type { DayPopover, DayPopupActions } from "./booking-day-popover";
-import { dayAccessibleName, dayIsOpen, dayOf } from "./card-booking-days";
-import type { TakenTime } from "./card-booking-days";
-import { DAY_POPOVER } from "./day-popover";
-import type { CardMonthStatus } from "./use-card-month";
+import { DAY_POPOVER, dayAccessibleName, dayIsOpen, dayOf } from "./card-booking-model";
+import type { TakenTime } from "./card-booking-model";
+import type { CardMonthStatus } from "./use-record-booking";
 
 import "./booking.css";
 
@@ -47,16 +46,6 @@ interface DayContext {
 }
 
 const BookingDayContext = createContext<DayContext | null>(null);
-
-function dateToDay(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
-function parseDay(day: string): Date {
-  return new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
-}
 
 function BookingDayButton({ day, modifiers, ...props }: DayButtonProps) {
   const context = use(BookingDayContext);

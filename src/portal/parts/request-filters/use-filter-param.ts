@@ -20,7 +20,7 @@ function replaceSearch(pathname: string, search: string): void {
 }
 
 /** What the bar needs: the ordered pill list plus the one mutation every editor shares. */
-export interface ActiveFilterControls {
+interface ActiveFilterControls {
   readonly active: ActiveFilter[];
   readonly setParam: (key: FilterKey, raw: string | null) => void;
   readonly clearAll: () => void;
