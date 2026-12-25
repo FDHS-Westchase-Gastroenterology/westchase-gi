@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { buttonVariants } from "@/design/ui/button-variants";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
+import { practiceMinute } from "@/platform/time/week-calendar";
 import { AddAppointmentDialog } from "@/portal/parts/add-request/add-appointment-dialog";
 import { PrintRequestsSheet } from "@/portal/parts/print-requests/print-requests-sheet";
 
@@ -26,6 +27,32 @@ import "@/portal/parts/shell/header-commands.css";
    OWN-WORLD: the reference's bones — density, one-line rows, the filter bar
    — painted entirely with the portal's tokens through the bridge. Amber only
    as a stamp, teal only as working ink, mint the only tint. */
+
+const NON_PERSONAL_FIRST_TOKENS = new Set([
+  "admin",
+  "administrator",
+  "portal",
+  "staff",
+  "system",
+  "user",
+]);
+
+/** Practice-local greeting for Home; skips system-label display names. */
+export function homeGreeting(now: Date, displayName: string): string {
+  const minutes = practiceMinute(now);
+  const timeOfDay =
+    minutes >= 5 * 60 + 30 && minutes < 12 * 60
+      ? "Good morning"
+      : minutes >= 12 * 60 && minutes < 17 * 60
+        ? "Good afternoon"
+        : "Good evening";
+  const trimmed = displayName.trim();
+  const [first = ""] = trimmed === "" || trimmed.includes("@") ? [] : trimmed.split(/\s+/);
+  const key = first.toLowerCase().replace(/[^a-z]+/g, "");
+  return key === "" || NON_PERSONAL_FIRST_TOKENS.has(key)
+    ? `${timeOfDay}.`
+    : `${timeOfDay}, ${first}.`;
+}
 
 export function HomeWorkbench({
   greeting,

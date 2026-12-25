@@ -19,6 +19,7 @@ import {
 } from "@/platform/json";
 import type { Json, JsonObject } from "@/platform/json";
 import {
+  appointmentAt,
   calendarFormat,
   cardDay,
   fullDay,
@@ -30,11 +31,6 @@ import {
 } from "@/platform/time/week-calendar";
 
 import { auditSentence } from "./audit-sentences";
-
-/** "Thu, Sep 17 at 2:00 PM", practice-local. */
-export function activitySlotLabel(iso: string): string {
-  return `${cardDay(iso)} at ${practiceTime(iso)}`;
-}
 
 function isCalendarDate(date: string): boolean {
   return !Number.isNaN(noon(date).getTime());
@@ -71,22 +67,28 @@ function spanLabel(startsAt: string, endsAt: string): string {
   const sameDay = cardDay(start) === cardDay(end);
   return sameDay
     ? `${cardDay(start)}, ${practiceTime(start)} – ${practiceTime(end)}`
-    : `${activitySlotLabel(startsAt)} – ${activitySlotLabel(endsAt)}`;
+    : `${appointmentAt(startsAt)} – ${appointmentAt(endsAt)}`;
 }
 
 function objectOf(value: Json | null | undefined): JsonObject {
   return value === null || value === undefined ? {} : (asJsonObject(value) ?? {});
 }
 
-/** The entries of `list` in `after` that `before` lacks, matched by id (or whole value). */
-function addedItems(before: JsonObject, after: JsonObject, list: string): JsonObject[] {
+/** Entries added to (or removed from) `list` between `before` and `after`, matched by id or value. */
+function diffItems(
+  before: JsonObject,
+  after: JsonObject,
+  list: string,
+  added: boolean,
+): JsonObject[] {
+  const [from, to] = added ? [before, after] : [after, before];
   const key = (item: Json): string => asJsonString(objectOf(item).id) ?? JSON.stringify(item);
-  const had = new Set((asJsonArray(before[list]) ?? []).map(key));
-  const added: JsonObject[] = [];
-  for (const item of asJsonArray(after[list]) ?? []) {
-    if (!had.has(key(item))) added.push(objectOf(item));
+  const had = new Set((asJsonArray(from[list]) ?? []).map(key));
+  const out: JsonObject[] = [];
+  for (const item of asJsonArray(to[list]) ?? []) {
+    if (!had.has(key(item))) out.push(objectOf(item));
   }
-  return added;
+  return out;
 }
 
 function possessive(name: string): string {
@@ -100,7 +102,7 @@ function patientOf(row: Readonly<ActivityRow>): string {
 
 function appointmentSentence(row: Readonly<ActivityRow>, action: AppointmentAction): string {
   const patient = patientOf(row);
-  const slot = row.appointmentStart === null ? null : activitySlotLabel(row.appointmentStart);
+  const slot = row.appointmentStart === null ? null : appointmentAt(row.appointmentStart);
   const when = slot === null ? "" : ` for ${slot}`;
   const withWhom = row.providerName === null ? "" : ` with ${row.providerName}`;
   const visit = slot === null ? "" : `${slot} `;
@@ -153,17 +155,13 @@ function scheduleSentence(row: Readonly<ActivityRow>): string {
       return `updated ${possessive(provider)} hours and time off`;
     case "add_time_off":
     case "remove_time_off": {
-      const span = (
-        row.action === "add_time_off"
-          ? addedItems(before, after, "exceptions")
-          : addedItems(after, before, "exceptions")
-      ).at(0);
+      const adding = row.action === "add_time_off";
+      const span = diffItems(before, after, "exceptions", adding).at(0);
       const label =
         span === undefined
           ? ""
           : spanLabel(asJsonString(span.startsAt) ?? "", asJsonString(span.endsAt) ?? "");
-      const verb = row.action === "add_time_off" ? "added" : "removed";
-      return `${verb} time off for ${provider}${label === "" ? "" : `, ${label}`}`;
+      return `${adding ? "added" : "removed"} time off for ${provider}${label === "" ? "" : `, ${label}`}`;
     }
     case "set_provider_types":
       return `changed which appointment types ${provider} sees`;
@@ -190,11 +188,8 @@ function scheduleSentence(row: Readonly<ActivityRow>): string {
     case "add_location_closure":
     case "remove_location_closure": {
       // A run of closed days changes in one command: name its first and last day.
-      const days = (
-        row.action === "add_location_closure"
-          ? addedItems(before, after, "closures")
-          : addedItems(after, before, "closures")
-      )
+      const adding = row.action === "add_location_closure";
+      const days = diffItems(before, after, "closures", adding)
         .flatMap((closure) => {
           const day = asJsonString(closure.closedOn);
           return day === null ? [] : [day];
@@ -208,9 +203,7 @@ function scheduleSentence(row: Readonly<ActivityRow>): string {
           : first === last
             ? ` on ${calendarDayLabel(first)}`
             : ` from ${calendarDayLabel(first)} to ${calendarDayLabel(last)}`;
-      return row.action === "add_location_closure"
-        ? `closed ${location}${on}`
-        : `reopened ${location}${on}`;
+      return `${adding ? "closed" : "reopened"} ${location}${on}`;
     }
     case "set_provider_day_hours": {
       // The Day view's Hours sheet (#353): one day, or that weekday from the day on.
@@ -299,19 +292,19 @@ export function activityInitials(name: string): string {
 export function activityMeta(row: Readonly<ActivityRow>): string {
   const how =
     row.via === "undo" ? " · Undid an earlier change" : row.via === "system" ? " · Automatic" : "";
-  return `${activityActor(row)} · ${activitySlotLabel(row.occurredAt)}${how}`;
+  return `${activityActor(row)} · ${appointmentAt(row.occurredAt)}${how}`;
 }
 
-const APPOINTMENT_STATUS_LABELS = [
-  ["scheduled", "Scheduled"],
-  ["checked_in", "Checked in"],
-  ["completed", "Completed"],
-  ["no_show", "No-show"],
-  ["cancelled", "Cancelled"],
-] as const;
+const APPOINTMENT_STATUS_LABELS: Readonly<Record<string, string>> = {
+  scheduled: "Scheduled",
+  checked_in: "Checked in",
+  completed: "Completed",
+  no_show: "No-show",
+  cancelled: "Cancelled",
+};
 
 /** What a row changed, as two short lines: how it stood before and after. */
-export interface ActivityChange {
+interface ActivityChange {
   readonly before: string;
   readonly after: string;
 }
@@ -321,11 +314,8 @@ function appointmentState(record: JsonObject, provider: string | null): string {
   if (startsAt === null) return "No appointment";
   const status = asJsonString(record.status) ?? "scheduled";
   const withWhom = provider === null ? "" : ` with ${provider}`;
-  const state =
-    status === "scheduled"
-      ? ""
-      : ` · ${APPOINTMENT_STATUS_LABELS.find(([key]) => key === status)?.[1] ?? status}`;
-  return `${activitySlotLabel(startsAt)}${withWhom}${state}`;
+  const state = status === "scheduled" ? "" : ` · ${APPOINTMENT_STATUS_LABELS[status] ?? status}`;
+  return `${appointmentAt(startsAt)}${withWhom}${state}`;
 }
 
 const PATIENT_FIELDS = [

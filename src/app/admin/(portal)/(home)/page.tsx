@@ -5,8 +5,7 @@ import { readHomeList } from "@/domains/requests/server/home-list";
 import { requireRole } from "@/platform/session/auth";
 import { fullDay } from "@/platform/time/week-calendar";
 import { PortalReleaseHomeAnnouncement } from "@/portal/parts/shell/releases/portal-release-briefing";
-import { HomeWorkbench } from "@/portal/screens/home/dashboard/home-workbench";
-import { staffGreeting, timeOfDayGreeting } from "@/portal/screens/home/staff-greeting";
+import { homeGreeting, HomeWorkbench } from "@/portal/screens/home/dashboard/home-workbench";
 
 /* Home is the practice's call list, reshaped per the redesign brief: the
    header it always had, then a filter bar and one flat, attention-ordered
@@ -30,7 +29,7 @@ export default async function AdminHomePage({
 
   return (
     <HomeWorkbench
-      greeting={staffGreeting(timeOfDayGreeting(now), session.displayName)}
+      greeting={homeGreeting(now, session.displayName)}
       date={fullDay(now)}
       lines={list.lines}
       nowMs={now.getTime()}

@@ -9,13 +9,15 @@ import {
   followUpShortLabel,
   stateLabel,
 } from "@/domains/requests/contract/format";
+import {
+  formatStatusList,
+  parsePrintStatusSelection,
+} from "@/domains/requests/contract/print-selection";
 import { normalizeRequestState, parseRequestStatus } from "@/domains/requests/contract/workflow";
 import { TOUR_LABELS } from "@/domains/staff/contract/tours";
 import { asJsonBoolean, asJsonNumber, asJsonString } from "@/platform/json";
 import type { JsonObject } from "@/platform/json";
 import { parseStaffTour } from "@/platform/session/tours";
-
-import { printPacketSentence } from "./print-packet-sentence";
 
 /** What an audit row's words are built from. A name that is missing reads as a plain noun. */
 interface AuditFacts {
@@ -80,11 +82,33 @@ function callOutcome({ detail, now }: AuditFacts): string {
   }
 }
 
+function requestCount(count: number): string {
+  return `${count} ${count === 1 ? "request" : "requests"}`;
+}
+
 function listExport({ detail }: AuditFacts): string {
   const count = asJsonNumber(detail.row_count);
-  return `exported the request list${
-    count !== null ? ` (${count} ${count === 1 ? "request" : "requests"})` : ""
-  }`;
+  return `exported the request list${count === null ? "" : ` (${requestCount(count)})`}`;
+}
+
+function printPacketSentence({ detail }: AuditFacts): string {
+  const count = asJsonNumber(detail.row_count);
+  const filter = asJsonString(detail.status_filter);
+  if (filter === null && Array.isArray(detail.request_ids)) {
+    return `prepared a print packet of ${requestCount(count ?? detail.request_ids.length)}`;
+  }
+  const countText = count === null ? "" : ` (${requestCount(count)})`;
+  const selection = parsePrintStatusSelection(filter ?? undefined);
+  if (
+    selection === "default" ||
+    (Array.isArray(selection) && selection.length === 1 && selection[0] === "new")
+  ) {
+    return `prepared the New-request print packet${countText}`;
+  }
+  if (Array.isArray(selection)) {
+    return `prepared a print packet of ${formatStatusList(selection, STATUS_LABELS)}${countText}`;
+  }
+  return `prepared a request print packet${countText}`;
 }
 
 function workflowCommand({ detail }: AuditFacts): string | null {
@@ -135,7 +159,7 @@ const PHRASES: ReadonlyMap<string, Phrase> = new Map<string, Phrase>([
   ],
   ["request.workflow_command", workflowCommand],
   ["requests.export", listExport],
-  ["requests.print_new", ({ detail }) => printPacketSentence(detail)],
+  ["requests.print_new", printPacketSentence],
   ["recipients.add", ({ recipient }) => `added ${recipient} to notification emails`],
   ["recipients.remove", ({ recipient }) => `removed ${recipient} from notification emails`],
   [

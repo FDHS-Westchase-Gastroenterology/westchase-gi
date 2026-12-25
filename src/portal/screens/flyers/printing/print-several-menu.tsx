@@ -17,7 +17,7 @@ import {
 import type { ReviewFlyer, ReviewTargetKey } from "@/portal/screens/flyers/review-flyers";
 
 import { useFlyerPrint } from "./flyer-output";
-import type { PrintTarget } from "./print-marks";
+import type { PrintTarget } from "./flyer-output";
 
 /* Print several (issue #357; Figma 516:9469): the header's one command
    prints the flyers checked in its menu together, one to a page. Every

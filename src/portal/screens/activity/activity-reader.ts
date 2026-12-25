@@ -110,6 +110,7 @@ export function useActivityReader(initialFilters: ActivityUrlFilters, initialPag
   }
 
   function applyFilters(next: ActivityUrlFilters) {
+    if (settle.current !== null) clearTimeout(settle.current);
     setFilters(next);
     writeAddress(next);
     void reload(next, query);

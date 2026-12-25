@@ -8,12 +8,14 @@ import {
   PortalFeedbackProvider,
 } from "@/portal/parts/shell/feedback/portal-feedback";
 import { FlyerCard } from "@/portal/screens/flyers/cards/flyer-card";
-import { assetUrl, flyerCodeFile } from "@/portal/screens/flyers/cards/flyer-files";
-import type { FlyerFiles } from "@/portal/screens/flyers/cards/flyer-files";
-import type { ReviewFlyer, ReviewTargetKey } from "@/portal/screens/flyers/review-flyers";
+import { assetUrl, flyerCodeFile } from "@/portal/screens/flyers/review-flyers";
+import type {
+  FlyerFiles,
+  ReviewFlyer,
+  ReviewTargetKey,
+} from "@/portal/screens/flyers/review-flyers";
 
-import { FEEDBACK_SOURCE } from "./flyer-output";
-import { clearPrintMarks } from "./print-marks";
+import { clearPrintMarks, FEEDBACK_SOURCE } from "./flyer-output";
 import { PrintSeveralMenu } from "./print-several-menu";
 
 import "@/portal/screens/flyers/review-flyers.css";
