@@ -36,6 +36,14 @@ localized content route.
 | Staff portal — Settings › Software          | `desktop-portal-settings-software.png` · `mobile-portal-settings-software.png`                    |
 | Staff portal — Activity log                 | `desktop-portal-audit.png` · `mobile-portal-audit.png`                                            |
 | Staff portal — Help                         | `desktop-portal-help.png` · `mobile-portal-help.png`                                              |
+| Staff portal — Home › Request card          | `desktop-portal-request-card.png`                                                                 |
+| Staff portal — Home › Full record           | `desktop-portal-full-record.png`                                                                  |
+| Staff portal — Home › Booking month         | `desktop-portal-booking-month.png`                                                                |
+| Staff portal — Home › Day popover           | `desktop-portal-day-popover.png`                                                                  |
+| Staff portal — Home › Add request           | `desktop-portal-add-request.png`                                                                  |
+| Staff portal — Home › Print sheet           | `desktop-portal-print-sheet.png`                                                                  |
+| Staff portal — Schedule › Appointment card  | `desktop-portal-appointment-card.png`                                                             |
+| Staff portal — Schedule › Day hours         | `desktop-portal-day-hours.png`                                                                    |
 
 ## Capture on demand
 
@@ -52,6 +60,11 @@ written into `ui-reference/` locally and ignored by Git (`local-only-paths.json`
 the existing Playwright Chromium install; the portal run signs in but never changes portal records.
 Attach relevant before/after screenshots or clips directly to the PR rather than committing PNGs.
 
-Portal images are limited to the top-level staff routes, the Schedule's week and Day views and the
-Settings window's panes, omit individual request details, and redact account and queue data in the
-browser before capture. Never run the portal mode against a Production origin.
+Portal images cover the top-level staff routes, the Schedule's week and Day views, the Settings
+window's panes, and eight states a click opens: the request card, the full record, the booking month
+and its day popover, Add request, the print sheet, an appointment card and the Day view's Hours
+sheet. Those captures open and read; none of them saves. Every capture replaces patient names,
+contact details, messages and staff notes, and redacts account and queue data, in the browser before
+the screenshot. The appointment card opens on the day nearest today with a visit, past or coming, so
+the demo data must hold one within three months. Never run the portal mode against a Production
+origin.

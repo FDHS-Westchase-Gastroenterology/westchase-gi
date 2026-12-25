@@ -1,7 +1,7 @@
-// oxlint-disable-next-line no-restricted-imports -- plain `node` cannot load @/lib/db/client, and catalog checks run as the database owner, not service_role
+// oxlint-disable-next-line no-restricted-imports -- plain `node` cannot load @/platform/database/client, and catalog checks run as the database owner, not service_role
 import postgres from "postgres";
 
-import { SUPABASE_ROOT_CA } from "../src/lib/db/supabase-root-ca.ts";
+import { SUPABASE_ROOT_CA } from "../src/platform/database/supabase-root-ca.ts";
 import { previewDatabase } from "./fixtures/targets.mjs";
 
 /** The SQLSTATE or driver code of a failure, the only part of it that is safe to print. */
@@ -13,7 +13,7 @@ function failureCode(error) {
  * The postgres.js options for the hosted Preview Branch `ref`, from the URL `previewDatabase`
  * accepts. The server must present a certificate that chains to Supabase's root, whatever
  * `sslmode` the URL asks for. The pooler gets no prepared statements, as in
- * `src/lib/db/connection.ts`. These scripts send many queries down one connection without waiting,
+ * `src/platform/database/connection.ts`. These scripts send many queries down one connection without waiting,
  * so one database session has to answer all of them.
  *
  * @param {string} ref

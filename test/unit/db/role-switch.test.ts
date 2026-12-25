@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
    the only file allowed to name one is the client that does the drop. */
 const repositoryRoot = new URL("../../../", import.meta.url).pathname;
 const sourceRoot = join(repositoryRoot, "src");
-const ALLOWED = "src/lib/db/client.ts";
+const ALLOWED = "src/platform/database/client.ts";
 const ROLE_SWITCH =
   /\breset\s+role\b|\bset\s+(?:local\s+|session\s+)?role\b|\bset_config\s*\(\s*['"`]role['"`]/giu;
 
