@@ -1,9 +1,12 @@
 // Guards what every patient page downloads. The bundler ships whatever these
 // Modules can reach, so one import in the wrong place costs every visitor.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
+
+import { notFoundCopy } from "@/lib/patient-site/localization/not-found-copy";
+import { locales } from "@/lib/site";
 
 const root = resolve(import.meta.dirname, "../../..");
 const source = (file: string) => readFileSync(join(root, file), "utf8");
@@ -64,6 +67,26 @@ void describe("patient page weight", () => {
         assert.ok(css.includes(`var(${name}, `), `${name} is used with a fallback`);
         assert.ok(!css.includes(`var(${name})`), `${name} is never used without one`);
       }
+    }
+  });
+
+  void it("keeps the dictionaries out of the browser", () => {
+    const clients = globSync("src/**/*.{ts,tsx}", { cwd: root }).filter((file) =>
+      isClient(source(file)),
+    );
+    assert.ok(clients.includes("src/app/[locale]/not-found.tsx"));
+    const offenders = clients.filter((file) =>
+      [...bundledWith(file)].some((path) => path.includes("/localization/dictionaries/")),
+    );
+    assert.deepEqual(offenders, []);
+  });
+
+  void it("has 404 copy in every language", () => {
+    assert.deepEqual(Object.keys(notFoundCopy).toSorted(), [...locales].toSorted());
+    for (const field of ["title", "body", "homeCta", "contactCta"] as const) {
+      const texts = locales.map((locale) => notFoundCopy[locale][field]);
+      assert.ok(texts.every((text) => text.trim() !== ""));
+      assert.equal(new Set(texts).size, locales.length, `${field} is translated`);
     }
   });
 });

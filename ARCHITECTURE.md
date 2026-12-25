@@ -217,7 +217,7 @@ src/lib/
 │   ├── contracts.ts            vocabulary several features share: intake, staff, auth, audit
 │   └── rows.ts                 row shapes several features share
 ├── patient-site/               patient-website content and rules
-│   ├── localization/           locale guard, dictionaries, remembered language
+│   ├── localization/           locale guard, dictionaries, 404 copy, remembered language
 │   ├── content/                blog, education, and procedure-prep articles
 │   └── documents · metadata · providers · resources · services · testimonials
 ├── telemetry/                  event contract, browser reporter, transport, server.ts
@@ -1068,7 +1068,7 @@ the adapter or database. The matching change-type check matrix is
 
 | To change | Open first | Then |
 | --- | --- | --- |
-| Wording on a page | `src/lib/patient-site/localization/dictionaries/en.ts` | The other four languages; the build fails until they match |
+| Wording on a page | `src/lib/patient-site/localization/dictionaries/en.ts`; for the 404 page, `src/lib/patient-site/localization/not-found-copy.ts` | The other four languages; the build fails until they match |
 | Practice facts, office hours, phone numbers | `src/lib/site.ts` | `src/lib/patient-site/providers.ts`, `services.ts`, `resources.ts`, `testimonials.ts` beside it |
 | A page's layout | The route under `src/app/[locale]/` | `src/components/patient/`, `src/components/patterns/` |
 | Articles, prep instructions, documents | `src/lib/patient-site/content/` | `src/lib/patient-site/documents.ts`, `src/app/sitemap.ts` |
