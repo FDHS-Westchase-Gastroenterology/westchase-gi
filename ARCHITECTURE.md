@@ -586,12 +586,13 @@ counts, and matching Previous/Next neighbors from one database snapshot. Search 
 case-insensitive match against name, phone, and email. Status, attention group, location, and
 received-time filters apply before paging; equal sort times use the request ID as a stable tie
 breaker. Index-backed reads select the latest request activity and latest named actor directly,
-so long audit histories do not truncate either value.
+so long audit histories do not truncate either value. Only the returned rows pay for those reads,
+plus the contacted requests with no call-again day, whose attention group depends on them.
 
 `readRequestWorklist` in `domains/requests/server/worklist.ts` is the only caller. Home loads the
-entire open set through bounded 200-row reads because its filters operate on already-loaded rows;
-its closed tail is a 60-row working window. Server paging can use the same function without changing
-ordering rules.
+entire open set because its filters operate on already-loaded rows: one server-side read of up to
+5,000 rows, and further pages past that. Its closed tail is a 60-row working window. Server paging
+can use the same function without changing ordering rules.
 
 ### Appointment-request commands
 
