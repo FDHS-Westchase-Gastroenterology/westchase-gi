@@ -105,7 +105,10 @@ export default async function PortalLayout({
                 </p>
                 <div className="portal-sidebar-account-actions">
                   <PortalAccountLinks />
-                  <SidebarMenuButton tooltip="View website" render={<Link href="/" />}>
+                  <SidebarMenuButton
+                    tooltip="View website"
+                    render={<Link href="/" prefetch={false} />}
+                  >
                     <ExternalLink className="h-4 w-4" />
                     <span className="portal-rail-label">View website</span>
                   </SidebarMenuButton>
@@ -135,7 +138,9 @@ export default async function PortalLayout({
                       <span className="capitalize">{session.role}</span>
                     </p>
                     <Link href="/admin/audit">Activity log</Link>
-                    <Link href="/">View website</Link>
+                    <Link href="/" prefetch={false}>
+                      View website
+                    </Link>
                     <form action={logoutAction}>
                       <button type="submit">Sign out</button>
                     </form>
