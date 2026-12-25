@@ -14,6 +14,7 @@ import {
 } from "@/lib/portal/administration/management";
 import type { ManagementFailure } from "@/lib/portal/administration/management";
 import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth/auth";
+import { PortalUnavailableError } from "@/lib/portal/auth/availability";
 import type { MaintainerMutationResult } from "@/lib/portal/website/maintainer-operation";
 import {
   cancelMaintainerInviteMutation,
@@ -140,6 +141,9 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (status !== null) {
       return json({ ok: false, error: status === 401 ? "Unauthenticated" : "Forbidden" }, status);
     }
-    return json({ ok: false, error: "Operation failed" }, 500);
+    return json(
+      { ok: false, error: "Operation failed" },
+      error instanceof PortalUnavailableError ? 503 : 500,
+    );
   }
 }

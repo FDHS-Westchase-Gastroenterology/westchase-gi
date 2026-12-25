@@ -9,6 +9,8 @@ import type { Database } from "@/lib/db/client";
 import { DatabaseNotConfigured, databaseSource } from "@/lib/db/source";
 import type { DatabaseSource } from "@/lib/db/source";
 
+import { AUTH_READ_DEADLINE_MS, boundedReadFetch, PAGE_READ_DEADLINE_MS } from "./bounded-reads";
+
 function requiredEnv(names: readonly string[]): string {
   for (const name of names) {
     const value = process.env[name]?.trim();
@@ -84,12 +86,15 @@ export async function serverClient() {
         }
       },
     },
+    global: { fetch: boundedReadFetch(AUTH_READ_DEADLINE_MS) },
   });
 }
 
 /**
  * Server-only privileged client. A fresh instance avoids sharing request/auth
  * state and the service key is never exposed through a NEXT_PUBLIC variable.
+ * `boundedReadFetch` owns the read deadline and the one retry. `db.timeout` stays
+ * unset because it would also cut writes short.
  */
 export function serviceClient() {
   return createClient(supabaseUrl(), serviceRoleKey(), {
@@ -98,6 +103,8 @@ export function serviceClient() {
       detectSessionInUrl: false,
       persistSession: false,
     },
+    db: { retry: false },
+    global: { fetch: boundedReadFetch(PAGE_READ_DEADLINE_MS) },
   });
 }
 

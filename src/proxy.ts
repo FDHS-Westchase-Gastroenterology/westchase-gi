@@ -4,7 +4,9 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
+import { authGaveNoAnswer } from "@/lib/portal/auth/availability";
 import { INTAKE_FIELDS } from "@/lib/portal/contracts";
+import { AUTH_READ_DEADLINE_MS, boundedReadFetch } from "@/lib/portal/infrastructure/bounded-reads";
 import { LOCALE_COOKIE, localeSet, locales } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 
@@ -16,6 +18,9 @@ import type { Locale } from "@/lib/site";
 // References — can load with those values in the URL.
 
 const LEGACY_FORM_PATH = new RegExp(`^/(?:${locales.join("|")})/(?:contact|appointment)/?$`);
+
+/** A static page with no portal data (src/app/admin/unavailable/page.tsx). */
+const UNAVAILABLE_PATH = "/admin/unavailable";
 
 interface PendingCookie {
   readonly name: string;
@@ -119,6 +124,17 @@ function unauthenticatedAdminResponse(request: NextRequest): NextResponse {
   return NextResponse.redirect(new URL("/admin/login", request.url));
 }
 
+/** The session could not be checked: refuse the request without claiming staff are signed out. */
+function unavailableAdminResponse(request: NextRequest): NextResponse {
+  if (request.method === "GET" || request.method === "HEAD") {
+    return NextResponse.rewrite(new URL(UNAVAILABLE_PATH, request.url));
+  }
+  return NextResponse.json(
+    { ok: false, error: "Unavailable" },
+    { status: 503, headers: { "X-Content-Type-Options": "nosniff" } },
+  );
+}
+
 async function protectAdminRequest(request: NextRequest): Promise<NextResponse> {
   const isPublicAuthPath = [
     "/admin/login",
@@ -155,19 +171,24 @@ async function protectAdminRequest(request: NextRequest): Promise<NextResponse> 
         Object.assign(pendingHeaders, headers);
       },
     },
+    global: { fetch: boundedReadFetch(AUTH_READ_DEADLINE_MS) },
   });
 
   let authenticated = false;
+  let unavailable = false;
   try {
     const { data, error } = await supabase.auth.getClaims();
     authenticated = error === null && z.string().safeParse(data?.claims.sub).success;
+    unavailable = authGaveNoAnswer(error);
   } catch {
     // Provider failures fail closed for protected portal routes.
   }
 
   const response =
     !isPublicAuthPath && !isReviewFlyerAssetPath && !authenticated
-      ? unauthenticatedAdminResponse(request)
+      ? unavailable
+        ? unavailableAdminResponse(request)
+        : unauthenticatedAdminResponse(request)
       : NextResponse.next({ request });
 
   return applySessionUpdates(response, pendingCookies, pendingHeaders);
@@ -180,6 +201,10 @@ export async function proxy(request: NextRequest) {
 
   const scrubResponse = scrubLegacyPatientQuery(request);
   if (scrubResponse) return scrubResponse;
+
+  /* Never checked: Next.js can fetch a rewrite's target through this proxy again, and checking the
+     session there would answer with the same rewrite without end. */
+  if (request.nextUrl.pathname === UNAVAILABLE_PATH) return NextResponse.next();
 
   if (request.nextUrl.pathname.startsWith("/admin")) {
     return protectAdminRequest(request);

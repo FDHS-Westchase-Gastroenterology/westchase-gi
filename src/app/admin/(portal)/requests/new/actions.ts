@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { requireRole } from "@/lib/portal/auth/auth";
+import { nullWhenUnavailable } from "@/lib/portal/auth/availability";
 import { INTAKE_FIELDS, staffRequestInputSchema } from "@/lib/portal/contracts";
 import type {
   CreateStaffRequestActionState,
@@ -20,7 +21,9 @@ export async function createStaffRequest(
   _previousState: Readonly<CreateStaffRequestActionState>,
   formData: FormData,
 ): Promise<CreateStaffRequestActionState> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
+  const session = await requireRole("staff", { unauthenticated: "throw" }).catch(
+    nullWhenUnavailable,
+  );
 
   const stringValue = (field: IntakeField): string => {
     const value = formData.get(field);
@@ -37,6 +40,15 @@ export async function createStaffRequest(
   };
   const input = staffRequestInputSchema.safeParse(values);
   const idempotencyKey = idempotencyKeySchema.safeParse(formData.get("idempotencyKey"));
+
+  if (session === null) {
+    return {
+      status: "error",
+      code: "unavailable",
+      values,
+      idempotencyKey: idempotencyKey.success ? idempotencyKey.data : null,
+    };
+  }
 
   if (!input.success || !idempotencyKey.success) {
     const fieldErrors: Partial<Record<IntakeField, string>> = {};

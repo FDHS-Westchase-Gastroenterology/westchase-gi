@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requireRole } from "@/lib/portal/auth/auth";
+import { nullWhenUnavailable } from "@/lib/portal/auth/availability";
 import { serviceClient } from "@/lib/portal/infrastructure/server";
 
 export type AddRequestNoteState =
@@ -17,7 +18,8 @@ export async function addRequestNote(
   _state: Readonly<AddRequestNoteState>,
   formData: FormData,
 ): Promise<AddRequestNoteState> {
-  const session = await requireRole("staff");
+  const session = await requireRole("staff").catch(nullWhenUnavailable);
+  if (session === null) return { status: "error", message: NOTE_WRITE_ERROR };
 
   const requestId = formData.get("requestId");
   const rawNote = formData.get("note");

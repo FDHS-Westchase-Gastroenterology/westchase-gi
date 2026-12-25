@@ -206,7 +206,9 @@ async function notifyActiveRecipients(client: SupabaseClient, requestId: string)
     .from("notification_outbox")
     .select("id, delivery_key, recipient_id, notification_recipients(id,email)")
     .eq("request_id", requestId)
-    .eq("status", "pending");
+    .eq("status", "pending")
+    // The request is already saved and nothing else sends this email, so keep the longer retry.
+    .retry(true);
 
   if (error !== null) {
     logOperationalFailure("recipient lookup failed", {

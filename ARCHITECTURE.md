@@ -139,6 +139,7 @@ The staff portal:
 ```text
 src/app/admin/
 ├── layout.tsx · portal-workbench.css
+├── error.tsx · unavailable/    the page for an outage, when access could not be checked
 ├── login/ · forgot-password/ · set-password/ · auth/     signed-out and account-setup routes
 ├── _auth/                      the card those screens share, and the Auth Server Actions
 └── (portal)/                   signed-in routes; layout.tsx requires a session
@@ -612,6 +613,15 @@ authorizes again through `requireRole` in `src/lib/portal/auth/auth.ts`.
 server-only service client. The profile supplies active state and role. User-editable Auth
 metadata is not an authorization source.
 
+When Auth or that read gives no answer, `requireRole` throws `PortalUnavailableError`
+(`src/lib/portal/auth/availability.ts`) instead of treating staff as signed out. It fails closed:
+nothing is read, run, or shown. Pages answer with `src/app/admin/error.tsx`, private handlers with
+503, and the proxy refuses in the same way when it cannot check the session itself.
+
+Supabase reads go through `src/lib/portal/infrastructure/bounded-reads.ts`: one retry after 150 ms,
+and a deadline of 4 s for the two authorization reads and 10 s for page data. Writes pass through
+it untouched, because a write that timed out may still have happened.
+
 Portal pages read Postgres on the server. Boundary modules decode provider rows before the UI
 branches on them. Read models such as `fetchRequestWorkSurface` combine current request state,
 append-only transitions, notes, notification evidence, and Undo eligibility into one UI-facing
@@ -919,6 +929,8 @@ Preview Branch procedure, seed commands, verification, and Production promotion 
   copy changes land in EN, ES, VI, KO, and AR; localized content uses the same paired shape.
 - **The proxy is not authorization.** It refreshes sessions and rejects obvious unauthenticated
   requests. Every protected interface still calls `requireRole`.
+- **An unanswered check is a refusal.** An outage of Auth or the database never grants access and is
+  never reported as a sign-out.
 - **Authorization is server-owned.** `staff_profiles` is the source of role and active state.
   Never authorize from user-editable metadata.
 - **RLS is closed to clients.** Application tables have no anonymous access and no authenticated
