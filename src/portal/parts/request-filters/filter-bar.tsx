@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
+import { ChevronDown, ChevronRight, X } from "@/design/icons";
 import { CalendarRange } from "@/design/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
 import { POPOVER_SHIFT_ONLY } from "@/design/ui/popover-behavior";
@@ -30,7 +31,7 @@ import type {
 import { suggestionId } from "@/domains/requests/contract/home-line";
 import type { FilterSuggestion } from "@/domains/requests/contract/home-line";
 
-import { AnyRow, ChevronRightGlyph, MultiSelectRows, TickGlyph } from "./filter-options";
+import { AnyRow, MultiSelectRows, RowTick } from "./filter-options";
 import { SuggestionPill } from "./suggestion-pill";
 
 import "./request-filters.css";
@@ -183,7 +184,7 @@ function AddFilterButton({
                     }}
                   >
                     {def.label}
-                    <ChevronRightGlyph />
+                    <ChevronRight data-chevron="true" width={14} height={14} />
                   </button>
                 </div>
               ))}
@@ -252,20 +253,7 @@ function ActivePill({
         aria-label={`Remove ${def.label} ${value} filter`}
         onClick={onRemove}
       >
-        <svg
-          width="13"
-          height="13"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M18 6 6 18" />
-          <path d="m6 6 12 12" />
-        </svg>
+        <X width={13} height={13} strokeWidth={2.2} />
       </button>
     </span>
   );
@@ -307,19 +295,7 @@ function DimButton({
   return (
     <button type="button" className="wgi-editor-dim" onClick={onClick}>
       {label}
-      <svg
-        width="12"
-        height="12"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="m6 9 6 6 6-6" />
-      </svg>
+      <ChevronDown width={12} height={12} strokeWidth={2.2} />
     </button>
   );
 }
@@ -526,7 +502,7 @@ function DateEditor({
                 }}
               >
                 <span aria-hidden="true" className="wgi-editor-tick">
-                  {checked ? <TickGlyph /> : null}
+                  {checked ? <RowTick /> : null}
                 </span>
                 {preset.label}
               </button>
@@ -545,10 +521,10 @@ function DateEditor({
             }}
           >
             <span aria-hidden="true" className="wgi-editor-tick">
-              {isCustomRange ? <TickGlyph /> : null}
+              {isCustomRange ? <RowTick /> : null}
             </span>
             Custom range
-            <ChevronRightGlyph />
+            <ChevronRight data-chevron="true" width={14} height={14} />
           </button>
         </div>
       </div>

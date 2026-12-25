@@ -72,6 +72,32 @@ function buildNav(locale: Locale, dict: Readonly<Dictionary>): NavGroup[] {
   ];
 }
 
+/** A link inside a menu group; one that leaves the site opens a new tab and says so. */
+function NavChildLink({
+  child,
+  className,
+  iconClassName,
+}: Readonly<{ child: NavChild; className: string; iconClassName: string }>) {
+  if (child.external !== true) {
+    return (
+      <Link href={child.href} className={`block ${className}`}>
+        {child.label}
+      </Link>
+    );
+  }
+  return (
+    <a
+      href={child.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`flex items-center justify-between gap-2 ${className}`}
+    >
+      {child.label}
+      <ExternalLink className={`${iconClassName} flex-none text-[var(--color-muted-ink)]`} />
+    </a>
+  );
+}
+
 /** The five-language menu that replaced the EN<->ES toggle (2026-07-08). */
 function LanguageMenu({ locale, label }: Readonly<{ locale: Locale; label: string }>) {
   const pathname = usePathname() || `/${locale}`;
@@ -288,28 +314,14 @@ export function Header({ locale, dict }: Readonly<HeaderProps>) {
                   </button>
                   {open === i && (
                     <div className="absolute start-0 top-full z-[var(--z-dropdown)] mt-2 w-72 rounded-[var(--radius-lg)] bg-white p-2 shadow-[var(--shadow-card)]">
-                      {item.children.map((child) =>
-                        child.external === true ? (
-                          <a
-                            key={child.label}
-                            href={child.href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center justify-between gap-2 rounded-md px-3 py-2.5 font-semibold text-[var(--color-body)] transition-colors hover:bg-[var(--color-mint)] hover:text-[var(--color-ink)]"
-                          >
-                            {child.label}
-                            <ExternalLink className="h-3.5 w-3.5 flex-none text-[var(--color-muted-ink)]" />
-                          </a>
-                        ) : (
-                          <Link
-                            key={child.label}
-                            href={child.href}
-                            className="block rounded-md px-3 py-2.5 font-semibold text-[var(--color-body)] transition-colors hover:bg-[var(--color-mint)] hover:text-[var(--color-ink)]"
-                          >
-                            {child.label}
-                          </Link>
-                        ),
-                      )}
+                      {item.children.map((child) => (
+                        <NavChildLink
+                          key={child.label}
+                          child={child}
+                          className="rounded-md px-3 py-2.5 font-semibold text-[var(--color-body)] transition-colors hover:bg-[var(--color-mint)] hover:text-[var(--color-ink)]"
+                          iconClassName="h-3.5 w-3.5"
+                        />
+                      ))}
                     </div>
                   )}
                 </div>
@@ -364,28 +376,14 @@ export function Header({ locale, dict }: Readonly<HeaderProps>) {
                   <p className="px-3 pt-3 pb-1 text-[0.8rem] font-extrabold tracking-wide text-[var(--color-muted-ink)] uppercase">
                     {item.label}
                   </p>
-                  {item.children.map((child) =>
-                    child.external === true ? (
-                      <a
-                        key={child.label}
-                        href={child.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-between gap-2 rounded-md px-3 py-3 text-lg font-semibold hover:bg-[var(--color-mint)]"
-                      >
-                        {child.label}
-                        <ExternalLink className="h-4 w-4 flex-none text-[var(--color-muted-ink)]" />
-                      </a>
-                    ) : (
-                      <Link
-                        key={child.label}
-                        href={child.href}
-                        className="block rounded-md px-3 py-3 text-lg font-semibold hover:bg-[var(--color-mint)]"
-                      >
-                        {child.label}
-                      </Link>
-                    ),
-                  )}
+                  {item.children.map((child) => (
+                    <NavChildLink
+                      key={child.label}
+                      child={child}
+                      className="rounded-md px-3 py-3 text-lg font-semibold hover:bg-[var(--color-mint)]"
+                      iconClassName="h-4 w-4"
+                    />
+                  ))}
                 </div>
               ) : (
                 <Link

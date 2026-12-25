@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/design/ui/table";
 import type {
   PortalReleaseEngagementResult,
@@ -9,80 +11,66 @@ function countLabel(count: number, singular: string): string {
   return `${count} ${singular}${count === 1 ? "" : "s"}`;
 }
 
-function SummaryValue({ row }: Readonly<{ row: PortalReleaseEngagementRow }>) {
+const NOTE = "mt-0.5 block text-[0.8rem] text-[var(--color-muted-ink)]";
+
+/** A fact about one staff member, and when it last happened. */
+function Fact({ value, note }: Readonly<{ value: ReactNode; note: string }>) {
   return (
     <>
-      <strong className="block text-[var(--color-ink)]">{countLabel(row.viewCount, "view")}</strong>
-      <span className="mt-0.5 block text-[0.8rem] text-[var(--color-muted-ink)]">
-        Last {formatReceived(row.lastViewedAt, true)}
-      </span>
+      <strong className="block text-[var(--color-ink)]">{value}</strong>
+      <span className={NOTE}>{note}</span>
     </>
   );
 }
 
-function GuideValue({ row }: Readonly<{ row: PortalReleaseEngagementRow }>) {
-  if (row.guideOpenCount === 0 || row.lastGuideOpenedAt === null) {
-    return <span className="text-[var(--color-muted-ink)]">Not opened</span>;
+const nothing = (text: string) => <span className="text-[var(--color-muted-ink)]">{text}</span>;
+const last = (at: string) => `Last ${formatReceived(at, true)}`;
+const happened = (at: string | null): at is string => at !== null && at !== "";
+
+function response(row: PortalReleaseEngagementRow) {
+  if (happened(row.hiddenAt)) {
+    return <Fact value="Hidden early" note={formatReceived(row.hiddenAt, true)} />;
   }
-  return (
-    <>
-      <strong className="block text-[var(--color-ink)]">
-        {countLabel(row.guideOpenCount, "open")}
-      </strong>
-      <span className="mt-0.5 block text-[0.8rem] text-[var(--color-muted-ink)]">
-        Last {formatReceived(row.lastGuideOpenedAt, true)}
-      </span>
-    </>
-  );
+  if (happened(row.acknowledgedAt)) {
+    return <Fact value="Got it" note={formatReceived(row.acknowledgedAt, true)} />;
+  }
+  if (row.dismissCount > 0 && happened(row.lastDismissedAt)) {
+    return <Fact value="Dismissed" note={formatReceived(row.lastDismissedAt, true)} />;
+  }
+  return nothing("No response yet");
 }
 
-function DismissalValue({ row }: Readonly<{ row: PortalReleaseEngagementRow }>) {
-  if (row.dismissCount === 0 || row.lastDismissedAt === null) {
-    return <span className="text-[var(--color-muted-ink)]">None</span>;
-  }
-  return (
-    <>
-      <strong className="block text-[var(--color-ink)]">{row.dismissCount}</strong>
-      <span className="mt-0.5 block text-[0.8rem] text-[var(--color-muted-ink)]">
-        Last {formatReceived(row.lastDismissedAt, true)}
-      </span>
-    </>
-  );
-}
-
-function ResponseValue({ row }: Readonly<{ row: PortalReleaseEngagementRow }>) {
-  if (row.hiddenAt !== null && row.hiddenAt !== "") {
-    return (
-      <>
-        <strong className="block text-[var(--color-ink)]">Hidden early</strong>
-        <span className="mt-0.5 block text-[0.8rem] text-[var(--color-muted-ink)]">
-          {formatReceived(row.hiddenAt, true)}
-        </span>
-      </>
-    );
-  }
-  if (row.acknowledgedAt !== null && row.acknowledgedAt !== "") {
-    return (
-      <>
-        <strong className="block text-[var(--color-ink)]">Got it</strong>
-        <span className="mt-0.5 block text-[0.8rem] text-[var(--color-muted-ink)]">
-          {formatReceived(row.acknowledgedAt, true)}
-        </span>
-      </>
-    );
-  }
-  if (row.dismissCount > 0 && row.lastDismissedAt !== null && row.lastDismissedAt !== "") {
-    return (
-      <>
-        <strong className="block text-[var(--color-ink)]">Dismissed</strong>
-        <span className="mt-0.5 block text-[0.8rem] text-[var(--color-muted-ink)]">
-          {formatReceived(row.lastDismissedAt, true)}
-        </span>
-      </>
-    );
-  }
-  return <span className="text-[var(--color-muted-ink)]">No response yet</span>;
-}
+/* What is reported about each staff member: a table column, or a card's entry on a phone. */
+const REPORTED: readonly Readonly<{
+  label: string;
+  value: (row: PortalReleaseEngagementRow) => ReactNode;
+}>[] = [
+  {
+    label: "Summary",
+    value: (row) => (
+      <Fact value={countLabel(row.viewCount, "view")} note={last(row.lastViewedAt)} />
+    ),
+  },
+  {
+    label: "Guide",
+    value: (row) =>
+      row.guideOpenCount === 0 || row.lastGuideOpenedAt === null ? (
+        nothing("Not opened")
+      ) : (
+        <Fact value={countLabel(row.guideOpenCount, "open")} note={last(row.lastGuideOpenedAt)} />
+      ),
+  },
+  {
+    label: "Dismissals",
+    value: (row) =>
+      row.dismissCount === 0 || row.lastDismissedAt === null ? (
+        nothing("None")
+      ) : (
+        <Fact value={row.dismissCount} note={last(row.lastDismissedAt)} />
+      ),
+  },
+  { label: "Response", value: response },
+];
 
 export function ReleaseEngagementSection({
   engagement,
@@ -131,10 +119,9 @@ export function ReleaseEngagementSection({
             <TableHeader>
               <TableRow>
                 <TableHead>Staff member</TableHead>
-                <TableHead>Summary</TableHead>
-                <TableHead>Guide</TableHead>
-                <TableHead>Dismissals</TableHead>
-                <TableHead>Response</TableHead>
+                {REPORTED.map(({ label }) => (
+                  <TableHead key={label}>{label}</TableHead>
+                ))}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -142,23 +129,16 @@ export function ReleaseEngagementSection({
                 <TableRow key={row.staffUserId} className="text-[0.88rem]">
                   <TableCell className="py-4 align-top">
                     <strong className="block text-[var(--color-ink)]">{row.displayName}</strong>
-                    <span className="mt-0.5 block text-[0.8rem] text-[var(--color-muted-ink)]">
+                    <span className={NOTE}>
                       {row.email}
                       {!row.active ? " · Inactive" : ""}
                     </span>
                   </TableCell>
-                  <TableCell className="py-4 align-top text-[var(--color-body)]">
-                    <SummaryValue row={row} />
-                  </TableCell>
-                  <TableCell className="py-4 align-top text-[var(--color-body)]">
-                    <GuideValue row={row} />
-                  </TableCell>
-                  <TableCell className="py-4 align-top text-[var(--color-body)]">
-                    <DismissalValue row={row} />
-                  </TableCell>
-                  <TableCell className="py-4 align-top text-[var(--color-body)]">
-                    <ResponseValue row={row} />
-                  </TableCell>
+                  {REPORTED.map(({ label, value }) => (
+                    <TableCell key={label} className="py-4 align-top text-[var(--color-body)]">
+                      {value(row)}
+                    </TableCell>
+                  ))}
                 </TableRow>
               ))}
             </TableBody>
@@ -172,43 +152,19 @@ export function ReleaseEngagementSection({
                 <strong className="block text-[0.95rem] text-[var(--color-ink)]">
                   {row.displayName}
                 </strong>
-                <span className="mt-0.5 block text-[0.8rem] text-[var(--color-muted-ink)]">
+                <span className={NOTE}>
                   {row.email}
                   {!row.active ? " · Inactive" : ""}
                 </span>
                 <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-5 text-[0.88rem] text-[var(--color-body)]">
-                  <div>
-                    <dt className="mb-1.5 text-[0.72rem] font-bold tracking-[0.055em] text-[var(--color-muted-ink)] uppercase">
-                      Summary
-                    </dt>
-                    <dd>
-                      <SummaryValue row={row} />
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="mb-1.5 text-[0.72rem] font-bold tracking-[0.055em] text-[var(--color-muted-ink)] uppercase">
-                      Guide
-                    </dt>
-                    <dd>
-                      <GuideValue row={row} />
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="mb-1.5 text-[0.72rem] font-bold tracking-[0.055em] text-[var(--color-muted-ink)] uppercase">
-                      Dismissals
-                    </dt>
-                    <dd>
-                      <DismissalValue row={row} />
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="mb-1.5 text-[0.72rem] font-bold tracking-[0.055em] text-[var(--color-muted-ink)] uppercase">
-                      Response
-                    </dt>
-                    <dd>
-                      <ResponseValue row={row} />
-                    </dd>
-                  </div>
+                  {REPORTED.map(({ label, value }) => (
+                    <div key={label}>
+                      <dt className="mb-1.5 text-[0.72rem] font-bold tracking-[0.055em] text-[var(--color-muted-ink)] uppercase">
+                        {label}
+                      </dt>
+                      <dd>{value(row)}</dd>
+                    </div>
+                  ))}
                 </dl>
               </li>
             ))}

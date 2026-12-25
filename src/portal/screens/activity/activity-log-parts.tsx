@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import type { RefObject } from "react";
 
 import { Activity, Calendar, ChevronDown, Search } from "@/design/icons";
@@ -238,46 +239,44 @@ export function ActivityFilterBar({
   );
 }
 
-function ActivityUnavailable({ onRetry }: Readonly<{ onRetry: () => void }>) {
+/** What the feed says instead of rows. */
+function ActivityNotice({
+  testId,
+  icon: Icon,
+  title,
+  text,
+  className,
+  action,
+}: Readonly<{
+  testId: string;
+  icon: typeof Activity;
+  title: string;
+  text: string;
+  className?: string;
+  action?: Readonly<{ label: string; testId?: string; onClick: () => void }>;
+}>) {
   return (
-    <Empty className="wgi-activity-empty" data-testid="activity-error">
+    <Empty className={cn("wgi-activity-empty", className)} data-testid={testId}>
       <EmptyHeader>
         <EmptyMedia variant="icon" className="wgi-activity-empty-disc" aria-hidden="true">
-          <Activity width={22} height={22} />
+          <Icon width={22} height={22} />
         </EmptyMedia>
-        <EmptyTitle className="wgi-activity-empty-title">The log could not be loaded</EmptyTitle>
-        <EmptyDescription className="wgi-activity-empty-text">
-          Nothing was changed. Check the connection, then try again.
-        </EmptyDescription>
+        <EmptyTitle className="wgi-activity-empty-title">{title}</EmptyTitle>
+        <EmptyDescription className="wgi-activity-empty-text">{text}</EmptyDescription>
       </EmptyHeader>
-      <EmptyContent>
-        <Button variant="outline" size="sm" className="wgi-activity-pill" onClick={onRetry}>
-          Try again
-        </Button>
-      </EmptyContent>
-    </Empty>
-  );
-}
-
-function ActivityInvalid({ onClear }: Readonly<{ onClear: () => void }>) {
-  return (
-    <Empty className="wgi-activity-empty" data-testid="activity-invalid">
-      <EmptyHeader>
-        <EmptyMedia variant="icon" className="wgi-activity-empty-disc" aria-hidden="true">
-          <Search width={22} height={22} />
-        </EmptyMedia>
-        <EmptyTitle className="wgi-activity-empty-title">
-          That search or filter could not be applied
-        </EmptyTitle>
-        <EmptyDescription className="wgi-activity-empty-text">
-          A search can hold up to eight words. Shorten it, or clear the filters to see everything.
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button variant="outline" size="sm" className="wgi-activity-pill" onClick={onClear}>
-          Clear all
-        </Button>
-      </EmptyContent>
+      {action === undefined ? null : (
+        <EmptyContent>
+          <Button
+            variant="outline"
+            size="sm"
+            className="wgi-activity-pill"
+            data-testid={action.testId}
+            onClick={action.onClick}
+          >
+            {action.label}
+          </Button>
+        </EmptyContent>
+      )}
     </Empty>
   );
 }
@@ -355,20 +354,13 @@ function ActivityDays({
    entry, so the sentence sits under it rather than in a blank card. */
 function ActivityFirstDay() {
   return (
-    <Empty className="wgi-activity-empty wgi-activity-first" data-testid="activity-empty-first">
-      <EmptyHeader>
-        <EmptyMedia variant="icon" className="wgi-activity-empty-disc" aria-hidden="true">
-          <Activity width={22} height={22} />
-        </EmptyMedia>
-        <EmptyTitle className="wgi-activity-empty-title">
-          The log fills in as your team works
-        </EmptyTitle>
-        <EmptyDescription className="wgi-activity-empty-text">
-          Bookings, calls, check-ins, hours and settings changes appear here as they happen, newest
-          first, with the person who made each one.
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <ActivityNotice
+      testId="activity-empty-first"
+      className="wgi-activity-first"
+      icon={Activity}
+      title="The log fills in as your team works"
+      text="Bookings, calls, check-ins, hours and settings changes appear here as they happen, newest first, with the person who made each one."
+    />
   );
 }
 
@@ -388,51 +380,27 @@ function ActivityEmpty({
   if (firstDay) return <ActivityFirstDay />;
   if (appointments) {
     return (
-      <Empty className="wgi-activity-empty" data-testid="activity-empty-appointments">
-        <EmptyHeader>
-          <EmptyMedia variant="icon" className="wgi-activity-empty-disc" aria-hidden="true">
-            <Calendar width={22} height={22} />
-          </EmptyMedia>
-          <EmptyTitle className="wgi-activity-empty-title">No appointment changes yet</EmptyTitle>
-          <EmptyDescription className="wgi-activity-empty-text">
-            Bookings, check-ins, moves and cancellations appear here as soon as someone makes one.
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Button variant="outline" size="sm" className="wgi-activity-pill" onClick={onClear}>
-            Show everything
-          </Button>
-        </EmptyContent>
-      </Empty>
+      <ActivityNotice
+        testId="activity-empty-appointments"
+        icon={Calendar}
+        title="No appointment changes yet"
+        text="Bookings, check-ins, moves and cancellations appear here as soon as someone makes one."
+        action={{ label: "Show everything", onClick: onClear }}
+      />
     );
   }
   return (
-    <Empty className="wgi-activity-empty" data-testid="activity-empty-filtered">
-      <EmptyHeader>
-        <EmptyMedia variant="icon" className="wgi-activity-empty-disc" aria-hidden="true">
-          <Search width={22} height={22} />
-        </EmptyMedia>
-        <EmptyTitle className="wgi-activity-empty-title">
-          {filtered ? "Nothing matches" : "Nothing to show"}
-        </EmptyTitle>
-        <EmptyDescription className="wgi-activity-empty-text">
-          {hidden > 0
-            ? `${hidden.toLocaleString("en-US")} ${hidden === 1 ? "change is" : "changes are"} hidden by these filters.`
-            : "No change fits this search and these filters."}
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button
-          variant="outline"
-          size="sm"
-          className="wgi-activity-pill"
-          data-testid="activity-clear-all"
-          onClick={onClear}
-        >
-          Clear all
-        </Button>
-      </EmptyContent>
-    </Empty>
+    <ActivityNotice
+      testId="activity-empty-filtered"
+      icon={Search}
+      title={filtered ? "Nothing matches" : "Nothing to show"}
+      text={
+        hidden > 0
+          ? `${hidden.toLocaleString("en-US")} ${hidden === 1 ? "change is" : "changes are"} hidden by these filters.`
+          : "No change fits this search and these filters."
+      }
+      action={{ label: "Clear all", testId: "activity-clear-all", onClick: onClear }}
+    />
   );
 }
 
@@ -495,9 +463,25 @@ export function ActivityFeed({
   const quiet = !hasFilters(shown.filters) && shown.query === "" && hidden === 0;
   let body;
   if (failed === "unavailable" || failed === "unauthorized") {
-    body = <ActivityUnavailable onRetry={onRetry} />;
+    body = (
+      <ActivityNotice
+        testId="activity-error"
+        icon={Activity}
+        title="The log could not be loaded"
+        text="Nothing was changed. Check the connection, then try again."
+        action={{ label: "Try again", onClick: onRetry }}
+      />
+    );
   } else if (failed === "invalid_command") {
-    body = <ActivityInvalid onClear={onClear} />;
+    body = (
+      <ActivityNotice
+        testId="activity-invalid"
+        icon={Search}
+        title="That search or filter could not be applied"
+        text="A search can hold up to eight words. Shorten it, or clear the filters to see everything."
+        action={{ label: "Clear all", onClick: onClear }}
+      />
+    );
   } else if (rows.length === 0) {
     body = (
       <ActivityEmpty
