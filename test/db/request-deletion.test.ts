@@ -28,7 +28,7 @@ void describe("deleting a request", () => {
 
   void it("finds every row that points at a deleted one through an index", async () => {
     const lookups = lookupsSchema.parse(
-      await db.transaction((sql) =>
+      await db.transaction(async (sql) =>
         sql.unsafe(`
           with recursive deleted(relation) as (
             select 'public.requests'::regclass::oid
