@@ -9,6 +9,7 @@ import { Header } from "@/components/patient/navigation/Header";
 import { LanguageChooser } from "@/components/patient/navigation/LanguageChooser";
 import { NoticeBanner } from "@/components/patient/NoticeBanner";
 import { fontVariables } from "@/lib/fonts/fonts";
+import { LocaleFonts } from "@/lib/fonts/locale-fonts";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { site, localePath, localeDir, locales, BANNER_KEY } from "@/lib/site";
 import type { Locale } from "@/lib/site";
@@ -120,6 +121,7 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} dir={localeDir(locale)} className={fontVariables} suppressHydrationWarning>
       <body>
+        <LocaleFonts locale={locale} />
         {/* Pre-paint: enable reveal-on-scroll only with JS, and hide the
             once-per-visitor banner for returning visitors without a flash.
             Deliberately a native <script>: it must run before first paint,

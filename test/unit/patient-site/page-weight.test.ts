@@ -1,0 +1,69 @@
+// Guards what every patient page downloads. The bundler ships whatever these
+// Modules can reach, so one import in the wrong place costs every visitor.
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { describe, it } from "node:test";
+
+const root = resolve(import.meta.dirname, "../../..");
+const source = (file: string) => readFileSync(join(root, file), "utf8");
+const isClient = (text: string) => /^\s*["']use client["']/.test(text);
+
+function resolveImport(specifier: string, from: string): string | null {
+  const base = specifier.startsWith("@/")
+    ? join(root, "src", specifier.slice(2))
+    : specifier.startsWith(".")
+      ? resolve(root, dirname(from), specifier)
+      : null;
+  if (base === null) return null;
+  const found = [base, `${base}.ts`, `${base}.tsx`, join(base, "index.ts")].find(
+    (path) => existsSync(path) && statSync(path).isFile(),
+  );
+  return found === undefined ? null : relative(root, found);
+}
+
+/** Every module bundled with `entry`. Only a Client Component's `import()` splits off. */
+function bundledWith(entry: string, seen = new Set<string>()): Set<string> {
+  if (seen.has(entry)) return seen;
+  seen.add(entry);
+  if (!/\.[jt]sx?$/.test(entry)) return seen;
+  const text = source(entry);
+  const imports = [
+    ...text.matchAll(/^(?:import|export)\s+(?!type\b)(?:[^;"']*?\sfrom\s+)?["']([^"']+)["']/gm),
+    ...(isClient(text) ? [] : text.matchAll(/\bimport\(\s*["']([^"']+)["']/g)),
+  ];
+  for (const [, specifier = ""] of imports) {
+    const file = resolveImport(specifier, entry);
+    if (file !== null) bundledWith(file, seen);
+  }
+  return seen;
+}
+
+const scriptFonts = ["vietnamese", "korean", "arabic"].map((s) => `src/lib/fonts/${s}-fonts.tsx`);
+
+void describe("patient page weight", () => {
+  void it("splits each script's font CSS from the shared stylesheet", () => {
+    // One static import anywhere is enough for the bundler to merge them back.
+    for (const layout of ["src/app/[locale]/layout.tsx", "src/app/review/layout.tsx"]) {
+      const bundled = bundledWith(layout);
+      assert.ok(bundled.has("src/lib/fonts/locale-fonts.tsx"), layout);
+      assert.deepEqual(
+        scriptFonts.filter((file) => bundled.has(file)),
+        [],
+        layout,
+      );
+    }
+  });
+
+  void it("names a system font wherever a script's webfont may be absent", () => {
+    const css = source("src/app/globals.css");
+    for (const file of scriptFonts) {
+      const variables = [...source(file).matchAll(/(--font-[\w-]+):\$\{/g)].map(([, name]) => name);
+      assert.equal(variables.length, 2, file);
+      for (const name of variables) {
+        assert.ok(css.includes(`var(${name}, `), `${name} is used with a fallback`);
+        assert.ok(!css.includes(`var(${name})`), `${name} is never used without one`);
+      }
+    }
+  });
+});

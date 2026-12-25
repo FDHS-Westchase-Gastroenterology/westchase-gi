@@ -222,7 +222,7 @@ src/lib/
 │   └── documents · metadata · providers · resources · services · testimonials
 ├── telemetry/                  event contract, browser reporter, transport, server.ts
 ├── reviews/                    flyer manifest, flyer lookup, archive builder
-├── fonts/                      patient-site and portal font loaders
+├── fonts/                      patient-site and portal font loaders; one per non-Latin locale
 ├── db/                         the direct Postgres client and generated schema
 └── site.ts · json.ts · motion.ts · utils.ts     facts and helpers both products use
 ```

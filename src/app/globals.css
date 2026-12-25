@@ -199,23 +199,26 @@
    re-declares font-family so the swap also works for inline language
    islands (the /review hub renders five languages on one page).
    Un-layered on purpose: wins over the @layer base defaults.
+   Only a page's own locale defines its webfont variables. The system font
+   inside each var() types the language names shown on the other pages;
+   without it the whole declaration is invalid and the text falls to Lato.
  * ------------------------------------------------------------------ */
 :lang(vi) {
-  --font-display: var(--font-aleo), Georgia, serif;
-  --font-body: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-aleo, Georgia), Georgia, serif;
+  --font-body: var(--font-be-vietnam, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
   font-family: var(--font-body);
 }
 
 :lang(ko) {
-  --font-display: var(--font-noto-serif-kr), Georgia, serif;
-  --font-body: var(--font-noto-sans-kr), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-noto-serif-kr, Georgia), Georgia, serif;
+  --font-body: var(--font-noto-sans-kr, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
   font-family: var(--font-body);
   word-break: keep-all; /* keep Hangul words intact at line breaks */
 }
 
 :lang(ar) {
-  --font-display: var(--font-noto-naskh-ar), serif;
-  --font-body: var(--font-noto-sans-ar), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-noto-naskh-ar, serif), serif;
+  --font-body: var(--font-noto-sans-ar, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
   font-family: var(--font-body);
   line-height: 1.75; /* Arabic needs taller leading than Latin */
 }
