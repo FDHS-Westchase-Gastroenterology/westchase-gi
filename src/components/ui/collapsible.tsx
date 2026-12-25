@@ -15,8 +15,7 @@ import { cn } from "cn";
  *
  * The root and trigger carry no paint: the consumer's row is the trigger,
  * and Base UI marks it `data-panel-open` for its chevron to read. The
- * panel's motion is an axis (design-system/components.md "Component API
- * rules"):
+ * panel's motion is an axis:
  * - `wgi` (default): the panel's height follows Base UI's
  *   --collapsible-panel-height on the staff home's base beat and closes on
  *   the fast one, both on --motion-standard, the timing of Home's

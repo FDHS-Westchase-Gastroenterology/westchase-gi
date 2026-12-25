@@ -10,10 +10,9 @@ import type { ComponentProps } from "react";
  * (teal's one meaning: the finger tracking a line), and the 44px minimum
  * target. Invalid is a coral-600 stroke with a coral-100 halo; the fix
  * under the field is set in coral-700 (--destructive), never coral-600,
- * which is too light for text (design-system/forms.md "Fields").
+ * which is too light for text.
  *
- * Motion is decoupled onto its own axis (design-system/components.md
- * "Component API rules"): the base string carries none. `wgi` (default) is the authored
+ * Motion is decoupled onto its own axis: the base string carries none. `wgi` (default) is the authored
  * .field-input physics — border-color and box-shadow at 200ms. `shadcn`
  * is the upstream registry's stock transition-colors, verbatim.
  */

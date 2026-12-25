@@ -24,7 +24,7 @@ import type { InputMotion } from "./input";
  *   the registry's popup. Its paint and size belong to the consumer, so
  *   the registry's width-to-anchor, shadow, ring and enter/exit animation
  *   are left out: a list that opens as the user types answers every
- *   keystroke, and motion there only lags it (design-system/motion.md).
+ *   keystroke, and motion there only lags it.
  *   The registry's chips, groups, separator and Empty part have no product
  *   consumer and are left out; a popup with nothing to list says why in its
  *   own words.

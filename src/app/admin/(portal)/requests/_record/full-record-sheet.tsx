@@ -16,8 +16,7 @@ import { RecordSheetFrame, SheetContactRow, SheetTitleRow } from "./record-sheet
 import { CARD_BUTTON } from "./sheet-coexistence";
 import { useRecordRead } from "./use-record-read";
 
-/* Full record: a right sheet that runs beside the record card
-   (plans/full-record-sheet-decisions.md). The card is the popover that
+/* Full record: a right sheet that runs beside the record card. The card is the popover that
    detaches into the sheet's companion — it stays anchored to its row and
    stays on top, and its footer is the sheet's toggle. The sheet is the
    undimmed inspector of the selected request: no backdrop, because a

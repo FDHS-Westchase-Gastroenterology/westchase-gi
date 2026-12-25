@@ -11,8 +11,7 @@ import type { ComponentProps } from "react";
  *
  * Consumers: the staff home's list card (line-list.tsx) and its loading
  * fallback, and the signed-out shell (auth-card.tsx), which resets the
- * padding, radius and shadow through className
- * (design-system/surfaces.md "Cards").
+ * padding, radius and shadow through className.
  */
 
 function Card({

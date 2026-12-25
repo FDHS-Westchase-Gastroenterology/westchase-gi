@@ -3,7 +3,7 @@
    wgi-paints.css; the sizes are the frames'. Unlayered, like
    activity-log.css, so it outranks the recipes' layered utilities where a
    part restates its paint. The flyer's buttons keep the recipe's 44px
-   target (design-system/accessibility.md), taller than the frame's 36px.
+   target, taller than the frame's 36px.
    Motion reads the registry: the actions over a card arrive and leave on
    --motion-standard at the fast beat, and appear at once for the keyboard.
    Reduced motion: the blanket reset in globals.css, so they appear and

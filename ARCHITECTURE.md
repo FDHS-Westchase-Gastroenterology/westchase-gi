@@ -6,8 +6,8 @@ before changing code. Someone new to the repository should be able to start at a
 screen and follow it here to the database row it changes.
 
 For setup, verification, pull requests, and release procedure, use
-[`CONTRIBUTING.md`](CONTRIBUTING.md). Design rules live in [`DESIGN.md`](DESIGN.md), hard agent
-rules in [`AGENTS.md`](AGENTS.md), and custody facts in [`README.md`](README.md). The
+[`CONTRIBUTING.md`](CONTRIBUTING.md). Hard agent rules live in [`AGENTS.md`](AGENTS.md), and custody
+facts in [`README.md`](README.md). The
 staff-facing appointment-request states and commands are owned by
 `src/lib/portal/requests/workflow/contracts.ts`.
 
@@ -129,9 +129,7 @@ westchase-gi/
 ├── test/db/                    read-only tests against the Preview Branch or a local cluster
 ├── scripts/                    operational and verification commands
 ├── tools/                      development tooling
-├── design-system/              concise design guides indexed by DESIGN.md
-├── ui-reference/               on-demand visual baseline catalog (PNGs gitignored)
-└── docs/                       compliance, initiative, and migration records
+└── ui-reference/               on-demand visual baseline catalog (PNGs gitignored)
 ```
 
 The staff portal:
@@ -237,8 +235,7 @@ src/lib/
    the frame around every workspace needs goes in `_shell/`.
 4. Business rules, database access, and calls to other systems go in `src/lib/portal/<feature>/`.
    A route folder holds the screen and the Server Action that connects it to the service.
-5. A component both products use follows the tiers in
-   [components-and-overlays.md](design-system/components-and-overlays.md#component-tiers--adoption).
+5. A component both products use lives in `src/components/ui/` or `src/components/patterns/`.
 
 Files under `src/lib/portal/` follow one naming convention. A feature has only the files it needs.
 
@@ -1136,7 +1133,7 @@ the adapter or database. The matching change-type check matrix is
   or writer of the changed interface.
 - **JSON boundary decoding:** `src/lib/json.ts` owns the `Json` value type and the Zod helpers
   used before route or portal code branches on untrusted data.
-- **Design and shared UI:** `DESIGN.md`, `src/app/globals.css`, `src/components/ui/`,
+- **Design and shared UI:** `src/app/globals.css`, `src/components/ui/`,
   `src/components/patterns/`, `src/lib/fonts/`, and the affected `ui-reference/` capture surfaces
   (generated on demand).
 - **CI and dependency automation:** `.github/workflows/`,

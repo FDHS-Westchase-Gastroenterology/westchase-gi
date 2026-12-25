@@ -104,8 +104,7 @@ export function TimePicker({
 }
 
 /* The panel itself: a scrim quiets the month, and the panel grows from the
-   trigger beneath it and shrinks back into it (HIG Popovers;
-   design-system/motion.md "Rules of use", spatial consistency). */
+   trigger beneath it and shrinks back into it (HIG Popovers). */
 function TimeSheet({
   trigger,
   draft,
@@ -184,8 +183,7 @@ function TimeSheet({
         aria-label="Choose a start time"
         className="wgi-time-sheet"
         /* Reduced motion keeps the arrival and drops the growth: the
-           panel cross-fades in place
-           (design-system/motion.md "Reduced motion"). */
+           panel cross-fades in place. */
         initial={
           instant ? false : reduced ? { opacity: 0 } : { opacity: 0, transform: "scale(0.96)" }
         }
