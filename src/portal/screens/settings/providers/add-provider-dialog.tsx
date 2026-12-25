@@ -1,15 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button } from "@/design/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import { NativeSelect } from "@/design/ui/native-select";
 import type { SettingsLocation } from "@/domains/scheduling/contract/settings-contracts";
 import { clockRange, dayRuns, placeName } from "@/domains/scheduling/hours";
-import { SettingsSheet } from "@/portal/screens/settings/shared/settings-sheet";
+import { SettingsSheet, SheetActions } from "@/portal/screens/settings/shared/settings-sheet";
+import { useLeaveAddress } from "@/portal/screens/settings/shared/use-leave-address";
 import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";
 
 import { officeWeek } from "./providers-model";
@@ -46,7 +45,7 @@ export function AddProviderDialog({
 }: Readonly<{
   locations: readonly SettingsLocation[];
 }>) {
-  const router = useRouter();
+  const leave = useLeaveAddress("add");
   const send = useSettingsCommand();
   const [name, setName] = useState("");
   const [credentials, setCredentials] = useState("");
@@ -55,13 +54,6 @@ export function AddProviderDialog({
   const location = locations.find((place) => place.id === locationId);
   const week = officeWeek(location);
   const valid = name.trim() !== "" && location !== undefined;
-
-  function leave(provider: string | null) {
-    const address = new URL(window.location.href);
-    address.searchParams.delete("add");
-    if (provider !== null) address.searchParams.set("provider", provider);
-    router.replace(`${address.pathname}${address.search}`, { scroll: false });
-  }
 
   async function add() {
     if (!valid) return;
@@ -73,7 +65,7 @@ export function AddProviderDialog({
         credentials: credentials.trim() === "" ? null : credentials.trim(),
         hours: week,
       });
-      if (outcome.ok) leave(outcome.id);
+      if (outcome.ok) leave({ provider: outcome.id });
     } finally {
       setPending(false);
     }
@@ -85,28 +77,20 @@ export function AddProviderDialog({
       testId="add-provider-dialog"
       busy={pending}
       onClose={() => {
-        leave(null);
+        leave();
       }}
       onSubmit={() => {
         void add();
       }}
       footer={
-        <>
-          <Button
-            type="button"
-            variant="outline"
-            data-glass="secondary"
-            disabled={pending}
-            onClick={() => {
-              leave(null);
-            }}
-          >
-            Cancel
-          </Button>
-          <Button type="submit" data-glass="primary" disabled={!valid || pending}>
-            {pending ? "Adding…" : "Add provider"}
-          </Button>
-        </>
+        <SheetActions
+          busy={pending}
+          valid={valid}
+          submitLabel={pending ? "Adding…" : "Add provider"}
+          onCancel={() => {
+            leave();
+          }}
+        />
       }
     >
       <FieldGroup>

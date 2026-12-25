@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
 import { ChevronDown, Ellipsis, Mail } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import {
@@ -23,6 +22,8 @@ import type { InviteStaffResult, StaffMember } from "@/domains/staff/contract/ac
 import { STAFF_ROLES, parseStaffRole } from "@/platform/session/roles";
 import type { StaffRole } from "@/platform/session/roles";
 import { initialsOf } from "@/platform/text/names";
+import { ConfirmDialog } from "@/portal/screens/settings/shared/settings-dialog";
+import { useLeaveAddress } from "@/portal/screens/settings/shared/use-leave-address";
 
 import { InviteDialog } from "./invite-dialog";
 import type { SentInvite } from "./invite-dialog";
@@ -65,6 +66,7 @@ export function StaffView({
   inviting: boolean;
 }>) {
   const router = useRouter();
+  const leaveInvite = useLeaveAddress("invite");
   const [sent, setSent] = useState<readonly SentInvite[]>([]);
   const [fallback, setFallback] = useState<Fallback | null>(null);
   const [confirming, setConfirming] = useState<Confirming | null>(null);
@@ -74,12 +76,6 @@ export function StaffView({
      cancelled invite doesn't come back. */
   const arriving = sent.filter((invite) => !known.has(invite.email.toLowerCase()));
   if (arriving.length !== sent.length) setSent(arriving);
-
-  function leaveInvite() {
-    const address = new URL(window.location.href);
-    address.searchParams.delete("invite");
-    router.replace(`${address.pathname}${address.search}`, { scroll: false });
-  }
 
   function reportDelivery(
     email: string,
@@ -224,7 +220,9 @@ export function StaffView({
       </div>
       {canEdit && inviting ? (
         <InviteDialog
-          onLeave={leaveInvite}
+          onLeave={() => {
+            leaveInvite();
+          }}
           onSent={(invite) => {
             setSent((current) => [...current, invite]);
             reportDelivery(invite.email, invite.result, false);
@@ -474,99 +472,36 @@ function ConfirmStaffDialog({
   onClose: () => void;
   onDone: () => void;
 }>) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const { person } = confirming;
   const deactivating = confirming.kind === "deactivate";
   const name = deactivating ? person.display_name : person.email;
 
   async function confirm() {
-    setPending(true);
-    setError(null);
-    try {
-      const result = await deactivateStaff({ id: person.user_id });
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      toast.success(deactivating ? `${name} is deactivated` : `Invite to ${name} cancelled`);
-      onDone();
-    } catch {
-      setError("That didn't go through. Try again.");
-    } finally {
-      setPending(false);
-    }
+    const result = await deactivateStaff({ id: person.user_id });
+    if (!result.ok) return result.error;
+    toast.success(deactivating ? `${name} is deactivated` : `Invite to ${name} cancelled`);
+    onDone();
+    return null;
   }
 
   return (
-    <dialog
-      ref={(dialog) => {
-        if (dialog !== null && !dialog.open) showModalWithInitialFocus(dialog);
-      }}
-      aria-modal="true"
-      aria-labelledby="confirm-staff-title"
-      aria-describedby="confirm-staff-copy"
-      data-testid="confirm-staff-dialog"
-      className="portal-confirm-dialog"
-      onKeyDown={keepTabInDialog}
-      onClickCapture={(event) => {
-        event.currentTarget.toggleAttribute("data-instant", event.detail === 0);
-      }}
-      onCancel={(event) => {
-        event.preventDefault();
-        event.currentTarget.toggleAttribute("data-instant", true);
-        if (!pending) onClose();
-      }}
+    <ConfirmDialog
+      testId="confirm-staff-dialog"
+      title={
+        <>
+          {deactivating ? "Deactivate" : "Cancel the invite to"} <span data-ui-redact>{name}</span>?
+        </>
+      }
+      keepLabel={deactivating ? "Keep access" : "Keep invite"}
+      confirmLabel={deactivating ? "Deactivate" : "Cancel invite"}
+      busyLabel="Working…"
+      failure="That didn't go through. Try again."
+      confirm={confirm}
+      onClose={onClose}
     >
-      <div className="portal-confirm-dialog-body">
-        <div className="portal-confirm-dialog-heading">
-          <h2 id="confirm-staff-title" className="portal-confirm-dialog-title">
-            {deactivating ? (
-              <>
-                Deactivate <span data-ui-redact>{name}</span>?
-              </>
-            ) : (
-              <>
-                Cancel the invite to <span data-ui-redact>{name}</span>?
-              </>
-            )}
-          </h2>
-          <button
-            type="button"
-            disabled={pending}
-            className="portal-confirm-dialog-close"
-            onClick={onClose}
-          >
-            Close
-          </button>
-        </div>
-        <p id="confirm-staff-copy">
-          {deactivating
-            ? "They lose access to the portal at once. Only the software maintainer can restore it."
-            : "The link in their invite email stops working."}
-        </p>
-        {error === null ? null : (
-          <p role="alert" className="settings-notice">
-            {error}
-          </p>
-        )}
-      </div>
-      <div className="portal-confirm-dialog-actions">
-        <Button type="button" data-initial-focus disabled={pending} onClick={onClose}>
-          {deactivating ? "Keep access" : "Keep invite"}
-        </Button>
-        <button
-          type="button"
-          data-action="confirm"
-          disabled={pending}
-          onClick={() => {
-            void confirm();
-          }}
-          className="portal-confirm-dialog-destructive min-h-11 disabled:opacity-60"
-        >
-          {pending ? "Working…" : deactivating ? "Deactivate" : "Cancel invite"}
-        </button>
-      </div>
-    </dialog>
+      {deactivating
+        ? "They lose access to the portal at once. Only the software maintainer can restore it."
+        : "The link in their invite email stops working."}
+    </ConfirmDialog>
   );
 }

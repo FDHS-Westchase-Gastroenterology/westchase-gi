@@ -2,14 +2,13 @@
 
 import { useRef, useState } from "react";
 
-import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
-import { Button } from "@/design/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import { SegmentedControl } from "@/design/ui/segmented-control";
 import { inviteStaff } from "@/domains/staff/actions";
 import type { InviteStaffResult } from "@/domains/staff/contract/accounts";
 import type { StaffRole } from "@/platform/session/roles";
+import { FormDialog } from "@/portal/screens/settings/shared/settings-dialog";
 
 import { ROLE_NAMES, ROLE_REACH } from "./staff-model";
 
@@ -70,102 +69,57 @@ export function InviteDialog({
   }
 
   return (
-    <dialog
-      ref={(dialog) => {
-        if (dialog !== null && !dialog.open) showModalWithInitialFocus(dialog);
-      }}
-      aria-modal="true"
-      aria-labelledby="invite-staff-title"
-      aria-describedby="invite-staff-lead"
-      data-testid="invite-staff-dialog"
-      className="portal-confirm-dialog"
-      onKeyDown={keepTabInDialog}
-      onClickCapture={(event) => {
-        event.currentTarget.toggleAttribute("data-instant", event.detail === 0);
-      }}
-      onCancel={(event) => {
-        event.preventDefault();
-        event.currentTarget.toggleAttribute("data-instant", true);
-        if (!pending) onLeave();
+    <FormDialog
+      testId="invite-staff-dialog"
+      title="Invite someone"
+      lead="They'll get an email with a link to set up their sign-in."
+      busy={pending}
+      submitLabel={pending ? "Sending…" : "Send invite"}
+      onClose={onLeave}
+      onSubmit={() => {
+        void send();
       }}
     >
-      <form
-        className="contents"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void send();
-        }}
-      >
-        <div className="portal-confirm-dialog-body">
-          <div className="portal-confirm-dialog-heading">
-            <div>
-              <h2 id="invite-staff-title" className="portal-confirm-dialog-title">
-                Invite someone
-              </h2>
-              <p id="invite-staff-lead" className="settings-dialog-lead">
-                They&apos;ll get an email with a link to set up their sign-in.
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={pending}
-              className="portal-confirm-dialog-close"
-              onClick={onLeave}
-            >
-              Close
-            </button>
-          </div>
-          <FieldGroup>
-            <Field data-invalid={error !== null || undefined}>
-              <FieldLabel htmlFor="invite-email">Email</FieldLabel>
-              <Input
-                ref={emailRef}
-                id="invite-email"
-                type="email"
-                data-initial-focus
-                required
-                autoComplete="off"
-                maxLength={254}
-                placeholder="name@westchasegi.com"
-                data-ui-redact
-                value={email}
-                aria-invalid={error !== null || undefined}
-                aria-describedby={error === null ? undefined : "invite-email-error"}
-                disabled={pending}
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                  if (error !== null) setError(null);
-                }}
-              />
-              {error === null ? null : <FieldError id="invite-email-error">{error}</FieldError>}
-            </Field>
-            <Field>
-              <FieldLabel id="invite-role-label">Role</FieldLabel>
-              <SegmentedControl
-                name="role"
-                aria-labelledby="invite-role-label"
-                aria-describedby="invite-role-reach"
-                options={ROLE_OPTIONS}
-                value={role}
-                disabled={pending}
-                onValueChange={setRole}
-              />
-              <FieldDescription id="invite-role-reach" aria-live="polite">
-                {ROLE_REACH[role]}
-              </FieldDescription>
-            </Field>
-          </FieldGroup>
-        </div>
-        <div className="portal-confirm-dialog-actions">
-          <Button type="button" variant="outline" disabled={pending} onClick={onLeave}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={pending}>
-            {pending ? "Sending…" : "Send invite"}
-          </Button>
-        </div>
-      </form>
-    </dialog>
+      <FieldGroup>
+        <Field data-invalid={error !== null || undefined}>
+          <FieldLabel htmlFor="invite-email">Email</FieldLabel>
+          <Input
+            ref={emailRef}
+            id="invite-email"
+            type="email"
+            data-initial-focus
+            required
+            autoComplete="off"
+            maxLength={254}
+            placeholder="name@westchasegi.com"
+            data-ui-redact
+            value={email}
+            aria-invalid={error !== null || undefined}
+            aria-describedby={error === null ? undefined : "invite-email-error"}
+            disabled={pending}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (error !== null) setError(null);
+            }}
+          />
+          {error === null ? null : <FieldError id="invite-email-error">{error}</FieldError>}
+        </Field>
+        <Field>
+          <FieldLabel id="invite-role-label">Role</FieldLabel>
+          <SegmentedControl
+            name="role"
+            aria-labelledby="invite-role-label"
+            aria-describedby="invite-role-reach"
+            options={ROLE_OPTIONS}
+            value={role}
+            disabled={pending}
+            onValueChange={setRole}
+          />
+          <FieldDescription id="invite-role-reach" aria-live="polite">
+            {ROLE_REACH[role]}
+          </FieldDescription>
+        </Field>
+      </FieldGroup>
+    </FormDialog>
   );
 }

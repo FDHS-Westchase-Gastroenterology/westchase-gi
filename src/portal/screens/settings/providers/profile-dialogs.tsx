@@ -3,18 +3,14 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { Button } from "@/design/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
-import type {
-  SettingsConflict,
-  SettingsProvider,
-} from "@/domains/scheduling/contract/settings-contracts";
+import type { SettingsProvider } from "@/domains/scheduling/contract/settings-contracts";
 import { settingsFailureMessage } from "@/domains/scheduling/hours";
 import { dayHref } from "@/portal/parts/shell/schedule-links";
-import { ConflictList } from "@/portal/screens/settings/shared/needs-new-time";
-import { appointmentCount } from "@/portal/screens/settings/shared/settings-model";
-import { SettingsSheet } from "@/portal/screens/settings/shared/settings-sheet";
+import { RetireDialog } from "@/portal/screens/settings/shared/retire-dialog";
+import { SettingsError } from "@/portal/screens/settings/shared/settings-error";
+import { SettingsSheet, SheetActions } from "@/portal/screens/settings/shared/settings-sheet";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 /* A provider's name and credentials, and retiring them (issue #352). Both
@@ -81,20 +77,12 @@ export function ProfileDialog({
         void save();
       }}
       footer={
-        <>
-          <Button
-            type="button"
-            variant="outline"
-            data-glass="secondary"
-            disabled={pending}
-            onClick={onClose}
-          >
-            Cancel
-          </Button>
-          <Button type="submit" data-glass="primary" disabled={pending || !valid}>
-            {pending ? "Saving…" : "Save"}
-          </Button>
-        </>
+        <SheetActions
+          busy={pending}
+          valid={valid}
+          submitLabel={pending ? "Saving…" : "Save"}
+          onCancel={onClose}
+        />
       }
     >
       <FieldGroup>
@@ -127,17 +115,13 @@ export function ProfileDialog({
             }}
           />
         </Field>
-        {error === null ? null : (
-          <p role="alert" className="settings-notice">
-            {error}
-          </p>
-        )}
+        <SettingsError message={error} />
       </FieldGroup>
     </SettingsSheet>
   );
 }
 
-export function RetireDialog({
+export function RetireProviderDialog({
   provider,
   send,
   onClose,
@@ -146,101 +130,38 @@ export function RetireDialog({
   send: SettingsSend;
   onClose: () => void;
 }>) {
-  const [blocked, setBlocked] = useState<readonly SettingsConflict[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
   async function retire() {
-    setPending(true);
-    setError(null);
     const command = { id: provider.id, expectedVersion: provider.profileVersion } as const;
-    try {
-      const outcome = await send(
-        { ...command, kind: "retire_provider" },
-        {
-          quiet: true,
-          undo: {
-            headline: `${provider.name} is retired`,
-            detail: null,
-            inverse: { ...command, kind: "restore_provider" },
-          },
+    return send(
+      { ...command, kind: "retire_provider" },
+      {
+        quiet: true,
+        undo: {
+          headline: `${provider.name} is retired`,
+          detail: null,
+          inverse: { ...command, kind: "restore_provider" },
         },
-      );
-      if (outcome.ok) onClose();
-      else if (outcome.code === "schedule_in_use" && outcome.conflicts !== undefined)
-        setBlocked(outcome.conflicts);
-      else setError(settingsFailureMessage(outcome.code));
-    } finally {
-      setPending(false);
-    }
+      },
+    );
   }
 
   return (
-    <SettingsSheet
-      title={blocked === null ? `Retire ${provider.name}?` : `${provider.name} still has bookings`}
-      testId="retire-provider-dialog"
-      busy={pending}
+    <RetireDialog
+      what="provider"
+      name={provider.name}
+      retire={retire}
       onClose={onClose}
-      onSubmit={() => {
-        if (blocked === null) void retire();
-        else onClose();
-      }}
-      footer={
-        blocked === null ? (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              data-glass="secondary"
-              data-initial-focus
-              disabled={pending}
-              onClick={onClose}
-            >
-              Keep {provider.name}
-            </Button>
-            <button
-              type="submit"
-              disabled={pending}
-              className="portal-confirm-dialog-destructive min-h-11 disabled:opacity-60"
-            >
-              {pending ? "Retiring…" : "Retire"}
-            </button>
-          </>
-        ) : (
-          <Button type="submit" data-glass="primary" data-initial-focus>
-            Done
-          </Button>
-        )
-      }
-    >
-      {blocked === null ? (
-        <div className="flex flex-col gap-3">
-          <p className="text-[0.875rem] leading-5 text-(--wgi-name-ink)">
-            They leave the schedule and can&apos;t be booked. Their hours, time off and appointment
-            types are kept, so they can be restored.
-          </p>
-          {error === null ? null : (
-            <p role="alert" className="settings-notice">
-              {error}
-            </p>
-          )}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <p className="text-[0.875rem] leading-5 text-(--wgi-name-ink)">
-            {appointmentCount(blocked.length)} {blocked.length === 1 ? "is" : "are"} still booked
-            with them. Move {blocked.length === 1 ? "it" : "them"} to another provider or cancel{" "}
-            {blocked.length === 1 ? "it" : "them"}, then retire {provider.name}.
-          </p>
-          <ConflictList conflicts={blocked} />
-          <Link
-            href={dayHref(blocked[0]?.date ?? null)}
-            className="settings-text-command self-start"
-          >
-            Open the first day on the schedule
-          </Link>
-        </div>
+      blockedLink={(conflicts) => (
+        <Link
+          href={dayHref(conflicts[0]?.date ?? null)}
+          className="settings-text-command self-start"
+        >
+          Open the first day on the schedule
+        </Link>
       )}
-    </SettingsSheet>
+    >
+      They leave the schedule and can&apos;t be booked. Their hours, time off and appointment types
+      are kept, so they can be restored.
+    </RetireDialog>
   );
 }
