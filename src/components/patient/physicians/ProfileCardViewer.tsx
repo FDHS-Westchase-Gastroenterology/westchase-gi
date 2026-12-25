@@ -81,7 +81,7 @@ function ZoomToolbar({ t }: Readonly<{ t: CardStrings }>) {
         type="button"
         aria-label={t.zoomOut}
         onClick={() => {
-          zoomOut();
+          void zoomOut();
         }}
         className="pc-tool"
       >
@@ -92,7 +92,7 @@ function ZoomToolbar({ t }: Readonly<{ t: CardStrings }>) {
         aria-label={t.zoomReset}
         title={t.zoomReset}
         onClick={() => {
-          resetTransform();
+          void resetTransform();
         }}
         className="pc-tool px-2 text-[0.88rem] font-bold"
       >
@@ -102,7 +102,7 @@ function ZoomToolbar({ t }: Readonly<{ t: CardStrings }>) {
         type="button"
         aria-label={t.zoomIn}
         onClick={() => {
-          zoomIn();
+          void zoomIn();
         }}
         className="pc-tool"
       >
@@ -215,7 +215,7 @@ export function ProfileCardViewer({
   function close() {
     setOpen(false);
     setHintHidden(false);
-    zoomRef.current?.resetTransform(0);
+    void zoomRef.current?.resetTransform(0);
   }
 
   const tileInner = (
