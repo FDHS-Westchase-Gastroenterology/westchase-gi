@@ -931,6 +931,8 @@ types. `function-types.ts` derives each call's TypeScript arguments from it.
 the same key with different work is refused. Stored signatures outlive a deploy: the bytes must not
 change, and `test/unit/db/command-signature.test.ts` holds them.
 `command.ts` signs and sends one command with `callCommand`.
+`checked-call.ts` makes a read, or an unsigned write, whose input is checked first. `checkedCall` takes
+the function's name, the input's schema, how the input becomes arguments, and the reply's schema.
 
 `from-row.ts` decodes a row with the contract it becomes: `fromRow(contract)` reads each
 `snake_case` column into the `camelCase` field of the same name, and takes a second argument for the

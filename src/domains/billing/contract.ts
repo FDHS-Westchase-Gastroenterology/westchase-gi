@@ -57,7 +57,6 @@ export const billingReadInputSchema = z.strictObject({
   patientId: z.uuid(),
   beforeVersion: entryVersionSchema.nullable().default(null),
 });
-export type BillingReadInput = z.input<typeof billingReadInputSchema>;
 
 export const BILLING_FAILURE_CODES = [
   "invalid_command",
@@ -124,5 +123,4 @@ export const billingReadOutcomeSchema = z.union([
   }),
   billingFailureSchema,
 ]);
-export type BillingReadOutcome = z.output<typeof billingReadOutcomeSchema>;
 export type BillingCommandOutcome = z.output<typeof billingCommandOutcomeSchema>;

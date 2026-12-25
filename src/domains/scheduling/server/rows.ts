@@ -21,6 +21,7 @@ import {
   schedulingSummarySchema,
   typeCatalogOutcomeSchema,
 } from "@/domains/scheduling/contract/read-contracts";
+import type { AppointmentReadOutcome } from "@/domains/scheduling/contract/read-contracts";
 import { fromRow } from "@/platform/database/from-row";
 
 const summaryRow = fromRow(schedulingSummarySchema);
@@ -99,7 +100,8 @@ export const typeCatalogDatabaseSchema = z.union([
   typeCatalogOutcomeSchema.options[0].extend({ items: z.array(typeRow) }),
   schedulingFailureSchema,
 ]);
-export const appointmentReadDatabaseSchema = z.union([
+/* A change's snapshots are typed by entity here; the contract has one type for all four. */
+export const appointmentReadDatabaseSchema: z.ZodType<AppointmentReadOutcome> = z.union([
   appointmentReadOutcomeSchema.options[0].extend({
     appointment: readAppointmentRow,
     request: schedulingRequestSchema.nullable().default(null),

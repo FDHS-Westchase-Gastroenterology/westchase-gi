@@ -68,12 +68,9 @@ export const weekScheduleInputSchema = z.strictObject({
     .array(z.uuid())
     .min(1)
     .max(3)
-    .refine((ids) => new Set(ids).size === ids.length),
+    .refine((ids) => new Set(ids).size === ids.length)
+    .readonly(),
 });
-export interface WeekScheduleInput {
-  readonly weekStart: string;
-  readonly providerIds: readonly string[];
-}
 export const weekScheduleOutcomeSchema = z.union([
   z
     .object({
@@ -104,7 +101,6 @@ export const rememberWeekProviderOutcomeSchema = z.union([
   schedulingFailureSchema,
 ]);
 export type WeekProviderOutcome = z.output<typeof weekProviderOutcomeSchema>;
-export type RememberWeekProviderOutcome = z.output<typeof rememberWeekProviderOutcomeSchema>;
 
 /* The day read: every provider working the date, each location window named, and the visits
    carry their version so the day can check a patient in or undo a booking. */
@@ -170,7 +166,6 @@ export const canPlaceInputSchema = z.strictObject({
   locationId: z.uuid(),
   startsAt: schedulingTimestampSchema,
 });
-export type CanPlaceInput = Readonly<z.input<typeof canPlaceInputSchema>>;
 export const canPlaceOutcomeSchema = z.union([
   z
     .object({
@@ -190,4 +185,3 @@ export const canPlaceOutcomeSchema = z.union([
     .readonly(),
   schedulingFailureSchema,
 ]);
-export type CanPlaceOutcome = z.output<typeof canPlaceOutcomeSchema>;
