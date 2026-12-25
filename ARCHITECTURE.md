@@ -227,7 +227,7 @@ anything missing from it is refused.
 | Domain | Owns | May import | Durable state |
 | --- | --- | --- | --- |
 | `practice` | Facts about the practice: offices, hours, providers, languages, review destinations | — | None; facts are in source |
-| `activity` | What staff did: the audit writer and the Activity read | — | `audit_log` |
+| `activity` | What staff did: the audit writer and the Activity read | — | `audit_log`; the view `portal_activity_entries` decides which changes the log shows |
 | `clinical` | Clinical notes, document references, signing | — | `patient_clinical_records`, `patient_clinical_revisions`, `clinical_signers`, `clinical_command_receipts` |
 | `billing` | Charges, payments, refunds, balances | — | `patient_billing_accounts`, `patient_billing_entries`, `patient_billing_receipts` |
 | `releases` | The release announcement and who has seen it | — | `portal_release_states` |
