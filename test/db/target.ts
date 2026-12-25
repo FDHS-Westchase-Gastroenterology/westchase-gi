@@ -1,4 +1,4 @@
-import { parsePostgresUrl, supabaseProjectRef } from "@/lib/db/connection";
+import { parsePostgresUrl, supabaseProjectRef } from "@/platform/database/connection";
 
 import { assertSafeE2ETarget } from "../../scripts/target-guard";
 

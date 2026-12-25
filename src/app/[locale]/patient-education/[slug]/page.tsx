@@ -2,16 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ArrowRight, Download, FileText, MessageSquare } from "@/components/icons";
-import { ArticleBody } from "@/components/patient/content/ArticleBody";
-import { TextBand } from "@/components/patterns/TextBand";
-import { buttonVariants } from "@/components/ui/button-variants";
-import { educationTopics, getTopic } from "@/lib/patient-site/content/education";
-import { documents } from "@/lib/patient-site/documents";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
-import { localePath, locales, site } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { ArrowRight, Download, FileText, MessageSquare } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { localePath, locales, site } from "@/domains/practice/site";
+import { ArticleBody } from "@/site/components/content/ArticleBody";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { documents } from "@/site/content/documents";
+import { educationTopics, getTopic } from "@/site/content/education";
+import { readPage } from "@/site/content/localized-page";
+import { pageMetadata } from "@/site/content/metadata";
 
 interface PageProps {
   params: Promise<{ locale: string; slug: string }>;
@@ -22,8 +21,7 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw, slug } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
+  const { locale, slug } = await readPage(params);
   const topic = getTopic(slug);
   if (!topic) return {};
   return pageMetadata(
@@ -35,9 +33,7 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
 }
 
 export default async function EducationTopicPage({ params }: Readonly<PageProps>) {
-  const { locale: raw, slug } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, slug, dict } = await readPage(params);
   const t = dict.education;
   const topic = getTopic(slug);
   if (!topic) notFound();

@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 
-import { portalFontVariables } from "@/lib/fonts/portal-fonts";
+import { portalFontVariables } from "@/design/fonts/portal-fonts";
 
 import "@/app/globals.css";
-import "./portal-workbench.css";
+import "@/portal/parts/shell/portal-workbench.css";
 
 // The staff portal is a sibling segment to [locale] with its own root
 // Layout: English-only, no patient Header/Footer/NoticeBanner, never
@@ -32,7 +32,7 @@ OWN-WORLD: Navy task index, cool paper canvas, ruled white work sheets, amber at
 STORY: Staff see what needs contact, distribute a truthful paper packet when needed, record the outcome in the live request, and know what happens next.
 FIRST VIEWPORT: Desktop holds a 17rem task rail beside the ordered work stack and its primary print action; mobile keeps the same four destinations in a bottom bar above one readable column.
 FORM: A persistent task index plus ordered worksheet ledger mirrors the practice's paper routing stack while keeping the portal authoritative.
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review and verdict.
 -->`,
           }}
         />

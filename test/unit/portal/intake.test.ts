@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
 import { z } from "zod";
 
-import { processIntake } from "@/lib/portal/requests/intake/intake";
-import { deliveryTroubleFilter } from "@/lib/portal/requests/intake/intake-notification";
+import { deliveryTroubleFilter } from "@/domains/notifications/server/intake-notification";
+import { processIntake } from "@/domains/requests/server/intake";
 
 const DATA_API = "https://data.example.test";
 const DESK_EMAIL = "desk@mock.com";
