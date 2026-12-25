@@ -116,10 +116,11 @@ async function registryDrift(db) {
     ]),
   );
   const drift = [];
-  for (const [name, generated] of Object.entries(databaseFunctions)) {
+  for (const [name, { args, optional, returns }] of Object.entries(databaseFunctions)) {
     const actual = live.get(name);
+    const generated = { args: Object.entries({ ...args, ...optional }), returns };
     if (!actual) drift.push(`${name}: in the registry, not in the database`);
-    else if (!isDeepStrictEqual({ args: generated.args, returns: generated.returns }, actual)) {
+    else if (!isDeepStrictEqual(generated, actual)) {
       drift.push(`${name}: signature differs`);
     }
   }

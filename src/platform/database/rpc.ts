@@ -7,8 +7,12 @@ import type { Json } from "@/platform/json";
 
 import type { Database } from "./client";
 import { databaseError } from "./failure";
+import type {
+  DatabaseFunction,
+  DatabaseFunctionArgs,
+  DatabaseFunctionName,
+} from "./function-types";
 import { databaseFunctions } from "./functions";
-import type { DatabaseFunctionArgs, DatabaseFunctionName } from "./functions";
 import { requestError } from "./postgrest";
 import type { DatabaseError } from "./postgrest";
 
@@ -18,10 +22,6 @@ export type RpcResult = { data: Json; error: null } | { data: null; error: Datab
 /** The statement a call has sent, so the caller's signal can cancel it. */
 interface Running {
   query: { cancel(): void } | null;
-}
-
-interface FunctionDefinition {
-  readonly args: readonly (readonly [name: string, type: string])[];
 }
 
 const statements = new Map<string, string>();
@@ -42,11 +42,12 @@ export function rpcStatement(name: DatabaseFunctionName, keys: readonly string[]
   const cached = statements.get(cacheKey);
   if (cached !== undefined) return cached;
 
-  const definition: FunctionDefinition = databaseFunctions[name];
+  const definition: DatabaseFunction = databaseFunctions[name];
+  const types = new Map(Object.entries({ ...definition.args, ...definition.optional }));
   const columns = sorted.map((key) => {
-    const argument = definition.args.find(([argumentName]) => argumentName === key);
-    if (argument === undefined) throw new Error(`${name} has no argument ${key}`);
-    return `${quoted(key)} ${argument[1]}`;
+    const type = types.get(key);
+    if (type === undefined) throw new Error(`${name} has no argument ${key}`);
+    return `${quoted(key)} ${type}`;
   });
   const call = `public.${quoted(name)}(${sorted.map((key) => `${quoted(key)} := _.${quoted(key)}`).join(", ")})`;
   const statement =

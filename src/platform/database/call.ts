@@ -6,7 +6,7 @@ import type { Json } from "@/platform/json";
 
 import type { Database } from "./client";
 import { database } from "./database";
-import type { DatabaseFunctionArgs, DatabaseFunctionName } from "./functions";
+import type { DatabaseFunctionArgs, DatabaseFunctionName } from "./function-types";
 import { rpc } from "./rpc";
 import type { RpcResult } from "./rpc";
 import { serviceClient } from "./service-client";
