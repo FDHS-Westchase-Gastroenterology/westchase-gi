@@ -40,14 +40,14 @@ requires for the system.
 | [policies/contingency-plan.md](policies/contingency-plan.md) | Backup, restore, disaster recovery and emergency mode operation |
 | [policies/workstation-security.md](policies/workstation-security.md) | Workstation use and security, device and media controls |
 | [vendors.md](vendors.md) | Every vendor the system touches, its BAA status and the data it may receive |
-| [aws-hipaa-eligible-services.md](aws-hipaa-eligible-services.md) | Each AWS service the system uses, checked against AWS's HIPAA Eligible Services Reference |
+| [AWS.md](../../AWS.md#hipaa-eligible-services) | Consolidated AWS reference, including each AWS service checked against AWS's HIPAA Eligible Services Reference |
 | [baa-template.md](baa-template.md) | Business associate agreement template between FDHS and the business associate (requires legal review) |
 
 ## Conventions
 
 - **Present tense describes the operating model.** Where a control is not built yet, the
   document names the INIT-1 step that delivers it, using the step numbers in
-  [`docs/initiatives/INIT-1-aws-migration.md`](../initiatives/INIT-1-aws-migration.md):
+  [`AWS.md`](../../AWS.md#init-1-migration-steps):
   1. strip deleted features and map dependencies;
   2. AWS foundation;
   3. database, sign-in, data access and email;
@@ -71,7 +71,9 @@ requires for the system.
   was last in effect, whichever is later
   ([164.316(b)(2)(i)](https://www.ecfr.gov/current/title-45/section-164.316#p-164.316(b)(2)(i))).
   Deleting this directory or rewriting its history is prohibited for that period. The repository
-  blocks force pushes and branch deletion.
+  blocks force pushes and branch deletion. (On 2026-12-24, by owner decision,
+  `aws-hipaa-eligible-services.md` was consolidated into root [AWS.md](../../AWS.md#hipaa-eligible-services);
+  its full prior version remains in Git history.)
 - **Availability.** The documents are available to everyone responsible for implementing them
   through the repository
   ([164.316(b)(2)(ii)](https://www.ecfr.gov/current/title-45/section-164.316#p-164.316(b)(2)(ii))).
