@@ -8,10 +8,9 @@ import type { ServiceClient } from "@/platform/database/service-client";
  * older database cannot select them. Rejects when the database cannot be reached.
  */
 export async function hasWorkflowColumns(db: ServiceClient = serviceClient()): Promise<boolean> {
-  const requests = await db.from("requests").select("id,appointment_at").limit(1);
-  const transitions = await db
-    .from("request_transitions")
-    .select("id,call_again_at,appointment_at")
-    .limit(1);
+  const [requests, transitions] = await Promise.all([
+    db.from("requests").select("id,appointment_at").limit(1),
+    db.from("request_transitions").select("id,call_again_at,appointment_at").limit(1),
+  ]);
   return requests.error === null && transitions.error === null;
 }

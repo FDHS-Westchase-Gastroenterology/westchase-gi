@@ -9,6 +9,9 @@ export default async function SettingsStaffPage({
 }>) {
   const session = await requireRole("staff");
   const [{ staff, signInReadFailed }, params] = await Promise.all([readStaffList(), searchParams]);
+  /* Read once on the server, so "Today" and "Yesterday" match what the
+     client hydrates with. */
+  const now = new Date().toISOString();
 
   return (
     <StaffScreen
@@ -16,7 +19,7 @@ export default async function SettingsStaffPage({
       canEdit={session.role === "admin"}
       selfUserId={session.id}
       signInReadFailed={signInReadFailed}
-      now={new Date().toISOString()}
+      now={now}
       inviting={params.invite === "1"}
     />
   );
