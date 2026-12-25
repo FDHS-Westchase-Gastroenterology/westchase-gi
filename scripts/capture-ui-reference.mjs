@@ -210,6 +210,9 @@ async function nearestDayWithVisit(page) {
 
 async function openAppointmentCard(page) {
   await page.goto(await nearestDayWithVisit(page), { waitUntil: "domcontentloaded" });
+  /* Clicked while the page is still streaming in, the visit scrolls the day by an hour. */
+  await page.locator(".wgi-dayview-block-open").first().waitFor({ state: "visible" });
+  await page.waitForTimeout(250);
   await page.locator(".wgi-dayview-block-open").first().click();
   await page.locator(".wgi-week-card .wgi-week-card-record").waitFor({ state: "visible" });
 }
