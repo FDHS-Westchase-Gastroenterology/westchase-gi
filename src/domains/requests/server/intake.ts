@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
@@ -15,10 +15,10 @@ import {
 } from "@/domains/requests/contract/intake";
 import type { IntakeResponse } from "@/domains/requests/contract/intake";
 import { attempt } from "@/platform/database/call";
-import { serviceClient, serviceRoleKey } from "@/platform/database/service-client";
+import { claimRateLimit, rateLimitClient } from "@/platform/database/rate-limit";
+import { serviceClient } from "@/platform/database/service-client";
 import type { ServiceClient } from "@/platform/database/service-client";
 import { sendPortalEmail } from "@/platform/email/email-provider";
-import { clientAddress } from "@/platform/http/client-address";
 import { portalUrl } from "@/platform/http/portal-url";
 import { asJsonObject, asJsonString } from "@/platform/json";
 import type { Json } from "@/platform/json";
@@ -32,8 +32,6 @@ interface IntakeResult {
 const RECEIPT_TTL_MS = 15 * 60 * 1000;
 const RECEIPT_TOKEN_RE =
   /^([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.([A-Za-z0-9_-]{43})$/;
-
-const INTAKE_CLIENT_HASH_DOMAIN = "wgi:intake-rate-limit:client:v1\0";
 
 function logOperationalFailure(
   event: string,
@@ -147,39 +145,6 @@ export async function consumeRequestReceipt(token: string, locale: Locale): Prom
     });
     return false;
   }
-}
-
-function clientHash(headers: Headers): string {
-  const address = clientAddress(headers) ?? "missing";
-
-  // The address is the entry our own proxy added (see clientAddress), not
-  // One the client sent. Callers without an address share the "missing"
-  // Bucket. HMAC prevents offline address guessing.
-  return createHmac("sha256", serviceRoleKey())
-    .update(INTAKE_CLIENT_HASH_DOMAIN)
-    .update(address.toLowerCase())
-    .digest("hex");
-}
-
-async function rateLimitAllows(client: ServiceClient, headers: Headers): Promise<boolean | null> {
-  const claim = await attempt(
-    "portal_check_intake_rate_limit",
-    {
-      p_client_hash: clientHash(headers),
-      p_limit: INTAKE_RATE_LIMIT.limit,
-      p_window_seconds: INTAKE_RATE_LIMIT.windowSeconds,
-    },
-    z.boolean(),
-    client,
-  );
-  if (!claim.ok) {
-    logOperationalFailure("rate-limit claim failed", {
-      code: claim.sqlstate === "" ? "invalid_result" : claim.sqlstate,
-    });
-    return null;
-  }
-
-  return claim.value;
 }
 
 async function recordNotificationEvents(
@@ -304,7 +269,14 @@ export async function processIntake(
     };
   }
 
-  const rateAllowed = await rateLimitAllows(client, headers);
+  const rateAllowed = await claimRateLimit(
+    INTAKE_RATE_LIMIT,
+    rateLimitClient(headers),
+    client,
+    (code) => {
+      logOperationalFailure("rate-limit claim failed", { code });
+    },
+  );
   if (rateAllowed === null) {
     return {
       response: { ok: false, code: "unavailable" },

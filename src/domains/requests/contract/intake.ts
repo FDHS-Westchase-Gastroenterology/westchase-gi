@@ -125,6 +125,7 @@ export const HONEYPOT_FIELD = "company";
 
 /** Shared Postgres-backed intake rate limit. */
 export const INTAKE_RATE_LIMIT = {
+  domain: "wgi:intake-rate-limit:client:v1\0",
   limit: 5,
   windowSeconds: 10 * 60,
 } as const;

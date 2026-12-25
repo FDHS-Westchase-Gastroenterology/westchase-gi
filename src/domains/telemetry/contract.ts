@@ -45,12 +45,10 @@ export type DeviceClass = (typeof DEVICE_CLASSES)[number];
  * so buckets never mix. Counts are directional, not forensic.
  */
 export const TELEMETRY_RATE_LIMIT = {
+  domain: "wgi:telemetry-rate-limit:client:v1\0",
   limit: 300,
   windowSeconds: 600,
 } as const;
-
-/** HMAC domain — must stay distinct from intake's wgi:intake-rate-limit:client:v1\0 */
-export const TELEMETRY_CLIENT_HASH_DOMAIN = "wgi:telemetry-rate-limit:client:v1\0";
 
 const STATIC_ROUTE_TEMPLATES = [
   "/",
