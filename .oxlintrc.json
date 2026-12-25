@@ -42,6 +42,7 @@
     }
   ],
   "rules": {
+    "anti-slop/architecture-boundaries": "error",
     "anti-slop/no-chained-type-assertions": "error",
     "anti-slop/no-conditional-empty-object-spread": "error",
     "anti-slop/no-contract-vocabulary-redeclaration": [
@@ -390,21 +391,27 @@
       }
     },
     {
-      "files": ["src/app/[locale]/**", "src/app/review/**", "src/components/**", "src/design/**"],
+      "files": [
+        "src/app/[locale]/**",
+        "src/app/review/**",
+        "src/design/**",
+        "src/domains/*/contract.ts",
+        "src/domains/*/contract/**",
+        "src/site/**"
+      ],
       "rules": {
         "import/no-nodejs-modules": "error"
       }
     },
     {
       "files": [
-        "src/app/admin/**/*.ts",
-        "src/app/review/ReviewHub.tsx",
-        "src/components/**",
+        "src/app/**/route.ts",
         "src/design/**",
         "src/domains/**",
-        "src/lib/**",
         "src/platform/**",
-        "src/proxy.ts"
+        "src/portal/**",
+        "src/proxy.ts",
+        "src/site/**"
       ],
       "rules": {
         "import/no-default-export": "error"
@@ -427,7 +434,7 @@
       }
     },
     {
-      "files": ["**/src/platform/database/**", "**/test/unit/db/**", "**/test/db/**"],
+      "files": ["src/platform/database/**", "test/unit/db/**", "test/db/**"],
       "rules": {
         "no-restricted-imports": "off"
       }
