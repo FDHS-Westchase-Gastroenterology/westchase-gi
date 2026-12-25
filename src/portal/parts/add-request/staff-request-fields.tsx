@@ -242,13 +242,11 @@ type CheckedFieldProps = Pick<
 export function StaffRequestFields({
   draft,
   readOnly,
-  autoFocus,
   checks,
   onChange,
 }: Readonly<{
   draft: StaffRequestDraft;
   readOnly: boolean;
-  autoFocus: boolean;
   checks: FieldChecks;
   onChange: (patch: Readonly<Partial<StaffRequestDraft>>) => void;
 }>) {
@@ -274,7 +272,7 @@ export function StaffRequestFields({
       <RequestTextField
         id="staff-request-name"
         label="Patient name"
-        autoFocus={autoFocus}
+        autoFocus
         {...checked("name")}
       />
 

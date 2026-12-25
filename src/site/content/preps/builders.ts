@@ -63,10 +63,7 @@ export function followUpSection(f: Readonly<Flavor>): PrepSection {
 
 /** Appointment line, day-of rules, what to bring, standard reminders,
  *  and the follow-up note — the shared front page of the endoscopy sheets. */
-export function standardFront(
-  f: Readonly<Flavor>,
-  opts: Readonly<{ fiber: boolean }> = { fiber: true },
-): PrepSection[] {
+export function standardFront(f: Readonly<Flavor>): PrepSection[] {
   return [
     {
       blocks: [
@@ -76,7 +73,7 @@ export function standardFront(
       ],
     },
     bringSection(f),
-    remindersSection(f, { fiber: opts.fiber }),
+    remindersSection(f, { fiber: true }),
     followUpSection(f),
   ];
 }

@@ -22,29 +22,8 @@ const PortalFeedbackContext = createContext<PortalFeedbackContextValue | null>(n
 // Keeps one current result across the client islands on a portal page. A
 // Later note, workflow command, or output handoff replaces an older banner
 // Without moving focus away from the control staff used.
-export function PortalFeedbackProvider({
-  children,
-  initialFeedback = null,
-}: Readonly<{
-  children: ReactNode;
-  initialFeedback?: PortalFeedback | null;
-}>) {
-  const initialSource = initialFeedback?.source ?? null;
-  const [appliedInitialSource, setAppliedInitialSource] = useState(initialSource);
-  const [feedback, setFeedback] = useState<PortalFeedback | null>(initialFeedback);
-
-  // A router-level query cleanup removes the initial message from the next
-  // Server Component payload. Keep the mounted acknowledgement until staff
-  // Replace it, but still accept a new non-null initial message when needed.
-  if (appliedInitialSource !== initialSource) {
-    setAppliedInitialSource(initialSource);
-    if (
-      initialFeedback !== null &&
-      (feedback === null || feedback.source === appliedInitialSource)
-    ) {
-      setFeedback(initialFeedback);
-    }
-  }
+export function PortalFeedbackProvider({ children }: Readonly<{ children: ReactNode }>) {
+  const [feedback, setFeedback] = useState<PortalFeedback | null>(null);
 
   const publish = useCallback((next: Readonly<PortalFeedback>) => {
     setFeedback(next);
@@ -67,11 +46,9 @@ export function usePortalFeedback() {
 export function PortalFeedbackMessage({
   source,
   testId,
-  className = "",
 }: Readonly<{
   source: string;
   testId?: string;
-  className?: string;
 }>) {
   const { feedback } = usePortalFeedback();
   if (feedback?.source !== source) return null;
@@ -81,7 +58,7 @@ export function PortalFeedbackMessage({
       role={feedback.tone}
       aria-atomic="true"
       data-testid={testId}
-      className={`portal-output-feedback ${className}`}
+      className="portal-output-feedback"
     >
       {feedback.message}
     </p>

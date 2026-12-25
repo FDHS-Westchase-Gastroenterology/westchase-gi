@@ -338,6 +338,35 @@ function EditorHead({
   );
 }
 
+/* The head of an editor that lists options: a box that narrows them. */
+function OptionSearch({
+  label,
+  onBack,
+  query,
+  onQuery,
+}: Readonly<{
+  label: string;
+  onBack: (() => void) | undefined;
+  query: string;
+  onQuery: (query: string) => void;
+}>) {
+  return (
+    <EditorHead label={label} onBack={onBack}>
+      <input
+        // react-doctor-disable-next-line react-doctor/no-autofocus -- focus lands in the just-opened popover's search input (a user-initiated open), not page-load focus stealing
+        autoFocus
+        aria-label="Search options"
+        className="wgi-editor-input"
+        placeholder="Filter to…"
+        value={query}
+        onChange={(event) => {
+          onQuery(event.target.value);
+        }}
+      />
+    </EditorHead>
+  );
+}
+
 /* The multi-select shell (checkbox + label as two targets): search box, an
    "Any …" escape row that carries ✓ in the resting state, then the option
    rows. */
@@ -357,19 +386,7 @@ function OptionEditor({
 
   return (
     <>
-      <EditorHead label={def.label} onBack={onBack}>
-        <input
-          // react-doctor-disable-next-line react-doctor/no-autofocus -- focus lands in the just-opened popover's search input (a user-initiated open), not page-load focus stealing
-          autoFocus
-          aria-label="Search options"
-          className="wgi-editor-input"
-          placeholder="Filter to…"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-          }}
-        />
-      </EditorHead>
+      <OptionSearch label={def.label} onBack={onBack} query={query} onQuery={setQuery} />
       <div className="wgi-editor-body">
         <MultiSelectRows def={def} raw={raw} q={q} setParam={setParam} />
       </div>
@@ -486,19 +503,7 @@ function DateEditor({
   const q = query.trim().toLowerCase();
   return (
     <>
-      <EditorHead label={def.label} onBack={onBack}>
-        <input
-          // react-doctor-disable-next-line react-doctor/no-autofocus -- focus lands in the just-opened popover's search input (a user-initiated open), not page-load focus stealing
-          autoFocus
-          aria-label="Search options"
-          className="wgi-editor-input"
-          placeholder="Filter to…"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-          }}
-        />
-      </EditorHead>
+      <OptionSearch label={def.label} onBack={onBack} query={query} onQuery={setQuery} />
       <div className="wgi-editor-body">
         <AnyRow
           label={def.anyLabel}

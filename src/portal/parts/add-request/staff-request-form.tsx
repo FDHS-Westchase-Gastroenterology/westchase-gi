@@ -197,7 +197,6 @@ export function StaffRequestForm({
         <StaffRequestFields
           draft={draft}
           readOnly={readOnly}
-          autoFocus
           checks={checks}
           onChange={(patch) => {
             setDraft((current) => ({ ...current, ...patch }));

@@ -187,11 +187,11 @@ const miralax: PrepDoc = {
   sourcePages: "11–12",
   sourceLangs: ["en"],
   sections: {
-    en: [...standardFront(EN, { fiber: true }), ...miralaxDayBeforeEn, ...avoidAndLiquids(EN)],
-    es: [...standardFront(ES_T, { fiber: true }), ...miralaxDayBeforeEs, ...avoidAndLiquids(ES_T)],
-    vi: [...standardFront(VI, { fiber: true }), ...miralaxDayBeforeVi, ...avoidAndLiquids(VI)],
-    ko: [...standardFront(KO, { fiber: true }), ...miralaxDayBeforeKo, ...avoidAndLiquids(KO)],
-    ar: [...standardFront(AR, { fiber: true }), ...miralaxDayBeforeAr, ...avoidAndLiquids(AR)],
+    en: [...standardFront(EN), ...miralaxDayBeforeEn, ...avoidAndLiquids(EN)],
+    es: [...standardFront(ES_T), ...miralaxDayBeforeEs, ...avoidAndLiquids(ES_T)],
+    vi: [...standardFront(VI), ...miralaxDayBeforeVi, ...avoidAndLiquids(VI)],
+    ko: [...standardFront(KO), ...miralaxDayBeforeKo, ...avoidAndLiquids(KO)],
+    ar: [...standardFront(AR), ...miralaxDayBeforeAr, ...avoidAndLiquids(AR)],
   },
 };
 
@@ -353,15 +353,11 @@ const miralaxSplit: PrepDoc = {
   sourcePages: "13–16",
   sourceLangs: ["en", "es"],
   sections: {
-    en: [...standardFront(EN, { fiber: true }), ...miralaxSplitDayBeforeEn, ...avoidAndLiquids(EN)],
-    es: [
-      ...standardFront(ES_O, { fiber: true }),
-      ...miralaxSplitDayBeforeEs,
-      ...avoidAndLiquids(ES_O),
-    ],
-    vi: [...standardFront(VI, { fiber: true }), ...miralaxSplitDayBeforeVi, ...avoidAndLiquids(VI)],
-    ko: [...standardFront(KO, { fiber: true }), ...miralaxSplitDayBeforeKo, ...avoidAndLiquids(KO)],
-    ar: [...standardFront(AR, { fiber: true }), ...miralaxSplitDayBeforeAr, ...avoidAndLiquids(AR)],
+    en: [...standardFront(EN), ...miralaxSplitDayBeforeEn, ...avoidAndLiquids(EN)],
+    es: [...standardFront(ES_O), ...miralaxSplitDayBeforeEs, ...avoidAndLiquids(ES_O)],
+    vi: [...standardFront(VI), ...miralaxSplitDayBeforeVi, ...avoidAndLiquids(VI)],
+    ko: [...standardFront(KO), ...miralaxSplitDayBeforeKo, ...avoidAndLiquids(KO)],
+    ar: [...standardFront(AR), ...miralaxSplitDayBeforeAr, ...avoidAndLiquids(AR)],
   },
 };
 
@@ -682,11 +678,11 @@ const golytely: PrepDoc = {
   sourcePages: "17–18",
   sourceLangs: ["es"],
   sections: {
-    en: [...standardFront(EN_G, { fiber: true }), ...golytelyDayBeforeEn],
-    es: [...standardFront(ES_O, { fiber: true }), ...golytelyDayBeforeEs],
-    vi: [...standardFront(VI_G, { fiber: true }), ...golytelyDayBeforeVi],
-    ko: [...standardFront(KO_G, { fiber: true }), ...golytelyDayBeforeKo],
-    ar: [...standardFront(AR_G, { fiber: true }), ...golytelyDayBeforeAr],
+    en: [...standardFront(EN_G), ...golytelyDayBeforeEn],
+    es: [...standardFront(ES_O), ...golytelyDayBeforeEs],
+    vi: [...standardFront(VI_G), ...golytelyDayBeforeVi],
+    ko: [...standardFront(KO_G), ...golytelyDayBeforeKo],
+    ar: [...standardFront(AR_G), ...golytelyDayBeforeAr],
   },
 };
 
@@ -761,7 +757,7 @@ const golytelySplit: PrepDoc = {
   sourceLangs: ["en"],
   sections: {
     en: [
-      ...standardFront(EN, { fiber: true }),
+      ...standardFront(EN),
       {
         heading: EN.dayBeforeHeading,
         blocks: [
@@ -774,7 +770,7 @@ const golytelySplit: PrepDoc = {
       ...avoidAndLiquids(EN),
     ],
     es: [
-      ...standardFront(ES_T, { fiber: true }),
+      ...standardFront(ES_T),
       {
         heading: ES_T.dayBeforeHeading,
         blocks: [
@@ -787,7 +783,7 @@ const golytelySplit: PrepDoc = {
       ...avoidAndLiquids(ES_T),
     ],
     vi: [
-      ...standardFront(VI, { fiber: true }),
+      ...standardFront(VI),
       {
         heading: VI.dayBeforeHeading,
         blocks: [
@@ -800,7 +796,7 @@ const golytelySplit: PrepDoc = {
       ...avoidAndLiquids(VI),
     ],
     ko: [
-      ...standardFront(KO, { fiber: true }),
+      ...standardFront(KO),
       {
         heading: KO.dayBeforeHeading,
         blocks: [
@@ -813,7 +809,7 @@ const golytelySplit: PrepDoc = {
       ...avoidAndLiquids(KO),
     ],
     ar: [
-      ...standardFront(AR, { fiber: true }),
+      ...standardFront(AR),
       {
         heading: AR.dayBeforeHeading,
         blocks: [
