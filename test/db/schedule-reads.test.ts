@@ -87,7 +87,7 @@ void describe("the Schedule's reads against the database", () => {
   /** Read-only, so it also holds CI's Preview data to the rule. */
   void it("never offers time a booking already reserves", async () => {
     const [overlaps] = countSchema.parse(
-      await db.transaction((sql) =>
+      await db.transaction(async (sql) =>
         sql.unsafe(`
           select count(*)::int as count
           from public.portal_schedule_greedy_opens(current_date,current_date+45,null,null,null) o
