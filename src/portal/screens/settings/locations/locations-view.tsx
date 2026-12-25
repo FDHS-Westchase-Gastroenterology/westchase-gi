@@ -14,14 +14,7 @@ import type {
   SettingsLocation,
   SettingsProvider,
 } from "@/domains/scheduling/contract/settings-contracts";
-import {
-  clockRange,
-  dayRuns,
-  longDay,
-  placeName,
-  shortName,
-  weekRank,
-} from "@/domains/scheduling/hours";
+import { dayRuns, hoursByDays, longDay, placeName, shortName } from "@/domains/scheduling/hours";
 import { initialsOf } from "@/platform/text/names";
 import { NeedsNewTime } from "@/portal/screens/settings/shared/needs-new-time";
 import { RetireDialog } from "@/portal/screens/settings/shared/retire-dialog";
@@ -42,17 +35,7 @@ import { LocationEditorDialog } from "./location-editor-dialog";
 /** "Mon–Fri · 8:00 AM – 5:00 PM", days with the same hours grouped. */
 function officeHours(hours: SettingsLocation["hours"]): string {
   if (hours.length === 0) return "Not set";
-  const groups = new Map<string, { days: number[]; open: number; close: number }>();
-  for (const day of hours.toSorted((a, b) => weekRank(a.weekday) - weekRank(b.weekday))) {
-    const key = `${String(day.openMinute)}-${String(day.closeMinute)}`;
-    const group = groups.get(key);
-    if (group === undefined)
-      groups.set(key, { days: [day.weekday], open: day.openMinute, close: day.closeMinute });
-    else group.days.push(day.weekday);
-  }
-  return [...groups.values()]
-    .map((group) => `${dayRuns(group.days)} · ${clockRange(group.open, group.close)}`)
-    .join("; ");
+  return hoursByDays(hours, " · ");
 }
 
 function addressOf(location: Readonly<SettingsLocation>): string {

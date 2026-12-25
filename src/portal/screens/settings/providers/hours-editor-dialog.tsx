@@ -15,9 +15,7 @@ import type {
   SettingsProvider,
 } from "@/domains/scheduling/contract/settings-contracts";
 import {
-  QUARTER_HOUR,
   WEEK_ORDER,
-  clockOf,
   clockRange,
   longDay,
   placeName,
@@ -25,9 +23,10 @@ import {
   shortDate,
 } from "@/domains/scheduling/hours";
 import { addDays } from "@/platform/time/week-calendar";
+import { HoursSelects } from "@/portal/screens/settings/shared/hours-selects";
 import { ConflictList } from "@/portal/screens/settings/shared/needs-new-time";
 import { SettingsError } from "@/portal/screens/settings/shared/settings-error";
-import { appointmentCount } from "@/portal/screens/settings/shared/settings-model";
+import { QUARTERS, appointmentCount } from "@/portal/screens/settings/shared/settings-model";
 import { SettingsSheet } from "@/portal/screens/settings/shared/settings-sheet";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
@@ -84,8 +83,6 @@ function startChoices(today: string, startsOn: string) {
   return [...choices.entries()].toSorted(([a], [b]) => a.localeCompare(b));
 }
 
-const QUARTERS = Array.from({ length: (24 * 60) / QUARTER_HOUR + 1 }, (_, i) => i * QUARTER_HOUR);
-
 function timeChoices(open: number, close: number, current: number, edge: "from" | "until") {
   const within = QUARTERS.filter((minute) =>
     edge === "from" ? minute >= open && minute < close : minute > open && minute <= close,
@@ -134,37 +131,21 @@ function BlockRow({
       {block.followsOffice ? (
         <span className="settings-hours-office-times">{clockRange(block.open, block.close)}</span>
       ) : (
-        <>
-          <NativeSelect
-            aria-label={`${which}: from`}
-            className="settings-time-select"
-            value={block.open}
-            onChange={(event) => {
-              onChange({ ...block, open: Number(event.target.value) });
-            }}
-          >
-            {timeChoices(office.open, office.close, block.open, "from").map((minute) => (
-              <option key={minute} value={minute}>
-                {clockOf(minute)}
-              </option>
-            ))}
-          </NativeSelect>
-          <span className="text-[0.8125rem] text-(--wgi-muted-ink)">to</span>
-          <NativeSelect
-            aria-label={`${which}: until`}
-            className="settings-time-select"
-            value={block.close}
-            onChange={(event) => {
-              onChange({ ...block, close: Number(event.target.value) });
-            }}
-          >
-            {timeChoices(office.open, office.close, block.close, "until").map((minute) => (
-              <option key={minute} value={minute}>
-                {clockOf(minute)}
-              </option>
-            ))}
-          </NativeSelect>
-        </>
+        <HoursSelects
+          from={block.open}
+          until={block.close}
+          labels={{ from: `${which}: from`, until: `${which}: until` }}
+          choices={{
+            from: timeChoices(office.open, office.close, block.open, "from"),
+            until: timeChoices(office.open, office.close, block.close, "until"),
+          }}
+          onFrom={(open) => {
+            onChange({ ...block, open });
+          }}
+          onUntil={(close) => {
+            onChange({ ...block, close });
+          }}
+        />
       )}
       {onRemove === null ? null : (
         <button

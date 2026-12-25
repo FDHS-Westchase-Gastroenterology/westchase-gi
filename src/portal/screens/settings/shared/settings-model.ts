@@ -4,6 +4,7 @@ import type {
   SettingsType,
 } from "@/domains/scheduling/contract/settings-contracts";
 import {
+  QUARTER_HOUR,
   WEEK_ORDER,
   dayRuns,
   longDay,
@@ -13,6 +14,24 @@ import {
   weekRank,
 } from "@/domains/scheduling/hours";
 import { addDays, practiceDate } from "@/platform/time/week-calendar";
+
+/* ---- Picking times and days ---- */
+
+/** Every quarter hour of the day, both midnights included. */
+export const QUARTERS = Array.from(
+  { length: (24 * 60) / QUARTER_HOUR + 1 },
+  (_, i) => i * QUARTER_HOUR,
+);
+
+export interface DateSpan {
+  /** Both empty until a day is picked. */
+  readonly from: string;
+  readonly to: string;
+}
+
+export function isOneDay(span: DateSpan): boolean {
+  return span.from !== "" && span.from === span.to;
+}
 
 /* ---- Providers ---- */
 

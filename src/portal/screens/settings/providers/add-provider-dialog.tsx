@@ -6,13 +6,12 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/fie
 import { Input } from "@/design/ui/input";
 import { NativeSelect } from "@/design/ui/native-select";
 import type { SettingsLocation } from "@/domains/scheduling/contract/settings-contracts";
-import { clockRange, dayRuns, placeName } from "@/domains/scheduling/hours";
+import { hoursByDays, placeName } from "@/domains/scheduling/hours";
 import { SettingsSheet, SheetActions } from "@/portal/screens/settings/shared/settings-sheet";
 import { useLeaveAddress } from "@/portal/screens/settings/shared/use-leave-address";
 import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";
 
 import { officeWeek } from "./providers-model";
-import type { WeekWindow } from "./providers-model";
 
 /* Add provider (issue #352): the header's command opens this sheet through
    the address (?add=1), so Back closes it. A new provider needs a name,
@@ -20,25 +19,6 @@ import type { WeekWindow } from "./providers-model";
    Friday for the hours that office is open, seeing every appointment type;
    the line under the office shows exactly those hours, and Edit hours on
    their page changes them. */
-
-/** "Mon–Fri, 8:00 AM – 5:00 PM", or "Mon–Thu, 8:00 AM – 5:00 PM; Fri, 8:00 AM – 12:00 PM". */
-function weekSummary(week: readonly WeekWindow[]): string {
-  const groups = new Map<string, { days: number[]; open: number; close: number }>();
-  for (const window of week) {
-    const key = `${String(window.openMinute)}-${String(window.closeMinute)}`;
-    const group = groups.get(key);
-    if (group === undefined)
-      groups.set(key, {
-        days: [window.weekday],
-        open: window.openMinute,
-        close: window.closeMinute,
-      });
-    else group.days.push(window.weekday);
-  }
-  return [...groups.values()]
-    .map((group) => `${dayRuns(group.days)}, ${clockRange(group.open, group.close)}`)
-    .join("; ");
-}
 
 export function AddProviderDialog({
   locations,
@@ -141,7 +121,7 @@ export function AddProviderDialog({
           <FieldDescription id="provider-location-hours">
             {week.length === 0
               ? "That office has no weekday hours, so they start with none."
-              : `Starts on ${location === undefined ? "the office" : placeName(location)}'s office hours: ${weekSummary(week)}`}
+              : `Starts on ${location === undefined ? "the office" : placeName(location)}'s office hours: ${hoursByDays(week, ", ")}`}
           </FieldDescription>
         </Field>
       </FieldGroup>

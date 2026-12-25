@@ -1,12 +1,8 @@
 "use client";
 
 import { CalendarOffIcon } from "lucide-react";
-import { useRef, useState } from "react";
-import { toast } from "sonner";
 
-import { ChevronDown, Ellipsis, Plus } from "@/design/icons";
-import { Button } from "@/design/ui/button";
-import { CalendarSpan } from "@/design/ui/calendar";
+import { ChevronDown, Ellipsis } from "@/design/icons";
 import {
   Menu,
   MenuContent,
@@ -16,8 +12,6 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@/design/ui/menu";
-import { NativeSelect } from "@/design/ui/native-select";
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
 import { Switch } from "@/design/ui/switch";
 import { TIME_OFF_REASONS } from "@/domains/scheduling/contract/settings-contracts";
 import type {
@@ -25,15 +19,17 @@ import type {
   SettingsProvider,
   TimeOffReason,
 } from "@/domains/scheduling/contract/settings-contracts";
-import { QUARTER_HOUR, clockOf, reasonLabel } from "@/domains/scheduling/hours";
+import { reasonLabel } from "@/domains/scheduling/hours";
 import { endMinute, practiceMinute } from "@/platform/time/week-calendar";
+import { DateSpanPopover, SpanLabel } from "@/portal/screens/settings/shared/date-span-popover";
+import { HoursSelects } from "@/portal/screens/settings/shared/hours-selects";
 import {
-  appointmentCount,
-  bookedCount,
   dateRange,
   datesBetween,
+  isOneDay,
   timeOffDays,
 } from "@/portal/screens/settings/shared/settings-model";
+import type { DateSpan } from "@/portal/screens/settings/shared/settings-model";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 import { timeOffDetail, upcomingTimeOff } from "./providers-model";
@@ -45,11 +41,7 @@ import { timeOffDetail, upcomingTimeOff } from "./providers-model";
    many booked appointments the time would cover. Time off never cancels
    them; they join the provider's appointments that need a new time. */
 
-const QUARTERS = Array.from({ length: (24 * 60) / QUARTER_HOUR + 1 }, (_, i) => i * QUARTER_HOUR);
-
-interface Draft {
-  readonly from: string;
-  readonly to: string;
+interface Draft extends DateSpan {
   readonly allDay: boolean;
   readonly start: number;
   readonly end: number;
@@ -91,135 +83,52 @@ function AddTimeOff({
   taken: readonly string[];
   send: SettingsSend;
 }>) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<Draft>(FRESH);
-  const [booked, setBooked] = useState<number | null>(null);
-  const [pending, setPending] = useState(false);
-  const asked = useRef(0);
-  const single = draft.from !== "" && draft.from === draft.to;
-  const timed = single && !draft.allDay;
-  const valid = draft.from !== "" && (!timed || draft.end > draft.start);
   const lastName = provider.name.split(/\s+/u).at(-1) ?? provider.name;
   const title = provider.name.startsWith("Dr.") ? `Dr. ${lastName}` : provider.name;
-
-  /* Each change re-asks the server what the time would cover; an answer to
-     an older question is dropped. */
-  function change(next: Draft) {
-    setDraft(next);
-    const ticket = asked.current + 1;
-    asked.current = ticket;
-    const ready =
-      next.from !== "" && (next.allDay || next.from !== next.to || next.end > next.start);
-    if (!ready) {
-      setBooked(null);
-      return;
-    }
-    void send(draftCommand(provider, next, true), { quiet: true }).then((outcome) => {
-      if (asked.current !== ticket) return;
-      setBooked(outcome.ok ? (outcome.conflicts?.length ?? 0) : null);
-    });
-  }
-
-  function reset(next: boolean) {
-    setOpen(next);
-    if (!next) {
-      asked.current += 1;
-      setDraft(FRESH);
-      setBooked(null);
-    }
-  }
-
-  async function add() {
-    if (!valid) return;
-    setPending(true);
-    try {
-      const outcome = await send(draftCommand(provider, draft, false));
-      if (!outcome.ok) return;
-      reset(false);
-      const covered = outcome.conflicts?.length ?? 0;
-      if (covered === 0) toast.success("Time off added");
-      else
-        toast.success("Time off added", {
-          description: `${appointmentCount(covered)} need${covered === 1 ? "s" : ""} a new time.`,
-        });
-    } finally {
-      setPending(false);
-    }
-  }
+  const isTimed = (draft: Draft) => isOneDay(draft) && !draft.allDay;
 
   return (
-    <Popover open={open} onOpenChange={reset}>
-      <PopoverTrigger className="settings-text-command">
-        <Plus aria-hidden="true" className="size-3.5" />
-        Add time off
-      </PopoverTrigger>
-      <PopoverContent
-        side="top"
-        align="end"
-        className="wgi-settings-popover settings-time-off-popover"
-      >
-        <div className="flex flex-col gap-3 p-[18px] pb-4">
-          <PopoverTitle>Time off for {title}</PopoverTitle>
-          <CalendarSpan
-            className="settings-span-calendar"
-            from={draft.from}
-            to={draft.to}
-            min={today}
-            off={taken}
-            onChange={(from, to) => {
-              change({ ...draft, from, to });
-            }}
-          />
+    <DateSpanPopover
+      trigger="Add time off"
+      title={`Time off for ${title}`}
+      fresh={FRESH}
+      today={today}
+      taken={taken}
+      send={send}
+      command={(draft, dryRun) => draftCommand(provider, draft, dryRun)}
+      isReady={(draft) => draft.from !== "" && (!isTimed(draft) || draft.end > draft.start)}
+      submitLabel={() => "Add time off"}
+      added={() => "Time off added"}
+    >
+      {(draft, { change }) => (
+        <>
           <div className="flex min-h-6 items-center justify-between gap-3">
-            <span
-              aria-live="polite"
-              className="text-[0.875rem] font-semibold text-(--wgi-name-ink)"
-            >
-              {draft.from === "" ? "Pick the days" : dateRange(draft.from, draft.to)}
-            </span>
+            <SpanLabel span={draft} empty="Pick the days" />
             <label className="flex items-center gap-2 text-[0.8125rem] text-(--wgi-name-ink)">
               All day
               <Switch
-                checked={!timed}
-                disabled={!single}
+                checked={!isTimed(draft)}
+                disabled={!isOneDay(draft)}
                 onCheckedChange={(allDay) => {
                   change({ ...draft, allDay });
                 }}
               />
             </label>
           </div>
-          {timed ? (
+          {isTimed(draft) ? (
             <div className="flex items-center gap-2">
-              <NativeSelect
-                aria-label="From"
-                className="settings-time-select"
-                value={draft.start}
-                onChange={(event) => {
-                  change({ ...draft, start: Number(event.target.value) });
+              <HoursSelects
+                from={draft.start}
+                until={draft.end}
+                labels={{ from: "From", until: "Until" }}
+                invalid={draft.end <= draft.start}
+                onFrom={(start) => {
+                  change({ ...draft, start });
                 }}
-              >
-                {QUARTERS.slice(0, -1).map((minute) => (
-                  <option key={minute} value={minute}>
-                    {clockOf(minute)}
-                  </option>
-                ))}
-              </NativeSelect>
-              <span className="text-[0.8125rem] text-(--wgi-muted-ink)">to</span>
-              <NativeSelect
-                aria-label="Until"
-                aria-invalid={draft.end <= draft.start}
-                className="settings-time-select"
-                value={draft.end}
-                onChange={(event) => {
-                  change({ ...draft, end: Number(event.target.value) });
+                onUntil={(end) => {
+                  change({ ...draft, end });
                 }}
-              >
-                {QUARTERS.slice(1).map((minute) => (
-                  <option key={minute} value={minute}>
-                    {clockOf(minute)}
-                  </option>
-                ))}
-              </NativeSelect>
+              />
             </div>
           ) : null}
           <Menu>
@@ -244,37 +153,9 @@ function AddTimeOff({
               </MenuRadioGroup>
             </MenuContent>
           </Menu>
-          {booked !== null && booked > 0 ? (
-            <p role="status" className="settings-notice">
-              {bookedCount(booked, single ? "this day" : "these days")} They stay booked until each
-              has a new time.
-            </p>
-          ) : null}
-        </div>
-        <div className="settings-popover-actions">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              reset(false);
-            }}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            disabled={!valid || pending}
-            onClick={() => {
-              void add();
-            }}
-          >
-            {pending ? "Adding…" : "Add time off"}
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
+        </>
+      )}
+    </DateSpanPopover>
   );
 }
 
