@@ -1032,7 +1032,7 @@ Tests pin the main contracts:
 | Layers, domain and part dependencies, the database's one door, no stray file under `src/` | `anti-slop/architecture-boundaries` (oxlint), proved by `test/unit/lint/architecture-boundaries.test.ts` |
 | Retry signatures keep their exact bytes | `test/unit/db/command-signature.test.ts` against recorded vectors |
 | Portal domain logic, DB helpers, verifier boundaries | `npm run test:unit` (`test/unit/`) |
-| Activity reads, RPC calls, session role and grants, pooler TLS, error scrubbing | `npm run test:db` (`test/db/`) |
+| Activity reads, RPC calls, session role and grants, pooler TLS, error scrubbing, the booking calendar's month matching the time picker's day | `npm run test:db` (`test/db/`) |
 | Schema, grants, RLS, RPC definitions, and Preview write probes | `scripts/verify-schema.mjs` (read-only on Production; sign-in and write probes run on Preview only) |
 | Drizzle vs PostgREST RPC parity | `npm run db:parity` (`scripts/verify-drizzle-parity.mjs`) |
 | Destructive-test isolation from Production | `scripts/target-guard.ts` |
