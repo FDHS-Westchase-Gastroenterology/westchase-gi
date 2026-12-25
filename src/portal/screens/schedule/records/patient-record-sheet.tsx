@@ -2,9 +2,10 @@
 
 import { cn } from "cn";
 import Link from "next/link";
-import { startTransition, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Calendar, ChevronRight } from "@/design/icons";
+import { readWhileLive } from "@/design/live-read";
 import { Badge } from "@/design/ui/badge";
 import { Button } from "@/design/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/design/ui/tabs";
@@ -97,25 +98,17 @@ function usePatientRead(
 
   useEffect(() => {
     if (shownId === null) return undefined;
-    let live = true;
-    startTransition(async () => {
-      try {
-        // react-doctor-disable-next-line react-doctor/async-defer-await -- the guard below is the staleness check, not a hoistable precondition: `live` is falsified only by this effect's cleanup, which runs while the read is in flight
-        const outcome = await readSchedulePatient(shownId);
-        if (!live) return;
-        setRead({ id: shownId, outcome });
-        setReads((count) => count + 1);
+    return readWhileLive(
+      async () => readSchedulePatient(shownId),
+      (outcome) => {
+        setRead({ id: shownId, outcome: outcome ?? { ok: false, code: "unavailable" } });
+        if (outcome !== null) setReads((count) => count + 1);
         /* The grid outlines the appointments of the record on screen. */
-        onVisits(new Set(outcome.ok ? outcome.record.visits.map((visit) => visit.id) : []));
-      } catch {
-        if (!live) return;
-        setRead({ id: shownId, outcome: { ok: false, code: "unavailable" } });
-        onVisits(new Set());
-      }
-    });
-    return () => {
-      live = false;
-    };
+        onVisits(
+          new Set(outcome?.ok === true ? outcome.record.visits.map((visit) => visit.id) : []),
+        );
+      },
+    );
   }, [shownId, attempt, onVisits]);
 
   return {

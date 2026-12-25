@@ -3,6 +3,7 @@
 import { startTransition, useEffect, useRef, useState } from "react";
 
 import { Plus, Search, User } from "@/design/icons";
+import { readAfterRest } from "@/design/live-read";
 import { Button } from "@/design/ui/button";
 import {
   Combobox,
@@ -107,24 +108,14 @@ function usePeopleSearch(term: string): PeopleSearch {
 
   useEffect(() => {
     if (term.length < SEARCH_MIN) return undefined;
-    let live = true;
-    const timer = window.setTimeout(() => {
-      startTransition(async () => {
-        try {
-          // react-doctor-disable-next-line react-doctor/async-defer-await -- the guard below is the staleness check, not a hoistable precondition: `live` is falsified only by this effect's cleanup, which runs while the search is in flight
-          const outcome = await findSchedulePeople(term);
-          if (!live) return;
-          setFound({ query: term, outcome });
-          if (outcome.ok) setAnyone(outcome.anyone);
-        } catch {
-          if (live) setFound({ query: term, outcome: null });
-        }
-      });
-    }, SEARCH_REST_MS);
-    return () => {
-      live = false;
-      window.clearTimeout(timer);
-    };
+    return readAfterRest(
+      SEARCH_REST_MS,
+      async () => findSchedulePeople(term),
+      (outcome) => {
+        setFound({ query: term, outcome });
+        if (outcome?.ok === true) setAnyone(outcome.anyone);
+      },
+    );
   }, [term]);
 
   /* The first focus asks once whether anyone is in the portal at all, so

@@ -128,7 +128,8 @@ westchase-gi/
 │   │                           staff · notifications · website · releases · activity ·
 │   │                           telemetry · practice
 │   ├── platform/               database · session · email · http · time · text · json.ts
-│   ├── design/                 ui recipes, icons, fonts (one module per non-Latin script), motion, dialog focus
+│   ├── design/                 ui recipes, icons, fonts (one module per non-Latin script), motion, dialog focus,
+│   │                           reads that drop a stale answer
 │   └── proxy.ts                locale redirect, legacy-query scrubbing, admin session refresh
 ├── public/                     public static assets
 ├── private/                    protected artifacts: the approved review-flyer files

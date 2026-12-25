@@ -1,8 +1,9 @@
 "use client";
 
-import { startTransition, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { Clock, MapPin, Search, User } from "@/design/icons";
+import { readAfterRest, readWhileLive } from "@/design/live-read";
 import { Button } from "@/design/ui/button";
 import {
   Combobox,
@@ -48,44 +49,26 @@ function useVisitChoice(cell: Readonly<WeekOpenCell>) {
   const [picked, setPicked] = useState<string | null>(null);
   const [fitRead, setFitRead] = useState<FitRead>(null);
 
-  useEffect(() => {
-    let live = true;
-    startTransition(async () => {
-      try {
-        // react-doctor-disable-next-line react-doctor/async-defer-await -- the guard below is the staleness check: `live` is falsified only by this effect's cleanup, which runs while the read is in flight
-        const outcome = await readOpenTimeTypes(providerId);
-        if (live) setTypeList(outcome.ok ? outcome.types : null);
-      } catch {
-        if (live) setTypeList(null);
-      }
-    });
-    return () => {
-      live = false;
-    };
-  }, [providerId]);
+  useEffect(
+    () =>
+      readWhileLive(
+        async () => readOpenTimeTypes(providerId),
+        (outcome) => {
+          setTypeList(outcome?.ok === true ? outcome.types : null);
+        },
+      ),
+    [providerId],
+  );
 
   useEffect(() => {
     if (picked === null || picked === cell.type.id) return undefined;
-    let live = true;
-    startTransition(async () => {
-      let outcome: OpenTimeFitOutcome;
-      try {
-        // react-doctor-disable-next-line react-doctor/async-defer-await -- the guard below is the staleness check: `live` is falsified only by this effect's cleanup, which runs while the read is in flight
-        outcome = await readOpenTimeFit({
-          providerId,
-          locationId,
-          date,
-          appointmentTypeId: picked,
-          startsAt,
-        });
-      } catch {
-        outcome = { ok: false, code: "unavailable" };
-      }
-      if (live) setFitRead({ typeId: picked, outcome });
-    });
-    return () => {
-      live = false;
-    };
+    return readWhileLive(
+      async () =>
+        readOpenTimeFit({ providerId, locationId, date, appointmentTypeId: picked, startsAt }),
+      (outcome) => {
+        setFitRead({ typeId: picked, outcome: outcome ?? { ok: false, code: "unavailable" } });
+      },
+    );
   }, [picked, cell.type.id, providerId, locationId, date, startsAt]);
 
   const fallback: OpenTimeType = {
@@ -290,22 +273,13 @@ function PatientSearch({
 
   useEffect(() => {
     if (term.length < 2) return undefined;
-    let live = true;
-    const timer = window.setTimeout(() => {
-      startTransition(async () => {
-        try {
-          // react-doctor-disable-next-line react-doctor/async-defer-await -- the guard below is the staleness check, not a hoistable precondition: `live` is falsified only by this effect's cleanup, which runs while the search is in flight
-          const outcome = await searchWeekPatients(term);
-          if (live) setFound({ query: term, patients: outcome.ok ? outcome.patients : null });
-        } catch {
-          if (live) setFound({ query: term, patients: null });
-        }
-      });
-    }, SEARCH_REST_MS);
-    return () => {
-      live = false;
-      window.clearTimeout(timer);
-    };
+    return readAfterRest(
+      SEARCH_REST_MS,
+      async () => searchWeekPatients(term),
+      (outcome) => {
+        setFound({ query: term, patients: outcome?.ok === true ? outcome.patients : null });
+      },
+    );
   }, [term]);
 
   const results = found?.query === term ? found.patients : undefined;
