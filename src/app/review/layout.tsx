@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 
-import { fontVariables } from "@/lib/fonts/fonts";
+import { fontVariables } from "@/design/fonts/fonts";
 import { site } from "@/lib/site";
 
 import "@/app/globals.css";

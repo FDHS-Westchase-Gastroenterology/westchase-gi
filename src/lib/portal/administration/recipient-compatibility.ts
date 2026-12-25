@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { recordAudit } from "@/lib/portal/activity/audit";
 import { AUDIT_ACTIONS } from "@/lib/portal/contracts";
-import type { ServiceClient } from "@/lib/portal/infrastructure/server";
+import type { ServiceClient } from "@/platform/database/service-client";
 
 export type AddRecipientCompatibilityResult =
   | { ok: true; recipientId: string }

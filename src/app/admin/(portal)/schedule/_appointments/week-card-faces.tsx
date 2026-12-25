@@ -2,21 +2,15 @@
 
 import { startTransition, useEffect, useId, useRef, useState } from "react";
 
-import {
-  addDays,
-  cardDay,
-  noon,
-  practiceDate,
-  practiceTime,
-} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { dayHorizon } from "@/app/admin/(portal)/requests/_workflow/record-card-model";
-import { ChevronDown, CircleAlert } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { CalendarDay } from "@/components/ui/calendar";
-import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ChevronDown, CircleAlert } from "@/design/icons";
+import { Button } from "@/design/ui/button";
+import { CalendarDay } from "@/design/ui/calendar";
+import { Label } from "@/design/ui/label";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
+import { RadioGroup, RadioGroupItem } from "@/design/ui/radio-group";
+import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
+import { addDays, cardDay, noon, practiceDate, practiceTime } from "@/platform/time/week-calendar";
 
 import { readRescheduleTimes } from "./week-actions";
 import { CANCEL_REASONS, freedTime, nextCallAgainDay } from "./week-card-model";

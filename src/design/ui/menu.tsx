@@ -5,7 +5,7 @@ import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
-import { Check } from "@/components/icons";
+import { Check } from "@/design/icons";
 
 /*
  * A pull-down menu: a short list of choices opened from a button, such as

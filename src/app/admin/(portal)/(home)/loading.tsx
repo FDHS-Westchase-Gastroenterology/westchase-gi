@@ -6,15 +6,8 @@ import {
   PLACEHOLDER_SUGGESTIONS,
   suggestionRaw,
 } from "@/app/admin/(portal)/requests/_queue/home-line";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Card, CardContent, CardFooter } from "@/design/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/design/ui/table";
 import { withoutPill } from "@/lib/portal/requests/filters";
 import { useActiveFilters } from "@/lib/portal/requests/filters/use-filter-param";
 

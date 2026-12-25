@@ -3,17 +3,14 @@
 import { cn } from "cn";
 import { startTransition, useEffect, useId, useState } from "react";
 
-import {
-  appointmentAt,
-  appointmentWhen,
-} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { formatPhoneForDisplay, telHref } from "@/app/admin/(portal)/requests/_presentation/format";
 import type { WeekAppointmentCell } from "@/app/admin/(portal)/schedule/_grid/schedule-week-model";
-import { Check, ChevronRight, Clock, Ellipsis, MapPin, Phone, User } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/components/ui/menu";
-import { PopoverTitle } from "@/components/ui/popover";
+import { Check, ChevronRight, Clock, Ellipsis, MapPin, Phone, User } from "@/design/icons";
+import { Badge } from "@/design/ui/badge";
+import { Button } from "@/design/ui/button";
+import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
+import { PopoverTitle } from "@/design/ui/popover";
+import { appointmentAt, appointmentWhen } from "@/platform/time/week-calendar";
 
 import { readWeekAppointment, weekAppointmentCommand } from "./week-actions";
 import type { WeekAppointmentOutcome } from "./week-actions";

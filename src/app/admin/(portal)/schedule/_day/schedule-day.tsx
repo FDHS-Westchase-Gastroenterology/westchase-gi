@@ -6,7 +6,6 @@ import { startTransition, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
-import { practiceTime } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { weekAppointmentCommand } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
 import type { WeekAppointmentOutcome } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
 import {
@@ -28,9 +27,10 @@ import {
   usePendingSection,
 } from "@/app/admin/(portal)/schedule/_navigation/schedule-toolbar";
 import { useSchedulePeople } from "@/app/admin/(portal)/schedule/_search/schedule-people";
-import { ChevronLeft, ChevronRight } from "@/components/icons";
-import { Popover } from "@/components/ui/popover";
-import { createPopoverHandle } from "@/components/ui/popover-behavior";
+import { ChevronLeft, ChevronRight } from "@/design/icons";
+import { Popover } from "@/design/ui/popover";
+import { createPopoverHandle } from "@/design/ui/popover-behavior";
+import { practiceTime } from "@/platform/time/week-calendar";
 
 import type { DropTarget, PendingMove } from "./day-drag-model";
 import { withMove } from "./day-drag-model";

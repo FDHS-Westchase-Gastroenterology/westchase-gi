@@ -7,14 +7,14 @@ import {
   RecordBookingMain,
 } from "@/app/admin/(portal)/requests/_booking/record-booking";
 import { useRecordBooking } from "@/app/admin/(portal)/requests/_booking/use-record-booking";
-import { CloseGlyph, PhoneGlyph } from "@/app/admin/(portal)/requests/_presentation/glyphs";
 import { phoneParts } from "@/app/admin/(portal)/requests/_record/record-contact";
-import { practiceLocalDay } from "@/app/admin/(portal)/requests/_workflow/appointment-input";
 import { dayHorizon } from "@/app/admin/(portal)/requests/_workflow/record-card-model";
 import type { SchedulePatientRecord } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
-import { Plus } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent } from "@/components/ui/popover";
+import { Plus } from "@/design/icons";
+import { CloseGlyph, PhoneGlyph } from "@/design/icons/glyphs";
+import { Button } from "@/design/ui/button";
+import { Popover, PopoverContent } from "@/design/ui/popover";
+import { practiceLocalDay } from "@/platform/time/appointment-input";
 
 import { RecordNoteComposer } from "./record-note-composer";
 

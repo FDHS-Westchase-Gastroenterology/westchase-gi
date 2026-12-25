@@ -1,4 +1,3 @@
-import { addDays, practiceDate } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import type { SchedulingFailureCode } from "@/lib/portal/scheduling/contracts";
 import type {
   SettingsLocation,
@@ -6,6 +5,7 @@ import type {
   SettingsType,
   TimeOffReason,
 } from "@/lib/portal/scheduling/settings-contracts";
+import { addDays, practiceDate } from "@/platform/time/week-calendar";
 
 /* The Settings window's Schedule group (issue #352): the words and times its
    panes share. Minutes count from the practice day's midnight; weekdays are

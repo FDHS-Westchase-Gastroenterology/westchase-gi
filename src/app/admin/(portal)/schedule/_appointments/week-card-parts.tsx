@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { startTransition, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import { showUndoToast } from "@/components/ui/undo-toast";
+import { showUndoToast } from "@/design/ui/undo-toast";
 
 import { undoAppointmentChange } from "./week-actions";
 import type { WeekCommandOutcome, WeekCommandRequest } from "./week-actions";

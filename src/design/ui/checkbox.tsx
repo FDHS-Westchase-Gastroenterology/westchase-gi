@@ -5,7 +5,7 @@ import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
-import { Check, Minus } from "@/components/icons";
+import { Check, Minus } from "@/design/icons";
 
 /*
  * Brand adaptation of the shadcn Checkbox (base-nova registry `checkbox`)

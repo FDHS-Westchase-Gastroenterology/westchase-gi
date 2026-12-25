@@ -5,8 +5,6 @@ import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { asJsonObject, asJsonString } from "@/lib/json";
-import type { Json } from "@/lib/json";
 import {
   HONEYPOT_FIELD,
   INTAKE_RATE_LIMIT,
@@ -14,10 +12,13 @@ import {
   zodFieldErrors,
 } from "@/lib/portal/contracts";
 import type { IntakeResponse } from "@/lib/portal/contracts";
-import { sendPortalEmail } from "@/lib/portal/email/email-provider";
-import { clientAddress } from "@/lib/portal/infrastructure/client-address";
-import { portalUrl, serviceClient, serviceRoleKey } from "@/lib/portal/infrastructure/server";
 import type { Locale } from "@/lib/site";
+import { serviceClient, serviceRoleKey } from "@/platform/database/service-client";
+import { sendPortalEmail } from "@/platform/email/email-provider";
+import { clientAddress } from "@/platform/http/client-address";
+import { portalUrl } from "@/platform/http/portal-url";
+import { asJsonObject, asJsonString } from "@/platform/json";
+import type { Json } from "@/platform/json";
 
 import { createAppointmentNotificationEvents } from "./intake-notification";
 import type { NotificationEvent } from "./intake-notification";

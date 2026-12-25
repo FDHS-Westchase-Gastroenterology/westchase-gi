@@ -5,8 +5,8 @@ import type { KeyObject } from "node:crypto";
 
 import { z } from "zod";
 
-import { asJsonArray, asJsonNumber, asJsonObject, asJsonString } from "@/lib/json";
-import type { Json } from "@/lib/json";
+import { asJsonArray, asJsonNumber, asJsonObject, asJsonString } from "@/platform/json";
+import type { Json } from "@/platform/json";
 
 import { GitHubApiError, readGitHubResponse } from "./github-response";
 import { getMaintainerManagementState } from "./maintainer-operation";

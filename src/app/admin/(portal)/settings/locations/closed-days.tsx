@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { addDays } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import {
   appointmentCount,
   bookedCount,
@@ -11,20 +10,14 @@ import {
   placeName,
 } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
-import { Plus } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { CalendarSpan } from "@/components/ui/calendar";
-import { Input } from "@/components/ui/input";
-import {
-  Menu,
-  MenuContent,
-  MenuGroup,
-  MenuItem,
-  MenuLabel,
-  MenuTrigger,
-} from "@/components/ui/menu";
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import { Plus } from "@/design/icons";
+import { Button } from "@/design/ui/button";
+import { CalendarSpan } from "@/design/ui/calendar";
+import { Input } from "@/design/ui/input";
+import { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuTrigger } from "@/design/ui/menu";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
 import type { SettingsLocation } from "@/lib/portal/scheduling/settings-contracts";
+import { addDays } from "@/platform/time/week-calendar";
 
 /* An office's closed days (issue #352, Figma St5): the days coming up when
    nobody is booked there, holidays mostly. Add opens a month to pick a day

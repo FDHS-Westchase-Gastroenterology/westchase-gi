@@ -4,10 +4,7 @@ import { cn } from "cn";
 import { useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 
-import {
-  keepTabInDialog,
-  showModalWithInitialFocus,
-} from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
+import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
 
 /* One sheet for the Settings window's modal edits: the glass sheet the type
    editor wears (portal-workbench.css "wgi-glass-sheet"), on the native

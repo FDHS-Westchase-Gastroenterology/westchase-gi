@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 
-import { Check, ChevronDown } from "@/components/icons";
-import { CalendarRange } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Check, ChevronDown } from "@/design/icons";
+import { CalendarRange } from "@/design/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
+import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
 
 /* The Activity log's date filter (issue #357; Figma 511:8877): a pull-down
    whose popover holds the common spans on the left and a month on the

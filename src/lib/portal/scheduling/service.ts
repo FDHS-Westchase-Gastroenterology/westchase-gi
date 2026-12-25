@@ -4,6 +4,8 @@ import { createHmac } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { resolveAppointmentStart } from "@/platform/time/time";
+
 import { schedulingCommandOutcomeSchema, schedulingInputSchema } from "./contracts";
 import type { SchedulingInput, SchedulingOutcome } from "./contracts";
 import {
@@ -48,7 +50,6 @@ import type {
   SchedulingSettingsOutcome,
   SettingsCommandOutcome,
 } from "./settings-contracts";
-import { resolveAppointmentStart } from "./time";
 
 // Signs a command's serialized intent; null when the server holds no signing key.
 function commandFingerprint(intent: string) {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { STAFF_ROLES } from "@/lib/portal/contracts";
+import { STAFF_ROLES } from "@/platform/session/roles";
 
 import {
   clinicalFailureSchema,

@@ -1,14 +1,4 @@
-import {
-  addDays,
-  appointmentAt,
-  dayHref,
-  dayTitle,
-  parseDay,
-  practiceTime,
-  timeRange,
-  weekHref,
-  weekStartOf,
-} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import { dayHref, weekHref } from "@/app/admin/(portal)/_shared/calendar/schedule-links";
 import { countFor, listJoin } from "@/app/admin/(portal)/schedule/_grid/schedule-week-model";
 import type {
   WeekAppointmentCell,
@@ -24,6 +14,15 @@ import {
 } from "@/app/admin/(portal)/schedule/_grid/week-hours";
 import type { WeekSpan } from "@/app/admin/(portal)/schedule/_grid/week-hours";
 import type { DayProvider, DaySchedule } from "@/lib/portal/scheduling/grid-contracts";
+import {
+  addDays,
+  appointmentAt,
+  dayTitle,
+  parseDay,
+  practiceTime,
+  timeRange,
+  weekStartOf,
+} from "@/platform/time/week-calendar";
 
 /* The Schedule's day view (issue #351; Figma Ypf9ohpRcGWF5C9T9bSvWW, page
    02, S5), built from one day read so SSR and hydration read the same

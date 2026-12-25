@@ -5,7 +5,7 @@ import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
-import { Separator } from "@/components/ui/separator";
+import { Separator } from "./separator";
 
 /*
  * Upstream shadcn Item (base-nova registry `item`). Adopted verbatim apart from the repo's

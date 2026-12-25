@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { ArrowRight, Download, FileText, MessageSquare } from "@/components/icons";
+import { ArrowRight, Download, FileText, MessageSquare } from "@/design/icons";
 import { topicForDocument } from "@/lib/patient-site/content/education";
 import { prepForDocument } from "@/lib/patient-site/content/preps";
 import { documentsByCategory } from "@/lib/patient-site/documents";

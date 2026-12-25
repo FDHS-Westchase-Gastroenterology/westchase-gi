@@ -1,4 +1,4 @@
-import reviewTargets from "@/lib/reviews/review-targets.json";
+import reviewTargets from "./reviews/review-targets.json";
 
 // Central site configuration for FDHS Westchase Gastroenterology.
 // Facts carry dated provenance comments where useful; unresolved practice

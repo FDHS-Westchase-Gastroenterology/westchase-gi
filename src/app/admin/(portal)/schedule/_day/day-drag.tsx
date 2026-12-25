@@ -14,7 +14,7 @@ import {
   readWeekAppointment,
 } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
 import type { WeekAppointmentOutcome } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
-import { CalendarX, CircleAlert } from "@/components/icons";
+import { CalendarX, CircleAlert } from "@/design/icons";
 
 import { dropTargetAt, liftedLine, localVerdict, readoutFor, targetKey } from "./day-drag-model";
 import type { DropTarget, DropVerdict } from "./day-drag-model";

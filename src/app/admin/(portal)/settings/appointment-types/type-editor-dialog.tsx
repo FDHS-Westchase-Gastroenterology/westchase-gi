@@ -3,16 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import {
-  keepTabInDialog,
-  showModalWithInitialFocus,
-} from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
-import { Check } from "@/components/icons";
 import { TypeIcon } from "@/components/patterns/type-icon";
-import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
+import { Check } from "@/design/icons";
+import { Button } from "@/design/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
+import { Input } from "@/design/ui/input";
 import {
   Select,
   SelectContent,
@@ -20,9 +17,9 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+} from "@/design/ui/select";
+import { Textarea } from "@/design/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
 import { APPOINTMENT_TYPE_ICONS } from "@/lib/portal/scheduling/contracts";
 import type { AppointmentTypeIcon } from "@/lib/portal/scheduling/contracts";
 import type { SettingsProvider, SettingsType } from "@/lib/portal/scheduling/settings-contracts";

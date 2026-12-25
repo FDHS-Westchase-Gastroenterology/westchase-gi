@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 
 import { z } from "zod";
 
-import { asJsonObject, jsonSchema } from "@/lib/json";
-import type { Json } from "@/lib/json";
+import { asJsonObject, jsonSchema } from "@/platform/json";
+import type { Json } from "@/platform/json";
 
 import { checkDemoData } from "../../../scripts/demo-data/checks.mjs";
 import {

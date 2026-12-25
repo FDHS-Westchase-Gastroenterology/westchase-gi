@@ -6,7 +6,9 @@ import { animate, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ComponentProps, KeyboardEvent, PointerEvent } from "react";
 
-import type { Drag, Flight } from "@/components/ui/time-picker-physics";
+import { arrive } from "@/design/motion";
+
+import type { Drag, Flight } from "./time-picker-physics";
 import {
   clamp,
   keyTarget,
@@ -15,13 +17,12 @@ import {
   releaseVelocity,
   rowHeight,
   VELOCITY_WINDOW,
-} from "@/components/ui/time-picker-physics";
+} from "./time-picker-physics";
 import {
   timePickerColumnVariants,
   timePickerOptionVariants,
   timePickerVariants,
-} from "@/components/ui/time-picker-variants";
-import { arrive } from "@/lib/motion";
+} from "./time-picker-variants";
 
 /*
  * Project-authored primitive, not a registry component

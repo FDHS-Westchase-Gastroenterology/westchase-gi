@@ -2,8 +2,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { SETTLED_TOAST } from "@/app/admin/(portal)/_shell/feedback/toast-follow";
 import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
+import { SETTLED_TOAST } from "@/design/toast-follow";
 
 import { savedMessage } from "./record-card-model";
 import type { CardCommand, CardFailure } from "./record-card-model";

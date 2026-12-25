@@ -1,17 +1,16 @@
+import { weekHref } from "@/app/admin/(portal)/_shared/calendar/schedule-links";
+import type { AppointmentTypeIcon } from "@/lib/portal/scheduling/contracts";
+import type { WeekDay, WeekSchedule } from "@/lib/portal/scheduling/grid-contracts";
+import { initialsOf, surnameOf } from "@/platform/text/names";
 import {
   addDays,
-  initialsOf,
   monthOfWeek,
   noon,
   practiceTime,
   shiftWeek,
-  surnameOf,
   timeRange,
-  weekHref,
   weekRange,
-} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
-import type { AppointmentTypeIcon } from "@/lib/portal/scheduling/contracts";
-import type { WeekDay, WeekSchedule } from "@/lib/portal/scheduling/grid-contracts";
+} from "@/platform/time/week-calendar";
 
 import { hourBounds, hourLabel, openUntil, place, shadesFor } from "./week-hours";
 import type { WeekSpan } from "./week-hours";

@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 
-import { ChevronLeft, ChevronRight, Star } from "@/components/icons";
+import { ChevronLeft, ChevronRight, Star } from "@/design/icons";
 import { testimonials } from "@/lib/patient-site/testimonials";
 
 interface TestimonialRailProps {

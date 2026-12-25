@@ -1,4 +1,4 @@
-import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/design/ui/card";
 
 /* The staff-portal auth surface on the shadcn Card composition. The
    className overrides keep exact parity with the committed recipe:

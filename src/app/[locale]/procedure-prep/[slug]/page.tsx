@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { MessageSquare, Phone } from "@/components/icons";
 import { PrepBody } from "@/components/patient/content/PrepBody";
 import { PrintButton } from "@/components/patient/content/PrintButton";
 import { TextBand } from "@/components/patterns/TextBand";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { MessageSquare, Phone } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
 import { getPrep, prepDocs } from "@/lib/patient-site/content/preps";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";

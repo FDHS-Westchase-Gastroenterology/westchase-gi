@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { initialsOf } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { ConflictList, NeedsNewTime } from "@/app/admin/(portal)/settings/_shared/needs-new-time";
 import {
   appointmentCount,
@@ -21,11 +20,9 @@ import {
 import { SettingsSheet } from "@/app/admin/(portal)/settings/_shared/settings-sheet";
 import { useSettingsCommand } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
-import { ClosedDays } from "@/app/admin/(portal)/settings/locations/closed-days";
-import { LocationEditorDialog } from "@/app/admin/(portal)/settings/locations/location-editor-dialog";
-import { Ellipsis, ExternalLink, MapPin } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Ellipsis, ExternalLink, MapPin } from "@/design/icons";
+import { Button } from "@/design/ui/button";
+import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
 import type {
   SchedulingSettings,
   SettingsConflict,
@@ -33,6 +30,10 @@ import type {
   SettingsProvider,
 } from "@/lib/portal/scheduling/settings-contracts";
 import { placeUrl } from "@/lib/site";
+import { initialsOf } from "@/platform/text/names";
+
+import { ClosedDays } from "./closed-days";
+import { LocationEditorDialog } from "./location-editor-dialog";
 
 /* Locations (issue #352, Figma St5): a card per office with its address,
    a map picture that opens the place in Maps, the hours it is open, the

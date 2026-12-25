@@ -14,9 +14,9 @@ import {
   useState,
 } from "react";
 
-import { ArrowRight, ChevronDown, X } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { ArrowRight, ChevronDown, X } from "@/design/icons";
+import { Button } from "@/design/ui/button";
+import { buttonVariants } from "@/design/ui/button-variants";
 import { PORTAL_RELEASE_BRIEFING } from "@/lib/portal/releases/release-briefing-content";
 import type { PortalReleaseViewState } from "@/lib/portal/releases/release-briefing-content";
 

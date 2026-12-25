@@ -5,10 +5,10 @@ import { useActionState, useLayoutEffect } from "react";
 
 import { recoverPasswordAction, setPasswordAction } from "@/app/admin/_auth/actions";
 import type { SetPasswordActionState } from "@/app/admin/_auth/actions";
-import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import type { PasswordAuthFlow } from "@/lib/portal/contracts";
+import { Button } from "@/design/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
+import { Input } from "@/design/ui/input";
+import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 
 const INITIAL_STATE: SetPasswordActionState = {
   error: null,

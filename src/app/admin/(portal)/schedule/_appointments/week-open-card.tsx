@@ -2,24 +2,20 @@
 
 import { startTransition, useEffect, useId, useState } from "react";
 
-import {
-  appointmentAt,
-  appointmentWhen,
-  practiceTime,
-} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import type { WeekOpenCell } from "@/app/admin/(portal)/schedule/_grid/schedule-week-model";
-import { Clock, MapPin, Search, User } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { Clock, MapPin, Search, User } from "@/design/icons";
+import { Button } from "@/design/ui/button";
 import {
   Combobox,
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
   ComboboxStatus,
-} from "@/components/ui/combobox";
-import { FieldLabel } from "@/components/ui/field";
-import { NativeSelect } from "@/components/ui/native-select";
-import { PopoverTitle } from "@/components/ui/popover";
+} from "@/design/ui/combobox";
+import { FieldLabel } from "@/design/ui/field";
+import { NativeSelect } from "@/design/ui/native-select";
+import { PopoverTitle } from "@/design/ui/popover";
+import { appointmentAt, appointmentWhen, practiceTime } from "@/platform/time/week-calendar";
 
 import {
   bookOpenTime,

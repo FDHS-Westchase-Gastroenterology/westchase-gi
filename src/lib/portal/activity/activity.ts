@@ -1,7 +1,7 @@
 import "server-only";
 
-import type { Database } from "@/lib/db/client";
-import { rpc } from "@/lib/db/rpc";
+import type { Database } from "@/platform/database/client";
+import { rpc } from "@/platform/database/rpc";
 
 import {
   ACTIVITY_PAGE_SIZE,

@@ -3,7 +3,7 @@
 import type { FocusEvent, ReactNode } from "react";
 
 import { LOCATION_CHOICES, TIME_CHOICES } from "@/app/admin/(portal)/requests/_presentation/format";
-import { CircleAlert } from "@/components/icons";
+import { CircleAlert } from "@/design/icons";
 import {
   Field,
   FieldDescription,
@@ -11,11 +11,11 @@ import {
   FieldLabel,
   FieldLegend,
   FieldSet,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { SegmentedControl } from "@/components/ui/segmented-control";
-import type { SegmentedControlOption } from "@/components/ui/segmented-control";
-import { Textarea } from "@/components/ui/textarea";
+} from "@/design/ui/field";
+import { Input } from "@/design/ui/input";
+import { SegmentedControl } from "@/design/ui/segmented-control";
+import type { SegmentedControlOption } from "@/design/ui/segmented-control";
+import { Textarea } from "@/design/ui/textarea";
 import { REQUEST_FIELD_LIMITS, REQUEST_LOCATIONS, REQUEST_TIMES } from "@/lib/portal/contracts";
 import type { RequestLocation, RequestTime, StaffRequestDraft } from "@/lib/portal/contracts";
 

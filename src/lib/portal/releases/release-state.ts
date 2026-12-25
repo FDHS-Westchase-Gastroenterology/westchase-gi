@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { asJsonString, asJsonTimestamp } from "@/lib/json";
-import type { Json } from "@/lib/json";
+import { asJsonString, asJsonTimestamp } from "@/platform/json";
+import type { Json } from "@/platform/json";
 
 export const PORTAL_RELEASE_WINDOW_MS = 48 * 60 * 60 * 1000;
 export const PORTAL_RELEASE_ID_MAX_LENGTH = 80;

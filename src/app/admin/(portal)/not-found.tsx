@@ -1,7 +1,7 @@
 import Link from "next/link";
 
-import { CircleHelp } from "@/components/icons";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { CircleHelp } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
 
 import { PortalPageHeader } from "./_shell/portal-page-header";
 

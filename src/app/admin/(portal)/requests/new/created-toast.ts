@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 
-import { followed } from "@/app/admin/(portal)/_shell/feedback/toast-follow";
+import { followed } from "@/design/toast-follow";
 import type { CreateStaffRequestActionState } from "@/lib/portal/contracts";
 
 /* The hosted add-request form's result is a toast (ui/toaster.tsx), the same

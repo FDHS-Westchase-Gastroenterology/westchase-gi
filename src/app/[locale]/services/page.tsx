@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 
-import { ArrowRight } from "@/components/icons";
 import { PageHero } from "@/components/patterns/PageHero";
 import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
+import { ArrowRight } from "@/design/icons";
 // Imports and props repeated across pages, except the services data. jscpd:ignore-start
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";

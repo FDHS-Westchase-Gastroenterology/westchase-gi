@@ -3,14 +3,14 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { PanelLeft } from "@/components/icons";
+import { PanelLeft } from "@/design/icons";
 import {
   Sidebar,
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
   useSidebar,
-} from "@/components/ui/sidebar";
+} from "@/design/ui/sidebar";
 
 import { useRememberSettingsReturn } from "./settings-nav";
 

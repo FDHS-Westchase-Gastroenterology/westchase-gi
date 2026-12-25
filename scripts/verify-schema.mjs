@@ -16,7 +16,7 @@ import { parseArgs } from "node:util";
 
 import { z } from "zod";
 
-import { asJsonObject, asJsonString, jsonSchema } from "../src/lib/json.ts";
+import { asJsonObject, asJsonString, jsonSchema } from "../src/platform/json.ts";
 import { withBranchDatabase } from "./branch-database.mjs";
 
 function providerErrorObject(payload) {

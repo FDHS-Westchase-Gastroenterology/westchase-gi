@@ -6,8 +6,7 @@ import {
   inviteMaintainer,
   revokeMaintainer,
 } from "@/app/admin/(portal)/settings/_actions/actions";
-import { Check, ChevronRight, Plus } from "@/components/icons";
-import { requireRole } from "@/lib/portal/auth/auth";
+import { Check, ChevronRight, Plus } from "@/design/icons";
 import { getMaintainerAccessModel } from "@/lib/portal/website/maintainers";
 import {
   ATTENTION_HEADING,
@@ -25,6 +24,7 @@ import {
   websiteAttentionItems,
   websiteProviderLink,
 } from "@/lib/portal/website/website-custody";
+import { requireRole } from "@/platform/session/auth";
 
 import { MaintainerAccess } from "./maintainer-access";
 

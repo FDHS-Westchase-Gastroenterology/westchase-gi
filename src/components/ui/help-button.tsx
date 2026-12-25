@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import { buttonVariants } from "@/design/ui/button-variants";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/design/ui/tooltip";
 import {
   fillHelpText,
   helpGroup,
@@ -13,10 +16,6 @@ import {
   helpTopicHref,
 } from "@/lib/portal/help/help-topics";
 import type { HelpText, HelpTopic } from "@/lib/portal/help/help-topics";
-
-import { buttonVariants } from "./button-variants";
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "./popover";
-import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 /*
  * A help button (issue #358, Figma U4 "Help button on Hours"): a round "?"

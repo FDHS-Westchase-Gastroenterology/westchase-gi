@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 
-import { ClipboardCheck, Download, Mail, MapPin, User, Users } from "@/components/icons";
+import { ClipboardCheck, Download, Mail, MapPin, User, Users } from "@/design/icons";
 
 /* The Settings window's panes (issue #352), in the three groups its sidebar shows. */
 

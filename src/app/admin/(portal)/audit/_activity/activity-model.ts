@@ -4,11 +4,17 @@
    the same. Browser-safe: the page and its rows both import it. */
 
 import { STATUS_LABELS } from "@/app/admin/(portal)/requests/_presentation/format";
-import { asJsonArray, asJsonBoolean, asJsonNumber, asJsonObject, asJsonString } from "@/lib/json";
-import type { Json, JsonObject } from "@/lib/json";
 import type { ActivityRow, AppointmentAction } from "@/lib/portal/activity/activity-contracts";
 import { parseRequestStatus } from "@/lib/portal/requests/workflow/contracts";
 import { clockMarks } from "@/lib/portal/scheduling/booking-interval";
+import {
+  asJsonArray,
+  asJsonBoolean,
+  asJsonNumber,
+  asJsonObject,
+  asJsonString,
+} from "@/platform/json";
+import type { Json, JsonObject } from "@/platform/json";
 
 import { describeAction } from "./audit-sentences";
 import type { ActionDescription } from "./audit-sentences";

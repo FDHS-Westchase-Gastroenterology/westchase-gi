@@ -4,13 +4,10 @@ import Link from "next/link";
 import { PortalFeedbackProvider } from "@/app/admin/(portal)/_shell/feedback/portal-feedback";
 import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
 import { STATUS_LABELS } from "@/app/admin/(portal)/requests/_presentation/format";
-import { ArrowRight, Printer } from "@/components/icons";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { ArrowRight, Printer } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
 import { recordAudit } from "@/lib/portal/activity/audit";
-import { requireRole } from "@/lib/portal/auth/auth";
 import { AUDIT_ACTIONS } from "@/lib/portal/contracts";
-import { serviceClient } from "@/lib/portal/infrastructure/server";
-import type { ServiceClient } from "@/lib/portal/infrastructure/server";
 import {
   formatStatusList,
   isNewOnlyPrintSelection,
@@ -24,6 +21,9 @@ import {
   prepareStatusRequestPrintPacket,
 } from "@/lib/portal/requests/printing/request-print";
 import type { RequestStatus } from "@/lib/portal/requests/workflow/contracts";
+import { serviceClient } from "@/platform/database/service-client";
+import type { ServiceClient } from "@/platform/database/service-client";
+import { requireRole } from "@/platform/session/auth";
 
 import { PrintPacketControls } from "./print-controls";
 import { RequestPrintPage } from "./request-print-page";

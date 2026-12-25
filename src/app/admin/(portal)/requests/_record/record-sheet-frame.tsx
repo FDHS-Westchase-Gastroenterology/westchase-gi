@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import { CloseGlyph, PhoneGlyph } from "@/app/admin/(portal)/requests/_presentation/glyphs";
 import {
   HomeSheet,
   HomeSheetClose,
   HomeSheetContent,
   HomeSheetTitle,
 } from "@/app/admin/(portal)/requests/_presentation/sheet";
-import { isMailbox } from "@/lib/portal/contracts";
+import { CloseGlyph, PhoneGlyph } from "@/design/icons/glyphs";
+import { isMailbox } from "@/platform/text/mailbox";
 
 import { useSheetResize } from "./full-record-sheet-geometry";
 import { closedByKeyboard, sheetStaysOpen } from "./sheet-coexistence";

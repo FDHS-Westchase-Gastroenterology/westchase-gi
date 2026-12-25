@@ -6,23 +6,24 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { initialsOf } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { shortName, visitLength } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import { useSettingsCommand } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
-import { BookingIntervalBand } from "@/app/admin/(portal)/settings/appointment-types/booking-interval";
-import { DeleteTypeDialog } from "@/app/admin/(portal)/settings/appointment-types/delete-type-dialog";
-import { TypeEditorDialog } from "@/app/admin/(portal)/settings/appointment-types/type-editor-dialog";
-import { Ellipsis, GripVertical } from "@/components/icons";
 import { TypeIcon } from "@/components/patterns/type-icon";
-import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/components/ui/menu";
-import { Switch } from "@/components/ui/switch";
-import { base } from "@/lib/motion";
+import { Ellipsis, GripVertical } from "@/design/icons";
+import { base } from "@/design/motion";
+import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
+import { Switch } from "@/design/ui/switch";
 import type {
   SchedulingSettings,
   SettingsProvider,
   SettingsType,
 } from "@/lib/portal/scheduling/settings-contracts";
+import { initialsOf } from "@/platform/text/names";
+
+import { BookingIntervalBand } from "./booking-interval";
+import { DeleteTypeDialog } from "./delete-type-dialog";
+import { TypeEditorDialog } from "./type-editor-dialog";
 
 /* Appointment types (issue #352, Figma St3): the types staff choose from
    when booking, in the order the booking form lists them. A row's grip

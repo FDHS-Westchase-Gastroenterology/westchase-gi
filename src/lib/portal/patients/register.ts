@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { isMailbox } from "@/lib/portal/contracts";
+import { isMailbox } from "@/platform/text/mailbox";
 
 import { executePatientCommand } from "./commands";
 

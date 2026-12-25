@@ -12,11 +12,11 @@ import {
   fetchWorkedRow,
 } from "@/app/admin/(portal)/requests/_queue/queue";
 import type { QueueRow, WorkedQueueRow } from "@/app/admin/(portal)/requests/_queue/queue";
-import { requireRole } from "@/lib/portal/auth/auth";
 import { fetchStaffNameMap } from "@/lib/portal/auth/staff-identity";
 import { staffGreeting } from "@/lib/portal/help/staff-language";
-import { serviceClient } from "@/lib/portal/infrastructure/server";
 import { availableQueueCount } from "@/lib/portal/requests/worklist/request-query";
+import { serviceClient } from "@/platform/database/service-client";
+import { requireRole } from "@/platform/session/auth";
 
 import { HomeWorkbench } from "./_dashboard/home-workbench";
 

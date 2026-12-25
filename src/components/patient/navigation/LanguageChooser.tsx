@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef } from "react";
 
-import { Check, Globe, X } from "@/components/icons";
+import { Check, Globe, X } from "@/design/icons";
 import type { Dictionary } from "@/lib/patient-site/localization/i18n";
 import {
   browserLocale,

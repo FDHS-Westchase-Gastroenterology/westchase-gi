@@ -4,8 +4,8 @@ import { cn } from "cn";
 import Image from "next/image";
 import { useState, useSyncExternalStore } from "react";
 
-import { ExternalLink, Facebook, Globe, MessageSquare, Phone, Star } from "@/components/icons";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { ExternalLink, Facebook, Globe, MessageSquare, Phone, Star } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
 import { site, localeSet } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 

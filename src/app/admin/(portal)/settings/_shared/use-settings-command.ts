@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { applySettingsCommand } from "@/app/admin/(portal)/settings/_actions/schedule-actions";
-import { showUndoToast } from "@/components/ui/undo-toast";
+import { showUndoToast } from "@/design/ui/undo-toast";
 import type {
   SettingsCommand,
   SettingsCommandOutcome,

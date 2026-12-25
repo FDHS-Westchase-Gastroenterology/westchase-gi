@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 
-import { Check, MessageSquare, Phone } from "@/components/icons";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { Check, MessageSquare, Phone } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { consumeRequestReceipt } from "@/lib/portal/requests/intake/intake";
 import { site } from "@/lib/site";

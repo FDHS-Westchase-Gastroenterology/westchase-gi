@@ -2,13 +2,14 @@ import Link from "next/link";
 import { z } from "zod";
 
 import { PortalPageHeader } from "@/app/admin/(portal)/_shell/portal-page-header";
-import { StaffView } from "@/app/admin/(portal)/settings/staff/staff-view";
-import type { StaffMember } from "@/app/admin/(portal)/settings/staff/staff-view";
-import { Plus } from "@/components/icons";
-import { requireRole } from "@/lib/portal/auth/auth";
+import { Plus } from "@/design/icons";
 import { fetchLastSignInMap } from "@/lib/portal/auth/staff-identity";
-import { STAFF_ROLES } from "@/lib/portal/contracts";
-import { serviceClient } from "@/lib/portal/infrastructure/server";
+import { serviceClient } from "@/platform/database/service-client";
+import { requireRole } from "@/platform/session/auth";
+import { STAFF_ROLES } from "@/platform/session/roles";
+
+import { StaffView } from "./staff-view";
+import type { StaffMember } from "./staff-view";
 
 import "@/app/admin/(portal)/settings/settings.css";
 

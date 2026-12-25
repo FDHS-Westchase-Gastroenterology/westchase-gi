@@ -5,8 +5,8 @@ import { useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 
 import { ScheduleSearch } from "@/app/admin/(portal)/schedule/_search/schedule-search";
-import { SegmentedControl } from "@/components/ui/segmented-control";
-import type { SegmentedControlOption } from "@/components/ui/segmented-control";
+import { SegmentedControl } from "@/design/ui/segmented-control";
+import type { SegmentedControlOption } from "@/design/ui/segmented-control";
 
 import { useScheduleNavigation } from "./schedule-navigation";
 import { ShortcutsList, useScheduleShortcuts } from "./schedule-shortcuts";

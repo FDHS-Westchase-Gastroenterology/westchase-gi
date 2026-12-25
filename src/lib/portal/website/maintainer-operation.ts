@@ -1,4 +1,4 @@
-import type { JsonObject } from "@/lib/json";
+import type { JsonObject } from "@/platform/json";
 
 export type MaintainerFailureCode =
   | "invalid"

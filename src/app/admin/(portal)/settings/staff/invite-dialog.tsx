@@ -2,18 +2,16 @@
 
 import { useRef, useState } from "react";
 
-import {
-  keepTabInDialog,
-  showModalWithInitialFocus,
-} from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
 import { inviteStaff } from "@/app/admin/(portal)/settings/_actions/actions";
-import { ROLE_NAMES, ROLE_REACH } from "@/app/admin/(portal)/settings/staff/staff-model";
-import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
+import { Button } from "@/design/ui/button";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
+import { Input } from "@/design/ui/input";
+import { SegmentedControl } from "@/design/ui/segmented-control";
 import type { InviteStaffResult } from "@/lib/portal/administration/management";
-import type { StaffRole } from "@/lib/portal/contracts";
+import type { StaffRole } from "@/platform/session/roles";
+
+import { ROLE_NAMES, ROLE_REACH } from "./staff-model";
 
 /* Invite someone (issue #355, Figma St4): the header's Invite opens this
    modal through the address (?invite=1), so Back closes it. One email and a

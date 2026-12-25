@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useRef } from "react";
 
-import { useOutputGuard } from "@/app/admin/(portal)/_shared/output/output-feedback";
 import {
   PortalFeedbackMessage,
   usePortalFeedback,
 } from "@/app/admin/(portal)/_shell/feedback/portal-feedback";
-import { Printer } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { Printer } from "@/design/icons";
+import { useOutputGuard } from "@/design/output-feedback";
+import { Button } from "@/design/ui/button";
 
 async function afterNextPaint(): Promise<void> {
   return new Promise((resolve) => {

@@ -2,6 +2,11 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 
+import { LocationCards } from "@/components/patient/locations/LocationCards";
+import { TestimonialRail } from "@/components/patient/TestimonialRail";
+import { Reveal } from "@/components/patterns/Reveal";
+import { revealDelay } from "@/components/patterns/reveal-delay";
+import { TextBand } from "@/components/patterns/TextBand";
 import {
   ArrowRight,
   ClipboardCheck,
@@ -9,13 +14,8 @@ import {
   Heart,
   MessageSquare,
   Phone,
-} from "@/components/icons";
-import { LocationCards } from "@/components/patient/locations/LocationCards";
-import { TestimonialRail } from "@/components/patient/TestimonialRail";
-import { Reveal } from "@/components/patterns/Reveal";
-import { revealDelay } from "@/components/patterns/reveal-delay";
-import { TextBand } from "@/components/patterns/TextBand";
-import { buttonVariants } from "@/components/ui/button-variants";
+} from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
 import { physicians, nursePractitioners, infusionNurse } from "@/lib/patient-site/providers";

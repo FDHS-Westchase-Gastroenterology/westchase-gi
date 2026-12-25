@@ -4,8 +4,8 @@ import { Loader2Icon } from "lucide-react";
 import Link from "next/link";
 import type { MouseEvent, RefObject } from "react";
 
-import { Button } from "@/components/ui/button";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { Button } from "@/design/ui/button";
+import { buttonVariants } from "@/design/ui/button-variants";
 
 /* The sheet's ways out. Cancel leads and the answer trails, as in every
    Apple sheet: the eye ends on the action. Hosted on Home's glass, each

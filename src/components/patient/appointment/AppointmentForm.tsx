@@ -3,26 +3,26 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { Check, MessageSquare, Phone } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { buttonVariants } from "@/components/ui/button-variants";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
+import { Check, MessageSquare, Phone } from "@/design/icons";
+import { Button } from "@/design/ui/button";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
+import { Input } from "@/design/ui/input";
+import { NativeSelect } from "@/design/ui/native-select";
+import { Textarea } from "@/design/ui/textarea";
 import type { Dictionary } from "@/lib/patient-site/localization/i18n";
 import {
   HONEYPOT_FIELD,
   INTAKE_API,
   INTAKE_NOJS_ACTION,
-  intakeResponseSchema,
-  isMailbox,
   REQUEST_FIELD_LIMITS,
+  intakeResponseSchema,
 } from "@/lib/portal/contracts";
 import type { IntakeResponse } from "@/lib/portal/contracts";
 import { site } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 import { trackFormEvent, useFormViewTelemetry } from "@/lib/telemetry/telemetry-client";
+import { isMailbox } from "@/platform/text/mailbox";
 
 interface AppointmentFormProps {
   locale: Locale;

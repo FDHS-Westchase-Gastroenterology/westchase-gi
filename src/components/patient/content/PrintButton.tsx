@@ -1,7 +1,7 @@
 "use client";
 
-import { Printer } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { Printer } from "@/design/icons";
+import { Button } from "@/design/ui/button";
 
 /** Prints the current page (prep pages carry a print stylesheet +
  *  letterhead, so the result is a clean take-home handout). */

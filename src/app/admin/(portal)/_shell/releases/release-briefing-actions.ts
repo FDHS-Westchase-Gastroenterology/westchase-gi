@@ -1,10 +1,10 @@
 "use server";
 
-import { requireRole } from "@/lib/portal/auth/auth";
 import { mutatePortalReleaseState } from "@/lib/portal/releases/release-briefing";
 import type { PortalReleaseMutation } from "@/lib/portal/releases/release-briefing";
 import { PORTAL_RELEASE_BRIEFING } from "@/lib/portal/releases/release-briefing-content";
 import { parseSupportedPortalReleaseId } from "@/lib/portal/releases/release-state";
+import { requireRole } from "@/platform/session/auth";
 
 export type PortalReleaseActionResult =
   | { ok: true }

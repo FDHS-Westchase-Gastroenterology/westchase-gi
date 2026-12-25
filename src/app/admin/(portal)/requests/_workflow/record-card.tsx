@@ -10,20 +10,16 @@ import {
 import { TimePicker } from "@/app/admin/(portal)/requests/_booking/time-picker";
 import { useRecordBooking } from "@/app/admin/(portal)/requests/_booking/use-record-booking";
 import { LineStatusBadge } from "@/app/admin/(portal)/requests/_presentation/badge";
-import {
-  ChevronGlyph,
-  CloseGlyph,
-  PhoneGlyph,
-} from "@/app/admin/(portal)/requests/_presentation/glyphs";
 import { prefersText } from "@/app/admin/(portal)/requests/_queue/home-line";
 import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
-import { Phone, PhoneOff } from "@/components/icons";
-import { CalendarDay } from "@/components/ui/calendar";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Phone, PhoneOff } from "@/design/icons";
+import { ChevronGlyph, CloseGlyph, PhoneGlyph } from "@/design/icons/glyphs";
+import { CalendarDay } from "@/design/ui/calendar";
+import { Field, FieldLabel } from "@/design/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/design/ui/radio-group";
+import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
+import { practiceLocalDay } from "@/platform/time/appointment-input";
 
-import { practiceLocalDay } from "./appointment-input";
 import {
   ANSWER_LABELS,
   CARD_ANSWERS,

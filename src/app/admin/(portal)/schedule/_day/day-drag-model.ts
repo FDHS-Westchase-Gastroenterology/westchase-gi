@@ -1,6 +1,6 @@
-import { practiceTime, timeRange } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import type { PlacementRefusal } from "@/lib/portal/scheduling/grid-contracts";
-import { resolveAppointmentStart } from "@/lib/portal/scheduling/time";
+import { resolveAppointmentStart } from "@/platform/time/time";
+import { practiceTime, timeRange } from "@/platform/time/week-calendar";
 
 import type { DayAppointmentCell, DayCell, ScheduleDay } from "./schedule-day-model";
 

@@ -7,7 +7,7 @@ import type {
   ScheduleWeek,
   WeekProviderChoice,
 } from "@/app/admin/(portal)/schedule/_grid/schedule-week-model";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/design/ui/avatar";
 import {
   Menu,
   MenuCheckboxItem,
@@ -19,7 +19,7 @@ import {
   MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
-} from "@/components/ui/menu";
+} from "@/design/ui/menu";
 
 /* The week's title is a pull-down menu (issue #345, W1b): every active
    provider, the one shown checked, then "Compare providers…". That last

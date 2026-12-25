@@ -1,5 +1,4 @@
 import { followUpShortLabel } from "@/app/admin/(portal)/requests/_presentation/format";
-import type { FollowUpChoice } from "@/lib/portal/requests/business-time";
 import type { ContactCompletionResult } from "@/lib/portal/requests/workflow/contact-completion";
 import { legalActionsFor } from "@/lib/portal/requests/workflow/contracts";
 import type {
@@ -9,8 +8,10 @@ import type {
   RequestState,
   RequestStatus,
 } from "@/lib/portal/requests/workflow/contracts";
+import type { FollowUpChoice } from "@/platform/time/business-time";
+import { readoutDay } from "@/platform/time/readout-day";
+import { timeWithinDay } from "@/platform/time/record-card-time";
 
-import { timeWithinDay } from "./record-card-time";
 import type { AppointmentChoice } from "./workflow-actions";
 
 /* The card records nothing until Save. Contact answers offer an explicit
@@ -204,18 +205,6 @@ export interface CardReadout {
   readonly label: string;
   readonly value: string;
   readonly missing: boolean;
-}
-
-const READOUT_DAY = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
-
-/** "Thu, Sep 17" for a practice-local YYYY-MM-DD. */
-export function readoutDay(day: string): string {
-  return READOUT_DAY.format(new Date(`${day}T12:00:00Z`));
 }
 
 export function cardReadoutFor(draft: Readonly<CardDraft>, today: string): CardReadout | null {

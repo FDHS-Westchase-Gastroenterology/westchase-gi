@@ -4,9 +4,9 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { INTAKE_FIELDS } from "@/lib/portal/contracts";
-import { LOCALE_COOKIE, localeSet, locales } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { INTAKE_FIELDS } from "./lib/portal/contracts";
+import { LOCALE_COOKIE, localeSet, locales } from "./lib/site";
+import type { Locale } from "./lib/site";
 
 // Legacy URL hygiene (Next 16 proxy convention — middleware.ts is
 // Deprecated): the old site's form fell back to GET on some paths, so

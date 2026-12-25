@@ -8,7 +8,7 @@ import { Footer } from "@/components/patient/navigation/Footer";
 import { Header } from "@/components/patient/navigation/Header";
 import { LanguageChooser } from "@/components/patient/navigation/LanguageChooser";
 import { NoticeBanner } from "@/components/patient/NoticeBanner";
-import { fontVariables } from "@/lib/fonts/fonts";
+import { fontVariables } from "@/design/fonts/fonts";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { site, localePath, localeDir, locales, BANNER_KEY } from "@/lib/site";
 import type { Locale } from "@/lib/site";

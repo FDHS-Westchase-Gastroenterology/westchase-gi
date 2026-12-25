@@ -5,13 +5,13 @@ import { useActionState, useEffect, useRef, useState } from "react";
 
 import { requestPasswordResetAction } from "@/app/admin/_auth/actions";
 import type { ResetRequestActionState } from "@/app/admin/_auth/actions";
-import { Button } from "@/components/ui/button";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/design/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/design/ui/field";
+import { Input } from "@/design/ui/input";
 import {
   PASSWORD_RESET_RESEND_COOLDOWN_SECONDS,
   RESET_REQUEST_MESSAGE,
-} from "@/lib/portal/contracts";
+} from "@/platform/session/password-flow";
 
 const INITIAL_STATE: ResetRequestActionState = {
   submitted: false,

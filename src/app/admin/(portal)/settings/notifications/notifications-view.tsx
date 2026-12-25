@@ -6,31 +6,23 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import {
-  keepTabInDialog,
-  showModalWithInitialFocus,
-} from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
-import {
   removeNotificationRecipient,
   sendTestNotification,
   toggleNotificationRecipient,
 } from "@/app/admin/(portal)/settings/_actions/actions";
-import { RecipientDialog } from "@/app/admin/(portal)/settings/notifications/recipient-dialog";
-import type { Recipient } from "@/app/admin/(portal)/settings/notifications/recipient-dialog";
-import { Ellipsis, Mail } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
-import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/components/ui/menu";
-import { Switch } from "@/components/ui/switch";
-import { showUndoToast } from "@/components/ui/undo-toast";
+import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
+import { Ellipsis, Mail } from "@/design/icons";
+import { Button } from "@/design/ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/design/ui/empty";
+import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
+import { Switch } from "@/design/ui/switch";
+import { showUndoToast } from "@/design/ui/undo-toast";
 import type { TestNotificationResult } from "@/lib/portal/administration/management";
-import type { DeliveryOutcome } from "@/lib/portal/email/email";
 import { RECIPIENTS_INTRO } from "@/lib/portal/help/staff-language";
+import type { DeliveryOutcome } from "@/platform/email/email";
+
+import { RecipientDialog } from "./recipient-dialog";
+import type { Recipient } from "./recipient-dialog";
 
 /* Notifications (issue #355, Figma St6): the addresses that get an email
    when a patient sends a request from the website. An admin adds one from
@@ -41,7 +33,7 @@ import { RECIPIENTS_INTRO } from "@/lib/portal/help/staff-language";
    drawn from the same text the server sends, so the preview cannot drift
    from the message. The front desk reads all of it. */
 
-export type { Recipient } from "@/app/admin/(portal)/settings/notifications/recipient-dialog";
+export type { Recipient } from "./recipient-dialog";
 
 export interface EmailPreview {
   readonly from: string;

@@ -3,7 +3,7 @@
 import type { MouseEvent } from "react";
 import { toast } from "sonner";
 
-import { Check } from "@/components/icons";
+import { Check } from "@/design/icons";
 
 /*
  * The undo toast (issue #351; Figma Ypf9ohpRcGWF5C9T9bSvWW, page 02, B5): a

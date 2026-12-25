@@ -6,8 +6,8 @@ import { cn } from "cn";
 import { useMemo } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
+import { Label } from "./label";
+import { Separator } from "./separator";
 
 /*
  * Upstream shadcn Field family (base-nova registry `field`). Reused unchanged: the orientation axis,

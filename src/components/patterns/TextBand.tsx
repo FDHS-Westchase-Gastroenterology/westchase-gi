@@ -1,5 +1,5 @@
-import { MessageSquare, Phone } from "@/components/icons";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { MessageSquare, Phone } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
 import type { Dictionary } from "@/lib/patient-site/localization/i18n";
 import { site } from "@/lib/site";
 

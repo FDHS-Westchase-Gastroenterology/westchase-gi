@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 
+import { weekProviderIds } from "@/app/admin/(portal)/_shared/calendar/provider-params";
+import { executeSchedulingOperation } from "@/lib/portal/scheduling/service";
+import { serviceClient } from "@/platform/database/service-client";
+import { requireRole } from "@/platform/session/auth";
 import {
   parseDay,
   parseWeekStart,
   practiceDate,
   practiceWeekStart,
-  weekProviderIds,
-} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
-import { requireRole } from "@/lib/portal/auth/auth";
-import { serviceClient } from "@/lib/portal/infrastructure/server";
-import { executeSchedulingOperation } from "@/lib/portal/scheduling/service";
+} from "@/platform/time/week-calendar";
 
 import { ScheduleDayView } from "./_day/schedule-day";
 import { scheduleDayFor } from "./_day/schedule-day-model";

@@ -4,22 +4,14 @@ import { cn } from "cn";
 import Link from "next/link";
 import { useState } from "react";
 
-import { initialsOf } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { NeedsNewTime } from "@/app/admin/(portal)/settings/_shared/needs-new-time";
 import {
   currentHours,
   providerSubline,
 } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import { useSettingsCommand } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
-import { AddProviderDialog } from "@/app/admin/(portal)/settings/providers/add-provider-dialog";
-import {
-  ProfileDialog,
-  RetireDialog,
-} from "@/app/admin/(portal)/settings/providers/profile-dialogs";
-import { TimeOff } from "@/app/admin/(portal)/settings/providers/time-off";
-import { WeeklyHours } from "@/app/admin/(portal)/settings/providers/weekly-hours";
-import { Check, Ellipsis } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { Check, Ellipsis } from "@/design/icons";
+import { Button } from "@/design/ui/button";
 import {
   Menu,
   MenuContent,
@@ -27,13 +19,19 @@ import {
   MenuItem,
   MenuSeparator,
   MenuTrigger,
-} from "@/components/ui/menu";
-import { Switch } from "@/components/ui/switch";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+} from "@/design/ui/menu";
+import { Switch } from "@/design/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
 import type {
   SchedulingSettings,
   SettingsProvider,
 } from "@/lib/portal/scheduling/settings-contracts";
+import { initialsOf } from "@/platform/text/names";
+
+import { AddProviderDialog } from "./add-provider-dialog";
+import { ProfileDialog, RetireDialog } from "./profile-dialogs";
+import { TimeOff } from "./time-off";
+import { WeeklyHours } from "./weekly-hours";
 
 /* Providers (issue #352, Figma St1): the list of providers on the left, the
    chosen one's detail on the right, and anyone retired at the foot of the

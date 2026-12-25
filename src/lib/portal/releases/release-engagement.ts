@@ -1,6 +1,6 @@
 import "server-only";
 
-import { serviceClient } from "@/lib/portal/infrastructure/server";
+import { serviceClient } from "@/platform/database/service-client";
 
 import { parsePortalReleaseEngagementRows } from "./release-engagement-model";
 import type { PortalReleaseEngagementResult } from "./release-engagement-model";

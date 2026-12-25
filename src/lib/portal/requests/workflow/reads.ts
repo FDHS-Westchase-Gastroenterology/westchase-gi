@@ -3,7 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { asJsonObject, asJsonString, jsonSchema } from "@/lib/json";
+import { asJsonObject, asJsonString, jsonSchema } from "@/platform/json";
 
 import { CONTACT_COMPLETION_REASON, parseContactCompletionResult } from "./contact-completion";
 import type { HistoryEntry, RequestWorkSurface } from "./contracts";

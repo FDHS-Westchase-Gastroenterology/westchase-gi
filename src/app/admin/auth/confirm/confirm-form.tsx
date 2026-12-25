@@ -7,10 +7,10 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { confirmAuthLinkAction } from "@/app/admin/_auth/actions";
 import type { ConfirmAuthActionState } from "@/app/admin/_auth/actions";
 import { PasswordForm } from "@/app/admin/set-password/password-form";
-import { Button } from "@/components/ui/button";
-import { buttonVariants } from "@/components/ui/button-variants";
-import { parsePasswordAuthFlow } from "@/lib/portal/contracts";
-import type { PasswordAuthFlow } from "@/lib/portal/contracts";
+import { Button } from "@/design/ui/button";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { parsePasswordAuthFlow } from "@/platform/session/password-flow";
+import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 
 interface AuthLink {
   tokenHash: string;

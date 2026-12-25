@@ -4,17 +4,14 @@ import { useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import {
-  keepTabInDialog,
-  showModalWithInitialFocus,
-} from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
-import {
   addNotificationRecipient,
   updateRecipientLabel,
 } from "@/app/admin/(portal)/settings/_actions/actions";
-import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import type { DeliveryOutcome } from "@/lib/portal/email/email";
+import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
+import { Button } from "@/design/ui/button";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
+import { Input } from "@/design/ui/input";
+import type { DeliveryOutcome } from "@/platform/email/email";
 
 /* Add an address, or rename one (issue #355, Figma St6). Adding opens from
    the header through the address (?add=1), so Back closes it; the label is

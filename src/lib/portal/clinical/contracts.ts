@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { STAFF_ROLES } from "@/lib/portal/contracts";
+import { STAFF_ROLES } from "@/platform/session/roles";
 
 const version = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const recordVersion = version.refine((value) => value > 0);

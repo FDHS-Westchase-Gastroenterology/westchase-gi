@@ -2,18 +2,15 @@
 
 import Link from "next/link";
 
-import {
-  dayHref,
-  endMinute,
-  practiceMinute,
-} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
-import { ChevronDown, Clock } from "@/components/icons";
-import { Menu, MenuContent, MenuGroup, MenuLinkItem, MenuTrigger } from "@/components/ui/menu";
+import { dayHref } from "@/app/admin/(portal)/_shared/calendar/schedule-links";
+import { ChevronDown, Clock } from "@/design/icons";
+import { Menu, MenuContent, MenuGroup, MenuLinkItem, MenuTrigger } from "@/design/ui/menu";
 import type {
   NeedsNewTime as NeedsNewTimeEntry,
   NewTimeReason,
   SettingsConflict,
 } from "@/lib/portal/scheduling/settings-contracts";
+import { endMinute, practiceMinute } from "@/platform/time/week-calendar";
 
 import { appointmentCount, clockOf, shortDate, shortName } from "./settings-model";
 

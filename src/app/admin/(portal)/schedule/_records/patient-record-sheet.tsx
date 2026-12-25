@@ -4,7 +4,7 @@ import { cn } from "cn";
 import Link from "next/link";
 import { startTransition, useEffect, useMemo, useState } from "react";
 
-import { dayHref } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import { dayHref } from "@/app/admin/(portal)/_shared/calendar/schedule-links";
 import { LineStatusBadge } from "@/app/admin/(portal)/requests/_presentation/badge";
 import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import {
@@ -27,10 +27,10 @@ import type {
 } from "@/app/admin/(portal)/schedule/_appointments/week-actions";
 import { BADGE_PAINT } from "@/app/admin/(portal)/schedule/_appointments/week-card-model";
 import type { RecordHint } from "@/app/admin/(portal)/schedule/_appointments/week-card-parts";
-import { Calendar, ChevronRight } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Calendar, ChevronRight } from "@/design/icons";
+import { Badge } from "@/design/ui/badge";
+import { Button } from "@/design/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/design/ui/tabs";
 import type { PatientVisit } from "@/lib/portal/patients/contracts";
 
 import { PatientRecordFoot } from "./patient-booking-card";

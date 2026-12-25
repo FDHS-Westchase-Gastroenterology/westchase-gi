@@ -1,12 +1,5 @@
 import { formatReceived } from "@/app/admin/(portal)/requests/_presentation/format";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/design/ui/table";
 import type {
   PortalReleaseEngagementResult,
   PortalReleaseEngagementRow,

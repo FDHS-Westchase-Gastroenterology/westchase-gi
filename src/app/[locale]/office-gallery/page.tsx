@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 
-import { ExternalLink, Star } from "@/components/icons";
 import { LocationCards } from "@/components/patient/locations/LocationCards";
 import { PageHero } from "@/components/patterns/PageHero";
 import { Reveal } from "@/components/patterns/Reveal";
 import { revealDelay } from "@/components/patterns/reveal-delay";
 import { TextBand } from "@/components/patterns/TextBand";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { ExternalLink, Star } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";
 import { site } from "@/lib/site";

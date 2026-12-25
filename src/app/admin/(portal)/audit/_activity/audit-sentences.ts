@@ -8,15 +8,15 @@ import {
   followUpShortLabel,
   stateLabel,
 } from "@/app/admin/(portal)/requests/_presentation/format";
-import { asJsonBoolean, asJsonNumber, asJsonString } from "@/lib/json";
-import type { JsonObject } from "@/lib/json";
-import { parseStaffTour } from "@/lib/portal/contracts";
 import { TOUR_LABELS } from "@/lib/portal/onboarding/tours";
 import {
   normalizeRequestState,
   parseRequestStatus,
 } from "@/lib/portal/requests/workflow/contracts";
 import type { AuditLogRow } from "@/lib/portal/rows";
+import { asJsonBoolean, asJsonNumber, asJsonString } from "@/platform/json";
+import type { JsonObject } from "@/platform/json";
+import { parseStaffTour } from "@/platform/session/tours";
 
 import { printPacketSentence } from "./print-packet-sentence";
 

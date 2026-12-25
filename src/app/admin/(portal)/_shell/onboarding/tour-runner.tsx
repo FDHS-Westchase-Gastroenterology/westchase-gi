@@ -15,14 +15,14 @@ import {
 import type { ComponentType, ReactNode } from "react";
 import { toast } from "sonner";
 
-import { Calendar, Check, ClipboardCheck, Clock, Home, Mail, Users, X } from "@/components/icons";
-import type { IconProps } from "@/components/icons/base";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverArrow, PopoverContent, PopoverTitle } from "@/components/ui/popover";
-import type { PopoverChangeDetails } from "@/components/ui/popover-behavior";
-import type { StaffTour } from "@/lib/portal/contracts";
+import { Calendar, Check, ClipboardCheck, Clock, Home, Mail, Users, X } from "@/design/icons";
+import type { IconProps } from "@/design/icons/base";
+import { Button } from "@/design/ui/button";
+import { Popover, PopoverArrow, PopoverContent, PopoverTitle } from "@/design/ui/popover";
+import type { PopoverChangeDetails } from "@/design/ui/popover-behavior";
 import { TOUR_LABELS, TOUR_STEPS, tourStepMatches } from "@/lib/portal/onboarding/tours";
 import type { TourIcon, TourStep } from "@/lib/portal/onboarding/tours";
+import type { StaffTour } from "@/platform/session/tours";
 
 import { endTourAction } from "./tour-actions";
 

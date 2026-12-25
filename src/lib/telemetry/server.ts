@@ -5,9 +5,9 @@ import { createHmac } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import type { Json } from "@/lib/json";
-import { clientAddress } from "@/lib/portal/infrastructure/client-address";
-import { serviceClient, serviceRoleKey } from "@/lib/portal/infrastructure/server";
+import { serviceClient, serviceRoleKey } from "@/platform/database/service-client";
+import { clientAddress } from "@/platform/http/client-address";
+import type { Json } from "@/platform/json";
 
 import {
   TELEMETRY_CLIENT_HASH_DOMAIN,

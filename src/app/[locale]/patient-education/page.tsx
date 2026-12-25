@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ArrowRight } from "@/components/icons";
 import { PageHero } from "@/components/patterns/PageHero";
 import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
+import { ArrowRight } from "@/design/icons";
 import { educationByGroup } from "@/lib/patient-site/content/education";
 import type { EducationTopic } from "@/lib/patient-site/content/types";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";

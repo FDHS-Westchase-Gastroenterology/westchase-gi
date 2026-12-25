@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { AuthCard } from "@/app/admin/_auth/auth-card";
-import { getVerifiedStaffAuthState, readPasswordAuthFlow } from "@/lib/portal/auth/auth";
+import { getVerifiedStaffAuthState, readPasswordAuthFlow } from "@/platform/session/auth";
 
 import { PasswordForm } from "./password-form";
 

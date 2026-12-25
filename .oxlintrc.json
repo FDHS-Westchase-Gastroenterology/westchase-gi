@@ -50,6 +50,9 @@
         "owners": [
           "src/lib/portal/requests/workflow/contracts.ts",
           "src/lib/portal/contracts.ts",
+          "src/platform/session/password-flow.ts",
+          "src/platform/session/roles.ts",
+          "src/platform/session/tours.ts",
           "src/lib/portal/requests/worklist/queue-attention.ts",
           "src/lib/site.ts"
         ]
@@ -160,11 +163,11 @@
         "paths": [
           {
             "name": "postgres",
-            "message": "Run statements through Database.transaction from @/lib/db/client, which sets the service_role role, the 8-second limits and the error scrub. Only src/lib/db and its tests open the driver."
+            "message": "Run statements through Database.transaction from @/platform/database/client, which sets the service_role role, the 8-second limits and the error scrub. Only src/platform/database and its tests open the driver."
           },
           {
             "name": "drizzle-orm/postgres-js",
-            "message": "Build Drizzle inside Database.transaction from @/lib/db/client, never on its own pool. Only src/lib/db and its tests open the driver."
+            "message": "Build Drizzle inside Database.transaction from @/platform/database/client, never on its own pool. Only src/platform/database and its tests open the driver."
           }
         ]
       }
@@ -386,7 +389,7 @@
       }
     },
     {
-      "files": ["src/app/[locale]/**", "src/app/review/**", "src/components/**"],
+      "files": ["src/app/[locale]/**", "src/app/review/**", "src/components/**", "src/design/**"],
       "rules": {
         "import/no-nodejs-modules": "error"
       }
@@ -396,7 +399,9 @@
         "src/app/admin/**/*.ts",
         "src/app/review/ReviewHub.tsx",
         "src/components/**",
+        "src/design/**",
         "src/lib/**",
+        "src/platform/**",
         "src/proxy.ts"
       ],
       "rules": {
@@ -420,7 +425,7 @@
       }
     },
     {
-      "files": ["**/src/lib/db/**", "**/test/unit/db/**", "**/test/db/**"],
+      "files": ["**/src/platform/database/**", "**/test/unit/db/**", "**/test/db/**"],
       "rules": {
         "no-restricted-imports": "off"
       }

@@ -3,8 +3,8 @@
 import { useState } from "react";
 
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
-import { SegmentedControl } from "@/components/ui/segmented-control";
-import type { SegmentedControlOption } from "@/components/ui/segmented-control";
+import { SegmentedControl } from "@/design/ui/segmented-control";
+import type { SegmentedControlOption } from "@/design/ui/segmented-control";
 import { clockMarks, intervalEvery } from "@/lib/portal/scheduling/booking-interval";
 import type { SchedulingSettings } from "@/lib/portal/scheduling/settings-contracts";
 

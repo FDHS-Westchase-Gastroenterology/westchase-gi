@@ -8,8 +8,8 @@ import {
   asJsonObject,
   asJsonString,
   asJsonTimestamp,
-} from "@/lib/json";
-import type { Json } from "@/lib/json";
+} from "@/platform/json";
+import type { Json } from "@/platform/json";
 
 export interface PortalReleaseEngagementRow {
   readonly staffUserId: string;

@@ -2,9 +2,9 @@
 
 import type { RefObject } from "react";
 
-import { Kbd, KbdGroup } from "@/components/ui/kbd";
-import { PopoverTrigger } from "@/components/ui/popover";
-import type { PopoverHandle } from "@/components/ui/popover-behavior";
+import { Kbd, KbdGroup } from "@/design/ui/kbd";
+import { PopoverTrigger } from "@/design/ui/popover";
+import type { PopoverHandle } from "@/design/ui/popover-behavior";
 
 /* The row under the day's grid (issue #351; Figma S5 and its keyboard
    frame): who is not working, on the right, and, once someone has pressed

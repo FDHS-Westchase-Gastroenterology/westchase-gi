@@ -3,7 +3,7 @@
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/design/ui/collapsible";
 
 /* The full record's request details: ui/collapsible under this surface's paint, in home.css under
    `.wgi-disclosure`. home.css owns the panel's height motion too, so the shared panel's own is

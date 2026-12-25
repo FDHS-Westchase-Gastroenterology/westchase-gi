@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useSyncExternalStore } from "react";
 
-import { ChevronLeft } from "@/components/icons";
+import { ChevronLeft } from "@/design/icons";
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -12,7 +12,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarSeparator,
-} from "@/components/ui/sidebar";
+} from "@/design/ui/sidebar";
 
 import { inSettings, SETTINGS_GROUPS, SETTINGS_PANES } from "./settings-panes";
 

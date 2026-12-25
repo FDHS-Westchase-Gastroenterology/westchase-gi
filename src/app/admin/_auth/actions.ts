@@ -6,6 +6,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { recordAudit } from "@/lib/portal/activity/audit";
+import { AUDIT_ACTIONS } from "@/lib/portal/contracts";
+import { landingHref } from "@/lib/portal/onboarding/tours";
+import { serviceClient } from "@/platform/database/service-client";
+import { portalUrl } from "@/platform/http/portal-url";
 import {
   clearPasswordAuthFlow,
   establishPasswordAuthFlow,
@@ -14,13 +18,11 @@ import {
   readPasswordAuthFlow,
   requireRole,
   resolveStaffAuthState,
-} from "@/lib/portal/auth/auth";
-import type { PortalSessionUser, PortalStaffAuthState } from "@/lib/portal/auth/auth";
-import { devSignInEnabled } from "@/lib/portal/auth/dev-sign-in";
-import { AUDIT_ACTIONS } from "@/lib/portal/contracts";
-import type { PasswordAuthFlow } from "@/lib/portal/contracts";
-import { portalUrl, serverClient, serviceClient } from "@/lib/portal/infrastructure/server";
-import { landingHref } from "@/lib/portal/onboarding/tours";
+} from "@/platform/session/auth";
+import type { PortalSessionUser, PortalStaffAuthState } from "@/platform/session/auth";
+import { devSignInEnabled } from "@/platform/session/dev-sign-in";
+import type { PasswordAuthFlow } from "@/platform/session/password-flow";
+import { serverClient } from "@/platform/session/server-client";
 
 export interface LoginActionState {
   error: string | null;

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import { addDays } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import { ConflictList } from "@/app/admin/(portal)/settings/_shared/needs-new-time";
 import {
   QUARTER_HOUR,
@@ -17,6 +16,20 @@ import {
 } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import { SettingsSheet } from "@/app/admin/(portal)/settings/_shared/settings-sheet";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
+import { Plus, X } from "@/design/icons";
+import { Button } from "@/design/ui/button";
+import { CalendarDay } from "@/design/ui/calendar";
+import { Checkbox } from "@/design/ui/checkbox";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
+import { NativeSelect } from "@/design/ui/native-select";
+import { Switch } from "@/design/ui/switch";
+import type {
+  SchedulingSettings,
+  SettingsConflict,
+  SettingsProvider,
+} from "@/lib/portal/scheduling/settings-contracts";
+import { addDays } from "@/platform/time/week-calendar";
+
 import {
   dayProblem,
   draftOf,
@@ -30,24 +43,8 @@ import {
   startDay,
   weekOfDraft,
   weekOn,
-} from "@/app/admin/(portal)/settings/providers/providers-model";
-import type {
-  DraftBlock,
-  WeekDraft,
-  WeekWindow,
-} from "@/app/admin/(portal)/settings/providers/providers-model";
-import { Plus, X } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { CalendarDay } from "@/components/ui/calendar";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
-import { NativeSelect } from "@/components/ui/native-select";
-import { Switch } from "@/components/ui/switch";
-import type {
-  SchedulingSettings,
-  SettingsConflict,
-  SettingsProvider,
-} from "@/lib/portal/scheduling/settings-contracts";
+} from "./providers-model";
+import type { DraftBlock, WeekDraft, WeekWindow } from "./providers-model";
 
 /* Edit hours (issue #352): a provider's whole week, set from a start date.
    Every day is a row: a switch for whether they work it, the office, and

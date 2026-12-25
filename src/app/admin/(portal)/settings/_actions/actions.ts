@@ -1,6 +1,5 @@
 "use server";
 
-import type { Json } from "@/lib/json";
 import {
   addNotificationRecipientMutation,
   changeStaffRoleMutation,
@@ -12,12 +11,13 @@ import {
   toggleNotificationRecipientMutation,
   updateRecipientLabelMutation,
 } from "@/lib/portal/administration/management";
-import { requireRole } from "@/lib/portal/auth/auth";
 import {
   cancelMaintainerInviteMutation,
   inviteMaintainerMutation,
   revokeMaintainerMutation,
 } from "@/lib/portal/website/maintainers";
+import type { Json } from "@/platform/json";
+import { requireRole } from "@/platform/session/auth";
 
 // Server actions are public POST endpoints: each one authenticates as its
 // FIRST statement. The management mutations re-check the same role

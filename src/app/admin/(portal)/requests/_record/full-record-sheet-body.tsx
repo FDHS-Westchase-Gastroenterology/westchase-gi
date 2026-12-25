@@ -13,8 +13,8 @@ import {
   localeLabel,
   TIME_LABELS,
 } from "@/app/admin/(portal)/requests/_presentation/format";
-import { ChevronGlyph } from "@/app/admin/(portal)/requests/_presentation/glyphs";
-import { Button } from "@/components/ui/button";
+import { ChevronGlyph } from "@/design/icons/glyphs";
+import { Button } from "@/design/ui/button";
 import type { FullRecord } from "@/lib/portal/requests/record/contracts";
 
 import { RecordHistory } from "./full-record-history";

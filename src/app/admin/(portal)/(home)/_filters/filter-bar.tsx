@@ -5,9 +5,9 @@ import type { MouseEvent, ReactNode } from "react";
 
 import { suggestionId } from "@/app/admin/(portal)/requests/_queue/home-line";
 import type { FilterSuggestion } from "@/app/admin/(portal)/requests/_queue/home-line";
-import { CalendarRange } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { POPOVER_SHIFT_ONLY } from "@/components/ui/popover-behavior";
+import { CalendarRange } from "@/design/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
+import { POPOVER_SHIFT_ONLY } from "@/design/ui/popover-behavior";
 import {
   datePresets,
   dayLabel,

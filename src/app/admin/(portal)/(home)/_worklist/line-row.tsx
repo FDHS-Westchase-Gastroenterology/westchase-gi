@@ -5,14 +5,14 @@ import type { MouseEvent as ReactMouseEvent } from "react";
 
 import { useTourStep } from "@/app/admin/(portal)/_shell/onboarding/tour-runner";
 import { LineStatusBadge } from "@/app/admin/(portal)/requests/_presentation/badge";
-import { ChevronGlyph, PhoneGlyph } from "@/app/admin/(portal)/requests/_presentation/glyphs";
 import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import type { LandedPhase } from "@/app/admin/(portal)/requests/_queue/landed-request";
 import { cardStaysOpen } from "@/app/admin/(portal)/requests/_record/sheet-coexistence";
 import { RecordCard } from "@/app/admin/(portal)/requests/_workflow/record-card";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { POPOVER_SHIFT_ONLY } from "@/components/ui/popover-behavior";
-import { TableCell, TableRow } from "@/components/ui/table";
+import { ChevronGlyph, PhoneGlyph } from "@/design/icons/glyphs";
+import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
+import { POPOVER_SHIFT_ONLY } from "@/design/ui/popover-behavior";
+import { TableCell, TableRow } from "@/design/ui/table";
 
 import { useCardDetach } from "./use-card-detach";
 

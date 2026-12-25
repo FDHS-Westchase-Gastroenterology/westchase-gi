@@ -4,7 +4,7 @@
 
 import { z } from "zod";
 
-import { jsonObjectSchema, jsonSchema } from "@/lib/json";
+import { jsonObjectSchema, jsonSchema } from "@/platform/json";
 
 const timestampSchema = z.iso.datetime({ offset: true });
 

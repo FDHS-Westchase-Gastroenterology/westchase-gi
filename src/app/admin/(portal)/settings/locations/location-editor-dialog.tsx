@@ -19,11 +19,11 @@ import type {
   SettingsSend,
   SettingsUndo,
 } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
-import { Button } from "@/components/ui/button";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@/design/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/design/ui/field";
+import { Input } from "@/design/ui/input";
+import { NativeSelect } from "@/design/ui/native-select";
+import { Switch } from "@/design/ui/switch";
 import type {
   SettingsAdjusted,
   SettingsConflict,

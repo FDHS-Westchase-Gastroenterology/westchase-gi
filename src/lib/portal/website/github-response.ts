@@ -1,5 +1,5 @@
-import { jsonSchema } from "@/lib/json";
-import type { Json } from "@/lib/json";
+import { jsonSchema } from "@/platform/json";
+import type { Json } from "@/platform/json";
 
 export class GitHubApiError extends Error {
   readonly status: number | null;

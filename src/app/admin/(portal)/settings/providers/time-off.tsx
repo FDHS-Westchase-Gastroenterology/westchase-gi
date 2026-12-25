@@ -4,7 +4,6 @@ import { CalendarOffIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { endMinute, practiceMinute } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import {
   QUARTER_HOUR,
   appointmentCount,
@@ -16,13 +15,9 @@ import {
   timeOffDays,
 } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
-import {
-  timeOffDetail,
-  upcomingTimeOff,
-} from "@/app/admin/(portal)/settings/providers/providers-model";
-import { ChevronDown, Ellipsis, Plus } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { CalendarSpan } from "@/components/ui/calendar";
+import { ChevronDown, Ellipsis, Plus } from "@/design/icons";
+import { Button } from "@/design/ui/button";
+import { CalendarSpan } from "@/design/ui/calendar";
 import {
   Menu,
   MenuContent,
@@ -31,16 +26,19 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   MenuTrigger,
-} from "@/components/ui/menu";
-import { NativeSelect } from "@/components/ui/native-select";
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
-import { Switch } from "@/components/ui/switch";
+} from "@/design/ui/menu";
+import { NativeSelect } from "@/design/ui/native-select";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
+import { Switch } from "@/design/ui/switch";
 import { TIME_OFF_REASONS } from "@/lib/portal/scheduling/settings-contracts";
 import type {
   SchedulingSettings,
   SettingsProvider,
   TimeOffReason,
 } from "@/lib/portal/scheduling/settings-contracts";
+import { endMinute, practiceMinute } from "@/platform/time/week-calendar";
+
+import { timeOffDetail, upcomingTimeOff } from "./providers-model";
 
 /* A provider's time off (issue #352, Figma St2). Upcoming entries list
    soonest first, each removable with Undo. Add time off opens a popover

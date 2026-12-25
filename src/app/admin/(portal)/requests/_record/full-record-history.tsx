@@ -13,21 +13,21 @@ import {
   RotateCcw,
   Undo2,
   Voicemail,
-} from "@/components/icons";
+} from "@/design/icons";
 import {
   Popover,
   PopoverArrow,
   PopoverContent,
   PopoverTitle,
   PopoverTrigger,
-} from "@/components/ui/popover";
-import { createPopoverHandle, usePopoverHoverIntent } from "@/components/ui/popover-behavior";
+} from "@/design/ui/popover";
+import { createPopoverHandle, usePopoverHoverIntent } from "@/design/ui/popover-behavior";
 import {
   ScrollArea,
   ScrollAreaThumb,
   ScrollAreaViewport,
   ScrollBar,
-} from "@/components/ui/scroll-area";
+} from "@/design/ui/scroll-area";
 
 import type { HistoryDay, HistoryIcon, HistoryRow } from "./record-sections";
 import { CARD } from "./sheet-coexistence";

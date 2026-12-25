@@ -1,7 +1,7 @@
 import Link from "next/link";
 
-import { Plus, Users } from "@/components/icons";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { Plus, Users } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
 import {
   Empty,
   EmptyContent,
@@ -9,7 +9,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/ui/empty";
+} from "@/design/ui/empty";
 
 /* The day before the practice has any providers (issue #351; Figma S5,
    no-providers frames): the hours stay, and a card says how days arrive.

@@ -11,8 +11,6 @@ const WEEK_PARAM = z.iso
   .date()
   .refine((date) => /^2[01]/u.test(date) && new Date(`${date}T12:00:00Z`).getUTCDay() === 0);
 const DAY_PARAM = z.iso.date().refine((date) => /^2[01]/u.test(date));
-const PROVIDER_ID = z.uuid();
-const PROVIDERS_PARAM = z.string().catch("");
 
 const MONTH_NAME = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" });
 const CARD_DAY = new Intl.DateTimeFormat("en-US", {
@@ -81,23 +79,8 @@ export function dayTitle(date: string): string {
   return DAY_TITLE.format(noon(date));
 }
 
-/** The day view of `date`, or of the practice's today when null. */
-export function dayHref(date: string | null): string {
-  return date === null ? "/admin/schedule?view=day" : `/admin/schedule?view=day&date=${date}`;
-}
-
 export function shiftWeek(weekStart: string, by: number): string | null {
   return parseWeekStart(addDays(weekStart, by * 7));
-}
-
-/** Provider ids from `?providers=a,b,c`: well-formed, distinct, in order. */
-export function parseProviderIds(value: string | readonly string[] | undefined): string[] {
-  const ids = new Set<string>();
-  for (const part of PROVIDERS_PARAM.parse(value).split(",")) {
-    const id = part.trim().toLowerCase();
-    if (PROVIDER_ID.safeParse(id).success) ids.add(id);
-  }
-  return [...ids];
 }
 
 /** Minutes since the practice day's midnight, 0–1439. */
@@ -146,44 +129,6 @@ export function appointmentAt(startsAt: string): string {
   return `${CARD_DAY.format(new Date(startsAt))} at ${practiceTime(startsAt)}`;
 }
 
-/** "Chang" from "Dr. John Chang"; "Ricardo" from "Yanessa Ricardo, APRN". */
-export function surnameOf(name: string): string {
-  const words = name.split(",")[0].trim().split(/\s+/u);
-  return words.at(-1) ?? name;
-}
-
-/** "JC" from "Dr. John Chang"; "YR" from "Yanessa Ricardo, APRN". */
-export function initialsOf(name: string): string {
-  const words = name
-    .split(",")[0]
-    .trim()
-    .split(/\s+/u)
-    .filter((word) => !/^(dr|mr|mrs|ms|mx)\.?$/iu.test(word));
-  const first = words[0]?.[0] ?? "";
-  const last = words.length > 1 ? (words.at(-1)?.[0] ?? "") : "";
-  return `${first}${last}`.toUpperCase();
-}
-
-/** Which providers the week shows: two or three active `providers=`
-    compare in the order given; otherwise an active `provider=`, then the
-    remembered provider while still active, then the first active one. */
-export function weekProviderIds(
-  choice: Readonly<{
-    activeIds: readonly string[];
-    providers: string | readonly string[] | undefined;
-    provider: string | readonly string[] | undefined;
-    remembered: string | null;
-  }>,
-): string[] {
-  const active = new Set(choice.activeIds);
-  const compared = parseProviderIds(choice.providers).filter((id) => active.has(id));
-  if (compared.length >= 2) return compared.slice(0, 3);
-  const single = parseProviderIds(choice.provider).find((id) => active.has(id));
-  if (single !== undefined) return [single];
-  if (choice.remembered !== null && active.has(choice.remembered)) return [choice.remembered];
-  return choice.activeIds.slice(0, 1);
-}
-
 /** "September 13 – 19", or "September 27 – October 3" across a month. */
 export function weekRange(weekStart: string): string {
   const last = addDays(weekStart, 6);
@@ -194,14 +139,6 @@ export function weekRange(weekStart: string): string {
   return from === until
     ? `${from} ${fromDay} – ${untilDay}`
     : `${from} ${fromDay} – ${until} ${untilDay}`;
-}
-
-export function weekHref(week: string | null, providerIds: readonly string[]): string {
-  const params = new URLSearchParams({ view: "week" });
-  if (week !== null) params.set("week", week);
-  if (providerIds.length === 1) params.set("provider", providerIds[0]);
-  else if (providerIds.length > 1) params.set("providers", providerIds.join(","));
-  return `/admin/schedule?${params.toString().replaceAll("%2C", ",")}`;
 }
 
 /** The month the week mostly sits in: the one holding its Wednesday. */

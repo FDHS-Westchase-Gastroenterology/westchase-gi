@@ -10,7 +10,7 @@ import {
 } from "react-zoom-pan-pinch";
 import type { ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
 
-import { Download, Maximize, X, ZoomIn, ZoomOut } from "@/components/icons";
+import { Download, Maximize, X, ZoomIn, ZoomOut } from "@/design/icons";
 
 interface CardImage {
   src: string;

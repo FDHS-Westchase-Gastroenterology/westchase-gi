@@ -9,10 +9,10 @@ import { inspect } from "node:util";
 import { DrizzleQueryError } from "drizzle-orm";
 import postgres from "postgres";
 
-import { openDatabase } from "@/lib/db/client";
-import { DatabaseFailure, databaseError } from "@/lib/db/failure";
-import { rpc } from "@/lib/db/rpc";
 import { readActivity } from "@/lib/portal/activity/activity";
+import { openDatabase } from "@/platform/database/client";
+import { DatabaseFailure, databaseError } from "@/platform/database/failure";
+import { rpc } from "@/platform/database/rpc";
 
 const sentinel = process.env.SCRUB_SENTINEL ?? "";
 const postgresUrl = process.env.POSTGRES_URL?.trim() ?? "";

@@ -2,7 +2,7 @@ import Image from "next/image";
 
 import { FlyerDownloadMenu } from "@/app/admin/(portal)/review-flyers/_downloads/flyer-download-menu";
 import { FlyerPrintButton } from "@/app/admin/(portal)/review-flyers/_printing/flyer-output";
-import { Printer } from "@/components/icons";
+import { Printer } from "@/design/icons";
 import type { ReviewFlyer } from "@/lib/reviews/review-flyers";
 
 import { assetUrl, flyerCodeFile } from "./flyer-files";

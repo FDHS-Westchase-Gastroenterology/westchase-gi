@@ -5,9 +5,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import type { AuditEntry } from "@/app/admin/(portal)/audit/_activity/audit-sentences";
-import { asJsonObject, asJsonString, jsonSchema } from "@/lib/json";
-import type { Json } from "@/lib/json";
 import { AUDIT_ACTIONS } from "@/lib/portal/contracts";
+import { asJsonObject, asJsonString, jsonSchema } from "@/platform/json";
+import type { Json } from "@/platform/json";
 
 const auditEntrySchema = z.object({
   id: z.string(),

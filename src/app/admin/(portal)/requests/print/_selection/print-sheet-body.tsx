@@ -13,10 +13,10 @@ import { useFilterEditing } from "@/app/admin/(portal)/(home)/_filters/use-filte
 import { LineStatusBadge } from "@/app/admin/(portal)/requests/_presentation/badge";
 import { applyFilters, closedTailCut } from "@/app/admin/(portal)/requests/_queue/home-line";
 import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Kbd, KbdGroup } from "@/components/ui/kbd";
-import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { TableRovingBody, TableRovingControl, TableRovingRow } from "@/components/ui/table-roving";
+import { Checkbox } from "@/design/ui/checkbox";
+import { Kbd, KbdGroup } from "@/design/ui/kbd";
+import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/design/ui/table";
+import { TableRovingBody, TableRovingControl, TableRovingRow } from "@/design/ui/table-roving";
 import { readActiveFilters, withParam } from "@/lib/portal/requests/filters";
 import type { ActiveFilter, FilterKey } from "@/lib/portal/requests/filters";
 

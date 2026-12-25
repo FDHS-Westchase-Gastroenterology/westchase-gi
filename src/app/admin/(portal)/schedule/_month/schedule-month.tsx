@@ -22,21 +22,18 @@ import type {
 } from "react";
 import type { DayProps, MonthGridProps } from "react-day-picker";
 
-import {
-  dayHref,
-  weekHref,
-  weekStartOf,
-} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import { dayHref, weekHref } from "@/app/admin/(portal)/_shared/calendar/schedule-links";
 import {
   ScheduleArrow,
   ScheduleToolsWithShortcuts,
   usePendingSection,
 } from "@/app/admin/(portal)/schedule/_navigation/schedule-toolbar";
-import { ChevronLeft, ChevronRight } from "@/components/icons";
-import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverTrigger } from "@/components/ui/popover";
-import { createPopoverHandle, usePopoverHoverIntent } from "@/components/ui/popover-behavior";
-import type { PopoverHandle } from "@/components/ui/popover-behavior";
+import { ChevronLeft, ChevronRight } from "@/design/icons";
+import { Calendar } from "@/design/ui/calendar";
+import { Popover, PopoverTrigger } from "@/design/ui/popover";
+import { createPopoverHandle, usePopoverHoverIntent } from "@/design/ui/popover-behavior";
+import type { PopoverHandle } from "@/design/ui/popover-behavior";
+import { weekStartOf } from "@/platform/time/week-calendar";
 
 import { CellBody, DayPreviewPopup, Legend } from "./month-day-preview";
 import type { DayPreview, ScheduleCell, ScheduleMonth } from "./schedule-model";

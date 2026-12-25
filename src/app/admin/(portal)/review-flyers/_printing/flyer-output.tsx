@@ -3,9 +3,9 @@
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
-import { useOutputGuard } from "@/app/admin/(portal)/_shared/output/output-feedback";
 import { usePortalFeedback } from "@/app/admin/(portal)/_shell/feedback/portal-feedback";
-import { Button } from "@/components/ui/button";
+import { useOutputGuard } from "@/design/output-feedback";
+import { Button } from "@/design/ui/button";
 
 import type { PrintTarget } from "./print-marks";
 import { printFlyers } from "./print-marks";

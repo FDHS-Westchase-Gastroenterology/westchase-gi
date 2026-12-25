@@ -18,9 +18,9 @@ import { RecordSheetFrame } from "@/app/admin/(portal)/requests/_record/record-s
 import { useRecordRead } from "@/app/admin/(portal)/requests/_record/use-record-read";
 import { RecordCard } from "@/app/admin/(portal)/requests/_workflow/record-card";
 import type { CardAnswer } from "@/app/admin/(portal)/requests/_workflow/record-card-model";
-import { Calendar, ChevronRight, Plus } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent } from "@/components/ui/popover";
+import { Calendar, ChevronRight, Plus } from "@/design/icons";
+import { Button } from "@/design/ui/button";
+import { Popover, PopoverContent } from "@/design/ui/popover";
 import type { FullRecord } from "@/lib/portal/requests/record/contracts";
 
 import { cameToUs, notBookedText } from "./patient-record-model";

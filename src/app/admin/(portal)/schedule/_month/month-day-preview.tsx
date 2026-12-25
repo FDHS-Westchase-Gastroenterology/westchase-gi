@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 
-import { ChevronRight } from "@/components/icons";
-import { PopoverArrow, PopoverContent, PopoverTitle } from "@/components/ui/popover";
+import { ChevronRight } from "@/design/icons";
+import { PopoverArrow, PopoverContent, PopoverTitle } from "@/design/ui/popover";
 
 import type { DayPreview, ScheduleCell } from "./schedule-model";
 

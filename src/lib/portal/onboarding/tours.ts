@@ -3,7 +3,7 @@
    the page wins, so a step whose control is missing (no requests yet, no visits today) points at
    the screen's empty state and the tour keeps going. The tip copy is final in the frames. */
 
-import type { StaffTour } from "@/lib/portal/contracts";
+import type { StaffTour } from "@/platform/session/tours";
 
 export type TourIcon = "home" | "clipboard" | "calendar" | "check" | "clock" | "users" | "mail";
 

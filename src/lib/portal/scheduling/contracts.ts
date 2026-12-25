@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { REQUEST_LOCATIONS } from "@/lib/portal/contracts";
 import { REQUEST_STATES } from "@/lib/portal/requests/workflow/contracts";
+import { appointmentStartSchema } from "@/platform/time/time";
 
 import type {
   canPlaceOutcomeSchema,
@@ -19,7 +20,6 @@ import type {
   monthSummaryOutcomeSchema,
   monthAvailabilityOutcomeSchema,
 } from "./read-contracts";
-import { appointmentStartSchema } from "./time";
 
 export const schedulingVersionSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 export const schedulingTimestampSchema = z.iso.datetime({ offset: true });

@@ -1,9 +1,4 @@
 import {
-  addDays,
-  endMinute,
-  practiceMinute,
-} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
-import {
   clockRange,
   placeName,
   reasonLabel,
@@ -15,6 +10,7 @@ import type {
   SettingsLocation,
   SettingsProvider,
 } from "@/lib/portal/scheduling/settings-contracts";
+import { addDays, endMinute, practiceMinute } from "@/platform/time/week-calendar";
 
 /* Providers in Settings (issue #352, Figma St1): a provider's week as it
    stands and as it is planned, and the draft the Edit hours sheet works on.

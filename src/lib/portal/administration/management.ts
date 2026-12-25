@@ -5,18 +5,20 @@ import { createHmac, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { jsonObjectSchema } from "@/lib/json";
-import type { Json } from "@/lib/json";
 import { recordAudit } from "@/lib/portal/activity/audit";
-import { requireRole } from "@/lib/portal/auth/auth";
-import { AUDIT_ACTIONS, NOTIFICATION_TEST_RATE_LIMIT, STAFF_ROLES } from "@/lib/portal/contracts";
-import type { PasswordAuthFlow } from "@/lib/portal/contracts";
-import type { DeliveryOutcome } from "@/lib/portal/email/email";
-import { sendPortalEmail } from "@/lib/portal/email/email-provider";
-import { portalUrl, serviceClient, serviceRoleKey } from "@/lib/portal/infrastructure/server";
-import type { ServiceClient } from "@/lib/portal/infrastructure/server";
+import { AUDIT_ACTIONS, NOTIFICATION_TEST_RATE_LIMIT } from "@/lib/portal/contracts";
 import { sendTestNotifications } from "@/lib/portal/requests/intake/intake-notification";
 import type { StaffProfileRow } from "@/lib/portal/rows";
+import { serviceClient, serviceRoleKey } from "@/platform/database/service-client";
+import type { ServiceClient } from "@/platform/database/service-client";
+import type { DeliveryOutcome } from "@/platform/email/email";
+import { sendPortalEmail } from "@/platform/email/email-provider";
+import { portalUrl } from "@/platform/http/portal-url";
+import { jsonObjectSchema } from "@/platform/json";
+import type { Json } from "@/platform/json";
+import { requireRole } from "@/platform/session/auth";
+import type { PasswordAuthFlow } from "@/platform/session/password-flow";
+import { STAFF_ROLES } from "@/platform/session/roles";
 
 import { sendRecipientConfirmation, sendStaffSetupLink } from "./management-email";
 import {

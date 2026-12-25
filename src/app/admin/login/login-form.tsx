@@ -5,9 +5,9 @@ import { useActionState, useState } from "react";
 import { loginAction } from "@/app/admin/_auth/actions";
 import type { LoginActionState } from "@/app/admin/_auth/actions";
 import { ResetRequestForm } from "@/app/admin/forgot-password/reset-request-form";
-import { Button } from "@/components/ui/button";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/design/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/design/ui/field";
+import { Input } from "@/design/ui/input";
 import { signInIdentifierField } from "@/lib/portal/help/staff-language";
 
 const INITIAL_STATE: LoginActionState = { error: null };

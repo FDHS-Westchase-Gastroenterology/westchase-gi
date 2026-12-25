@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { Activity, Calendar, CircleHelp, FileText, Home, Settings } from "@/components/icons";
+import { Activity, Calendar, CircleHelp, FileText, Home, Settings } from "@/design/icons";
 import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-} from "@/components/ui/sidebar";
+} from "@/design/ui/sidebar";
 
 import { SettingsNav } from "./settings-nav";
 import { inSettings } from "./settings-panes";

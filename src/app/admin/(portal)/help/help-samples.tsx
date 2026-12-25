@@ -1,9 +1,9 @@
 import type { ComponentType } from "react";
 
-import { Search } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
-import { Kbd } from "@/components/ui/kbd";
-import { Switch } from "@/components/ui/switch";
+import { Search } from "@/design/icons";
+import { Badge } from "@/design/ui/badge";
+import { Kbd } from "@/design/ui/kbd";
+import { Switch } from "@/design/ui/switch";
 import type { HelpSampleId } from "@/lib/portal/help/help-topics";
 
 /* The live samples beside each Help topic (issue #358, Figma U4): the

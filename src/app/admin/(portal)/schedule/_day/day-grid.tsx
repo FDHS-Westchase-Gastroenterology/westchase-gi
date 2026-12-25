@@ -3,15 +3,15 @@
 import { useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from "react";
 
-import { practiceTime } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import type { WeekCardPayload } from "@/app/admin/(portal)/schedule/_appointments/week-cards";
 import { nowOffset } from "@/app/admin/(portal)/schedule/_grid/week-hours";
 import { useMinuteClock } from "@/app/admin/(portal)/schedule/_navigation/minute-clock";
 import { useOpenRecordVisits } from "@/app/admin/(portal)/schedule/_search/schedule-people";
-import { Check } from "@/components/icons";
 import { TypeIcon } from "@/components/patterns/type-icon";
-import { PopoverTrigger } from "@/components/ui/popover";
-import type { PopoverHandle } from "@/components/ui/popover-behavior";
+import { Check } from "@/design/icons";
+import { PopoverTrigger } from "@/design/ui/popover";
+import type { PopoverHandle } from "@/design/ui/popover-behavior";
+import { practiceTime } from "@/platform/time/week-calendar";
 
 import { DropMark, LiftedCard, useDayDrag } from "./day-drag";
 import type { DayDrag, DayDropHandler } from "./day-drag";

@@ -1,15 +1,16 @@
 import Link from "next/link";
 
 import { startTourAction } from "@/app/admin/(portal)/_shell/onboarding/tour-actions";
-import { buttonVariants } from "@/components/ui/button-variants";
-import { Kbd, KbdGroup } from "@/components/ui/kbd";
-import { requireRole } from "@/lib/portal/auth/auth";
-import { toursForRole } from "@/lib/portal/contracts";
-import type { StaffRole, StaffTour } from "@/lib/portal/contracts";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { Kbd, KbdGroup } from "@/design/ui/kbd";
 import { HELP_SHORTCUTS, spokenKeys } from "@/lib/portal/help/schedule-shortcut-list";
 import { TOUR_LABELS, TOUR_SUMMARIES } from "@/lib/portal/onboarding/tours";
 import { WEBSITE_CHANGE_HREF } from "@/lib/portal/website/website-custody";
 import { site } from "@/lib/site";
+import { requireRole } from "@/platform/session/auth";
+import type { StaffRole } from "@/platform/session/roles";
+import { toursForRole } from "@/platform/session/tours";
+import type { StaffTour } from "@/platform/session/tours";
 
 import { HelpContent } from "./help-content";
 

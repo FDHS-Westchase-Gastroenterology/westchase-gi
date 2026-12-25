@@ -493,7 +493,7 @@
   }
 
   /* Buttons live in the component system now: the recipe is
-     src/components/ui/button-variants.ts, and a scope assigns its
+     src/design/ui/button-variants.ts, and a scope assigns its
      temperament through the --btn-* knobs (see .portal-scope). */
 
   /* Latin-order islands inside RTL text (phone numbers, the practice's

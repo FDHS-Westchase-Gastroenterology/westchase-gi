@@ -3,9 +3,9 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
-import { PortalAuthorizationError, requireRole } from "@/lib/portal/auth/auth";
 import { reviewFlyerArchiveName, reviewFlyers } from "@/lib/reviews/review-flyers";
 import { storeZip } from "@/lib/reviews/store-zip";
+import { PortalAuthorizationError, requireRole } from "@/platform/session/auth";
 
 /* One flyer's PDF, SVG and PNG as one .zip (issue #357), built on request
    from the files in private/review-flyers, so no archive is ever kept. The

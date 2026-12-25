@@ -2,7 +2,7 @@
 
 import type { Ref } from "react";
 
-import { CircleAlert } from "@/components/icons";
+import { CircleAlert } from "@/design/icons";
 import type { CreateStaffRequestActionState } from "@/lib/portal/contracts";
 
 export type StaffRequestErrorCode = Extract<

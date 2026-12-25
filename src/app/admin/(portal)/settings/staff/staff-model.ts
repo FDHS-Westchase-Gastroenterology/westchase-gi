@@ -1,5 +1,5 @@
-import type { StaffRole } from "@/lib/portal/contracts";
-import { PRACTICE_TIME_ZONE } from "@/lib/portal/scheduling/time";
+import type { StaffRole } from "@/platform/session/roles";
+import { PRACTICE_TIME_ZONE } from "@/platform/time/time";
 
 /* Staff access (issue #355, Figma St4): the words a row and the invite
    sheet use. Dates read in the practice's time zone, against the `now` the

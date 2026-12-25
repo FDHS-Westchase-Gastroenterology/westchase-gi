@@ -9,14 +9,9 @@ import { z } from "zod";
 
 import { locales } from "@/lib/site";
 import type { Locale } from "@/lib/site";
+import { isMailbox } from "@/platform/text/mailbox";
 
 import { RELEASE_AUDIT_ACTIONS } from "./releases/release-state";
-
-const mailboxSchema = z.email().max(254);
-
-export function isMailbox(value: string): boolean {
-  return mailboxSchema.safeParse(value).success;
-}
 
 export const REQUEST_FIELD_LIMITS = {
   name: 120,
@@ -30,48 +25,6 @@ export type RequestLocation = (typeof REQUEST_LOCATIONS)[number];
 
 export const REQUEST_TIMES = ["any", "morning", "afternoon"] as const;
 export type RequestTime = (typeof REQUEST_TIMES)[number];
-
-export const STAFF_ROLES = ["admin", "staff"] as const;
-export type StaffRole = (typeof STAFF_ROLES)[number];
-
-export function parseStaffRole(raw: string): StaffRole | null {
-  return STAFF_ROLES.find((role) => role === raw) ?? null;
-}
-
-/** The first-sign-in tours (staff_tours.tour). Front desk accounts take only their own. */
-export const STAFF_TOURS = ["front_desk", "admin"] as const;
-export type StaffTour = (typeof STAFF_TOURS)[number];
-export const STAFF_TOUR_STATUSES = ["pending", "finished", "skipped"] as const;
-export type StaffTourStatus = (typeof STAFF_TOUR_STATUSES)[number];
-
-/** The tour that starts on a role's first sign-in. */
-export function roleTour(role: StaffRole): StaffTour {
-  return role === "admin" ? "admin" : "front_desk";
-}
-
-/** The tours a role may take: an admin may take both. Mirrors portal_set_staff_tour. */
-export function toursForRole(role: StaffRole): readonly StaffTour[] {
-  return role === "admin" ? STAFF_TOURS : ["front_desk"];
-}
-
-export function parseStaffTour(raw: string): StaffTour | null {
-  return STAFF_TOURS.find((tour) => tour === raw) ?? null;
-}
-
-/** The two one-time-link flows that may set a password (spec: staff onboarding and recovery). */
-export const PASSWORD_AUTH_FLOWS = ["invite", "recovery"] as const;
-export type PasswordAuthFlow = (typeof PASSWORD_AUTH_FLOWS)[number];
-
-export function parsePasswordAuthFlow(raw: string): PasswordAuthFlow | null {
-  return PASSWORD_AUTH_FLOWS.find((flow) => flow === raw) ?? null;
-}
-
-export const RESET_REQUEST_MESSAGE =
-  "If an active staff account exists for that email, you’ll receive a password reset link.";
-
-// This mirrors the intended hosted Auth setting and the committed local
-// Configuration. Development and Production are still verified separately.
-export const PASSWORD_RESET_RESEND_COOLDOWN_SECONDS = 60;
 
 /**
  * Validation rules mirror the client rules the form applies: name required,

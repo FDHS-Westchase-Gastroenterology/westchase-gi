@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ArrowRight } from "@/components/icons";
 import { ArticleBody } from "@/components/patient/content/ArticleBody";
 import { JsonLd } from "@/components/patient/JsonLd";
 import { Reveal } from "@/components/patterns/Reveal";
 import { TextBand } from "@/components/patterns/TextBand";
+import { ArrowRight } from "@/design/icons";
 import { blogPosts, formatPosted, getPost } from "@/lib/patient-site/content/blog";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { pageMetadata } from "@/lib/patient-site/metadata";

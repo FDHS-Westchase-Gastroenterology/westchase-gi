@@ -6,11 +6,9 @@ import { z } from "zod";
 import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import { lineFor } from "@/app/admin/(portal)/requests/_queue/home-line-for";
 import { fetchWorkedRow } from "@/app/admin/(portal)/requests/_queue/queue";
-import { requireRole } from "@/lib/portal/auth/auth";
 import { fetchStaffNameMap } from "@/lib/portal/auth/staff-identity";
 import type { ClinicalOutcome } from "@/lib/portal/clinical/contracts";
 import { executeClinicalOperation } from "@/lib/portal/clinical/service";
-import { serviceClient } from "@/lib/portal/infrastructure/server";
 import type { FoundPerson, PatientSummary, PatientVisit } from "@/lib/portal/patients/contracts";
 import { findPeople, readPatient, searchPatients } from "@/lib/portal/patients/reads";
 import type { SchedulingFailureCode, SchedulingOutcome } from "@/lib/portal/scheduling/contracts";
@@ -19,6 +17,8 @@ import {
   executeSchedulingOperation,
   readSchedulingSettings,
 } from "@/lib/portal/scheduling/service";
+import { serviceClient } from "@/platform/database/service-client";
+import { requireRole } from "@/platform/session/auth";
 
 import type {
   WeekAppointmentCommand,

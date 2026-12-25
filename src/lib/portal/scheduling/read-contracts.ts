@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { appointmentTimeSchema } from "@/platform/time/time";
+
 import {
   appointmentStatusSchema,
   appointmentTypeIconSchema,
@@ -11,7 +13,6 @@ import {
   schedulingVersionSchema,
   dateSchema,
 } from "./contracts";
-import { appointmentTimeSchema } from "./time";
 
 export const schedulingSummarySchema = z.object({
   id: z.uuid(),

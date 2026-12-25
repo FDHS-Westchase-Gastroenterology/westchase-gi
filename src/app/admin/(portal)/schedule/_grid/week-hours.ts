@@ -1,9 +1,5 @@
-import {
-  endMinute,
-  practiceDate,
-  practiceMinute,
-} from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import type { WeekDay } from "@/lib/portal/scheduling/grid-contracts";
+import { endMinute, practiceDate, practiceMinute } from "@/platform/time/week-calendar";
 
 /* The week grid's hours (issue #345): which hours the grid shows, where a
    span sits in them, and where now is. Every position is in practice-local

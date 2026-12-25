@@ -9,7 +9,7 @@ import {
   TECHNICAL_RECORD_SUMMARY_ID,
   technicalRecordHref,
 } from "@/app/admin/(portal)/audit/_activity/activity-model";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { buttonVariants } from "@/design/ui/button-variants";
 
 /* The Technical record's pages (issue #357): the stored audit rows, 100 a
    page, for administrators. The links keep their real href, so paging works

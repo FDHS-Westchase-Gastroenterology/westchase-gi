@@ -13,14 +13,14 @@ import type { ReactNode } from "react";
 import { requestCount, tourRowId } from "@/app/admin/(portal)/requests/_queue/home-line";
 import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import { useLanded } from "@/app/admin/(portal)/requests/_queue/landed-request";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/design/ui/card";
 import {
   ScrollArea,
   ScrollAreaThumb,
   ScrollAreaViewport,
   ScrollBar,
-} from "@/components/ui/scroll-area";
-import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+} from "@/design/ui/scroll-area";
+import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/design/ui/table";
 
 import { LineRow } from "./line-row";
 

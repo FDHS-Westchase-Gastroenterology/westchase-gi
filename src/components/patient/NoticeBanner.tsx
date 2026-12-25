@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback } from "react";
 
-import { X } from "@/components/icons";
+import { X } from "@/design/icons";
 import { BANNER_KEY } from "@/lib/site";
 import type { Locale } from "@/lib/site";
 import { routeTemplateFor, track } from "@/lib/telemetry/telemetry-client";

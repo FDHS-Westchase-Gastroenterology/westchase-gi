@@ -2,8 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
-import type { PortalSessionUser } from "@/lib/portal/auth/auth";
-import { serviceClient } from "@/lib/portal/infrastructure/server";
+import { serviceClient } from "@/platform/database/service-client";
+import type { PortalSessionUser } from "@/platform/session/auth";
 
 import {
   derivePortalReleaseState,

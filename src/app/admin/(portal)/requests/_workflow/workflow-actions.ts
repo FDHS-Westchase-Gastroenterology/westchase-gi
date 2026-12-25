@@ -2,9 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 
-import { requireRole } from "@/lib/portal/auth/auth";
-import { serviceClient } from "@/lib/portal/infrastructure/server";
-import type { FollowUpChoice } from "@/lib/portal/requests/business-time";
 import type { RequestCommandInput } from "@/lib/portal/requests/workflow/command-intent";
 import { executeRequestCommand } from "@/lib/portal/requests/workflow/commands";
 import { contactCompletionInputSchema } from "@/lib/portal/requests/workflow/contact-completion";
@@ -14,6 +11,9 @@ import type {
   CommandOutcome,
   ContactOutcome,
 } from "@/lib/portal/requests/workflow/contracts";
+import { serviceClient } from "@/platform/database/service-client";
+import { requireRole } from "@/platform/session/auth";
+import type { FollowUpChoice } from "@/platform/time/business-time";
 
 interface Common {
   readonly requestId: string;

@@ -4,9 +4,9 @@ import { cn } from "cn";
 import { useId, useRef, useState } from "react";
 
 import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
-import { Printer } from "@/components/icons";
-import { buttonVariants } from "@/components/ui/button-variants";
-import { PopoverContainer } from "@/components/ui/popover-behavior";
+import { Printer } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { PopoverContainer } from "@/design/ui/popover-behavior";
 
 import { PrintSheetBody } from "./print-sheet-body";
 

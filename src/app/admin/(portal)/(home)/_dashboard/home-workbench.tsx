@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
 import { AddAppointmentDialog } from "@/app/admin/(portal)/requests/new/add-appointment-dialog";
 import { PrintRequestsSheet } from "@/app/admin/(portal)/requests/print/_selection/print-requests-sheet";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { buttonVariants } from "@/design/ui/button-variants";
 
 import { HomeDashboard } from "./home-dashboard";
 

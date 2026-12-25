@@ -1,5 +1,5 @@
 import type { HomeSheetChangeDetails } from "@/app/admin/(portal)/requests/_presentation/sheet";
-import type { PopoverChangeDetails } from "@/components/ui/popover-behavior";
+import type { PopoverChangeDetails } from "@/design/ui/popover-behavior";
 
 /* The surfaces that share the screen, and the rules for dismissing each.
    The full-record sheet is the record's inspector — undimmed and

@@ -1,7 +1,7 @@
 import { cn } from "cn";
 
-import { Clock, Mail, MapPin, MessageSquare, Phone, Printer } from "@/components/icons";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { Clock, Mail, MapPin, MessageSquare, Phone, Printer } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
 import type { Dictionary } from "@/lib/patient-site/localization/i18n";
 import { site, directionsUrl, formatOfficeHours } from "@/lib/site";
 import type { Locale } from "@/lib/site";

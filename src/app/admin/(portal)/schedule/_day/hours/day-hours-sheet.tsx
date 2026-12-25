@@ -6,8 +6,6 @@ import { startTransition, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import { toast } from "sonner";
 
-import { endMinute, practiceTime } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
-import { keepTabInDialog } from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
 import {
   QUARTER_HOUR,
   clockOf,
@@ -19,23 +17,18 @@ import {
 } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import type { MinuteSpan } from "@/app/admin/(portal)/settings/providers/providers-model";
 import { rulerAt } from "@/app/admin/(portal)/settings/providers/providers-model";
-import { Calendar, ChevronDown, Clock, MapPin, Repeat } from "@/components/icons";
-import { Button } from "@/components/ui/button";
 import { HelpButton } from "@/components/ui/help-button";
-import {
-  Menu,
-  MenuContent,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuTrigger,
-} from "@/components/ui/menu";
-import { PopoverContainer } from "@/components/ui/popover-behavior";
-import { SegmentedControl } from "@/components/ui/segmented-control";
-import type { SegmentedControlOption } from "@/components/ui/segmented-control";
-import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
-import { showUndoToast } from "@/components/ui/undo-toast";
-import type { UndoResult } from "@/components/ui/undo-toast";
+import { keepTabInDialog } from "@/design/dialog-focus";
+import { Calendar, ChevronDown, Clock, MapPin, Repeat } from "@/design/icons";
+import { Button } from "@/design/ui/button";
+import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/design/ui/menu";
+import { PopoverContainer } from "@/design/ui/popover-behavior";
+import { SegmentedControl } from "@/design/ui/segmented-control";
+import type { SegmentedControlOption } from "@/design/ui/segmented-control";
+import { Slider } from "@/design/ui/slider";
+import { Switch } from "@/design/ui/switch";
+import { showUndoToast } from "@/design/ui/undo-toast";
+import type { UndoResult } from "@/design/ui/undo-toast";
 import type {
   DayHours,
   DayHoursConflict,
@@ -43,6 +36,7 @@ import type {
   DayHoursProvider,
   DayHoursScope,
 } from "@/lib/portal/scheduling/day-hours-contracts";
+import { endMinute, practiceTime } from "@/platform/time/week-calendar";
 
 import { readDayHoursFor, setDayHours, undoDayHours } from "./day-hours-actions";
 import {

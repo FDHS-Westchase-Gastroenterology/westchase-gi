@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 
-import { Activity } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { Activity } from "@/design/icons";
+import { Button } from "@/design/ui/button";
+import { buttonVariants } from "@/design/ui/button-variants";
 
 import { PortalPageHeader } from "./_shell/portal-page-header";
 

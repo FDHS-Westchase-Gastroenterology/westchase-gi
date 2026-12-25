@@ -2,7 +2,7 @@ import { base } from "./base";
 import type { IconProps } from "./base";
 
 /* The staff portal's shell glyphs: navigation, the account menu and the
-   error surfaces. `@/components/icons` re-exports them, so consumers keep
+   error surfaces. `@/design/icons` re-exports them, so consumers keep
    one import path. */
 export function Users(p: IconProps) {
   return (

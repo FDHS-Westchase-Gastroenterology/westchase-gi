@@ -3,7 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useMemo } from "react";
 
-import { readActiveFilters, withParam, writeActiveFilters } from "./index";
+import { readActiveFilters, withParam, writeActiveFilters } from ".";
 import type { ActiveFilter, FilterKey } from "./types";
 
 /* Provider-less hooks (brief §4.3): a filter's value is a pure function of

@@ -10,13 +10,14 @@ import {
 } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import { SettingsSheet } from "@/app/admin/(portal)/settings/_shared/settings-sheet";
 import { useSettingsCommand } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
-import { officeWeek } from "@/app/admin/(portal)/settings/providers/providers-model";
-import type { WeekWindow } from "@/app/admin/(portal)/settings/providers/providers-model";
-import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Button } from "@/design/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
+import { Input } from "@/design/ui/input";
+import { NativeSelect } from "@/design/ui/native-select";
 import type { SettingsLocation } from "@/lib/portal/scheduling/settings-contracts";
+
+import { officeWeek } from "./providers-model";
+import type { WeekWindow } from "./providers-model";
 
 /* Add provider (issue #352): the header's command opens this sheet through
    the address (?add=1), so Back closes it. A new provider needs a name,

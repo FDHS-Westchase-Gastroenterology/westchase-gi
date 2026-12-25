@@ -2,10 +2,10 @@
 
 import { useId } from "react";
 
-import { ChevronGlyph } from "@/app/admin/(portal)/requests/_presentation/glyphs";
-import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { NativeSelect } from "@/components/ui/native-select";
+import { ChevronGlyph } from "@/design/icons/glyphs";
+import { Button } from "@/design/ui/button";
+import { Field, FieldLabel } from "@/design/ui/field";
+import { NativeSelect } from "@/design/ui/native-select";
 import type { MonthAvailability } from "@/lib/portal/scheduling/read-contracts";
 
 import { squeezeOptions } from "./card-booking-days";

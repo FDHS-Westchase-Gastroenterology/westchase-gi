@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { describe, it } from "node:test";
 
-import { openDatabase } from "@/lib/db/client";
 import { readActivity } from "@/lib/portal/activity/activity";
+import { openDatabase } from "@/platform/database/client";
 
 void describe("readActivity without a database", () => {
   void it("reports an unreachable database as unavailable", async () => {

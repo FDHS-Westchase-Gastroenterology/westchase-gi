@@ -3,12 +3,12 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import type { Json } from "@/lib/json";
 import { beginExternalAudit, finishExternalAudit } from "@/lib/portal/activity/audit";
-import { requireRole } from "@/lib/portal/auth/auth";
 import { AUDIT_ACTIONS } from "@/lib/portal/contracts";
 import type { AuditAction } from "@/lib/portal/contracts";
-import { serviceClient } from "@/lib/portal/infrastructure/server";
+import { serviceClient } from "@/platform/database/service-client";
+import type { Json } from "@/platform/json";
+import { requireRole } from "@/platform/session/auth";
 
 import {
   GITHUB_OWNER_ID,

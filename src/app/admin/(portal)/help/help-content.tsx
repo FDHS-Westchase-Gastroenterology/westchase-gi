@@ -4,19 +4,12 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import { ChevronDown, Search } from "@/components/icons";
-import { buttonVariants } from "@/components/ui/button-variants";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty";
 import { HelpAnswer } from "@/components/ui/help-button";
-import { Input } from "@/components/ui/input";
-import type { StaffRole } from "@/lib/portal/contracts";
+import { ChevronDown, Search } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/design/ui/collapsible";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/design/ui/empty";
+import { Input } from "@/design/ui/input";
 import {
   HELP_GROUPS,
   HELP_TOPICS,
@@ -25,6 +18,7 @@ import {
   helpTopicVisible,
 } from "@/lib/portal/help/help-topics";
 import type { HelpGroup, HelpTopic } from "@/lib/portal/help/help-topics";
+import type { StaffRole } from "@/platform/session/roles";
 
 import { HelpSample } from "./help-samples";
 

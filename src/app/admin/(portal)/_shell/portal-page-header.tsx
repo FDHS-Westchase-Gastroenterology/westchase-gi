@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { ChevronLeft } from "@/components/icons";
+import { ChevronLeft } from "@/design/icons";
 
 export function PortalPageHeader({
   title,

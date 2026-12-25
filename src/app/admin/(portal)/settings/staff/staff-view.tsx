@@ -5,25 +5,14 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { initialsOf } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
-import {
-  keepTabInDialog,
-  showModalWithInitialFocus,
-} from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
 import {
   changeStaffRole,
   deactivateStaff,
   resendStaffInvite,
 } from "@/app/admin/(portal)/settings/_actions/actions";
-import { InviteDialog } from "@/app/admin/(portal)/settings/staff/invite-dialog";
-import type { SentInvite } from "@/app/admin/(portal)/settings/staff/invite-dialog";
-import {
-  invitedLabel,
-  ROLE_NAMES,
-  signedInLabel,
-} from "@/app/admin/(portal)/settings/staff/staff-model";
-import { ChevronDown, Ellipsis, Mail } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
+import { ChevronDown, Ellipsis, Mail } from "@/design/icons";
+import { Button } from "@/design/ui/button";
 import {
   Menu,
   MenuContent,
@@ -32,11 +21,16 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   MenuTrigger,
-} from "@/components/ui/menu";
-import { showUndoToast } from "@/components/ui/undo-toast";
+} from "@/design/ui/menu";
+import { showUndoToast } from "@/design/ui/undo-toast";
 import type { InviteStaffResult } from "@/lib/portal/administration/management";
-import { parseStaffRole, STAFF_ROLES } from "@/lib/portal/contracts";
-import type { StaffRole } from "@/lib/portal/contracts";
+import { STAFF_ROLES, parseStaffRole } from "@/platform/session/roles";
+import type { StaffRole } from "@/platform/session/roles";
+import { initialsOf } from "@/platform/text/names";
+
+import { InviteDialog } from "./invite-dialog";
+import type { SentInvite } from "./invite-dialog";
+import { invitedLabel, ROLE_NAMES, signedInLabel } from "./staff-model";
 
 /* Staff access (issue #355, Figma St4): everyone who can sign in to the
    portal, their role, and when they last signed in. An admin invites from

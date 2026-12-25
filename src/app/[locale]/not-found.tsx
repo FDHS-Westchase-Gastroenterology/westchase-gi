@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { buttonVariants } from "@/components/ui/button-variants";
+import { buttonVariants } from "@/design/ui/button-variants";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
 import { localePath } from "@/lib/site";
 import type { Locale } from "@/lib/site";

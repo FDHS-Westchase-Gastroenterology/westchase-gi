@@ -3,9 +3,9 @@
 import { useEffect, useEffectEvent } from "react";
 import type { RefObject } from "react";
 
-import { Kbd, KbdGroup } from "@/components/ui/kbd";
-import { Popover, PopoverClose, PopoverContent, PopoverTitle } from "@/components/ui/popover";
-import type { PopoverChangeDetails, PopoverHandle } from "@/components/ui/popover-behavior";
+import { Kbd, KbdGroup } from "@/design/ui/kbd";
+import { Popover, PopoverClose, PopoverContent, PopoverTitle } from "@/design/ui/popover";
+import type { PopoverChangeDetails, PopoverHandle } from "@/design/ui/popover-behavior";
 import { SCHEDULE_SHORTCUTS, spokenKeys } from "@/lib/portal/help/schedule-shortcut-list";
 
 import { useScheduleNavigation } from "./schedule-navigation";

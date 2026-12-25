@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-import { ChevronDown, Printer } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { ChevronDown, Printer } from "@/design/icons";
+import { Button } from "@/design/ui/button";
 import {
   Menu,
   MenuCheckboxItem,
@@ -13,7 +13,7 @@ import {
   MenuLabel,
   MenuSeparator,
   MenuTrigger,
-} from "@/components/ui/menu";
+} from "@/design/ui/menu";
 import type { ReviewFlyer, ReviewTargetKey } from "@/lib/reviews/review-flyers";
 
 import { useFlyerPrint } from "./flyer-output";

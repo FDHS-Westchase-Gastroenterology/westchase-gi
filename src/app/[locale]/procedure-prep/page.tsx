@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ArrowRight, MessageSquare } from "@/components/icons";
 import { PageHero } from "@/components/patterns/PageHero";
 import { Reveal } from "@/components/patterns/Reveal";
 import { revealDelay } from "@/components/patterns/reveal-delay";
 import type { RevealDelay } from "@/components/patterns/reveal-delay";
 import { TextBand } from "@/components/patterns/TextBand";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { ArrowRight, MessageSquare } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
 import { prepGroups } from "@/lib/patient-site/content/preps";
 import type { PrepDoc, PrepGroup } from "@/lib/patient-site/content/preps";
 import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";

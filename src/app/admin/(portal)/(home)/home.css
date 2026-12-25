@@ -2150,7 +2150,7 @@ a.appt-phone {
    that field and shrink back into it (design-system/motion.md "Rules of use", spatial
    consistency). time-picker.tsx sets the transform origin at the
    trigger; the arrival, the exit and the reduced-motion temperament are
-   the motion.dev presets in src/lib/motion.ts. */
+   the motion.dev presets in src/design/motion.ts. */
 .wgi-time-sheet {
   position: absolute;
   z-index: 21;

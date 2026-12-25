@@ -1,10 +1,7 @@
-import { readoutDay } from "@/app/admin/(portal)/requests/_workflow/record-card-model";
-import {
-  clockLabel,
-  timeWithinDay,
-} from "@/app/admin/(portal)/requests/_workflow/record-card-time";
 import type { SchedulingFailureCode } from "@/lib/portal/scheduling/contracts";
 import type { MonthAvailability } from "@/lib/portal/scheduling/read-contracts";
+import { readoutDay } from "@/platform/time/readout-day";
+import { clockLabel, timeWithinDay } from "@/platform/time/record-card-time";
 
 import { dayIsOpen, dayOf } from "./card-booking-days";
 import type { TakenTime } from "./card-booking-days";

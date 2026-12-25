@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { dayHref } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
+import { dayHref } from "@/app/admin/(portal)/_shared/calendar/schedule-links";
 import { ConflictList } from "@/app/admin/(portal)/settings/_shared/needs-new-time";
 import {
   appointmentCount,
@@ -11,9 +11,9 @@ import {
 } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import { SettingsSheet } from "@/app/admin/(portal)/settings/_shared/settings-sheet";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
-import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/design/ui/button";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
+import { Input } from "@/design/ui/input";
 import type {
   SettingsConflict,
   SettingsProvider,

@@ -2,14 +2,14 @@
 
 import { useId, useMemo, useState } from "react";
 
-import { clockLabel } from "@/app/admin/(portal)/requests/_workflow/record-card-time";
-import { PopoverArrow, PopoverContent, PopoverTitle } from "@/components/ui/popover";
-import { createPopoverHandle, usePopoverHoverIntent } from "@/components/ui/popover-behavior";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { PopoverArrow, PopoverContent, PopoverTitle } from "@/design/ui/popover";
+import { createPopoverHandle, usePopoverHoverIntent } from "@/design/ui/popover-behavior";
+import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
 import type {
   MonthAvailability,
   MonthAvailabilityDay,
 } from "@/lib/portal/scheduling/read-contracts";
+import { clockLabel } from "@/platform/time/record-card-time";
 
 import {
   closedReasons,

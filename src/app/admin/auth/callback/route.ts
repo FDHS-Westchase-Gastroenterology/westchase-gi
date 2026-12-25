@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
+import { portalUrl } from "@/platform/http/portal-url";
 import {
   clearPasswordAuthFlow,
   establishPasswordAuthFlow,
   resolveStaffAuthState,
-} from "@/lib/portal/auth/auth";
-import { portalUrl, serverClient } from "@/lib/portal/infrastructure/server";
+} from "@/platform/session/auth";
+import { serverClient } from "@/platform/session/server-client";
 
 function trustedRedirect(path: string): NextResponse {
   const target = portalUrl(path);

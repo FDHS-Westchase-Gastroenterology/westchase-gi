@@ -4,7 +4,6 @@ import { useState } from "react";
 import type { CSSProperties } from "react";
 import { toast } from "sonner";
 
-import { addDays } from "@/app/admin/(portal)/_shared/calendar/week-calendar";
 import {
   appointmentCount,
   dayRuns,
@@ -13,7 +12,17 @@ import {
   shortDay,
 } from "@/app/admin/(portal)/settings/_shared/settings-model";
 import type { SettingsSend } from "@/app/admin/(portal)/settings/_shared/use-settings-command";
-import { HoursEditorDialog } from "@/app/admin/(portal)/settings/providers/hours-editor-dialog";
+import { Ellipsis } from "@/design/icons";
+import { Button } from "@/design/ui/button";
+import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
+import type {
+  SchedulingSettings,
+  SettingsLocation,
+  SettingsProvider,
+} from "@/lib/portal/scheduling/settings-contracts";
+import { addDays } from "@/platform/time/week-calendar";
+
+import { HoursEditorDialog } from "./hours-editor-dialog";
 import {
   dayLine,
   dayWindows,
@@ -23,19 +32,8 @@ import {
   rulerSpan,
   weekOn,
   workingDays,
-} from "@/app/admin/(portal)/settings/providers/providers-model";
-import type {
-  MinuteSpan,
-  WeekWindow,
-} from "@/app/admin/(portal)/settings/providers/providers-model";
-import { Ellipsis } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/components/ui/menu";
-import type {
-  SchedulingSettings,
-  SettingsLocation,
-  SettingsProvider,
-} from "@/lib/portal/scheduling/settings-contracts";
+} from "./providers-model";
+import type { MinuteSpan, WeekWindow } from "./providers-model";
 
 /* A provider's weekly hours (issue #352, Figma St1): each working day with
    its office and its hours in words, beside a bar on the day's span; then

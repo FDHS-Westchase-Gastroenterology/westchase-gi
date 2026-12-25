@@ -18,10 +18,10 @@ import {
   User,
   Users,
   X,
-} from "@/components/icons";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { buttonVariants } from "@/components/ui/button-variants";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+} from "@/design/icons";
+import { Avatar, AvatarFallback } from "@/design/ui/avatar";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/design/ui/collapsible";
 import type { ActivityRow } from "@/lib/portal/activity/activity-contracts";
 
 import {

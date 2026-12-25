@@ -2,9 +2,9 @@
 
 import type { RefObject } from "react";
 
-import { Activity, Calendar, ChevronDown, Search } from "@/components/icons";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Activity, Calendar, ChevronDown, Search } from "@/design/icons";
+import { Avatar, AvatarFallback } from "@/design/ui/avatar";
+import { Button } from "@/design/ui/button";
 import {
   Empty,
   EmptyContent,
@@ -12,8 +12,8 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/ui/empty";
-import { Input } from "@/components/ui/input";
+} from "@/design/ui/empty";
+import { Input } from "@/design/ui/input";
 import {
   Menu,
   MenuContent,
@@ -21,8 +21,8 @@ import {
   MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
-} from "@/components/ui/menu";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+} from "@/design/ui/menu";
+import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
 import {
   ACTIVITY_CATEGORY_LABELS,
   ACTIVITY_QUERY_MAX,

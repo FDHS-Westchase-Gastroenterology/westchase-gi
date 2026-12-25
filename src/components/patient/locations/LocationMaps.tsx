@@ -1,5 +1,5 @@
-import { MapPin } from "@/components/icons";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { MapPin } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
 import type { Dictionary } from "@/lib/patient-site/localization/i18n";
 import { site, directionsUrl, mapEmbedUrl } from "@/lib/site";
 import type { Locale } from "@/lib/site";

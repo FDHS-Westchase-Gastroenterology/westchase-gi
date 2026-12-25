@@ -12,7 +12,7 @@ import type {
   ActivityRow,
   ActivityUrlFilters,
 } from "@/lib/portal/activity/activity-contracts";
-import type { StaffRole } from "@/lib/portal/contracts";
+import type { StaffRole } from "@/platform/session/roles";
 
 import { readActivityPage } from "./activity-actions";
 import {

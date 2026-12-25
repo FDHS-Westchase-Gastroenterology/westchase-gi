@@ -2,8 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
-import { jsonObjectSchema, jsonSchema } from "@/lib/json";
-import type { Json } from "@/lib/json";
+import { jsonObjectSchema, jsonSchema } from "@/platform/json";
+import type { Json } from "@/platform/json";
 
 import type { Database } from "./client";
 import { databaseError } from "./failure";

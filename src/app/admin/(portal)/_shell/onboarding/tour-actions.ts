@@ -4,12 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import type { Json } from "@/lib/json";
-import { requireRole } from "@/lib/portal/auth/auth";
-import { STAFF_TOURS } from "@/lib/portal/contracts";
-import type { StaffTour, StaffTourStatus } from "@/lib/portal/contracts";
-import { serviceClient } from "@/lib/portal/infrastructure/server";
 import { tourStartHref } from "@/lib/portal/onboarding/tours";
+import { serviceClient } from "@/platform/database/service-client";
+import type { Json } from "@/platform/json";
+import { requireRole } from "@/platform/session/auth";
+import { STAFF_TOURS } from "@/platform/session/tours";
+import type { StaffTour, StaffTourStatus } from "@/platform/session/tours";
 
 const tourSchema = z.enum(STAFF_TOURS);
 const endTourSchema = z.object({

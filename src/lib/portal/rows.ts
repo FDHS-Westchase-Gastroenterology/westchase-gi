@@ -1,7 +1,7 @@
 import "server-only";
 
-import type { Json } from "@/lib/json";
-import type { StaffRole } from "@/lib/portal/contracts";
+import type { Json } from "@/platform/json";
+import type { StaffRole } from "@/platform/session/roles";
 
 /** Row shapes mirrored from supabase/migrations. Narrow queries pass Pick<>
  * so the claimed type never exceeds the columns actually selected. */

@@ -6,8 +6,8 @@ import type {
   ActivityFilters,
   ActivityPage,
 } from "@/lib/portal/activity/activity-contracts";
-import { requireRole } from "@/lib/portal/auth/auth";
-import { database } from "@/lib/portal/infrastructure/server";
+import { database } from "@/platform/database/database";
+import { requireRole } from "@/platform/session/auth";
 
 /* The Activity log's read (issue #357), for the page's filters and its
    infinite scroll. A POST, so the search stays out of addresses and logs;

@@ -1,8 +1,4 @@
-import type {
-  DeliveryOutcome,
-  PortalEmailOutcome,
-  SendPortalEmail,
-} from "@/lib/portal/email/email";
+import type { DeliveryOutcome, PortalEmailOutcome, SendPortalEmail } from "@/platform/email/email";
 
 export type NotificationRecipient = Readonly<{
   id: string;

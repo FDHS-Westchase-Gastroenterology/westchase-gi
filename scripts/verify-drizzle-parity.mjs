@@ -4,7 +4,7 @@
  * Calls the same functions with the same arguments through supabase-js (PostgREST, as the
  * service role) and through `rpc()` on `POSTGRES_URL`, and requires the `{ data, error }`
  * pairs to be deep-equal: results, JSON shapes, and each error's SQLSTATE, message, details
- * and hint. Then checks that the generated registry in `src/lib/db/functions.ts` matches the
+ * and hint. Then checks that the generated registry in `src/platform/database/functions.ts` matches the
  * database's `pg_proc`.
  *
  * Read-only. Every function it calls must be STABLE or IMMUTABLE in the database, where
@@ -20,10 +20,10 @@ import { isDeepStrictEqual } from "node:util";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { openDatabase } from "@/lib/db/client";
-import { parsePostgresUrl, supabaseProjectRef } from "@/lib/db/connection";
-import { databaseFunctions } from "@/lib/db/functions";
-import { rpc } from "@/lib/db/rpc";
+import { openDatabase } from "@/platform/database/client";
+import { parsePostgresUrl, supabaseProjectRef } from "@/platform/database/connection";
+import { databaseFunctions } from "@/platform/database/functions";
+import { rpc } from "@/platform/database/rpc";
 
 import { assertSafeE2ETarget } from "./target-guard.ts";
 

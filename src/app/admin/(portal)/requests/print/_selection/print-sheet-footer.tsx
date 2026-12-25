@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 
 import { requestCount } from "@/app/admin/(portal)/requests/_queue/home-line";
 import type { HomeLine } from "@/app/admin/(portal)/requests/_queue/home-line";
-import { buttonVariants } from "@/components/ui/button-variants";
+import { buttonVariants } from "@/design/ui/button-variants";
 import { PRINT_ID_LIMIT, printPacketIdsHref } from "@/lib/portal/requests/printing/print-selection";
 
 import { isPrintable } from "./print-rows";

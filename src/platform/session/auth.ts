@@ -8,21 +8,15 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { z } from "zod";
 
-import {
-  parsePasswordAuthFlow,
-  roleTour,
-  STAFF_ROLES,
-  STAFF_TOUR_STATUSES,
-  STAFF_TOURS,
-  toursForRole,
-} from "@/lib/portal/contracts";
-import type {
-  PasswordAuthFlow,
-  StaffRole,
-  StaffTour,
-  StaffTourStatus,
-} from "@/lib/portal/contracts";
-import { serverClient, serviceClient, serviceRoleKey } from "@/lib/portal/infrastructure/server";
+import { serviceClient, serviceRoleKey } from "@/platform/database/service-client";
+
+import { parsePasswordAuthFlow } from "./password-flow";
+import type { PasswordAuthFlow } from "./password-flow";
+import { STAFF_ROLES } from "./roles";
+import type { StaffRole } from "./roles";
+import { serverClient } from "./server-client";
+import { STAFF_TOURS, STAFF_TOUR_STATUSES, roleTour, toursForRole } from "./tours";
+import type { StaffTour, StaffTourStatus } from "./tours";
 
 export interface PortalSessionUser {
   id: string;

@@ -5,9 +5,9 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import type { JsonObject } from "@/lib/json";
 import { AUDIT_ACTIONS } from "@/lib/portal/contracts";
 import type { AuditAction } from "@/lib/portal/contracts";
+import type { JsonObject } from "@/platform/json";
 
 interface AuditWrite {
   actorEmail: string;

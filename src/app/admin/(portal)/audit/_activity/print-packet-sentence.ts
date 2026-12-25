@@ -5,12 +5,12 @@
    requests read as they always have. */
 
 import { STATUS_LABELS } from "@/app/admin/(portal)/requests/_presentation/format";
-import { asJsonNumber, asJsonString } from "@/lib/json";
-import type { JsonObject } from "@/lib/json";
 import {
   formatStatusList,
   parsePrintStatusSelection,
 } from "@/lib/portal/requests/printing/print-selection";
+import { asJsonNumber, asJsonString } from "@/platform/json";
+import type { JsonObject } from "@/platform/json";
 
 function requestCount(count: number): string {
   return `${count} ${count === 1 ? "request" : "requests"}`;
