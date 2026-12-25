@@ -1,10 +1,8 @@
 import { z } from "zod";
 
-import { asJsonString, asJsonTimestamp } from "@/platform/json";
-import type { Json } from "@/platform/json";
+import { jsonTimestampSchema } from "@/platform/json";
 
 export const PORTAL_RELEASE_WINDOW_MS = 48 * 60 * 60 * 1000;
-export const PORTAL_RELEASE_ID_MAX_LENGTH = 80;
 
 export type PortalReleaseState =
   | { status: "unseen" }
@@ -18,65 +16,22 @@ export type PortalReleaseState =
   | { status: "unavailable" };
 
 export const portalReleaseStateRowSchema = z.object({
-  first_opened_at: z.string().nullable(),
-  acknowledged_at: z.string().nullable(),
-  hidden_at: z.string().nullable(),
+  first_opened_at: jsonTimestampSchema,
+  acknowledged_at: jsonTimestampSchema.nullable(),
+  hidden_at: jsonTimestampSchema.nullable(),
 });
 
-export interface PortalReleaseStateRow {
-  first_opened_at: Json;
-  acknowledged_at: Json;
-  hidden_at: Json;
-}
-
-const RELEASE_ID_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
-
-export function parsePortalReleaseId(value: Json): string | null {
-  const text = asJsonString(value);
-  if (text === null) return null;
-  const releaseId = text.trim();
-  if (
-    releaseId !== text ||
-    releaseId.length < 1 ||
-    releaseId.length > PORTAL_RELEASE_ID_MAX_LENGTH ||
-    !RELEASE_ID_PATTERN.test(releaseId)
-  ) {
-    return null;
-  }
-  return releaseId;
-}
-
-export function parseSupportedPortalReleaseId(
-  value: Json,
-  supportedReleaseId: string,
-): string | null {
-  const releaseId = parsePortalReleaseId(value);
-  return releaseId === supportedReleaseId ? releaseId : null;
-}
-
 export function derivePortalReleaseState(
-  row: Readonly<PortalReleaseStateRow | null>,
-  now: Date = new Date(),
+  row: Readonly<z.output<typeof portalReleaseStateRowSchema>> | null,
 ): PortalReleaseState {
   if (row === null) return { status: "unseen" };
-  const firstOpenedAt = asJsonTimestamp(row.first_opened_at);
-  const acknowledgedAt = row.acknowledged_at === null ? null : asJsonTimestamp(row.acknowledged_at);
-  const hiddenAt = row.hidden_at === null ? null : asJsonTimestamp(row.hidden_at);
-  if (
-    firstOpenedAt === null ||
-    (acknowledgedAt === null && row.acknowledged_at !== null) ||
-    (hiddenAt === null && row.hidden_at !== null) ||
-    !Number.isFinite(now.getTime())
-  ) {
-    return { status: "unavailable" };
-  }
-  if (hiddenAt !== null) return { status: "hidden" };
-  if (Date.parse(firstOpenedAt) + PORTAL_RELEASE_WINDOW_MS <= now.getTime()) {
+  if (row.hidden_at !== null) return { status: "hidden" };
+  if (Date.parse(row.first_opened_at) + PORTAL_RELEASE_WINDOW_MS <= Date.now()) {
     return { status: "expired" };
   }
   return {
     status: "available",
-    firstOpenedAt,
-    acknowledgedAt,
+    firstOpenedAt: row.first_opened_at,
+    acknowledgedAt: row.acknowledged_at,
   };
 }

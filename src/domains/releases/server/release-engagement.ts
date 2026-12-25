@@ -1,6 +1,5 @@
 import "server-only";
 
-import { parsePortalReleaseId } from "@/domains/releases/contract/release-state";
 import { serviceClient } from "@/platform/database/service-client";
 
 import { parsePortalReleaseEngagementRows } from "./release-engagement-model";
@@ -14,9 +13,6 @@ export type {
 export async function getPortalReleaseEngagement(
   releaseId: string,
 ): Promise<PortalReleaseEngagementResult> {
-  const parsedReleaseId = parsePortalReleaseId(releaseId);
-  if (parsedReleaseId === null) return { status: "unavailable" };
-
   try {
     const result = await serviceClient()
       .from("portal_release_states")
@@ -40,7 +36,7 @@ export async function getPortalReleaseEngagement(
           )
         `,
       )
-      .eq("release_id", parsedReleaseId)
+      .eq("release_id", releaseId)
       .order("first_opened_at", { ascending: false })
       .order("staff_user_id", { ascending: true });
 

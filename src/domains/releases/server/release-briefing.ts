@@ -4,14 +4,12 @@ import { z } from "zod";
 
 import {
   derivePortalReleaseState,
-  parsePortalReleaseId,
   portalReleaseStateRowSchema,
 } from "@/domains/releases/contract/release-state";
 import type { PortalReleaseState } from "@/domains/releases/contract/release-state";
 import { attempt } from "@/platform/database/call";
 import type { CallConnection } from "@/platform/database/call";
 import { serviceClient } from "@/platform/database/service-client";
-import type { ServiceClient } from "@/platform/database/service-client";
 import type { Actor } from "@/platform/session/auth";
 
 export type PortalReleaseMutation =
@@ -24,25 +22,18 @@ export type PortalReleaseMutation =
 export async function getPortalReleaseState(
   actor: Actor,
   releaseId: string,
-  now: Date = new Date(),
-  db?: ServiceClient,
 ): Promise<PortalReleaseState> {
-  const parsedReleaseId = parsePortalReleaseId(releaseId);
-  if (parsedReleaseId === null) return { status: "unavailable" };
-
   try {
-    const result = await (db ?? serviceClient())
+    const result = await serviceClient()
       .from("portal_release_states")
       .select("first_opened_at, acknowledged_at, hidden_at")
       .eq("staff_user_id", actor.id)
-      .eq("release_id", parsedReleaseId)
+      .eq("release_id", releaseId)
       .maybeSingle();
 
     if (result.error !== null) return { status: "unavailable" };
-    if (result.data === null) return derivePortalReleaseState(null, now);
-    const parsed = portalReleaseStateRowSchema.safeParse(result.data);
-    if (!parsed.success) return { status: "unavailable" };
-    return derivePortalReleaseState(parsed.data, now);
+    const row = portalReleaseStateRowSchema.nullable().safeParse(result.data);
+    return row.success ? derivePortalReleaseState(row.data) : { status: "unavailable" };
   } catch {
     return { status: "unavailable" };
   }
