@@ -26,17 +26,3 @@ export const fast: Transition = { type: "tween", duration: 0.14, ease: standard 
 export const base: Transition = { type: "tween", duration: 0.24, ease: standard };
 export const sheet: Transition = { type: "tween", duration: 0.42, ease: standard };
 export const crossfade: Transition = { type: "tween", duration: 0.12, ease: "linear" };
-
-export type MotionTemperament = "arrive" | "leave" | "micro" | "fast" | "base" | "sheet";
-
-const temperaments = { arrive, leave, micro, fast, base, sheet } satisfies Record<
-  MotionTemperament,
-  Transition
->;
-
-/* Reduced motion withholds the physics, never the change: every temperament
-   collapses to the cross-fade, and the caller drops its travel the same way
-   the CSS registry does. */
-export function transitionFor(kind: MotionTemperament, reducedMotion: boolean): Transition {
-  return reducedMotion ? crossfade : temperaments[kind];
-}

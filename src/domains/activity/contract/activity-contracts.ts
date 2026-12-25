@@ -26,14 +26,6 @@ export const ACTIVITY_CATEGORY_LABELS = {
   settings: "Settings",
 } as const satisfies Record<ActivityCategory, string>;
 
-/** The categories front desk sees; sign-ins are only their own. Admins see all five. */
-export const FRONT_DESK_ACTIVITY_CATEGORIES = [
-  "appointments",
-  "requests",
-  "schedule",
-  "sign_ins",
-] as const satisfies readonly ActivityCategory[];
-
 /** What happened to an appointment. An undo carries the action it undid, with `via: "undo"`. */
 export const APPOINTMENT_ACTIONS = [
   "booked",
@@ -56,8 +48,6 @@ export const APPOINTMENT_ACTION_LABELS = {
 
 export const ACTIVITY_PAGE_SIZE = 50;
 export const ACTIVITY_QUERY_MAX = 200;
-/** Words a search may hold; each must match some part of the row. */
-export const ACTIVITY_QUERY_MAX_WORDS = 8;
 
 const categoryListSchema = z
   .array(z.enum(ACTIVITY_CATEGORIES))
@@ -96,7 +86,6 @@ export const activityCursorSchema = z
 export type ActivityCursor = z.output<typeof activityCursorSchema>;
 
 export const ACTIVITY_SOURCES = ["audit", "scheduling", "patient"] as const;
-export type ActivitySource = (typeof ACTIVITY_SOURCES)[number];
 
 /**
  * One row of the log, with everything needed to phrase and expand it.

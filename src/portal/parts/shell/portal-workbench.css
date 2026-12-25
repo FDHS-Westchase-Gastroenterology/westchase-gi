@@ -845,25 +845,6 @@
     line-height: 1.15;
   }
 
-  /* Attention, and the only amber on the sheet: a rubber stamp on one line,
-     never a wash over a region. It always carries a word, so color is never
-     the sole carrier of state. */
-  .portal-stamp {
-    display: inline-flex;
-    align-items: center;
-    border: 1px solid color-mix(in oklch, var(--color-amber-deep) 45%, white);
-    border-radius: var(--radius-sm);
-    background: color-mix(in oklch, var(--color-amber-soft) 55%, white);
-    padding: 0.1rem 0.34rem;
-    color: var(--portal-attention-ink);
-    font-size: var(--pt-2xs);
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    line-height: 1.4;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
   .portal-sheet-commands {
     display: flex;
     flex-wrap: wrap;
@@ -1165,42 +1146,6 @@
   .portal-output-feedback[role="alert"] {
     border-color: color-mix(in oklch, var(--color-amber) 40%, white);
     background: var(--color-amber-soft);
-  }
-
-  .portal-settings-form-summary {
-    margin-top: 0.75rem;
-    border-left: 3px solid var(--color-amber-deep);
-    border-radius: var(--radius-sm);
-    background: var(--color-amber-soft);
-    padding: 0.65rem 0.8rem;
-    color: var(--color-ink);
-    font-size: 0.85rem;
-    font-weight: 800;
-    line-height: 1.4;
-  }
-
-  .portal-settings-list-heading:focus-visible {
-    outline: 3px solid var(--color-amber-deep);
-    outline-offset: 4px;
-  }
-
-  .portal-recipient-state {
-    display: inline-flex;
-    min-height: 2.5rem;
-    align-items: center;
-    border: 1px solid var(--color-line-2);
-    border-radius: 999px;
-    background: white;
-    padding-inline: 0.85rem;
-    color: var(--color-muted-ink);
-    font-size: 0.85rem;
-    font-weight: 800;
-  }
-
-  .portal-recipient-state[data-active="true"] {
-    border-color: var(--color-teal-ink);
-    background: var(--color-mint);
-    color: var(--color-teal-ink);
   }
 
   /* The portal's one modal grammar. Every dialog arrives the same way: it

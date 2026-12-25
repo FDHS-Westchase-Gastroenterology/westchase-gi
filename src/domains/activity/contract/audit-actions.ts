@@ -36,9 +36,3 @@ export const AUDIT_ACTIONS = {
   ...RELEASE_AUDIT_ACTIONS,
 } as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
-
-const PORTAL_RELEASE_AUDIT_ACTIONS = new Set<string>(Object.values(RELEASE_AUDIT_ACTIONS));
-
-export function isPortalReleaseAuditAction(action: string): action is PortalReleaseAuditAction {
-  return PORTAL_RELEASE_AUDIT_ACTIONS.has(action);
-}

@@ -86,7 +86,6 @@ export type CreateStaffRequestResult =
     };
 
 export const INTAKE_FAILURE_CODES = ["validation", "rate_limited", "unavailable"] as const;
-export type IntakeFailureCode = (typeof INTAKE_FAILURE_CODES)[number];
 
 /** The only response shapes POST /api/requests may produce. */
 export const intakeResponseSchema = z.union([

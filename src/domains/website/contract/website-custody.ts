@@ -9,7 +9,6 @@
 export type WebsiteConnectionState = "not_configured" | "unavailable" | "connected";
 
 export const WEBSITE_CHANGE_HREF = "/admin/help#website-changes";
-export const REVIEW_FLYERS_HREF = "/admin/review-flyers";
 
 export const PROVIDER_LINK_TARGET = "_blank";
 export const PROVIDER_LINK_REL = "noopener noreferrer";
