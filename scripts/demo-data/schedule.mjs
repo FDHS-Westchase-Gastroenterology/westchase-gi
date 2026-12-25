@@ -5,6 +5,23 @@ import { CANCEL_REASONS, CONDITIONS } from "./content.mjs";
 import { DAY, HOUR, MIN, addDays, daysBetween, ny, nyMinute, weekday } from "./context.mjs";
 import { LUNCH, isClosedDay } from "./roster.mjs";
 
+/* What each command leaves an appointment as. The demo undoes only cancellations and no-shows of
+   booked visits, so an undo always returns to scheduled. */
+const STATUS_AFTER = {
+  book: "scheduled",
+  reschedule: "scheduled",
+  undo: "scheduled",
+  check_in: "checked_in",
+  complete: "completed",
+  cancel: "cancelled",
+  no_show: "no_show",
+};
+
+/** One entry in an appointment's history. */
+export function step(command, at, by, reason = null) {
+  return { command, status: STATUS_AFTER[command], at, by, reason };
+}
+
 export function createSchedule(g, people) {
   const { ri, pick, chance, weighted, uuid, rnd } = g.random;
   const { NOW, TODAY, START, END, TYPES, staff } = g;
@@ -69,13 +86,7 @@ export function createSchedule(g, people) {
   /** Records the lifecycle that has already happened by the reference time. */
   function settle(a) {
     const by = operator;
-    a.steps.push({
-      command: "book",
-      status: "scheduled",
-      at: a.created_at,
-      by: a.created_by,
-      reason: null,
-    });
+    a.steps.push(step("book", a.created_at, a.created_by));
     const infusion = a.type === TYPES.INF;
     if (a.endsAt <= NOW) {
       const r = a.outcome === "completed" ? 0 : rnd();
@@ -83,54 +94,20 @@ export function createSchedule(g, people) {
       const noShow = !cancel && r > (infusion ? 0.95 : 0.85);
       if (cancel) {
         const at = Math.min(a.startsAt - ri(2, 72) * HOUR, NOW);
-        a.steps.push({
-          command: "cancel",
-          status: "cancelled",
-          at: Math.max(at, a.created_at + 30 * MIN),
-          by,
-          reason: pick(CANCEL_REASONS),
-        });
+        a.steps.push(
+          step("cancel", Math.max(at, a.created_at + 30 * MIN), by, pick(CANCEL_REASONS)),
+        );
       } else if (noShow) {
-        a.steps.push({
-          command: "no_show",
-          status: "no_show",
-          at: a.startsAt + ri(15, 30) * MIN,
-          by,
-          reason: null,
-        });
+        a.steps.push(step("no_show", a.startsAt + ri(15, 30) * MIN, by));
       } else {
-        a.steps.push({
-          command: "check_in",
-          status: "checked_in",
-          at: a.startsAt - ri(4, 15) * MIN,
-          by,
-          reason: null,
-        });
-        a.steps.push({
-          command: "complete",
-          status: "completed",
-          at: a.endsAt + ri(2, 15) * MIN,
-          by: staff[a.provider],
-          reason: null,
-        });
+        a.steps.push(step("check_in", a.startsAt - ri(4, 15) * MIN, by));
+        a.steps.push(step("complete", a.endsAt + ri(2, 15) * MIN, staff[a.provider]));
       }
     } else if (a.startsAt <= NOW + 10 * MIN || a.outcome === "checked_in") {
-      a.steps.push({
-        command: "check_in",
-        status: "checked_in",
-        at: Math.min(NOW - MIN, a.startsAt - ri(3, 12) * MIN),
-        by,
-        reason: null,
-      });
+      a.steps.push(step("check_in", Math.min(NOW - MIN, a.startsAt - ri(3, 12) * MIN), by));
     } else if (chance(0.035) && a.startsAt - NOW > 2 * DAY) {
       const at = a.created_at + (NOW - a.created_at) * rnd();
-      a.steps.push({
-        command: "cancel",
-        status: "cancelled",
-        at: Math.max(at, a.created_at + 20 * MIN),
-        by,
-        reason: pick(CANCEL_REASONS),
-      });
+      a.steps.push(step("cancel", Math.max(at, a.created_at + 20 * MIN), by, pick(CANCEL_REASONS)));
     }
     for (const s of a.steps) if (s.at > NOW) s.at = NOW - ri(1, 5) * MIN;
     const last = a.steps.at(-1);

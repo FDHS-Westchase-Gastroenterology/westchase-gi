@@ -114,6 +114,10 @@ export function createRequests(g, people, appts, { intake = false } = {}) {
     };
   }
 
+  function addEvent(r, type, meta, at) {
+    events.push({ id: uuid(), request_id: r.id, type, meta, at });
+  }
+
   function newRequest({
     who,
     at,
@@ -158,13 +162,7 @@ export function createRequests(g, people, appts, { intake = false } = {}) {
       creator: staffOrigin ? pick(creators) : null,
     };
     requests.push(r);
-    events.push({
-      id: uuid(),
-      request_id: r.id,
-      type: "created",
-      meta: staffOrigin ? { origin: "staff" } : {},
-      at,
-    });
+    addEvent(r, "created", staffOrigin ? { origin: "staff" } : {}, at);
     return r;
   }
 
@@ -192,26 +190,19 @@ export function createRequests(g, people, appts, { intake = false } = {}) {
   }
 
   function note(r, text, at, actor) {
-    events.push({
-      id: uuid(),
-      request_id: r.id,
-      type: "note",
-      meta: { text, author_email: actor.email },
-      at,
-    });
+    addEvent(r, "note", { text, author_email: actor.email }, at);
     r.updated_at = Math.max(r.updated_at, at);
   }
 
   function attempt(r, outcome, at, actor, followUp) {
     transition(r, "record_contact_attempt", "contacted", at, actor, { reason: outcome });
     r.follow_up_at = followUp;
-    events.push({
-      id: uuid(),
-      request_id: r.id,
-      type: "contact_attempt",
-      meta: { outcome, author_email: actor.email, follow_up_at: iso(followUp) },
+    addEvent(
+      r,
+      "contact_attempt",
+      { outcome, author_email: actor.email, follow_up_at: iso(followUp) },
       at,
-    });
+    );
   }
 
   const businessTime = (ms) => ny(nyDate(ms), Math.min(Math.max(nyMinute(ms), 490), 1010));
@@ -403,17 +394,12 @@ export function createRequests(g, people, appts, { intake = false } = {}) {
     if (s.kind === "reached") {
       transition(r, "record_contact_and_close", "closed", at, actor, { reason: "reached" });
       r.closure_reason = "no_further_contact";
-      events.push({
-        id: uuid(),
-        request_id: r.id,
-        type: "contact_completed",
-        meta: {
-          outcome: "reached",
-          closure_reason: "no_further_contact",
-          author_email: actor.email,
-        },
+      addEvent(
+        r,
+        "contact_completed",
+        { outcome: "reached", closure_reason: "no_further_contact", author_email: actor.email },
         at,
-      });
+      );
     } else {
       transition(r, "close_request", "closed", at, actor, { reason: s.kind });
       r.closure_reason = s.kind;

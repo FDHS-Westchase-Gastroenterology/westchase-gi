@@ -6,6 +6,7 @@
 import { CANCEL_REASONS } from "./content.mjs";
 import { DAY, HOUR, MIN, addDays, createRandom, iso, ny, nyDate, weekday } from "./context.mjs";
 import { OFFICE_DAYS, isClosedDay } from "./roster.mjs";
+import { step } from "./schedule.mjs";
 
 /** Undo is offered for 15 minutes after a change; the demo undoes within four. */
 const UNDO_WITHIN = 4;
@@ -59,13 +60,7 @@ export function addAppointmentActivity(g, appts) {
         reserved_until: iso(priorStart + (a.endsAt - a.startsAt) + a.type.after * MIN),
       };
       book.slot = slot;
-      a.steps.splice(1, 0, {
-        command: "reschedule",
-        status: "scheduled",
-        at,
-        by: operator,
-        reason: null,
-      });
+      a.steps.splice(1, 0, step("reschedule", at, operator));
     } else if (roll <= 60) {
       // Cancelled by mistake, then undone.
       const room = until - book.at - HOUR;
@@ -74,14 +69,8 @@ export function addAppointmentActivity(g, appts) {
       a.steps.splice(
         1,
         0,
-        { command: "cancel", status: "cancelled", at, by: operator, reason: pick(CANCEL_REASONS) },
-        {
-          command: "undo",
-          status: "scheduled",
-          at: at + ri(1, UNDO_WITHIN) * MIN,
-          by: operator,
-          reason: null,
-        },
+        step("cancel", at, operator, pick(CANCEL_REASONS)),
+        step("undo", at + ri(1, UNDO_WITHIN) * MIN, operator),
       );
     } else if (roll <= 72) {
       // Marked a no-show, then the patient arrived late: undone, checked in, seen.
@@ -99,9 +88,9 @@ export function addAppointmentActivity(g, appts) {
       a.steps.splice(
         1,
         2,
-        { command: "no_show", status: "no_show", at: noShowAt, by: operator, reason: null },
-        { command: "undo", status: "scheduled", at: undoAt, by: operator, reason: null },
-        { command: "check_in", status: "checked_in", at: checkInAt, by: operator, reason: null },
+        step("no_show", noShowAt, operator),
+        step("undo", undoAt, operator),
+        step("check_in", checkInAt, operator),
         { ...complete, at: completeAt },
       );
     }
