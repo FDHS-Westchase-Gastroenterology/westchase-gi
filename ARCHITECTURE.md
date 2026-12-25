@@ -299,7 +299,7 @@ to [Interfaces](#interfaces).
 | Billing | Charges, payments, refunds, balances | No screen yet; `POST /api/admin/billing` only | `L/billing/` | `patient_billing_accounts`, `patient_billing_entries`, `patient_billing_receipts` |
 | Administration | Staff accounts and notification recipients | `P/settings/{staff,notifications}/` | `L/administration/` | Supabase Auth, `staff_profiles`, `notification_recipients` |
 | Website administration | Repository maintainers, custody facts | `P/settings/software/` | `L/website/` | GitHub; attempts are in `audit_log` |
-| Activity | Who did what | `P/audit/` | `L/activity/` | `audit_log` |
+| Activity | Who did what | `P/audit/` | `L/activity/` | `audit_log`; the view `portal_activity_entries` decides which changes the log shows |
 | Review flyers | Approved flyers, printing, downloads | `P/review-flyers/` | `src/lib/reviews/` | `private/review-flyers/` |
 | Review hub | The page the printed master QR code opens | `src/app/review/` | `src/lib/site.ts`, from `src/lib/reviews/review-targets.json` | None; destinations are in source |
 | Shell | Navigation, tours, announcements, feedback | `P/_shell/`, `P/layout.tsx`, `P/help/` | `L/onboarding/`, `L/releases/`, `L/help/` | `portal_release_states`, `staff_tours` |

@@ -19,6 +19,7 @@ import {
   date,
   uniqueIndex,
   primaryKey,
+  pgView,
 } from "drizzle-orm/pg-core";
 
 const auth = pgSchema("auth");
@@ -101,6 +102,9 @@ export const requests = pgTable(
     appointment_at: timestamp({ withTimezone: true, mode: "string" }),
   },
   (table) => [
+    index("requests_closed_name_key_idx")
+      .using("gin", sql`portal_name_key(name)`)
+      .where(sql`(status = 'closed'::text)`),
     index("requests_created_at_idx").using(
       "btree",
       table.created_at.desc().nullsFirst().op("timestamptz_ops"),
@@ -210,11 +214,12 @@ export const audit_log = pgTable(
     index("audit_log_activity_idx")
       .using(
         "btree",
-        table.at.desc().nullsFirst().op("timestamptz_ops"),
+        table.at.desc().nullsFirst().op("uuid_ops"),
         table.id.desc().nullsFirst().op("uuid_ops"),
+        table.action.asc().nullsLast().op("timestamptz_ops"),
       )
       .where(
-        sql`(action = ANY (ARRAY['auth.sign_in'::text, 'request.create'::text, 'request.status_change'::text, 'request.close'::text, 'request.call_outcome'::text, 'request.note'::text, 'request.authorized_delete'::text, 'request.retention_delete'::text, 'request.retention_hold'::text, 'request.workflow_command'::text, 'requests.export'::text, 'requests.print_new'::text, 'recipients.add'::text, 'recipients.remove'::text, 'recipients.toggle'::text, 'recipients.label_update'::text, 'staff.invite'::text, 'staff.onboard'::text, 'staff.deactivate'::text, 'staff.role'::text, 'staff.password_reset'::text, 'staff.tour_restart'::text, 'staff.tour_dismiss'::text, 'staff.tour_complete'::text, 'maintainers.invite'::text, 'maintainers.cancel'::text, 'maintainers.revoke'::text]))`,
+        sql`((action = ANY (ARRAY['auth.sign_in'::text, 'request.create'::text, 'request.status_change'::text, 'request.close'::text, 'request.call_outcome'::text, 'request.note'::text, 'request.authorized_delete'::text, 'request.retention_delete'::text, 'request.retention_hold'::text, 'request.workflow_command'::text, 'requests.export'::text, 'requests.print_new'::text, 'recipients.add'::text, 'recipients.remove'::text, 'recipients.toggle'::text, 'recipients.label_update'::text, 'staff.invite'::text, 'staff.onboard'::text, 'staff.deactivate'::text, 'staff.role'::text, 'staff.password_reset'::text, 'staff.tour_restart'::text, 'staff.tour_dismiss'::text, 'staff.tour_complete'::text, 'maintainers.invite'::text, 'maintainers.cancel'::text, 'maintainers.revoke'::text])) AND ((action <> 'request.workflow_command'::text) OR ((detail ->> 'command'::text) = ANY (ARRAY['record_contact_attempt'::text, 'confirm_booking_handoff'::text, 'close_request'::text, 'reopen_request'::text, 'set_call_again'::text, 'undo_latest_transition'::text, 'classify_legacy_closure'::text]))))`,
       ),
     index("audit_log_at_idx").using("btree", table.at.desc().nullsFirst().op("timestamptz_ops")),
     index("audit_log_request_actor_latest_idx")
@@ -232,7 +237,7 @@ export const audit_log = pgTable(
         "btree",
         table.entity_id.asc().nullsLast().op("timestamptz_ops"),
         table.at.desc().nullsFirst().op("uuid_ops"),
-        table.id.desc().nullsFirst().op("timestamptz_ops"),
+        table.id.desc().nullsFirst().op("uuid_ops"),
       )
       .where(sql`(entity = 'requests'::text)`),
     check("audit_log_actor_email_not_blank", sql`btrim(actor_email) <> ''::text`),
@@ -1409,7 +1414,10 @@ export const scheduling_changes = pgTable(
     index("scheduling_changes_occurred_idx").using(
       "btree",
       table.occurred_at.desc().nullsFirst().op("uuid_ops"),
-      table.id.desc().nullsFirst().op("uuid_ops"),
+      table.id.desc().nullsFirst().op("timestamptz_ops"),
+      table.entity.asc().nullsLast().op("timestamptz_ops"),
+      table.command.asc().nullsLast().op("timestamptz_ops"),
+      table.compensates_change_id.asc().nullsLast().op("uuid_ops"),
     ),
     index("scheduling_changes_provider_idx").using(
       "btree",
@@ -1659,3 +1667,24 @@ export const portal_release_states = pgTable(
     ),
   ],
 );
+export const portal_activity_entries = pgView("portal_activity_entries", {
+  source: text(),
+  id: uuid(),
+  occurred_at: timestamp({ withTimezone: true, mode: "string" }),
+  category: text(),
+  appointment_action: text(),
+  actor_email: text(),
+  action: text(),
+  patient_id: uuid(),
+  request_id: uuid(),
+  provider_id: uuid(),
+  prior_provider_id: uuid(),
+  location_id: uuid(),
+  appointment_type_id: uuid(),
+  subject_staff_id: uuid(),
+  recipient_id: uuid(),
+})
+  .with({ securityInvoker: true })
+  .as(
+    sql`SELECT source, id, occurred_at, category, appointment_action, actor_email, action, patient_id, request_id, provider_id, prior_provider_id, location_id, appointment_type_id, subject_staff_id, recipient_id FROM ( SELECT (a.action = ANY (ARRAY['auth.sign_in'::text, 'request.create'::text, 'request.status_change'::text, 'request.close'::text, 'request.call_outcome'::text, 'request.note'::text, 'request.authorized_delete'::text, 'request.retention_delete'::text, 'request.retention_hold'::text, 'request.workflow_command'::text, 'requests.export'::text, 'requests.print_new'::text, 'recipients.add'::text, 'recipients.remove'::text, 'recipients.toggle'::text, 'recipients.label_update'::text, 'staff.invite'::text, 'staff.onboard'::text, 'staff.deactivate'::text, 'staff.role'::text, 'staff.password_reset'::text, 'staff.tour_restart'::text, 'staff.tour_dismiss'::text, 'staff.tour_complete'::text, 'maintainers.invite'::text, 'maintainers.cancel'::text, 'maintainers.revoke'::text])) AND (a.action <> 'request.workflow_command'::text OR ((a.detail ->> 'command'::text) = ANY (ARRAY['record_contact_attempt'::text, 'confirm_booking_handoff'::text, 'close_request'::text, 'reopen_request'::text, 'set_call_again'::text, 'undo_latest_transition'::text, 'classify_legacy_closure'::text]))) AS shown, 'audit'::text AS source, a.id, a.at AS occurred_at, CASE WHEN a.action = 'auth.sign_in'::text THEN 'sign_ins'::text WHEN a.action ~~ 'request.%'::text OR a.action = 'requests.print_new'::text THEN 'requests'::text ELSE 'settings'::text END AS category, NULL::text AS appointment_action, a.actor_email, a.action, CASE WHEN a.entity = 'requests'::text THEN ( SELECT l.patient_id FROM patient_request_links l WHERE l.request_id = a.entity_id) ELSE NULL::uuid END AS patient_id, CASE WHEN a.entity = 'requests'::text THEN a.entity_id ELSE NULL::uuid END AS request_id, NULL::uuid AS provider_id, NULL::uuid AS prior_provider_id, NULL::uuid AS location_id, NULL::uuid AS appointment_type_id, CASE WHEN a.entity = 'staff_profiles'::text THEN a.entity_id ELSE NULL::uuid END AS subject_staff_id, CASE WHEN a.action ~~ 'recipients.%'::text THEN a.entity_id ELSE NULL::uuid END AS recipient_id FROM audit_log a UNION ALL SELECT c.entity <> 'appointment'::text OR (c.done = ANY (ARRAY['book'::text, 'reschedule'::text, 'cancel'::text, 'check_in'::text, 'complete'::text, 'no_show'::text])), 'scheduling'::text, c.id, c.occurred_at, CASE WHEN c.entity = 'appointment'::text THEN 'appointments'::text ELSE 'schedule'::text END AS "case", CASE c.done WHEN 'book'::text THEN 'booked'::text WHEN 'reschedule'::text THEN 'moved'::text WHEN 'cancel'::text THEN 'cancelled'::text WHEN 'check_in'::text THEN 'checked_in'::text WHEN 'no_show'::text THEN 'no_show'::text WHEN 'complete'::text THEN 'completed'::text ELSE NULL::text END AS "case", c.actor_email, c.command, (c.after_record ->> 'patient_id'::text)::uuid AS uuid, c.request_id, COALESCE(c.provider_id, (c.after_record ->> 'provider_id'::text)::uuid) AS "coalesce", NULLIF((c.before_record ->> 'provider_id'::text)::uuid, (c.after_record ->> 'provider_id'::text)::uuid) AS "nullif", COALESCE(c.location_id, (c.after_record ->> 'location_id'::text)::uuid) AS "coalesce", COALESCE(c.appointment_type_id, (c.after_record ->> 'appointment_type_id'::text)::uuid) AS "coalesce", NULL::uuid, NULL::uuid FROM ( SELECT s.id, s.entity, s.entity_id, s.appointment_id, s.provider_id, s.location_id, s.appointment_type_id, s.version, s.command, s.before_record, s.after_record, s.compensates_change_id, s.actor_id, s.actor_email, s.occurred_at, s.request_id, s.request_before, s.request_after_version, s.request_transition_id, CASE WHEN s.command = 'undo'::text THEN COALESCE(( SELECT k.command FROM scheduling_changes k WHERE k.id = s.compensates_change_id), s.command) ELSE s.command END AS done FROM scheduling_changes s) c UNION ALL SELECT true, 'patient'::text, r.id, r.occurred_at, 'requests'::text, NULL::text, r.actor_email, r.command, r.patient_id, r.request_id, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid FROM patient_revisions r) e WHERE shown`,
+  );
