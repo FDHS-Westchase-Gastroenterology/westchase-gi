@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 
-import { ChevronGlyph } from "@/design/icons/glyphs";
+import { ChevronRight } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { Field, FieldLabel } from "@/design/ui/field";
 import { NativeSelect } from "@/design/ui/native-select";
@@ -79,7 +79,7 @@ export function BookingStrip({
               </option>
             ))}
           </NativeSelect>
-          <ChevronGlyph size={14} />
+          <ChevronRight width={14} height={14} />
         </span>
         <div className="wgi-booking-status" aria-live="polite">
           <p className="wgi-record-readout">
@@ -133,7 +133,7 @@ export function BookingStrip({
                 </option>
               ))}
             </NativeSelect>
-            <ChevronGlyph size={14} />
+            <ChevronRight width={14} height={14} />
           </span>
           <Field orientation="horizontal" className="wgi-record-when">
             <FieldLabel htmlFor={timeId}>Time</FieldLabel>

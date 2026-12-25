@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { ChevronGlyph } from "@/design/icons/glyphs";
+import { ChevronRight } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import {
   formatReceived,
@@ -147,7 +147,7 @@ function RequestDetails({ record }: Readonly<{ record: FullRecord }>) {
     <HomeCollapsible className="wgi-sheet-section">
       <HomeCollapsibleTrigger>
         <span className="wgi-disclosure-chevron">
-          <ChevronGlyph size={16} />
+          <ChevronRight width={16} height={16} />
         </span>
         <span className="wgi-disclosure-title">
           <span className="wgi-sheet-label">Request details</span>

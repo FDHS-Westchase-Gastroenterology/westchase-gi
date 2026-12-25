@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 
-import { ChevronGlyph, PhoneGlyph } from "@/design/icons/glyphs";
+import { ChevronRight, Phone } from "@/design/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
 import { POPOVER_SHIFT_ONLY } from "@/design/ui/popover-behavior";
 import { TableCell, TableRow } from "@/design/ui/table";
@@ -107,12 +107,12 @@ export function LineRow({
       onMouseDown={stop}
       onPointerDown={stop}
     >
-      <PhoneGlyph size={18} />
+      <Phone width={18} height={18} />
       {line.phoneDisplay}
     </a>
   ) : (
     <span className="appt-phone" data-ui-redact="patient-contact">
-      <PhoneGlyph size={18} />
+      <Phone width={18} height={18} />
       {line.phoneDisplay}
     </span>
   );
@@ -197,7 +197,7 @@ export function LineRow({
             className="appt-line-trigger"
             aria-label={`Open request for ${line.name}`}
           >
-            <ChevronGlyph size={18} />
+            <ChevronRight width={18} height={18} />
           </PopoverTrigger>
           <PopoverContent
             className="wgi-record-card"

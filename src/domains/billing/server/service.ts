@@ -13,7 +13,7 @@ import type {
 } from "@/domains/billing/contract";
 import { call } from "@/platform/database/call";
 import type { CallConnection } from "@/platform/database/call";
-import { signCommand } from "@/platform/database/command-signature";
+import { callCommand } from "@/platform/database/command";
 import type { Actor } from "@/platform/session/auth";
 
 import { billingReadDatabaseSchema } from "./rows";
@@ -46,17 +46,10 @@ export async function executeBillingCommand(
 ): Promise<BillingCommandOutcome> {
   const parsed = billingCommandInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_command" };
-  const { idempotencyKey, command } = parsed.data;
-  const fingerprint = signCommand({ label: "billing-command" }, { actorId: actor.id, command });
-  if (fingerprint === null) return { ok: false, code: "unavailable" };
-  return call(
+  return callCommand(
     "portal_execute_billing_command",
-    {
-      p_actor_id: actor.id,
-      p_idempotency_key: idempotencyKey,
-      p_fingerprint: fingerprint,
-      p_command: command,
-    },
+    actor,
+    { label: "billing-command", ...parsed.data },
     billingCommandOutcomeSchema,
     db,
   );

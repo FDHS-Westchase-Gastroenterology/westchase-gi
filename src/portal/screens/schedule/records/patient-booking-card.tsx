@@ -2,8 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import { Plus } from "@/design/icons";
-import { CloseGlyph, PhoneGlyph } from "@/design/icons/glyphs";
+import { Phone, Plus, X } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { Popover, PopoverContent } from "@/design/ui/popover";
 import type { SchedulePatientRecord } from "@/domains/patients/actions";
@@ -151,12 +150,12 @@ function PatientBookingCard({
             aria-label="Close booking card"
             onClick={onClose}
           >
-            <CloseGlyph size={16} />
+            <X width={16} height={16} />
           </button>
         </div>
         {phone.tel === null ? null : (
           <a href={phone.tel} className="wgi-record-call" data-ui-redact="patient-contact">
-            <PhoneGlyph size={15} />
+            <Phone width={15} height={15} />
             {phone.phoneDisplay}
           </a>
         )}

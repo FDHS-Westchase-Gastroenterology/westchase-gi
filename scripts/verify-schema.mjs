@@ -16,6 +16,7 @@ import { parseArgs } from "node:util";
 
 import { z } from "zod";
 
+import { databaseFunctions } from "../src/platform/database/functions.ts";
 import { asJsonObject, asJsonString, jsonSchema } from "../src/platform/json.ts";
 import { withBranchDatabase } from "./branch-database.mjs";
 
@@ -92,111 +93,44 @@ const RETIRED_TABLES = [["registry", "assets"].join("_"), ["registry", "grants"]
 
 const POLICIES = [];
 
-export const RPC_SIGNATURES = {
-  portal_acknowledge_staff_release: "p_user_id uuid, p_release_id text",
-  portal_add_notification_recipient:
-    "p_actor_email text, p_email text, p_label text, p_active boolean",
-  portal_add_request_note:
-    "p_actor_email text, p_request_id uuid, p_note text, p_note_length integer",
-  portal_check_intake_rate_limit: "p_client_hash text, p_limit integer, p_window_seconds integer",
-  portal_record_analytics_event:
-    "p_event text, p_route_template text, p_locale text, p_device_class text",
-  portal_close_request: "p_actor_email text, p_request_id uuid, p_disposition text",
-  portal_complete_staff_onboarding: "p_user_id uuid",
-  portal_create_staff_request: "p_actor_email text, p_idempotency_key uuid, p_request jsonb",
-  portal_create_request_with_outbox: "p_request jsonb",
-  portal_delete_request_early: "p_actor_email text, p_request_id uuid, p_authorization_ref text",
-  portal_execute_request_command:
-    "p_actor_email text, p_request_id uuid, p_expected_version bigint, p_idempotency_key uuid, p_fingerprint text, p_decision jsonb, p_note text, p_transition_id uuid",
-  portal_apply_request_command:
-    "p_actor_email text, p_request_id uuid, p_expected_version bigint, p_idempotency_key uuid, p_fingerprint text, p_decision jsonb, p_note text, p_transition_id uuid",
-  portal_check_request_appointment: "",
-  portal_execute_patient_command:
-    "p_actor_id uuid, p_idempotency_key uuid, p_fingerprint text, p_command jsonb",
-  portal_execute_billing_command:
-    "p_actor_id uuid, p_idempotency_key uuid, p_fingerprint text, p_command jsonb",
-  portal_read_patient_billing: "p_actor_id uuid, p_patient_id uuid, p_before_version bigint",
-  portal_execute_clinical_command:
-    "p_actor_id uuid, p_idempotency_key uuid, p_fingerprint text, p_command jsonb",
-  portal_preserve_clinical_record: "",
-  portal_read_clinical_record: "p_actor_id uuid, p_record_id uuid, p_before_version bigint",
-  portal_list_patient_clinical_records:
-    "p_actor_id uuid, p_patient_id uuid, p_query text, p_status text, p_record_kind text, p_limit integer, p_after_created_at timestamp with time zone, p_after_id uuid",
-  portal_list_clinical_signers: "p_actor_id uuid, p_after_user_id uuid, p_limit integer",
-  portal_read_request_worklist: "p_actor_id uuid, p_filter jsonb",
-  portal_request_worklist_rows:
-    "p_query text, p_location text, p_received_from timestamp with time zone, p_received_to timestamp with time zone, p_now timestamp with time zone",
-  portal_search_patients:
-    "p_actor_id uuid, p_query text, p_archived boolean, p_limit integer, p_after_name text, p_after_id uuid",
-  portal_read_patient:
-    "p_actor_id uuid, p_patient_id uuid, p_history_before bigint, p_links_after uuid",
-  portal_find_people: "p_actor_id uuid, p_query text, p_limit integer",
-  portal_name_key: "p_name text",
-  portal_read_activity:
-    "p_actor_id uuid, p_categories text[], p_appointment_actions text[], p_provider_id uuid, p_from date, p_to date, p_query text, p_before_at timestamp with time zone, p_before_id uuid, p_limit integer",
-  portal_activity_rows:
+/** Arguments and result of the functions `functions.ts` leaves out: triggers and row sources. */
+const UNREGISTERED_RPCS = {
+  portal_check_request_appointment: ["", "trigger"],
+  portal_default_type_providers_for_provider: ["", "trigger"],
+  portal_default_type_providers_for_type: ["", "trigger"],
+  portal_preserve_appointment_patient: ["", "trigger"],
+  portal_preserve_clinical_record: ["", "trigger"],
+  portal_activity_rows: [
     "p_viewer_email text, p_admin boolean, p_categories text[], p_appointment_actions text[], p_provider_id uuid, p_from timestamp with time zone, p_until timestamp with time zone, p_hits jsonb, p_full integer, p_before_at timestamp with time zone, p_before_id uuid, p_limit integer",
-  portal_preserve_appointment_patient: "",
-  portal_schedule_allows:
-    "p_location_id uuid, p_start timestamp with time zone, p_end timestamp with time zone, p_hours jsonb, p_exceptions jsonb",
-  portal_provider_schedule: "p_provider_id uuid",
-  portal_save_scheduling_config:
-    "p_actor_id uuid, p_idempotency_key uuid, p_fingerprint text, p_command jsonb",
-  portal_execute_appointment_command:
-    "p_actor_id uuid, p_idempotency_key uuid, p_fingerprint text, p_command jsonb",
-  portal_scheduling_catalog:
-    "p_actor_id uuid, p_entity text, p_query text, p_active boolean, p_limit integer, p_after_name text, p_after_id uuid",
-  portal_read_scheduling_config:
-    "p_actor_id uuid, p_entity text, p_id uuid, p_history_before bigint",
-  portal_list_appointments:
-    "p_actor_id uuid, p_from timestamp with time zone, p_to timestamp with time zone, p_patient_id uuid, p_provider_id uuid, p_location_id uuid, p_statuses text[], p_limit integer, p_after_start timestamp with time zone, p_after_id uuid",
-  portal_read_appointment: "p_actor_id uuid, p_id uuid, p_history_before bigint",
-  portal_available_appointment_slots:
-    "p_actor_id uuid, p_provider_id uuid, p_location_id uuid, p_date date, p_appointment_type_id uuid, p_patient_id uuid, p_appointment_id uuid, p_interval_minutes integer",
-  portal_can_place_appointment:
-    "p_actor_id uuid, p_appointment_id uuid, p_provider_id uuid, p_location_id uuid, p_starts_at timestamp with time zone",
-  portal_schedule_month_summary:
-    "p_actor_id uuid, p_month date, p_location_id uuid, p_appointment_type_id uuid",
-  portal_schedule_month_availability:
-    "p_actor_id uuid, p_month date, p_appointment_type_id uuid, p_request_location text, p_patient_id uuid",
-  portal_schedule_working: "p_first date, p_last date, p_provider_ids uuid[], p_location_id uuid",
-  portal_schedule_greedy_opens:
+    "TABLE(source text, id uuid, occurred_at timestamp with time zone, category text, appointment_action text, actor_email text, action text, patient_id uuid, request_id uuid, provider_id uuid, prior_provider_id uuid, location_id uuid, appointment_type_id uuid, subject_staff_id uuid, recipient_id uuid)",
+  ],
+  portal_request_worklist_rows: [
+    "p_query text, p_location text, p_received_from timestamp with time zone, p_received_to timestamp with time zone, p_now timestamp with time zone",
+    "TABLE(id uuid, name text, phone text, location text, preferred_time text, locale text, status text, created_at timestamp with time zone, follow_up_at timestamp with time zone, legacy_review_required boolean, version bigint, last_activity_at timestamp with time zone, last_activity_by text, bucket text, bucket_order integer, ascending_time timestamp with time zone, descending_time timestamp with time zone, patient_id uuid)",
+  ],
+  portal_schedule_greedy_opens: [
     "p_first date, p_last date, p_provider_ids uuid[], p_location_id uuid, p_type_id uuid",
-  portal_schedule_week:
-    "p_actor_id uuid, p_week_start date, p_provider_ids uuid[], p_location_id uuid, p_appointment_type_id uuid",
-  portal_schedule_day: "p_actor_id uuid, p_date date, p_appointment_type_id uuid",
-  portal_schedule_week_provider: "p_actor_id uuid",
-  portal_remember_week_provider: "p_actor_id uuid, p_provider_id uuid",
-  portal_save_scheduling_settings:
-    "p_actor_id uuid, p_idempotency_key uuid, p_fingerprint text, p_command jsonb",
-  portal_scheduling_settings: "p_actor_id uuid",
-  portal_booking_interval: "",
-  portal_set_booking_interval:
-    "p_actor_id uuid, p_idempotency_key uuid, p_fingerprint text, p_command jsonb",
-  portal_office_hours_allow:
-    "p_location_id uuid, p_weekday integer, p_open_minute integer, p_close_minute integer",
-  portal_settings_hours_valid: "p_hours jsonb, p_keys text[]",
-  portal_scheduling_settings_record: "p_entity text, p_id uuid",
-  portal_default_type_providers_for_provider: "",
-  portal_default_type_providers_for_type: "",
-  portal_log_call_outcome:
-    "p_actor_email text, p_request_id uuid, p_outcome text, p_note text, p_follow_up_at timestamp with time zone",
-  portal_undo_call_outcome: "p_actor_email text, p_request_id uuid, p_event_id uuid",
-  portal_hide_staff_release: "p_user_id uuid, p_release_id text",
-  portal_open_staff_release: "p_user_id uuid, p_release_id text",
-  portal_prepare_new_request_print_packet: "p_actor_email text",
-  portal_preview_data_lifecycle: "p_now timestamp with time zone",
-  portal_record_staff_password_reset: "p_user_id uuid",
-  portal_record_staff_release_dismiss: "p_user_id uuid, p_release_id text",
-  portal_record_staff_release_guide_open: "p_user_id uuid, p_release_id text",
-  portal_remove_notification_recipient: "p_actor_email text, p_recipient_id uuid",
-  portal_run_data_lifecycle: "p_actor_email text, p_now timestamp with time zone",
-  portal_set_request_legal_hold:
-    "p_actor_email text, p_request_id uuid, p_held boolean, p_reason text",
-  portal_set_staff_tour: "p_user_id uuid, p_tour text, p_status text",
-  portal_toggle_notification_recipient: "p_actor_email text, p_recipient_id uuid, p_active boolean",
-  portal_update_recipient_label: "p_actor_email text, p_recipient_id uuid, p_label text",
-  portal_update_request_status: "p_actor_email text, p_request_id uuid, p_next_status text",
+    "TABLE(provider_id uuid, location_id uuid, day date, starts_at timestamp with time zone, ends_at timestamp with time zone, appointment_type_id uuid)",
+  ],
+  portal_schedule_working: [
+    "p_first date, p_last date, p_provider_ids uuid[], p_location_id uuid",
+    "TABLE(provider_id uuid, location_id uuid, day date, working tstzmultirange)",
+  ],
+};
+/** Every function the migrations define for the portal: its arguments, then its result. */
+export const RPC_CONTRACTS = {
+  ...UNREGISTERED_RPCS,
+  ...Object.fromEntries(
+    Object.entries(databaseFunctions).map(([name, { args, optional, returns }]) => [
+      name,
+      [
+        Object.entries({ ...args, ...optional })
+          .map(([argument, type]) => `${argument} ${type}`)
+          .join(", "),
+        returns,
+      ],
+    ]),
+  ),
 };
 
 const RETIRED_RPC_SIGNATURES = [
@@ -227,87 +161,8 @@ const RETIRED_RPC_SIGNATURES = [
   { name: "portal_set_staff_tour_dismissed", signature: "p_user_id uuid, p_dismissed boolean" },
 ];
 
-const RPCS = Object.keys(RPC_SIGNATURES).sort();
-export const RPC_RESULTS = {
-  portal_acknowledge_staff_release: "boolean",
-  portal_add_notification_recipient: "uuid",
-  portal_add_request_note: "uuid",
-  portal_check_intake_rate_limit: "boolean",
-  portal_record_analytics_event: "boolean",
-  portal_close_request: "boolean",
-  portal_complete_staff_onboarding: "boolean",
-  portal_create_staff_request: "uuid",
-  portal_create_request_with_outbox: "uuid",
-  portal_delete_request_early: "boolean",
-  portal_execute_request_command: "jsonb",
-  portal_apply_request_command: "jsonb",
-  portal_check_request_appointment: "trigger",
-  portal_execute_patient_command: "jsonb",
-  portal_execute_billing_command: "jsonb",
-  portal_read_patient_billing: "jsonb",
-  portal_execute_clinical_command: "jsonb",
-  portal_preserve_clinical_record: "trigger",
-  portal_read_clinical_record: "jsonb",
-  portal_list_patient_clinical_records: "jsonb",
-  portal_list_clinical_signers: "jsonb",
-  portal_read_request_worklist: "jsonb",
-  portal_request_worklist_rows:
-    "TABLE(id uuid, name text, phone text, location text, preferred_time text, locale text, status text, created_at timestamp with time zone, follow_up_at timestamp with time zone, legacy_review_required boolean, version bigint, last_activity_at timestamp with time zone, last_activity_by text, bucket text, bucket_order integer, ascending_time timestamp with time zone, descending_time timestamp with time zone, patient_id uuid)",
-  portal_search_patients: "jsonb",
-  portal_read_patient: "jsonb",
-  portal_find_people: "jsonb",
-  portal_name_key: "text",
-  portal_read_activity: "jsonb",
-  portal_activity_rows:
-    "TABLE(source text, id uuid, occurred_at timestamp with time zone, category text, appointment_action text, actor_email text, action text, patient_id uuid, request_id uuid, provider_id uuid, prior_provider_id uuid, location_id uuid, appointment_type_id uuid, subject_staff_id uuid, recipient_id uuid)",
-  portal_preserve_appointment_patient: "trigger",
-  portal_schedule_allows: "boolean",
-  portal_provider_schedule: "jsonb",
-  portal_save_scheduling_config: "jsonb",
-  portal_execute_appointment_command: "jsonb",
-  portal_scheduling_catalog: "jsonb",
-  portal_read_scheduling_config: "jsonb",
-  portal_list_appointments: "jsonb",
-  portal_read_appointment: "jsonb",
-  portal_available_appointment_slots: "jsonb",
-  portal_can_place_appointment: "jsonb",
-  portal_schedule_month_summary: "jsonb",
-  portal_schedule_month_availability: "jsonb",
-  portal_schedule_working:
-    "TABLE(provider_id uuid, location_id uuid, day date, working tstzmultirange)",
-  portal_schedule_greedy_opens:
-    "TABLE(provider_id uuid, location_id uuid, day date, starts_at timestamp with time zone, ends_at timestamp with time zone, appointment_type_id uuid)",
-  portal_schedule_week: "jsonb",
-  portal_schedule_day: "jsonb",
-  portal_schedule_week_provider: "jsonb",
-  portal_remember_week_provider: "jsonb",
-  portal_save_scheduling_settings: "jsonb",
-  portal_scheduling_settings: "jsonb",
-  portal_booking_interval: "integer",
-  portal_set_booking_interval: "jsonb",
-  portal_office_hours_allow: "boolean",
-  portal_settings_hours_valid: "boolean",
-  portal_scheduling_settings_record: "jsonb",
-  portal_default_type_providers_for_provider: "trigger",
-  portal_default_type_providers_for_type: "trigger",
-  portal_log_call_outcome: "uuid",
-  portal_undo_call_outcome: "jsonb",
-  portal_hide_staff_release: "boolean",
-  portal_open_staff_release: "boolean",
-  portal_prepare_new_request_print_packet: "jsonb",
-  portal_preview_data_lifecycle: "jsonb",
-  portal_record_staff_password_reset: "boolean",
-  portal_record_staff_release_dismiss: "boolean",
-  portal_record_staff_release_guide_open: "boolean",
-  portal_remove_notification_recipient: "boolean",
-  portal_run_data_lifecycle: "jsonb",
-  portal_set_request_legal_hold: "boolean",
-  portal_set_staff_tour: "boolean",
-  portal_toggle_notification_recipient: "boolean",
-  portal_update_recipient_label: "boolean",
-  portal_update_request_status: "boolean",
-};
-export const AUDIT_RPC_SOURCES = {
+const RPCS = Object.keys(RPC_CONTRACTS).sort();
+const AUDIT_RPC_SOURCES = {
   portal_acknowledge_staff_release: "staff",
   portal_add_notification_recipient: "staff",
   portal_add_request_note: "staff",
@@ -339,100 +194,333 @@ export const AUDIT_RPC_SOURCES = {
   portal_update_recipient_label: "staff",
   portal_update_request_status: "staff",
 };
-const PHASE_C_MIGRATION = {
-  version: "20260714224219",
-  name: "close_portal_data_api_and_atomic_audits",
-};
-const ONBOARDING_MIGRATION = {
-  version: "20260715023258",
-  name: "complete_staff_onboarding",
-};
-const PASSWORD_RESET_LOCK_MIGRATION = {
-  version: "20260715025435",
-  name: "serialize_password_reset_deactivation",
-};
-const REVIEW_QR_RETIREMENT_MIGRATION = {
-  version: "20260716132839",
-  name: "retire_review_qr_registry_asset",
-};
-const SOFTWARE_REGISTRY_RETIREMENT_MIGRATION = {
-  version: "20260716151327",
-  name: "retire_software_registry",
-};
-const PORTAL_TOUR_MIGRATION = {
-  version: "20260720102654",
-  name: "add_portal_staff_tour",
-};
-const INTAKE_RATE_LIMIT_MIGRATION = {
-  version: "20260725133049",
-  name: "harden_intake_rate_limits",
-};
-const DATA_LIFECYCLE_MIGRATION = {
-  version: "20260725170000",
-  name: "add_request_data_lifecycle",
-};
-const CALL_OUTCOME_MIGRATION = {
-  version: "20260727013641",
-  name: "add_atomic_call_outcome",
-};
-const AUDIT_PROVENANCE_MIGRATION = {
-  version: "20260727070521",
-  name: "add_audit_provenance_and_recipient_label_update",
-};
-const ANALYTICS_MIGRATION = {
-  version: "20260728223000",
-  name: "add_patient_analytics_daily",
-};
-const PORTAL_RELEASE_STATE_MIGRATION = {
-  version: "20260729095026",
-  name: "add_portal_release_briefing_state",
-};
-const PORTAL_RELEASE_ENGAGEMENT_MIGRATION = {
-  version: "20260729105056",
-  name: "add_portal_release_engagement_telemetry",
-};
-const PORTAL_RELEASE_GUIDE_FIX_MIGRATION = {
-  version: "20260729105736",
-  name: "fix_portal_release_guide_timestamp",
-};
-const CALL_OUTCOME_UNDO_MIGRATION = {
-  version: "20260729172311",
-  name: "add_atomic_call_outcome_undo",
-};
-const RECIPIENT_MUTATIONS_MIGRATION = {
-  version: "20260802005123",
-  name: "atomic_notification_recipient_mutations",
-};
-const APPOINTMENT_WORKFLOW_AUTHORITY_MIGRATION = {
-  version: "20260806120000",
-  name: "appointment_workflow_authority",
-};
-const NEW_REQUEST_PRINT_PACKET_MIGRATION = {
-  version: "20260809214522",
-  name: "prepare_new_request_print_packet",
-};
-const PRINT_PACKET_COALESCE_REPAIR_MIGRATION = {
-  version: "20260809221925",
-  name: "repair_print_packet_coalesce",
-};
-const PRINT_PACKET_RETURN_STATEMENT_FIX_MIGRATION = {
-  version: "20260809222335",
-  name: "fix_print_packet_return_statement",
-};
-const STAFF_REQUEST_CREATION_MIGRATION = {
-  version: "20260817153511",
-  name: "create_staff_authored_requests",
-};
-const RECEIPT_SERVICE_GRANT_MIGRATION = {
-  version: "20260817164844",
-  name: "restrict_receipt_service_grant",
-};
-const QUEUE_INTEGRITY_CALL_AGAIN_MIGRATION = {
-  version: "20260822201152",
-  name: "queue_integrity_call_again_authority",
+/** The migrations the checks below rely on, oldest dependency first, and what each one brought. */
+const REQUIRED_MIGRATIONS = {
+  "20260906214913_patient_registry_and_request_links": "Patient registry and request-link",
+  "20260906222923_scheduling_providers_and_appointments": "Provider availability and appointment",
+  "20260906231144_patient_billing_ledger": "Patient billing ledger",
+  "20260907000133_complete_request_worklists": "Complete request worklist",
+  "20260907003004_optional_patient_clinical_records": "Optional patient clinical record",
+  "20260907010143_coordinate_requests_and_appointments": "Coordinated request and appointment",
+  "20260930203000_schedule_month_summary": "Schedule month summary",
+  "20260930230000_card_booking_month_availability": "Card booking month availability",
+  "20260714224219_close_portal_data_api_and_atomic_audits": "Phase C",
+  "20260715023258_complete_staff_onboarding": "Onboarding",
+  "20260715025435_serialize_password_reset_deactivation": "Password-reset lock",
+  "20260716132839_retire_review_qr_registry_asset": "Review-QR retirement",
+  "20260716151327_retire_software_registry": "Software-registry retirement",
+  "20260720102654_add_portal_staff_tour": "Portal-tour",
+  "20260725133049_harden_intake_rate_limits": "Intake rate-limit",
+  "20260725170000_add_request_data_lifecycle": "Data-lifecycle",
+  "20260727013641_add_atomic_call_outcome": "Call-outcome",
+  "20260727070521_add_audit_provenance_and_recipient_label_update": "Audit-provenance",
+  "20260728223000_add_patient_analytics_daily": "Analytics",
+  "20260729095026_add_portal_release_briefing_state": "Portal release-state",
+  "20260729105056_add_portal_release_engagement_telemetry": "Portal release-engagement",
+  "20260729105736_fix_portal_release_guide_timestamp": "Portal release guide fix",
+  "20260729172311_add_atomic_call_outcome_undo": "Call-outcome undo",
+  "20260802005123_atomic_notification_recipient_mutations": "Recipient-mutations",
+  "20260806120000_appointment_workflow_authority": "Appointment-workflow authority",
+  "20260809214522_prepare_new_request_print_packet": "New-request print-packet",
+  "20260809221925_repair_print_packet_coalesce": "Print-packet coalesce repair",
+  "20260809222335_fix_print_packet_return_statement": "Print-packet return-statement fix",
+  "20260817153511_create_staff_authored_requests": "Staff-request creation",
+  "20260817164844_restrict_receipt_service_grant": "Receipt service-grant restriction",
+  "20260822201152_queue_integrity_call_again_authority": "Queue-integrity call-again",
 };
 
+/** Both in name order, which is the order their queries return. */
+const LIFECYCLE_COLUMNS = [
+  "closed_at",
+  "closure_disposition",
+  "closure_provenance",
+  "closure_reason",
+  "follow_up_at",
+  "legacy_review_required",
+  "record_handoff_at",
+  "retention_hold_at",
+  "retention_hold_by",
+  "retention_hold_reason",
+  "version",
+];
+const REQUEST_CONSTRAINTS = [
+  "requests_closure_disposition_valid",
+  "requests_closure_reason_valid",
+  "requests_email_length",
+  "requests_name_length",
+  "requests_phone_length",
+  "requests_retention_hold_state_valid",
+  "requests_status_valid",
+  "requests_workflow_shape_valid",
+];
+
+/**
+ * What each function body must do, read from its lowercased source: every `has` present, every
+ * `lacks` absent. Rules run in this order.
+ */
+const FUNCTION_BODY_RULES = [
+  {
+    rpc: "portal_record_staff_password_reset",
+    has: ["for update"],
+    failure: "portal_record_staff_password_reset must serialize against deactivation",
+  },
+  {
+    rpc: "portal_check_intake_rate_limit",
+    has: ["on conflict"],
+    failure: "portal_check_intake_rate_limit must claim buckets atomically",
+  },
+  {
+    rpc: "portal_record_analytics_event",
+    has: ["on conflict"],
+    failure: "portal_record_analytics_event must upsert rollups atomically",
+  },
+  {
+    rpc: "portal_prepare_new_request_print_packet",
+    has: [
+      "packet as materialized",
+      "snapshot as materialized",
+      "where request.status = 'new'",
+      "order by packet.created_at asc, packet.id asc",
+      "coalesce(",
+      "into v_packet",
+      "'row_count', snapshot.row_count",
+      "'status_filter', 'new'",
+    ],
+    lacks: ["pg_catalog.coalesce("],
+    failure:
+      "portal_prepare_new_request_print_packet must materialize one ordered new set with built-in coalesce and a top-level statement for its result and audit count",
+  },
+  {
+    rpc: "portal_log_call_outcome",
+    has: [
+      "for update",
+      "request.call_outcome",
+      "'booked'",
+      "'scheduled_transferred'",
+      "'reached_follow_up'",
+      "'voicemail'",
+      "'no_answer'",
+      "'wont_schedule'",
+      "'not_actionable'",
+      "'lifecycle'",
+      "'before'",
+      "'after'",
+      "'sequence'",
+      "a call-again time is required",
+      "p_follow_up_at is null",
+    ],
+    failure:
+      "portal_log_call_outcome must lock the request, require dates for Contacted outcomes, audit once, preserve all seven outcomes, and snapshot lifecycle state",
+  },
+  {
+    rpc: "portal_apply_request_command",
+    has: [
+      "for update",
+      "p_expected_version",
+      "idempotency_conflict",
+      "request_command_receipts",
+      "request_transitions",
+      "interval '15 minutes'",
+      "request.workflow_command",
+      "record_contact_attempt",
+      "record_contact_and_close",
+      "contact_completed",
+      "no_further_contact",
+      "reopen_request",
+      "set_call_again",
+      "next_call_again_at is null",
+      "v.follow_up_at is not null",
+      "t.prior_snapshot",
+      "migration_unconverted",
+    ],
+    failure:
+      "portal_apply_request_command must serialize versions, require coherent call-again commands, restore stored snapshots, persist idempotency evidence, constrain undo, and audit each accepted workflow command",
+  },
+  {
+    rpc: "portal_execute_request_command",
+    has: [
+      "for update",
+      "request_command_receipts",
+      "request_workflow_managed",
+      "request_transition_id=p_transition_id",
+      "portal_apply_request_command",
+    ],
+    failure:
+      "The request command entry point must preserve replay and guard coordinated appointment changes",
+  },
+  {
+    rpc: "portal_create_request_with_outbox",
+    has: [
+      "insert into public.requests",
+      "insert into public.request_events",
+      "insert into public.notification_outbox",
+      "where active",
+    ],
+    failure:
+      "portal_create_request_with_outbox must persist the request, creation evidence, and active-recipient outbox rows together",
+  },
+  {
+    rpc: "portal_create_staff_request",
+    has: [
+      "pg_advisory_xact_lock",
+      "staff_request_receipts",
+      "extensions.digest",
+      "insert into public.requests",
+      "insert into public.request_events",
+      "'request.create'",
+      '\'{"origin":"staff"}\'',
+    ],
+    lacks: ["notification_outbox"],
+    failure:
+      "portal_create_staff_request must serialize idempotency, atomically create staff provenance, and omit outbox work",
+  },
+  {
+    rpc: "portal_undo_call_outcome",
+    has: [
+      "for update",
+      "'55000'",
+      "'call_outcome_undo'",
+      "'request.call_outcome_undo'",
+      "is distinct from",
+      "'restored_lifecycle'",
+      /set status(?:=| = )'undone'/,
+    ],
+    failure:
+      "portal_undo_call_outcome must lock, reject stale state, restore atomically, preserve history, and audit lifecycle-only metadata",
+  },
+  {
+    rpc: "portal_update_recipient_label",
+    has: ["for update", "recipients.label_update", "char_length", "btrim"],
+    failure: "portal_update_recipient_label must lock, trim, cap, and audit the label change",
+  },
+  {
+    rpc: "portal_add_notification_recipient",
+    has: [
+      "insert into public.notification_recipients",
+      "recipients.add",
+      "lower",
+      "btrim",
+      "char_length",
+    ],
+    failure:
+      "portal_add_notification_recipient must normalize, bound, insert, and audit the recipient",
+  },
+  {
+    rpc: "portal_toggle_notification_recipient",
+    has: ["for update", "recipients.toggle", "'from'", "'to'"],
+    failure: "portal_toggle_notification_recipient must lock, update, and audit the active state",
+  },
+  {
+    rpc: "portal_remove_notification_recipient",
+    has: ["for update", "delete from public.notification_recipients", "recipients.remove"],
+    failure: "portal_remove_notification_recipient must lock, delete, and audit the recipient",
+  },
+  ...[
+    "portal_open_staff_release",
+    "portal_acknowledge_staff_release",
+    "portal_hide_staff_release",
+    "portal_record_staff_release_guide_open",
+    "portal_record_staff_release_dismiss",
+  ].map((rpc) => ({
+    rpc,
+    has: [
+      "from public.staff_profiles",
+      "and active",
+      "and onboarded_at is not null",
+      "for update",
+      "portal_release_states",
+      "release_id",
+    ],
+    failure: `${rpc} must authorize from a locked active onboarded staff profile and scope by release`,
+  })),
+  {
+    rpc: "portal_open_staff_release",
+    has: [
+      "on conflict",
+      "view_count = view_count + 1",
+      "'staff.release_open'",
+      "'staff.release_view'",
+    ],
+    failure:
+      "portal_open_staff_release must atomically distinguish first-open from repeat-view telemetry",
+  },
+  {
+    rpc: "portal_record_staff_release_guide_open",
+    has: [
+      "guide_open_count = guide_open_count + 1",
+      "guide_opened_at = coalesce(guide_opened_at, v_event_at)",
+      "'staff.release_guide_open'",
+    ],
+    failure:
+      "portal_record_staff_release_guide_open must preserve the first event and atomically count every guide open",
+  },
+  {
+    rpc: "portal_record_staff_release_dismiss",
+    has: ["dismiss_count = dismiss_count + 1", "'staff.release_dismiss'"],
+    failure: "portal_record_staff_release_dismiss must atomically count every dismiss",
+  },
+  {
+    rpc: "portal_run_data_lifecycle",
+    has: [
+      "pg_advisory_xact_lock",
+      "for update skip locked",
+      "retention_hold_at is null",
+      "request.retention_delete",
+      "legacy_review_required",
+      "status = 'booked'",
+    ],
+    failure:
+      "portal_run_data_lifecycle must serialize runs, lock candidates, exclude holds, and audit deletion",
+  },
+  {
+    rpc: "portal_run_data_lifecycle",
+    has: ["for update of request", "private.portal_delete_expired_audits("],
+    lacks: ["delete from public.audit_log"],
+    failure:
+      "portal_run_data_lifecycle must lock held requests and leave audit expiry to its definer",
+  },
+  ...["portal_preview_data_lifecycle", "portal_run_data_lifecycle"].map((rpc) => ({
+    rpc,
+    has: [
+      "record_handoff_at <= p_now - interval '1 year'",
+      "appointment_at <= p_now - interval '1 year'",
+    ],
+    failure:
+      "Lifecycle preview and deletion must retain bookings until both confirmation and known appointment times are at least one year old",
+  })),
+];
+
 const sqlList = (names) => names.map((name) => `'${name}'`).join(", ");
+
+const columnQuery = (table, column, select = "data_type, is_nullable, column_default") => `
+  select ${select}
+  from information_schema.columns
+  where table_schema = 'public' and table_name = '${table}' and column_name = '${column}';
+`;
+const constraintQuery = (table, constraint) => `
+  select pg_catalog.pg_get_constraintdef(oid) as definition
+  from pg_catalog.pg_constraint
+  where conrelid = '${table}'::pg_catalog.regclass and conname = '${constraint}';
+`;
+/** One `<grantee>_<privilege>` column per privilege the role holds on the table row `c`. */
+const tablePrivileges = (role, ...privileges) =>
+  privileges
+    .map(
+      (privilege) =>
+        `pg_catalog.has_table_privilege('${role}', c.oid, '${privilege.toUpperCase()}')
+          as ${role.replace("_role", "")}_${privilege}`,
+    )
+    .join(", ");
+const CRUD = ["select", "insert", "update", "delete"];
+const privateTableQuery = (table) => `
+  select c.relpersistence, c.relrowsecurity,
+    ${tablePrivileges("anon", "select")},
+    ${tablePrivileges("authenticated", "select")},
+    ${tablePrivileges("service_role", ...CRUD)}
+  from pg_catalog.pg_class as c
+  join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
+  where n.nspname = 'private' and c.relname = '${table}' and c.relkind = 'r';
+`;
 
 /** Every catalog read both targets make: one observational SELECT each. */
 const CATALOG_QUERIES = {
@@ -493,20 +581,8 @@ const CATALOG_QUERIES = {
     from supabase_migrations.schema_migrations
     order by version;
   `,
-  onboardingColumn: `
-    select data_type, is_nullable, column_default
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'staff_profiles'
-      and column_name = 'onboarded_at';
-  `,
-  retiredTourColumn: `
-    select column_name
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'staff_profiles'
-      and column_name = 'portal_tour_dismissed_at';
-  `,
+  onboardingColumn: columnQuery("staff_profiles", "onboarded_at"),
+  retiredTourColumn: columnQuery("staff_profiles", "portal_tour_dismissed_at", "column_name"),
   staffTourColumn: `
     select column_name, data_type, is_nullable
     from information_schema.columns
@@ -523,22 +599,14 @@ const CATALOG_QUERIES = {
   staffTourAcl: `
     select
       c.relrowsecurity,
-      pg_catalog.has_table_privilege('anon', c.oid, 'SELECT') as anon_select,
-      pg_catalog.has_table_privilege('authenticated', c.oid, 'SELECT') as authenticated_select,
-      pg_catalog.has_table_privilege('authenticated', c.oid, 'INSERT') as authenticated_insert,
-      pg_catalog.has_table_privilege('service_role', c.oid, 'SELECT') as service_select,
-      pg_catalog.has_table_privilege('service_role', c.oid, 'INSERT') as service_insert
+      ${tablePrivileges("anon", "select")},
+      ${tablePrivileges("authenticated", "select", "insert")},
+      ${tablePrivileges("service_role", "select", "insert")}
     from pg_catalog.pg_class as c
     join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relname = 'staff_tours' and c.relkind = 'r';
   `,
-  requestLocationColumn: `
-    select data_type, is_nullable, column_default
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'scheduling_locations'
-      and column_name = 'request_location';
-  `,
+  requestLocationColumn: columnQuery("scheduling_locations", "request_location"),
   portalReleaseColumn: `
     select column_name, data_type, is_nullable, column_default
     from information_schema.columns
@@ -570,19 +638,7 @@ const CATALOG_QUERIES = {
     from information_schema.columns
     where table_schema = 'public'
       and table_name = 'requests'
-      and column_name in (
-        'closure_disposition',
-        'closure_provenance',
-        'closure_reason',
-        'closed_at',
-        'follow_up_at',
-        'legacy_review_required',
-        'record_handoff_at',
-        'retention_hold_at',
-        'retention_hold_by',
-        'retention_hold_reason',
-        'version'
-      )
+      and column_name in (${sqlList(LIFECYCLE_COLUMNS)})
     order by column_name;
   `,
   auditProvenanceColumn: `
@@ -593,26 +649,12 @@ const CATALOG_QUERIES = {
       and column_name in ('source', 'correlation_id')
     order by column_name;
   `,
-  auditSourceConstraint: `
-    select pg_catalog.pg_get_constraintdef(oid) as definition
-    from pg_catalog.pg_constraint
-    where conrelid = 'public.audit_log'::pg_catalog.regclass
-      and conname = 'audit_log_source_valid';
-  `,
+  auditSourceConstraint: constraintQuery("public.audit_log", "audit_log_source_valid"),
   requestConstraint: `
     select conname, pg_catalog.pg_get_constraintdef(oid) as definition
     from pg_catalog.pg_constraint
     where conrelid = 'public.requests'::pg_catalog.regclass
-      and conname in (
-        'requests_name_length',
-        'requests_phone_length',
-        'requests_email_length',
-        'requests_closure_disposition_valid',
-        'requests_closure_reason_valid',
-        'requests_retention_hold_state_valid',
-        'requests_status_valid',
-        'requests_workflow_shape_valid'
-      )
+      and conname in (${sqlList(REQUEST_CONSTRAINTS)})
     order by conname;
   `,
   transitionEvidence: `
@@ -636,50 +678,16 @@ const CATALOG_QUERIES = {
       and c.table_name = 'request_transitions'
       and c.column_name = 'call_again_at';
   `,
-  transitionCommand: `
-    select pg_catalog.pg_get_constraintdef(oid) as definition
-    from pg_catalog.pg_constraint
-    where conrelid = 'public.request_transitions'::pg_catalog.regclass
-      and conname = 'request_transitions_command_check';
-  `,
-  intakeLimit: `
-    select
-      c.relpersistence,
-      c.relrowsecurity,
-      pg_catalog.has_table_privilege('anon', c.oid, 'SELECT') as anon_select,
-      pg_catalog.has_table_privilege('authenticated', c.oid, 'SELECT') as authenticated_select,
-      pg_catalog.has_table_privilege('service_role', c.oid, 'SELECT') as service_select,
-      pg_catalog.has_table_privilege('service_role', c.oid, 'INSERT') as service_insert,
-      pg_catalog.has_table_privilege('service_role', c.oid, 'UPDATE') as service_update,
-      pg_catalog.has_table_privilege('service_role', c.oid, 'DELETE') as service_delete
-    from pg_catalog.pg_class as c
-    join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
-    where n.nspname = 'private'
-      and c.relname = 'intake_rate_limits'
-      and c.relkind = 'r';
-  `,
-  analyticsDaily: `
-    select
-      c.relpersistence,
-      c.relrowsecurity,
-      pg_catalog.has_table_privilege('anon', c.oid, 'SELECT') as anon_select,
-      pg_catalog.has_table_privilege('authenticated', c.oid, 'SELECT') as authenticated_select,
-      pg_catalog.has_table_privilege('service_role', c.oid, 'SELECT') as service_select,
-      pg_catalog.has_table_privilege('service_role', c.oid, 'INSERT') as service_insert,
-      pg_catalog.has_table_privilege('service_role', c.oid, 'UPDATE') as service_update,
-      pg_catalog.has_table_privilege('service_role', c.oid, 'DELETE') as service_delete
-    from pg_catalog.pg_class as c
-    join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
-    where n.nspname = 'private'
-      and c.relname = 'analytics_daily'
-      and c.relkind = 'r';
-  `,
-  analyticsEventConstraint: `
-    select pg_catalog.pg_get_constraintdef(oid) as definition
-    from pg_catalog.pg_constraint
-    where conrelid = 'private.analytics_daily'::pg_catalog.regclass
-      and conname = 'analytics_daily_event_valid';
-  `,
+  transitionCommand: constraintQuery(
+    "public.request_transitions",
+    "request_transitions_command_check",
+  ),
+  intakeLimit: privateTableQuery("intake_rate_limits"),
+  analyticsDaily: privateTableQuery("analytics_daily"),
+  analyticsEventConstraint: constraintQuery(
+    "private.analytics_daily",
+    "analytics_daily_event_valid",
+  ),
   missingRls: `
     select relname
     from pg_class as c
@@ -700,22 +708,12 @@ const CATALOG_QUERIES = {
   privilege: `
     select
       c.relname as table_name,
-      pg_catalog.has_table_privilege('anon', c.oid, 'SELECT') as anon_select,
-      pg_catalog.has_table_privilege('anon', c.oid, 'INSERT') as anon_insert,
-      pg_catalog.has_table_privilege('anon', c.oid, 'UPDATE') as anon_update,
-      pg_catalog.has_table_privilege('anon', c.oid, 'DELETE') as anon_delete,
-      pg_catalog.has_table_privilege('authenticated', c.oid, 'SELECT') as authenticated_select,
-      pg_catalog.has_table_privilege('authenticated', c.oid, 'INSERT') as authenticated_insert,
-      pg_catalog.has_table_privilege('authenticated', c.oid, 'UPDATE') as authenticated_update,
-      pg_catalog.has_table_privilege('authenticated', c.oid, 'DELETE') as authenticated_delete,
+      ${tablePrivileges("anon", ...CRUD)},
+      ${tablePrivileges("authenticated", ...CRUD)},
       pg_catalog.has_any_column_privilege('anon', c.oid, 'SELECT') as anon_column_select,
       pg_catalog.has_any_column_privilege('authenticated', c.oid, 'SELECT')
         as authenticated_column_select,
-      pg_catalog.has_table_privilege('service_role', c.oid, 'SELECT') as service_select,
-      pg_catalog.has_table_privilege('service_role', c.oid, 'INSERT') as service_insert,
-      pg_catalog.has_table_privilege('service_role', c.oid, 'UPDATE') as service_update,
-      pg_catalog.has_table_privilege('service_role', c.oid, 'DELETE') as service_delete,
-      pg_catalog.has_table_privilege('service_role', c.oid, 'TRUNCATE') as service_truncate
+      ${tablePrivileges("service_role", ...CRUD, "truncate")}
     from pg_catalog.pg_class as c
     join pg_catalog.pg_namespace as n on n.oid = c.relnamespace
     where n.nspname = 'public'
@@ -991,50 +989,32 @@ async function assertStaffRequestCreation({ url, serviceKey, ref, queryDatabase 
     preferred_time: "morning",
     message: "TEST fictional schema verification request",
   };
-  let requestId = null;
-
-  try {
-    const first = await callServiceRpc({
+  const create = (request) =>
+    callServiceRpc({
       url,
       serviceKey,
       name: "portal_create_staff_request",
-      body: {
-        p_actor_email: actorEmail,
-        p_idempotency_key: idempotencyKey,
-        p_request: payload,
-      },
+      body: { p_actor_email: actorEmail, p_idempotency_key: idempotencyKey, p_request: request },
     });
+  let requestId = null;
+
+  try {
+    const first = await create(payload);
     const createdRequestId = uuidSchema.safeParse(first.payload);
     assert(first.response.ok && createdRequestId.success, "Staff request creation failed");
     requestId = createdRequestId.data;
 
     async function readEffects() {
       const encodedId = encodeURIComponent(requestId);
+      const select = (table, query) => selectRows({ url, serviceKey, table, query });
       const [requests, events, audits, outbox] = await Promise.all([
-        selectRows({
-          url,
-          serviceKey,
-          table: "requests",
-          query: `select=id,status,locale,source_path&id=eq.${encodedId}`,
-        }),
-        selectRows({
-          url,
-          serviceKey,
-          table: "request_events",
-          query: `select=id,type,status,meta&request_id=eq.${encodedId}`,
-        }),
-        selectRows({
-          url,
-          serviceKey,
-          table: "audit_log",
-          query: `select=id,actor_email,action,entity,entity_id,source,detail&entity_id=eq.${encodedId}`,
-        }),
-        selectRows({
-          url,
-          serviceKey,
-          table: "notification_outbox",
-          query: `select=id&request_id=eq.${encodedId}`,
-        }),
+        select("requests", `select=id,status,locale,source_path&id=eq.${encodedId}`),
+        select("request_events", `select=id,type,status,meta&request_id=eq.${encodedId}`),
+        select(
+          "audit_log",
+          `select=id,actor_email,action,entity,entity_id,source,detail&entity_id=eq.${encodedId}`,
+        ),
+        select("notification_outbox", `select=id&request_id=eq.${encodedId}`),
       ]);
       return { requests, events, audits, outbox };
     }
@@ -1042,9 +1022,11 @@ async function assertStaffRequestCreation({ url, serviceKey, ref, queryDatabase 
     function assertEffects(effects) {
       assert(
         effects.requests.length === 1 &&
-          effects.requests[0].status === "new" &&
-          effects.requests[0].locale === "en" &&
-          effects.requests[0].source_path === "/admin/requests/new",
+          holds(effects.requests[0], {
+            status: "new",
+            locale: "en",
+            source_path: "/admin/requests/new",
+          }),
         "Staff request row has incorrect state or provenance",
       );
       assert(
@@ -1069,32 +1051,14 @@ async function assertStaffRequestCreation({ url, serviceKey, ref, queryDatabase 
     const initialEffects = await readEffects();
     assertEffects(initialEffects);
 
-    const replay = await callServiceRpc({
-      url,
-      serviceKey,
-      name: "portal_create_staff_request",
-      body: {
-        p_actor_email: actorEmail,
-        p_idempotency_key: idempotencyKey,
-        p_request: payload,
-      },
-    });
+    const replay = await create(payload);
     assert(
       replay.response.ok && replay.payload === requestId,
       "Exact staff request replay did not return the original request",
     );
     assertEffects(await readEffects());
 
-    const conflict = await callServiceRpc({
-      url,
-      serviceKey,
-      name: "portal_create_staff_request",
-      body: {
-        p_actor_email: actorEmail,
-        p_idempotency_key: idempotencyKey,
-        p_request: { ...payload, location: "lutz" },
-      },
-    });
+    const conflict = await create({ ...payload, location: "lutz" });
     assert(
       !conflict.response.ok && providerErrorCode(conflict.payload) === "23505",
       "Changed-payload idempotency reuse was not rejected",
@@ -1166,21 +1130,18 @@ async function assertAtomicAuditRollback({ ref, url, serviceKey }) {
   assert(requestId, "Rollback-check request was not created");
 
   try {
-    const response = await fetch(`${url}/rest/v1/rpc/portal_log_call_outcome`, {
-      method: "POST",
-      headers: {
-        ...serviceHeaders(serviceKey),
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
+    const { response, payload } = await callServiceRpc({
+      url,
+      serviceKey,
+      name: "portal_log_call_outcome",
+      body: {
         p_actor_email: "",
         p_request_id: requestId,
         p_outcome: "voicemail",
         p_note: "TEST forced audit rollback",
         p_follow_up_at: new Date(Date.now() + 60_000).toISOString(),
-      }),
+      },
     });
-    const payload = await parseResponse(response);
     const code = providerErrorCode(payload);
     assert(
       !response.ok && code === "23514",
@@ -1247,15 +1208,17 @@ async function verifyAuditExpiry(read) {
   assert(roleRows.length === 1, "The audit_retention role is missing");
   const [role] = roleRows;
   assert(
-    role.rolcanlogin === false &&
-      role.rolsuper === false &&
-      role.rolbypassrls === true &&
-      role.rolcreaterole === false &&
-      role.rolcreatedb === false &&
-      role.rolreplication === false &&
-      role.member_of === 0 &&
-      role.app_member === false &&
-      role.relations_owned === 0,
+    holds(role, {
+      rolcanlogin: false,
+      rolsuper: false,
+      rolbypassrls: true,
+      rolcreaterole: false,
+      rolcreatedb: false,
+      rolreplication: false,
+      member_of: 0,
+      app_member: false,
+      relations_owned: 0,
+    }),
     "audit_retention must be a NOLOGIN, row-security-bypassing role no app role can act as",
   );
   assert(
@@ -1302,6 +1265,22 @@ async function verifyAuditExpiry(read) {
       count(/'system'/g) >= 1,
     "private.portal_delete_expired_audits must check its clock and row security, keep held requests' history, and record the expiry as system",
   );
+}
+
+/** Whether `row` exists and holds every expected value. */
+function holds(row, expected) {
+  return (
+    row !== undefined && Object.entries(expected).every(([field, value]) => row[field] === value)
+  );
+}
+
+const TIMESTAMP = "timestamp with time zone";
+const NULLABLE = { is_nullable: "YES", column_default: null };
+
+const columnNamed = (rows, name) => rows.find((row) => row.column_name === name);
+
+function appearsIn(text, pattern) {
+  return pattern instanceof RegExp ? pattern.test(text) : text.includes(pattern);
 }
 
 function sameValues(actual, expected) {
@@ -1354,241 +1333,15 @@ function readAhead(queryDatabase) {
 /** The checks both targets run. They only read, through the `read` the target supplies. */
 async function verifyCatalog(target, read) {
   const migrationRows = await read("migration");
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === "20260906214913" && row.name === "patient_registry_and_request_links",
-    ),
-    "Patient registry and request-link migration is not applied",
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === "20260906222923" && row.name === "scheduling_providers_and_appointments",
-    ),
-    "Provider availability and appointment migration is not applied",
-  );
-  assert(
-    migrationRows.some(
-      (row) => row.version === "20260906231144" && row.name === "patient_billing_ledger",
-    ),
-    "Patient billing ledger migration is not applied",
-  );
-  assert(
-    migrationRows.some(
-      (row) => row.version === "20260907000133" && row.name === "complete_request_worklists",
-    ),
-    "Complete request worklist migration is not applied",
-  );
-  assert(
-    migrationRows.some(
-      (row) => row.version === "20260907003004" && row.name === "optional_patient_clinical_records",
-    ),
-    "Optional patient clinical record migration is not applied",
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === "20260907010143" && row.name === "coordinate_requests_and_appointments",
-    ),
-    "Coordinated request and appointment migration is not applied",
-  );
-  assert(
-    migrationRows.some(
-      (row) => row.version === "20260930203000" && row.name === "schedule_month_summary",
-    ),
-    "Schedule month summary migration is not applied",
-  );
-  assert(
-    migrationRows.some(
-      (row) => row.version === "20260930230000" && row.name === "card_booking_month_availability",
-    ),
-    "Card booking month availability migration is not applied",
-  );
-  assert(
-    migrationRows.some(
-      (row) => row.version === PHASE_C_MIGRATION.version && row.name === PHASE_C_MIGRATION.name,
-    ),
-    `Phase C migration ${PHASE_C_MIGRATION.version}_${PHASE_C_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === ONBOARDING_MIGRATION.version && row.name === ONBOARDING_MIGRATION.name,
-    ),
-    `Onboarding migration ${ONBOARDING_MIGRATION.version}_${ONBOARDING_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === PASSWORD_RESET_LOCK_MIGRATION.version &&
-        row.name === PASSWORD_RESET_LOCK_MIGRATION.name,
-    ),
-    `Password-reset lock migration ${PASSWORD_RESET_LOCK_MIGRATION.version}_${PASSWORD_RESET_LOCK_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === REVIEW_QR_RETIREMENT_MIGRATION.version &&
-        row.name === REVIEW_QR_RETIREMENT_MIGRATION.name,
-    ),
-    `Review-QR retirement migration ${REVIEW_QR_RETIREMENT_MIGRATION.version}_${REVIEW_QR_RETIREMENT_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === SOFTWARE_REGISTRY_RETIREMENT_MIGRATION.version &&
-        row.name === SOFTWARE_REGISTRY_RETIREMENT_MIGRATION.name,
-    ),
-    `Software-registry retirement migration ${SOFTWARE_REGISTRY_RETIREMENT_MIGRATION.version}_${SOFTWARE_REGISTRY_RETIREMENT_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === PORTAL_TOUR_MIGRATION.version && row.name === PORTAL_TOUR_MIGRATION.name,
-    ),
-    `Portal-tour migration ${PORTAL_TOUR_MIGRATION.version}_${PORTAL_TOUR_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === INTAKE_RATE_LIMIT_MIGRATION.version &&
-        row.name === INTAKE_RATE_LIMIT_MIGRATION.name,
-    ),
-    `Intake rate-limit migration ${INTAKE_RATE_LIMIT_MIGRATION.version}_${INTAKE_RATE_LIMIT_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === DATA_LIFECYCLE_MIGRATION.version &&
-        row.name === DATA_LIFECYCLE_MIGRATION.name,
-    ),
-    `Data-lifecycle migration ${DATA_LIFECYCLE_MIGRATION.version}_${DATA_LIFECYCLE_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === CALL_OUTCOME_MIGRATION.version && row.name === CALL_OUTCOME_MIGRATION.name,
-    ),
-    `Call-outcome migration ${CALL_OUTCOME_MIGRATION.version}_${CALL_OUTCOME_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === AUDIT_PROVENANCE_MIGRATION.version &&
-        row.name === AUDIT_PROVENANCE_MIGRATION.name,
-    ),
-    `Audit-provenance migration ${AUDIT_PROVENANCE_MIGRATION.version}_${AUDIT_PROVENANCE_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) => row.version === ANALYTICS_MIGRATION.version && row.name === ANALYTICS_MIGRATION.name,
-    ),
-    `Analytics migration ${ANALYTICS_MIGRATION.version}_${ANALYTICS_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === PORTAL_RELEASE_STATE_MIGRATION.version &&
-        row.name === PORTAL_RELEASE_STATE_MIGRATION.name,
-    ),
-    `Portal release-state migration ${PORTAL_RELEASE_STATE_MIGRATION.version}_${PORTAL_RELEASE_STATE_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === PORTAL_RELEASE_ENGAGEMENT_MIGRATION.version &&
-        row.name === PORTAL_RELEASE_ENGAGEMENT_MIGRATION.name,
-    ),
-    `Portal release-engagement migration ${PORTAL_RELEASE_ENGAGEMENT_MIGRATION.version}_${PORTAL_RELEASE_ENGAGEMENT_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === PORTAL_RELEASE_GUIDE_FIX_MIGRATION.version &&
-        row.name === PORTAL_RELEASE_GUIDE_FIX_MIGRATION.name,
-    ),
-    `Portal release guide fix migration ${PORTAL_RELEASE_GUIDE_FIX_MIGRATION.version}_${PORTAL_RELEASE_GUIDE_FIX_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === CALL_OUTCOME_UNDO_MIGRATION.version &&
-        row.name === CALL_OUTCOME_UNDO_MIGRATION.name,
-    ),
-    `Call-outcome undo migration ${CALL_OUTCOME_UNDO_MIGRATION.version}_${CALL_OUTCOME_UNDO_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === RECIPIENT_MUTATIONS_MIGRATION.version &&
-        row.name === RECIPIENT_MUTATIONS_MIGRATION.name,
-    ),
-    `Recipient-mutations migration ${RECIPIENT_MUTATIONS_MIGRATION.version}_${RECIPIENT_MUTATIONS_MIGRATION.name} is not applied`,
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === APPOINTMENT_WORKFLOW_AUTHORITY_MIGRATION.version &&
-        row.name === APPOINTMENT_WORKFLOW_AUTHORITY_MIGRATION.name,
-    ),
-    "Appointment-workflow authority migration is not applied",
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === NEW_REQUEST_PRINT_PACKET_MIGRATION.version &&
-        row.name === NEW_REQUEST_PRINT_PACKET_MIGRATION.name,
-    ),
-    "New-request print-packet migration is not applied",
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === PRINT_PACKET_COALESCE_REPAIR_MIGRATION.version &&
-        row.name === PRINT_PACKET_COALESCE_REPAIR_MIGRATION.name,
-    ),
-    "Print-packet coalesce repair migration is not applied",
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === PRINT_PACKET_RETURN_STATEMENT_FIX_MIGRATION.version &&
-        row.name === PRINT_PACKET_RETURN_STATEMENT_FIX_MIGRATION.name,
-    ),
-    "Print-packet return-statement fix migration is not applied",
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === STAFF_REQUEST_CREATION_MIGRATION.version &&
-        row.name === STAFF_REQUEST_CREATION_MIGRATION.name,
-    ),
-    "Staff-request creation migration is not applied",
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === RECEIPT_SERVICE_GRANT_MIGRATION.version &&
-        row.name === RECEIPT_SERVICE_GRANT_MIGRATION.name,
-    ),
-    "Receipt service-grant restriction migration is not applied",
-  );
-  assert(
-    migrationRows.some(
-      (row) =>
-        row.version === QUEUE_INTEGRITY_CALL_AGAIN_MIGRATION.version &&
-        row.name === QUEUE_INTEGRITY_CALL_AGAIN_MIGRATION.name,
-    ),
-    "Queue-integrity call-again migration is not applied",
-  );
+  const applied = new Set(migrationRows.map((row) => `${row.version}_${row.name}`));
+  for (const [migration, brought] of Object.entries(REQUIRED_MIGRATIONS)) {
+    assert(applied.has(migration), `${brought} migration ${migration} is not applied`);
+  }
 
   const onboardingColumnRows = await read("onboardingColumn");
   assert(
     onboardingColumnRows.length === 1 &&
-      onboardingColumnRows[0].data_type === "timestamp with time zone" &&
-      onboardingColumnRows[0].is_nullable === "YES" &&
-      onboardingColumnRows[0].column_default === null,
+      holds(onboardingColumnRows[0], { data_type: TIMESTAMP, ...NULLABLE }),
     "staff_profiles.onboarded_at must be nullable timestamptz with no default",
   );
 
@@ -1609,29 +1362,30 @@ async function verifyCatalog(target, read) {
       ["staff_user_id", "tour", "status", "recorded_at"],
     ) &&
       staffTourColumnRows.every((row) => row.is_nullable === "NO") &&
-      staffTourConstraint("staff_tours_pkey").includes("staff_user_id, tour") &&
-      staffTourConstraint("staff_tours_staff_user_id_fkey").includes("on delete cascade") &&
-      staffTourConstraint("staff_tours_tour_valid").includes("'front_desk'") &&
-      staffTourConstraint("staff_tours_tour_valid").includes("'admin'") &&
-      staffTourConstraint("staff_tours_status_valid").includes("'pending'") &&
-      staffTourConstraint("staff_tours_status_valid").includes("'finished'") &&
-      staffTourConstraint("staff_tours_status_valid").includes("'skipped'") &&
+      Object.entries({
+        staff_tours_pkey: ["staff_user_id, tour"],
+        staff_tours_staff_user_id_fkey: ["on delete cascade"],
+        staff_tours_tour_valid: ["'front_desk'", "'admin'"],
+        staff_tours_status_valid: ["'pending'", "'finished'", "'skipped'"],
+      }).every(([name, tokens]) =>
+        tokens.every((token) => staffTourConstraint(name).includes(token)),
+      ) &&
       staffTourAclRows.length === 1 &&
-      staffTourAclRows[0].relrowsecurity === true &&
-      staffTourAclRows[0].anon_select === false &&
-      staffTourAclRows[0].authenticated_select === false &&
-      staffTourAclRows[0].authenticated_insert === false &&
-      staffTourAclRows[0].service_select === true &&
-      staffTourAclRows[0].service_insert === true,
+      holds(staffTourAclRows[0], {
+        relrowsecurity: true,
+        anon_select: false,
+        authenticated_select: false,
+        authenticated_insert: false,
+        service_select: true,
+        service_insert: true,
+      }),
     "staff_tours must key one front desk or admin tour record per staff account, cascade with the profile, and stay service-role-only",
   );
 
   const requestLocationColumnRows = await read("requestLocationColumn");
   assert(
     requestLocationColumnRows.length === 1 &&
-      requestLocationColumnRows[0].data_type === "text" &&
-      requestLocationColumnRows[0].is_nullable === "YES" &&
-      requestLocationColumnRows[0].column_default === null,
+      holds(requestLocationColumnRows[0], { data_type: "text", ...NULLABLE }),
     "scheduling_locations.request_location must be nullable text with no default",
   );
 
@@ -1654,63 +1408,44 @@ async function verifyCatalog(target, read) {
         "dismiss_count",
       ],
     ) &&
-      portalReleaseColumnRows.find((row) => row.column_name === "staff_user_id")?.data_type ===
-        "uuid" &&
-      portalReleaseColumnRows.find((row) => row.column_name === "release_id")?.data_type ===
-        "text" &&
+      Object.entries({
+        staff_user_id: { data_type: "uuid" },
+        release_id: { data_type: "text" },
+        first_opened_at: { is_nullable: "NO" },
+        acknowledged_at: { is_nullable: "YES" },
+        hidden_at: { is_nullable: "YES" },
+        last_viewed_at: { is_nullable: "NO" },
+      }).every(([name, expected]) => holds(columnNamed(portalReleaseColumnRows, name), expected)) &&
       portalReleaseColumnRows
         .filter((row) => row.column_name.endsWith("_at"))
-        .every((row) => row.data_type === "timestamp with time zone") &&
-      portalReleaseColumnRows.find((row) => row.column_name === "first_opened_at")?.is_nullable ===
-        "NO" &&
-      portalReleaseColumnRows.find((row) => row.column_name === "acknowledged_at")?.is_nullable ===
-        "YES" &&
-      portalReleaseColumnRows.find((row) => row.column_name === "hidden_at")?.is_nullable ===
-        "YES" &&
-      portalReleaseColumnRows.find((row) => row.column_name === "last_viewed_at")?.is_nullable ===
-        "NO" &&
+        .every((row) => row.data_type === TIMESTAMP) &&
       portalReleaseColumnRows
         .filter((row) => row.column_name.endsWith("_count"))
         .every(
           (row) =>
-            row.data_type === "integer" && row.is_nullable === "NO" && row.column_default !== null,
+            holds(row, { data_type: "integer", is_nullable: "NO" }) && row.column_default !== null,
         ),
     "portal_release_states must contain the per-staff release state and bounded engagement telemetry",
   );
 
   const portalReleaseConstraintRows = await read("portalReleaseConstraint");
-  const portalReleasePrimaryKey = portalReleaseConstraintRows.find(
-    (row) => row.conname === "portal_release_states_pkey",
-  );
-  const portalReleaseIdCheck = portalReleaseConstraintRows.find(
-    (row) => row.conname === "portal_release_states_release_id_valid",
-  );
-  const portalReleaseViewCountCheck = portalReleaseConstraintRows.find(
-    (row) => row.conname === "portal_release_states_view_count_valid",
-  );
-  const portalReleaseViewTimestampCheck = portalReleaseConstraintRows.find(
-    (row) => row.conname === "portal_release_states_view_timestamps_valid",
-  );
-  const portalReleaseGuideCheck = portalReleaseConstraintRows.find(
-    (row) => row.conname === "portal_release_states_guide_engagement_valid",
-  );
-  const portalReleaseDismissCheck = portalReleaseConstraintRows.find(
-    (row) => row.conname === "portal_release_states_dismiss_engagement_valid",
-  );
   assert(
-    ["p", 112].includes(portalReleasePrimaryKey?.contype) &&
-      portalReleasePrimaryKey.definition.toLowerCase().includes("staff_user_id, release_id") &&
-      ["c", 99].includes(portalReleaseIdCheck?.contype) &&
-      portalReleaseIdCheck.definition.toLowerCase().includes("btrim") &&
-      portalReleaseIdCheck.definition.toLowerCase().includes("80") &&
-      ["c", 99].includes(portalReleaseViewCountCheck?.contype) &&
-      portalReleaseViewCountCheck.definition.includes("2147483647") &&
-      ["c", 99].includes(portalReleaseViewTimestampCheck?.contype) &&
-      portalReleaseViewTimestampCheck.definition.includes("last_viewed_at") &&
-      ["c", 99].includes(portalReleaseGuideCheck?.contype) &&
-      portalReleaseGuideCheck.definition.includes("guide_open_count") &&
-      ["c", 99].includes(portalReleaseDismissCheck?.contype) &&
-      portalReleaseDismissCheck.definition.includes("dismiss_count"),
+    [
+      ["pkey", ["p", 112], ["staff_user_id, release_id"]],
+      ["release_id_valid", ["c", 99], ["btrim", "80"]],
+      ["view_count_valid", ["c", 99], ["2147483647"]],
+      ["view_timestamps_valid", ["c", 99], ["last_viewed_at"]],
+      ["guide_engagement_valid", ["c", 99], ["guide_open_count"]],
+      ["dismiss_engagement_valid", ["c", 99], ["dismiss_count"]],
+    ].every(([name, types, tokens]) => {
+      const constraint = portalReleaseConstraintRows.find(
+        (row) => row.conname === `portal_release_states_${name}`,
+      );
+      return (
+        types.includes(constraint?.contype) &&
+        tokens.every((token) => constraint.definition.includes(token))
+      );
+    }),
     "portal_release_states must use the staff/release key and enforce bounded, timestamp-consistent engagement telemetry",
   );
 
@@ -1728,52 +1463,19 @@ async function verifyCatalog(target, read) {
   );
 
   const requestLifecycleColumnRows = await read("requestLifecycleColumn");
-  const expectedLifecycleColumns = [
-    "closed_at",
-    "closure_disposition",
-    "closure_provenance",
-    "closure_reason",
-    "follow_up_at",
-    "legacy_review_required",
-    "record_handoff_at",
-    "retention_hold_at",
-    "retention_hold_by",
-    "retention_hold_reason",
-    "version",
-  ];
-  const nullableLifecycleColumns = new Set([
-    "closed_at",
-    "closure_disposition",
-    "closure_provenance",
-    "closure_reason",
-    "follow_up_at",
-    "record_handoff_at",
-    "retention_hold_at",
-    "retention_hold_by",
-    "retention_hold_reason",
-  ]);
+  /* Columns the table fills in for itself; the rest stay null until a workflow step sets them. */
+  const filledLifecycleColumns = { legacy_review_required: "boolean", version: "bigint" };
   assert(
     sameValues(
       requestLifecycleColumnRows.map((row) => row.column_name),
-      expectedLifecycleColumns,
+      LIFECYCLE_COLUMNS,
     ) &&
-      requestLifecycleColumnRows.every(
-        (row) =>
-          !nullableLifecycleColumns.has(row.column_name) ||
-          (row.is_nullable === "YES" && row.column_default === null),
-      ) &&
-      requestLifecycleColumnRows.find((row) => row.column_name === "version")?.data_type ===
-        "bigint" &&
-      requestLifecycleColumnRows.find((row) => row.column_name === "version")?.is_nullable ===
-        "NO" &&
-      requestLifecycleColumnRows.find((row) => row.column_name === "version")?.column_default !==
-        null &&
-      requestLifecycleColumnRows.find((row) => row.column_name === "legacy_review_required")
-        ?.data_type === "boolean" &&
-      requestLifecycleColumnRows.find((row) => row.column_name === "legacy_review_required")
-        ?.is_nullable === "NO" &&
-      requestLifecycleColumnRows.find((row) => row.column_name === "legacy_review_required")
-        ?.column_default !== null,
+      requestLifecycleColumnRows.every((row) => {
+        const filledType = filledLifecycleColumns[row.column_name];
+        return filledType === undefined
+          ? holds(row, NULLABLE)
+          : holds(row, { data_type: filledType, is_nullable: "NO" }) && row.column_default !== null;
+      }),
     "Appointment-workflow columns are missing or do not preserve the required nullable/default contract",
   );
 
@@ -1783,12 +1485,8 @@ async function verifyCatalog(target, read) {
       auditProvenanceColumnRows.map((row) => row.column_name),
       ["correlation_id", "source"],
     ) &&
-      auditProvenanceColumnRows.every(
-        (row) => row.is_nullable === "YES" && row.column_default === null,
-      ) &&
-      auditProvenanceColumnRows.find((row) => row.column_name === "correlation_id")?.data_type ===
-        "uuid" &&
-      auditProvenanceColumnRows.find((row) => row.column_name === "source")?.data_type === "text",
+      holds(auditProvenanceColumnRows[0], { data_type: "uuid", ...NULLABLE }) &&
+      holds(auditProvenanceColumnRows[1], { data_type: "text", ...NULLABLE }),
     "Audit provenance columns must be nullable uuid/text with no defaults",
   );
 
@@ -1803,28 +1501,14 @@ async function verifyCatalog(target, read) {
   );
 
   const requestConstraintRows = await read("requestConstraint");
-  const expectedRequestConstraints = [
-    "requests_closure_disposition_valid",
-    "requests_closure_reason_valid",
-    "requests_email_length",
-    "requests_name_length",
-    "requests_phone_length",
-    "requests_retention_hold_state_valid",
-    "requests_status_valid",
-    "requests_workflow_shape_valid",
-  ];
-  const requestStatusConstraint =
-    requestConstraintRows
-      .find((row) => row.conname === "requests_status_valid")
-      ?.definition?.toLowerCase() ?? "";
-  const workflowConstraint =
-    requestConstraintRows
-      .find((row) => row.conname === "requests_workflow_shape_valid")
-      ?.definition?.toLowerCase() ?? "";
+  const requestConstraint = (name) =>
+    requestConstraintRows.find((row) => row.conname === name)?.definition?.toLowerCase() ?? "";
+  const requestStatusConstraint = requestConstraint("requests_status_valid");
+  const workflowConstraint = requestConstraint("requests_workflow_shape_valid");
   assert(
     sameValues(
       requestConstraintRows.map((row) => row.conname),
-      expectedRequestConstraints,
+      REQUEST_CONSTRAINTS,
     ) &&
       requestStatusConstraint.includes("'booked'") &&
       !requestStatusConstraint.includes("'scheduled'") &&
@@ -1838,10 +1522,7 @@ async function verifyCatalog(target, read) {
   const transitionEvidenceConstraint = transitionEvidence?.definition?.toLowerCase() ?? "";
   assert(
     transitionEvidenceRows.length === 1 &&
-      transitionEvidence?.data_type === "timestamp with time zone" &&
-      transitionEvidence?.is_nullable === "YES" &&
-      transitionEvidence?.column_default === null &&
-      transitionEvidence?.convalidated === false &&
+      holds(transitionEvidence, { data_type: TIMESTAMP, ...NULLABLE, convalidated: false }) &&
       transitionEvidenceConstraint.includes("reopen_request") &&
       transitionEvidenceConstraint.includes("set_call_again") &&
       transitionEvidenceConstraint.includes("call_again_at is not null"),
@@ -1856,33 +1537,26 @@ async function verifyCatalog(target, read) {
     "request_transitions command vocabulary must include call-again repair and contact completion",
   );
 
-  const intakeLimitRows = await read("intakeLimit");
-  assert(
-    intakeLimitRows.length === 1 &&
-      ["p", 112].includes(intakeLimitRows[0].relpersistence) &&
-      intakeLimitRows[0].relrowsecurity === true &&
-      intakeLimitRows[0].anon_select === false &&
-      intakeLimitRows[0].authenticated_select === false &&
-      intakeLimitRows[0].service_select === true &&
-      intakeLimitRows[0].service_insert === true &&
-      intakeLimitRows[0].service_update === true &&
-      intakeLimitRows[0].service_delete === true,
-    "private.intake_rate_limits must be persistent, RLS-enabled, and service-role-only",
-  );
-
-  const analyticsDailyRows = await read("analyticsDaily");
-  assert(
-    analyticsDailyRows.length === 1 &&
-      ["p", 112].includes(analyticsDailyRows[0].relpersistence) &&
-      analyticsDailyRows[0].relrowsecurity === true &&
-      analyticsDailyRows[0].anon_select === false &&
-      analyticsDailyRows[0].authenticated_select === false &&
-      analyticsDailyRows[0].service_select === true &&
-      analyticsDailyRows[0].service_insert === true &&
-      analyticsDailyRows[0].service_update === true &&
-      analyticsDailyRows[0].service_delete === true,
-    "private.analytics_daily must be persistent, RLS-enabled, and service-role-only",
-  );
+  for (const [query, table] of [
+    ["intakeLimit", "intake_rate_limits"],
+    ["analyticsDaily", "analytics_daily"],
+  ]) {
+    const rows = await read(query);
+    assert(
+      rows.length === 1 &&
+        ["p", 112].includes(rows[0].relpersistence) &&
+        holds(rows[0], {
+          relrowsecurity: true,
+          anon_select: false,
+          authenticated_select: false,
+          service_select: true,
+          service_insert: true,
+          service_update: true,
+          service_delete: true,
+        }),
+      `private.${table} must be persistent, RLS-enabled, and service-role-only`,
+    );
+  }
 
   const analyticsEventConstraintRows = await read("analyticsEventConstraint");
   const analyticsEventConstraint = analyticsEventConstraintRows[0]?.definition?.toLowerCase() ?? "";
@@ -2062,14 +1736,12 @@ async function verifyCatalog(target, read) {
     `Portal RPC mismatch: expected ${RPCS.join(", ")}, received ${actualRpcs.join(", ")}`,
   );
   for (const rpc of rpcRows) {
+    const [identityArguments, resultType] = RPC_CONTRACTS[rpc.proname];
     assert(
-      rpc.identity_arguments === RPC_SIGNATURES[rpc.proname],
+      rpc.identity_arguments === identityArguments,
       `${rpc.proname} signature mismatch: ${rpc.identity_arguments}`,
     );
-    assert(
-      rpc.result_type === RPC_RESULTS[rpc.proname],
-      `${rpc.proname} result mismatch: ${rpc.result_type}`,
-    );
+    assert(rpc.result_type === resultType, `${rpc.proname} result mismatch: ${rpc.result_type}`);
     assert(!rpc.prosecdef, `${rpc.proname} must use SECURITY INVOKER`);
     assert(
       rpc.config.split(",").includes('search_path=""'),
@@ -2078,9 +1750,9 @@ async function verifyCatalog(target, read) {
     assert(!rpc.anon_execute, `${rpc.proname} is executable by anon`);
     assert(!rpc.authenticated_execute, `${rpc.proname} is executable by authenticated`);
     assert(rpc.service_execute, `${rpc.proname} is not executable by service_role`);
+    const definition = rpc.definition.toLowerCase();
     const auditSource = AUDIT_RPC_SOURCES[rpc.proname];
     if (auditSource) {
-      const definition = rpc.definition.toLowerCase();
       const auditWrites = definition.match(/insert into public\.audit_log/g)?.length ?? 0;
       const sourceColumns = definition.match(/\bsource\s*,/g)?.length ?? 0;
       const correlationColumns = definition.match(/\bcorrelation_id\s*,/g)?.length ?? 0;
@@ -2093,244 +1765,13 @@ async function verifyCatalog(target, read) {
         `${rpc.proname} must classify every audit as ${auditSource} with one operation correlation id`,
       );
     }
-    if (rpc.proname === "portal_record_staff_password_reset") {
+    for (const { has, lacks = [], failure } of FUNCTION_BODY_RULES.filter(
+      (rule) => rule.rpc === rpc.proname,
+    )) {
       assert(
-        rpc.definition.toLowerCase().includes("for update"),
-        "portal_record_staff_password_reset must serialize against deactivation",
-      );
-    }
-    if (rpc.proname === "portal_check_intake_rate_limit") {
-      assert(
-        rpc.definition.toLowerCase().includes("on conflict"),
-        "portal_check_intake_rate_limit must claim buckets atomically",
-      );
-    }
-    if (rpc.proname === "portal_record_analytics_event") {
-      assert(
-        rpc.definition.toLowerCase().includes("on conflict"),
-        "portal_record_analytics_event must upsert rollups atomically",
-      );
-    }
-    if (rpc.proname === "portal_prepare_new_request_print_packet") {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("packet as materialized") &&
-          definition.includes("snapshot as materialized") &&
-          definition.includes("where request.status = 'new'") &&
-          definition.includes("order by packet.created_at asc, packet.id asc") &&
-          definition.includes("coalesce(") &&
-          !definition.includes("pg_catalog.coalesce(") &&
-          definition.includes("into v_packet") &&
-          definition.includes("'row_count', snapshot.row_count") &&
-          definition.includes("'status_filter', 'new'"),
-        "portal_prepare_new_request_print_packet must materialize one ordered new set with built-in coalesce and a top-level statement for its result and audit count",
-      );
-    }
-    if (rpc.proname === "portal_log_call_outcome") {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("for update") &&
-          definition.includes("request.call_outcome") &&
-          definition.includes("'booked'") &&
-          definition.includes("'scheduled_transferred'") &&
-          definition.includes("'reached_follow_up'") &&
-          definition.includes("'voicemail'") &&
-          definition.includes("'no_answer'") &&
-          definition.includes("'wont_schedule'") &&
-          definition.includes("'not_actionable'") &&
-          definition.includes("'lifecycle'") &&
-          definition.includes("'before'") &&
-          definition.includes("'after'") &&
-          definition.includes("'sequence'") &&
-          definition.includes("a call-again time is required") &&
-          definition.includes("p_follow_up_at is null"),
-        "portal_log_call_outcome must lock the request, require dates for Contacted outcomes, audit once, preserve all seven outcomes, and snapshot lifecycle state",
-      );
-    }
-    if (rpc.proname === "portal_apply_request_command") {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("for update") &&
-          definition.includes("p_expected_version") &&
-          definition.includes("idempotency_conflict") &&
-          definition.includes("request_command_receipts") &&
-          definition.includes("request_transitions") &&
-          definition.includes("interval '15 minutes'") &&
-          definition.includes("request.workflow_command") &&
-          definition.includes("record_contact_attempt") &&
-          definition.includes("record_contact_and_close") &&
-          definition.includes("contact_completed") &&
-          definition.includes("no_further_contact") &&
-          definition.includes("reopen_request") &&
-          definition.includes("set_call_again") &&
-          definition.includes("next_call_again_at is null") &&
-          definition.includes("v.follow_up_at is not null") &&
-          definition.includes("t.prior_snapshot") &&
-          definition.includes("migration_unconverted"),
-        "portal_apply_request_command must serialize versions, require coherent call-again commands, restore stored snapshots, persist idempotency evidence, constrain undo, and audit each accepted workflow command",
-      );
-    }
-    if (rpc.proname === "portal_execute_request_command") {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("for update") &&
-          definition.includes("request_command_receipts") &&
-          definition.includes("request_workflow_managed") &&
-          definition.includes("request_transition_id=p_transition_id") &&
-          definition.includes("portal_apply_request_command"),
-        "The request command entry point must preserve replay and guard coordinated appointment changes",
-      );
-    }
-    if (rpc.proname === "portal_create_request_with_outbox") {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("insert into public.requests") &&
-          definition.includes("insert into public.request_events") &&
-          definition.includes("insert into public.notification_outbox") &&
-          definition.includes("where active"),
-        "portal_create_request_with_outbox must persist the request, creation evidence, and active-recipient outbox rows together",
-      );
-    }
-    if (rpc.proname === "portal_create_staff_request") {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("pg_advisory_xact_lock") &&
-          definition.includes("staff_request_receipts") &&
-          definition.includes("extensions.digest") &&
-          definition.includes("insert into public.requests") &&
-          definition.includes("insert into public.request_events") &&
-          definition.includes("'request.create'") &&
-          definition.includes('\'{"origin":"staff"}\'') &&
-          !definition.includes("notification_outbox"),
-        "portal_create_staff_request must serialize idempotency, atomically create staff provenance, and omit outbox work",
-      );
-    }
-    if (rpc.proname === "portal_undo_call_outcome") {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("for update") &&
-          definition.includes("'55000'") &&
-          definition.includes("'call_outcome_undo'") &&
-          definition.includes("'request.call_outcome_undo'") &&
-          definition.includes("is distinct from") &&
-          (definition.includes("set status='undone'") ||
-            definition.includes("set status = 'undone'")) &&
-          definition.includes("'restored_lifecycle'"),
-        "portal_undo_call_outcome must lock, reject stale state, restore atomically, preserve history, and audit lifecycle-only metadata",
-      );
-    }
-    if (rpc.proname === "portal_update_recipient_label") {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("for update") &&
-          definition.includes("recipients.label_update") &&
-          definition.includes("char_length") &&
-          definition.includes("btrim"),
-        "portal_update_recipient_label must lock, trim, cap, and audit the label change",
-      );
-    }
-    if (rpc.proname === "portal_add_notification_recipient") {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("insert into public.notification_recipients") &&
-          definition.includes("recipients.add") &&
-          definition.includes("lower") &&
-          definition.includes("btrim") &&
-          definition.includes("char_length"),
-        "portal_add_notification_recipient must normalize, bound, insert, and audit the recipient",
-      );
-    }
-    if (rpc.proname === "portal_toggle_notification_recipient") {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("for update") &&
-          definition.includes("recipients.toggle") &&
-          definition.includes("'from'") &&
-          definition.includes("'to'"),
-        "portal_toggle_notification_recipient must lock, update, and audit the active state",
-      );
-    }
-    if (rpc.proname === "portal_remove_notification_recipient") {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("for update") &&
-          definition.includes("delete from public.notification_recipients") &&
-          definition.includes("recipients.remove"),
-        "portal_remove_notification_recipient must lock, delete, and audit the recipient",
-      );
-    }
-    if (
-      rpc.proname === "portal_open_staff_release" ||
-      rpc.proname === "portal_acknowledge_staff_release" ||
-      rpc.proname === "portal_hide_staff_release" ||
-      rpc.proname === "portal_record_staff_release_guide_open" ||
-      rpc.proname === "portal_record_staff_release_dismiss"
-    ) {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("from public.staff_profiles") &&
-          definition.includes("and active") &&
-          definition.includes("and onboarded_at is not null") &&
-          definition.includes("for update") &&
-          definition.includes("portal_release_states") &&
-          definition.includes("release_id"),
-        `${rpc.proname} must authorize from a locked active onboarded staff profile and scope by release`,
-      );
-    }
-    if (rpc.proname === "portal_open_staff_release") {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("on conflict") &&
-          definition.includes("view_count = view_count + 1") &&
-          definition.includes("'staff.release_open'") &&
-          definition.includes("'staff.release_view'"),
-        "portal_open_staff_release must atomically distinguish first-open from repeat-view telemetry",
-      );
-    }
-    if (rpc.proname === "portal_record_staff_release_guide_open") {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("guide_open_count = guide_open_count + 1") &&
-          definition.includes("guide_opened_at = coalesce(guide_opened_at, v_event_at)") &&
-          definition.includes("'staff.release_guide_open'"),
-        "portal_record_staff_release_guide_open must preserve the first event and atomically count every guide open",
-      );
-    }
-    if (rpc.proname === "portal_record_staff_release_dismiss") {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("dismiss_count = dismiss_count + 1") &&
-          definition.includes("'staff.release_dismiss'"),
-        "portal_record_staff_release_dismiss must atomically count every dismiss",
-      );
-    }
-    if (rpc.proname === "portal_run_data_lifecycle") {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("pg_advisory_xact_lock") &&
-          definition.includes("for update skip locked") &&
-          definition.includes("retention_hold_at is null") &&
-          definition.includes("request.retention_delete") &&
-          definition.includes("legacy_review_required") &&
-          definition.includes("status = 'booked'"),
-        "portal_run_data_lifecycle must serialize runs, lock candidates, exclude holds, and audit deletion",
-      );
-      assert(
-        definition.includes("for update of request") &&
-          definition.includes("private.portal_delete_expired_audits(") &&
-          !definition.includes("delete from public.audit_log"),
-        "portal_run_data_lifecycle must lock held requests and leave audit expiry to its definer",
-      );
-    }
-    if (
-      rpc.proname === "portal_preview_data_lifecycle" ||
-      rpc.proname === "portal_run_data_lifecycle"
-    ) {
-      const definition = rpc.definition.toLowerCase();
-      assert(
-        definition.includes("record_handoff_at <= p_now - interval '1 year'") &&
-          definition.includes("appointment_at <= p_now - interval '1 year'"),
-        "Lifecycle preview and deletion must retain bookings until both confirmation and known appointment times are at least one year old",
+        has.every((pattern) => appearsIn(definition, pattern)) &&
+          !lacks.some((pattern) => appearsIn(definition, pattern)),
+        failure,
       );
     }
   }
@@ -2350,72 +1791,9 @@ async function verifyCatalog(target, read) {
 
   console.log(`Verified ${target} tables (${actualTables.length}): ${actualTables.join(", ")}`);
   console.log(`Verified ${target} RLS: 0 public tables without row security`);
-  console.log(
-    `Verified ${target} migration: ${PHASE_C_MIGRATION.version}_${PHASE_C_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${ONBOARDING_MIGRATION.version}_${ONBOARDING_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${PASSWORD_RESET_LOCK_MIGRATION.version}_${PASSWORD_RESET_LOCK_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${REVIEW_QR_RETIREMENT_MIGRATION.version}_${REVIEW_QR_RETIREMENT_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${SOFTWARE_REGISTRY_RETIREMENT_MIGRATION.version}_${SOFTWARE_REGISTRY_RETIREMENT_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${PORTAL_TOUR_MIGRATION.version}_${PORTAL_TOUR_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${INTAKE_RATE_LIMIT_MIGRATION.version}_${INTAKE_RATE_LIMIT_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${DATA_LIFECYCLE_MIGRATION.version}_${DATA_LIFECYCLE_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${CALL_OUTCOME_MIGRATION.version}_${CALL_OUTCOME_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${AUDIT_PROVENANCE_MIGRATION.version}_${AUDIT_PROVENANCE_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${ANALYTICS_MIGRATION.version}_${ANALYTICS_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${PORTAL_RELEASE_STATE_MIGRATION.version}_${PORTAL_RELEASE_STATE_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${PORTAL_RELEASE_ENGAGEMENT_MIGRATION.version}_${PORTAL_RELEASE_ENGAGEMENT_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${PORTAL_RELEASE_GUIDE_FIX_MIGRATION.version}_${PORTAL_RELEASE_GUIDE_FIX_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${CALL_OUTCOME_UNDO_MIGRATION.version}_${CALL_OUTCOME_UNDO_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${RECIPIENT_MUTATIONS_MIGRATION.version}_${RECIPIENT_MUTATIONS_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${APPOINTMENT_WORKFLOW_AUTHORITY_MIGRATION.version}_${APPOINTMENT_WORKFLOW_AUTHORITY_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${NEW_REQUEST_PRINT_PACKET_MIGRATION.version}_${NEW_REQUEST_PRINT_PACKET_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${PRINT_PACKET_COALESCE_REPAIR_MIGRATION.version}_${PRINT_PACKET_COALESCE_REPAIR_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${PRINT_PACKET_RETURN_STATEMENT_FIX_MIGRATION.version}_${PRINT_PACKET_RETURN_STATEMENT_FIX_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${STAFF_REQUEST_CREATION_MIGRATION.version}_${STAFF_REQUEST_CREATION_MIGRATION.name}`,
-  );
-  console.log(
-    `Verified ${target} migration: ${RECEIPT_SERVICE_GRANT_MIGRATION.version}_${RECEIPT_SERVICE_GRANT_MIGRATION.name}`,
-  );
+  for (const migration of Object.keys(REQUIRED_MIGRATIONS)) {
+    console.log(`Verified ${target} migration: ${migration}`);
+  }
   console.log(
     `Verified ${target} appointment-request workflow: versioned state shape, legacy-review safety, immutable command evidence, outbox, and hold-aware deletion`,
   );

@@ -7,9 +7,6 @@ export const RELEASE_AUDIT_ACTIONS = {
   STAFF_RELEASE_HIDE: "staff.release_hide",
 } as const;
 
-export type PortalReleaseAuditAction =
-  (typeof RELEASE_AUDIT_ACTIONS)[keyof typeof RELEASE_AUDIT_ACTIONS];
-
 /** Every staff-visible mutation writes one of these audit_log actions. */
 export const AUDIT_ACTIONS = {
   AUTH_SIGN_IN: "auth.sign_in",

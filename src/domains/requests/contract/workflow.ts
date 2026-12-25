@@ -1,10 +1,8 @@
-// Appointment-request workflow contracts — the UI-facing shape of the
-// To-be state machine.
+// Appointment-request workflow vocabulary: states, commands, typed
+// Rejections and history lines. Which command a state allows is not here:
+// Postgres decides that under the row lock (portal_execute_request_command).
 //
 // This module is pure and importable from client and server code alike.
-// It owns the vocabulary the staff UI and the command shell share:
-// States, commands, typed rejections, and the legal-action derivation
-// That keeps rendered controls and server authority in agreement.
 //
 // Staff-facing language rule (spec §2): the durable state is
 // `booked`; every staff surface renders it as **Scheduled**, never
@@ -13,9 +11,6 @@
 // Translations between durable state and staff-facing status.
 
 import { z } from "zod";
-
-import { CONTACT_COMPLETION_REASON } from "./contact-completion";
-import type { ContactCompletionResult } from "./contact-completion";
 
 /** Durable request states. `SCHEDULED` is not a state (spec §4.1). */
 export const REQUEST_STATES = ["new", "contacted", "booked", "closed"] as const;
@@ -90,6 +85,17 @@ export function parseContactOutcome(raw: string): ContactOutcome | null {
   return included(CONTACT_OUTCOMES, raw);
 }
 
+/** Contact facts without implying that another call is needed. */
+export const CONTACT_COMPLETION_RESULTS = ["reached", "voicemail", "no_answer"] as const;
+export type ContactCompletionResult = (typeof CONTACT_COMPLETION_RESULTS)[number];
+
+export function parseContactCompletionResult(raw: string): ContactCompletionResult | null {
+  return included(CONTACT_COMPLETION_RESULTS, raw);
+}
+
+/** The closure reason a completed contact sets. No other command may give it. */
+export const CONTACT_COMPLETION_REASON = "no_further_contact";
+
 /** Typed unbooked closure reasons (spec §5.3). */
 export const CLOSURE_REASONS = [
   "not_actionable",
@@ -97,14 +103,6 @@ export const CLOSURE_REASONS = [
   CONTACT_COMPLETION_REASON,
 ] as const;
 export type ClosureReason = (typeof CLOSURE_REASONS)[number];
-/** Finishing contact requires its contact fact; it is not a standalone close choice. */
-export type ManualClosureReason = Exclude<ClosureReason, typeof CONTACT_COMPLETION_REASON>;
-const manualClosureReasonSchema = z.enum(CLOSURE_REASONS).exclude([CONTACT_COMPLETION_REASON]);
-
-export function parseManualClosureReason(raw: string): ManualClosureReason | null {
-  const parsed = manualClosureReasonSchema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
-}
 
 export function parseClosureReason(raw: string): ClosureReason | null {
   return included(CLOSURE_REASONS, raw);
@@ -139,138 +137,13 @@ export const COMMAND_REJECTIONS = [
   "illegal_transition",
   "stale_version",
   "idempotency_conflict",
-  "undo_unavailable",
   "unavailable",
 ] as const;
 export type CommandRejection = (typeof COMMAND_REJECTIONS)[number];
 
-/** The durable truth returned alongside a `stale_version` rejection. */
-export interface CurrentTruth {
-  state: RequestState;
-  version: number;
-}
-
-/**
- * An eligible Undo affordance: the latest reversible transition and the
- * durable moment its 15-minute correction window closes (spec §5.5).
- */
-export interface UndoWindow {
-  readonly transitionId: string;
-  readonly command: WorkflowCommandKind;
-  readonly occurredAt: string;
-  readonly expiresAt: string;
-}
-
-export interface CommandSuccess {
-  ok: true;
-  state: RequestState;
-  version: number;
-  /** Current call-again attention value after the command, if any. */
-  callAgainAt: string | null;
-  /** When the appointment is, once booked. Null means the time is unknown. */
-  appointmentAt: string | null;
-  /** Undo eligibility for the transition this command appended. */
-  undo: UndoWindow | null;
-}
-
-export interface CommandFailure {
-  ok: false;
-  code: CommandRejection;
-  /** Present on `stale_version`: the truth to re-derive legal actions from. */
-  current?: CurrentTruth;
-}
-
-export type CommandOutcome = CommandSuccess | CommandFailure;
-
-/**
- * The staff work commands legal from a state (spec §8 transition matrix).
- * The UI derives its controls from this; the server re-decides with the
- * same policy. A hidden control is never the authorization.
- */
-export interface LegalActions {
-  recordContactAttempt: boolean;
-  recordContactAndClose: boolean;
-  confirmBookingHandoff: boolean;
-  /** Closure reasons legal from this state (empty when close is illegal). */
-  closeReasons: readonly ManualClosureReason[];
-  reopenRequest: boolean;
-  /** Repair path for a legacy Contacted row whose call-again day is missing. */
-  setCallAgain: boolean;
-  classifyLegacyClosure: boolean;
-}
-
-export function legalActionsFor(
-  state: RequestState,
-  {
-    legacyReviewRequired = false,
-    callAgainAt,
-  }: Readonly<{
-    legacyReviewRequired?: boolean;
-    callAgainAt?: string | null;
-  }> = {},
-): LegalActions {
-  if (state === "closed" && legacyReviewRequired) {
-    return {
-      recordContactAttempt: false,
-      recordContactAndClose: false,
-      confirmBookingHandoff: false,
-      closeReasons: [],
-      reopenRequest: false,
-      setCallAgain: false,
-      classifyLegacyClosure: true,
-    };
-  }
-  switch (state) {
-    case "new":
-      return {
-        recordContactAttempt: true,
-        recordContactAndClose: true,
-        confirmBookingHandoff: true,
-        closeReasons: ["not_actionable"],
-        reopenRequest: false,
-        setCallAgain: false,
-        classifyLegacyClosure: false,
-      };
-    case "contacted":
-      return {
-        recordContactAttempt: true,
-        recordContactAndClose: true,
-        confirmBookingHandoff: true,
-        closeReasons: ["not_actionable", "wont_schedule"],
-        reopenRequest: false,
-        setCallAgain: callAgainAt === null || callAgainAt === "",
-        classifyLegacyClosure: false,
-      };
-    case "booked":
-    case "closed":
-      return {
-        recordContactAttempt: false,
-        recordContactAndClose: false,
-        confirmBookingHandoff: false,
-        closeReasons: [],
-        reopenRequest: true,
-        setCallAgain: false,
-        classifyLegacyClosure: false,
-      };
-    default:
-      return {
-        recordContactAttempt: false,
-        recordContactAndClose: false,
-        confirmBookingHandoff: false,
-        closeReasons: [],
-        reopenRequest: false,
-        setCallAgain: false,
-        classifyLegacyClosure: false,
-      };
-  }
-}
-
-/** Undo correction boundary (spec §5.5): 15 minutes, a fixed policy. */
-export const UNDO_WINDOW_MINUTES = 15;
-
 // ---------------------------------------------------------------------------
-// Read-side contracts: the work surface and Request history (spec §6).
-// The backend read module composes these; the UI renders them. Actors are
+// Read-side contract: Request history (spec §6). The backend read module
+// Composes it; the UI renders it. Actors are
 // Staff emails — display-name resolution stays a UI concern.
 // ---------------------------------------------------------------------------
 
@@ -338,31 +211,3 @@ export type HistoryEntry =
       accepted: boolean;
       at: string;
     };
-
-/**
- * Everything the request work surface needs in one read: durable truth,
- * version for optimistic commands, legal-action inputs, Undo eligibility,
- * and composed Request history.
- */
-export interface RequestWorkSurface {
-  id: string;
-  state: RequestState;
-  version: number;
-  legacyReviewRequired: boolean;
-  /** Current call-again attention value (CONTACTED only, spec §7.2). */
-  callAgainAt: string | null;
-  /** Booking-handoff confirmation time while state is `booked`. */
-  bookingConfirmedAt: string | null;
-  /**
-   * When the appointment is, while state is `booked`. Null means the time is
-   * unknown — a booking recorded before the portal owned the calendar, or a
-   * legacy closure reclassified as booked — never "no appointment".
-   */
-  appointmentAt: string | null;
-  /** Closure facts while state is `closed` (null for legacy review rows). */
-  closedAt: string | null;
-  closureReason: ClosureReason | null;
-  /** Eligible Undo for the latest reversible transition, if any. */
-  undo: UndoWindow | null;
-  history: HistoryEntry[];
-}

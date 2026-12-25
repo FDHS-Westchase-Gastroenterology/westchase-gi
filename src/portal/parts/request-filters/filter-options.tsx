@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 
+import { Check, Minus } from "@/design/icons";
 import type { FilterKey, MultiSelectFilterParam } from "@/domains/requests/contract/filters";
 
 import "./request-filters.css";
@@ -10,80 +11,12 @@ import "./request-filters.css";
    checkbox rows, shared by every multi-select dimension and by the Received
    presets. */
 
+const BOX_MARK = { width: 10, height: 10, strokeWidth: 3.2 };
+
 type SetParam = (key: FilterKey, raw: string | null) => void;
 
-function CheckGlyph() {
-  return (
-    <svg
-      width="10"
-      height="10"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="3.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
-  );
-}
-
-/* The mixed box: some of a parent's members are checked. */
-function MixedGlyph() {
-  return (
-    <svg
-      width="10"
-      height="10"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="3.2"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M5 12h14" />
-    </svg>
-  );
-}
-
-export function TickGlyph() {
-  return (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
-  );
-}
-
-/* The row-end chevron: this row opens another level. */
-export function ChevronRightGlyph() {
-  return (
-    <svg
-      data-chevron="true"
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="m9 18 6-6-6-6" />
-    </svg>
-  );
+export function RowTick() {
+  return <Check width={13} height={13} strokeWidth={2.6} />;
 }
 
 export function AnyRow({
@@ -101,7 +34,7 @@ export function AnyRow({
         onClick={onChoose}
       >
         <span aria-hidden="true" className="wgi-editor-tick">
-          {checked ? <TickGlyph /> : null}
+          {checked ? <RowTick /> : null}
         </span>
         {label}
       </button>
@@ -167,7 +100,7 @@ export function MultiSelectRows({
             className="wgi-editor-box"
             data-checked={checked || mixed || undefined}
           >
-            {checked ? <CheckGlyph /> : mixed ? <MixedGlyph /> : null}
+            {checked ? <Check {...BOX_MARK} /> : mixed ? <Minus {...BOX_MARK} /> : null}
           </span>
         </button>
         <button

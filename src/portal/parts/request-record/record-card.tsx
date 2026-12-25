@@ -3,17 +3,15 @@
 import { useId, useReducer } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
-import { Phone, PhoneOff } from "@/design/icons";
-import { ChevronGlyph, CloseGlyph, PhoneGlyph } from "@/design/icons/glyphs";
+import { ChevronRight, Phone, PhoneOff, X } from "@/design/icons";
 import { CalendarDay } from "@/design/ui/calendar";
-import { Field, FieldLabel } from "@/design/ui/field";
+import { FieldLabel } from "@/design/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/design/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
 import { prefersText } from "@/domains/requests/contract/home-line";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 import { practiceLocalDay } from "@/platform/time/appointment-input";
 import { BookButton, RecordBookingMain } from "@/portal/parts/booking/record-booking";
-import { TimePicker } from "@/portal/parts/booking/time-picker";
 import { useRecordBooking } from "@/portal/parts/booking/use-record-booking";
 import { LineStatusBadge } from "@/portal/parts/request-filters/badge";
 
@@ -23,18 +21,15 @@ import {
   cardNoteFor,
   cardReadoutFor,
   cardReducer,
-  cardRowsFor,
-  closureFor,
   commandFor,
   dayHorizon,
   FOLLOW_UP_LABELS,
   FOLLOW_UPS,
-  followUpsFor,
   INITIAL_DRAFT,
+  isContact,
   needsDay,
-  needsTime,
 } from "./record-card-model";
-import type { CardAnswer, CardDraft, CardEvent, CardReadout, FollowUp } from "./record-card-model";
+import type { CardAnswer, CardDraft, CardEvent, CardReadout } from "./record-card-model";
 import { useRecordCommit } from "./use-record-commit";
 
 import "./request-record.css";
@@ -45,8 +40,9 @@ import "@/portal/parts/booking/booking.css";
    the registry calendar fills the card, six weeks tall, never scrolling,
    with the registry radio group beside it for what happened and a strip
    along the month's lower edge for the second question and its answer. A
-   contact answer puts Call again and No call there; a booking puts the
-   time there; the right of the strip reads back what Save records. The
+   contact answer puts Call again and No call there; the right of the strip
+   reads back what Save records. A booking hands the column to the booking
+   calendar (parts/booking/). The
    calendar opens blank — no presumed day, no today fill — and shows only
    the day staff click, in either order. Nothing is recorded until Save,
    as nothing is filtered until Apply. One footer spans both columns: the
@@ -62,13 +58,11 @@ import "@/portal/parts/booking/booking.css";
    the closing row ruled off beneath the others. */
 function AnswerRows({
   labelId,
-  rows,
   answer,
   locked,
   onPick,
 }: Readonly<{
   labelId: string;
-  rows: readonly CardAnswer[];
   answer: CardAnswer | null;
   locked: boolean;
   onPick: (answer: CardAnswer) => void;
@@ -84,11 +78,11 @@ function AnswerRows({
         if (picked !== undefined) onPick(picked);
       }}
     >
-      {rows.map((row) => (
+      {CARD_ANSWERS.map((row) => (
         <FieldLabel
           key={row}
           className="wgi-answer"
-          data-closes={closureFor(row) === null ? undefined : "true"}
+          data-closes={row === "not_actionable" ? "true" : undefined}
         >
           <RadioGroupItem value={row} />
           {ANSWER_LABELS[row]}
@@ -100,42 +94,24 @@ function AnswerRows({
 
 /* The second question, at the strip's left. A contact answer: the
    registry toggle group as a segmented control, Call again or No call,
-   the pressed one raised onto the surface. A booking: the registry time
-   field. Any other state leaves the place empty. */
+   the pressed one raised onto the surface. Any other state leaves the
+   place empty. */
 function StripControl({
   draft,
-  options,
   locked,
   dispatch,
 }: Readonly<{
   draft: Readonly<CardDraft>;
-  options: readonly FollowUp[];
   locked: boolean;
   dispatch: (event: Readonly<CardEvent>) => void;
 }>) {
-  const timeId = useId();
-  if (needsTime(draft.answer)) {
-    return (
-      <Field orientation="horizontal" className="wgi-record-when">
-        <FieldLabel htmlFor={timeId}>Time</FieldLabel>
-        <TimePicker
-          id={timeId}
-          time={draft.time}
-          disabled={locked}
-          onPick={(time) => {
-            dispatch({ type: "time", time });
-          }}
-        />
-      </Field>
-    );
-  }
-  if (options.length === 0) return <span />;
+  if (!isContact(draft.answer)) return <span />;
   return (
     <ToggleGroup
       aria-label="Follow-up"
       className="wgi-record-follow"
       size="sm"
-      value={draft.followUp === null ? [] : [draft.followUp]}
+      value={[draft.followUp]}
       disabled={locked}
       onValueChange={(value) => {
         /* One of the two is always chosen: pressing the pressed one
@@ -144,7 +120,7 @@ function StripControl({
         if (next !== undefined) dispatch({ type: "followUp", followUp: next });
       }}
     >
-      {options.map((followUp) => (
+      {FOLLOW_UPS.map((followUp) => (
         <ToggleGroupItem key={followUp} value={followUp}>
           {followUp === "call" ? (
             <Phone data-icon="inline-start" />
@@ -176,8 +152,8 @@ function StripReadout({ readout }: Readonly<{ readout: Readonly<CardReadout> | n
   );
 }
 
-/* The month and strip for everything but a linked booking: the day and,
-   for a booking, the time Save records. No day to pick — nothing chosen
+/* The month and strip for everything but a booking: the day Save
+   records. No day to pick — nothing chosen
    yet, No call, or a close — leaves the calendar in place but quiet, and
    shows no day, so a day that is not a plan never reads as one. */
 function DayMain({
@@ -191,7 +167,7 @@ function DayMain({
   locked: boolean;
   dispatch: (event: Readonly<CardEvent>) => void;
 }>) {
-  const idle = !needsDay(draft.answer, draft.followUp);
+  const idle = !needsDay(draft);
   return (
     <div className="wgi-record-main" data-tour="home-card-booking">
       <div className="wgi-record-cal" data-idle={idle || undefined}>
@@ -208,12 +184,7 @@ function DayMain({
       </div>
       {/* One strip tall in every state, so the card never jumps. */}
       <div className="wgi-record-strip">
-        <StripControl
-          draft={draft}
-          options={followUpsFor(draft.answer)}
-          locked={locked}
-          dispatch={dispatch}
-        />
+        <StripControl draft={draft} locked={locked} dispatch={dispatch} />
         <StripReadout readout={cardReadoutFor(draft, today)} />
       </div>
     </div>
@@ -247,7 +218,7 @@ function RecordFoot({
           }}
         >
           {fullOpen ? "Hide full record" : "Open full record"}
-          <ChevronGlyph size={14} />
+          <ChevronRight width={14} height={14} />
         </button>
       )}
       {children}
@@ -311,7 +282,7 @@ export function RecordCard({
 
   /* Every request books against live openings. When no patient is linked
      yet, the existing booking action registers the requester on Book. */
-  const booking = needsTime(answer);
+  const booking = answer === "booked";
   const plan = useRecordBooking(
     {
       name: line.name,
@@ -359,11 +330,11 @@ export function RecordCard({
             aria-label="Close record card"
             onClick={onClose}
           >
-            <CloseGlyph size={16} />
+            <X width={16} height={16} />
           </button>
         </div>
         <a href={line.tel} className="wgi-record-call" data-ui-redact="patient-contact">
-          <PhoneGlyph size={15} />
+          <Phone width={15} height={15} />
           {line.phoneDisplay}
         </a>
 
@@ -374,7 +345,6 @@ export function RecordCard({
             </p>
             <AnswerRows
               labelId={outcomeId}
-              rows={cardRowsFor(line.status)}
               answer={answer}
               locked={locked}
               onPick={(picked) => {

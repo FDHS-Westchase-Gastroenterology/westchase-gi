@@ -19,7 +19,7 @@ import type {
 } from "@/domains/clinical/contract";
 import { call } from "@/platform/database/call";
 import type { CallConnection } from "@/platform/database/call";
-import { signCommand } from "@/platform/database/command-signature";
+import { callCommand } from "@/platform/database/command";
 import type { Actor } from "@/platform/session/auth";
 
 import {
@@ -36,17 +36,10 @@ export async function executeClinicalCommand(
 ): Promise<ClinicalCommandOutcome> {
   const parsed = clinicalCommandInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_command" };
-  const { idempotencyKey, command } = parsed.data;
-  const fingerprint = signCommand({ label: "clinical-command" }, { actorId: actor.id, command });
-  if (fingerprint === null) return { ok: false, code: "unavailable" };
-  return call(
+  return callCommand(
     "portal_execute_clinical_command",
-    {
-      p_actor_id: actor.id,
-      p_idempotency_key: idempotencyKey,
-      p_fingerprint: fingerprint,
-      p_command: command,
-    },
+    actor,
+    { label: "clinical-command", ...parsed.data },
     clinicalCommandOutcomeSchema,
     db,
   );

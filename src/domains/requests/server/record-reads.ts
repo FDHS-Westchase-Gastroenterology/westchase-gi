@@ -5,34 +5,28 @@ import { z } from "zod";
 import { REQUEST_LOCATIONS } from "@/domains/practice/request-locations";
 import { REQUEST_TIMES } from "@/domains/requests/contract/intake";
 import type { FullRecord } from "@/domains/requests/contract/record";
-import type { RequestWorkSurface } from "@/domains/requests/contract/workflow";
+import {
+  CONTACT_COMPLETION_REASON,
+  normalizeRequestState,
+  parseClosureReason,
+  parseContactCompletionResult,
+  parseContactOutcome,
+  parseWorkflowCommandKind,
+  storedRequestStateSchema,
+} from "@/domains/requests/contract/workflow";
+import type { HistoryEntry } from "@/domains/requests/contract/workflow";
 import { fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
 import { serviceClient } from "@/platform/database/service-client";
 import type { ServiceClient } from "@/platform/database/service-client";
-
-import {
-  REQUEST_EVENT_COLUMNS,
-  REQUEST_TRANSITION_COLUMNS,
-  REQUEST_WORK_COLUMNS,
-  composeRequestWorkSurface,
-  fetchRequestWorkSurface,
-} from "./workflow-reads";
-
-const RECORD_COLUMNS =
-  "id,name,phone,email,location,preferred_time,message,created_at,locale,source_path";
-
-/* One `requests` select for the batched read: the record's own columns and
-   the work surface's, each named once. */
-const BATCH_REQUEST_COLUMNS = [
-  ...new Set([...RECORD_COLUMNS.split(","), ...REQUEST_WORK_COLUMNS.split(",")]),
-].join(",");
+import { asJsonObject, asJsonString, jsonSchema } from "@/platform/json";
 
 /** Request ids per `.in(...)` filter, which keeps each PostgREST URL short. */
 export const FULL_RECORD_BATCH_SIZE = 100;
 /** Rows per page; PostgREST caps a response at its `max_rows`. */
 const PAGE_ROWS = 1000;
 
-const recordRowSchema = z.object({
+/* Each schema names the columns its select reads, so the two cannot differ. */
+const requestRowSchema = z.object({
   id: z.string(),
   name: z.string(),
   phone: z.string(),
@@ -43,25 +37,146 @@ const recordRowSchema = z.object({
   created_at: z.string(),
   locale: z.string(),
   source_path: z.string(),
+  status: storedRequestStateSchema,
+  version: z.union([z.number(), z.string()]),
+  follow_up_at: z.string().nullable(),
+  record_handoff_at: z.string().nullable(),
+  appointment_at: z.string().nullable(),
+  closed_at: z.string().nullable(),
+  closure_reason: z.string().nullable(),
+  legacy_review_required: z.boolean(),
+});
+type RequestRow = z.infer<typeof requestRowSchema>;
+
+const transitionRowSchema = z.object({
+  id: z.string(),
+  from_state: z.string(),
+  to_state: z.string(),
+  command: z.string(),
+  actor_email: z.string(),
+  occurred_at: z.string(),
+  reason_code: z.string().nullable(),
+  call_again_at: z.string().nullable(),
+  appointment_at: z.string().nullable(),
+  compensates_transition_id: z.string().nullable(),
 });
 
-/* A batched `requests` row: the record's columns, parsed here, with the
-   work-surface columns kept for composeRequestWorkSurface to parse. */
-const batchRowSchema = recordRowSchema.loose();
-export type RecordRow = z.infer<typeof recordRowSchema>;
-type BatchRow = z.infer<typeof batchRowSchema>;
+const eventRowSchema = z.object({
+  id: z.string(),
+  type: z.string(),
+  recipient: z.string().nullable(),
+  status: z.string(),
+  meta: jsonSchema,
+  created_at: z.string(),
+});
+
+const REQUEST_COLUMNS = requestRowSchema.keyof().options.join(",");
+const TRANSITION_COLUMNS = `request_id,${transitionRowSchema.keyof().options.join(",")}`;
+const EVENT_COLUMNS = `request_id,${eventRowSchema.keyof().options.join(",")}`;
 
 const requestIdRowSchema = z.object({ request_id: z.string() });
 
-/** The full record from reads a caller already holds: the request's own
-    columns, its work surface and the staff name map. */
+function readable<Schema extends z.ZodType>(schema: Schema, rows: readonly unknown[]) {
+  return rows.flatMap((row): z.output<Schema>[] => {
+    const parsed = schema.safeParse(row);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+type TransitionRow = z.infer<typeof transitionRowSchema>;
+type EventRow = z.infer<typeof eventRowSchema>;
+
+/** The history line a transition leaves; none when it names a state or command unknown here. */
+function transitionEntry(row: Readonly<TransitionRow>, undone: boolean): HistoryEntry | null {
+  const from = normalizeRequestState(row.from_state);
+  const to = normalizeRequestState(row.to_state);
+  const command = parseWorkflowCommandKind(row.command);
+  if (from === null || to === null || command === null) return null;
+  const { id, actor_email: actor, occurred_at: at } = row;
+  if (command === "undo_latest_transition")
+    return { kind: "undo", id, restoredState: to, actor, at };
+  if (command === "classify_legacy_closure")
+    return { kind: "legacy_classified", id, to, actor, at };
+  if (command === "record_contact_and_close") {
+    const outcome = parseContactCompletionResult(row.reason_code ?? "");
+    if (outcome === null || to !== "closed" || (from !== "new" && from !== "contacted"))
+      throw new Error("Invalid contact completion history");
+    const closureReason = CONTACT_COMPLETION_REASON;
+    return { kind: "contact_completed", id, outcome, closureReason, from, to, undone, actor, at };
+  }
+  return {
+    kind: "transition",
+    id,
+    command,
+    from,
+    to,
+    closureReason: row.reason_code === null ? null : parseClosureReason(row.reason_code),
+    callAgainAt: row.call_again_at,
+    appointmentAt: row.appointment_at,
+    undone,
+    actor,
+    at,
+  };
+}
+
+/** The history line an event leaves; none for the kinds a transition already tells. */
+function eventEntry(row: Readonly<EventRow>): HistoryEntry | null {
+  const { id, created_at: at } = row;
+  const meta = asJsonObject(row.meta);
+  const said = (key: string) => (meta === null ? null : asJsonString(meta[key]));
+  const actor = said("author_email") ?? "Unknown staff";
+  switch (row.type) {
+    case "note":
+      return { kind: "note", id, text: said("text") ?? "", actor, at };
+    case "contact_attempt":
+    case "call_outcome": {
+      const outcome = parseContactOutcome(said("outcome") ?? "");
+      const callAgainAt = said("follow_up_at");
+      return outcome === null
+        ? null
+        : { kind: "contact_attempt", id, outcome, callAgainAt, actor, at };
+    }
+    case "notification": {
+      const accepted = row.status === "accepted";
+      return { kind: "delivery", id, recipient: row.recipient ?? "", accepted, at };
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * Everything recorded about one request, newest first, from its transitions and events in that
+ * order. Skips a line that does not read, and throws on a contact completion that contradicts
+ * itself.
+ */
+function historyOf(
+  createdAt: string,
+  transitions: readonly unknown[],
+  events: readonly unknown[],
+): HistoryEntry[] {
+  const moves = readable(transitionRowSchema, transitions);
+  const facts = readable(eventRowSchema, events);
+  const compensated = new Set(moves.map((row) => row.compensates_transition_id));
+  const created = asJsonObject(facts.find((row) => row.type === "created")?.meta ?? null);
+  const origin = created?.origin === "staff" ? "staff" : "website";
+  return [
+    { kind: "created", origin, at: createdAt } as const,
+    ...moves.map((row) => transitionEntry(row, compensated.has(row.id))),
+    ...facts.map(eventEntry),
+  ]
+    .filter((entry) => entry !== null)
+    .toSorted((a, b) => b.at.localeCompare(a.at));
+}
+
+/** The full record from rows already read and the staff name map. */
 function composeFullRecord(
-  row: RecordRow,
-  surface: RequestWorkSurface,
+  row: RequestRow,
+  history: readonly HistoryEntry[],
   staffNames: ReadonlyMap<string, string>,
 ): FullRecord {
   const actorNames: Record<string, string> = {};
-  for (const entry of surface.history) {
+  for (const entry of history) {
     if (!("actor" in entry)) continue;
     const email = entry.actor.trim().toLowerCase();
     const name = staffNames.get(email);
@@ -69,8 +184,8 @@ function composeFullRecord(
   }
   return {
     id: row.id,
-    version: surface.version,
-    state: surface.state,
+    version: Number(row.version),
+    state: row.status,
     name: row.name,
     phone: row.phone,
     email: row.email,
@@ -80,32 +195,15 @@ function composeFullRecord(
     createdAt: row.created_at,
     locale: row.locale,
     sourcePath: row.source_path,
-    callAgainAt: surface.callAgainAt,
-    bookingConfirmedAt: surface.bookingConfirmedAt,
-    appointmentAt: surface.appointmentAt,
-    closedAt: surface.closedAt,
-    closureReason: surface.closureReason,
-    legacyReviewRequired: surface.legacyReviewRequired,
-    history: surface.history,
+    callAgainAt: row.follow_up_at,
+    bookingConfirmedAt: row.record_handoff_at,
+    appointmentAt: row.appointment_at,
+    closedAt: row.closed_at,
+    closureReason: row.closure_reason === null ? null : parseClosureReason(row.closure_reason),
+    legacyReviewRequired: row.legacy_review_required,
+    history,
     actorNames,
   };
-}
-
-export async function fetchFullRecord(
-  requestId: string,
-  db: ServiceClient = serviceClient(),
-): Promise<FullRecord | null> {
-  const [request, surface, staffNames] = await Promise.all([
-    db.from("requests").select(RECORD_COLUMNS).eq("id", requestId).maybeSingle(),
-    fetchRequestWorkSurface(requestId, db),
-    fetchStaffNameMap(db),
-  ]);
-  if (request.error) throw new Error("Full record read failed");
-  if (request.data === null) return null;
-  const row = recordRowSchema.safeParse(request.data);
-  if (!row.success) throw new Error("Invalid full record");
-  if (surface === null) return null;
-  return composeFullRecord(row.data, surface, staffNames);
 }
 
 interface PageResult {
@@ -160,74 +258,53 @@ function groupByRequest(rows: readonly unknown[]): Map<string, unknown[]> {
   return grouped;
 }
 
-/* The work-surface rows for already-read requests: every transition and
-   event for their ids, newest first, paged and chunked, plus staff names
-   once. Each request's rows keep the newest-first order the single read
-   uses, so composition is identical. */
+/* The records for `ids`, in that order, from their `requests` rows: every transition and event
+   for the ids, newest first, paged and chunked, plus staff names once. */
 async function composeFullRecords(
-  requestRows: readonly unknown[],
+  ids: readonly string[],
+  requests: Promise<readonly unknown[]>,
   db: ServiceClient,
 ): Promise<FullRecord[]> {
-  const parsed = z.array(batchRowSchema).safeParse(requestRows);
-  if (!parsed.success) throw new Error("Invalid full record");
-  const rows: readonly BatchRow[] = parsed.data;
-  const ids = rows.map((row) => row.id);
-  if (new Set(ids).size !== ids.length) throw new Error("Invalid full record");
-  if (ids.length === 0) return [];
-
-  const idChunks = chunks(ids, FULL_RECORD_BATCH_SIZE);
-  const [transitions, events, staffNames] = await Promise.all([
-    Promise.all(
-      idChunks.map(async (chunk) =>
+  const readAll = async (
+    table: "request_transitions" | "request_events",
+    columns: string,
+    at: "occurred_at" | "created_at",
+  ) => {
+    const read = await Promise.all(
+      chunks(ids, FULL_RECORD_BATCH_SIZE).map(async (chunk) =>
         readEveryRow((from, to) =>
           db
-            .from("request_transitions")
-            .select(`request_id,${REQUEST_TRANSITION_COLUMNS}`, { count: "exact" })
+            .from(table)
+            .select(columns, { count: "exact" })
             .in("request_id", chunk)
-            .order("occurred_at", { ascending: false })
+            .order(at, { ascending: false })
             .order("id", { ascending: true })
             .range(from, to),
         ),
       ),
-    ),
-    Promise.all(
-      idChunks.map(async (chunk) =>
-        readEveryRow((from, to) =>
-          db
-            .from("request_events")
-            .select(`request_id,${REQUEST_EVENT_COLUMNS}`, { count: "exact" })
-            .in("request_id", chunk)
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: true })
-            .range(from, to),
-        ),
-      ),
-    ),
+    );
+    return groupByRequest(read.flat());
+  };
+  const [requestRows, transitions, events, staffNames] = await Promise.all([
+    requests,
+    readAll("request_transitions", TRANSITION_COLUMNS, "occurred_at"),
+    readAll("request_events", EVENT_COLUMNS, "created_at"),
     fetchStaffNameMap(db),
   ]);
-
-  const transitionsByRequest = groupByRequest(transitions.flat());
-  const eventsByRequest = groupByRequest(events.flat());
-  const now = new Date();
-  return rows.map((row) =>
-    composeFullRecord(
-      row,
-      composeRequestWorkSurface({
-        requestId: row.id,
-        request: row,
-        transitions: transitionsByRequest.get(row.id) ?? [],
-        events: eventsByRequest.get(row.id) ?? [],
-        now,
-      }),
-      staffNames,
-    ),
-  );
+  const parsed = z.array(requestRowSchema).safeParse(requestRows);
+  if (!parsed.success) throw new Error("Invalid full record");
+  const byId = new Map(parsed.data.map((row) => [row.id, row]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    if (row === undefined) return [];
+    const history = historyOf(row.created_at, transitions.get(id) ?? [], events.get(id) ?? []);
+    return [composeFullRecord(row, history, staffNames)];
+  });
 }
 
 /**
- * Many full records in one bounded read: `requests` by id, then every
- * transition and event for those ids, and staff names once, never one
- * query per request. Records come back in the order of `ids`; an id with
+ * Many full records in one bounded read: `requests`, transitions and events by id, and staff
+ * names once, never one query per request. Records come back in the order of `ids`; an id with
  * no request is left out, so a caller that needs every id compares
  * lengths. Throws when a read fails or a stored row is invalid.
  */
@@ -237,27 +314,23 @@ export async function fetchFullRecords(
 ): Promise<FullRecord[]> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return [];
-  const chunkRows = await Promise.all(
+  const requests = Promise.all(
     chunks(unique, FULL_RECORD_BATCH_SIZE).map(async (chunk) =>
       readEveryRow((from, to) =>
         db
           .from("requests")
-          .select(BATCH_REQUEST_COLUMNS, { count: "exact" })
+          .select(REQUEST_COLUMNS, { count: "exact" })
           .in("id", chunk)
           .order("id", { ascending: true })
           .range(from, to),
       ),
     ),
   );
-  const parsed = z.array(z.object({ id: z.string() }).loose()).safeParse(chunkRows.flat());
-  if (!parsed.success) throw new Error("Invalid full record");
-  const byId = new Map<string, unknown>(parsed.data.map((row) => [row.id, row]));
-  const rows: unknown[] = [];
-  for (const id of unique) {
-    const row = byId.get(id);
-    if (row !== undefined) rows.push(row);
-  }
-  return composeFullRecords(rows, db);
+  return composeFullRecords(
+    unique,
+    requests.then((rows) => rows.flat()),
+    db,
+  );
 }
 
 /**
@@ -273,11 +346,17 @@ export async function fetchFullRecordsByStoredStatus(
   const rows = await readEveryRow((from, to) =>
     db
       .from("requests")
-      .select(BATCH_REQUEST_COLUMNS, { count: "exact" })
+      .select(REQUEST_COLUMNS, { count: "exact" })
       .in("status", [...states])
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
       .range(from, to),
   );
-  return composeFullRecords(rows, db);
+  const ids = z.array(z.object({ id: z.string() })).safeParse(rows);
+  if (!ids.success) throw new Error("Invalid full record");
+  return composeFullRecords(
+    ids.data.map((row) => row.id),
+    Promise.resolve(rows),
+    db,
+  );
 }

@@ -59,19 +59,108 @@ export interface Physician {
   alt: Bi;
 }
 
+/** A name every language writes the same way. */
+const inEveryLanguage = (text: string): Bi => ({
+  en: text,
+  es: text,
+  vi: text,
+  ko: text,
+  ar: text,
+});
+
+/* The terms more than one profile uses. */
+const GASTROENTEROLOGIST: Bi = {
+  en: "Gastroenterologist",
+  es: "Gastroenterólogo",
+  vi: "Bác sĩ chuyên khoa tiêu hóa",
+  ko: "소화기내과 전문의",
+  ar: "أخصائي أمراض الجهاز الهضمي",
+};
+const INTERNAL_MEDICINE: Bi = {
+  en: "Internal Medicine",
+  es: "Medicina Interna",
+  vi: "Nội khoa",
+  ko: "내과",
+  ar: "الطب الباطني",
+};
+const GASTROENTEROLOGY: Bi = {
+  en: "Gastroenterology",
+  es: "Gastroenterología",
+  vi: "Tiêu hóa",
+  ko: "소화기내과",
+  ar: "أمراض الجهاز الهضمي",
+};
+const EDUCATION: Bi = {
+  en: "Education & training",
+  es: "Educación y formación",
+  vi: "Học vấn và đào tạo",
+  ko: "학력 및 수련",
+  ar: "التعليم والتدريب",
+};
+const LIVER_DISEASES: Bi = {
+  en: "Liver diseases",
+  es: "Enfermedades del hígado",
+  vi: "Các bệnh về gan",
+  ko: "간질환",
+  ar: "أمراض الكبد",
+};
+const TWENTY_YEARS: Bi = {
+  en: "20+ years of experience",
+  es: "Más de 20 años de experiencia",
+  vi: "Hơn 20 năm kinh nghiệm",
+  ko: "20년 이상의 경력",
+  ar: "أكثر من 20 عامًا من الخبرة",
+};
+const GERD: Bi = {
+  en: "GERD & acid reflux",
+  es: "ERGE y reflujo ácido",
+  vi: "GERD và trào ngược axit",
+  ko: "위식도 역류질환(GERD) 및 위산 역류",
+  ar: "الارتجاع المعدي المريئي (GERD) والارتجاع الحمضي",
+};
+const GENERAL_GASTROENTEROLOGY: Bi = {
+  en: "General gastroenterology",
+  es: "Gastroenterología general",
+  vi: "Tiêu hóa tổng quát",
+  ko: "일반 소화기내과",
+  ar: "أمراض الجهاز الهضمي العامة",
+};
+const ENGLISH_AND_SPANISH: Bi = {
+  en: "English & Spanish",
+  es: "Inglés y español",
+  vi: "Tiếng Anh và tiếng Tây Ban Nha",
+  ko: "영어와 스페인어",
+  ar: "الإنجليزية والإسبانية",
+};
+const CROHNS_DISEASE: Bi = {
+  en: "Crohn's disease",
+  es: "Enfermedad de Crohn",
+  vi: "Bệnh Crohn",
+  ko: "크론병",
+  ar: "داء كرون",
+};
+const ULCERATIVE_COLITIS: Bi = {
+  en: "Ulcerative colitis",
+  es: "Colitis ulcerosa",
+  vi: "Viêm loét đại tràng",
+  ko: "궤양성 대장염",
+  ar: "التهاب القولون التقرحي",
+};
+const FAMILY_NURSE_PRACTITIONER: Bi = {
+  en: "Family Nurse Practitioner",
+  es: "Enfermera Practicante Familiar",
+  vi: "Điều dưỡng Thực hành Gia đình",
+  ko: "가정전문간호사",
+  ar: "ممرضة ممارسة لطب الأسرة",
+};
+
 export const physicians: Physician[] = [
   {
     id: "john-chang",
     name: "John Chang",
     credentials: "MD, FACG",
     googleReview: reviewTargets.chang.destination,
-    role: {
-      en: "Gastroenterologist",
-      es: "Gastroenterólogo",
-      vi: "Bác sĩ chuyên khoa tiêu hóa",
-      ko: "소화기내과 전문의",
-      ar: "أخصائي أمراض الجهاز الهضمي",
-    },
+    role: GASTROENTEROLOGIST,
     experience: {
       en: "30+ years of experience",
       es: "Más de 30 años de experiencia",
@@ -79,22 +168,7 @@ export const physicians: Physician[] = [
       ko: "30년 이상의 경력",
       ar: "أكثر من 30 عامًا من الخبرة",
     },
-    boardCertified: [
-      {
-        en: "Internal Medicine",
-        es: "Medicina Interna",
-        vi: "Nội khoa",
-        ko: "내과",
-        ar: "الطب الباطني",
-      },
-      {
-        en: "Gastroenterology",
-        es: "Gastroenterología",
-        vi: "Tiêu hóa",
-        ko: "소화기내과",
-        ar: "أمراض الجهاز الهضمي",
-      },
-    ],
+    boardCertified: [INTERNAL_MEDICINE, GASTROENTEROLOGY],
     languagesSpoken: {
       en: "English & Korean",
       es: "Inglés y coreano",
@@ -121,22 +195,10 @@ export const physicians: Physician[] = [
     sections: [
       {
         kind: "timeline",
-        heading: {
-          en: "Education & training",
-          es: "Educación y formación",
-          vi: "Học vấn và đào tạo",
-          ko: "학력 및 수련",
-          ar: "التعليم والتدريب",
-        },
+        heading: EDUCATION,
         entries: [
           {
-            title: {
-              en: "Columbia University · Birmingham-Southern College",
-              es: "Columbia University · Birmingham-Southern College",
-              vi: "Columbia University · Birmingham-Southern College",
-              ko: "Columbia University · Birmingham-Southern College",
-              ar: "Columbia University · Birmingham-Southern College",
-            },
+            title: inEveryLanguage("Columbia University · Birmingham-Southern College"),
             detail: {
               en: "Undergraduate studies in New York; Bachelor of Science in Birmingham, AL.",
               es: "Estudios universitarios en Nueva York; Bachelor of Science en Birmingham, AL.",
@@ -146,13 +208,7 @@ export const physicians: Physician[] = [
             },
           },
           {
-            title: {
-              en: "University of South Alabama College of Medicine",
-              es: "University of South Alabama College of Medicine",
-              vi: "University of South Alabama College of Medicine",
-              ko: "University of South Alabama College of Medicine",
-              ar: "University of South Alabama College of Medicine",
-            },
+            title: inEveryLanguage("University of South Alabama College of Medicine"),
             detail: {
               en: "Earned his medical degree in Mobile, AL.",
               es: "Obtuvo su título de médico en Mobile, AL.",
@@ -226,13 +282,7 @@ export const physicians: Physician[] = [
             ko: "크론병 및 궤양성 대장염",
             ar: "داء كرون والتهاب القولون التقرحي",
           },
-          {
-            en: "Liver diseases",
-            es: "Enfermedades del hígado",
-            vi: "Các bệnh về gan",
-            ko: "간질환",
-            ar: "أمراض الكبد",
-          },
+          LIVER_DISEASES,
           {
             en: "Colon polyps & colorectal cancer screening",
             es: "Pólipos de colon y detección del cáncer colorrectal",
@@ -273,36 +323,9 @@ export const physicians: Physician[] = [
     name: "Amir Awad",
     credentials: "MD",
     googleReview: reviewTargets.awad.destination,
-    role: {
-      en: "Gastroenterologist",
-      es: "Gastroenterólogo",
-      vi: "Bác sĩ chuyên khoa tiêu hóa",
-      ko: "소화기내과 전문의",
-      ar: "أخصائي أمراض الجهاز الهضمي",
-    },
-    experience: {
-      en: "20+ years of experience",
-      es: "Más de 20 años de experiencia",
-      vi: "Hơn 20 năm kinh nghiệm",
-      ko: "20년 이상의 경력",
-      ar: "أكثر من 20 عامًا من الخبرة",
-    },
-    boardCertified: [
-      {
-        en: "Internal Medicine",
-        es: "Medicina Interna",
-        vi: "Nội khoa",
-        ko: "내과",
-        ar: "الطب الباطني",
-      },
-      {
-        en: "Gastroenterology",
-        es: "Gastroenterología",
-        vi: "Tiêu hóa",
-        ko: "소화기내과",
-        ar: "أمراض الجهاز الهضمي",
-      },
-    ],
+    role: GASTROENTEROLOGIST,
+    experience: TWENTY_YEARS,
+    boardCertified: [INTERNAL_MEDICINE, GASTROENTEROLOGY],
     languagesSpoken: {
       en: "English & Arabic",
       es: "Inglés y árabe",
@@ -331,13 +354,7 @@ export const physicians: Physician[] = [
         },
         entries: [
           {
-            title: {
-              en: "2006 — Bronx Lebanon Hospital",
-              es: "2006 — Bronx Lebanon Hospital",
-              vi: "2006 — Bronx Lebanon Hospital",
-              ko: "2006 — Bronx Lebanon Hospital",
-              ar: "2006 — Bronx Lebanon Hospital",
-            },
+            title: inEveryLanguage("2006 — Bronx Lebanon Hospital"),
             detail: {
               en: "Started the hospital's Endoscopic Ultrasound program, pioneering advanced diagnostic capabilities.",
               es: "Fundó el programa de Ultrasonido Endoscópico del hospital, siendo pionero en capacidades diagnósticas avanzadas.",
@@ -418,13 +435,7 @@ export const physicians: Physician[] = [
             ko: "췌장 및 담도 질환",
             ar: "اضطرابات البنكرياس والقنوات الصفراوية",
           },
-          {
-            en: "Liver diseases",
-            es: "Enfermedades del hígado",
-            vi: "Các bệnh về gan",
-            ko: "간질환",
-            ar: "أمراض الكبد",
-          },
+          LIVER_DISEASES,
           {
             en: "Inflammatory bowel disease",
             es: "Enfermedad inflamatoria intestinal",
@@ -439,20 +450,8 @@ export const physicians: Physician[] = [
             ko: "대장내시경 및 대장암 검진",
             ar: "تنظير القولون والكشف عن سرطان القولون",
           },
-          {
-            en: "GERD & acid reflux",
-            es: "ERGE y reflujo ácido",
-            vi: "GERD và trào ngược axit",
-            ko: "위식도 역류질환(GERD) 및 위산 역류",
-            ar: "الارتجاع المعدي المريئي (GERD) والارتجاع الحمضي",
-          },
-          {
-            en: "General gastroenterology",
-            es: "Gastroenterología general",
-            vi: "Tiêu hóa tổng quát",
-            ko: "일반 소화기내과",
-            ar: "أمراض الجهاز الهضمي العامة",
-          },
+          GERD,
+          GENERAL_GASTROENTEROLOGY,
         ],
       },
       {
@@ -504,35 +503,11 @@ export const physicians: Physician[] = [
     name: "Alfredo Mendoza",
     credentials: "MD, MS",
     googleReview: reviewTargets.mendoza.destination,
-    role: {
-      en: "Gastroenterologist",
-      es: "Gastroenterólogo",
-      vi: "Bác sĩ chuyên khoa tiêu hóa",
-      ko: "소화기내과 전문의",
-      ar: "أخصائي أمراض الجهاز الهضمي",
-    },
-    experience: {
-      en: "20+ years of experience",
-      es: "Más de 20 años de experiencia",
-      vi: "Hơn 20 năm kinh nghiệm",
-      ko: "20년 이상의 경력",
-      ar: "أكثر من 20 عامًا من الخبرة",
-    },
+    role: GASTROENTEROLOGIST,
+    experience: TWENTY_YEARS,
     boardCertified: [
-      {
-        en: "Internal Medicine",
-        es: "Medicina Interna",
-        vi: "Nội khoa",
-        ko: "내과",
-        ar: "الطب الباطني",
-      },
-      {
-        en: "Gastroenterology",
-        es: "Gastroenterología",
-        vi: "Tiêu hóa",
-        ko: "소화기내과",
-        ar: "أمراض الجهاز الهضمي",
-      },
+      INTERNAL_MEDICINE,
+      GASTROENTEROLOGY,
       {
         en: "Transplant Hepatology",
         es: "Hepatología de Trasplante",
@@ -541,13 +516,7 @@ export const physicians: Physician[] = [
         ar: "طب زراعة الكبد",
       },
     ],
-    languagesSpoken: {
-      en: "English & Spanish",
-      es: "Inglés y español",
-      vi: "Tiếng Anh và tiếng Tây Ban Nha",
-      ko: "영어와 스페인어",
-      ar: "الإنجليزية والإسبانية",
-    },
+    languagesSpoken: ENGLISH_AND_SPANISH,
     intro: [
       {
         en: "With more than 20 years of experience, Dr. Alfredo Mendoza provides comprehensive, state-of-the-art care for patients with gastrointestinal and liver diseases.",
@@ -560,22 +529,10 @@ export const physicians: Physician[] = [
     sections: [
       {
         kind: "timeline",
-        heading: {
-          en: "Education & training",
-          es: "Educación y formación",
-          vi: "Học vấn và đào tạo",
-          ko: "학력 및 수련",
-          ar: "التعليم والتدريب",
-        },
+        heading: EDUCATION,
         entries: [
           {
-            title: {
-              en: "Penn State Hershey Medical Center",
-              es: "Penn State Hershey Medical Center",
-              vi: "Penn State Hershey Medical Center",
-              ko: "Penn State Hershey Medical Center",
-              ar: "Penn State Hershey Medical Center",
-            },
+            title: inEveryLanguage("Penn State Hershey Medical Center"),
             detail: {
               en: "Internal Medicine residency and Gastroenterology fellowship in Hershey, Pennsylvania.",
               es: "Residencia en Medicina Interna y fellowship en Gastroenterología en Hershey, Pensilvania.",
@@ -601,13 +558,7 @@ export const physicians: Physician[] = [
             },
           },
           {
-            title: {
-              en: "Penn State University",
-              es: "Penn State University",
-              vi: "Penn State University",
-              ko: "Penn State University",
-              ar: "Penn State University",
-            },
+            title: inEveryLanguage("Penn State University"),
             detail: {
               en: "Master of Science in Health Evaluation Sciences, University Park, Pennsylvania.",
               es: "Maestría en Ciencias de Evaluación de la Salud, University Park, Pensilvania.",
@@ -628,13 +579,7 @@ export const physicians: Physician[] = [
           ar: "مجالات الخبرة",
         },
         items: [
-          {
-            en: "General gastroenterology",
-            es: "Gastroenterología general",
-            vi: "Tiêu hóa tổng quát",
-            ko: "일반 소화기내과",
-            ar: "أمراض الجهاز الهضمي العامة",
-          },
+          GENERAL_GASTROENTEROLOGY,
           {
             en: "Colonoscopy and polyp removal",
             es: "Colonoscopia y extirpación de pólipos",
@@ -649,27 +594,9 @@ export const physicians: Physician[] = [
             ko: "위식도 역류질환(GERD) 및 위산 역류",
             ar: "الارتجاع المعدي المريئي (GERD) والارتجاع الحمضي",
           },
-          {
-            en: "Crohn's disease",
-            es: "Enfermedad de Crohn",
-            vi: "Bệnh Crohn",
-            ko: "크론병",
-            ar: "داء كرون",
-          },
-          {
-            en: "Ulcerative colitis",
-            es: "Colitis ulcerosa",
-            vi: "Viêm loét đại tràng",
-            ko: "궤양성 대장염",
-            ar: "التهاب القولون التقرحي",
-          },
-          {
-            en: "Liver diseases",
-            es: "Enfermedades del hígado",
-            vi: "Các bệnh về gan",
-            ko: "간질환",
-            ar: "أمراض الكبد",
-          },
+          CROHNS_DISEASE,
+          ULCERATIVE_COLITIS,
+          LIVER_DISEASES,
           {
             en: "Fatty liver disease",
             es: "Enfermedad de hígado graso",
@@ -758,13 +685,7 @@ export const nursePractitioners: NursePractitionerGroup = {
       id: "yanessa-ricardo",
       name: "Yanessa Ricardo",
       credentials: "MSN, APRN, FNP-C",
-      role: {
-        en: "Family Nurse Practitioner",
-        es: "Enfermera Practicante Familiar",
-        vi: "Điều dưỡng Thực hành Gia đình",
-        ko: "가정전문간호사",
-        ar: "ممرضة ممارسة لطب الأسرة",
-      },
+      role: FAMILY_NURSE_PRACTITIONER,
       focus: [
         {
           en: "Compassionate & patient-centered care",
@@ -815,13 +736,7 @@ export const nursePractitioners: NursePractitionerGroup = {
       id: "taylor-emmerman",
       name: "Taylor Emmerman",
       credentials: "MSN, APRN, FNP-C",
-      role: {
-        en: "Family Nurse Practitioner",
-        es: "Enfermera Practicante Familiar",
-        vi: "Điều dưỡng Thực hành Gia đình",
-        ko: "가정전문간호사",
-        ar: "ممرضة ممارسة لطب الأسرة",
-      },
+      role: FAMILY_NURSE_PRACTITIONER,
       focus: [
         {
           en: "Compassionate, patient-focused care",
@@ -894,13 +809,7 @@ export const nursePractitioners: NursePractitionerGroup = {
       ar: "نعمل معكم من أجل صحة هضمية أفضل",
     },
     items: [
-      {
-        en: "GERD & acid reflux",
-        es: "ERGE y reflujo ácido",
-        vi: "GERD và trào ngược axit",
-        ko: "위식도 역류질환(GERD) 및 위산 역류",
-        ar: "الارتجاع المعدي المريئي (GERD) والارتجاع الحمضي",
-      },
+      GERD,
       {
         en: "IBS, IBD & Crohn's disease",
         es: "SII, EII y enfermedad de Crohn",
@@ -968,13 +877,7 @@ export const infusionNurse = {
     ko: "편안함. 보살핌. 따뜻한 마음.",
     ar: "راحة. رعاية. رحمة.",
   } satisfies Bi,
-  languagesSpoken: {
-    en: "English & Spanish",
-    es: "Inglés y español",
-    vi: "Tiếng Anh và tiếng Tây Ban Nha",
-    ko: "영어와 스페인어",
-    ar: "الإنجليزية والإسبانية",
-  },
+  languagesSpoken: ENGLISH_AND_SPANISH,
   intro: [
     {
       en: "Juliet is a dedicated infusion nurse committed to providing exceptional care in a comfortable and supportive environment. She partners with our medical team to ensure each patient receives safe, effective, and personalized infusion therapy.",
@@ -993,20 +896,8 @@ export const infusionNurse = {
       ar: "متخصصة في العلاج بالتسريب البيولوجي",
     },
     items: [
-      {
-        en: "Crohn's disease",
-        es: "Enfermedad de Crohn",
-        vi: "Bệnh Crohn",
-        ko: "크론병",
-        ar: "داء كرون",
-      },
-      {
-        en: "Ulcerative colitis",
-        es: "Colitis ulcerosa",
-        vi: "Viêm loét đại tràng",
-        ko: "궤양성 대장염",
-        ar: "التهاب القولون التقرحي",
-      },
+      CROHNS_DISEASE,
+      ULCERATIVE_COLITIS,
       {
         en: "Inflammatory bowel disease (IBD)",
         es: "Enfermedad inflamatoria intestinal (EII)",

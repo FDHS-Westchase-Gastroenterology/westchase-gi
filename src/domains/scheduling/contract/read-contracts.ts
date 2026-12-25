@@ -141,11 +141,14 @@ export const typeCatalogOutcomeSchema = z.union([
 ]);
 export type ProviderCatalogOutcome = z.output<typeof providerCatalogOutcomeSchema>;
 export type TypeCatalogOutcome = z.output<typeof typeCatalogOutcomeSchema>;
+export const readableAppointmentSchema = namedAppointmentSchema.extend({
+  patientPhone: z.string().nullable(),
+});
 export const appointmentReadOutcomeSchema = z.union([
   z.object({
     ok: z.literal(true),
     observedAt: schedulingTimestampSchema,
-    appointment: namedAppointmentSchema.extend({ patientPhone: z.string().nullable() }),
+    appointment: readableAppointmentSchema,
     request: schedulingRequestSchema.nullable(),
     history: schedulingHistorySchema,
     undo: z.object({ changeId: z.uuid(), expiresAt: schedulingTimestampSchema }).nullable(),

@@ -27,7 +27,7 @@ import { Calendar } from "@/design/ui/calendar";
 import { Popover, PopoverTrigger } from "@/design/ui/popover";
 import { createPopoverHandle, usePopoverHoverIntent } from "@/design/ui/popover-behavior";
 import type { PopoverHandle } from "@/design/ui/popover-behavior";
-import { weekStartOf } from "@/platform/time/week-calendar";
+import { addDays, weekStartOf } from "@/platform/time/week-calendar";
 import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
 import {
   ScheduleArrow,
@@ -81,12 +81,6 @@ const WEEKDAY_NAMES = [
 /* How long a pointer rests on a day before its preview opens, and how
    long after one closes the next still opens at once. */
 const PREVIEW_INTENT = { rest: 400, warm: 300 } as const;
-
-const DAY_MS = 86_400_000;
-
-function addDays(date: string, days: number): string {
-  return new Date(Date.parse(`${date}T12:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-}
 
 function monthHref(month: string): string {
   return `/admin/schedule?month=${month}`;

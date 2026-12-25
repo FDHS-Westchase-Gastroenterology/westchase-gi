@@ -74,6 +74,7 @@ import type {
 } from "@/domains/scheduling/contract/settings-contracts";
 import { call } from "@/platform/database/call";
 import type { CallConnection } from "@/platform/database/call";
+import { callCommand } from "@/platform/database/command";
 import { signCommand } from "@/platform/database/command-signature";
 import type { Actor } from "@/platform/session/auth";
 import { resolveAppointmentStart } from "@/platform/time/time";
@@ -211,6 +212,16 @@ export async function canPlaceAppointment(
 
 /* ---- What can be booked ---- */
 
+const firstActive = (actor: Actor, entity: "provider" | "appointment_type", limit: number) => ({
+  p_actor_id: actor.id,
+  p_entity: entity,
+  p_query: "",
+  p_active: true,
+  p_limit: limit,
+  p_after_name: null,
+  p_after_id: null,
+});
+
 /** The practice's active providers, by name. */
 export async function readProviderCatalog(
   actor: Actor,
@@ -218,15 +229,7 @@ export async function readProviderCatalog(
 ): Promise<ProviderCatalogOutcome> {
   return call(
     "portal_scheduling_catalog",
-    {
-      p_actor_id: actor.id,
-      p_entity: "provider",
-      p_query: "",
-      p_active: true,
-      p_limit: PROVIDER_CATALOG_LIMIT,
-      p_after_name: null,
-      p_after_id: null,
-    },
+    firstActive(actor, "provider", PROVIDER_CATALOG_LIMIT),
     providerCatalogDatabaseSchema,
     db,
   );
@@ -239,15 +242,7 @@ export async function readTypeCatalog(
 ): Promise<TypeCatalogOutcome> {
   return call(
     "portal_scheduling_catalog",
-    {
-      p_actor_id: actor.id,
-      p_entity: "appointment_type",
-      p_query: "",
-      p_active: true,
-      p_limit: TYPE_CATALOG_LIMIT,
-      p_after_name: null,
-      p_after_id: null,
-    },
+    firstActive(actor, "appointment_type", TYPE_CATALOG_LIMIT),
     typeCatalogDatabaseSchema,
     db,
   );
@@ -388,24 +383,13 @@ export async function executeSchedulingSettingsCommand(
 ): Promise<SettingsCommandOutcome> {
   const parsed = schedulingSettingsCommandInputSchema.safeParse(input);
   if (!parsed.success) return INVALID;
-  const { idempotencyKey, command } = parsed.data;
-  const fingerprint = signCommand(SIGNING, {
-    actorId: actor.id,
-    action: "settings_command",
-    command,
-  });
-  if (fingerprint === null) return UNAVAILABLE;
-  return call(
+  return callCommand(
     // The booking interval is the practice's, not a provider's, type's or office's.
-    command.kind === "set_booking_interval"
+    parsed.data.command.kind === "set_booking_interval"
       ? "portal_set_booking_interval"
       : "portal_save_scheduling_settings",
-    {
-      p_actor_id: actor.id,
-      p_idempotency_key: idempotencyKey,
-      p_fingerprint: fingerprint,
-      p_command: command,
-    },
+    actor,
+    { ...SIGNING, action: "settings_command", ...parsed.data },
     settingsCommandOutcomeSchema,
     db,
   );
@@ -440,21 +424,10 @@ export async function executeDayHoursCommand(
 ): Promise<DayHoursCommandOutcome> {
   const parsed = dayHoursCommandInputSchema.safeParse(input);
   if (!parsed.success) return INVALID;
-  const { idempotencyKey, command } = parsed.data;
-  const fingerprint = signCommand(SIGNING, {
-    actorId: actor.id,
-    action: "day_hours_command",
-    command,
-  });
-  if (fingerprint === null) return UNAVAILABLE;
-  return call(
+  return callCommand(
     "portal_set_provider_day_hours",
-    {
-      p_actor_id: actor.id,
-      p_idempotency_key: idempotencyKey,
-      p_fingerprint: fingerprint,
-      p_command: command,
-    },
+    actor,
+    { ...SIGNING, action: "day_hours_command", ...parsed.data },
     dayHoursCommandOutcomeSchema,
     db,
   );
@@ -470,20 +443,14 @@ export async function undoDayHoursChange(
   const parsed = dayHoursUndoInputSchema.safeParse(input);
   if (!parsed.success) return INVALID;
   const { idempotencyKey, changeId, expectedVersion } = parsed.data;
-  const command = { changeId, expectedVersion };
-  const fingerprint = signCommand(SIGNING, {
-    actorId: actor.id,
-    action: "day_hours_undo",
-    command,
-  });
-  if (fingerprint === null) return UNAVAILABLE;
-  return call(
+  return callCommand(
     "portal_undo_provider_day_hours",
+    actor,
     {
-      p_actor_id: actor.id,
-      p_idempotency_key: idempotencyKey,
-      p_fingerprint: fingerprint,
-      p_command: command,
+      ...SIGNING,
+      action: "day_hours_undo",
+      idempotencyKey,
+      command: { changeId, expectedVersion },
     },
     dayHoursUndoOutcomeSchema,
     db,

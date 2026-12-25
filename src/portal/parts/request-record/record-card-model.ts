@@ -1,22 +1,14 @@
-import type { AppointmentChoice } from "@/domains/requests/actions";
-import type { ContactCompletionResult } from "@/domains/requests/contract/contact-completion";
+import type { RequestCommand } from "@/domains/requests/contract/command";
 import { followUpShortLabel } from "@/domains/requests/contract/format";
-import { legalActionsFor } from "@/domains/requests/contract/workflow";
-import type {
-  ManualClosureReason as ClosureReason,
-  CommandRejection,
-  ContactOutcome,
-  RequestState,
-  RequestStatus,
-} from "@/domains/requests/contract/workflow";
-import type { FollowUpChoice } from "@/platform/time/business-time";
+import type { CommandRejection, RequestStatus } from "@/domains/requests/contract/workflow";
 import { readoutDay } from "@/platform/time/readout-day";
-import { timeWithinDay } from "@/platform/time/record-card-time";
+import { addDays } from "@/platform/time/week-calendar";
 
 /* The card records nothing until Save. Contact answers offer an explicit
    callback or No call, which records the contact result and closes the request.
+   A booking is the booking calendar's to make (parts/booking/), not a Save.
    The calendar starts blank and preserves days staff picked while switching
-   choices. Days are practice-local YYYY-MM-DD; times are HH:MM. */
+   choices. Days are practice-local YYYY-MM-DD. */
 
 export const CARD_ANSWERS = ["no_answer", "contacted", "booked", "not_actionable"] as const;
 export type CardAnswer = (typeof CARD_ANSWERS)[number];
@@ -40,45 +32,13 @@ export const FOLLOW_UP_LABELS = {
   none: "No call",
 } as const satisfies Record<FollowUp, string>;
 
-const CONTACT_OUTCOME = {
-  no_answer: "no_answer",
-  contacted: "reached_follow_up",
-  booked: null,
-  not_actionable: null,
-} as const satisfies Record<CardAnswer, ContactOutcome | null>;
-
-/** The contact attempt an answer records, or null when it records something else. */
-export function contactOutcomeFor(answer: CardAnswer): ContactOutcome | null {
-  return CONTACT_OUTCOME[answer];
+/** An answer about a call, which asks whether to call back. */
+export function isContact(answer: CardAnswer | null): answer is "no_answer" | "contacted" {
+  return answer === "no_answer" || answer === "contacted";
 }
 
-/** Ordinary closure is a separate staff choice from completing contact. */
-export function closureFor(answer: CardAnswer): ClosureReason | null {
-  return answer === "not_actionable" ? "not_actionable" : null;
-}
-
-function stateOf(status: RequestStatus): RequestState {
-  return status === "scheduled" ? "booked" : status;
-}
-
-/** The rows a line's status makes legal, in the card's fixed order. The
-   server re-checks the same policy; a hidden row is never the authorization. */
-export function cardRowsFor(status: RequestStatus): readonly CardAnswer[] {
-  const legal = legalActionsFor(stateOf(status));
-  return CARD_ANSWERS.filter((answer) => {
-    if (answer === "not_actionable") return legal.closeReasons.includes("not_actionable");
-    if (answer === "booked") return legal.confirmBookingHandoff;
-    return legal.recordContactAttempt;
-  });
-}
-
-/** No call records the contact result and closes with no further contact.
-   Call again records an attempt with an explicit callback. */
-export function followUpsFor(answer: CardAnswer | null): readonly FollowUp[] {
-  return answer !== null && contactOutcomeFor(answer) !== null ? FOLLOW_UPS : [];
-}
-
-/** The sentence a line with no rows shows instead of the question. */
+/** The sentence a request with nothing left to record shows instead of the question. The
+   database refuses a decision on one either way; what the card shows is never the check. */
 export function cardNoteFor(status: RequestStatus): string | null {
   if (status === "scheduled") return "Scheduled. Nothing is left to record.";
   if (status === "closed") return "Closed. Nothing is left to record.";
@@ -89,110 +49,50 @@ export function cardNoteFor(status: RequestStatus): string | null {
 
 export interface CardDraft {
   readonly answer: CardAnswer | null;
-  readonly followUp: FollowUp | null;
+  readonly followUp: FollowUp;
   /** The day staff clicked, or "" while the calendar is still blank. */
   readonly day: string;
-  readonly time: string;
 }
 
-export const INITIAL_DRAFT: CardDraft = {
-  answer: null,
-  followUp: null,
-  day: "",
-  time: "",
-};
+export const INITIAL_DRAFT: CardDraft = { answer: null, followUp: "call", day: "" };
 
 export type CardEvent =
   | { readonly type: "answer"; readonly answer: CardAnswer; readonly today: string }
   | { readonly type: "followUp"; readonly followUp: FollowUp }
-  | { readonly type: "day"; readonly day: string }
-  | { readonly type: "time"; readonly time: string };
+  | { readonly type: "day"; readonly day: string };
 
-/** Whether the calendar is live: a booking always, a contact only while
-   the practice means to call again. */
-export function needsDay(answer: CardAnswer | null, followUp: FollowUp | null): boolean {
-  if (answer === "booked") return true;
-  return answer !== null && contactOutcomeFor(answer) !== null && followUp === "call";
+/** Whether the calendar is live: only while the practice means to call again. */
+export function needsDay(draft: Readonly<CardDraft>): boolean {
+  return isContact(draft.answer) && draft.followUp === "call";
 }
 
-export function needsTime(answer: CardAnswer | null): boolean {
-  return answer === "booked";
-}
-
-/** How far out the calendar reaches: a call-again 90 days, an appointment
-   400 — and the full 400 while no answer is chosen, so a day picked first
-   is never refused before the answer says what it is for. */
+/** How far out the calendar reaches: a call-again 90 days, anything else 400. */
 export function dayHorizon(answer: CardAnswer | null): number {
-  return answer === "no_answer" || answer === "contacted" ? 90 : 400;
+  return isContact(answer) ? 90 : 400;
 }
 
-const DAY_MS = 86_400_000;
-
-function dayNumber(day: string): number {
-  return Math.round(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
-}
-
-export function addDays(day: string, count: number): string {
-  return new Date((dayNumber(day) + count) * DAY_MS).toISOString().slice(0, 10);
-}
-
-const YMD = /^\d{4}-\d{2}-\d{2}$/;
-
-function withinHorizon(day: string, today: string, horizon: number): boolean {
-  if (!YMD.test(day) || !Number.isFinite(dayNumber(day))) return false;
-  return day >= today && day <= addDays(today, horizon);
+function canCallBackOn(day: string, today: string): boolean {
+  return day >= today && day <= addDays(today, dayHorizon("contacted"));
 }
 
 export function cardReducer(draft: Readonly<CardDraft>, event: Readonly<CardEvent>): CardDraft {
   switch (event.type) {
-    case "answer": {
-      /* A picked day survives a change of answer while the new answer can
-         still reach it; a day past a call-again's horizon clears, and the
-         calendar goes blank until staff pick again. No answer ever supplies
-         a day of its own. A contact answer presumes Call again, the
-         practice's usual meaning; No call is one press away. */
-      const keep = withinHorizon(draft.day, event.today, dayHorizon(event.answer));
+    case "answer":
+      /* A picked day survives a change of answer. No answer ever supplies a day of its own. A
+         contact answer presumes Call again, the practice's usual meaning; No call is one press
+         away. */
       return {
-        ...draft,
         answer: event.answer,
-        followUp: contactOutcomeFor(event.answer) === null ? null : "call",
-        day: keep ? draft.day : "",
+        followUp: "call",
+        day: canCallBackOn(draft.day, event.today) ? draft.day : "",
       };
-    }
     case "followUp":
       return { ...draft, followUp: event.followUp };
     case "day":
       return { ...draft, day: event.day };
-    case "time":
-      return { ...draft, time: event.time };
     default:
       return draft;
   }
-}
-
-/* Wall-clock times live in ./record-card-time; the model only asks whether
-   a picked time is on the clock. */
-
-/** Save is enabled only for a complete, in-bounds decision. */
-function canSave(draft: Readonly<CardDraft>, today: string): boolean {
-  if (draft.answer === null) return false;
-  if (contactOutcomeFor(draft.answer) !== null && draft.followUp === null) return false;
-  if (!needsDay(draft.answer, draft.followUp)) return true;
-  if (!withinHorizon(draft.day, today, dayHorizon(draft.answer))) return false;
-  return !needsTime(draft.answer) || timeWithinDay(draft.time);
-}
-
-/** The one thing a disabled Save is still waiting for — a call-again's
-   day, a booking's day, or its time — or null while the draft is blank
-   (nothing asked yet) or already saveable. */
-export function saveHintFor(draft: Readonly<CardDraft>, today: string): string | null {
-  if (draft.answer === null || canSave(draft, today)) return null;
-  if (needsTime(draft.answer)) {
-    return withinHorizon(draft.day, today, dayHorizon(draft.answer))
-      ? "Pick the appointment time."
-      : "Pick the appointment day.";
-  }
-  return "Pick the day to call back.";
 }
 
 /** The strip's answer beside its control: what Save records, in a small
@@ -208,59 +108,31 @@ export interface CardReadout {
 
 export function cardReadoutFor(draft: Readonly<CardDraft>, today: string): CardReadout | null {
   if (draft.answer === null) return null;
-  if (!needsDay(draft.answer, draft.followUp)) {
-    return { label: "No callback", value: "Request closes", missing: false };
-  }
-  const label = needsTime(draft.answer) ? "Appointment" : "Call back";
-  const hint = saveHintFor(draft, today);
-  if (hint === "Pick the appointment time.") return { label, value: "Pick a time", missing: true };
-  if (hint !== null) return { label, value: "Pick a day", missing: true };
-  return { label, value: readoutDay(draft.day), missing: false };
+  if (!needsDay(draft)) return { label: "No callback", value: "Request closes", missing: false };
+  return canCallBackOn(draft.day, today)
+    ? { label: "Call back", value: readoutDay(draft.day), missing: false }
+    : { label: "Call back", value: "Pick a day", missing: true };
 }
 
-/** The call-again the chosen day means: today is this afternoon, any other day its morning. */
-export function followUpFor(day: string, today: string): FollowUpChoice {
-  return day === today ? { kind: "this_afternoon" } : { kind: "day", date: day };
-}
-
-/* ---- The command a complete draft means, and the ways a save can fail ---- */
-
-export type CardCommand =
-  | {
-      readonly kind: "attempt";
-      readonly outcome: ContactOutcome;
-      readonly callAgain: Readonly<FollowUpChoice>;
-    }
-  | { readonly kind: "complete_contact"; readonly outcome: ContactCompletionResult }
-  | { readonly kind: "close"; readonly reason: ClosureReason }
-  | { readonly kind: "book"; readonly appointment: Readonly<AppointmentChoice> };
-
-/** The server action a saveable draft calls, or null while the draft is incomplete. */
-export function commandFor(draft: Readonly<CardDraft>, today: string): CardCommand | null {
-  if (draft.answer === null || !canSave(draft, today)) return null;
-  const reason = closureFor(draft.answer);
-  if (reason !== null) return { kind: "close", reason };
-  const outcome = contactOutcomeFor(draft.answer);
-  if (outcome !== null) {
-    if (draft.followUp === "none") {
-      return {
-        kind: "complete_contact",
-        outcome: draft.answer === "no_answer" ? "no_answer" : "reached",
-      };
-    }
+/** What Save records, or null while the draft is incomplete or a booking. */
+export function commandFor(
+  { answer, followUp, day }: Readonly<CardDraft>,
+  today: string,
+): RequestCommand | null {
+  if (answer === "not_actionable") return { kind: "close_request", reason: "not_actionable" };
+  if (!isContact(answer)) return null;
+  if (followUp === "none") {
     return {
-      kind: "attempt",
-      outcome,
-      callAgain: followUpFor(draft.day, today),
+      kind: "record_contact_and_close",
+      outcome: answer === "no_answer" ? "no_answer" : "reached",
     };
   }
+  if (!canCallBackOn(day, today)) return null;
   return {
-    kind: "book",
-    appointment: {
-      date: draft.day,
-      hour: Number(draft.time.slice(0, 2)),
-      minute: Number(draft.time.slice(3, 5)),
-    },
+    kind: "record_contact_attempt",
+    outcome: answer === "no_answer" ? "no_answer" : "reached_follow_up",
+    // Today is this afternoon, any other day its morning.
+    callAgain: day === today ? { kind: "this_afternoon" } : { kind: "day", date: day },
   };
 }
 
@@ -268,15 +140,15 @@ export function commandFor(draft: Readonly<CardDraft>, today: string): CardComma
 
 /** The feedback line after a save, in the queue's words. */
 export function savedMessage(
-  command: Readonly<CardCommand>,
+  command: RequestCommand,
   name: string,
   callAgainAt: string | null,
   now: Date = new Date(),
 ): string {
-  if (command.kind === "book") return `${name} is Scheduled.`;
-  if (command.kind === "close") return `${name} is Closed.`;
+  if (command.kind === "close_request") return `${name} is Closed.`;
   const label = command.outcome === "no_answer" ? ANSWER_LABELS.no_answer : ANSWER_LABELS.contacted;
-  if (command.kind === "complete_contact") return `${label} recorded for ${name}. Request closed.`;
+  if (command.kind === "record_contact_and_close")
+    return `${label} recorded for ${name}. Request closed.`;
   return callAgainAt === null
     ? `${label} recorded for ${name}.`
     : `${label} recorded for ${name} — back ${followUpShortLabel(callAgainAt, now)}.`;

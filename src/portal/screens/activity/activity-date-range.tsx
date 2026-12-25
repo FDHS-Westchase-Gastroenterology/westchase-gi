@@ -6,6 +6,7 @@ import { Check, ChevronDown } from "@/design/icons";
 import { CalendarRange } from "@/design/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
+import { addDays } from "@/platform/time/week-calendar";
 
 /* The Activity log's date filter (issue #357; Figma 511:8877): a pull-down
    whose popover holds the common spans on the left and a month on the
@@ -37,12 +38,6 @@ function dayToUtc(day: string): Date {
 
 function utcToDay(date: Date): string {
   return date.toISOString().slice(0, 10);
-}
-
-function addDays(day: string, days: number): string {
-  const date = dayToUtc(day);
-  date.setUTCDate(date.getUTCDate() + days);
-  return utcToDay(date);
 }
 
 function lastMonth(today: string): Range {

@@ -172,6 +172,11 @@ export const clinicalRevisionSchema = z.object({
   actor: z.object({ id: z.uuid(), email: z.string() }),
   occurredAt: timestamp,
 });
+export const clinicalHistorySchema = z.object({
+  items: z.array(clinicalRevisionSchema),
+  total: version,
+  nextVersion: recordVersion.nullable(),
+});
 export const clinicalListOutcomeSchema = z.union([
   z.object({
     ok: z.literal(true),
@@ -188,11 +193,7 @@ export const clinicalReadOutcomeSchema = z.union([
     ok: z.literal(true),
     record: clinicalRecordSchema,
     canSign: z.boolean(),
-    history: z.object({
-      items: z.array(clinicalRevisionSchema),
-      total: version,
-      nextVersion: recordVersion.nullable(),
-    }),
+    history: clinicalHistorySchema,
   }),
   clinicalFailureSchema,
 ]);

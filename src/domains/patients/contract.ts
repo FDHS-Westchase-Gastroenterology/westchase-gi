@@ -164,20 +164,22 @@ export const patientVisitSchema = z.object({
 });
 export type PatientVisit = z.infer<typeof patientVisitSchema>;
 
+export const patientHistorySchema = z.object({
+  items: z.array(patientRevisionSchema),
+  total: z.number().int().nonnegative(),
+  nextVersion: versionSchema.nullable(),
+});
+export const patientRequestsSchema = z.object({
+  items: z.array(patientLinkedRequestSchema),
+  total: z.number().int().nonnegative(),
+  nextRequestId: z.uuid().nullable(),
+});
 export const patientReadOutcomeSchema = z.union([
   z.object({
     ok: z.literal(true),
     patient: patientSummarySchema,
-    history: z.object({
-      items: z.array(patientRevisionSchema),
-      total: z.number().int().nonnegative(),
-      nextVersion: versionSchema.nullable(),
-    }),
-    requests: z.object({
-      items: z.array(patientLinkedRequestSchema),
-      total: z.number().int().nonnegative(),
-      nextRequestId: z.uuid().nullable(),
-    }),
+    history: patientHistorySchema,
+    requests: patientRequestsSchema,
     appointments: z.object({
       items: z.array(patientVisitSchema),
       total: z.number().int().nonnegative(),
