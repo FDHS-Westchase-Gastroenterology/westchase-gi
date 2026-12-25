@@ -11,9 +11,9 @@ const RETRY_WAIT_MS = 150;
 const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([503, 520]);
 
 /** Ends early on an abort; the caller then rejects with the signal's own reason. */
-function pause(signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return Promise.resolve();
-  return new Promise((resolve) => {
+async function pause(signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return;
+  await new Promise<void>((resolve) => {
     const finish = () => {
       clearTimeout(timer);
       signal.removeEventListener("abort", finish);
@@ -32,7 +32,7 @@ function combinedSignal(
   input: string | URL | Request,
   init: RequestInit | undefined,
   deadlineMs: number,
-): { readonly callerSignal: AbortSignal | null; readonly signal: AbortSignal } {
+) {
   const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : null);
   const deadline = AbortSignal.timeout(deadlineMs);
   return {

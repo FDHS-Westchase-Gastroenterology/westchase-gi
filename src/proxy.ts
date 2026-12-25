@@ -152,6 +152,7 @@ async function protectAdminRequest(request: NextRequest): Promise<NextResponse> 
 
   const cookieJar = new Map(request.cookies.getAll().map(({ name, value }) => [name, value]));
   const pendingCookies: PendingCookie[] = [];
+  const latestWrites = new Map<string, PendingCookie>();
   const pendingHeaders: Record<string, string> = {};
   const supabase = createServerClient(config.url, config.key, {
     cookies: {
@@ -166,6 +167,7 @@ async function protectAdminRequest(request: NextRequest): Promise<NextResponse> 
             cookieJar.set(cookie.name, cookie.value);
           }
           pendingCookies.push(cookie);
+          latestWrites.set(cookie.name, cookie);
         }
         Object.assign(pendingHeaders, headers);
       },
@@ -183,9 +185,13 @@ async function protectAdminRequest(request: NextRequest): Promise<NextResponse> 
     // Provider failures fail closed for protected portal routes.
   }
 
-  // Only forward mutated session cookies when Auth actually answered; an outage refresh failure
-  // Must not wipe staff cookies or hide them from downstream Server Actions.
-  if (!unavailable) {
+  /* Keep rotated session cookies when a refresh succeeded before a later outage (e.g., JWKS),
+     but discard pure session deletions so an outage never wipes staff cookies. */
+  const hasSessionWrite = [...latestWrites.values()].some(
+    (cookie) => cookie.value !== "" && cookie.options.maxAge !== 0,
+  );
+  const commitUpdates = !unavailable || hasSessionWrite;
+  if (commitUpdates) {
     for (const { name, value } of pendingCookies) {
       request.cookies.set(name, value);
     }
@@ -205,8 +211,8 @@ async function protectAdminRequest(request: NextRequest): Promise<NextResponse> 
 
   return applySessionUpdates(
     response,
-    unavailable ? [] : pendingCookies,
-    unavailable ? {} : pendingHeaders,
+    commitUpdates ? pendingCookies : [],
+    commitUpdates ? pendingHeaders : {},
   );
 }
 

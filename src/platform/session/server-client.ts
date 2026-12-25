@@ -54,6 +54,7 @@ export async function bufferedServerClient() {
   const cookieStore = await cookies();
   const jar = new Map(cookieStore.getAll().map(({ name, value }) => [name, value]));
   const pending: PendingCookie[] = [];
+  const latestWrites = new Map<string, PendingCookie>();
 
   const client = createServerClient(supabaseUrl(), publishableKey(), {
     cookies: {
@@ -68,13 +69,18 @@ export async function bufferedServerClient() {
             jar.set(cookie.name, cookie.value);
           }
           pending.push(cookie);
+          latestWrites.set(cookie.name, cookie);
         }
       },
     },
     global: { fetch: boundedAuthFetch(AUTH_READ_DEADLINE_MS) },
   });
 
-  function commitCookies(): void {
+  function commitCookies(includeDeletions = true): void {
+    const hasSessionWrite = [...latestWrites.values()].some(
+      (cookie) => cookie.value !== "" && cookie.options.maxAge !== 0,
+    );
+    if (!includeDeletions && !hasSessionWrite) return;
     try {
       for (const { name, value, options } of pending) {
         cookieStore.set(name, value, options);

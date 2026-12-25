@@ -171,7 +171,11 @@ export async function getVerifiedStaffAuthState(): Promise<PortalStaffAuthState 
       data: { user },
       error,
     } = await authClient.auth.getUser();
-    if (authGaveNoAnswer(error)) throw new PortalUnavailableError();
+    if (authGaveNoAnswer(error)) {
+      // Keep any rotated refresh-token cookies, but withhold pure session deletions.
+      commitCookies(false);
+      throw new PortalUnavailableError();
+    }
     commitCookies();
     if (error !== null || user === null) return null;
     return await resolveStaffAuthState(user);

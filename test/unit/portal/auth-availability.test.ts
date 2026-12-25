@@ -235,6 +235,21 @@ void describe("requireRole", () => {
       assert.deepEqual(cookieWrites, []);
     }
   });
+  void it("preserves rotated session cookies when refresh succeeds but /user fails", async () => {
+    const freshExpiresAt = Math.floor(Date.now() / 1000) + 3600;
+    signIn({ expired: true });
+    supabase.token = ok({
+      access_token: accessToken(freshExpiresAt),
+      refresh_token: "rotated",
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: freshExpiresAt,
+      user: USER,
+    });
+    supabase.user = DOWN;
+    await assert.rejects(getSessionUser(), PortalUnavailableError);
+    assert.equal(cookieWrites.some((cookie) => cookie.value !== ""), true);
+  });
 });
 
 void describe("route handlers in an outage", () => {
@@ -312,6 +327,24 @@ void describe("the proxy", () => {
     const serverAction = await ask("/admin/schedule", "POST", { "next-action": "act_123" });
     assert.equal(passedOn(serverAction), true);
     assert.deepEqual(serverAction.cookies.getAll(), []);
+  });
+
+  void it("preserves rotated session cookies when refresh succeeds but JWKS fails", async () => {
+    const freshExpiresAt = Math.floor(Date.now() / 1000) + 3600;
+    signIn({ expired: true });
+    supabase.token = ok({
+      access_token: accessToken(freshExpiresAt),
+      refresh_token: "rotated",
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: freshExpiresAt,
+      user: USER,
+    });
+    supabase.keys = DOWN;
+
+    const page = await ask("/admin/schedule");
+    assert.equal(page.headers.get("x-middleware-rewrite"), `${ORIGIN}/admin/unavailable`);
+    assert.equal(page.cookies.getAll().some((cookie) => cookie.value !== ""), true);
   });
 
   void it("still opens the sign-in page then", async () => {
