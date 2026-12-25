@@ -227,7 +227,7 @@ anything missing from it is refused.
 | Domain | Owns | May import | Durable state |
 | --- | --- | --- | --- |
 | `practice` | Facts about the practice: offices, hours, providers, languages, review destinations | — | None; facts are in source |
-| `activity` | What staff did: the audit writer and the Activity read | — | `audit_log` |
+| `activity` | What staff did: the audit writer and the Activity read | — | `audit_log`; the view `portal_activity_entries` decides which changes the log shows |
 | `clinical` | Clinical notes, document references, signing | — | `patient_clinical_records`, `patient_clinical_revisions`, `clinical_signers`, `clinical_command_receipts` |
 | `billing` | Charges, payments, refunds, balances | — | `patient_billing_accounts`, `patient_billing_entries`, `patient_billing_receipts` |
 | `releases` | The release announcement and who has seen it | — | `portal_release_states` |
@@ -589,12 +589,13 @@ counts, and matching Previous/Next neighbors from one database snapshot. Search 
 case-insensitive match against name, phone, and email. Status, attention group, location, and
 received-time filters apply before paging; equal sort times use the request ID as a stable tie
 breaker. Index-backed reads select the latest request activity and latest named actor directly,
-so long audit histories do not truncate either value.
+so long audit histories do not truncate either value. Only the returned rows pay for those reads,
+plus the contacted requests with no call-again day, whose attention group depends on them.
 
 `readRequestWorklist` in `domains/requests/server/worklist.ts` is the only caller. Home loads the
-entire open set through bounded 200-row reads because its filters operate on already-loaded rows;
-its closed tail is a 60-row working window. Server paging can use the same function without changing
-ordering rules.
+entire open set because its filters operate on already-loaded rows: one server-side read of up to
+5,000 rows, and further pages past that. Its closed tail is a 60-row working window. Server paging
+can use the same function without changing ordering rules.
 
 ### Appointment-request commands
 
@@ -1035,7 +1036,7 @@ Tests pin the main contracts:
 | Layers, domain and part dependencies, the database's one door, no stray file under `src/` | `anti-slop/architecture-boundaries` (oxlint), proved by `test/unit/lint/architecture-boundaries.test.ts` |
 | Retry signatures keep their exact bytes | `test/unit/db/command-signature.test.ts` against recorded vectors |
 | Portal domain logic, DB helpers, verifier boundaries | `npm run test:unit` (`test/unit/`) |
-| Activity reads, RPC calls, session role and grants, pooler TLS, error scrubbing | `npm run test:db` (`test/db/`) |
+| Activity reads, RPC calls, session role and grants, pooler TLS, error scrubbing, the booking calendar's month matching the time picker's day | `npm run test:db` (`test/db/`) |
 | Schema, grants, RLS, RPC definitions, and Preview write probes | `scripts/verify-schema.mjs` (read-only on Production; sign-in and write probes run on Preview only) |
 | Drizzle vs PostgREST RPC parity | `npm run db:parity` (`scripts/verify-drizzle-parity.mjs`) |
 | Destructive-test isolation from Production | `scripts/target-guard.ts` |
