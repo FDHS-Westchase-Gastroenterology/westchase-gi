@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import {
-  keepTabInDialog,
-  showModalWithInitialFocus,
-} from "@/app/admin/(portal)/_shared/dialogs/dialog-focus";
+import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
 
 interface Stop {
   readonly name: string;

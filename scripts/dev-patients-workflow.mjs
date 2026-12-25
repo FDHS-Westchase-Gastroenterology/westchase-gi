@@ -23,7 +23,7 @@ function assertPreserved(snapshot, journal) {
 }
 
 export async function verifyFixtures(context, snapshot, expected) {
-  const { now, env, target, store, options } = context;
+  const { now, env, target, store } = context;
   requireUnblocked(snapshot);
   const requests = seedRows(snapshot);
   const counts = summarizeRequests(requests, now);
@@ -73,7 +73,7 @@ export async function verifyFixtures(context, snapshot, expected) {
         .filter(([table]) => table !== "requests")
         .map(([table, rows]) => [table, rows.length]),
     ),
-    app: await verifyAppRead(target, store, snapshot.requests, env, now, options),
+    app: await verifyAppRead(target, store, snapshot.requests, env, now),
   };
 }
 
@@ -139,7 +139,7 @@ export async function regenerateFixtures(context, scenario) {
     const snapshot = await store.snapshot();
     requireUnblocked(snapshot);
     // Prove the app can read this target before staging any new records.
-    await verifyAppRead(context.target, store, snapshot.requests, context.env, now, options);
+    await verifyAppRead(context.target, store, snapshot.requests, context.env, now);
     const oldIds = seedRows(snapshot).map((row) => row.id);
     const generated = materializeScenario(scenario);
     const journal = {

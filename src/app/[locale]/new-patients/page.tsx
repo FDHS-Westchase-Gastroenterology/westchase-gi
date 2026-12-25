@@ -1,40 +1,20 @@
 import { cn } from "cn";
-import type { Metadata } from "next";
 
-import { ExternalLink, FileText } from "@/components/icons";
-import { DocumentList } from "@/components/patient/content/DocumentList";
-import { LocationMaps } from "@/components/patient/locations/LocationMaps";
-import { PageHero } from "@/components/patterns/PageHero";
-import { Reveal } from "@/components/patterns/Reveal";
-import { TextBand } from "@/components/patterns/TextBand";
-import { buttonVariants } from "@/components/ui/button-variants";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-// Imports, props and metadata signature repeated across pages. jscpd:ignore-start
-import { pageMetadata } from "@/lib/patient-site/metadata";
-import { site } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { ExternalLink, FileText } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { site } from "@/domains/practice/site";
+import { DocumentList } from "@/site/components/content/DocumentList";
+import { LocationMaps } from "@/site/components/locations/LocationMaps";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { metadataFor, readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  // End of the repeat. jscpd:ignore-end
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
-  return pageMetadata(
-    locale,
-    "/new-patients",
-    dict.meta.newPatients.title,
-    dict.meta.newPatients.description,
-  );
-}
+export const generateMetadata = metadataFor("/new-patients", "newPatients");
 
 export default async function NewPatientsPage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.newPatients;
 
   return (

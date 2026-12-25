@@ -9,38 +9,28 @@ import {
   Heart,
   MessageSquare,
   Phone,
-} from "@/components/icons";
-import { LocationCards } from "@/components/patient/locations/LocationCards";
-import { TestimonialRail } from "@/components/patient/TestimonialRail";
-import { Reveal } from "@/components/patterns/Reveal";
-import { revealDelay } from "@/components/patterns/reveal-delay";
-import { TextBand } from "@/components/patterns/TextBand";
-import { buttonVariants } from "@/components/ui/button-variants";
-import { getDictionary, isLocale } from "@/lib/patient-site/localization/i18n";
-import { pageMetadata } from "@/lib/patient-site/metadata";
-import { physicians, nursePractitioners, infusionNurse } from "@/lib/patient-site/providers";
-import { site, localePath } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+} from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { physicians, nursePractitioners, infusionNurse } from "@/domains/practice/providers";
+import { site, localePath } from "@/domains/practice/site";
+import { LocationCards } from "@/site/components/locations/LocationCards";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { revealDelay } from "@/site/components/patterns/reveal-delay";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { TestimonialRail } from "@/site/components/TestimonialRail";
+import { readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
+import { pageMetadata } from "@/site/content/metadata";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-// Metadata opening repeated across pages. jscpd:ignore-start
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw } = await params;
-  // End of the repeat. jscpd:ignore-end
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const meta = pageMetadata(locale, "/", dict.meta.home.title, dict.meta.home.description);
   // The locale root is the site's front page; don't template-suffix it.
   return { ...meta, title: { absolute: dict.meta.home.title } };
 }
 
 export default async function HomePage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.home;
   const p = (path: string) => localePath(locale, path);
 
@@ -129,7 +119,7 @@ export default async function HomePage({ params }: Readonly<PageProps>) {
               alt={t.heroPhoto}
               width={1784}
               height={882}
-              priority
+              preload
               sizes="(min-width: 1024px) 48rem, 100vw"
               className="w-full rounded-[var(--radius-lg)] shadow-[var(--shadow-card)]"
             />
