@@ -7,6 +7,7 @@ import {
   noon,
   practiceDate,
   practiceTime,
+  SHORT_WEEKDAYS,
 } from "@/platform/time/week-calendar";
 import { dayHref } from "@/portal/parts/shell/schedule-links";
 
@@ -18,8 +19,6 @@ import { dayHref } from "@/portal/parts/shell/schedule-links";
 const MONTH_PARAM = z.string().regex(/^2[01]\d{2}-(0[1-9]|1[0-2])$/u);
 
 const monthTitle = calendarFormat({ month: "long", year: "numeric" });
-
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
 /** Booked share at or above which a day takes the next tint. */
 const MID_SHARE = 0.5;
@@ -160,7 +159,7 @@ function cellFor(day: MonthSummaryDay, today: string): ScheduleCell {
 export function scheduleMonthFor(summary: MonthSummary): ScheduleMonth {
   const { month, today } = summary;
   const days = summary.days.toSorted((a, b) => a.date.localeCompare(b.date));
-  const columns = WEEKDAYS.map((label, weekday) => {
+  const columns = SHORT_WEEKDAYS.map((label, weekday) => {
     const ofWeekday = days.filter((day) => weekdayOf(day.date) === weekday);
     return {
       label,

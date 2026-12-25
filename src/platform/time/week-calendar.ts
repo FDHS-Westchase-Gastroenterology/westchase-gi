@@ -58,6 +58,19 @@ export const dayTitle = calendarFormat({ weekday: "short", month: "long", day: "
 const clock = practiceFormat({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const monthName = calendarFormat({ month: "long" });
 
+/** The weekdays, Sunday first, so a weekday number (0 to 6) is its place. */
+export const SHORT_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+/** SHORT_WEEKDAYS in full. */
+export const LONG_WEEKDAYS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
 export function noon(date: string): Date {
   return new Date(`${date}T12:00:00Z`);
 }

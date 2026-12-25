@@ -4,9 +4,11 @@ import { initialsOf, surnameOf } from "@/platform/text/names";
 import {
   addDays,
   fullDate,
+  LONG_WEEKDAYS,
   monthOfWeek,
   practiceTime,
   shiftWeek,
+  SHORT_WEEKDAYS,
   timeRange,
   weekRange,
 } from "@/platform/time/week-calendar";
@@ -22,17 +24,6 @@ import type { WeekSpan } from "./week-hours";
    change still lines up with its hours. A cell's state comes from the
    read's `observedAt`, never the browser's clock; only the now line moves
    with the clock. */
-
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-const WEEKDAY_NAMES = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-] as const;
 
 /** A cell this short or shorter carries its status in place of its type. */
 const SHORT_MINUTES = 30;
@@ -231,8 +222,8 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
 
   const columns = Array.from({ length: 7 }, (_, index): WeekColumn => {
     const date = addDays(weekStart, index);
-    const weekday = WEEKDAYS[index];
-    const weekdayName = WEEKDAY_NAMES[index];
+    const weekday = SHORT_WEEKDAYS[index];
+    const weekdayName = LONG_WEEKDAYS[index];
     const days = schedule.providers.map(
       (provider) => provider.days.find((day) => day.date === date) ?? provider.days[index],
     );
