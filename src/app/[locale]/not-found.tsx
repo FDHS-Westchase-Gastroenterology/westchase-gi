@@ -4,16 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { buttonVariants } from "@/design/ui/button-variants";
-import { localePath } from "@/domains/practice/site";
-import type { Locale } from "@/domains/practice/site";
-import { getDictionary, isLocale } from "@/site/localization/i18n";
+import { localePath, locales } from "@/domains/practice/site";
+import { notFoundCopy } from "@/site/localization/not-found-copy";
 
 export default function NotFound() {
   const pathname = usePathname() || "/en";
   const seg = pathname.split("/")[1] ?? "";
-  const locale: Locale = isLocale(seg) ? seg : "en";
-  const dict = getDictionary(locale);
-  const t = dict.notFound;
+  const locale = locales.find((candidate) => candidate === seg) ?? "en";
+  const t = notFoundCopy[locale];
 
   return (
     <section className="section">

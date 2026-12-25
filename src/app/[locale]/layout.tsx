@@ -14,6 +14,7 @@ import { NoticeBanner } from "@/site/components/NoticeBanner";
 import { readPage } from "@/site/content/localized-page";
 import type { PageProps } from "@/site/content/localized-page";
 import { getDictionary, isLocale } from "@/site/localization/i18n";
+import { LocaleFonts } from "@/site/localization/locale-fonts";
 import { TelemetryReporter } from "@/site/telemetry/telemetry-client";
 
 import "@/app/globals.css";
@@ -116,6 +117,7 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} dir={localeDir(locale)} className={fontVariables} suppressHydrationWarning>
       <body>
+        <LocaleFonts locale={locale} />
         {/* Pre-paint: enable reveal-on-scroll only with JS, and hide the
             once-per-visitor banner for returning visitors without a flash.
             Deliberately a native <script>: it must run before first paint,

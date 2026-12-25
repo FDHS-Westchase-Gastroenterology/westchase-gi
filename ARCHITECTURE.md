@@ -117,7 +117,7 @@ westchase-gi/
 │   ├── site/                   patient website
 │   │   ├── components/         navigation, appointment form, locations, physicians, articles
 │   │   ├── content/            blog, education, prep articles, documents, services, metadata
-│   │   ├── localization/       dictionaries, locale guard, remembered language
+│   │   ├── localization/       dictionaries, 404 copy, locale fonts, locale guard, remembered language
 │   │   ├── telemetry/          the browser's side of anonymous counts
 │   │   └── review-hub/         the page behind the printed QR code
 │   ├── portal/
@@ -128,7 +128,7 @@ westchase-gi/
 │   │                           staff · notifications · website · releases · activity ·
 │   │                           telemetry · practice
 │   ├── platform/               database · session · email · http · time · text · json.ts
-│   ├── design/                 ui recipes, icons, fonts, motion, dialog focus
+│   ├── design/                 ui recipes, icons, fonts (one module per non-Latin script), motion, dialog focus
 │   └── proxy.ts                locale redirect, legacy-query scrubbing, admin session refresh
 ├── public/                     public static assets
 ├── private/                    protected artifacts: the approved review-flyer files
@@ -1058,7 +1058,7 @@ the adapter or database. The matching change-type check matrix is
 
 | To change | Open first | Then |
 | --- | --- | --- |
-| Wording on a page | `site/localization/dictionaries/en.ts` | The other four languages; the build fails until they match |
+| Wording on a page | `site/localization/dictionaries/en.ts`; for the 404 page, `site/localization/not-found-copy.ts` | The other four languages; the build fails until they match |
 | Practice facts, office hours, phone numbers | `domains/practice/site.ts` | `domains/practice/providers.ts`; `services.ts`, `resources.ts`, and `testimonials.ts` in `site/content/` |
 | A page's layout | The route under `app/[locale]/` | `site/components/`, `site/components/patterns/` |
 | Articles, prep instructions, documents | `site/content/` | `site/content/documents.ts`, `app/sitemap.ts` |

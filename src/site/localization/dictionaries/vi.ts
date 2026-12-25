@@ -483,11 +483,4 @@ export const vi: Dictionary = {
       "Yêu cầu của quý vị chưa được lưu. Vui lòng gọi điện hoặc nhắn tin cho phòng khám để được hỗ trợ.",
     contactLine: "Gọi điện hoặc nhắn tin cho chúng tôi:",
   },
-
-  notFound: {
-    title: "Không tìm thấy trang",
-    body: "Trang quý vị đang tìm không tồn tại hoặc đã được di chuyển. Quý vị hãy thử một trong các lựa chọn sau:",
-    homeCta: "Về trang chủ",
-    contactCta: "Liên hệ phòng khám",
-  },
 };

@@ -489,11 +489,4 @@ export const es: Dictionary = {
       "Su solicitud no se guardó. Llame o envíe un texto a nuestra oficina para que podamos ayudarle.",
     contactLine: "Llámenos o envíenos un texto:",
   },
-
-  notFound: {
-    title: "Página no encontrada",
-    body: "La página que busca no existe o se ha movido. Pruebe una de estas opciones:",
-    homeCta: "Ir a la página de inicio",
-    contactCta: "Contactar a la oficina",
-  },
 };

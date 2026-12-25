@@ -466,13 +466,6 @@ export const en = {
     failureBody: "Your request was not saved. Please call or text our office so we can help.",
     contactLine: "Call or text us:",
   },
-
-  notFound: {
-    title: "Page not found",
-    body: "The page you're looking for doesn't exist or has moved. Try one of these instead:",
-    homeCta: "Go to the homepage",
-    contactCta: "Contact the office",
-  },
 };
 
 type DeepReadonly<T> = T extends (...args: never[]) => void
