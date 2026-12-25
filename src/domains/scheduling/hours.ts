@@ -108,6 +108,20 @@ export function dayRuns(weekdays: Iterable<number>): string {
     .join(", ");
 }
 
+/** Hours with the days that share them grouped, Monday first: "Mon–Thu · 8:00 AM – 5:00 PM; Fri ·
+    8:00 AM – 12:00 PM". */
+export function hoursByDays(
+  hours: readonly Readonly<{ weekday: number; openMinute: number; closeMinute: number }>[],
+  separator: string,
+): string {
+  const groups = new Map<string, number[]>();
+  for (const day of hours.toSorted((a, b) => weekRank(a.weekday) - weekRank(b.weekday))) {
+    const range = clockRange(day.openMinute, day.closeMinute);
+    groups.set(range, [...(groups.get(range) ?? []), day.weekday]);
+  }
+  return [...groups].map(([range, days]) => `${dayRuns(days)}${separator}${range}`).join("; ");
+}
+
 /* ---- Locations ---- */
 
 /** "Tampa" from "Tampa Office". */

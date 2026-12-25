@@ -4,21 +4,14 @@ import { useState } from "react";
 
 import { Field, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
-import { NativeSelect } from "@/design/ui/native-select";
 import { Switch } from "@/design/ui/switch";
 import type {
   SettingsAdjusted,
   SettingsConflict,
   SettingsLocation,
 } from "@/domains/scheduling/contract/settings-contracts";
-import {
-  QUARTER_HOUR,
-  WEEK_ORDER,
-  clockOf,
-  longDay,
-  settingsFailureMessage,
-  shortName,
-} from "@/domains/scheduling/hours";
+import { WEEK_ORDER, longDay, settingsFailureMessage, shortName } from "@/domains/scheduling/hours";
+import { HoursSelects } from "@/portal/screens/settings/shared/hours-selects";
 import { ConflictList } from "@/portal/screens/settings/shared/needs-new-time";
 import { SettingsError } from "@/portal/screens/settings/shared/settings-error";
 import { appointmentCount, weekdayList } from "@/portal/screens/settings/shared/settings-model";
@@ -37,7 +30,6 @@ import type {
    move, names those providers, and lists any bookings the new hours would
    leave outside; they stay booked and are listed to be given new times. */
 
-const QUARTERS = Array.from({ length: (24 * 60) / QUARTER_HOUR + 1 }, (_, i) => i * QUARTER_HOUR);
 const POSTAL = /^\d{5}(-\d{4})?$/u;
 
 interface DayHours {
@@ -171,36 +163,21 @@ function OfficeHoursField({
               </label>
               {day.open ? (
                 <div className="flex items-center gap-2">
-                  <NativeSelect
-                    aria-label={`${longDay(weekday)} opens`}
-                    className="settings-time-select"
-                    value={day.from}
-                    onChange={(event) => {
-                      onChange(weekday, { from: Number(event.target.value) });
+                  <HoursSelects
+                    from={day.from}
+                    until={day.until}
+                    labels={{
+                      from: `${longDay(weekday)} opens`,
+                      until: `${longDay(weekday)} closes`,
                     }}
-                  >
-                    {QUARTERS.slice(0, -1).map((minute) => (
-                      <option key={minute} value={minute}>
-                        {clockOf(minute)}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                  <span className="text-[0.8125rem] text-(--wgi-muted-ink)">to</span>
-                  <NativeSelect
-                    aria-label={`${longDay(weekday)} closes`}
-                    aria-invalid={day.until <= day.from}
-                    className="settings-time-select"
-                    value={day.until}
-                    onChange={(event) => {
-                      onChange(weekday, { until: Number(event.target.value) });
+                    invalid={day.until <= day.from}
+                    onFrom={(from) => {
+                      onChange(weekday, { from });
                     }}
-                  >
-                    {QUARTERS.slice(1).map((minute) => (
-                      <option key={minute} value={minute}>
-                        {clockOf(minute)}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                    onUntil={(until) => {
+                      onChange(weekday, { until });
+                    }}
+                  />
                 </div>
               ) : (
                 <span className="text-[0.8125rem] text-(--wgi-muted-ink)">Closed</span>

@@ -1,22 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { toast } from "sonner";
-
-import { Plus } from "@/design/icons";
-import { Button } from "@/design/ui/button";
-import { CalendarSpan } from "@/design/ui/calendar";
 import { Input } from "@/design/ui/input";
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuTrigger } from "@/design/ui/menu";
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
 import type { SettingsLocation } from "@/domains/scheduling/contract/settings-contracts";
 import { placeName } from "@/domains/scheduling/hours";
 import { addDays } from "@/platform/time/week-calendar";
-import {
-  appointmentCount,
-  bookedCount,
-  dateRange,
-} from "@/portal/screens/settings/shared/settings-model";
+import { DateSpanPopover, SpanLabel } from "@/portal/screens/settings/shared/date-span-popover";
+import { dateRange } from "@/portal/screens/settings/shared/settings-model";
+import type { DateSpan } from "@/portal/screens/settings/shared/settings-model";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 /* An office's closed days (issue #352, Figma St5): the days coming up when
@@ -30,9 +21,7 @@ import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings
 /* The longest run the server accepts in one change. */
 const LONGEST_RUN = 61;
 
-interface Draft {
-  readonly from: string;
-  readonly to: string;
+interface Draft extends DateSpan {
   readonly note: string;
 }
 
@@ -93,84 +82,24 @@ function AddClosedDays({
   taken: readonly string[];
   send: SettingsSend;
 }>) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<Draft>(FRESH);
-  const [booked, setBooked] = useState<number | null>(null);
-  const [pending, setPending] = useState(false);
-  const asked = useRef(0);
-  const single = draft.from !== "" && draft.from === draft.to;
-  const tooLong = draft.from !== "" && addDays(draft.from, LONGEST_RUN - 1) < draft.to;
-
-  /* Picking days asks the server what they would cover; an answer to an
-     older question is dropped. The note doesn't change the answer. */
-  function pick(from: string, to: string) {
-    const next = { ...draft, from, to };
-    setDraft(next);
-    const ticket = asked.current + 1;
-    asked.current = ticket;
-    void send(closeCommand(location, next, true), { quiet: true }).then((outcome) => {
-      if (asked.current !== ticket) return;
-      setBooked(outcome.ok ? (outcome.conflicts?.length ?? 0) : null);
-    });
-  }
-
-  function reset(next: boolean) {
-    setOpen(next);
-    if (!next) {
-      asked.current += 1;
-      setDraft(FRESH);
-      setBooked(null);
-    }
-  }
-
-  async function add() {
-    if (draft.from === "" || tooLong) return;
-    setPending(true);
-    try {
-      const outcome = await send(closeCommand(location, draft, false));
-      if (!outcome.ok) return;
-      reset(false);
-      const covered = outcome.conflicts?.length ?? 0;
-      toast.success(`${placeName(location)} closed ${dateRange(draft.from, draft.to)}`, {
-        description:
-          covered === 0
-            ? undefined
-            : `${appointmentCount(covered)} need${covered === 1 ? "s" : ""} a new time.`,
-      });
-    } finally {
-      setPending(false);
-    }
-  }
-
+  const isTooLong = ({ from, to }: DateSpan) => from !== "" && addDays(from, LONGEST_RUN - 1) < to;
   return (
-    <Popover open={open} onOpenChange={reset}>
-      <PopoverTrigger
-        className="settings-text-command"
-        aria-label={`Add closed days for ${location.name}`}
-      >
-        <Plus aria-hidden="true" className="size-3.5" />
-        Add
-      </PopoverTrigger>
-      <PopoverContent
-        side="top"
-        align="end"
-        className="wgi-settings-popover settings-time-off-popover"
-      >
-        <div className="flex flex-col gap-3 p-[18px] pb-4">
-          <PopoverTitle>{placeName(location)} closed</PopoverTitle>
-          <CalendarSpan
-            className="settings-span-calendar"
-            from={draft.from}
-            to={draft.to}
-            min={today}
-            off={taken}
-            onChange={pick}
-          />
-          <span aria-live="polite" className="text-[0.875rem] font-semibold text-(--wgi-name-ink)">
-            {draft.from === ""
-              ? "Pick a day, or the first and last day"
-              : dateRange(draft.from, draft.to)}
-          </span>
+    <DateSpanPopover
+      trigger="Add"
+      triggerLabel={`Add closed days for ${location.name}`}
+      title={`${placeName(location)} closed`}
+      fresh={FRESH}
+      today={today}
+      taken={taken}
+      send={send}
+      command={(draft, dryRun) => closeCommand(location, draft, dryRun)}
+      isReady={(draft) => draft.from !== "" && !isTooLong(draft)}
+      submitLabel={(draft) => (draft.from === draft.to ? "Close this day" : "Close these days")}
+      added={(draft) => `${placeName(location)} closed ${dateRange(draft.from, draft.to)}`}
+    >
+      {(draft, { edit }) => (
+        <>
+          <SpanLabel span={draft} empty="Pick a day, or the first and last day" />
           <Input
             aria-label="Note"
             maxLength={120}
@@ -178,48 +107,17 @@ function AddClosedDays({
             placeholder="Note, like Thanksgiving"
             value={draft.note}
             onChange={(event) => {
-              setDraft({ ...draft, note: event.target.value });
+              edit({ ...draft, note: event.target.value });
             }}
           />
-          {tooLong ? (
+          {isTooLong(draft) ? (
             <p role="status" className="settings-notice">
               Close up to {LONGEST_RUN} days at a time.
             </p>
-          ) : booked !== null && booked > 0 ? (
-            <p role="status" className="settings-notice">
-              {bookedCount(booked, single ? "this day" : "these days")} They stay booked until each
-              has a new time.
-            </p>
           ) : null}
-        </div>
-        <div className="settings-popover-actions">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              reset(false);
-            }}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            disabled={draft.from === "" || tooLong || pending}
-            onClick={() => {
-              void add();
-            }}
-          >
-            {pending
-              ? "Adding…"
-              : single || draft.from === ""
-                ? "Close this day"
-                : "Close these days"}
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
+        </>
+      )}
+    </DateSpanPopover>
   );
 }
 
