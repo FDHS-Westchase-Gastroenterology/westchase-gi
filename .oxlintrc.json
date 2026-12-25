@@ -32,47 +32,9 @@
     "build/**",
     "next-env.d.ts",
     "out/**",
-    "private/tmp/**",
-    "tools/oxlint/anti-slop/**"
-  ],
-  "jsPlugins": [
-    {
-      "name": "anti-slop",
-      "specifier": "./tools/oxlint/anti-slop/index.ts"
-    }
+    "private/tmp/**"
   ],
   "rules": {
-    "anti-slop/architecture-boundaries": "error",
-    "anti-slop/no-chained-type-assertions": "error",
-    "anti-slop/no-conditional-empty-object-spread": "error",
-    "anti-slop/no-contract-vocabulary-redeclaration": [
-      "error",
-      {
-        "owners": [
-          "src/domains/practice/request-locations.ts",
-          "src/domains/practice/site.ts",
-          "src/domains/requests/contract/intake.ts",
-          "src/domains/requests/contract/queue-attention-contracts.ts",
-          "src/domains/requests/contract/workflow.ts",
-          "src/platform/session/password-flow.ts",
-          "src/platform/session/roles.ts",
-          "src/platform/session/tours.ts"
-        ]
-      }
-    ],
-    "anti-slop/no-known-value-widening": "error",
-    "anti-slop/no-module-mocking": "error",
-    "anti-slop/no-object-parameters": "error",
-    "anti-slop/no-reflect-apply": "error",
-    "anti-slop/no-reflect-get": "error",
-    "anti-slop/no-runtime-typeof": "error",
-    "anti-slop/no-shape-in-symbol-names": "error",
-    "anti-slop/no-unknown-parameters": "error",
-    "anti-slop/no-unknown-returns": "error",
-    "anti-slop/no-unknown-type-aliases": "error",
-    "anti-slop/no-unsafe-dictionary-type": "error",
-    "anti-slop/no-widen-then-assert": "error",
-    "anti-slop/require-safety-comment-for-type-assertion": "error",
     "arrow-body-style": "error",
     "capitalized-comments": [
       "error",

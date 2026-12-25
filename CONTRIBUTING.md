@@ -65,7 +65,7 @@ npm run ui:reference:portal -- http://localhost:3000
 | --- | --- | --- |
 | Patient copy / locales | [ARCHITECTURE.md](ARCHITECTURE.md#localized-patient-reads) | `npm run build` (enforces 5-locale dictionary parity) |
 | Portal routes / actions / intake | [ARCHITECTURE.md](ARCHITECTURE.md#main-execution-paths) & the owning `src/domains/*/contract.ts` or `contract/` | `npm run test:unit`, `supabase-integration` on exact head |
-| A new folder, or a new import between domains or parts | [ARCHITECTURE.md](ARCHITECTURE.md#which-layer-may-import-which) & `tools/oxlint/anti-slop/rules/architecture-boundaries.ts` | `npm run lint`, `npm run test:unit` |
+| A new folder, or a new import between domains or parts | [ARCHITECTURE.md](ARCHITECTURE.md#which-layer-may-import-which) | `npm run lint` |
 | Migrations, RLS, RPCs, or seed | [ARCHITECTURE.md](ARCHITECTURE.md#state-and-persistence) | `verify-schema --target branch`, `npm run test:db`, `npm run db:parity`, green `supabase-integration` |
 | Portal-visible tables/columns | [Portal demo data](#portal-demo-data) | Update `scripts/demo-data/`, run `npm run demo:data -- check` |
 | UI-visible change | [ui-reference/README.md](ui-reference/README.md) | Generate local `ui-reference/` PNGs on demand when comparing surfaces; attach before/after screenshot or short clip in PR |

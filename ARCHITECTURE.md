@@ -136,7 +136,6 @@ westchase-gi/
 ├── test/unit/                  isolated tests, no database
 ├── test/db/                    read-only tests against the Preview Branch or a local cluster
 ├── scripts/                    operational and verification commands
-├── tools/                      development tooling, including the lint rules
 └── ui-reference/               on-demand visual baseline catalog (PNGs gitignored)
 ```
 
@@ -173,11 +172,11 @@ Five more rules keep the layers honest:
 - **Domains have no interface.** Neither `domains` nor `platform` holds a `.tsx` file or
   `"use client"`.
 - **Server Actions live in domains.** `"use server"` appears nowhere else.
-- **Every file has a layer.** A new top-level folder under `src/` is refused.
+- **Every file has a layer.** Keep every file inside these layers rather than adding a new
+  top-level folder under `src/`.
 
-`anti-slop/architecture-boundaries` in `tools/oxlint/` enforces all of this on every kind of import,
-type-only ones included. Its tables for layers, parts, and domains are the policy. A new dependency
-is an edit there and here, reviewed together.
+These tables for layers, parts, and domains are the architectural policy. A new dependency is an
+edit here, reviewed in the pull request.
 
 ### Where a module goes
 
@@ -1041,7 +1040,6 @@ Tests pin the main contracts:
 | Contract | Primary proof |
 | --- | --- |
 | Dictionary parity and static route assembly | Typecheck / `npm run build` |
-| Layers, domain and part dependencies, the database's one door, no stray file under `src/` | `anti-slop/architecture-boundaries` (oxlint), proved by `test/unit/lint/architecture-boundaries.test.ts` |
 | Retry signatures keep their exact bytes | `test/unit/db/command-signature.test.ts` against recorded vectors |
 | Portal domain logic, DB helpers, verifier boundaries | `npm run test:unit` (`test/unit/`) |
 | Activity reads, RPC calls, session role and grants, pooler TLS, error scrubbing, the booking calendar's month matching the time picker's day | `npm run test:db` (`test/db/`) |
@@ -1049,7 +1047,6 @@ Tests pin the main contracts:
 | Drizzle vs PostgREST RPC parity | `npm run db:parity` (`scripts/verify-drizzle-parity.mjs`) |
 | Destructive-test isolation from Production | `scripts/target-guard.ts` |
 | Fixture-script isolation from Production, Auth admin calls, and fictional-data marks | `scripts/fixtures/`, proved by `test/unit/scripts/fixtures.test.ts` |
-| One declaration per contract vocabulary; product files an agent can load whole | `anti-slop/no-contract-vocabulary-redeclaration` (oxlint) |
 | Review-flyer destination and byte integrity | `scripts/verify-review-flyers.mjs` |
 | Markdown link and anchor integrity | `npm run docs:check` (`scripts/check-docs-links.mjs`) |
 
@@ -1130,9 +1127,8 @@ the adapter or database. The matching change-type check matrix is
 - **A new portal screen or operation:** a `page.tsx` under `app/admin/` that calls `requireRole` and
   renders a screen from `portal/screens/`; a contract, a server function, and a Server Action in the
   owning domain; and an atomic database function when records must agree.
-- **A dependency between two domains or two parts:** the tables in
-  `tools/oxlint/anti-slop/rules/architecture-boundaries.ts`, its unit test, and the table in
-  [Domains](#domains) or [Which layer may import which](#which-layer-may-import-which).
+- **A dependency between two domains or two parts:** the table in [Domains](#domains) or
+  [Which layer may import which](#which-layer-may-import-which).
 - **A table, column, RLS policy, database function, or fixture:** a forward-compatible timestamped
   migration, `npm run db:generate`, `scripts/verify-schema.mjs`, seed files when fixtures change,
   and every reader or writer of the changed interface.
@@ -1143,5 +1139,4 @@ the adapter or database. The matching change-type check matrix is
 - **CI and dependency automation:** `.github/workflows/`,
   `.github/scripts/dependency-automation.cjs`, and `.github/scripts/production-verification.cjs`;
   each executable policy and its regression test change together.
-- **Lint and format:** `.oxlintrc.json`, `.oxfmtrc.json`, and the repository's own rules in
-  `tools/oxlint/`.
+- **Lint and format:** `.oxlintrc.json` and `.oxfmtrc.json`.

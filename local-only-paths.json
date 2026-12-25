@@ -174,10 +174,6 @@
       "reason": "Database migrations."
     },
     {
-      "path": "tools/",
-      "reason": "The custom oxlint anti-slop plugin, loaded by .oxlintrc.json."
-    },
-    {
       "path": "public/",
       "reason": "Static assets served by Next.js."
     },
