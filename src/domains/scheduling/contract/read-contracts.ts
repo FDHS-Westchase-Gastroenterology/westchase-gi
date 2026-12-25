@@ -257,7 +257,7 @@ export const monthSummaryOutcomeSchema = z.union([
   schedulingFailureSchema,
 ]);
 export type MonthSummaryDay = z.output<typeof monthSummaryDaySchema>;
-export type MonthSummaryOutcome = z.output<typeof monthSummaryOutcomeSchema>;
+type MonthSummaryOutcome = z.output<typeof monthSummaryOutcomeSchema>;
 export type MonthSummary = Extract<MonthSummaryOutcome, { ok: true }>;
 
 export const monthAvailabilityInputSchema = z.strictObject({
@@ -335,5 +335,5 @@ export const monthAvailabilityOutcomeSchema = z.union([
 ]);
 export type MonthAvailabilityReason = (typeof MONTH_AVAILABILITY_REASONS)[number];
 export type MonthAvailabilityDay = z.output<typeof monthAvailabilityDaySchema>;
-export type MonthAvailabilityOutcome = z.output<typeof monthAvailabilityOutcomeSchema>;
+type MonthAvailabilityOutcome = z.output<typeof monthAvailabilityOutcomeSchema>;
 export type MonthAvailability = Extract<MonthAvailabilityOutcome, { ok: true }>;

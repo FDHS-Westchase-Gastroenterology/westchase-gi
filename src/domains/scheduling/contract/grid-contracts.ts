@@ -87,7 +87,7 @@ export const weekScheduleOutcomeSchema = z.union([
   schedulingFailureSchema,
 ]);
 export type WeekDay = z.output<typeof weekDaySchema>;
-export type WeekScheduleOutcome = z.output<typeof weekScheduleOutcomeSchema>;
+type WeekScheduleOutcome = z.output<typeof weekScheduleOutcomeSchema>;
 export type WeekSchedule = Extract<WeekScheduleOutcome, { ok: true }>;
 
 export const weekProviderOutcomeSchema = z.union([
@@ -147,7 +147,7 @@ export const dayScheduleOutcomeSchema = z.union([
   schedulingFailureSchema,
 ]);
 export type DayProvider = z.output<typeof dayProviderSchema>;
-export type DayScheduleOutcome = z.output<typeof dayScheduleOutcomeSchema>;
+type DayScheduleOutcome = z.output<typeof dayScheduleOutcomeSchema>;
 export type DaySchedule = Extract<DayScheduleOutcome, { ok: true }>;
 
 /* Whether a dragged appointment can land on a candidate provider, location and start. A refusal

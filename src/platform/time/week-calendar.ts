@@ -16,7 +16,7 @@ const WEEK_PARAM = z.iso
 const DAY_PARAM = z.iso.date().refine((date) => /^2[01]/u.test(date));
 
 /** An instant, however the caller holds it: a Date, an ISO string, or epoch milliseconds. */
-export type Instant = Readonly<Date> | string | number;
+type Instant = Readonly<Date> | string | number;
 
 /** A reading of instants on the practice's clock, in the Intl fields given. */
 export function practiceFormat(

@@ -24,7 +24,7 @@ const GITHUB_REPOSITORY_NAME = "westchase-gi";
 export const GITHUB_REPOSITORY_ID = 1289668601;
 export const CANONICAL_REPOSITORY = `${GITHUB_ACCOUNT}/${GITHUB_REPOSITORY_NAME}`;
 
-export interface GitHubMaintainerSnapshot {
+interface GitHubMaintainerSnapshot {
   readonly ownerLogin: string;
   readonly management: MaintainerManagementState;
   readonly maintainers: readonly GitHubMaintainer[];
