@@ -51,10 +51,6 @@ export default async function GalleryPage({ params }: Readonly<PageProps>) {
     },
   ];
 
-  // Healthgrades buttons removed at the practice's request (2026-07-08);
-  // Google is the review destination we're steering patients toward.
-  const reviewLinks = [{ label: t.reviewGoogle, href: site.links.googleReview }];
-
   return (
     <>
       <PageHero title={t.title} lead={t.intro} />
@@ -101,20 +97,17 @@ export default async function GalleryPage({ params }: Readonly<PageProps>) {
             <p className="measure mt-3 text-[var(--color-body)]">{t.reviewsBody}</p>
           </Reveal>
           <div className="mt-7 flex flex-wrap gap-3">
-            {reviewLinks.map((link, i) => (
-              <a
-                key={link.href}
-                href={link.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-slot="button"
-                className={buttonVariants({ variant: i === 0 ? "default" : "outline" })}
-              >
-                {i === 0 ? <Star className="h-4 w-4 text-[var(--color-amber)]" /> : null}
-                {link.label}
-                <ExternalLink className="h-4 w-4" />
-              </a>
-            ))}
+            <a
+              href={site.links.googleReview}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-slot="button"
+              className={buttonVariants({ variant: "default" })}
+            >
+              <Star className="h-4 w-4 text-[var(--color-amber)]" />
+              {t.reviewGoogle}
+              <ExternalLink className="h-4 w-4" />
+            </a>
           </div>
         </div>
       </section>
