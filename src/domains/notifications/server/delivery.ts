@@ -3,6 +3,8 @@ import "server-only";
 import { serviceClient } from "@/platform/database/service-client";
 import type { ServiceClient } from "@/platform/database/service-client";
 
+import { deliveryTroubleFilter } from "./intake-notification";
+
 const DAY_MS = 86_400_000;
 
 /**
@@ -14,7 +16,7 @@ export async function countUndelivered(now: Date, db?: ServiceClient): Promise<n
     const { count, error } = await (db ?? serviceClient())
       .from("notification_outbox")
       .select("id", { count: "exact", head: true })
-      .in("status", ["failed", "retry_pending", "exhausted"])
+      .or(deliveryTroubleFilter(now))
       .gte("updated_at", new Date(now.getTime() - DAY_MS).toISOString());
     return error === null ? (count ?? 0) : null;
   } catch {
