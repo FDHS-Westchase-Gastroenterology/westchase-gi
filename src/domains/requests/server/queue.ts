@@ -93,7 +93,7 @@ export async function fetchAttentiveOpenRows(
   let offset = 0;
   let limit = OPEN_SET_PAGE_LIMIT;
   // Home's filters need the full open set. One page holds it; past that size
-  // the loop keeps reading, so no open request is ever left out.
+  // The loop keeps reading, so no open request is ever left out.
   for (;;) {
     const page = await readRequestWorklist(
       actor,
