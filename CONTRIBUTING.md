@@ -27,11 +27,13 @@ One command runs every credential-free check from the CI `quality` and `react-do
 npm run gates
 ```
 
-It runs these in parallel, then `npm run build`, and reports every failure in one pass: `local-only:check`, `local-only:verify`, `docs:check`, the workflow-script tests (`.github/scripts/*.test.cjs`), `oxlint --deny-warnings`, `oxfmt --check`, the review-flyer check, `test:unit` (no skips), and `react-doctor` (100). React Doctor and oxlint each need more than 1 GB, so they take turns. Add a check to `scripts/gates.mjs` and `.github/workflows/ci.yml` together.
+It runs these in parallel, then `npm run build`, and reports every failure in one pass: `local-only:check`, `local-only:verify`, `docs:check`, the workflow-script tests (`.github/scripts/*.test.cjs`), `oxlint --deny-warnings`, `oxfmt --check`, the review-flyer check, `test:unit` (no skips; the tests of `scripts/` report as their own check), and `react-doctor` (100). React Doctor and oxlint each need more than 1 GB, so they take turns. Add a check to `scripts/gates.mjs` and `.github/workflows/ci.yml` together.
 
 CI also scans the repository and the container image for secrets with Trivy, using `.github/trivy-secret.yaml`, then checks the scan against planted keys (`.github/scripts/check-trivy-secret-canary.cjs`). Add a key format to both files together. `local-only:check` rejects any tracked `.env.local` file or `secrets` directory. `package-lock.json` pins the React Doctor version for both. When `.env.local` is absent, `npm run gates` builds against the no-credentials placeholders in `scripts/gates.mjs`.
 
 The build does not run when the checkout differs from its trunk only in `docs/`, `.github/` and root Markdown files (`scripts/build-scope.mjs`). The output says so, CI still builds the pull request, and `npm run gates -- --build` builds locally.
+
+A check does not run again while everything it reads is identical to a run it passed, in any worktree of this clone; its line then says `unchanged since it passed`. Only passes are remembered, in `gate-passes/` inside the shared git directory. The records cover the files git tracks or would add, the `.env` files, the installed package versions, Node, and the relevant environment variables (`scripts/gate-passes.mjs`). They cannot see a hand edit inside `node_modules`. `npm run gates -- --fresh` runs everything.
 
 - **React Doctor caveat:** Local scans include untracked `.next/` and `.next-e2e/` build output; findings under build dirs or `node_modules` are local noise—never edit generated files. The required score is **100** on a clean checkout.
 - **Honesty rule:** If you cannot reach a Preview database, run the credential-free checks above and explicitly report what did not run. Never imply a pass for unrun checks.
