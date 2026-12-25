@@ -11,6 +11,8 @@ import { Footer } from "@/site/components/navigation/Footer";
 import { Header } from "@/site/components/navigation/Header";
 import { LanguageChooser } from "@/site/components/navigation/LanguageChooser";
 import { NoticeBanner } from "@/site/components/NoticeBanner";
+import { readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 import { getDictionary, isLocale } from "@/site/localization/i18n";
 import { TelemetryReporter } from "@/site/telemetry/telemetry-client";
 
@@ -22,14 +24,8 @@ export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
 }
 
-export async function generateMetadata({
-  params,
-}: Readonly<{
-  params: Promise<{ locale: string }>;
-}>): Promise<Metadata> {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
+  const { dict } = await readPage(params);
   return {
     metadataBase: new URL(site.url),
     title: {

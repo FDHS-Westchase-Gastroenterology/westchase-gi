@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ArrowRight, MessageSquare } from "@/design/icons";
@@ -10,28 +9,12 @@ import { Reveal } from "@/site/components/patterns/Reveal";
 import { revealDelay } from "@/site/components/patterns/reveal-delay";
 import type { RevealDelay } from "@/site/components/patterns/reveal-delay";
 import { TextBand } from "@/site/components/patterns/TextBand";
-import { pageMetadata } from "@/site/content/metadata";
+import { metadataFor, readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 import { prepGroups } from "@/site/content/preps";
 import type { PrepDoc, PrepGroup } from "@/site/content/preps";
-import { getDictionary, isLocale } from "@/site/localization/i18n";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-// Metadata opening repeated across pages. jscpd:ignore-start
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  // End of the repeat. jscpd:ignore-end
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
-  return pageMetadata(
-    locale,
-    "/procedure-prep",
-    dict.meta.procedurePrep.title,
-    dict.meta.procedurePrep.description,
-  );
-}
+export const generateMetadata = metadataFor("/procedure-prep", "procedurePrep");
 
 function PrepList({ docs, locale }: Readonly<{ docs: PrepDoc[]; locale: Locale }>) {
   return (
@@ -77,9 +60,7 @@ function GroupBlock({
 }
 
 export default async function ProcedurePrepPage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.procedurePrep;
 
   const colonoscopy = prepGroups.find((g) => g.id === "colonoscopy")!;
