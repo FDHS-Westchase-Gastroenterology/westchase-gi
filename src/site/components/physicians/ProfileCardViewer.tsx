@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   TransformComponent,
   TransformWrapper,
@@ -11,6 +11,7 @@ import {
 import type { ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
 
 import { Download, Maximize, X, ZoomIn, ZoomOut } from "@/design/icons";
+import { useMediaQuery } from "@/design/use-media-query";
 
 interface CardImage {
   src: string;
@@ -37,24 +38,6 @@ interface ProfileCardViewerProps {
   subject: string;
   t: CardStrings;
   className?: string;
-}
-
-function useMedia(query: string) {
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      const mq = window.matchMedia(query);
-      mq.addEventListener("change", onChange);
-      return () => {
-        mq.removeEventListener("change", onChange);
-      };
-    },
-    [query],
-  );
-  return useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(query).matches,
-    () => false,
-  );
 }
 
 const emptySubscribe = () => () => {};
@@ -169,8 +152,8 @@ export function ProfileCardViewer({
   const [hintHidden, setHintHidden] = useState(false);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const zoomRef = useRef<ReactZoomPanPinchRef | null>(null);
-  const coarse = useMedia("(pointer: coarse)");
-  const reduced = useMedia("(prefers-reduced-motion: reduce)");
+  const coarse = useMediaQuery("(pointer: coarse)");
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
 
   const landscape = image.width > image.height;
   const alt = `${t.label} — ${subject}`;

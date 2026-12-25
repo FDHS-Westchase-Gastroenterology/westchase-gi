@@ -8,7 +8,7 @@ import {
   externalAuditSummary,
   readTechnicalRecord,
 } from "@/domains/activity/server/technical-record-rows";
-import { PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract/release-briefing-content";
+import { PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract";
 import { getPortalReleaseEngagement } from "@/domains/releases/server/release-engagement";
 import { formatReceived } from "@/domains/requests/contract/format";
 import { displayNameOrEmail, fetchStaffNameMap } from "@/domains/staff/server/staff-identity";

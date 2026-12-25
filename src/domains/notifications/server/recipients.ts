@@ -27,7 +27,7 @@ import { assertAdmin } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
 import { ADDRESS_PATTERN } from "@/platform/text/mailbox";
 
-import { sendTestNotifications } from "./intake-notification";
+import { sendRecipientConfirmation, sendTestNotifications } from "./intake-notification";
 import {
   addRecipientWithCompatibility,
   removeRecipientWithCompatibility,
@@ -37,8 +37,17 @@ import type {
   AddRecipientCompatibilityResult,
   ChangeRecipientCompatibilityResult,
 } from "./recipient-compatibility";
-import { sendRecipientConfirmation } from "./recipient-email";
-import { addFailureCode, changeFailureCode, isRecipientRpcMissing } from "./recipient-rpc";
+
+/**
+ * PGRST202 is PostgREST's stable schema-cache signal for a function signature
+ * it cannot find. No other failure may reopen the non-atomic compatibility
+ * path: permissions, validation, and infrastructure errors must fail closed.
+ */
+const isRecipientRpcMissing = (sqlstate: string) => sqlstate === "PGRST202";
+const addFailureCode = (sqlstate: string): "conflict" | "unavailable" =>
+  sqlstate === "23505" ? "conflict" : "unavailable";
+const changeFailureCode = (sqlstate: string): "not_found" | "unavailable" =>
+  sqlstate === "P0002" || sqlstate === "22P02" ? "not_found" : "unavailable";
 
 // Its own domain, so a test-send bucket never shares a key with intake or telemetry.
 const addRecipientSchema = z.strictObject({
@@ -181,6 +190,19 @@ export async function relabelRecipient(
   return { ok: false, code: changeFailureCode(updated.sqlstate) };
 }
 
+async function runRecipientChange(
+  attempted: Readonly<{ ok: true } | { ok: false; sqlstate: string }>,
+  compatibility: () => Promise<ChangeRecipientCompatibilityResult>,
+  unavailable: string,
+): Promise<RecipientResult> {
+  if (attempted.ok) return { ok: true };
+  const result = isRecipientRpcMissing(attempted.sqlstate)
+    ? await compatibility()
+    : { ok: false as const, code: changeFailureCode(attempted.sqlstate) };
+  if (result.ok) return { ok: true };
+  return recipientFailure(result.code, result.code === "not_found" ? GONE : unavailable);
+}
+
 /** Pausing and resuming an address is a settings change: admin-only, like every other. */
 export async function toggleRecipient(
   actor: Actor,
@@ -192,28 +214,17 @@ export async function toggleRecipient(
   if (!parsed.success) return recipientFailure("invalid", GONE);
 
   const { recipientId, active } = parsed.data;
-  const toggled = await attempt(
-    "portal_toggle_notification_recipient",
-    { p_actor_email: actor.email, p_recipient_id: recipientId, p_active: active },
-    z.unknown(),
-    db,
+  return runRecipientChange(
+    await attempt(
+      "portal_toggle_notification_recipient",
+      { p_actor_email: actor.email, p_recipient_id: recipientId, p_active: active },
+      z.unknown(),
+      db,
+    ),
+    async () =>
+      toggleRecipientWithCompatibility(db, { actorEmail: actor.email, recipientId, active }),
+    NOT_CHANGED,
   );
-  if (toggled.ok) return { ok: true };
-  if (isRecipientRpcMissing(toggled.sqlstate))
-    return changeResult(
-      await toggleRecipientWithCompatibility(db, { actorEmail: actor.email, recipientId, active }),
-      NOT_CHANGED,
-    );
-  return changeResult({ ok: false, code: changeFailureCode(toggled.sqlstate) }, NOT_CHANGED);
-}
-
-/** What staff read about a change to one address; `unavailable` says so in that change's words. */
-function changeResult(
-  change: Readonly<ChangeRecipientCompatibilityResult>,
-  unavailable: string,
-): RecipientResult {
-  if (change.ok) return { ok: true };
-  return recipientFailure(change.code, change.code === "not_found" ? GONE : unavailable);
 }
 
 /** No input and `{}` both mean every address that is on; `{ recipientId }` names one address. */
@@ -307,17 +318,14 @@ export async function removeRecipient(
   if (!parsed.success) return recipientFailure("invalid", GONE);
 
   const recipientId = parsed.data.id;
-  const removed = await attempt(
-    "portal_remove_notification_recipient",
-    { p_actor_email: actor.email, p_recipient_id: recipientId },
-    z.unknown(),
-    db,
+  return runRecipientChange(
+    await attempt(
+      "portal_remove_notification_recipient",
+      { p_actor_email: actor.email, p_recipient_id: recipientId },
+      z.unknown(),
+      db,
+    ),
+    async () => removeRecipientWithCompatibility(db, { actorEmail: actor.email, recipientId }),
+    NOT_REMOVED,
   );
-  if (removed.ok) return { ok: true };
-  if (isRecipientRpcMissing(removed.sqlstate))
-    return changeResult(
-      await removeRecipientWithCompatibility(db, { actorEmail: actor.email, recipientId }),
-      NOT_REMOVED,
-    );
-  return changeResult({ ok: false, code: changeFailureCode(removed.sqlstate) }, NOT_REMOVED);
 }

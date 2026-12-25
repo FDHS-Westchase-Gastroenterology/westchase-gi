@@ -16,6 +16,17 @@ import { z } from "zod";
 export const REQUEST_STATES = ["new", "contacted", "booked", "closed"] as const;
 export type RequestState = (typeof REQUEST_STATES)[number];
 
+/** Stable request-worklist groups shared by the server and its consumers. */
+export const ATTENTION_BUCKETS = [
+  "new",
+  "follow_up",
+  "stale",
+  "upcoming",
+  "scheduled",
+  "closed",
+] as const;
+export type AttentionBucket = (typeof ATTENTION_BUCKETS)[number];
+
 function included<T extends string>(values: readonly T[], raw: string): T | null {
   for (const value of values) {
     if (value === raw) return value;
@@ -97,11 +108,7 @@ export function parseContactCompletionResult(raw: string): ContactCompletionResu
 export const CONTACT_COMPLETION_REASON = "no_further_contact";
 
 /** Typed unbooked closure reasons (spec §5.3). */
-export const CLOSURE_REASONS = [
-  "not_actionable",
-  "wont_schedule",
-  CONTACT_COMPLETION_REASON,
-] as const;
+const CLOSURE_REASONS = ["not_actionable", "wont_schedule", CONTACT_COMPLETION_REASON] as const;
 export type ClosureReason = (typeof CLOSURE_REASONS)[number];
 
 export function parseClosureReason(raw: string): ClosureReason | null {
@@ -109,7 +116,7 @@ export function parseClosureReason(raw: string): ClosureReason | null {
 }
 
 /** Semantic staff lifecycle commands (spec §5). */
-export const WORKFLOW_COMMAND_KINDS = [
+const WORKFLOW_COMMAND_KINDS = [
   "record_contact_attempt",
   "record_contact_and_close",
   "confirm_booking_handoff",
@@ -119,7 +126,7 @@ export const WORKFLOW_COMMAND_KINDS = [
   "undo_latest_transition",
   "classify_legacy_closure",
 ] as const;
-export type WorkflowCommandKind = (typeof WORKFLOW_COMMAND_KINDS)[number];
+type WorkflowCommandKind = (typeof WORKFLOW_COMMAND_KINDS)[number];
 
 export function parseWorkflowCommandKind(raw: string): WorkflowCommandKind | null {
   return included(WORKFLOW_COMMAND_KINDS, raw);

@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 import { Plus, X } from "@/design/icons";
-import { Button } from "@/design/ui/button";
 import { CalendarDay } from "@/design/ui/calendar";
 import { Checkbox } from "@/design/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
@@ -24,9 +23,12 @@ import {
 import { addDays, shortDate } from "@/platform/time/week-calendar";
 import { HoursSelects } from "@/portal/screens/settings/shared/hours-selects";
 import { ConflictList } from "@/portal/screens/settings/shared/needs-new-time";
-import { SettingsError } from "@/portal/screens/settings/shared/settings-error";
+import {
+  SettingsError,
+  SettingsSheet,
+  SheetActions,
+} from "@/portal/screens/settings/shared/settings-dialog";
 import { QUARTERS, appointmentCount } from "@/portal/screens/settings/shared/settings-model";
-import { SettingsSheet } from "@/portal/screens/settings/shared/settings-sheet";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 import {
@@ -303,63 +305,6 @@ function DayEditor({
   );
 }
 
-function ConflictStep({
-  conflicts,
-  name,
-}: Readonly<{ conflicts: readonly SettingsConflict[]; name: string }>) {
-  return (
-    <div className="flex flex-col gap-3">
-      <p role="status" className="text-[0.9375rem] leading-6 font-semibold text-(--wgi-name-ink)">
-        {appointmentCount(conflicts.length)} {conflicts.length === 1 ? "is" : "are"} booked outside
-        these hours.
-      </p>
-      <ConflictList conflicts={conflicts} />
-      <p className="text-[0.8125rem] leading-5 text-(--wgi-muted-ink)">
-        They stay booked, and {name}&apos;s page lists them until each has a new time.
-      </p>
-    </div>
-  );
-}
-
-function HoursFooter({
-  reviewing,
-  pending,
-  canSave,
-  onCancel,
-  onBack,
-  onKeepBooked,
-}: Readonly<{
-  reviewing: boolean;
-  pending: boolean;
-  canSave: boolean;
-  onCancel: () => void;
-  onBack: () => void;
-  onKeepBooked: () => void;
-}>) {
-  return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        data-glass="secondary"
-        disabled={pending}
-        onClick={reviewing ? onBack : onCancel}
-      >
-        {reviewing ? "Back" : "Cancel"}
-      </Button>
-      {reviewing ? (
-        <Button type="button" data-glass="primary" disabled={pending} onClick={onKeepBooked}>
-          {pending ? "Saving…" : "Save and keep them booked"}
-        </Button>
-      ) : (
-        <Button type="submit" data-glass="primary" disabled={pending || !canSave}>
-          {pending ? "Saving…" : "Save hours"}
-        </Button>
-      )}
-    </>
-  );
-}
-
 export function HoursEditorDialog({
   provider,
   settings,
@@ -439,19 +384,19 @@ export function HoursEditorDialog({
       busy={pending}
       onClose={onClose}
       onSubmit={() => {
-        void save(false);
+        void save(conflicts !== null);
       }}
       footer={
-        <HoursFooter
-          reviewing={conflicts !== null}
-          pending={pending}
-          canSave={canSave}
-          onCancel={onClose}
-          onBack={() => {
-            setConflicts(null);
-          }}
-          onKeepBooked={() => {
-            void save(true);
+        <SheetActions
+          busy={pending}
+          valid={conflicts !== null || canSave}
+          submitLabel={
+            pending ? "Saving…" : conflicts === null ? "Save hours" : "Save and keep them booked"
+          }
+          cancelLabel={conflicts === null ? "Cancel" : "Back"}
+          onCancel={() => {
+            if (conflicts === null) onClose();
+            else setConflicts(null);
           }}
         />
       }
@@ -485,7 +430,19 @@ export function HoursEditorDialog({
           <SettingsError message={error} />
         </div>
       ) : (
-        <ConflictStep conflicts={conflicts} name={provider.name} />
+        <div className="flex flex-col gap-3">
+          <p
+            role="status"
+            className="text-[0.9375rem] leading-6 font-semibold text-(--wgi-name-ink)"
+          >
+            {appointmentCount(conflicts.length)} {conflicts.length === 1 ? "is" : "are"} booked
+            outside these hours.
+          </p>
+          <ConflictList conflicts={conflicts} />
+          <p className="text-[0.8125rem] leading-5 text-(--wgi-muted-ink)">
+            They stay booked, and {provider.name}&apos;s page lists them until each has a new time.
+          </p>
+        </div>
       )}
     </SettingsSheet>
   );

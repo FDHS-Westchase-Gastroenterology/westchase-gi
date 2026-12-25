@@ -4,8 +4,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import type { AuditEntry } from "@/domains/activity/contract/activity-contracts";
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
-import type { AuditEntry } from "@/domains/activity/contract/audit-entry";
 import { serviceClient } from "@/platform/database/service-client";
 import type { ServiceClient } from "@/platform/database/service-client";
 import { asJsonObject, asJsonString, jsonSchema } from "@/platform/json";
@@ -26,7 +26,7 @@ interface ExternalAuditSummary {
   outcome: string;
 }
 
-export type ExternalOutcome = "succeeded" | "failed";
+type ExternalOutcome = "succeeded" | "failed";
 
 /** A settled outcome from an audit detail; anything else is still unconfirmed. */
 function settledOutcome(detail: Json): ExternalOutcome | null {
@@ -93,7 +93,7 @@ function parseAuditEntries(rows: Json): AuditEntry[] {
 const PAGE_SIZE = 100;
 const AUDIT_COLUMNS = "id, actor_email, action, entity, entity_id, detail, at";
 
-export interface TechnicalRecordPage {
+interface TechnicalRecordPage {
   readonly entries: readonly AuditEntry[];
   readonly outcomes: ReadonlyMap<string, ExternalOutcome>;
   /** Every stored row, not only this page's. */

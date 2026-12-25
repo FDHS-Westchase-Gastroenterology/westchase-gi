@@ -1,6 +1,14 @@
 import { useCallback, useRef } from "react";
 
-import { companionGap, roomBesidePanel, SIDEBAR_LAYOUT, sidebarWall } from "./panel-lane";
+import { RUBBER_BAND_CONSTANT, rubberband } from "@/design/motion";
+
+import {
+  companionGap,
+  markTransition,
+  roomBesidePanel,
+  SIDEBAR_LAYOUT,
+  sidebarWall,
+} from "./panel-lane";
 import { OPEN_CARD } from "./sheet-coexistence";
 
 /* The sheet panel's box: how wide it may be, where it opens, and how it
@@ -56,15 +64,6 @@ function leftWall(edge: number): number {
     : undefined;
   if (canvas === undefined) return sidebarWall();
   return canvas.left + Math.max(0, canvas.right - edge);
-}
-
-/* Apple's rubber band: the further past the bound, the less the sheet
-   follows, so it slows before it stops instead of freezing. */
-const BAND_CONSTANT = 0.55;
-function rubberband(overshoot: number, dimension: number): number {
-  return (
-    (overshoot * dimension * BAND_CONSTANT) / (dimension + BAND_CONSTANT * Math.abs(overshoot))
-  );
 }
 
 /* The room beside the open card on the sidebar layout: from the card's
@@ -130,20 +129,7 @@ export function useSheetResize() {
        write, or the before-change style is the authored width fit() left
        behind and the transition jumps there first. */
     node.getBoundingClientRect();
-    fitCleanup.current?.();
-    node.dataset.fitting = "true";
-    const clearFit = () => {
-      delete node.dataset.fitting;
-      node.removeEventListener("transitionend", onFitEnd);
-      window.clearTimeout(fitFallback);
-      if (fitCleanup.current === clearFit) fitCleanup.current = null;
-    };
-    const onFitEnd = (endEvent: TransitionEvent) => {
-      if (endEvent.propertyName === "width") clearFit();
-    };
-    node.addEventListener("transitionend", onFitEnd);
-    const fitFallback = window.setTimeout(clearFit, 300);
-    fitCleanup.current = clearFit;
+    markTransition(node, "fitting", "width", 300, fitCleanup);
     node.style.width = `${width}px`;
   }, []);
 
@@ -208,7 +194,7 @@ export function useSheetResize() {
     fitCleanup.current?.();
     if (shift > 0) {
       sheet.style.transform = `translateX(${shift}px)`;
-      startWidth = min - (shift * min) / (BAND_CONSTANT * (min - shift));
+      startWidth = min - (shift * min) / (RUBBER_BAND_CONSTANT * (min - shift));
     }
     settleCleanup.current?.();
     delete sheet.dataset.settling;
@@ -234,19 +220,7 @@ export function useSheetResize() {
       /* Let go together, so the rubber band eases home on the sheet's own
          transition — on the base beat, not the sheet's slower arrival. */
       if (sheet.style.transform !== "") {
-        sheet.dataset.settling = "true";
-        const clearSettle = () => {
-          delete sheet.dataset.settling;
-          sheet.removeEventListener("transitionend", settleEnd);
-          window.clearTimeout(settleFallback);
-          if (settleCleanup.current === clearSettle) settleCleanup.current = null;
-        };
-        const settleEnd = (endEvent: TransitionEvent) => {
-          if (endEvent.propertyName === "transform") clearSettle();
-        };
-        sheet.addEventListener("transitionend", settleEnd);
-        const settleFallback = window.setTimeout(clearSettle, 300);
-        settleCleanup.current = clearSettle;
+        markTransition(sheet, "settling", "transform", 300, settleCleanup);
       }
       sheet.style.transform = "";
       grip.removeEventListener("pointermove", move);

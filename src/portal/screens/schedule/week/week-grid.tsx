@@ -2,7 +2,7 @@
 
 import { Tooltip } from "@base-ui/react/tooltip";
 import Link from "next/link";
-import type { CSSProperties, KeyboardEvent } from "react";
+import type { KeyboardEvent } from "react";
 
 import { PopoverTrigger } from "@/design/ui/popover";
 import type { PopoverHandle } from "@/design/ui/popover-behavior";
@@ -20,7 +20,8 @@ import type {
   WeekOpenCell,
 } from "@/portal/screens/schedule/grid/schedule-week-model";
 import { nowOffset } from "@/portal/screens/schedule/grid/week-hours";
-import { useMinuteClock } from "@/portal/screens/schedule/navigation/minute-clock";
+import { useMinuteClock } from "@/portal/screens/schedule/navigation/schedule-toolbar";
+import type { CssVars } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 import { useOpenRecordVisits } from "@/portal/screens/schedule/search/schedule-people";
 
 import "@/portal/screens/schedule/schedule.css";
@@ -51,15 +52,8 @@ export interface Grid {
   readonly onKeyed: (keyed: boolean) => void;
 }
 
-type CssVars = CSSProperties & Record<`--${string}`, string | number>;
-
-/** Places a grid piece: its minute offsets and lane as custom properties. */
 function place(values: Readonly<Record<`--${string}`, number>>): CssVars {
   return { ...values };
-}
-
-function cellDomId(baseId: string, cell: Readonly<WeekCell>): string {
-  return `${baseId}-${cell.kind === "appointment" ? cell.id : cell.key}`;
 }
 
 /* ---- The grid: the hour gutter, then a column per day ---- */
@@ -177,7 +171,11 @@ function WeekDay({
               key={`${lane.providerId}:${shade.top}`}
               className="wgi-week-shade"
               aria-hidden="true"
-              style={place({ "--top": shade.top, "--height": shade.height, "--lane": laneIndex })}
+              style={place({
+                "--top": shade.top,
+                "--height": shade.height,
+                "--lane": laneIndex,
+              })}
             />
           )),
         )}
@@ -243,7 +241,7 @@ function LaneLabel({ grid, lane }: Readonly<{ grid: Grid; lane: WeekLane }>) {
 function WeekCellTrigger({ grid, cell }: Readonly<{ grid: Grid; cell: WeekCell }>) {
   const recordOpen = useOpenRecordVisits();
   const shared = {
-    id: cellDomId(grid.baseId, cell),
+    id: `${grid.baseId}-${cell.kind === "appointment" ? cell.id : cell.key}`,
     handle: grid.card,
     payload:
       cell.kind === "appointment"

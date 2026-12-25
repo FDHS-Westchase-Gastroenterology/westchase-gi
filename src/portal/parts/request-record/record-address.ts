@@ -7,7 +7,7 @@
 
 const RECORD_PARAMS = ["request", "patient"] as const;
 
-export type RecordParam = (typeof RECORD_PARAMS)[number];
+type RecordParam = (typeof RECORD_PARAMS)[number];
 
 /** The address with the open record set to `id`, or with none when `id` is null. */
 export function recordHref(param: RecordParam, id: string | null): string {

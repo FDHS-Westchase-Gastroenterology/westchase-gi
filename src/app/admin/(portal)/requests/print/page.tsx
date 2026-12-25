@@ -2,19 +2,19 @@ import type { Metadata } from "next";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
 import { recordAudit } from "@/domains/activity/server/audit";
+import { packetChoice, retryHref } from "@/domains/requests/contract/print-selection";
+import type { PacketChoice } from "@/domains/requests/contract/print-selection";
 import {
   prepareIdRequestPrintPacket,
   prepareStatusRequestPrintPacket,
 } from "@/domains/requests/server/request-print";
 import { requireRole } from "@/platform/session/auth";
-import { packetChoice, retryHref } from "@/portal/parts/print-requests/packet-choice";
-import type { PacketChoice } from "@/portal/parts/print-requests/packet-choice";
-import { PrintPacket } from "@/portal/parts/print-requests/print-packet";
 import {
   InvalidPrintList,
   MissingRequest,
+  PrintPacket,
   PrintUnavailable,
-} from "@/portal/parts/print-requests/print-packet-states";
+} from "@/portal/parts/print-requests/print-packet";
 
 export const metadata: Metadata = {
   title: "Print appointment requests | Staff portal",

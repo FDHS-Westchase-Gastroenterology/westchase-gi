@@ -2,9 +2,9 @@
 
 import { SegmentedControl } from "@/design/ui/segmented-control";
 import type { SegmentedControlOption } from "@/design/ui/segmented-control";
-import { clockMarks, intervalEvery } from "@/domains/scheduling/contract/booking-interval";
 import type { SchedulingSettings } from "@/domains/scheduling/contract/settings-contracts";
-import { useServerValue } from "@/portal/screens/settings/shared/use-server-value";
+import { clockMarks, intervalEvery } from "@/domains/scheduling/hours";
+import { useServerValue } from "@/portal/screens/settings/shared/settings-hooks";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 /* The practice clock: the marks an opening may start on, counted from

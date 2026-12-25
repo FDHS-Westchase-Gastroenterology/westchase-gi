@@ -111,6 +111,28 @@ export async function addRecipientWithCompatibility(
   return { ok: true, recipientId: recipient.data.id };
 }
 
+async function auditOrRollback(
+  db: ServiceClient,
+  entry: Parameters<typeof recordAudit>[0],
+  rollback: () => PromiseLike<{ error: unknown }>,
+  label: "toggle" | "remove",
+  recipientId: string,
+): Promise<ChangeRecipientCompatibilityResult> {
+  try {
+    await recordAudit(entry, db);
+    return { ok: true };
+  } catch {
+    const rollbackFailed = await operationFailed(rollback);
+    if (rollbackFailed) {
+      console.error(`[recipient-compatibility] ${label} rollback incomplete`, {
+        recipientId,
+        rollbackFailed,
+      });
+    }
+    return { ok: false, code: "unavailable" };
+  }
+}
+
 export async function toggleRecipientWithCompatibility(
   db: ServiceClient,
   input: Readonly<{
@@ -136,37 +158,25 @@ export async function toggleRecipientWithCompatibility(
     .select("id")
     .maybeSingle();
   if (updated.error !== null) return { ok: false, code: "unavailable" };
-  const updatedRow = recipientIdSchema.safeParse(updated.data);
-  if (!updatedRow.success) return { ok: false, code: "not_found" };
+  if (!recipientIdSchema.safeParse(updated.data).success) return { ok: false, code: "not_found" };
 
-  try {
-    await recordAudit(
-      {
-        actorEmail: input.actorEmail,
-        action: AUDIT_ACTIONS.RECIPIENTS_TOGGLE,
-        entity: "notification_recipients",
-        entityId: current.data.id,
-        detail: { from: current.data.active, to: input.active },
-      },
-      db,
-    );
-  } catch {
-    const rollbackFailed = await operationFailed(() =>
+  return auditOrRollback(
+    db,
+    {
+      actorEmail: input.actorEmail,
+      action: AUDIT_ACTIONS.RECIPIENTS_TOGGLE,
+      entity: "notification_recipients",
+      entityId: current.data.id,
+      detail: { from: current.data.active, to: input.active },
+    },
+    () =>
       db
         .from("notification_recipients")
         .update({ active: current.data.active })
         .eq("id", current.data.id),
-    );
-    if (rollbackFailed) {
-      console.error("[recipient-compatibility] toggle rollback incomplete", {
-        recipientId: current.data.id,
-        rollbackFailed,
-      });
-    }
-    return { ok: false, code: "unavailable" };
-  }
-
-  return { ok: true };
+    "toggle",
+    current.data.id,
+  );
 }
 
 export async function removeRecipientWithCompatibility(
@@ -189,32 +199,19 @@ export async function removeRecipientWithCompatibility(
     .select("id")
     .maybeSingle();
   if (removed.error !== null) return { ok: false, code: "unavailable" };
-  const removedRow = recipientIdSchema.safeParse(removed.data);
-  if (!removedRow.success) return { ok: false, code: "not_found" };
+  if (!recipientIdSchema.safeParse(removed.data).success) return { ok: false, code: "not_found" };
 
-  try {
-    await recordAudit(
-      {
-        actorEmail: input.actorEmail,
-        action: AUDIT_ACTIONS.RECIPIENTS_REMOVE,
-        entity: "notification_recipients",
-        entityId: current.data.id,
-        detail: { active: current.data.active },
-      },
-      db,
-    );
-  } catch {
-    const rollbackFailed = await operationFailed(() =>
-      db.from("notification_recipients").insert(current.data),
-    );
-    if (rollbackFailed) {
-      console.error("[recipient-compatibility] remove rollback incomplete", {
-        recipientId: current.data.id,
-        rollbackFailed,
-      });
-    }
-    return { ok: false, code: "unavailable" };
-  }
-
-  return { ok: true };
+  return auditOrRollback(
+    db,
+    {
+      actorEmail: input.actorEmail,
+      action: AUDIT_ACTIONS.RECIPIENTS_REMOVE,
+      entity: "notification_recipients",
+      entityId: current.data.id,
+      detail: { active: current.data.active },
+    },
+    () => db.from("notification_recipients").insert(current.data),
+    "remove",
+    current.data.id,
+  );
 }

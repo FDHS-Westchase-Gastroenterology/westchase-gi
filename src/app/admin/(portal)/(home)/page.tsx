@@ -1,12 +1,37 @@
 import { randomUUID } from "node:crypto";
 
-import { countUndelivered } from "@/domains/notifications/server/delivery";
+import { countUndelivered } from "@/domains/notifications/server/intake-notification";
 import { readHomeList } from "@/domains/requests/server/home-list";
 import { requireRole } from "@/platform/session/auth";
-import { fullDay } from "@/platform/time/week-calendar";
+import { fullDay, practiceMinute } from "@/platform/time/week-calendar";
 import { PortalReleaseHomeAnnouncement } from "@/portal/parts/shell/releases/portal-release-briefing";
 import { HomeWorkbench } from "@/portal/screens/home/dashboard/home-workbench";
-import { staffGreeting, timeOfDayGreeting } from "@/portal/screens/home/staff-greeting";
+
+const NON_PERSONAL_FIRST_TOKENS = new Set([
+  "admin",
+  "administrator",
+  "portal",
+  "staff",
+  "system",
+  "user",
+]);
+
+/** Practice-local greeting for Home; skips system-label display names. */
+function homeGreeting(now: Date, displayName: string): string {
+  const minutes = practiceMinute(now);
+  const timeOfDay =
+    minutes >= 5 * 60 + 30 && minutes < 12 * 60
+      ? "Good morning"
+      : minutes >= 12 * 60 && minutes < 17 * 60
+        ? "Good afternoon"
+        : "Good evening";
+  const trimmed = displayName.trim();
+  const [first = ""] = trimmed === "" || trimmed.includes("@") ? [] : trimmed.split(/\s+/);
+  const key = first.toLowerCase().replace(/[^a-z]+/g, "");
+  return key === "" || NON_PERSONAL_FIRST_TOKENS.has(key)
+    ? `${timeOfDay}.`
+    : `${timeOfDay}, ${first}.`;
+}
 
 /* Home is the practice's call list, reshaped per the redesign brief: the
    header it always had, then a filter bar and one flat, attention-ordered
@@ -30,7 +55,7 @@ export default async function AdminHomePage({
 
   return (
     <HomeWorkbench
-      greeting={staffGreeting(timeOfDayGreeting(now), session.displayName)}
+      greeting={homeGreeting(now, session.displayName)}
       date={fullDay(now)}
       lines={list.lines}
       nowMs={now.getTime()}

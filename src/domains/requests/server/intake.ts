@@ -16,7 +16,7 @@ import {
 } from "@/domains/requests/contract/intake";
 import type { IntakeResponse } from "@/domains/requests/contract/intake";
 import { attempt } from "@/platform/database/call";
-import { claimRateLimit, rateLimitClient } from "@/platform/database/rate-limit";
+import { gatePublicRateLimit } from "@/platform/database/rate-limit";
 import { retryingServiceClient, serviceClient } from "@/platform/database/service-client";
 import type { ServiceClient } from "@/platform/database/service-client";
 import { sendPortalEmail } from "@/platform/email/email-provider";
@@ -271,37 +271,14 @@ export async function processIntake(
     };
   }
 
-  let client: ServiceClient;
-  try {
-    client = serviceClient();
-  } catch {
-    logOperationalFailure("service client unavailable");
+  const gated = await gatePublicRateLimit(INTAKE_RATE_LIMIT, headers, logOperationalFailure);
+  if (!gated.ok) {
     return {
-      response: { ok: false, code: "unavailable" },
-      status: 503,
+      response: { ok: false, code: gated.status === 429 ? "rate_limited" : "unavailable" },
+      status: gated.status,
     };
   }
-
-  const rateAllowed = await claimRateLimit(
-    INTAKE_RATE_LIMIT,
-    rateLimitClient(headers),
-    client,
-    (code) => {
-      logOperationalFailure("rate-limit claim failed", { code });
-    },
-  );
-  if (rateAllowed === null) {
-    return {
-      response: { ok: false, code: "unavailable" },
-      status: 503,
-    };
-  }
-  if (!rateAllowed) {
-    return {
-      response: { ok: false, code: "rate_limited" },
-      status: 429,
-    };
-  }
+  const { client } = gated;
 
   const input = parsed.data;
   const inserted = await attempt(

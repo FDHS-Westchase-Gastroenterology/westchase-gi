@@ -5,25 +5,22 @@ import { z } from "zod";
 
 import {
   appointmentTypeIconSchema,
+  closeMinuteSchema,
   dateSchema,
+  minuteSchema,
+  openMinuteSchema,
+  quarterMinuteSchema,
   schedulingEntitySchema,
   schedulingFailureSchema,
   schedulingTimestampSchema,
   schedulingVersionSchema,
+  visitTimingFields,
+  weekdaySchema,
 } from "./commands";
 
 export const TIME_OFF_REASONS = ["personal", "conference", "holiday"] as const;
 export type TimeOffReason = (typeof TIME_OFF_REASONS)[number];
 
-const count = z.number().int().nonnegative();
-const weekdaySchema = z.number().int().min(0).max(6);
-// Settings edit on the 15-minute grid the weekly-hours bars snap to.
-const quarterSchema = z
-  .number()
-  .int()
-  .refine((minute) => minute % 15 === 0);
-const openMinuteSchema = quarterSchema.pipe(z.number().min(0).max(1425));
-const closeMinuteSchema = quarterSchema.pipe(z.number().min(15).max(1440));
 const nameSchema = z.string().trim().min(1).max(120);
 const credentialsSchema = z.string().trim().min(1).max(120).nullable();
 
@@ -43,7 +40,7 @@ function windowsOverlap(
 
 /* A window on office hours takes its office's hours for that weekday from the server, and is
    the only window that day. */
-export const weeklyWindowSchema = z
+const weeklyWindowSchema = z
   .strictObject({
     locationId: z.uuid(),
     weekday: weekdaySchema,
@@ -79,8 +76,8 @@ const officeDaySchema = z
    finer grid. A type longer than the interval still keeps its own time. */
 /* The practice's booking interval: whole quarter hours, because openings are found on the
    schedule's 15-minute grid, from a quarter hour to a full working day. */
-export const BOOKING_INTERVAL_MINUTES = { min: 15, max: 480, step: 15 } as const;
-const bookingIntervalSchema = quarterSchema.pipe(
+const BOOKING_INTERVAL_MINUTES = { min: 15, max: 480, step: 15 } as const;
+const bookingIntervalSchema = quarterMinuteSchema.pipe(
   z.number().min(BOOKING_INTERVAL_MINUTES.min).max(BOOKING_INTERVAL_MINUTES.max),
 );
 
@@ -88,7 +85,7 @@ const bookingIntervalSchema = quarterSchema.pipe(
    types, an office's details, a type, or the practice. Time off and closed days are rows of
    their own and carry none. */
 const existing = { id: z.uuid(), expectedVersion: schedulingVersionSchema };
-export const settingsCommandSchema = z
+const settingsCommandSchema = z
   .discriminatedUnion("kind", [
     z.strictObject({
       kind: z.literal("add_provider"),
@@ -234,9 +231,9 @@ export const settingsConflictSchema = z.object(conflictFields).readonly();
 export type SettingsConflict = z.output<typeof settingsConflictSchema>;
 
 /* Why an upcoming appointment needs a new time. */
-export const NEW_TIME_REASONS = ["outside_hours", "time_off", "office_closed"] as const;
+const NEW_TIME_REASONS = ["outside_hours", "time_off", "office_closed"] as const;
 export type NewTimeReason = (typeof NEW_TIME_REASONS)[number];
-export const needsNewTimeSchema = z
+const needsNewTimeSchema = z
   .object({
     ...conflictFields,
     providerId: z.uuid(),
@@ -283,8 +280,7 @@ export const settingsCommandOutcomeSchema = z.union([
 ]);
 export type SettingsCommandOutcome = z.output<typeof settingsCommandOutcomeSchema>;
 
-const minuteSchema = z.number().int().min(0).max(1440);
-export const settingsProviderSchema = z
+const settingsProviderSchema = z
   .object({
     id: z.uuid(),
     name: z.string(),
@@ -328,15 +324,13 @@ export const settingsProviderSchema = z
     typeIds: z.array(z.uuid()).readonly(),
   })
   .readonly();
-export const settingsTypeSchema = z
+const settingsTypeSchema = z
   .object({
     id: z.uuid(),
     name: z.string(),
     icon: appointmentTypeIconSchema,
     description: z.string().nullable(),
-    durationMinutes: z.number().int().positive(),
-    bufferBeforeMinutes: count,
-    bufferAfterMinutes: count,
+    ...visitTimingFields,
     active: z.boolean(),
     version: schedulingVersionSchema,
     sortOrder: z.number().int(),
@@ -344,7 +338,7 @@ export const settingsTypeSchema = z
     used: z.boolean(),
   })
   .readonly();
-export const settingsLocationSchema = z
+const settingsLocationSchema = z
   .object({
     id: z.uuid(),
     name: z.string(),

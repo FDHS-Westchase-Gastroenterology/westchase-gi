@@ -6,8 +6,12 @@ import { SidebarMenuButton } from "@/design/ui/sidebar";
 import { logoutAction } from "@/domains/staff/sign-in-actions";
 import type { PortalSessionUser } from "@/platform/session/auth";
 
-import { PortalAccountLinks, PortalNav } from "./navigation/portal-nav";
-import { PortalSidebar, SidebarToggle } from "./navigation/portal-sidebar";
+import {
+  PortalAccountLinks,
+  PortalNav,
+  PortalSidebar,
+  SidebarToggle,
+} from "./navigation/portal-nav";
 import { PortalReleaseUtility } from "./releases/portal-release-briefing";
 
 // The Front Desk Ledger: a persistent desktop index of the four work pages,

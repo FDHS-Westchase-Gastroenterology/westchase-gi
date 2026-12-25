@@ -19,9 +19,9 @@ import {
   fullyBooked,
   nearestOpen,
   openBlocks,
-} from "./card-booking-days";
-import type { OpenBlock, TakenTime } from "./card-booking-days";
-import type { CardMonthStatus } from "./use-card-month";
+} from "./card-booking-model";
+import type { OpenBlock, TakenTime } from "./card-booking-model";
+import type { CardMonthStatus } from "./use-record-booking";
 
 import "./booking.css";
 

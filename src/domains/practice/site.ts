@@ -8,7 +8,7 @@ import reviewTargets from "./review-targets.json";
 export const locales = ["en", "es", "vi", "ko", "ar"] as const;
 export type Locale = (typeof locales)[number];
 export const localeSet: ReadonlySet<string> = new Set(locales);
-export interface OfficeHours {
+interface OfficeHours {
   opens: string;
   closes: string;
 }

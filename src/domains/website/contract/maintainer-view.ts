@@ -1,12 +1,10 @@
 import type { MaintainerManagementState } from "./maintainer-operation";
 
 /** Someone who can edit and publish the website; the GitHub identity a revoke submits. */
-export type Maintainer = Readonly<GitHubMaintainer>;
+type Maintainer = Readonly<GitHubMaintainer>;
 
 /** An invitation not yet accepted; the GitHub identity a cancel submits. */
-export type PendingInvitation = Readonly<
-  Pick<GitHubMaintainerInvitation, "invitationId" | "login">
->;
+type PendingInvitation = Readonly<Pick<GitHubMaintainerInvitation, "invitationId" | "login">>;
 
 /** The staff-facing read of who can change the website, as maintainers.ts composes it. */
 export type MaintainerAccessModel =

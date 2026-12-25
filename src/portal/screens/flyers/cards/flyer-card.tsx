@@ -1,19 +1,133 @@
+"use client";
+
 import Image from "next/image";
+import type { ReactNode } from "react";
 
-import { Printer } from "@/design/icons";
-import { FlyerDownloadMenu } from "@/portal/screens/flyers/downloads/flyer-download-menu";
-import { FlyerPrintButton } from "@/portal/screens/flyers/printing/flyer-output";
-import type { ReviewFlyer } from "@/portal/screens/flyers/review-flyers";
+import { Archive, ChevronDown, Download, Printer } from "@/design/icons";
+import { Button } from "@/design/ui/button";
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuLinkItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/design/ui/menu";
+import { FlyerPrintButton, useFlyerDownload } from "@/portal/screens/flyers/printing/flyer-output";
+import {
+  archiveUrl,
+  assetUrl,
+  flyerCodeFile,
+  reviewFlyerArchiveName,
+} from "@/portal/screens/flyers/review-flyers";
+import type {
+  FlyerFiles,
+  ReviewAssetKind,
+  ReviewFlyer,
+} from "@/portal/screens/flyers/review-flyers";
 
-import { assetUrl, flyerCodeFile } from "./flyer-files";
-import type { FlyerFiles } from "./flyer-files";
+/* One flyer on the Review flyers page (issue #357; Figma 516:9469, 516:9874):
+   preview of the printed sheet, Print, and a Download menu for each held
+   asset plus a .zip when all three exist. */
 
-/* One flyer on the Review flyers page (issue #357; Figma 516:9469): a
-   small sheet of the printed flyer, its ask and its real code, over the
-   title and what the code opens. Pointing at the card or moving focus into
-   it brings up Print and Download over the preview (HIG Lists and tables:
-   a row's actions appear on hover, and stay reachable by keyboard); on a
-   touch screen they are always there. */
+const KINDS = [
+  { kind: "pdf", tag: "PDF", label: "Flyer PDF", use: "For printing at a print shop" },
+  { kind: "svg", tag: "SVG", label: "SVG", use: "For a designer; scales to any size" },
+  { kind: "png", tag: "PNG", label: "PNG", use: "For email, a slide, or social posts" },
+] as const satisfies readonly {
+  kind: ReviewAssetKind;
+  tag: string;
+  label: string;
+  use: string;
+}[];
+
+function FlyerDownloadItem({
+  href,
+  filename,
+  kind,
+  message,
+  children,
+}: Readonly<{
+  href: string;
+  filename: string;
+  kind: ReviewAssetKind | "zip";
+  message: string;
+  children: ReactNode;
+}>) {
+  const started = useFlyerDownload();
+  return (
+    <MenuLinkItem
+      href={href}
+      download={filename}
+      className="wgi-flyer-menu-item"
+      data-review-download={kind}
+      onClick={(event) => {
+        started(event, message);
+      }}
+    >
+      {children}
+    </MenuLinkItem>
+  );
+}
+
+function FlyerDownloadMenu({ flyer, files }: Readonly<{ flyer: ReviewFlyer; files: FlyerFiles }>) {
+  const offered = KINDS.filter(({ kind }) => files[kind]);
+  if (offered.length === 0) return null;
+
+  return (
+    <Menu>
+      <MenuTrigger
+        render={<Button type="button" variant="outline" className="wgi-flyer-download" />}
+        aria-label={`Download ${flyer.title}`}
+        data-testid={`review-flyer-download-${flyer.key}`}
+      >
+        <Download data-icon="inline-start" aria-hidden="true" />
+        Download
+        <ChevronDown data-icon="inline-end" aria-hidden="true" />
+      </MenuTrigger>
+      <MenuContent align="center" className="wgi-flyers-popover wgi-flyer-menu">
+        <MenuGroup aria-label="Files">
+          {offered.map(({ kind, tag, label, use }) => {
+            const { filename } = flyer.assets[kind];
+            return (
+              <FlyerDownloadItem
+                key={kind}
+                href={assetUrl(filename, true)}
+                filename={filename}
+                kind={kind}
+                message={`${label} download started for ${flyer.title}.`}
+              >
+                <span className="wgi-flyer-tag" data-kind={kind} aria-hidden="true">
+                  {tag}
+                </span>
+                <span className="wgi-flyer-menu-text">
+                  <span className="sr-only">{tag}: </span>
+                  {use}
+                </span>
+              </FlyerDownloadItem>
+            );
+          })}
+        </MenuGroup>
+        {offered.length === KINDS.length ? (
+          <>
+            <MenuSeparator />
+            <FlyerDownloadItem
+              href={archiveUrl(flyer.key)}
+              filename={reviewFlyerArchiveName(flyer)}
+              kind="zip"
+              message={`The .zip of all three files started downloading for ${flyer.title}.`}
+            >
+              <span className="wgi-flyer-tag" data-kind="zip" aria-hidden="true">
+                <Archive width={14} height={14} />
+              </span>
+              <span className="wgi-flyer-menu-text">All three, as one .zip</span>
+            </FlyerDownloadItem>
+          </>
+        ) : null}
+      </MenuContent>
+    </Menu>
+  );
+}
 
 export function FlyerCard({ flyer, files }: Readonly<{ flyer: ReviewFlyer; files: FlyerFiles }>) {
   const code = flyerCodeFile(flyer, files);

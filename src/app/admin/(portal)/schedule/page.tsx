@@ -17,10 +17,10 @@ import {
 } from "@/platform/time/week-calendar";
 import { ScheduleDayView } from "@/portal/screens/schedule/day/schedule-day";
 import { scheduleDayFor } from "@/portal/screens/schedule/day/schedule-day-model";
-import { weekProviderIds } from "@/portal/screens/schedule/grid/provider-params";
 import {
   providerChoice,
   scheduleWeekFor,
+  weekProviderIds,
 } from "@/portal/screens/schedule/grid/schedule-week-model";
 import {
   parseMonth,
@@ -28,8 +28,7 @@ import {
   scheduleMonthFor,
 } from "@/portal/screens/schedule/month/schedule-model";
 import { ScheduleMonthView } from "@/portal/screens/schedule/month/schedule-month";
-import { ScheduleEmpty } from "@/portal/screens/schedule/schedule-empty";
-import { ScheduleWeekView } from "@/portal/screens/schedule/week/schedule-week";
+import { ScheduleEmpty, ScheduleWeekView } from "@/portal/screens/schedule/week/schedule-week";
 
 export const metadata: Metadata = {
   title: "Schedule | Staff portal",

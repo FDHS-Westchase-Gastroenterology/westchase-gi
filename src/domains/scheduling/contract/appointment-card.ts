@@ -1,4 +1,6 @@
-import type { AppointmentCommandInput } from "./commands";
+import type { z } from "zod";
+
+import type { AppointmentCommandInput, appointmentStatusSchema } from "./commands";
 
 /* The week view's two click cards (issue #345; Figma section 08, H3 and
    H4): the appointment card, which reads one appointment and offers the
@@ -19,12 +21,7 @@ export type WeekBookCommand = Omit<
   "kind" | "requestVersion" | "sourceRequestId"
 >;
 
-export type WeekAppointmentStatus =
-  | "scheduled"
-  | "checked_in"
-  | "completed"
-  | "no_show"
-  | "cancelled";
+export type WeekAppointmentStatus = z.output<typeof appointmentStatusSchema>;
 
 export interface WeekAppointmentDetail {
   readonly observedAt: string;

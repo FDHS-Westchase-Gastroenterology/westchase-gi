@@ -182,15 +182,11 @@ function report(violations, what) {
     console.log(`local-only guard: clean (${what})`);
     return 0;
   }
-  const byEntry = new Map();
-  for (const v of violations) {
-    if (!byEntry.has(v.entry.path)) byEntry.set(v.entry.path, []);
-    byEntry.get(v.entry.path).push(v.path);
-  }
+  const byEntry = Map.groupBy(violations, (v) => v.entry.path);
   console.error(`\nlocal-only guard FAILED: ${violations.length} ${what} must not be committed.\n`);
-  for (const [entryPath, paths] of byEntry) {
-    const entry = paths.length;
-    console.error(`  ${entryPath}  (${entry} file${entry === 1 ? "" : "s"})`);
+  for (const [entryPath, items] of byEntry) {
+    const paths = items.map((v) => v.path);
+    console.error(`  ${entryPath}  (${paths.length} file${paths.length === 1 ? "" : "s"})`);
     for (const p of paths.slice(0, 5)) console.error(`      ${p}`);
     if (paths.length > 5) console.error(`      ... and ${paths.length - 5} more`);
   }

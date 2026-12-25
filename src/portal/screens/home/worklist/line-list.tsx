@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { Card, CardContent, CardFooter } from "@/design/ui/card";
@@ -18,6 +11,7 @@ import {
   ScrollBar,
 } from "@/design/ui/scroll-area";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/design/ui/table";
+import { useMediaQuery } from "@/design/use-media-query";
 import { requestCount, tourRowId } from "@/domains/requests/contract/home-line";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 import { useLanded } from "@/portal/parts/add-request/landed-request";
@@ -87,23 +81,6 @@ function visibleRange(viewport: HTMLElement, table: HTMLTableElement): readonly 
   return [first, last];
 }
 
-/** True on a touch screen, where the row's phone number is a dial. False on
-   the server and through hydration, so the first paint is the desktop text. */
-function useCoarsePointer(): boolean {
-  const subscribe = useCallback((onChange: () => void) => {
-    const media = window.matchMedia("(pointer: coarse)");
-    media.addEventListener("change", onChange);
-    return () => {
-      media.removeEventListener("change", onChange);
-    };
-  }, []);
-  return useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia("(pointer: coarse)").matches,
-    () => false,
-  );
-}
-
 export function LineList({
   lines,
   resetKey,
@@ -117,7 +94,7 @@ export function LineList({
   empty,
   note,
 }: LineListProps) {
-  const dial = useCoarsePointer();
+  const dial = useMediaQuery("(pointer: coarse)");
   const landed = useLanded();
   const viewportRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);

@@ -8,7 +8,7 @@ import {
   withParam,
   writeActiveFilters,
 } from "@/domains/requests/contract/filters";
-import type { ActiveFilter, FilterKey } from "@/domains/requests/contract/filters/types";
+import type { ActiveFilter, FilterKey } from "@/domains/requests/contract/filters";
 
 /* Provider-less hooks (brief §4.3): a filter's value is a pure function of
    the current search params, so this needs no context. Writes go through the
@@ -20,7 +20,7 @@ function replaceSearch(pathname: string, search: string): void {
 }
 
 /** What the bar needs: the ordered pill list plus the one mutation every editor shares. */
-export interface ActiveFilterControls {
+interface ActiveFilterControls {
   readonly active: ActiveFilter[];
   readonly setParam: (key: FilterKey, raw: string | null) => void;
   readonly clearAll: () => void;

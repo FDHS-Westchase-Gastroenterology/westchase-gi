@@ -1,24 +1,31 @@
 import {
+  CLOSURE_REASON_LABELS,
+  CONTACT_COMPLETION_LABELS,
   CONTACT_OUTCOME_LABELS,
+  followUpWhenLabel,
   formatPhoneForDisplay,
   localeLabel,
+  stateLabel,
+  telHref,
 } from "@/domains/requests/contract/format";
 import type { FullRecord } from "@/domains/requests/contract/record";
 import type { HistoryEntry } from "@/domains/requests/contract/workflow";
 import { cardDay, monthDay, practiceDate, practiceFormat } from "@/platform/time/week-calendar";
 
-import { historyEvent } from "./request-history";
-import type { HistoryIcon } from "./request-history";
-
 /* What the full-record sheet and the printed page say about a record,
-   derived from the record alone: the origin, an actor's name, the count
-   of calls in the header, the latest note, the history as dated one-line
-   rows with the detail each row's popover opens, and the one-line summary
-   of the request as submitted. Nothing here touches the DOM, React or the
-   server, so the Home sheet and the print route read the same wording. The rows reuse the history wording (request-history.ts)
-   for every kind but the two the sheet says differently: a call attempt
-   leads with its outcome and says the next call in short, and a note
-   shows its own text. */
+   derived from the record alone: contact phone parts, origin, actor names,
+   history wording, call-attempt count, latest note, dated one-line rows,
+   and request details summary. Pure and server-safe so Home's sheet and
+   the print route share one source of truth. */
+
+/** A stored phone as the contact row reads it: its tel: link and how it is shown. */
+export function phoneParts(phone: string | null): {
+  readonly tel: string | null;
+  readonly phoneDisplay: string;
+} {
+  if (phone === null || phone.trim() === "") return { tel: null, phoneDisplay: "" };
+  return { tel: telHref(phone), phoneDisplay: formatPhoneForDisplay(phone) };
+}
 
 /** The origin a website submission reads as. */
 export const WEBSITE_ORIGIN = "Website form";
@@ -33,14 +40,6 @@ export function originLabel(record: FullRecord): string {
   return "Not recorded";
 }
 
-/* An actor is a staff email; the record carries the display names of the
-   actors in its history, and an actor absent there reads as the email —
-   the rule `displayNameOrEmail` applies on the server, repeated here
-   because that helper is server-only. The ask is `Object.hasOwn`
-   rather than a value check, the way the portal's other label maps ask
-   it: the contract maps only the actors that appear in the history, so a
-   key can be absent even though the Record's type promises a string for
-   any of them. */
 export function actorLabel(names: FullRecord["actorNames"], actor: string): string {
   const key = actor.trim().toLowerCase();
   if (!Object.hasOwn(names, key)) return actor;
@@ -48,11 +47,6 @@ export function actorLabel(names: FullRecord["actorNames"], actor: string): stri
   return name !== "" ? name : actor;
 }
 
-/* Practice-local dates read through the practice's calendar: the day key
-   rows group under, the day header and a popover's next call ("Fri,
-   Sep 18"), and a row's short next-call day ("Sep 17"). The sheet's own
-   reading is the exact time a popover and a byline carry: "Fri, Sep 18,
-   4:41 PM". */
 export const exactTimeLabel = practiceFormat({
   weekday: "short",
   month: "short",
@@ -61,38 +55,121 @@ export const exactTimeLabel = practiceFormat({
   minute: "2-digit",
 });
 
-export interface HistoryFact {
+/** The portal icon a row carries; `dot` is the system's quiet mark. */
+export type HistoryIcon =
+  | "no-answer"
+  | "voicemail"
+  | "reached"
+  | "note"
+  | "closed"
+  | "booked"
+  | "undo"
+  | "reopened"
+  | "alert"
+  | "dot";
+
+interface HistoryEvent {
+  readonly icon: HistoryIcon;
+  readonly text: string;
+}
+
+type WordedEntry = Exclude<HistoryEntry, { kind: "contact_attempt" | "note" }>;
+
+function transitionEvent(
+  entry: Readonly<Extract<HistoryEntry, { kind: "transition" }>>,
+): HistoryEvent | null {
+  const callAgain =
+    entry.callAgainAt !== null && entry.callAgainAt !== ""
+      ? followUpWhenLabel(entry.callAgainAt)
+      : null;
+  switch (entry.command) {
+    case "record_contact_attempt":
+      return null;
+    case "confirm_booking_handoff":
+      return { icon: "booked", text: "Marked Scheduled — appointment booked" };
+    case "close_request":
+      return {
+        icon: "closed",
+        text: `Closed — ${entry.closureReason !== null ? CLOSURE_REASON_LABELS[entry.closureReason] : "no appointment booked"}`,
+      };
+    case "reopen_request":
+      return {
+        icon: "reopened",
+        text: `Reopened — returned to Contacted — ${callAgain !== null ? `call again ${callAgain}` : "no call-again day was set"}`,
+      };
+    case "set_call_again":
+      return {
+        icon: "dot",
+        text:
+          callAgain !== null
+            ? `Call-again day set — ${callAgain}`
+            : "Call-again day correction recorded",
+      };
+    case "record_contact_and_close":
+    case "undo_latest_transition":
+    case "classify_legacy_closure":
+      break;
+  }
+  return { icon: "dot", text: `Marked ${stateLabel(entry.to)}` };
+}
+
+export function historyEvent(entry: Readonly<WordedEntry>): HistoryEvent | null {
+  switch (entry.kind) {
+    case "created":
+      return {
+        icon: "dot",
+        text:
+          entry.origin === "staff"
+            ? "Appointment request added by staff"
+            : "Appointment request received from the website",
+      };
+    case "contact_completed":
+      return {
+        icon: "closed",
+        text: `${CONTACT_COMPLETION_LABELS[entry.outcome]} — request closed; no further contact needed`,
+      };
+    case "transition":
+      return transitionEvent(entry);
+    case "undo":
+      return { icon: "undo", text: `Undo — restored to ${stateLabel(entry.restoredState)}` };
+    case "legacy_classified":
+      return {
+        icon: "dot",
+        text:
+          entry.to === "booked"
+            ? "Record reviewed — an appointment was booked (Scheduled)"
+            : "Record reviewed — closed without an appointment",
+      };
+    case "delivery": {
+      const recipient = entry.recipient !== "" ? entry.recipient : "recipient unavailable";
+      return entry.accepted
+        ? { icon: "dot", text: `Notification email accepted for delivery — ${recipient}` }
+        : { icon: "alert", text: `Notification email failed — ${recipient}` };
+    }
+  }
+  return null;
+}
+
+interface HistoryFact {
   readonly key: string;
   readonly value: string;
 }
 
-/** What a row's popover opens to: a heading, the full wording, the facts. */
-export interface HistoryDetail {
+interface HistoryDetail {
   readonly heading: string;
-  /** The row's whole text, untruncated; a note's full text. Null for a call
-      attempt, whose heading is its outcome. */
   readonly body: string | null;
-  /** Only a note is the staff's free text, so only a note's body is redacted. */
   readonly note: boolean;
-  /** Who and when on one line under a note's heading; the other kinds say
-      them as facts. */
   readonly byline: string | null;
   readonly facts: readonly HistoryFact[];
 }
 
-/* How much a row weighs, set for each kind (#324): news leads in bold
-   ink — reaching the patient, and a failed notification email in amber —
-   a note reads in ink, and routine attempts, the system's own marks and
-   anything later undone recede to muted ink, icon and all. */
-export type HistoryEmphasis = "attention" | "strong" | "ink" | "muted";
+type HistoryEmphasis = "attention" | "strong" | "ink" | "muted";
 
 export interface HistoryRow {
   readonly id: string;
   readonly icon: HistoryIcon;
   readonly emphasis: HistoryEmphasis;
-  /** The row's first words; bold when the row is strong or escalates. */
   readonly lead: string;
-  /** What follows the lead on the same line, " · next call Sep 17". */
   readonly rest: string;
   readonly undone: boolean;
   readonly at: string;
@@ -108,15 +185,12 @@ export interface HistoryDay {
 export interface LatestNote {
   readonly id: string;
   readonly text: string;
-  /** Who wrote it and when, on one line. */
   readonly byline: string;
 }
 
 export interface RecordSections {
-  /** Calls made, counted from the recorded attempts themselves. */
   readonly attempts: number;
   readonly latestNote: LatestNote | null;
-  /** Newest day first, newest row first within a day. */
   readonly days: readonly HistoryDay[];
   readonly rowCount: number;
 }
@@ -153,11 +227,6 @@ const HEADINGS = {
   dot: "Recorded",
 } as const satisfies Record<HistoryIcon, string>;
 
-/* One row for one entry, or null for the entries the history skips: a
-   call attempt's own self-transition renders once, as its attempt. A
-   failed notification email is the history's one escalating row: it leads
-   with the failure and names the recipient after it. An attempt does not
-   record the number dialled, so its popover names the phone on file. */
 function rowFor(
   entry: HistoryEntry,
   record: Readonly<Pick<FullRecord, "actorNames" | "phone">>,
@@ -181,10 +250,7 @@ function rowFor(
         note: false,
         byline: null,
         facts: [
-          {
-            key: "Next call",
-            value: next === null ? "No call-again day set" : cardDay(next),
-          },
+          { key: "Next call", value: next === null ? "No call-again day set" : cardDay(next) },
           { key: "Number", value: formatPhoneForDisplay(record.phone) },
           ...byFacts(names, entry.actor, entry.at),
         ],
@@ -212,7 +278,6 @@ function rowFor(
   }
   const event = historyEvent(entry);
   if (event === null) return null;
-  /* The receipt and an email are the system's own, so nobody is named. */
   const actor = entry.kind === "created" || entry.kind === "delivery" ? null : entry.actor;
   const failed = entry.kind === "delivery" && !entry.accepted ? entry.recipient.trim() : null;
   return {
@@ -233,11 +298,6 @@ function rowFor(
   };
 }
 
-/* The attempts whose recorded move was later undone. One save writes the
-   attempt and its move together, but the database stamps the attempt and
-   the decision stamps the move, so the two differ by moments: an undone
-   move claims the same author's nearest attempt within a minute, and each
-   attempt is claimed once. */
 const PAIRING_WINDOW = 60_000;
 
 export function undoneAttemptIds(history: readonly HistoryEntry[]): (id: string) => boolean {
@@ -259,9 +319,6 @@ export function undoneAttemptIds(history: readonly HistoryEntry[]): (id: string)
   return (id) => claimed.has(id);
 }
 
-/* The history is one list on the record, newest first. The sheet keeps it
-   one list — notes interleaved where they were written — grouped under
-   practice-local days, and lifts the newest note out above it as well. */
 export function recordSections(record: FullRecord): RecordSections {
   let attempts = 0;
   let latestNote: LatestNote | null = null;
@@ -290,18 +347,15 @@ export function recordSections(record: FullRecord): RecordSections {
   return { attempts, latestNote, days, rowCount };
 }
 
-/** "6 attempts", or null before the first call. */
 export function attemptsLabel(attempts: number): string | null {
   if (attempts === 0) return null;
   return attempts === 1 ? "1 attempt" : `${attempts} attempts`;
 }
 
-/* The request as submitted, in one line while its disclosure is closed:
-   "Website · English · received Sun, Sep 13". */
 export function detailsSummary(record: FullRecord): string {
   const origin = originLabel(record);
   const parts = [
-    origin === "Website form" ? "Website" : origin === "Not recorded" ? null : origin,
+    origin === WEBSITE_ORIGIN ? "Website" : origin === "Not recorded" ? null : origin,
     localeLabel(record.locale),
     `received ${cardDay(record.createdAt)}`,
   ];

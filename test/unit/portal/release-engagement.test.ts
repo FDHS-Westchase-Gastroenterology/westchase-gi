@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 
-import { parsePortalReleaseEngagementRows } from "@/domains/releases/server/release-engagement-model";
+import { parsePortalReleaseEngagementRows } from "@/domains/releases/server/release-engagement";
 
 const OPENED = "2026-08-06T12:00:00+00:00";
 const VIEWED = "2026-08-06T13:00:00+00:00";

@@ -22,12 +22,7 @@ export function addAppointmentActivity(g, appts) {
   const { NOW, TYPES, staff } = g;
   const { hours, away } = g.clinic;
   const operator = staff.operator;
-  const byProviderDay = new Map();
-  for (const a of appts) {
-    const key = `${a.provider}|${a.date}`;
-    if (!byProviderDay.has(key)) byProviderDay.set(key, []);
-    byProviderDay.get(key).push(a);
-  }
+  const byProviderDay = Map.groupBy(appts, (a) => `${a.provider}|${a.date}`);
   const free = (a, date, start) => {
     const h = hours[a.provider][weekday(date)];
     if (!h || h[0] !== a.loc || isClosedDay(date) || away[a.provider]?.has(date)) return false;

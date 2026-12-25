@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
@@ -22,8 +24,6 @@ import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 import { STAFF_ROLES } from "@/platform/session/roles";
 import type { StaffRole } from "@/platform/session/roles";
 import { ADDRESS_PATTERN } from "@/platform/text/mailbox";
-
-import { sendStaffSetupLink } from "./management-email";
 
 const STAFF_BAN_DURATION = "876000h";
 
@@ -52,11 +52,16 @@ function failure(code: ManagementFailureCode, error: string): ManagementFailure 
   return { ok: false, code, error };
 }
 
-function normalizeEmail(email: string): string {
-  return email.toLowerCase();
+function staffSetupUrl(confirmationUrl: string, tokenHash: string, type: PasswordAuthFlow): string {
+  const setupUrl = new URL(confirmationUrl);
+  setupUrl.hash = new URLSearchParams({
+    token_hash: tokenHash,
+    type,
+  }).toString();
+  return setupUrl.toString();
 }
 
-async function deliverStaffSetupLink({
+async function sendStaffSetupLink({
   email,
   confirmationUrl,
   tokenHash,
@@ -68,14 +73,45 @@ async function deliverStaffSetupLink({
   tokenHash: string;
   type: PasswordAuthFlow;
   userId: string;
-}>): Promise<Exclude<InviteStaffResult, ManagementFailure>> {
-  return sendStaffSetupLink(sendPortalEmail, {
-    email,
-    confirmationUrl,
-    tokenHash,
-    type,
-    userId,
+}>): Promise<Extract<InviteStaffResult, { ok: true }>> {
+  const setupUrl = staffSetupUrl(confirmationUrl, tokenHash, type);
+  const tokenDigest = createHash("sha256").update(tokenHash).digest("hex").slice(0, 32);
+  const outcome = await sendPortalEmail({
+    purpose: "staff_invite",
+    to: email,
+    subject: "Set up your Westchase GI portal access",
+    text: [
+      "You have been invited to the Westchase GI staff portal.",
+      "Use this one-time link to choose your password:",
+      setupUrl,
+      "If the link has expired, ask a portal administrator for a new invitation. If you did not expect this invitation, contact the Westchase GI office directly.",
+    ].join("\n\n"),
+    idempotencyKey: `staff-setup/${type}/${userId}/${tokenDigest}`,
   });
+
+  return outcome.status === "accepted"
+    ? { ok: true, delivery: "accepted" }
+    : { ok: true, delivery: "failed", fallbackSetupUrl: setupUrl };
+}
+
+function normalizeEmail(email: string): string {
+  return email.toLowerCase();
+}
+
+async function generateSetupToken(
+  db: ServiceClient,
+  type: PasswordAuthFlow,
+  email: string,
+  userId: string,
+  confirmationUrl: string,
+): Promise<string | null> {
+  const { data, error } = await db.auth.admin.generateLink({
+    type,
+    email,
+    options: { redirectTo: confirmationUrl },
+  });
+  const tokenHash = data.properties?.hashed_token ?? null;
+  return error !== null || tokenHash === null || data.user.id !== userId ? null : tokenHash;
 }
 
 function authErrorCode(error: Readonly<{ code?: string }> | null): string {
@@ -181,13 +217,8 @@ export async function inviteAccount(
     return authCreateFailure(authErrorCode(createError));
   }
 
-  const { data: generated, error: linkError } = await db.auth.admin.generateLink({
-    type: "invite",
-    email,
-    options: { redirectTo: confirmationUrl },
-  });
-  const tokenHash = generated.properties?.hashed_token ?? null;
-  if (linkError !== null || tokenHash === null || generated.user.id !== user.id) {
+  const tokenHash = await generateSetupToken(db, "invite", email, user.id, confirmationUrl);
+  if (tokenHash === null) {
     return rollbackInvite(db, user.id, "unavailable", "The staff invitation could not be created.");
   }
   const { data: profile, error: profileError } = await db
@@ -224,7 +255,7 @@ export async function inviteAccount(
     return rollbackInvite(db, user.id, "unavailable", "The staff account could not be created.");
   }
 
-  return deliverStaffSetupLink({
+  return sendStaffSetupLink({
     email,
     confirmationUrl,
     tokenHash,
@@ -292,13 +323,14 @@ export async function resendInvite(
     return failure("unavailable", "The staff invitation could not be renewed.");
   }
 
-  const { data: generated, error: linkError } = await db.auth.admin.generateLink({
+  const tokenHash = await generateSetupToken(
+    db,
     type,
-    email: profile.email,
-    options: { redirectTo: confirmationUrl },
-  });
-  const tokenHash = generated.properties?.hashed_token ?? null;
-  if (linkError !== null || tokenHash === null || generated.user.id !== profile.user_id) {
+    profile.email,
+    profile.user_id,
+    confirmationUrl,
+  );
+  if (tokenHash === null) {
     return failure("unavailable", "The staff invitation could not be renewed.");
   }
   try {
@@ -322,7 +354,7 @@ export async function resendInvite(
     return failure("unavailable", "The staff invitation could not be renewed.");
   }
 
-  return deliverStaffSetupLink({
+  return sendStaffSetupLink({
     email: profile.email,
     confirmationUrl,
     tokenHash,
@@ -552,7 +584,7 @@ export async function changeRole(
 /** Row shapes mirrored from supabase/migrations. Narrow queries pass Pick<>
  * so the claimed type never exceeds the columns actually selected. */
 
-export interface StaffProfileRow {
+interface StaffProfileRow {
   id: string;
   user_id: string;
   email: string;

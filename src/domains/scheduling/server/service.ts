@@ -18,12 +18,6 @@ import {
   dayHoursUndoInputSchema,
   dayHoursUndoOutcomeSchema,
 } from "@/domains/scheduling/contract/day-hours-contracts";
-import type {
-  DayHoursCommandInput,
-  DayHoursCommandOutcome,
-  DayHoursUndoInput,
-  DayHoursUndoOutcome,
-} from "@/domains/scheduling/contract/day-hours-contracts";
 import {
   canPlaceInputSchema,
   canPlaceOutcomeSchema,
@@ -52,15 +46,11 @@ import {
   schedulingSettingsOutcomeSchema,
   settingsCommandOutcomeSchema,
 } from "@/domains/scheduling/contract/settings-contracts";
-import type {
-  SchedulingSettingsCommandInput,
-  SchedulingSettingsOutcome,
-  SettingsCommandOutcome,
-} from "@/domains/scheduling/contract/settings-contracts";
+import type { SchedulingSettingsOutcome } from "@/domains/scheduling/contract/settings-contracts";
 import { call } from "@/platform/database/call";
 import type { CallConnection } from "@/platform/database/call";
 import { checkedCall } from "@/platform/database/checked-call";
-import { callCommand } from "@/platform/database/command";
+import { checkedCommand } from "@/platform/database/command";
 import { signCommand } from "@/platform/database/command-signature";
 import type { Actor } from "@/platform/session/auth";
 import { resolveAppointmentStart } from "@/platform/time/time";
@@ -300,24 +290,17 @@ export async function readSchedulingSettings(
 
 /* One granular Settings command. The database applies the admin gate, the version check and
    the conflict scan; this layer validates the shape and signs the intent. */
-export async function executeSchedulingSettingsCommand(
-  actor: Actor,
-  input: Readonly<SchedulingSettingsCommandInput>,
-  db?: CallConnection,
-): Promise<SettingsCommandOutcome> {
-  const parsed = schedulingSettingsCommandInputSchema.safeParse(input);
-  if (!parsed.success) return INVALID;
-  return callCommand(
-    // The booking interval is the practice's, not a provider's, type's or office's.
-    parsed.data.command.kind === "set_booking_interval"
+export const executeSchedulingSettingsCommand = checkedCommand({
+  // The booking interval is the practice's, not a provider's, type's or office's.
+  name: (data) =>
+    data.command.kind === "set_booking_interval"
       ? "portal_set_booking_interval"
       : "portal_save_scheduling_settings",
-    actor,
-    { ...SIGNING, action: "settings_command", ...parsed.data },
-    settingsCommandOutcomeSchema,
-    db,
-  );
-}
+  ...SIGNING,
+  action: "settings_command",
+  input: schedulingSettingsCommandInputSchema,
+  reply: settingsCommandOutcomeSchema,
+});
 
 /* ---- One day's hours ---- */
 
@@ -333,42 +316,23 @@ export const readDayHours = checkedCall({
 /* One provider's hours for a day, or for that weekday from the day on. A dry run answers what
    the change would do and writes nothing; the database applies the admin gate, the version
    check, the office-hours bound and the stranded-booking scan. */
-export async function executeDayHoursCommand(
-  actor: Actor,
-  input: Readonly<DayHoursCommandInput>,
-  db?: CallConnection,
-): Promise<DayHoursCommandOutcome> {
-  const parsed = dayHoursCommandInputSchema.safeParse(input);
-  if (!parsed.success) return INVALID;
-  return callCommand(
-    "portal_set_provider_day_hours",
-    actor,
-    { ...SIGNING, action: "day_hours_command", ...parsed.data },
-    dayHoursCommandOutcomeSchema,
-    db,
-  );
-}
+export const executeDayHoursCommand = checkedCommand({
+  name: "portal_set_provider_day_hours",
+  ...SIGNING,
+  action: "day_hours_command",
+  input: dayHoursCommandInputSchema,
+  reply: dayHoursCommandOutcomeSchema,
+});
 
 /* Puts a provider's hours back as they were before one day-hours change, when nothing has
    changed them since. */
-export async function undoDayHoursChange(
-  actor: Actor,
-  input: Readonly<DayHoursUndoInput>,
-  db?: CallConnection,
-): Promise<DayHoursUndoOutcome> {
-  const parsed = dayHoursUndoInputSchema.safeParse(input);
-  if (!parsed.success) return INVALID;
-  const { idempotencyKey, changeId, expectedVersion } = parsed.data;
-  return callCommand(
-    "portal_undo_provider_day_hours",
-    actor,
-    {
-      ...SIGNING,
-      action: "day_hours_undo",
-      idempotencyKey,
-      command: { changeId, expectedVersion },
-    },
-    dayHoursUndoOutcomeSchema,
-    db,
-  );
-}
+export const undoDayHoursChange = checkedCommand({
+  name: "portal_undo_provider_day_hours",
+  ...SIGNING,
+  action: "day_hours_undo",
+  input: dayHoursUndoInputSchema.transform(({ idempotencyKey, changeId, expectedVersion }) => ({
+    idempotencyKey,
+    command: { changeId, expectedVersion },
+  })),
+  reply: dayHoursUndoOutcomeSchema,
+});

@@ -1,10 +1,10 @@
 import {
   activityHref,
   parseActivitySearchParams,
+  parsePage,
 } from "@/domains/activity/contract/activity-contracts";
 import type { ActivityUrlFilters } from "@/domains/activity/contract/activity-contracts";
 import { readActivity } from "@/domains/activity/server/activity";
-import { parsePage } from "@/domains/requests/contract/request-query";
 import { readProviderCatalog } from "@/domains/scheduling/server/service";
 import { requireRole } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";

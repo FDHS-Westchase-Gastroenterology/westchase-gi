@@ -1,7 +1,7 @@
 import type { PersonStanding } from "@/domains/patients/contract";
 import { shortName } from "@/domains/scheduling/hours";
 import { cardDay, practiceDate, practiceTime } from "@/platform/time/week-calendar";
-import type { StaffRequestPrefill } from "@/portal/parts/add-request/staff-request-draft";
+import type { StaffRequestPrefill } from "@/portal/parts/add-request/add-appointment-dialog";
 
 /* What the Schedule's search (issue #356) says about the people it finds:
    the part of each name the query matched, the one line under the name
@@ -25,11 +25,11 @@ function queryWords(query: string): string[] {
 }
 
 /** True when the query reads as a phone number: digits and the marks people type with them. */
-export function isPhoneQuery(query: string): boolean {
+function isPhoneQuery(query: string): boolean {
   return /\d/u.test(query) && /^[\d\s()+.-]+$/u.test(query.trim());
 }
 
-export interface NamePart {
+interface NamePart {
   readonly text: string;
   readonly matched: boolean;
 }
@@ -70,9 +70,9 @@ export function nameParts(name: string, query: string): readonly NamePart[] {
 }
 
 /** How a standing line is painted: teal for today, amber for a call that's due, else muted. */
-export type StandingTone = "today" | "due" | "quiet";
+type StandingTone = "today" | "due" | "quiet";
 
-export interface StandingLine {
+interface StandingLine {
   readonly text: string;
   readonly tone: StandingTone;
 }
@@ -135,7 +135,7 @@ export function standingLine(
 }
 
 /** "Hollis" from "hollis", "Mary Ann" from "mary ann": a typed name as the request will spell it. */
-export function typedName(query: string): string {
+function typedName(query: string): string {
   return query
     .trim()
     .split(/\s+/u)
@@ -143,7 +143,7 @@ export function typedName(query: string): string {
     .join(" ");
 }
 
-export interface StartOffer {
+interface StartOffer {
   readonly lead: string;
   readonly action: string;
 }

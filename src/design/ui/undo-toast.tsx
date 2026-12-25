@@ -4,6 +4,7 @@ import type { MouseEvent } from "react";
 import { toast } from "sonner";
 
 import { Check } from "@/design/icons";
+import { SETTLED_TOAST } from "@/design/toast-follow";
 
 /*
  * The undo toast (issue #351; Figma Ypf9ohpRcGWF5C9T9bSvWW, page 02, B5): a
@@ -42,7 +43,7 @@ export type UndoResult =
   | { readonly ok: true; readonly message: string }
   | { readonly ok: false; readonly message: string };
 
-export interface UndoToastInput {
+interface UndoToastInput {
   /** "James Okonkwo is booked". */
   readonly headline: string;
   /** "Wed, Sep 16 at 2:00 PM · Dr. John Chang, Tampa", or null. */
@@ -56,31 +57,21 @@ export interface UndoToastInput {
 const DISC =
   "grid size-7 shrink-0 place-items-center rounded-full bg-[var(--color-mint-500)] text-white";
 
+const PILL_CHROME =
+  "border-[var(--color-line-2)]! bg-white! text-[var(--color-ink)]! transition-[background-color,scale]! duration-[var(--motion-micro-duration)]! ease-[var(--motion-exit)]! hover:bg-[var(--color-mint-50)]! active:scale-[0.98]! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-[var(--color-teal-ink)]!";
+
 const CLASS_NAMES = {
   toast: "gap-3! py-3! pr-3! pl-3.5!",
   icon: "m-0! size-7! justify-center!",
   title: "font-bold! text-[var(--color-ink)]! leading-snug!",
   description: "text-[var(--color-muted-ink)]! leading-snug!",
-  actionButton: [
-    "ml-auto! h-8! rounded-full! border! border-[var(--color-line-2)]! bg-white! px-3.5!",
-    "text-[0.8125rem]! font-bold! text-[var(--color-ink)]!",
-    "transition-[background-color,scale]! duration-[var(--motion-micro-duration)]! ease-[var(--motion-exit)]!",
-    "hover:bg-[var(--color-mint-50)]! active:scale-[0.98]!",
-    "focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-[var(--color-teal-ink)]!",
-  ].join(" "),
-  closeButton: [
-    "border-[var(--color-line-2)]! bg-white! text-[var(--color-ink)]!",
-    "transition-[background-color,scale]! duration-[var(--motion-micro-duration)]! ease-[var(--motion-exit)]!",
-    "hover:bg-[var(--color-mint-50)]! active:scale-[0.98]!",
-    "focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-[var(--color-teal-ink)]!",
-  ].join(" "),
+  actionButton: `ml-auto! h-8! rounded-full! border! px-3.5! text-[0.8125rem]! font-bold! ${PILL_CHROME}`,
+  closeButton: PILL_CHROME,
 };
 
 /** What an answered toast resets, by name: Sonner merges an update over the toast it replaces. */
 const SETTLED = {
-  duration: undefined,
-  closeButton: undefined,
-  action: undefined,
+  ...SETTLED_TOAST,
   description: undefined,
   icon: undefined,
   classNames: undefined,

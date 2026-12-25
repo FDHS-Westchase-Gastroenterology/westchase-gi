@@ -1,63 +1,213 @@
 import type { CardBookCommand } from "@/domains/booking/contract";
 import type { SchedulingFailureCode } from "@/domains/scheduling/contract/commands";
-import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
+import type {
+  MonthAvailability,
+  MonthAvailabilityDay,
+  MonthAvailabilityReason,
+} from "@/domains/scheduling/contract/read-contracts";
 import { clockLabel, timeWithinDay } from "@/platform/time/record-card-time";
-import { shortDate } from "@/platform/time/week-calendar";
-
-import { dayIsOpen, dayOf } from "./card-booking-days";
-import type { TakenTime } from "./card-booking-days";
+import { calendarFormat, fullDate, shortDate } from "@/platform/time/week-calendar";
 
 /* Booking from the record card (issue #344; Figma Ypf9ohpRcGWF5C9T9bSvWW,
-   sections 09d–09f). A request linked to a patient books straight into the
-   schedule: the month read marks every day that still has an open start,
-   a day's popover lists those starts per provider, and Book sends the
-   scheduling `book` command with the request it came from. The read is
-   the truth the discs were drawn from — its type version, its today, its
-   past days — and the server re-checks every start. Days are
-   practice-local YYYY-MM-DD, months YYYY-MM, times HH:MM. */
+   sections 09d–09f): month days, open blocks, closed reasons, nearest-slot
+   recovery, squeeze-in options, draft state machine, and strip readouts.
+   Days are practice-local YYYY-MM-DD, months YYYY-MM, times HH:MM. */
 
-/* ---- Months ---- */
+/** The booking month's day popover selector, shared with sheet-coexistence. */
+export const DAY_POPOVER = ".wgi-day-popover";
 
-export function monthOf(day: string): string {
-  return day.slice(0, 7);
-}
+const weekdayName = calendarFormat({ weekday: "long" });
 
 export function addMonths(month: string, count: number): string {
   const index = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + count;
   return `${String(Math.floor(index / 12))}-${String((index % 12) + 1).padStart(2, "0")}`;
 }
 
-/** Whether a read month has no open start on any day staff could still book. */
-export function monthHasNoOpen(availability: Readonly<MonthAvailability>): boolean {
-  return availability.days.every((day) => day.past || day.open === 0);
+export function dayOf(
+  availability: Readonly<MonthAvailability> | null,
+  day: string,
+): MonthAvailabilityDay | null {
+  return availability?.days.find((row) => row.date === day) ?? null;
+}
+
+export function dayIsOpen(day: Readonly<MonthAvailabilityDay> | null): boolean {
+  return day !== null && !day.past && day.open > 0;
+}
+
+export function dayAccessibleName(
+  date: string,
+  day: Readonly<MonthAvailabilityDay> | null,
+): string {
+  if (day === null || day.past) return fullDate(date);
+  return `${fullDate(date)}, ${day.open === 0 ? "no open times" : `${String(day.open)} ${day.open === 1 ? "open time" : "open times"}`}`;
+}
+
+export interface OpenBlock {
+  readonly providerId: string;
+  readonly providerName: string;
+  readonly locationId: string;
+  readonly locationName: string;
+  readonly times: readonly { readonly time: string; readonly taken: boolean }[];
+}
+
+export interface TakenTime {
+  readonly day: string;
+  readonly providerId: string;
+  readonly locationId: string;
+  readonly time: string;
+}
+
+export function openBlocks(
+  day: Readonly<MonthAvailabilityDay>,
+  taken: Readonly<TakenTime> | null = null,
+): readonly OpenBlock[] {
+  const blocks: OpenBlock[] = [];
+  for (const entry of day.providers) {
+    if (entry.locationId === null || entry.locationName === null) continue;
+    const times = entry.open.map((start) => ({ time: start.time, taken: false }));
+    if (
+      taken !== null &&
+      taken.day === day.date &&
+      taken.providerId === entry.providerId &&
+      taken.locationId === entry.locationId &&
+      !times.some((start) => start.time === taken.time)
+    ) {
+      times.push({ time: taken.time, taken: true });
+      times.sort((a, b) => a.time.localeCompare(b.time));
+    }
+    if (times.length === 0) continue;
+    blocks.push({
+      providerId: entry.providerId,
+      providerName: entry.providerName,
+      locationId: entry.locationId,
+      locationName: entry.locationName,
+      times,
+    });
+  }
+  return blocks;
+}
+
+export function fullyBooked(day: Readonly<MonthAvailabilityDay>): readonly string[] {
+  const open = new Set(
+    day.providers.filter((entry) => entry.open.length > 0).map((entry) => entry.providerId),
+  );
+  const names = new Set<string>();
+  for (const entry of day.providers) {
+    if (entry.reason === "booked_out" && !open.has(entry.providerId)) names.add(entry.providerName);
+  }
+  return [...names];
+}
+
+export function daySubtitle(
+  day: Readonly<MonthAvailabilityDay> | null,
+  openCount: number,
+  status: "loading" | "ready" | "failed",
+): string {
+  if (day === null) return status === "failed" ? "Couldn't load open times" : "Finding open times…";
+  if (openCount === 0) return "No open times";
+  return `${String(day.open)} open · ${String(day.booked)} of ${String(day.capacity)} booked`;
+}
+
+function reasonLabel(reason: MonthAvailabilityReason | null, date: string): string {
+  if (reason === "no_hours") return `Not in on ${weekdayName(date)}s`;
+  if (reason === "time_off") return "Time off";
+  return "Fully booked";
+}
+
+export function closedReasons(
+  day: Readonly<MonthAvailabilityDay>,
+): readonly { readonly providerId: string; readonly name: string; readonly reason: string }[] {
+  const lines: { providerId: string; name: string; reason: string }[] = [];
+  const seen = new Set<string>();
+  for (const entry of day.providers) {
+    if (seen.has(entry.providerId)) continue;
+    seen.add(entry.providerId);
+    lines.push({
+      providerId: entry.providerId,
+      name: entry.providerName,
+      reason: reasonLabel(entry.reason, day.date),
+    });
+  }
+  return lines;
+}
+
+function minutesOf(time: string): number {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+}
+
+export function nearestOpen(
+  day: Readonly<MonthAvailabilityDay>,
+  taken: Readonly<TakenTime>,
+): { readonly providerId: string; readonly locationId: string; readonly time: string } | null {
+  let best: { providerId: string; locationId: string; time: string; score: number } | null = null;
+  const takenMinutes = minutesOf(taken.time);
+  for (const entry of day.providers) {
+    if (entry.locationId === null) continue;
+    const same = entry.providerId === taken.providerId;
+    for (const start of entry.open) {
+      const startMinutes = minutesOf(start.time);
+      const score =
+        (same ? 0 : 10_000) +
+        Math.abs(startMinutes - takenMinutes) * 2 +
+        (startMinutes < takenMinutes ? 1 : 0);
+      if (best === null || score < best.score)
+        best = {
+          providerId: entry.providerId,
+          locationId: entry.locationId,
+          time: start.time,
+          score,
+        };
+    }
+  }
+  return best === null
+    ? null
+    : { providerId: best.providerId, locationId: best.locationId, time: best.time };
+}
+
+export function squeezeOptions(availability: Readonly<MonthAvailability>) {
+  const offices = new Set(availability.locations.map((location) => location.id));
+  const options: {
+    readonly value: string;
+    readonly providerId: string;
+    readonly locationId: string;
+    readonly label: string;
+  }[] = [];
+  for (const provider of availability.providers) {
+    for (const location of provider.locations) {
+      if (!offices.has(location.id)) continue;
+      options.push({
+        value: `${provider.id}:${location.id}`,
+        providerId: provider.id,
+        locationId: location.id,
+        label: offices.size > 1 ? `${provider.name} · ${location.name}` : provider.name,
+      });
+    }
+  }
+  return options;
 }
 
 /* ---- The booking draft ---- */
 
-export interface BookingDraft {
+interface BookingDraft {
   readonly month: string;
-  /** Staff's pick of visit type; null leaves the read's default. */
   readonly typeId: string | null;
   readonly day: string;
   readonly providerId: string;
   readonly locationId: string;
   readonly time: string;
-  /** "Enter a time…" opened the provider and time row. */
   readonly squeeze: boolean;
-  /** A start that went to someone else between the read and Book. */
   readonly taken: TakenTime | null;
 }
 
+const CLEARED_START = { providerId: "", locationId: "", time: "", taken: null } as const;
+
 export function initialBooking(today: string): BookingDraft {
   return {
-    month: monthOf(today),
+    month: today.slice(0, 7),
     typeId: null,
     day: "",
-    providerId: "",
-    locationId: "",
-    time: "",
     squeeze: false,
-    taken: null,
+    ...CLEARED_START,
   };
 }
 
@@ -83,7 +233,6 @@ export function bookingReducer(
 ): BookingDraft {
   switch (event.type) {
     case "open":
-      /* A start chosen from a day's popover: the squeeze-in row folds away. */
       return {
         ...draft,
         day: event.day,
@@ -95,25 +244,13 @@ export function bookingReducer(
       };
     case "day":
       if (event.day === draft.day) return draft;
-      /* A squeeze-in keeps its provider and time for the new day; an open
-         start belonged to the old one. */
       return draft.squeeze
         ? { ...draft, day: event.day, taken: null }
-        : { ...draft, day: event.day, providerId: "", locationId: "", time: "", taken: null };
+        : { ...draft, day: event.day, ...CLEARED_START };
     case "squeeze":
-      /* Entering a time keeps a time already being entered; a start picked
-         from the popover goes. */
       return draft.squeeze
         ? { ...draft, day: event.day, taken: null }
-        : {
-            ...draft,
-            day: event.day,
-            squeeze: true,
-            providerId: "",
-            locationId: "",
-            time: "",
-            taken: null,
-          };
+        : { ...draft, day: event.day, squeeze: true, ...CLEARED_START };
     case "squeezeProvider":
       return { ...draft, providerId: event.providerId, locationId: event.locationId };
     case "squeezeTime":
@@ -122,11 +259,9 @@ export function bookingReducer(
       return { ...draft, month: event.month };
     case "typeId":
       if (event.typeId === draft.typeId) return draft;
-      /* A different visit length opens different starts: a picked start
-         goes, the day and a squeeze-in stay. */
       return draft.squeeze
         ? { ...draft, typeId: event.typeId, taken: null }
-        : { ...draft, typeId: event.typeId, providerId: "", locationId: "", time: "", taken: null };
+        : { ...draft, typeId: event.typeId, ...CLEARED_START };
     case "taken":
       if (draft.day === "" || draft.time === "") return draft;
       return {
@@ -145,14 +280,11 @@ export function bookingReducer(
   }
 }
 
-/** Who Book is for: a patient, a request's requester, or both. */
 export interface BookingSubject {
   readonly patientId: string | null;
-  /** The request the booking answers; null for a patient's next visit. */
   readonly request: { readonly id: string; readonly version: number } | null;
 }
 
-/** The `book` command a complete draft means, or null while Book waits. */
 export function bookCommandFor(
   draft: Readonly<BookingDraft>,
   availability: Readonly<MonthAvailability> | null,
@@ -182,18 +314,18 @@ export function bookCommandFor(
   };
 }
 
-/** A refusal that means the start itself went: re-read and offer the
-   nearest. */
 export function startWasTaken(code: SchedulingFailureCode): boolean {
   return code === "time_unavailable" || code === "provider_conflict";
 }
 
-/** Why the server refused a Book that sending again would not change: the
-   strip's value, its detail, and whether reloading the card can help. */
 export interface BookRefusal {
   readonly value: string;
   readonly detail: string;
   readonly reload: boolean;
+}
+
+function refusal(value: string, detail: string, reload = true): BookRefusal {
+  return { value, detail, reload };
 }
 
 const REFUSALS = new Map<SchedulingFailureCode, BookRefusal>([
@@ -223,59 +355,18 @@ const REFUSALS = new Map<SchedulingFailureCode, BookRefusal>([
   ["forbidden", refusal("Can't book", "Your role can't book appointments.", false)],
 ]);
 
-function refusal(value: string, detail: string, reload = true): BookRefusal {
-  return { value, detail, reload };
-}
-
-/** The refusal a code means, or null when Try again can still land it:
-   the server was unreachable or failed before it decided. */
 export function bookRefusal(code: SchedulingFailureCode): BookRefusal | null {
   return REFUSALS.get(code) ?? null;
 }
 
 /* ---- The strip's readout ---- */
 
-export interface BookingReadout {
-  readonly value: string;
-  readonly detail: string;
-}
-
-function providerName(availability: Readonly<MonthAvailability>, providerId: string): string {
-  return availability.providers.find((provider) => provider.id === providerId)?.name ?? "";
-}
-
-function locationName(availability: Readonly<MonthAvailability>, locationId: string): string {
-  return availability.locations.find((location) => location.id === locationId)?.name ?? "";
-}
-
-/** "Tue, Sep 22 · 10:30 AM" over "Yanessa Ricardo, APRN · Lutz", or null
-   while the strip still reads Choose a time. */
-export function bookingReadout(
-  draft: Readonly<BookingDraft>,
-  availability: Readonly<MonthAvailability> | null,
-): BookingReadout | null {
-  if (availability === null || draft.day === "" || !timeWithinDay(draft.time)) return null;
-  if (draft.providerId === "" || draft.locationId === "") return null;
-  return {
-    value: `${shortDate(draft.day)} · ${clockLabel(draft.time)}`,
-    detail: [
-      providerName(availability, draft.providerId),
-      locationName(availability, draft.locationId),
-    ]
-      .filter((part) => part !== "")
-      .join(" · "),
-  };
-}
-
-/* ---- The strip's right: what Book sends, or why it waits ---- */
-
 export type StripAction = "retry-read" | "next-month" | "retry-book" | "reload";
 
-export interface BookingStripLine {
+interface BookingStripLine {
   readonly label: string;
   readonly value: string;
   readonly detail: string | null;
-  /** `muted` while Book waits, `failed` in the coral ink. */
   readonly tone: "strong" | "muted" | "failed";
   readonly action: StripAction | null;
 }
@@ -284,23 +375,17 @@ function waiting(value: string, label = "Appointment", action: StripAction | nul
   return { label, value, detail: null, tone: "muted" as const, action };
 }
 
-/** The strip's readout in booking mode (Figma 09d–09e): a refused or
-   failed Book first, then a failed read, then the pick Book sends, then what the
-   month or the day still asks of staff. */
 export function bookingStripLine(
   input: Readonly<{
     draft: BookingDraft;
     availability: MonthAvailability | null;
-    /** The month's read, else the latest read of the type: what a
-       squeeze-in's provider and office are named from. */
     roster: MonthAvailability | null;
     status: "loading" | "ready" | "failed";
     bookFailed: boolean;
-    /** A Book the server refused for good. */
     refusal: BookRefusal | null;
   }>,
 ): BookingStripLine {
-  const { draft, availability, status } = input;
+  const { draft, availability, roster, status } = input;
   if (input.refusal !== null)
     return {
       label: "Appointment",
@@ -317,18 +402,32 @@ export function bookingStripLine(
       tone: "failed",
       action: "retry-book",
     };
-  const readout = bookingReadout(draft, input.roster);
-  if (readout !== null) return { label: "Appointment", ...readout, tone: "strong", action: null };
+  if (
+    roster !== null &&
+    draft.day !== "" &&
+    timeWithinDay(draft.time) &&
+    draft.providerId !== "" &&
+    draft.locationId !== ""
+  ) {
+    const provider = roster.providers.find((entry) => entry.id === draft.providerId)?.name ?? "";
+    const location = roster.locations.find((entry) => entry.id === draft.locationId)?.name ?? "";
+    return {
+      label: "Appointment",
+      value: `${shortDate(draft.day)} · ${clockLabel(draft.time)}`,
+      detail: [provider, location].filter((part) => part !== "").join(" · "),
+      tone: "strong",
+      action: null,
+    };
+  }
   if (status === "failed" && availability === null)
     return waiting("Couldn't load open times", "Appointment", "retry-read");
   if (availability === null) return waiting("Finding open times…");
   if (draft.day === "")
-    return monthHasNoOpen(availability)
+    return availability.days.every((day) => day.past || day.open === 0)
       ? waiting("No open times this month", "Appointment", "next-month")
       : waiting("Choose a time");
   if (draft.squeeze) return waiting(`${shortDate(draft.day)} · Enter a time`);
-  const day = dayOf(availability, draft.day);
-  return dayIsOpen(day)
+  return dayIsOpen(dayOf(availability, draft.day))
     ? waiting(`${shortDate(draft.day)} · Choose a time`)
     : waiting(`${shortDate(draft.day)} · Enter a time`, "No open times");
 }

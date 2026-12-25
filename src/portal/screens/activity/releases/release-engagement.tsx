@@ -98,19 +98,17 @@ export function ReleaseEngagementSection({
         </div>
       </div>
 
-      {engagement.status === "unavailable" ? (
+      {engagement.status === "unavailable" || engagement.rows.length === 0 ? (
         <div className="mt-4 rounded-[var(--radius)] border border-[var(--color-line)] bg-white px-5 py-4">
-          <p className="font-black text-[var(--color-ink)]">Engagement is unavailable</p>
-          <p className="mt-1 text-[0.88rem] leading-relaxed text-[var(--color-muted-ink)]">
-            The portal could not verify the release activity right now. The technical activity
-            record below is still available.
+          <p className="font-black text-[var(--color-ink)]">
+            {engagement.status === "unavailable"
+              ? "Engagement is unavailable"
+              : "No one has opened this update yet"}
           </p>
-        </div>
-      ) : engagement.rows.length === 0 ? (
-        <div className="mt-4 rounded-[var(--radius)] border border-[var(--color-line)] bg-white px-5 py-4">
-          <p className="font-black text-[var(--color-ink)]">No one has opened this update yet</p>
-          <p className="mt-1 text-[0.88rem] text-[var(--color-muted-ink)]">
-            Staff will appear here after they deliberately open the summary.
+          <p className="mt-1 text-[0.88rem] leading-relaxed text-[var(--color-muted-ink)]">
+            {engagement.status === "unavailable"
+              ? "The portal could not verify the release activity right now. The technical activity record below is still available."
+              : "Staff will appear here after they deliberately open the summary."}
           </p>
         </div>
       ) : (

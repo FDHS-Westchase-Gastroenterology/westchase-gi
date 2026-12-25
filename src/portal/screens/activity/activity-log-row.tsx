@@ -45,32 +45,25 @@ import {
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
-interface RowIcon {
-  readonly icon: Icon;
-  readonly tone: "plain" | "coral";
-}
-
 const APPOINTMENT_ICONS = {
-  booked: { icon: CalendarCheck, tone: "plain" },
-  moved: { icon: Clock, tone: "plain" },
-  cancelled: { icon: X, tone: "coral" },
-  checked_in: { icon: Check, tone: "plain" },
-  no_show: { icon: CircleAlert, tone: "plain" },
-  completed: { icon: ClipboardCheck, tone: "plain" },
-} as const satisfies Record<AppointmentAction, RowIcon>;
+  booked: CalendarCheck,
+  moved: Clock,
+  cancelled: X,
+  checked_in: Check,
+  no_show: CircleAlert,
+  completed: ClipboardCheck,
+} as const satisfies Record<AppointmentAction, Icon>;
 
-function iconFor(row: Readonly<ActivityRow>): RowIcon {
+function iconFor(row: Readonly<ActivityRow>): Icon {
   if (row.appointmentAction !== null) return APPOINTMENT_ICONS[row.appointmentAction];
-  if (row.category === "schedule") return { icon: Calendar, tone: "plain" };
-  if (row.category === "settings") return { icon: Settings, tone: "plain" };
-  if (row.source === "patient" || row.action === "auth.sign_in") {
-    return { icon: User, tone: "plain" };
-  }
-  if (row.action === "request.create") return { icon: Mail, tone: "plain" };
-  if (row.action === "request.call_outcome") return { icon: Phone, tone: "plain" };
-  if (row.category === "requests") return { icon: ClipboardCheck, tone: "plain" };
-  if (row.entity.startsWith("staff")) return { icon: Users, tone: "plain" };
-  return { icon: Activity, tone: "plain" };
+  if (row.category === "schedule") return Calendar;
+  if (row.category === "settings") return Settings;
+  if (row.source === "patient" || row.action === "auth.sign_in") return User;
+  if (row.action === "request.create") return Mail;
+  if (row.action === "request.call_outcome") return Phone;
+  if (row.category === "requests") return ClipboardCheck;
+  if (row.entity.startsWith("staff")) return Users;
+  return Activity;
 }
 
 /** The sentence with the patient and provider set in bold where it names them. */
@@ -105,7 +98,8 @@ function scheduleHref(row: Readonly<ActivityRow>): string | null {
 export function ActivityLogRow({ row, now }: Readonly<{ row: ActivityRow; now: Date }>) {
   const actor = activityActor(row);
   const sentence = phraseActivityRow(row, now);
-  const { icon: Glyph, tone } = iconFor(row);
+  const Glyph = iconFor(row);
+  const tone = row.appointmentAction === "cancelled" ? "coral" : "plain";
   const change = activityChange(row);
   const record = recordHref(row);
   const schedule = scheduleHref(row);

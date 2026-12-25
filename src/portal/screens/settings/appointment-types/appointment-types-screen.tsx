@@ -2,14 +2,12 @@
 
 import { cn } from "cn";
 import { Reorder, useDragControls, useReducedMotion } from "motion/react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { Ellipsis, GripVertical, Plus } from "@/design/icons";
+import { GripVertical } from "@/design/icons";
 import { base } from "@/design/motion";
-import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
 import { Switch } from "@/design/ui/switch";
 import type {
   SchedulingSettings,
@@ -18,15 +16,15 @@ import type {
 } from "@/domains/scheduling/contract/settings-contracts";
 import { shortName } from "@/domains/scheduling/hours";
 import { initialsOf } from "@/platform/text/names";
-import { PortalPageHeader } from "@/portal/parts/shell/portal-page-header";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
-import { visitLength } from "@/portal/screens/settings/shared/settings-model";
-import { useServerValue } from "@/portal/screens/settings/shared/use-server-value";
+import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
+import { ConfirmDialog } from "@/portal/screens/settings/shared/settings-dialog";
+import { SettingsHeader } from "@/portal/screens/settings/shared/settings-header";
+import { useServerValue } from "@/portal/screens/settings/shared/settings-hooks";
 import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 import { BookingIntervalBand } from "./booking-interval";
-import { DeleteTypeDialog } from "./delete-type-dialog";
 import { TypeEditorDialog } from "./type-editor-dialog";
 
 import "@/portal/screens/settings/settings.css";
@@ -55,7 +53,19 @@ function placeIn(order: readonly string[], id: string): string {
   return `${ordinal(order.indexOf(id) + 1)} of ${String(order.length)}`;
 }
 
-/** "All providers", "Dr. Chang, Dr. Awad", or "No one yet". */
+function visitLength(
+  type: Readonly<
+    Pick<SettingsType, "durationMinutes" | "bufferBeforeMinutes" | "bufferAfterMinutes">
+  >,
+): string {
+  const extras = [
+    type.bufferBeforeMinutes > 0 ? `${String(type.bufferBeforeMinutes)} before` : null,
+    type.bufferAfterMinutes > 0 ? `${String(type.bufferAfterMinutes)} after` : null,
+  ].filter((part) => part !== null);
+  const length = `${String(type.durationMinutes)} min`;
+  return extras.length === 0 ? length : `${length} + ${extras.join(", ")}`;
+}
+
 /** Who sees a type: "All providers", "Dr. Chang, Dr. Awad", or past two names
     "Dr. Chang, Dr. Awad +2" on screen with every name for a screen reader. */
 function seenByLine(seenBy: readonly SettingsProvider[], providers: readonly SettingsProvider[]) {
@@ -208,16 +218,9 @@ export function AppointmentTypesScreen({
 
   return (
     <>
-      <PortalPageHeader
+      <SettingsHeader
         title="Appointment types"
-        actions={
-          canEdit ? (
-            <Link href="?add=1" scroll={false} className="wgi-settings-command">
-              <Plus aria-hidden="true" className="size-4" />
-              Add type
-            </Link>
-          ) : null
-        }
+        action={canEdit ? { href: "?add=1", label: "Add type" } : undefined}
       />
       <div className="wgi-settings mt-6 flex flex-col gap-4">
         <BookingIntervalBand practice={settings.practice} canEdit={canEdit} send={send} />
@@ -291,13 +294,29 @@ export function AppointmentTypesScreen({
           />
         ) : null}
         {deleting === null ? null : (
-          <DeleteTypeDialog
-            type={deleting}
-            send={send}
+          <ConfirmDialog
+            testId="delete-type-dialog"
+            title={`Delete ${deleting.name}?`}
+            keepLabel="Cancel"
+            confirmLabel="Delete type"
+            busyLabel="Deleting…"
+            failure="That didn't go through. Try again."
+            confirm={async () => {
+              const outcome = await send({
+                kind: "delete_appointment_type",
+                id: deleting.id,
+                expectedVersion: deleting.version,
+              });
+              if (outcome.ok) setDeleting(null);
+              return null;
+            }}
             onClose={() => {
               setDeleting(null);
             }}
-          />
+          >
+            No appointment has used it. Staff will no longer see it when booking, and this
+            can&apos;t be undone.
+          </ConfirmDialog>
         )}
       </div>
     </>
@@ -452,17 +471,13 @@ function TypeRow({
       </span>
       <span className="flex items-center justify-center">
         {canEdit ? (
-          <Menu>
-            <MenuTrigger className="settings-row-more" aria-label={`More for ${type.name}`}>
-              <Ellipsis aria-hidden="true" width={15} height={15} />
-            </MenuTrigger>
-            <MenuContent align="end" className="min-w-44">
-              <MenuGroup>
-                <MenuItem onClick={edit}>Edit</MenuItem>
-                {type.used ? null : <MenuItem onClick={onDelete}>Delete</MenuItem>}
-              </MenuGroup>
-            </MenuContent>
-          </Menu>
+          <MoreMenu
+            label={`More for ${type.name}`}
+            items={[
+              { label: "Edit", onSelect: edit },
+              ...(type.used ? [] : [{ label: "Delete", onSelect: onDelete }]),
+            ]}
+          />
         ) : null}
       </span>
     </Reorder.Item>

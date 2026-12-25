@@ -8,7 +8,7 @@ import { crc32 } from "node:zlib";
    record (PKWARE APPNOTE 4.3). Names are ASCII, and every size stays far
    under the 4 GiB a plain (non-Zip64) archive allows. */
 
-export interface StoredFile {
+interface StoredFile {
   readonly name: string;
   readonly bytes: Uint8Array;
 }

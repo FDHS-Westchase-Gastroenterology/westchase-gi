@@ -9,7 +9,7 @@ import type { Actor } from "@/platform/session/auth";
 
 type StaffRequestInput = z.output<typeof staffRequestInputSchema>;
 
-export type StaffRequestOutcome =
+type StaffRequestOutcome =
   | { readonly ok: true; readonly requestId: string }
   | { readonly ok: false; readonly code: "conflict" | "unavailable" };
 

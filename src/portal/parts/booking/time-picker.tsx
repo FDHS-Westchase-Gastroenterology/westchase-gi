@@ -11,12 +11,13 @@ import { TimePicker as TimeWheels, TimePickerColumn } from "@/design/ui/time-pic
 import type { TimePickerOption } from "@/design/ui/time-picker";
 import type { TimeParts } from "@/platform/time/record-card-time";
 import {
+  clockLabel,
   hourOptions,
   joinTime,
   MERIDIEMS,
   minuteOptions,
-  TIME_SLOTS,
   timeParts,
+  timeWithinDay,
 } from "@/platform/time/record-card-time";
 
 import "./booking.css";
@@ -254,7 +255,7 @@ const INSTANT = { duration: 0 } as const;
 const OPENING_TIME = "09:00";
 
 function slotLabel(time: string): string {
-  return TIME_SLOTS.find((slot) => slot.value === time)?.label ?? "";
+  return timeWithinDay(time) ? clockLabel(time) : "";
 }
 
 function labelled(values: readonly string[]): readonly TimePickerOption[] {

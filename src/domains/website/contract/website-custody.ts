@@ -6,7 +6,7 @@
 // Page. Do not treat a loaded Preview, a passing deploy, or repository access
 // As proof of credential custody.
 
-export type WebsiteConnectionState = "not_configured" | "unavailable" | "connected";
+type WebsiteConnectionState = "not_configured" | "unavailable" | "connected";
 
 export const WEBSITE_CHANGE_HREF = "/admin/help#website-changes";
 
@@ -57,7 +57,7 @@ export const MAINTAINER_DISCLOSURE_INTRO =
 export const MAINTAINER_GRANT_ACCESS =
   "The practice can grant a new maintainer access to GitHub, Vercel, and Porkbun now. After the Supabase project transfer and Resend handoff are documented, it can grant those services too. The application does not need to be rebuilt, and the Supabase transfer requires no data migration.";
 
-export const WEBSITE_PROVIDER_LINKS = [
+const WEBSITE_PROVIDER_LINKS = [
   {
     id: "github",
     href: "https://github.com/FDHS-Westchase-Gastroenterology/westchase-gi",

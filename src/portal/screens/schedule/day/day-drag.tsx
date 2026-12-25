@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import type {
-  CSSProperties,
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
   RefObject,
@@ -12,6 +11,7 @@ import { createPortal } from "react-dom";
 import { CalendarX, CircleAlert } from "@/design/icons";
 import { canPlaceAppointment, readWeekAppointment } from "@/domains/scheduling/actions";
 import type { WeekAppointmentOutcome } from "@/domains/scheduling/actions";
+import type { CssVars } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 
 import { dropTargetAt, liftedLine, localVerdict, readoutFor, targetKey } from "./day-drag-model";
 import type { DropTarget, DropVerdict } from "./day-drag-model";
@@ -35,8 +35,6 @@ import "./schedule-day.css";
      through can_place, one question at a time, and only for where the card
      rests. Escape returns the card. */
 
-type CssVars = CSSProperties & Record<`--${string}`, string | number>;
-
 /** Travel, in CSS pixels, before a press becomes a drag. */
 const DRAG_SLOP = 4;
 /** How long the card rests over a time before the server is asked about it. */
@@ -44,7 +42,7 @@ const ASK_AFTER_MS = 90;
 /** The return's fallback when no transitionend arrives. */
 const RETURN_FALLBACK_MS = 600;
 
-export interface Lifted {
+interface Lifted {
   readonly cell: DayAppointmentCell;
   /** The block's box when it was lifted: the card is drawn from it. */
   readonly rect: Readonly<{ left: number; top: number; width: number; height: number }>;
@@ -296,6 +294,8 @@ export function useDayDrag({
     const block = handle.parentElement;
     if (block === null) return;
     const { pointerId, clientX: startX, clientY: startY } = event;
+    const controller = new AbortController();
+    const { signal } = controller;
     let dragging = false;
 
     const move = (moved: PointerEvent) => {
@@ -326,10 +326,7 @@ export function useDayDrag({
       sendHome();
     };
     function stop() {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
-      window.removeEventListener("keydown", key, true);
+      controller.abort();
       const live = session.current;
       if (live?.askTimer != null) window.clearTimeout(live.askTimer);
       if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
@@ -368,10 +365,10 @@ export function useDayDrag({
       });
     }
 
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
-    window.addEventListener("keydown", key, true);
+    window.addEventListener("pointermove", move, { signal });
+    window.addEventListener("pointerup", up, { signal });
+    window.addEventListener("pointercancel", up, { signal });
+    window.addEventListener("keydown", key, { capture: true, signal });
   }
 
   function onClickCapture(event: ReactMouseEvent<HTMLElement>) {

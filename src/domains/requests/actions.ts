@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
 import { requireRole } from "@/platform/session/auth";
 import { nullWhenUnavailable } from "@/platform/session/availability";
 
@@ -15,8 +14,7 @@ import type { CreateStaffRequestResult, IntakeField, StaffRequestDraft } from ".
 import { requestIdSchema } from "./contract/record";
 import type { FullRecord } from "./contract/record";
 import { addNote, executeRequestCommand } from "./server/commands";
-import { lineFor } from "./server/home-line-for";
-import { fetchWorkedRow } from "./server/queue";
+import { readHomeLine } from "./server/home-line-for";
 import { fetchFullRecords } from "./server/record-reads";
 import { createRequest } from "./server/staff-request";
 
@@ -66,7 +64,7 @@ export async function addRequestNote(
   return { ok: true, message: "Note added." };
 }
 
-export type ReadFullRecordResult =
+type ReadFullRecordResult =
   | { readonly ok: true; readonly record: FullRecord }
   | { readonly ok: false; readonly code: "not_found" | "unavailable" };
 
@@ -149,7 +147,7 @@ export async function createStaffRequest(
   return { ok: true, requestId: created.requestId, name: input.data.name };
 }
 
-export type WeekRecordLineResult =
+type WeekRecordLineResult =
   | { readonly ok: true; readonly line: HomeLine }
   | { readonly ok: false; readonly code: "not_found" | "unavailable" };
 
@@ -159,11 +157,9 @@ export type WeekRecordLineResult =
 export async function readWeekRecordLine(requestId: string): Promise<WeekRecordLineResult> {
   await requireRole("staff", { unauthenticated: "throw" });
   if (!z.uuid().safeParse(requestId).success) return { ok: false, code: "not_found" };
-  const now = new Date();
   try {
-    const [row, names] = await Promise.all([fetchWorkedRow(requestId, now), fetchStaffNameMap()]);
-    if (row === null) return { ok: false, code: "not_found" };
-    return { ok: true, line: lineFor(row, now, names) };
+    const line = await readHomeLine(requestId, new Date());
+    return line === null ? { ok: false, code: "not_found" } : { ok: true, line };
   } catch {
     return { ok: false, code: "unavailable" };
   }

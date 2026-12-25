@@ -347,3 +347,11 @@ export const LogOut = icon(
     <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
   </>,
 );
+
+export const ListFilter = icon(
+  <>
+    <path d="M3 6h18" />
+    <path d="M7 12h10" />
+    <path d="M11 18h4" />
+  </>,
+);

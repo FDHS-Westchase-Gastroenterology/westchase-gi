@@ -1,42 +1,46 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
-import { Check, Minus } from "@/design/icons";
+import { Check, ChevronRight, Minus } from "@/design/icons";
 import type { FilterKey, MultiSelectFilterParam } from "@/domains/requests/contract/filters";
 
 import "./request-filters.css";
 
-/* The editor's option rows: the "Any …" escape row and the multi-select
-   checkbox rows, shared by every multi-select dimension and by the Received
-   presets. */
+/* The editor's option rows: the checkable tick row ("Any …", Received
+   presets, Custom range) and the multi-select checkbox rows. */
 
 const BOX_MARK = { width: 10, height: 10, strokeWidth: 3.2 };
 
 type SetParam = (key: FilterKey, raw: string | null) => void;
 
-export function RowTick() {
-  return <Check width={13} height={13} strokeWidth={2.6} />;
-}
-
-export function AnyRow({
+export function TickRow({
   label,
   checked,
-  onChoose,
-}: Readonly<{ label: string; checked: boolean; onChoose: () => void }>) {
+  muted = false,
+  chevron = false,
+  onClick,
+}: Readonly<{
+  label: string;
+  checked: boolean;
+  muted?: boolean;
+  chevron?: boolean;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+}>) {
   return (
     <div className="wgi-editor-opt">
       <button
         type="button"
-        data-muted="true"
+        data-muted={muted ? "true" : undefined}
         className="wgi-editor-row"
         aria-pressed={checked}
-        onClick={onChoose}
+        onClick={onClick}
       >
         <span aria-hidden="true" className="wgi-editor-tick">
-          {checked ? <RowTick /> : null}
+          {checked ? <Check width={13} height={13} strokeWidth={2.6} /> : null}
         </span>
         {label}
+        {chevron ? <ChevronRight data-chevron="true" width={14} height={14} /> : null}
       </button>
     </div>
   );
@@ -127,10 +131,11 @@ export function MultiSelectRows({
 
   return (
     <>
-      <AnyRow
+      <TickRow
         label={def.anyLabel}
         checked={allChecked}
-        onChoose={() => {
+        muted
+        onClick={() => {
           commit(allValues);
         }}
       />

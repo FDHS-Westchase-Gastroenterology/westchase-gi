@@ -1,15 +1,25 @@
 import { parseArgs } from "node:util";
 
-import { generateScenario, summarizeRequests } from "./dev-patients-scenarios.mjs";
-import { seedState } from "./dev-patients-state.mjs";
-import { createSeedStore, scopeBlockers, scopeSnapshot, seedRows } from "./dev-patients-store.mjs";
+import {
+  createSeedStore,
+  scopeBlockers,
+  scopeSnapshot,
+  seedRows,
+  seedState,
+} from "./dev-patients-store.mjs";
+import {
+  generateScenario,
+  recoverFixtures,
+  regenerateFixtures,
+  summarizeRequests,
+  verifyFixtures,
+} from "./dev-patients-workflow.mjs";
 import {
   assertWriteIntent,
   checkoutInfo,
   loadSeedEnvironment,
   resolveDevTarget,
-} from "./dev-patients-target.mjs";
-import { recoverFixtures, regenerateFixtures, verifyFixtures } from "./dev-patients-workflow.mjs";
+} from "./fixtures/targets.mjs";
 
 const HELP = `Development appointment fixtures (never Production)
 

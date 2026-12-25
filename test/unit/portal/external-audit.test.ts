@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import type { AuditEntry } from "@/domains/activity/contract/audit-entry";
+import type { AuditEntry } from "@/domains/activity/contract/activity-contracts";
 import { beginExternalAudit, finishExternalAudit } from "@/domains/activity/server/audit";
 import {
   externalAuditSummary,

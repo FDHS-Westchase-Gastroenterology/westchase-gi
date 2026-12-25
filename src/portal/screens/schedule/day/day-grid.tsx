@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from "react";
+import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 
 import { Check } from "@/design/icons";
 import { PopoverTrigger } from "@/design/ui/popover";
@@ -10,12 +10,12 @@ import { practiceTime } from "@/platform/time/week-calendar";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
 import type { WeekCardPayload } from "@/portal/screens/schedule/appointments/week-cards";
 import { nowOffset } from "@/portal/screens/schedule/grid/week-hours";
-import { useMinuteClock } from "@/portal/screens/schedule/navigation/minute-clock";
+import { useMinuteClock } from "@/portal/screens/schedule/navigation/schedule-toolbar";
+import type { CssVars } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 import { useOpenRecordVisits } from "@/portal/screens/schedule/search/schedule-people";
 
 import { DropMark, LiftedCard, useDayDrag } from "./day-drag";
 import type { DayDrag, DayDropHandler } from "./day-drag";
-import { moveFor, nextCell } from "./day-keyboard";
 import type {
   DayAppointmentCell,
   DayCell,
@@ -36,7 +36,7 @@ import "./schedule-day.css";
      starts until it ends, the window the server accepts; pointing at the
      block or focusing it shows the pill.
    - The day is one focus group: Tab enters it once, at the last block it
-     left, and the arrows move through it (day-keyboard.ts). Return or
+     left, and the arrows move through it. Return or
      Space opens the focused block's card, as a click does.
    - A scheduled visit that has not started can be dragged to another time
      or provider (day-drag.tsx); its block stays behind as a ghost and the
@@ -44,7 +44,51 @@ import "./schedule-day.css";
    - The now line and the Check in window follow the browser's clock; the
      rest is the day read the server rendered. */
 
-type CssVars = CSSProperties & Record<`--${string}`, string | number>;
+type DayMove = "up" | "down" | "left" | "right";
+
+const ARROW_MOVES: Readonly<Partial<Record<string, DayMove>>> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+};
+
+/** How far a cell is from a minute: zero when the minute falls inside it. */
+function minuteDistance(cell: Readonly<DayCell>, minute: number): number {
+  if (minute < cell.top) return cell.top - minute;
+  if (minute >= cell.top + cell.height) return minute - (cell.top + cell.height) + 1;
+  return 0;
+}
+
+/** The index of the cell an arrow move lands on, or `current` when there is nowhere to go. */
+function nextCell(cells: readonly Readonly<DayCell>[], current: number, move: DayMove): number {
+  const from = cells.at(current);
+  if (from === undefined) return current;
+
+  if (move === "up" || move === "down") {
+    const step = move === "up" ? -1 : 1;
+    for (let index = current + step; index >= 0 && index < cells.length; index += step)
+      if (cells[index].lane === from.lane) return index;
+    return current;
+  }
+
+  const lanes = [...new Set(cells.map((cell) => cell.lane))].toSorted((a, b) => a - b);
+  const position = lanes.indexOf(from.lane) + (move === "left" ? -1 : 1);
+  if (position < 0 || position >= lanes.length) return current;
+  const lane = lanes[position];
+
+  let best = current;
+  let bestDistance = Infinity;
+  cells.forEach((cell, index) => {
+    if (cell.lane !== lane) return;
+    const gap = minuteDistance(cell, from.top);
+    if (gap < bestDistance) {
+      best = index;
+      bestDistance = gap;
+    }
+  });
+  return best;
+}
 
 function place(values: Readonly<Record<`--${string}`, number>>): CssVars {
   return { ...values };
@@ -54,22 +98,13 @@ function cellKey(cell: Readonly<DayCell>): string {
   return cell.kind === "appointment" ? cell.id : cell.key;
 }
 
-function cellDomId(baseId: string, cell: Readonly<DayCell>): string {
-  return `${baseId}-${cellKey(cell)}`;
-}
-
 function canCheckIn(cell: Readonly<DayAppointmentCell>, now: number | null): boolean {
   return (
     now !== null && cell.checkIn !== null && cell.checkIn.from <= now && now <= cell.checkIn.until
   );
 }
 
-/** "11:45 AM" → "11:45": the gutter's pill drops the half of day the hours already say. */
-function clockOnly(now: number): string {
-  return practiceTime(new Date(now).toISOString()).replace(/\s?[AP]M$/u, "");
-}
-
-export interface DayGridProps {
+interface DayGridProps {
   readonly view: ScheduleDay;
   readonly baseId: string;
   readonly card: PopoverHandle<WeekCardPayload>;
@@ -112,15 +147,15 @@ export function DayGrid(props: DayGridProps) {
   };
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const move = moveFor(event.key);
-    if (move === null || event.metaKey || event.ctrlKey || event.altKey) return;
+    const move = ARROW_MOVES[event.key];
+    if (move === undefined || event.metaKey || event.ctrlKey || event.altKey) return;
     event.preventDefault();
     onArrow();
     const index = nextCell(view.cells, activeIndex, move);
     const next = view.cells.at(index);
     if (next === undefined) return;
     setActiveKey(cellKey(next));
-    document.getElementById(cellDomId(baseId, next))?.focus();
+    document.getElementById(`${baseId}-${cellKey(next)}`)?.focus();
   }
 
   return (
@@ -197,7 +232,9 @@ export function DayGrid(props: DayGridProps) {
                 aria-hidden="true"
                 style={place({ "--top": nowTop })}
               >
-                <span className="wgi-dayview-now-time">{clockOnly(now)}</span>
+                <span className="wgi-dayview-now-time">
+                  {practiceTime(new Date(now).toISOString()).replace(/\s?[AP]M$/u, "")}
+                </span>
               </span>
             )}
           </div>
@@ -257,7 +294,7 @@ function DayCellView({
 }: CellViewProps) {
   const recordOpen = useOpenRecordVisits();
   const shared = {
-    id: cellDomId(baseId, cell),
+    id: `${baseId}-${cellKey(cell)}`,
     handle: card,
     tabIndex: active ? 0 : -1,
     "aria-label": cell.label,

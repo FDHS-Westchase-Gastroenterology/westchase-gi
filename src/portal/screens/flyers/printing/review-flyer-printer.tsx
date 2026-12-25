@@ -1,19 +1,20 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect } from "react";
 
 import {
   PortalFeedbackMessage,
   PortalFeedbackProvider,
 } from "@/portal/parts/shell/feedback/portal-feedback";
 import { FlyerCard } from "@/portal/screens/flyers/cards/flyer-card";
-import { assetUrl, flyerCodeFile } from "@/portal/screens/flyers/cards/flyer-files";
-import type { FlyerFiles } from "@/portal/screens/flyers/cards/flyer-files";
-import type { ReviewFlyer, ReviewTargetKey } from "@/portal/screens/flyers/review-flyers";
+import { assetUrl, flyerCodeFile } from "@/portal/screens/flyers/review-flyers";
+import type {
+  FlyerFiles,
+  ReviewFlyer,
+  ReviewTargetKey,
+} from "@/portal/screens/flyers/review-flyers";
 
-import { FEEDBACK_SOURCE } from "./flyer-output";
-import { clearPrintMarks } from "./print-marks";
+import { FEEDBACK_SOURCE, usePrintMarks } from "./flyer-output";
 import { PrintSeveralMenu } from "./print-several-menu";
 
 import "@/portal/screens/flyers/review-flyers.css";
@@ -95,21 +96,7 @@ function ReviewFlyerPrinterBody({
   flyers,
   files,
 }: Readonly<{ flyers: readonly ReviewFlyer[]; files: ReviewFlyerFiles }>) {
-  useEffect(() => {
-    const beforePrint = () => {
-      const currentPrint = document.body.dataset.reviewFlyerPrint;
-      if (currentPrint === undefined || currentPrint === "") {
-        document.body.dataset.reviewFlyerPrint = "practice";
-      }
-    };
-    window.addEventListener("beforeprint", beforePrint);
-    window.addEventListener("afterprint", clearPrintMarks);
-    return () => {
-      window.removeEventListener("beforeprint", beforePrint);
-      window.removeEventListener("afterprint", clearPrintMarks);
-      clearPrintMarks();
-    };
-  }, []);
+  usePrintMarks();
 
   const printable = flyers.flatMap((flyer) => {
     const code = flyerCodeFile(flyer, files[flyer.key] ?? NO_FILES);

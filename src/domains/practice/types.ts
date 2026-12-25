@@ -31,7 +31,7 @@ export interface BlogPost {
   sections: ContentSection[];
 }
 
-export type EducationGroup = "procedures" | "conditions";
+type EducationGroup = "procedures" | "conditions";
 
 export interface EducationTopic {
   /** Route slug, e.g. "colonoscopy". */

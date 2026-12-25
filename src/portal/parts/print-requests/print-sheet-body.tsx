@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, RefObject } from "react";
 
+import { buttonVariants } from "@/design/ui/button-variants";
 import { Checkbox } from "@/design/ui/checkbox";
 import { Kbd, KbdGroup } from "@/design/ui/kbd";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/design/ui/table";
 import { TableRovingBody, TableRovingControl, TableRovingRow } from "@/design/ui/table-roving";
 import { readActiveFilters, withParam } from "@/domains/requests/contract/filters";
 import type { ActiveFilter, FilterKey } from "@/domains/requests/contract/filters";
-import { applyFilters, closedTailCut } from "@/domains/requests/contract/home-line";
+import { applyFilters, closedTailCut, requestCount } from "@/domains/requests/contract/home-line";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
+import { PRINT_ID_LIMIT, printPacketIdsHref } from "@/domains/requests/contract/print-selection";
 import { LineStatusBadge } from "@/portal/parts/request-filters/badge";
 import { FilterBar } from "@/portal/parts/request-filters/filter-bar";
 import {
@@ -22,7 +24,6 @@ import { useFilterEditing } from "@/portal/parts/request-filters/use-filter-edit
 
 import { PrintPreview, usePreviewRead } from "./print-preview";
 import { chosenBefore, isPrintable, oldestFirst, useShownRows } from "./print-rows";
-import { PrintSheetFooter } from "./print-sheet-footer";
 
 import "./print-requests.css";
 import "@/portal/parts/request-filters/request-filters.css";
@@ -301,5 +302,74 @@ export function PrintSheetBody({
 
       <PrintSheetFooter total={rows.length} chosen={chosen} printRef={printRef} onClose={onClose} />
     </div>
+  );
+}
+
+function printSummary(total: number, chosen: number): string {
+  if (total === 0) return "No requests";
+  if (chosen > PRINT_ID_LIMIT) {
+    return `${chosen} chosen · Print up to ${PRINT_ID_LIMIT} at a time`;
+  }
+  if (chosen === 0) return `None of ${requestCount(total)} chosen`;
+  const pages = chosen === 1 ? "1 page" : `${chosen} pages`;
+  const head = chosen === total ? requestCount(total) : `${chosen} of ${requestCount(total)}`;
+  return `${head} · ${pages} · oldest first`;
+}
+
+function PrintSheetFooter({
+  total,
+  chosen,
+  printRef,
+  onClose,
+}: Readonly<{
+  total: number;
+  chosen: readonly Line[];
+  printRef: RefObject<HTMLAnchorElement | null> | null;
+  onClose: () => void;
+}>) {
+  return (
+    <footer className="wgi-glass-footer wgi-print-footer">
+      <p className="wgi-print-summary" data-testid="print-summary">
+        {printSummary(total, chosen.length)}
+      </p>
+      <button
+        type="button"
+        data-glass="secondary"
+        className={buttonVariants({ variant: "outline" })}
+        onClick={onClose}
+      >
+        Cancel
+      </button>
+      {isPrintable(chosen.length) ? (
+        /* A plain anchor, never a prefetching Link: the packet route
+           records a print audit when it renders. */
+        <a
+          ref={printRef}
+          href={printPacketIdsHref(
+            chosen.map((line) => line.id),
+            true,
+          )}
+          target="_blank"
+          rel="noopener"
+          data-slot="button"
+          data-glass="primary"
+          data-testid="print-requests-submit"
+          className={buttonVariants()}
+          onClick={onClose}
+        >
+          Print {requestCount(chosen.length)}
+        </a>
+      ) : (
+        <button
+          type="button"
+          disabled
+          data-glass="primary"
+          data-testid="print-requests-submit"
+          className={buttonVariants()}
+        >
+          Print
+        </button>
+      )}
+    </footer>
   );
 }

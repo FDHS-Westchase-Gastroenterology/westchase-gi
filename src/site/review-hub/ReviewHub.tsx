@@ -6,21 +6,13 @@ import { useState, useSyncExternalStore } from "react";
 
 import { ExternalLink, Facebook, Globe, MessageSquare, Phone, Star } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
-import { site, localeSet } from "@/domains/practice/site";
+import { localeNames, locales, localeSet, site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 
 // The hub speaks every language the practice serves, on one URL, without a
 // Page reload. Printed master QRs stay valid while this encoded hub URL is
 // Maintained. Strings stay local to this file so the page works standalone;
 // The language set is the site's, so a new locale cannot ship without hub strings.
-
-const LANGS: { code: Locale; native: string }[] = [
-  { code: "en", native: "English" },
-  { code: "es", native: "Español" },
-  { code: "vi", native: "Tiếng Việt" },
-  { code: "ko", native: "한국어" },
-  { code: "ar", native: "العربية" },
-];
 
 interface Strings {
   heading: string;
@@ -165,22 +157,22 @@ export function ReviewHub() {
 
       {/* Language pills. Each pill is typeset in its own script. */}
       <nav aria-label={t.languageLabel} className="mt-6 flex flex-wrap justify-center gap-2">
-        {LANGS.map((l) => (
+        {locales.map((code) => (
           <button
-            key={l.code}
+            key={code}
             type="button"
-            lang={l.code}
-            aria-pressed={lang === l.code}
+            lang={code}
+            aria-pressed={lang === code}
             onClick={() => {
-              setPicked(l.code);
+              setPicked(code);
             }}
             className={`rounded-full px-3.5 py-1.5 text-[0.9rem] font-bold transition-colors ${
-              lang === l.code
+              lang === code
                 ? "bg-[var(--color-navy)] text-[var(--color-on-dark)]"
                 : "bg-white text-[var(--color-body)] shadow-[inset_0_0_0_1.5px_var(--color-line-2)] hover:bg-[var(--color-mint)]"
             }`}
           >
-            {l.native}
+            {localeNames[code]}
           </button>
         ))}
       </nav>

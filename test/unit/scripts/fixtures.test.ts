@@ -17,7 +17,6 @@ import {
 import { generateDemoData } from "../../../scripts/demo-data/generate.mjs";
 import { clinicianRoster } from "../../../scripts/demo-data/roster.mjs";
 import { scopeBlockers, seedRows } from "../../../scripts/dev-patients-store.mjs";
-import { assertWriteIntent, resolveDevTarget } from "../../../scripts/dev-patients-target.mjs";
 import {
   countsFromEnv,
   generatePatients,
@@ -35,7 +34,12 @@ import {
   isMockEmail,
   isStrandedTestEmail,
 } from "../../../scripts/fixtures/fictional.mjs";
-import { safeOrigin, seedPortalConfig } from "../../../scripts/fixtures/targets.mjs";
+import {
+  assertWriteIntent,
+  resolveDevTarget,
+  safeOrigin,
+  seedPortalConfig,
+} from "../../../scripts/fixtures/targets.mjs";
 
 const REF = "previewrefbbbbbbbbbb";
 const PROD_REF = "productionrefaaaaaaa";

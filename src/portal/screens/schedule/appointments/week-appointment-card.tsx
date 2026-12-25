@@ -32,7 +32,7 @@ import {
 } from "./week-card-model";
 import type { LeadCommand, MoreCommand } from "./week-card-model";
 import { CardError, useCommand } from "./week-card-parts";
-import type { CardHandlers, RecordHint, Said } from "./week-card-parts";
+import type { DoneHandler, RecordHint, Said } from "./week-card-parts";
 
 import "@/portal/screens/schedule/week/schedule-week.css";
 import "@/portal/parts/request-filters/request-filters.css";
@@ -40,6 +40,11 @@ import "@/portal/parts/request-filters/request-filters.css";
 /* ---- The appointment card ---- */
 
 type Face = "details" | "reschedule" | "cancel";
+
+interface CardHandlers {
+  readonly onDone: DoneHandler;
+  readonly onOpenRecord: (patient: RecordHint, appointmentId: string) => void;
+}
 
 export function AppointmentCard({
   cell,
@@ -137,7 +142,7 @@ function AppointmentDetails({
   ) {
     command.run(
       async (idempotencyKey) => weekAppointmentCommand({ idempotencyKey, command: next }),
-      { subject: detail.patientName, rest, detail: line, detailAfter: after },
+      { headline: `${detail.patientName}${rest}`, detail: line, detailAfter: after },
     );
   }
 

@@ -3,28 +3,8 @@
    from wgi-paints.css; the sizes below are the frame's. Unlayered, like
    the portal's other stylesheets, so it outranks the workbench's base outline. */
 
-.wgi-schedule {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  max-width: 76rem;
-  margin: 0 auto;
-  color: var(--color-body);
-}
-
-/* The frames' canvas: 32px above the heading and 48px either side, so the
-   page is 1056px wide at 1440×900 (W1, S1). It replaces the shell's
-   padding rather than adding to it; below the docked sidebar the shell's
-   own padding stands. Print keeps the workbench's zero padding, which is
-   !important there. */
-@media (min-width: 60rem) {
-  .portal-content:has(> .wgi-schedule) {
-    padding: 2rem 3rem 1.5rem;
-  }
-}
-
 /* While a move to another view or date waits on the server
-   (schedule-navigation.tsx), the view on screen reads as on its way out,
+   (schedule-toolbar.tsx), the view on screen reads as on its way out,
    in the in-progress ink its buttons use. The header keeps full ink: the
    switch in it already shows where the move is going. The fade waits a
    base beat, so a move that lands quickly never dims, and the next view
@@ -38,22 +18,7 @@
   transition: opacity var(--motion-base-duration) var(--motion-standard) var(--motion-base-duration);
 }
 
-.wgi-schedule :where(a, button, input, [tabindex]):focus-visible {
-  outline: none;
-  box-shadow:
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
-}
-
 /* ---------- Header ---------- */
-
-.wgi-schedule-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem 1.5rem;
-}
 
 .wgi-schedule-nav,
 .wgi-schedule-tools {
@@ -69,16 +34,7 @@
   gap: 0.75rem;
 }
 
-/* The title is set in the body sans (Lato) as the frames draw it, not the
-   display serif the portal's heading base rule gives an h1. */
 .wgi-schedule-title {
-  margin: 0;
-  color: var(--wgi-name-ink);
-  font-family: var(--font-body), Arial, sans-serif;
-  font-size: 2.25rem;
-  font-weight: 700;
-  letter-spacing: -0.54px;
-  line-height: 1.1;
   white-space: nowrap;
 }
 
@@ -129,34 +85,10 @@
   transform: scale(0.98);
 }
 
-/* The patient search (issue #356, schedule-search.tsx): a pill that
-   takes the frame's navy edge while it holds focus, in place of the
-   portal's teal ring, so the field and its results read as one tool. */
+/* The patient search (issue #356, schedule-search.tsx): shared pill chrome in
+   screen-chrome.css; Schedule keeps its narrower 15rem width and inherited ink. */
 .wgi-schedule-search {
-  display: flex;
   width: 15rem;
-  height: 2.625rem;
-  box-sizing: border-box;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0 0.875rem;
-  border: 1px solid var(--wgi-chip-stroke);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--wgi-label-ink);
-}
-
-.wgi-schedule-search svg {
-  flex: none;
-}
-
-.wgi-schedule-search:focus-within {
-  border-color: var(--color-navy-800);
-  box-shadow: inset 0 0 0 1px var(--color-navy-800);
-}
-
-.wgi-schedule .wgi-schedule-search input:focus-visible {
-  box-shadow: none;
 }
 
 /* On a phone the header's two rows wrap rather than run off the page:
@@ -193,24 +125,8 @@
   }
 }
 
-/* A ui/input (motion none) set into the pill: the pill draws the field,
-   so the recipe's own box, step and disabled dimming stand down. */
 .wgi-schedule-search input {
-  min-width: 0;
-  min-height: 0;
-  flex: 1;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
   color: inherit;
-  font: inherit;
-  font-size: 0.9375rem;
-}
-
-.wgi-schedule-search input::placeholder {
-  color: var(--wgi-label-ink);
-  opacity: 1;
 }
 
 .wgi-schedule-search input::-webkit-search-cancel-button {
@@ -615,7 +531,8 @@
     0 1px 1px rgb(17 43 64 / 12%);
 }
 
-.wgi-day-preview-arrow {
+.wgi-day-preview-arrow,
+.wgi-week-card-arrow {
   width: 10px;
   height: 10px;
   border: 1px solid var(--wgi-rule);
@@ -623,25 +540,25 @@
   transform: rotate(45deg);
 }
 
-.wgi-day-preview-arrow[data-side="right"] {
+:is(.wgi-day-preview-arrow, .wgi-week-card-arrow)[data-side="right"] {
   left: -6px;
   border-top-color: transparent;
   border-right-color: transparent;
 }
 
-.wgi-day-preview-arrow[data-side="left"] {
+:is(.wgi-day-preview-arrow, .wgi-week-card-arrow)[data-side="left"] {
   right: -6px;
   border-bottom-color: transparent;
   border-left-color: transparent;
 }
 
-.wgi-day-preview-arrow[data-side="bottom"] {
+:is(.wgi-day-preview-arrow, .wgi-week-card-arrow)[data-side="bottom"] {
   top: -6px;
   border-right-color: transparent;
   border-bottom-color: transparent;
 }
 
-.wgi-day-preview-arrow[data-side="top"] {
+:is(.wgi-day-preview-arrow, .wgi-week-card-arrow)[data-side="top"] {
   bottom: -6px;
   border-top-color: transparent;
   border-left-color: transparent;

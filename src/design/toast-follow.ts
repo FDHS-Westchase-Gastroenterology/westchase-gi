@@ -7,10 +7,10 @@
    the working toast and the form says what went wrong; a surface with no
    form to point at (the request work panel) reads the failure off the
    rejection. The home record card keeps its own follower with the card's
-   richer failure shape (record-card-save.ts). */
+   richer failure shape (use-record-commit.ts). */
 
 /** A result that did not succeed, carried as the rejection the toast follows; its message is the sentence the surface would say. */
-export class Rejected extends Error {
+class Rejected extends Error {
   constructor(message: string, options?: Readonly<ErrorOptions>) {
     super(message, options);
     this.name = "Rejected";

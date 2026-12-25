@@ -468,4 +468,4 @@ function CalendarDay({
   );
 }
 
-export { Calendar, CalendarDay, CalendarDayButton, CalendarRange, CalendarSpan };
+export { Calendar, CalendarDay, CalendarRange, CalendarSpan };

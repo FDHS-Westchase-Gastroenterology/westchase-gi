@@ -25,15 +25,11 @@ import { parsePostgresUrl, supabaseProjectRef } from "@/platform/database/connec
 import { databaseFunctions } from "@/platform/database/functions";
 import { rpc } from "@/platform/database/rpc";
 
+import { requireEnv as requireEnvFrom } from "./fixtures/targets.mjs";
+import { serviceFunctionsQuery } from "./generate-db-schema.mjs";
 import { assertSafeE2ETarget } from "./target-guard.ts";
 
-function requireEnv(...names) {
-  for (const name of names) {
-    const value = process.env[name]?.trim();
-    if (value) return value;
-  }
-  throw new Error(`Missing required environment variable: ${names.join(" or ")}`);
-}
+const requireEnv = (...names) => requireEnvFrom(process.env, ...names).trim();
 
 function target() {
   assertSafeE2ETarget(process.env);
@@ -84,24 +80,9 @@ function firstDifference(left, right, path = "$") {
   return `${path}: differs`;
 }
 
-const REGISTRY_QUERY = `
-  select coalesce(json_agg(f order by f.name), '[]')::text as functions from (
-    select p.proname as name,
-           coalesce(p.proargnames, '{}') as "argNames",
-           array(
-             select format_type(t, null)
-             from unnest(p.proargtypes::oid[]) with ordinality as u(t, i)
-             order by i
-           ) as "argTypes",
-           format_type(p.prorettype, null) as returns
-    from pg_proc p
-    join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public'
-      and p.prokind = 'f'
-      and not p.proretset
-      and p.prorettype <> 'trigger'::regtype
-      and has_function_privilege('service_role', p.oid, 'EXECUTE')
-  ) f`;
+const REGISTRY_QUERY = serviceFunctionsQuery(
+  "coalesce(json_agg(f order by f.name), '[]')::text as functions",
+);
 
 /** Differences between the generated registry and what the database exposes. */
 async function registryDrift(db) {

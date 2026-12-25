@@ -21,7 +21,7 @@ import type { ServiceClient } from "@/platform/database/service-client";
 import { asJsonObject, asJsonString, jsonSchema } from "@/platform/json";
 
 /** Request ids per `.in(...)` filter, which keeps each PostgREST URL short. */
-export const FULL_RECORD_BATCH_SIZE = 100;
+const FULL_RECORD_BATCH_SIZE = 100;
 /** Rows per page; PostgREST caps a response at its `max_rows`. */
 const PAGE_ROWS = 1000;
 

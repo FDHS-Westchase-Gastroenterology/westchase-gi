@@ -26,7 +26,7 @@ function redact(text, secrets) {
   return safe.replaceAll(/[a-z][a-z\d+.-]*:\/\/\S+/gi, "<url>");
 }
 
-function providerMessage(payload) {
+export function providerMessage(payload) {
   const parsed = jsonSchema.safeParse(payload);
   const object = parsed.success ? asJsonObject(parsed.data) : null;
   if (!object) return null;
@@ -38,7 +38,7 @@ function providerMessage(payload) {
   );
 }
 
-function parseBody(text) {
+export function parseBody(text) {
   try {
     return text ? JSON.parse(text) : null;
   } catch {

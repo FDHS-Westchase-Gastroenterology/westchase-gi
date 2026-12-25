@@ -1,5 +1,6 @@
 "use client";
 
+import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -7,7 +8,6 @@ import { Phone, X } from "@/design/icons";
 import { isMailbox } from "@/platform/text/mailbox";
 
 import { useSheetResize } from "./full-record-sheet-geometry";
-import { HomeSheet, HomeSheetClose, HomeSheetContent, HomeSheetTitle } from "./sheet";
 import { closedByKeyboard, sheetStaysOpen } from "./sheet-coexistence";
 
 import "./request-record.css";
@@ -62,7 +62,8 @@ export function RecordSheetFrame({
   }, [contentKey, refit, popup]);
 
   return (
-    <HomeSheet
+    <SheetPrimitive.Root
+      data-slot="sheet"
       open={open}
       modal={false}
       disablePointerDismissal
@@ -85,39 +86,45 @@ export function RecordSheetFrame({
       }}
     >
       {contentKey === null ? null : (
-        <HomeSheetContent
-          ref={mount}
-          /* Focus lands on the sheet itself, which reads its title, not on
-             the resize grip that happens to come first in the tab order. */
-          initialFocus={popup}
-          finalFocus={finalFocus}
-          /* A close from outside the sheet (the card's toggle, the address)
-             carries no Base UI change details for closedByKeyboard to read,
-             so the owner says through `instant` whether it was the keyboard. */
-          instant={(instant && (!arrived || !open)) || leavingByKey}
-        >
-          <div className="wgi-sheet-surface">
-            <button
-              type="button"
-              className="wgi-sheet-grip"
-              aria-label="Resize the full record panel"
-              title="Drag, or press the arrow keys, to resize"
-              onPointerDown={beginResize}
-              onKeyDown={resizeByKey}
-            >
-              <span aria-hidden="true" />
-            </button>
-            {/* Keyed by the record on screen: a retarget remounts the
-                content and its settle replays, the cue that the selection
-                changed. The grip stays outside — it is the surface's own
-                affordance, not the record's. */}
-            <div className="wgi-sheet-content" key={contentKey}>
-              {children}
+        <SheetPrimitive.Portal>
+          <SheetPrimitive.Popup
+            ref={mount}
+            id="wgi-full-record"
+            data-slot="sheet-content"
+            data-side="right"
+            /* A close from outside the sheet (the card's toggle, the address)
+               carries no Base UI change details for closedByKeyboard to read,
+               so the owner says through `instant` whether it was the keyboard. */
+            data-instant={(instant && (!arrived || !open)) || leavingByKey ? "keyboard" : undefined}
+            className="wgi-sheet"
+            /* Focus lands on the sheet itself, which reads its title, not on
+               the resize grip that happens to come first in the tab order. */
+            initialFocus={popup}
+            finalFocus={finalFocus}
+          >
+            <div className="wgi-sheet-surface">
+              <button
+                type="button"
+                className="wgi-sheet-grip"
+                aria-label="Resize the full record panel"
+                title="Drag, or press the arrow keys, to resize"
+                onPointerDown={beginResize}
+                onKeyDown={resizeByKey}
+              >
+                <span aria-hidden="true" />
+              </button>
+              {/* Keyed by the record on screen: a retarget remounts the
+                  content and its settle replays, the cue that the selection
+                  changed. The grip stays outside — it is the surface's own
+                  affordance, not the record's. */}
+              <div className="wgi-sheet-content" key={contentKey}>
+                {children}
+              </div>
             </div>
-          </div>
-        </HomeSheetContent>
+          </SheetPrimitive.Popup>
+        </SheetPrimitive.Portal>
       )}
-    </HomeSheet>
+    </SheetPrimitive.Root>
   );
 }
 
@@ -127,15 +134,16 @@ export function RecordSheetFrame({
 export function SheetTitleRow({ name }: Readonly<{ name: string }>) {
   return (
     <>
-      <HomeSheetTitle className="wgi-sheet-name">
+      <SheetPrimitive.Title data-slot="sheet-title" className="wgi-sheet-name">
         <span className="sr-only">Full record: </span>
         <span data-ui-redact="patient-name">{name}</span>
-      </HomeSheetTitle>
-      <HomeSheetClose
+      </SheetPrimitive.Title>
+      <SheetPrimitive.Close
+        data-slot="sheet-close"
         render={<button type="button" className="wgi-sheet-close" aria-label="Close full record" />}
       >
         <X width={16} height={16} />
-      </HomeSheetClose>
+      </SheetPrimitive.Close>
     </>
   );
 }

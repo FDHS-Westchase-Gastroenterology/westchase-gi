@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { AppointmentTypeIcon } from "@/domains/scheduling/contract/commands";
 import type { WeekDay, WeekSchedule } from "@/domains/scheduling/contract/grid-contracts";
 import { initialsOf, surnameOf } from "@/platform/text/names";
@@ -14,18 +16,42 @@ import {
 } from "@/platform/time/week-calendar";
 import { weekHref } from "@/portal/parts/shell/schedule-links";
 
-import { hourBounds, hourLabel, openUntil, place, shadesFor } from "./week-hours";
+import { hourBounds, hourLabel, minutesBetween, openUntil, place, shadesFor } from "./week-hours";
 import type { WeekSpan } from "./week-hours";
 
-/* The Schedule's week view (issue #345; Figma Ypf9ohpRcGWF5C9T9bSvWW,
-   section 08, W1–W2), built from one week read so SSR and hydration read
-   the same strings. Every position is a practice-local minute of the day,
-   read through Intl in America/New_York, so a week that crosses a clock
-   change still lines up with its hours. A cell's state comes from the
-   read's `observedAt`, never the browser's clock; only the now line moves
-   with the clock. */
+/* The Schedule's week view model (issue #345; Figma section 08, W1–W2) and
+   URL provider-param parsing. Server-safe and pure. */
 
-/** A cell this short or shorter carries its status in place of its type. */
+const PROVIDER_ID = z.uuid();
+const PROVIDERS_PARAM = z.string().catch("");
+
+function parseProviderIds(value: string | readonly string[] | undefined): string[] {
+  const ids = new Set<string>();
+  for (const part of PROVIDERS_PARAM.parse(value).split(",")) {
+    const id = part.trim().toLowerCase();
+    if (PROVIDER_ID.safeParse(id).success) ids.add(id);
+  }
+  return [...ids];
+}
+
+/** Which providers the week shows: 2–3 active `providers=`, else active `provider=`, else remembered, else first. */
+export function weekProviderIds(
+  choice: Readonly<{
+    activeIds: readonly string[];
+    providers: string | readonly string[] | undefined;
+    provider: string | readonly string[] | undefined;
+    remembered: string | null;
+  }>,
+): string[] {
+  const active = new Set(choice.activeIds);
+  const compared = parseProviderIds(choice.providers).filter((id) => active.has(id));
+  if (compared.length >= 2) return compared.slice(0, 3);
+  const single = parseProviderIds(choice.provider).find((id) => active.has(id));
+  if (single !== undefined) return [single];
+  if (choice.remembered !== null && active.has(choice.remembered)) return [choice.remembered];
+  return choice.activeIds.slice(0, 1);
+}
+
 const SHORT_MINUTES = 30;
 
 type AppointmentStatus = WeekDay["appointments"][number]["status"];
@@ -37,34 +63,28 @@ const STATUS_WORD = {
   no_show: "No-show",
 } as const satisfies Record<AppointmentStatus, string>;
 
-export type WeekCellState = "past" | "upcoming" | "here";
+type WeekCellState = "past" | "upcoming" | "here";
 
 interface Placed {
-  /** Minutes from the top of the grid. */
   readonly top: number;
   readonly height: number;
-  /** The provider's lane, in the order they were chosen. */
   readonly lane: number;
   readonly providerId: string;
   readonly label: string;
 }
 
-/** What the week and day views' blocks for a visit both carry. */
 export interface AppointmentCell extends Placed {
   readonly kind: "appointment";
   readonly id: string;
   readonly name: string;
   readonly type: string;
-  /** The type's icon, leading the type on the block. */
   readonly icon: AppointmentTypeIcon;
 }
 
 export interface WeekAppointmentCell extends AppointmentCell {
   readonly state: WeekCellState;
-  /** "Here" or "No-show": the statuses staff act on; null otherwise. */
   readonly status: string | null;
   readonly short: boolean;
-  /** Compare mode's two-line tooltip. */
   readonly tooltip: readonly [string, string];
 }
 
@@ -78,27 +98,21 @@ export interface WeekOpenCell extends Placed {
   readonly locationId: string;
   readonly locationName: string;
   readonly providerName: string;
-  /** The type this time books: the filtered type, or the provider's shortest eligible one. */
   readonly type: WeekSchedule["referenceType"];
 }
 
 export type WeekCell = WeekAppointmentCell | WeekOpenCell;
 
-export type { WeekSpan };
-
 export interface WeekLane {
   readonly providerId: string;
   readonly name: string;
   readonly surname: string;
-  /** No hours that day: shaded with "Off", and the lane keeps its place. */
   readonly off: boolean;
   readonly offLabel: string;
-  /** Non-working time inside the day, such as lunch. */
   readonly shades: readonly WeekSpan[];
 }
 
 export interface WeekCount {
-  /** The bold number, or null for a word that stands alone ("Full"). */
   readonly value: string | null;
   readonly word: string;
 }
@@ -188,7 +202,6 @@ function statusSentence(status: AppointmentStatus, state: WeekCellState): string
   return state === "past" ? ", past" : "";
 }
 
-/** A count line for one or more days: seen once the day is past, else open or Full. */
 export function countFor(
   days: readonly Readonly<Pick<WeekDay, "seen" | "openCount">>[],
 ): WeekCount | null {
@@ -205,11 +218,6 @@ export function countFor(
   return total === 0 ? { value: null, word: "Full" } : { value: String(total), word: "open" };
 }
 
-function countSentence(count: WeekCount | null): string {
-  if (count === null) return "";
-  return count.value === null ? `: ${count.word.toLowerCase()}` : `: ${count.value} ${count.word}`;
-}
-
 export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek {
   const { weekStart, today, observedAt } = schedule;
   const observed = Date.parse(observedAt);
@@ -217,7 +225,6 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
   const providers = schedule.providers.map((provider) => providerChoice(provider));
   const ids = providers.map((provider) => provider.id);
   const { start, end } = hourBounds(schedule.providers.flatMap((provider) => provider.days));
-
   const hours: { minute: number; label: string }[] = [];
   for (let minute = start; minute <= end; minute += 60)
     hours.push({ minute: minute - start, label: hourLabel(minute) });
@@ -229,17 +236,15 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
     const days = schedule.providers.map(
       (provider) => provider.days.find((day) => day.date === date) ?? provider.days[index],
     );
-    const base = {
-      date,
-      weekday,
-      day: Number(date.slice(8)),
-      today: date === today,
-    };
+    const base = { date, weekday, day: Number(date.slice(8)), today: date === today };
     const heading = `${fullDate(date)}${base.today ? ", today" : ""}`;
-    const idle = days.every((day) => day.working.length === 0 && day.appointments.length === 0);
-    if (idle) {
-      const hint = `No hours ${weekdayName}`;
-      return { ...base, kind: "strip", hint, label: `${heading}: no hours` };
+    if (days.every((day) => day.working.length === 0 && day.appointments.length === 0)) {
+      return {
+        ...base,
+        kind: "strip",
+        hint: `No hours ${weekdayName}`,
+        label: `${heading}: no hours`,
+      };
     }
 
     const lanes = schedule.providers.map((provider, lane): WeekLane => {
@@ -261,9 +266,6 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
       const who = compare ? `, ${provider.name}` : "";
       for (const appointment of day.appointments) {
         const state = cellState(appointment, observed);
-        const minutes = Math.round(
-          (Date.parse(appointment.endsAt) - Date.parse(appointment.startsAt)) / 60_000,
-        );
         const from = practiceTime(appointment.startsAt);
         const until = practiceTime(appointment.endsAt);
         cells.push({
@@ -277,7 +279,7 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
           type: appointment.appointmentType,
           icon: appointment.appointmentTypeIcon,
           status: statusLine(appointment.status),
-          short: minutes <= SHORT_MINUTES,
+          short: minutesBetween(appointment.startsAt, appointment.endsAt) <= SHORT_MINUTES,
           label: `${appointment.patientName}, ${appointment.appointmentType.toLowerCase()}, ${from} to ${until}${statusSentence(appointment.status, state)}${who}`,
           tooltip: [
             `${appointment.patientName} · ${STATUS_WORD[appointment.status]}`,
@@ -286,12 +288,12 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
         });
       }
       for (const open of day.open) {
-        const minutes = Math.round((Date.parse(open.endsAt) - Date.parse(open.startsAt)) / 60_000);
         const time = practiceTime(open.startsAt);
+        const until = openUntil(open, day);
         cells.push({
           kind: "open",
           key: `${provider.id}:${open.startsAt}`,
-          ...place(open.startsAt, openUntil(open, day), start, end),
+          ...place(open.startsAt, until, start, end),
           lane,
           providerId: provider.id,
           providerName: provider.name,
@@ -302,13 +304,19 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
           locationId: open.locationId,
           locationName: open.locationName,
           type: open.type,
-          label: `Open, ${time}, ${minutes} minutes${who}`,
+          label: `Open, ${time}, ${minutesBetween(open.startsAt, open.endsAt)} minutes${who}`,
         });
       }
     });
     cells.sort((a, b) => a.top - b.top || a.lane - b.lane);
 
     const count = countFor(days);
+    const countWord =
+      count === null
+        ? ""
+        : count.value === null
+          ? `: ${count.word.toLowerCase()}`
+          : `: ${count.value} ${count.word}`;
     const offNote = lanes.reduce(
       (note, lane) => (lane.off ? `${note}. ${lane.offLabel}` : note),
       "",
@@ -319,11 +327,15 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
       count,
       lanes,
       cells,
-      label: `${heading}${countSentence(count)}${compare ? offNote : ""}`,
+      label: `${heading}${countWord}${compare ? offNote : ""}`,
     };
   });
 
   const names = providers.map((provider) => provider.name);
+  const shiftHref = (delta: number) => {
+    const week = shiftWeek(weekStart, delta);
+    return week === null ? null : weekHref(week, ids);
+  };
   return {
     weekStart,
     compare,
@@ -334,14 +346,8 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
       ? `Comparing ${listJoin(names)}, providers, change`
       : `${names[0]} provider, change`,
     range: weekRange(weekStart),
-    previous: (() => {
-      const week = shiftWeek(weekStart, -1);
-      return week === null ? null : weekHref(week, ids);
-    })(),
-    next: (() => {
-      const week = shiftWeek(weekStart, 1);
-      return week === null ? null : weekHref(week, ids);
-    })(),
+    previous: shiftHref(-1),
+    next: shiftHref(1),
     todayHref: weekHref(null, ids),
     monthHref: `/admin/schedule?month=${monthOfWeek(weekStart)}`,
     start,

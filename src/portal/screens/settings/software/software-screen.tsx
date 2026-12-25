@@ -1,6 +1,4 @@
-import Link from "next/link";
-
-import { Check, ChevronRight, Plus } from "@/design/icons";
+import { Check, ChevronRight } from "@/design/icons";
 import {
   cancelMaintainerInvite,
   inviteMaintainer,
@@ -23,8 +21,9 @@ import {
   websiteAttentionItems,
   websiteProviderLink,
 } from "@/domains/website/contract/website-custody";
-import { PortalPageHeader } from "@/portal/parts/shell/portal-page-header";
-import { MaintainerAccess } from "@/portal/screens/settings/software/maintainer-access";
+import { SettingsHeader } from "@/portal/screens/settings/shared/settings-header";
+
+import { MaintainerAccess } from "./maintainer-access";
 
 import "@/portal/screens/settings/settings.css";
 
@@ -63,18 +62,14 @@ export function SoftwareScreen({
 
   return (
     <>
-      <PortalPageHeader
+      <SettingsHeader
         title="Software"
-        actions={
-          <Link
-            href={WEBSITE_CHANGE_HREF}
-            data-testid="request-website-change"
-            className="wgi-settings-command"
-          >
-            <Plus aria-hidden="true" className="size-4" />
-            Request a website change
-          </Link>
-        }
+        action={{
+          href: WEBSITE_CHANGE_HREF,
+          label: "Request a website change",
+          scroll: true,
+          testId: "request-website-change",
+        }}
       />
       <div className="wgi-settings mt-6 flex flex-col gap-4">
         <p className="text-[0.875rem] leading-5 text-(--wgi-muted-ink)">{SOFTWARE_INTRO}</p>

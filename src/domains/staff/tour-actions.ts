@@ -18,12 +18,12 @@ const endTourSchema = z.object({
 });
 
 /** What the tour runner sends when a tour ends: Done finishes it, Skip tour or Esc skips it. */
-export interface EndTourInput {
+interface EndTourInput {
   tour: Json;
   outcome: Json;
 }
 
-export type EndTourResult = { ok: true } | { ok: false; code: "invalid" | "unavailable" };
+type EndTourResult = { ok: true } | { ok: false; code: "invalid" | "unavailable" };
 
 /** Help's "Start the tour": records the tour as running and opens its first screen. It answers by
     leaving the page, so a failure is thrown to the portal's error screen. */

@@ -4,10 +4,10 @@ import { SUPABASE_ROOT_CA } from "./supabase-root-ca";
  * TLS for a connection: the server's certificate must chain to Supabase's root and name the
  * host connected to, or the connection is refused. Off only for a database on this machine.
  */
-export type TlsSettings = false | { readonly rejectUnauthorized: true; readonly ca: string };
+type TlsSettings = false | { readonly rejectUnauthorized: true; readonly ca: string };
 
 /** The postgres.js options this app derives from one connection URL. */
-export interface ConnectionSettings {
+interface ConnectionSettings {
   readonly host: string;
   readonly port: number;
   readonly database: string;

@@ -9,6 +9,7 @@ import type {
 } from "@/domains/scheduling/contract/day-hours-contracts";
 import { TIME_OFF_REASONS } from "@/domains/scheduling/contract/settings-contracts";
 import {
+  QUARTER_HOUR,
   clockOf,
   clockRange,
   dayRuns,
@@ -22,11 +23,9 @@ import type { MinuteSpan } from "@/domains/scheduling/hours";
 import { endMinute, practiceMinute, shortDate } from "@/platform/time/week-calendar";
 import { failureMessage } from "@/portal/screens/schedule/appointments/week-card-model";
 
-/* The Day view's Hours sheet (issue #353): the words and window arithmetic behind it. Minutes
-   count from the practice day's midnight. A provider's day is the list of windows they work,
-   each at one office; the sheet edits that list for one date, or for the weekday from that date
-   on, and the server answers what each change would do before it is saved. On today, the
-   quarter hour now falls in is a lock: nothing before it changes, in either scope. */
+/* The Day view's Hours sheet (issue #353): window arithmetic and wording.
+   Minutes count from practice midnight; on today, the quarter hour now falls
+   in locks everything before it in either scope. */
 
 export interface HoursWindow {
   readonly locationId: string;
@@ -34,7 +33,6 @@ export interface HoursWindow {
   readonly closeMinute: number;
 }
 
-/** What the server said about a row's change; an unchanged row has none. */
 export type RowCheck =
   | { readonly state: "checking" }
   | { readonly state: "ok"; readonly openCount: number }
@@ -42,11 +40,9 @@ export type RowCheck =
   | { readonly state: "refused"; readonly message: string };
 
 const DAY_MINUTES = 24 * 60;
-const QUARTER = 15;
 
 /* ---- The ruler ---- */
 
-/** The ruler's span in whole hours: 7 AM to 6 PM, widened to every office's day. */
 export function sheetSpan(locations: readonly DayHoursLocation[]): MinuteSpan {
   const opens = locations.flatMap((place) => (place.openMinute === null ? [] : [place.openMinute]));
   const closes = locations.flatMap((place) =>
@@ -60,34 +56,32 @@ export function sheetSpan(locations: readonly DayHoursLocation[]): MinuteSpan {
   };
 }
 
-/** An office's hours on the sheet's day, or null when it is closed. */
 export function officeHours(place: Readonly<DayHoursLocation> | undefined): MinuteSpan | null {
-  if (place === undefined || place.closed || place.openMinute === null) return null;
-  if (place.closeMinute === null) return null;
+  if (
+    place === undefined ||
+    place.closed ||
+    place.openMinute === null ||
+    place.closeMinute === null
+  )
+    return null;
   return { open: place.openMinute, close: place.closeMinute };
 }
 
-/** The practice's minute now, on today; null on a later day. */
 export function nowMinute(hours: Readonly<DayHours>): number | null {
   return hours.date === hours.today ? practiceMinute(hours.observedAt) : null;
 }
 
-/** The quarter hour now falls in: the earliest minute a change today can reach. */
 export function lockMinute(hours: Readonly<DayHours>): number | null {
   const now = nowMinute(hours);
-  return now === null ? null : Math.floor(now / QUARTER) * QUARTER;
+  return now === null ? null : Math.floor(now / QUARTER_HOUR) * QUARTER_HOUR;
 }
 
 /* ---- Windows ---- */
 
-function byOpen(a: Readonly<HoursWindow>, b: Readonly<HoursWindow>) {
-  return a.openMinute - b.openMinute;
-}
-
-export function windowsOf(windows: readonly HoursWindow[]): HoursWindow[] {
+function windowsOf(windows: readonly HoursWindow[]): HoursWindow[] {
   return windows
     .map(({ locationId, openMinute, closeMinute }) => ({ locationId, openMinute, closeMinute }))
-    .toSorted(byOpen);
+    .toSorted((a, b) => a.openMinute - b.openMinute);
 }
 
 export function sameWindows(a: readonly HoursWindow[], b: readonly HoursWindow[]): boolean {
@@ -107,8 +101,6 @@ export function sameWindows(a: readonly HoursWindow[], b: readonly HoursWindow[]
   );
 }
 
-/** The windows a provider works on the sheet's day, before any change: the day as it stands,
-    or the weekly hours for that weekday. */
 export function baselineOf(
   provider: Readonly<DayHoursProvider>,
   scope: DayHoursScope,
@@ -116,7 +108,6 @@ export function baselineOf(
   return windowsOf(scope === "date" ? provider.windows : provider.weekly);
 }
 
-/** Two windows at one office that touch are one window. */
 function joinTouching(windows: readonly HoursWindow[]): HoursWindow[] {
   const joined: HoursWindow[] = [];
   for (const window of windowsOf(windows)) {
@@ -149,7 +140,6 @@ function after(windows: readonly HoursWindow[], lock: number): HoursWindow[] {
   );
 }
 
-/** `next`, with the day before the lock as `day` has it: what has passed stays as it was. */
 export function keepPast(
   next: readonly HoursWindow[],
   day: readonly HoursWindow[],
@@ -159,7 +149,6 @@ export function keepPast(
   return joinTouching([...before(day, lock), ...after(next, lock)]);
 }
 
-/** Whether the provider works any of the day still to come. */
 export function worksAhead(windows: readonly HoursWindow[], lock: number | null): boolean {
   return windows.some((window) => lock === null || window.closeMinute > lock);
 }
@@ -167,14 +156,13 @@ export function worksAhead(windows: readonly HoursWindow[], lock: number | null)
 function clampTo(window: Readonly<HoursWindow>, office: Readonly<MinuteSpan>): HoursWindow | null {
   const openMinute = Math.max(window.openMinute, office.open);
   const closeMinute = Math.min(window.closeMinute, office.close);
-  return closeMinute - openMinute >= QUARTER ? { ...window, openMinute, closeMinute } : null;
+  return closeMinute - openMinute >= QUARTER_HOUR ? { ...window, openMinute, closeMinute } : null;
 }
 
 function locationOf(locations: readonly DayHoursLocation[], id: string | null | undefined) {
   return locations.find((place) => place.id === id);
 }
 
-/** The office a provider's row sits under: where they work that day, else where they usually do. */
 export function homeOf(
   provider: Readonly<DayHoursProvider>,
   locations: readonly DayHoursLocation[],
@@ -188,7 +176,6 @@ export function homeOf(
   );
 }
 
-/** A whole office day at `locationId`, from the lock on. */
 function officeDay(
   locations: readonly DayHoursLocation[],
   locationId: string | null,
@@ -199,8 +186,6 @@ function officeDay(
   return after([{ locationId, openMinute: office.open, closeMinute: office.close }], lock ?? 0);
 }
 
-/** Switching a provider on fills the rest of the day with their weekly hours for the weekday,
-    or with their office's hours, at offices open that day. */
 export function switchedOn(
   provider: Readonly<DayHoursProvider>,
   locations: readonly DayHoursLocation[],
@@ -213,24 +198,13 @@ export function switchedOn(
   });
   const ahead = lock === null ? weekly : after(weekly, lock);
   if (ahead.length > 0) return keepPast(ahead, provider.windows, lock);
-  const home = homeOf(provider, locations);
-  const places = [home, ...locations.map((place) => place.id)];
-  for (const place of places) {
+  for (const place of [homeOf(provider, locations), ...locations.map((p) => p.id)]) {
     const day = officeDay(locations, place, lock);
     if (day.length > 0) return keepPast(day, provider.windows, lock);
   }
   return keepPast([], provider.windows, lock);
 }
 
-/** Switching a provider off closes the rest of their day; what has passed stays. */
-export function switchedOff(
-  provider: Readonly<DayHoursProvider>,
-  lock: number | null,
-): HoursWindow[] {
-  return keepPast([], provider.windows, lock);
-}
-
-/** The day's windows moved to another office, inside that office's hours. */
 export function movedTo(
   windows: readonly HoursWindow[],
   locationId: string,
@@ -252,8 +226,6 @@ export function movedTo(
   );
 }
 
-/** Where window `index` may run: inside its office's hours, clear of its neighbors, and on today
-    no earlier than the lock unless it already started. */
 export function windowRange(
   windows: readonly HoursWindow[],
   index: number,
@@ -265,8 +237,10 @@ export function windowRange(
     open: 0,
     close: DAY_MINUTES,
   };
-  const before = index > 0 ? windows.at(index - 1) : undefined;
-  const open = Math.max(office.open, before?.closeMinute ?? 0);
+  const open = Math.max(
+    office.open,
+    (index > 0 ? windows.at(index - 1)?.closeMinute : undefined) ?? 0,
+  );
   const close = Math.min(office.close, windows.at(index + 1)?.openMinute ?? DAY_MINUTES);
   const started = lock !== null && window !== undefined && window.openMinute < lock;
   return {
@@ -277,12 +251,8 @@ export function windowRange(
 
 /* ---- Bookings ---- */
 
-export function bookingStart(booking: Readonly<DayHoursBooking>): number {
-  return practiceMinute(booking.startsAt);
-}
-
 function holds(windows: readonly HoursWindow[], booking: Readonly<DayHoursBooking>) {
-  const start = bookingStart(booking);
+  const start = practiceMinute(booking.startsAt);
   const end = endMinute(booking.endsAt);
   return windows.some(
     (window) =>
@@ -292,7 +262,6 @@ function holds(windows: readonly HoursWindow[], booking: Readonly<DayHoursBookin
   );
 }
 
-/** The visits this day's windows held and the draft no longer does: the amber ticks. */
 export function strandedIds(
   provider: Readonly<DayHoursProvider>,
   draft: readonly HoursWindow[],
@@ -310,25 +279,13 @@ export function strandedIds(
 
 /* ---- Words ---- */
 
-/** "8 AM", "12:30 PM". */
-function clockWords(minute: number): string {
-  return clockOf(minute).replace(":00 ", " ");
-}
-
 /** "8 AM – 12 PM, 1 – 3 PM". */
 export function hoursWords(windows: readonly HoursWindow[]): string {
   return windowsOf(windows)
-    .map((window) => {
-      const from = clockWords(window.openMinute);
-      const until = clockWords(window.closeMinute);
-      return from.slice(-2) === until.slice(-2)
-        ? `${from.slice(0, -3)} – ${until}`
-        : `${from} – ${until}`;
-    })
+    .map((window) => clockRange(window.openMinute, window.closeMinute).replaceAll(":00", ""))
     .join(", ");
 }
 
-/** "Usually Mon, Tue, Thu". */
 export function usualLine(provider: Readonly<DayHoursProvider>): string {
   return provider.usualWeekdays.length === 0
     ? "No weekly hours"
@@ -337,26 +294,17 @@ export function usualLine(provider: Readonly<DayHoursProvider>): string {
 
 type TimeOffEntry = DayHoursProvider["timeOff"][number];
 
-/** The first time off that covers the whole ruler, or undefined. */
-export function awayEntry(
-  provider: Readonly<DayHoursProvider>,
-  span: Readonly<MinuteSpan>,
-): TimeOffEntry | undefined {
-  return provider.timeOff.find(
-    (entry) => entry.startMinute <= span.open && entry.endMinute >= span.close,
-  );
-}
-
-/** The all-day time off the sheet shows for a provider; only "this day only" knows of time off. */
 export function rowAway(
   provider: Readonly<DayHoursProvider>,
   scope: DayHoursScope,
   span: Readonly<MinuteSpan>,
 ): TimeOffEntry | undefined {
-  return scope === "date" ? awayEntry(provider, span) : undefined;
+  if (scope !== "date") return undefined;
+  return provider.timeOff.find(
+    (entry) => entry.startMinute <= span.open && entry.endMinute >= span.close,
+  );
 }
 
-/** "Conference · all day", or "Conference · 9:00 AM – 1:00 PM". */
 export function timeOffLine(entry: Readonly<TimeOffEntry>): string {
   const label = TIME_OFF_REASONS.find((reason) => reason === entry.reason);
   const name = label === undefined ? "Time off" : reasonLabel(label);
@@ -369,7 +317,6 @@ export function offText(scope: DayHoursScope, weekday: number): string {
   return scope === "date" ? "Not working this day" : `Not working ${longDay(weekday)}s`;
 }
 
-/** "Sep 16". */
 export function monthDay(date: string): string {
   return shortDate(date).split(", ").at(-1) ?? date;
 }
@@ -386,34 +333,28 @@ export function scopeLine(
 ): { readonly lead: string; readonly rest: string } {
   const day = longDay(hours.weekday);
   return scope === "date"
-    ? {
-        lead: "",
-        rest: `${shortDate(hours.date)} only. Other ${day}s keep their weekly hours.`,
-      }
+    ? { lead: "", rest: `${shortDate(hours.date)} only. Other ${day}s keep their weekly hours.` }
     : {
         lead: `Every ${day} from ${monthDay(hours.date)} on.`,
         rest: " This becomes the weekly pattern in Settings. Days already given their own hours keep them.",
       };
 }
 
-export function openTimes(count: number): string {
+function openTimes(count: number): string {
   return count === 1 ? "1 open time" : `${String(count)} open times`;
 }
 
-/** Why no switch can turn on: every office is closed that day, or has closed for today. Null
-    while some office still has a quarter hour ahead. */
 export function closedLine(hours: Readonly<DayHours>, lock: number | null): string | null {
   const open = hours.locations.flatMap((place) => {
     const office = officeHours(place);
     return office === null ? [] : [office];
   });
   if (open.length === 0) return `The offices are closed ${longDay(hours.weekday)}s.`;
-  if (lock !== null && open.every((office) => office.close - QUARTER < lock))
+  if (lock !== null && open.every((office) => office.close - QUARTER_HOUR < lock))
     return "The offices have closed for today.";
   return null;
 }
 
-/** The subtitle once a provider who was off is switched on and the server has counted their day. */
 export function addedLine(
   name: string,
   scope: DayHoursScope,
@@ -438,7 +379,6 @@ export interface SavedChange {
   readonly openCount: number;
 }
 
-/** The toast's second line: "Dr. Alfredo Mendoza added in Tampa · 3 open times". */
 export function savedDetail(
   changes: readonly SavedChange[],
   scope: DayHoursScope,
@@ -457,21 +397,12 @@ export function savedDetail(
   return `${provider.name} · ${hoursWords(windows)}`;
 }
 
-/** A patient's first name, for "Move James first". */
 export function firstName(name: string): string {
   return name.trim().split(/\s+/u)[0] ?? name;
 }
 
-/** One end of a window that moved, and where it was; "other" for any larger change. */
 type EndMoved = { readonly side: "end" | "start"; readonly minute: number } | "other";
 
-/** The banner's way back: its button, and the words the sentence ends on. */
-export interface KeepChoice {
-  readonly button: string;
-  readonly phrase: string;
-}
-
-/** How a conflict banner offers the way back to the row's last good hours. */
 export function keepChoice(
   settled: readonly HoursWindow[],
   draft: readonly HoursWindow[],
@@ -479,7 +410,7 @@ export function keepChoice(
   scope: DayHoursScope,
   weekday: number,
   lock: number | null,
-): KeepChoice {
+): { readonly button: string; readonly phrase: string } {
   const name = shortName(provider.name);
   if (worksAhead(settled, lock) && !worksAhead(draft, lock))
     return {
@@ -524,7 +455,6 @@ export function hoursFailureMessage(code: SchedulingFailureCode): string {
   return FAILURE_COPY.get(code) ?? failureMessage(code);
 }
 
-/** An undo refused because the hours changed again reads as every stale Settings change does. */
 export function undoFailureMessage(code: SchedulingFailureCode): string {
   return code === "stale_version" ? settingsFailureMessage(code) : hoursFailureMessage(code);
 }

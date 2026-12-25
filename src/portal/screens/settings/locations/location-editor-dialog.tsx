@@ -9,14 +9,23 @@ import type {
   SettingsConflict,
   SettingsLocation,
 } from "@/domains/scheduling/contract/settings-contracts";
-import { WEEK_ORDER, longDay, settingsFailureMessage, shortName } from "@/domains/scheduling/hours";
+import {
+  WEEK_ORDER,
+  longDay,
+  settingsFailureMessage,
+  shortDay,
+  shortName,
+} from "@/domains/scheduling/hours";
 import { HoursSelects } from "@/portal/screens/settings/shared/hours-selects";
 import { ConflictList } from "@/portal/screens/settings/shared/needs-new-time";
-import { SettingsError } from "@/portal/screens/settings/shared/settings-error";
-import { appointmentCount, weekdayList } from "@/portal/screens/settings/shared/settings-model";
-import { SettingsSheet, SheetActions } from "@/portal/screens/settings/shared/settings-sheet";
-import { TextField } from "@/portal/screens/settings/shared/text-field";
-import { useLeaveAddress } from "@/portal/screens/settings/shared/use-leave-address";
+import {
+  SettingsError,
+  SettingsSheet,
+  SheetActions,
+  TextField,
+} from "@/portal/screens/settings/shared/settings-dialog";
+import { useLeaveAddress } from "@/portal/screens/settings/shared/settings-hooks";
+import { appointmentCount } from "@/portal/screens/settings/shared/settings-model";
 import type {
   SettingsSend,
   SettingsUndo,
@@ -184,6 +193,16 @@ function OfficeHoursField({
       </ul>
     </Field>
   );
+}
+
+function weekdayList(weekdays: readonly number[]): string {
+  const ordered = WEEK_ORDER.filter((day) => weekdays.includes(day));
+  const names =
+    ordered.length > 2
+      ? ordered.map((day) => shortDay(day))
+      : ordered.map((day) => `${longDay(day)}s`);
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
 }
 
 function OfficeReview({ review }: Readonly<{ review: Review }>) {

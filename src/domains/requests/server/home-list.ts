@@ -18,7 +18,7 @@ import type { QueueRow, WorkedQueueRow } from "./queue";
    because home is a working surface, not the archive. */
 const CLOSED_WINDOW = 60;
 
-export interface HomeList {
+interface HomeList {
   /** Null when the open requests could not be read: never an empty day. */
   readonly lines: HomeLine[] | null;
   /** True when older closed requests exist past the window. */

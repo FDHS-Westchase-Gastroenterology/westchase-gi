@@ -6,13 +6,16 @@ import { appointmentTimeSchema } from "@/platform/time/time";
 import {
   appointmentStatusSchema,
   appointmentTypeIconSchema,
+  countSchema,
+  dateSchema,
+  namedSchema,
   providerExceptionSchema,
   providerHoursSchema,
   schedulingFailureSchema,
   schedulingRequestSchema,
   schedulingTimestampSchema,
   schedulingVersionSchema,
-  dateSchema,
+  visitTimingFields,
 } from "./commands";
 
 export const schedulingSummarySchema = z.object({
@@ -24,9 +27,7 @@ export const schedulingSummarySchema = z.object({
   updatedAt: schedulingTimestampSchema,
 });
 export const appointmentTypeSchema = schedulingSummarySchema.extend({
-  durationMinutes: z.number().int().positive(),
-  bufferBeforeMinutes: z.number().int().nonnegative(),
-  bufferAfterMinutes: z.number().int().nonnegative(),
+  ...visitTimingFields,
   // Booking order and icon; null in a change recorded before types had them.
   sortOrder: z.number().int().positive().nullable(),
   icon: appointmentTypeIconSchema.nullable(),
@@ -46,9 +47,7 @@ export const appointmentSchema = z.object({
   requestWorkflowManaged: z.boolean(),
   startsAt: schedulingTimestampSchema,
   endsAt: schedulingTimestampSchema,
-  durationMinutes: z.number().int().positive(),
-  bufferBeforeMinutes: z.number().int().nonnegative(),
-  bufferAfterMinutes: z.number().int().nonnegative(),
+  ...visitTimingFields,
   reservedFrom: schedulingTimestampSchema,
   reservedUntil: schedulingTimestampSchema,
   status: appointmentStatusSchema,
@@ -57,13 +56,13 @@ export const appointmentSchema = z.object({
   createdAt: schedulingTimestampSchema,
   updatedAt: schedulingTimestampSchema,
 });
-export const namedAppointmentSchema = appointmentSchema.extend({
+const namedAppointmentSchema = appointmentSchema.extend({
   patientName: z.string(),
   providerName: z.string(),
   locationName: z.string(),
   appointmentTypeName: z.string(),
 });
-export const schedulingChangeCommandSchema = z.enum([
+const schedulingChangeCommandSchema = z.enum([
   "save_provider",
   "save_location",
   "save_appointment_type",
@@ -115,12 +114,12 @@ export const schedulingChangeSchema = z.object({
 });
 export const schedulingHistorySchema = z.object({
   items: z.array(schedulingChangeSchema),
-  total: z.number().int().nonnegative(),
+  total: countSchema,
   nextVersion: schedulingVersionSchema.nullable(),
 });
 const catalogPage = {
   ok: z.literal(true),
-  total: z.number().int().nonnegative(),
+  total: countSchema,
   next: z.object({ name: z.string(), id: z.uuid() }).nullable(),
 };
 export const providerCatalogOutcomeSchema = z.union([
@@ -176,9 +175,7 @@ export const appointmentAvailabilityOutcomeSchema = z.union([
     timeZone: z.literal("America/New_York"),
     appointmentTypeId: z.uuid(),
     expectedTypeVersion: schedulingVersionSchema,
-    durationMinutes: z.number().int().positive(),
-    bufferBeforeMinutes: z.number().int().nonnegative(),
-    bufferAfterMinutes: z.number().int().nonnegative(),
+    ...visitTimingFields,
     preservesBookedDuration: z.boolean(),
     patientChecked: z.boolean(),
     slots: z.array(
@@ -195,17 +192,24 @@ export const appointmentAvailabilityOutcomeSchema = z.union([
 // A practice month, YYYY-MM, within the years the summary reads.
 export const monthSchema = z.string().regex(/^2[01]\d{2}-(0[1-9]|1[0-2])$/);
 const dayBase = { date: dateSchema };
-const count = z.number().int().nonnegative();
-export const monthSummaryProviderSchema = z
+const appointmentTypeSummarySchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    version: schedulingVersionSchema,
+    ...visitTimingFields,
+  })
+  .readonly();
+const monthSummaryProviderSchema = z
   .object({
     id: z.uuid(),
     name: z.string(),
     locations: z.array(z.string()).readonly(),
-    open: count,
+    open: countSchema,
     firstOpen: z.array(schedulingTimestampSchema).max(2).readonly(),
   })
   .readonly();
-export const monthSummaryDaySchema = z
+const monthSummaryDaySchema = z
   .discriminatedUnion("status", [
     z.object({
       ...dayBase,
@@ -219,16 +223,16 @@ export const monthSummaryDaySchema = z
       status: z.literal("past"),
       open: z.null(),
       bookedShare: z.null(),
-      seen: count,
+      seen: countSchema,
     }),
     z.object({
       ...dayBase,
       status: z.enum(["open", "full"]),
-      open: count,
+      open: countSchema,
       bookedShare: z.number().min(0).max(1),
       seen: z.null(),
-      booked: count,
-      capacity: count,
+      booked: countSchema,
+      capacity: countSchema,
       providers: z.array(monthSummaryProviderSchema).readonly(),
     }),
   ])
@@ -241,16 +245,7 @@ export const monthSummaryOutcomeSchema = z.union([
       today: dateSchema,
       month: z.string(),
       timeZone: z.literal("America/New_York"),
-      referenceType: z
-        .object({
-          id: z.uuid(),
-          name: z.string(),
-          durationMinutes: z.number().int().positive(),
-          bufferBeforeMinutes: z.number().int().nonnegative(),
-          bufferAfterMinutes: z.number().int().nonnegative(),
-          version: schedulingVersionSchema,
-        })
-        .readonly(),
+      referenceType: appointmentTypeSummarySchema,
       days: z.array(monthSummaryDaySchema).min(28).max(31).readonly(),
     })
     .readonly(),
@@ -267,8 +262,8 @@ export const monthAvailabilityInputSchema = z.strictObject({
   patientId: z.uuid().nullable(),
 });
 
-export const MONTH_AVAILABILITY_REASONS = ["booked_out", "no_hours", "time_off"] as const;
-export const monthAvailabilityEntrySchema = z
+const MONTH_AVAILABILITY_REASONS = ["booked_out", "no_hours", "time_off"] as const;
+const monthAvailabilityEntrySchema = z
   .object({
     providerId: z.uuid(),
     providerName: z.string(),
@@ -279,22 +274,21 @@ export const monthAvailabilityEntrySchema = z
         z.object({ startsAt: schedulingTimestampSchema, time: appointmentTimeSchema }).readonly(),
       )
       .readonly(),
-    booked: count,
-    capacity: count,
+    booked: countSchema,
+    capacity: countSchema,
     reason: z.enum(MONTH_AVAILABILITY_REASONS).nullable(),
   })
   .readonly();
-export const monthAvailabilityDaySchema = z
+const monthAvailabilityDaySchema = z
   .object({
     date: dateSchema,
     past: z.boolean(),
-    open: count,
-    booked: count,
-    capacity: count,
+    open: countSchema,
+    booked: countSchema,
+    capacity: countSchema,
     providers: z.array(monthAvailabilityEntrySchema).readonly(),
   })
   .readonly();
-const namedSchema = z.object({ id: z.uuid(), name: z.string() }).readonly();
 export const monthAvailabilityOutcomeSchema = z.union([
   z
     .object({
@@ -303,16 +297,7 @@ export const monthAvailabilityOutcomeSchema = z.union([
       today: dateSchema,
       month: z.string(),
       timeZone: z.literal("America/New_York"),
-      appointmentType: z
-        .object({
-          id: z.uuid(),
-          name: z.string(),
-          version: schedulingVersionSchema,
-          durationMinutes: z.number().int().positive(),
-          bufferBeforeMinutes: z.number().int().nonnegative(),
-          bufferAfterMinutes: z.number().int().nonnegative(),
-        })
-        .readonly(),
+      appointmentType: appointmentTypeSummarySchema,
       locations: z
         .array(
           z

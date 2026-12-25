@@ -4,8 +4,6 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const {
   MAX_LISTED_FILES,
   isScanInput,
@@ -13,10 +11,9 @@ const {
   run,
   scopeForFiles,
 } = require("./react-doctor-scope.cjs");
+const { fakeCore, listed, pullRequest, readRepo, section } = require("./workflow-test-helpers.cjs");
 
-const ROOT = path.join(__dirname, "..", "..");
-const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
-const workflow = read(".github/workflows/react-doctor.yml");
+const workflow = readRepo(".github/workflows/react-doctor.yml");
 
 const SCANS = [
   "src/app/en/page.tsx",
@@ -32,6 +29,7 @@ const SCANS = [
   ".oxlintrc.json",
   "react-doctor.config.json",
   ".github/workflows/react-doctor.yml",
+  ".github/scripts/pr-scope.cjs",
   ".github/scripts/react-doctor-scope.cjs",
 ];
 
@@ -47,67 +45,6 @@ const SKIPS = [
   ".dockerignore",
   "ui-reference/README.md",
 ];
-
-const listed = (...names) => names.map((filename) => ({ filename }));
-
-function pullRequest(files, changedFiles = files.length) {
-  const calls = [];
-  const statuses = [];
-  const listFiles = () => {};
-  return {
-    calls,
-    statuses,
-    context: {
-      eventName: "pull_request",
-      repo: { owner: "owner", repo: "repo" },
-      serverUrl: "https://github.com",
-      runId: 42,
-      payload: {
-        pull_request: {
-          number: 7,
-          changed_files: changedFiles,
-          head: { sha: "abc123" },
-        },
-      },
-    },
-    github: {
-      rest: {
-        pulls: { listFiles },
-        repos: {
-          async createCommitStatus(body) {
-            statuses.push(body);
-          },
-        },
-      },
-      async paginate(endpoint, options) {
-        assert.equal(endpoint, listFiles);
-        calls.push(options);
-        return files;
-      },
-    },
-  };
-}
-
-function fakeCore() {
-  const written = { outputs: {}, summary: "" };
-  const summary = {
-    addRaw(text) {
-      written.summary += text;
-      return summary;
-    },
-    async write() {},
-  };
-  return {
-    written,
-    core: {
-      setOutput: (name, value) => {
-        written.outputs[name] = value;
-      },
-      info: () => {},
-      summary,
-    },
-  };
-}
 
 for (const file of SCANS) {
   test(`${file} runs React Doctor`, () => {
@@ -168,15 +105,10 @@ test("a fast-passed pull request posts a Skipped React Doctor commit status", as
 });
 
 test("the workflow keeps react-doctor always reporting with no path filter", () => {
-  const lines = workflow.split("\n");
-  const start = lines.indexOf("on:");
-  assert.notEqual(start, -1);
-  const length = lines.slice(start + 1).findIndex((line) => /^\S/u.test(line));
-  const triggers = lines
-    .slice(start + 1, length === -1 ? undefined : start + 1 + length)
-    .join("\n");
+  const triggers = section(workflow, "on");
   assert.doesNotMatch(triggers, /paths(?:-ignore)?:/u);
   assert.match(workflow, /^ {2}react-doctor:$/mu);
+  assert.match(workflow, /pr-scope\.cjs/u);
   assert.match(workflow, /react-doctor-scope\.cjs/u);
   assert.match(workflow, /^ {8}id: scope$/mu);
 });

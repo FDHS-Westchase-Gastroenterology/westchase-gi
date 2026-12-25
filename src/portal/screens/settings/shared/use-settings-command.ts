@@ -35,7 +35,7 @@ export interface SettingsUndo {
   readonly onUndone?: () => void;
 }
 
-export interface SendOptions {
+interface SendOptions {
   readonly undo?: SettingsUndo;
   /** Say failures in a toast (the default), or leave them to the caller. */
   readonly quiet?: boolean;

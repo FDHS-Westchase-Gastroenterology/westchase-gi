@@ -7,11 +7,8 @@ import {
   clinicalReadInputSchema,
   clinicalSignersInputSchema,
 } from "@/domains/clinical/contract";
-import type { ClinicalCommandInput, ClinicalCommandOutcome } from "@/domains/clinical/contract";
-import type { CallConnection } from "@/platform/database/call";
 import { checkedCall } from "@/platform/database/checked-call";
-import { callCommand } from "@/platform/database/command";
-import type { Actor } from "@/platform/session/auth";
+import { checkedCommand } from "@/platform/database/command";
 
 import {
   clinicalListDatabaseSchema,
@@ -20,21 +17,12 @@ import {
 } from "./rows";
 
 /** Creates, edits, signs or amends a clinical record, or says who may sign. */
-export async function executeClinicalCommand(
-  actor: Actor,
-  input: Readonly<ClinicalCommandInput>,
-  db?: CallConnection,
-): Promise<ClinicalCommandOutcome> {
-  const parsed = clinicalCommandInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
-  return callCommand(
-    "portal_execute_clinical_command",
-    actor,
-    { label: "clinical-command", ...parsed.data },
-    clinicalCommandOutcomeSchema,
-    db,
-  );
-}
+export const executeClinicalCommand = checkedCommand({
+  name: "portal_execute_clinical_command",
+  label: "clinical-command",
+  input: clinicalCommandInputSchema,
+  reply: clinicalCommandOutcomeSchema,
+});
 
 /** A patient's clinical records, newest first, without their contents. */
 export const listClinicalRecords = checkedCall({

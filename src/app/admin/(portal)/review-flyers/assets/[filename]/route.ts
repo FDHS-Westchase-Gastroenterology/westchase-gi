@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
-import { PortalAuthorizationError, requireRole } from "@/platform/session/auth";
+import { requireRouteRole } from "@/platform/session/auth";
 import { reviewFlyerAssetByFilename } from "@/portal/screens/flyers/review-flyers";
 
 const filenameParamsSchema = z.object({
@@ -16,16 +16,8 @@ export async function GET(
   request: Request,
   context: Readonly<{ params: Promise<{ filename: string }> }>,
 ): Promise<Response> {
-  try {
-    await requireRole("staff", { unauthenticated: "throw" });
-  } catch (error) {
-    if (!(error instanceof PortalAuthorizationError)) {
-      return new Response("Unavailable", { status: 503 });
-    }
-    return new Response(error.status === 401 ? "Unauthenticated" : "Forbidden", {
-      status: error.status,
-    });
-  }
+  const refused = await requireRouteRole("staff");
+  if (refused !== null) return refused;
 
   const parsedParams = filenameParamsSchema.safeParse(await context.params);
   if (!parsedParams.success) return new Response("Not found", { status: 404 });

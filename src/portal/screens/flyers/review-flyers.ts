@@ -6,7 +6,7 @@ const REVIEW_TARGET_KEYS = ["master", "practice", "awad", "chang", "mendoza", "t
 export type ReviewTargetKey = (typeof REVIEW_TARGET_KEYS)[number];
 export type ReviewAssetKind = "png" | "svg" | "pdf";
 
-export interface ReviewFlyerAsset {
+interface ReviewFlyerAsset {
   readonly filename: string;
   readonly sha256: string;
   readonly kind: ReviewAssetKind;
@@ -29,11 +29,14 @@ export interface ReviewFlyer {
   readonly assets: ReviewFlyerAssets;
 }
 
-export interface ReviewFlyerAssets {
+interface ReviewFlyerAssets {
   readonly png: ReviewFlyerAsset;
   readonly svg: ReviewFlyerAsset;
   readonly pdf: ReviewFlyerAsset;
 }
+
+/** Which of a flyer's three files are on the server; a missing one is never offered. */
+export type FlyerFiles = Readonly<Record<ReviewAssetKind, boolean>>;
 
 const CONTENT_TYPES = {
   png: "image/png",
@@ -78,12 +81,11 @@ function providerCopy(key: ReviewTargetKey, providerId: string) {
   const provider = physician ?? nurse;
   if (!provider) throw new Error(`Unknown review provider: ${providerId}`);
 
+  const lastName = provider.name.split(" ").at(-1);
   const displayName = physician ? `Dr. ${provider.name}` : provider.name;
-  const shortName = physician ? `Dr. ${provider.name.split(" ").at(-1)}` : provider.name;
-  const shortNameEs = physician ? `el Dr. ${provider.name.split(" ").at(-1)}` : provider.name;
-  const reviewNameEs = physician
-    ? `al Dr. ${provider.name.split(" ").at(-1)}`
-    : `a ${provider.name}`;
+  const shortName = physician ? `Dr. ${lastName}` : provider.name;
+  const shortNameEs = physician ? `el Dr. ${lastName}` : provider.name;
+  const reviewNameEs = physician ? `al Dr. ${lastName}` : `a ${provider.name}`;
 
   return {
     title: displayName,
@@ -157,4 +159,20 @@ export const reviewFlyerAssetByFilename = new Map(
 /** The .zip that carries one flyer's three files: "Dr-Awad-Review.zip". */
 export function reviewFlyerArchiveName(flyer: Readonly<Pick<ReviewFlyer, "assets">>): string {
   return `${flyer.assets.pdf.filename.replace(/-Flyer\.pdf$/u, "").replace(/\.pdf$/u, "")}.zip`;
+}
+
+export function assetUrl(filename: string, download = false): string {
+  const path = `/admin/review-flyers/assets/${encodeURIComponent(filename)}`;
+  return download ? `${path}?download=1` : path;
+}
+
+export function archiveUrl(key: ReviewTargetKey): string {
+  return `/admin/review-flyers/zip/${key}`;
+}
+
+/** The code the card shows: the vector when the server has it, else the bitmap. */
+export function flyerCodeFile(flyer: ReviewFlyer, files: FlyerFiles): string | null {
+  if (files.svg) return flyer.assets.svg.filename;
+  if (files.png) return flyer.assets.png.filename;
+  return null;
 }

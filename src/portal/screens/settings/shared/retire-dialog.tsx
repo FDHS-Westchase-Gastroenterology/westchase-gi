@@ -11,9 +11,8 @@ import type {
 import { settingsFailureMessage } from "@/domains/scheduling/hours";
 
 import { ConflictList } from "./needs-new-time";
-import { SettingsError } from "./settings-error";
+import { SettingsError, SettingsSheet } from "./settings-dialog";
 import { appointmentCount } from "./settings-model";
-import { SettingsSheet } from "./settings-sheet";
 
 /* Retiring a provider or an office (issue #352). While appointments are still booked with it,
    it lists those instead, so staff can move or cancel them first. */

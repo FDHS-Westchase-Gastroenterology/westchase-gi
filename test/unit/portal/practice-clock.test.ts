@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { nyEndOfDayMs, nyStartOfDayMs } from "@/domains/requests/contract/filters/received";
+import { nyEndOfDayMs, nyStartOfDayMs } from "@/domains/requests/contract/filters";
 import { previousBusinessMorningBoundary, resolveFollowUpAt } from "@/platform/time/business-time";
+import {
+  clockLabel,
+  hourOptions,
+  joinTime,
+  minuteOptions,
+  timeParts,
+  timeWithinDay,
+} from "@/platform/time/record-card-time";
 import { resolveAppointmentStart } from "@/platform/time/time";
 import { practiceDate, practiceMinute } from "@/platform/time/week-calendar";
 
@@ -70,5 +78,24 @@ void describe("the practice clock", () => {
     ] as const;
     for (const [name, now, boundary] of cases)
       assert.equal(previousBusinessMorningBoundary(new Date(now)).toISOString(), boundary, name);
+  });
+
+  void it("splits, joins, and validates every minute of the record-card clock", () => {
+    assert.deepEqual(hourOptions("AM"), "12,1,2,3,4,5,6,7,8,9,10,11".split(","));
+    assert.deepEqual(hourOptions("bad"), []);
+    assert.equal(minuteOptions("PM", "9").length, 60);
+    assert.deepEqual(minuteOptions("PM", "13"), []);
+    for (let m = 0; m < 1440; m++) {
+      const t = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+      assert.equal(timeWithinDay(t), true, t);
+      assert.equal(joinTime(timeParts(t)), t, t);
+    }
+    assert.equal(clockLabel("00:00"), "12:00 AM");
+    assert.equal(clockLabel("12:05"), "12:05 PM");
+    for (const invalid of ["", "12:99", "24:00", "9:00", "08:60"]) {
+      assert.equal(timeWithinDay(invalid), false, invalid);
+    }
+    assert.equal(joinTime({ hour: "13", minute: "00", meridiem: "AM" }), "");
+    assert.equal(joinTime({ hour: "9", minute: "00", meridiem: "XX" }), "");
   });
 });

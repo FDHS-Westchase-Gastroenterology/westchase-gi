@@ -19,7 +19,7 @@ import { isMailbox } from "@/platform/text/mailbox";
    command. Nothing about the person comes from the caller. When another
    desk linked the request first, that link wins and is the answer. */
 
-export type RequestPatientOutcome =
+type RequestPatientOutcome =
   | { readonly ok: true; readonly patientId: string }
   | { readonly ok: false; readonly code: "request_not_found" | "unavailable" };
 

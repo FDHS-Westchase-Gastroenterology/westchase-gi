@@ -19,19 +19,6 @@ import { addDays, calendarFormat, shortDate } from "@/platform/time/week-calenda
 
 type Range = Readonly<{ from?: string; to?: string }>;
 
-const PRESETS = ["any", "today", "yesterday", "last7", "last30", "thisMonth", "lastMonth"] as const;
-type Preset = (typeof PRESETS)[number];
-
-const PRESET_LABELS = {
-  any: "Any date",
-  today: "Today",
-  yesterday: "Yesterday",
-  last7: "Last 7 days",
-  last30: "Last 30 days",
-  thisMonth: "This month",
-  lastMonth: "Last month",
-} as const satisfies Record<Preset, string>;
-
 function dayToUtc(day: string): Date {
   return new Date(`${day}T00:00:00Z`);
 }
@@ -47,24 +34,21 @@ function lastMonth(today: string): Range {
   return { from: utcToDay(first), to: utcToDay(last) };
 }
 
-const PRESET_RANGES = {
-  any: () => ({}),
-  today: (today) => ({ from: today, to: today }),
-  yesterday: (today) => ({ from: addDays(today, -1), to: addDays(today, -1) }),
-  last7: (today) => ({ from: addDays(today, -6), to: today }),
-  last30: (today) => ({ from: addDays(today, -29), to: today }),
-  thisMonth: (today) => ({ from: `${today.slice(0, 8)}01`, to: today }),
-  lastMonth,
-} as const satisfies Record<Preset, (today: string) => Range>;
+const PRESETS: readonly (readonly [id: string, label: string, range: (today: string) => Range])[] =
+  [
+    ["any", "Any date", () => ({})],
+    ["today", "Today", (t) => ({ from: t, to: t })],
+    ["yesterday", "Yesterday", (t) => ({ from: addDays(t, -1), to: addDays(t, -1) })],
+    ["last7", "Last 7 days", (t) => ({ from: addDays(t, -6), to: t })],
+    ["last30", "Last 30 days", (t) => ({ from: addDays(t, -29), to: t })],
+    ["thisMonth", "This month", (t) => ({ from: `${t.slice(0, 8)}01`, to: t })],
+    ["lastMonth", "Last month", lastMonth],
+  ];
 
-function presetRange(preset: Preset, today: string): Range {
-  return PRESET_RANGES[preset](today);
-}
-
-function matchingPreset(range: Range, today: string): Preset | null {
+function matchingPreset(range: Range, today: string) {
   return (
-    PRESETS.find((preset) => {
-      const candidate = presetRange(preset, today);
+    PRESETS.find(([, , toRange]) => {
+      const candidate = toRange(today);
       return candidate.from === range.from && candidate.to === range.to;
     }) ?? null
   );
@@ -75,10 +59,10 @@ const monthDay = calendarFormat({ month: "short", day: "numeric" });
 /** The trigger's words: "Any date", a span's name, or "Sep 14 – 16". */
 function activityRangeLabel(range: Range, today: string): string {
   const preset = matchingPreset(range, today);
-  if (preset !== null) return PRESET_LABELS[preset];
+  if (preset !== null) return preset[1];
   const from = range.from ?? range.to;
   const to = range.to ?? range.from;
-  if (from === undefined || to === undefined) return PRESET_LABELS.any;
+  if (from === undefined || to === undefined) return "Any date";
   if (from === to) return monthDay(from);
   if (from.slice(0, 7) === to.slice(0, 7)) {
     return `${monthDay(from)} – ${String(dayToUtc(to).getUTCDate())}`;
@@ -130,20 +114,18 @@ export function ActivityDateRange({
               orientation="vertical"
               className="wgi-activity-preset-list"
               aria-label="Common spans"
-              value={preset === null ? [] : [preset]}
+              value={preset === null ? [] : [preset[0]]}
               onValueChange={(value: readonly string[]) => {
-                const picked = PRESETS.find((candidate) => candidate === value.at(0));
+                const picked = PRESETS.find(([id]) => id === value.at(0));
                 if (picked === undefined) return;
-                onChange(presetRange(picked, today));
+                onChange(picked[2](today));
                 setOpen(false);
               }}
             >
-              {PRESETS.map((candidate) => (
-                <ToggleGroupItem key={candidate} value={candidate} className="wgi-activity-preset">
-                  <span>{PRESET_LABELS[candidate]}</span>
-                  {preset === candidate ? (
-                    <Check width={14} height={14} aria-hidden="true" />
-                  ) : null}
+              {PRESETS.map(([id, label]) => (
+                <ToggleGroupItem key={id} value={id} className="wgi-activity-preset">
+                  <span>{label}</span>
+                  {preset?.[0] === id ? <Check width={14} height={14} aria-hidden="true" /> : null}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
-import { ChevronDown, ChevronRight, X } from "@/design/icons";
+import { ChevronDown, ChevronRight, ListFilter, X } from "@/design/icons";
 import { CalendarRange } from "@/design/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
 import { POPOVER_SHIFT_ONLY } from "@/design/ui/popover-behavior";
@@ -27,21 +27,17 @@ import type {
   MultiSelectFilterParam,
   TextFilterParam,
 } from "@/domains/requests/contract/filters";
-import { suggestionId } from "@/domains/requests/contract/home-line";
+import { suggestionId, suggestionLabel } from "@/domains/requests/contract/home-line";
 import type { FilterSuggestion } from "@/domains/requests/contract/home-line";
 import { practiceDate } from "@/platform/time/week-calendar";
 
-import { AnyRow, MultiSelectRows, RowTick } from "./filter-options";
-import { SuggestionPill } from "./suggestion-pill";
+import { MultiSelectRows, TickRow } from "./filter-options";
 
 import "./request-filters.css";
 
-/* The filter bar (brief §2.2): Add Filter, then active pills in URL order,
-   one per top-level choice (New and Call again · due are two pills on one
-   Status param), then suggestion pills. Every toggle applies instantly — URL, pill label,
-   and list update per click. The one exception is the Received editor's
-   custom range, which takes over the popover and holds a draft until Apply
-   (filter-bar brief §5.5). */
+/* The filter bar (brief §2.2): Add Filter, active pills in URL order, then
+   suggestion pills. Every toggle applies instantly except Received's custom
+   range, which holds a draft until Apply. */
 
 interface FilterBarProps {
   readonly active: readonly ActiveFilter[];
@@ -54,14 +50,54 @@ interface FilterBarProps {
 
 type SetParam = (key: FilterKey, raw: string | null) => void;
 
-/* The popover swaps its whole content between views (category list,
-   editor, the Received calendar). If the button that was clicked is still
-   focused when it leaves the DOM, the popover's focus manager re-homes
-   focus to the popup a beat *after* the new view's autoFocus — and wins.
-   Parking focus on the popup first means nothing focused is removed, and
-   the new view's autoFocus stands. */
+/* Park focus on the popover before swapping out a focused button so Base UI
+   does not re-home focus after the incoming view's autoFocus. */
 function parkFocus(event: MouseEvent<HTMLElement>): void {
   event.currentTarget.closest<HTMLElement>('[data-slot="popover-content"]')?.focus();
+}
+
+function EditorPopover({
+  ariaLabel,
+  children,
+}: Readonly<{ ariaLabel: string; children: ReactNode }>) {
+  return (
+    <PopoverContent
+      className="wgi-editor"
+      paint="card"
+      align="start"
+      collisionPadding={8}
+      collisionAvoidance={POPOVER_SHIFT_ONLY}
+      aria-label={ariaLabel}
+    >
+      {children}
+    </PopoverContent>
+  );
+}
+
+function EditorInput({
+  ariaLabel,
+  placeholder,
+  value,
+  onChange,
+}: Readonly<{
+  ariaLabel: string;
+  placeholder: string;
+  value: string;
+  onChange: (value: string) => void;
+}>) {
+  return (
+    <input
+      // react-doctor-disable-next-line react-doctor/no-autofocus -- focus lands in the just-opened popover's input (a user-initiated open), not page-load focus stealing
+      autoFocus
+      aria-label={ariaLabel}
+      className="wgi-editor-input"
+      placeholder={placeholder}
+      value={value}
+      onChange={(event) => {
+        onChange(event.target.value);
+      }}
+    />
+  );
 }
 
 export function FilterBar({
@@ -88,29 +124,35 @@ export function FilterBar({
           }}
         />
       ))}
-      {suggestions.map((suggestion) => (
-        <SuggestionPill
-          key={suggestionId(suggestion)}
-          suggestion={suggestion}
-          nowMs={nowMs}
-          onActivate={onActivate}
-        />
-      ))}
+      {suggestions.map((suggestion) => {
+        const def = filterByKey(suggestion.key);
+        return (
+          <button
+            key={suggestionId(suggestion)}
+            type="button"
+            className="wgi-sug"
+            aria-label={suggestionLabel(suggestion, nowMs)}
+            onClick={() => {
+              onActivate(suggestion);
+            }}
+          >
+            <span className="wgi-pill-key">{def.label}</span>
+            <span className="wgi-pill-value">{filterValueLabel(def, suggestion.raw, nowMs)}</span>
+            {suggestion.count === undefined ? null : (
+              <span className="wgi-sug-count">{suggestion.count}</span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }
-
-/* ---- Add Filter: the same popover, category list first ---- */
 
 function AddFilterButton({
   active,
   nowMs,
   setParam,
-}: Readonly<{
-  active: readonly ActiveFilter[];
-  nowMs: number;
-  setParam: SetParam;
-}>) {
+}: Readonly<{ active: readonly ActiveFilter[]; nowMs: number; setParam: SetParam }>) {
   const [open, setOpen] = useState(false);
   const [viewKey, setViewKey] = useState<FilterKey | null>(null);
   const [query, setQuery] = useState("");
@@ -133,43 +175,17 @@ function AddFilterButton({
       }}
     >
       <PopoverTrigger render={<button type="button" className="wgi-add-filter" />}>
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M3 6h18" />
-          <path d="M7 12h10" />
-          <path d="M11 18h4" />
-        </svg>
+        <ListFilter width={15} height={15} />
         Add filter
       </PopoverTrigger>
-      <PopoverContent
-        className="wgi-editor"
-        paint="card"
-        align="start"
-        collisionPadding={8}
-        collisionAvoidance={POPOVER_SHIFT_ONLY}
-        aria-label="Add filter"
-      >
+      <EditorPopover ariaLabel="Add filter">
         {viewDef === null ? (
           <>
-            <input
-              // react-doctor-disable-next-line react-doctor/no-autofocus -- focus lands in the just-opened popover's search input (a user-initiated open), not page-load focus stealing
-              autoFocus
-              aria-label="Search filters"
-              className="wgi-editor-input"
+            <EditorInput
+              ariaLabel="Search filters"
               placeholder="Filter by…"
               value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-              }}
+              onChange={setQuery}
             />
             <div className="wgi-editor-body">
               {categories.map((def) => (
@@ -203,14 +219,10 @@ function AddFilterButton({
             }}
           />
         )}
-      </PopoverContent>
+      </EditorPopover>
     </Popover>
   );
 }
-
-/* ---- Active pill: label button opens the editor, × removes ----
-   The label opens its whole dimension, since the pills beside it are
-   choices in the same param; × removes this pill's choice alone. */
 
 function ActivePill({
   pill,
@@ -236,16 +248,9 @@ function ActivePill({
           <span className="wgi-pill-key">{def.label}</span>
           <span className="wgi-pill-value">{value}</span>
         </PopoverTrigger>
-        <PopoverContent
-          className="wgi-editor"
-          paint="card"
-          align="start"
-          collisionPadding={8}
-          collisionAvoidance={POPOVER_SHIFT_ONLY}
-          aria-label={`Filter by ${def.label}`}
-        >
+        <EditorPopover ariaLabel={`Filter by ${def.label}`}>
           <FilterEditor def={def} raw={dimensionRaw} nowMs={nowMs} setParam={setParam} />
-        </PopoverContent>
+        </EditorPopover>
       </Popover>
       <button
         type="button"
@@ -261,10 +266,6 @@ function ActivePill({
 
 /* ---- Editors ---- */
 
-/* An editor reached through Add filter carries `onBack`: the "<Dimension> ⌄"
-   header beside its search box returns to the category list so another
-   dimension is one click away. An editor opened from a chip has no header —
-   just the box, scoped to that chip's dimension. */
 function FilterEditor({
   def,
   raw,
@@ -287,7 +288,6 @@ function FilterEditor({
   return <OptionEditor def={def} raw={raw} setParam={setParam} onBack={onBack} />;
 }
 
-/* "<Dimension> ⌄": the header pill that goes up one level. */
 function DimButton({
   label,
   onClick,
@@ -314,7 +314,6 @@ function EditorHead({
   );
 }
 
-/* The head of an editor that lists options: a box that narrows them. */
 function OptionSearch({
   label,
   onBack,
@@ -328,24 +327,16 @@ function OptionSearch({
 }>) {
   return (
     <EditorHead label={label} onBack={onBack}>
-      <input
-        // react-doctor-disable-next-line react-doctor/no-autofocus -- focus lands in the just-opened popover's search input (a user-initiated open), not page-load focus stealing
-        autoFocus
-        aria-label="Search options"
-        className="wgi-editor-input"
+      <EditorInput
+        ariaLabel="Search options"
         placeholder="Filter to…"
         value={query}
-        onChange={(event) => {
-          onQuery(event.target.value);
-        }}
+        onChange={onQuery}
       />
     </EditorHead>
   );
 }
 
-/* The multi-select shell (checkbox + label as two targets): search box, an
-   "Any …" escape row that carries ✓ in the resting state, then the option
-   rows. */
 function OptionEditor({
   def,
   raw,
@@ -358,24 +349,16 @@ function OptionEditor({
   onBack: (() => void) | undefined;
 }>) {
   const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-
   return (
     <>
       <OptionSearch label={def.label} onBack={onBack} query={query} onQuery={setQuery} />
       <div className="wgi-editor-body">
-        <MultiSelectRows def={def} raw={raw} q={q} setParam={setParam} />
+        <MultiSelectRows def={def} raw={raw} q={query.trim().toLowerCase()} setParam={setParam} />
       </div>
     </>
   );
 }
 
-/* Presets apply on click, as every other toggle does. Custom range is the
-   one deliberate step in the bar, and it takes the whole popover (the Vercel
-   model): the row swaps the list for the calendar with Start, End, and
-   Apply beneath it; the header's "Received ⌄" brings the list back; and
-   nothing — list, chip, URL — moves until Apply. A chip already holding a
-   custom range opens straight onto the calendar with that range in place. */
 function DateEditor({
   def,
   raw,
@@ -403,7 +386,6 @@ function DateEditor({
     range !== null && isCustomRange ? practiceDate(range.to) : "",
   );
 
-  /* Day strings compare as dates (YYYY-MM-DD), so a reversed draft cannot apply. */
   const draftValid = fromDraft !== "" && toDraft !== "" && fromDraft <= toDraft;
 
   const apply = () => {
@@ -423,7 +405,6 @@ function DateEditor({
               setView("list");
             }}
           />
-          {/* The readout is the template — Start – End — filling in as the draft does. */}
           <span className="wgi-editor-readout" data-empty={fromDraft === "" || undefined}>
             {fromDraft === "" ? "Start" : dayLabel(fromDraft)}
             {" – "}
@@ -481,52 +462,37 @@ function DateEditor({
     <>
       <OptionSearch label={def.label} onBack={onBack} query={query} onQuery={setQuery} />
       <div className="wgi-editor-body">
-        <AnyRow
+        <TickRow
           label={def.anyLabel}
           checked={range === null}
-          onChoose={() => {
+          muted
+          onClick={() => {
             setParam(def.key, null);
           }}
         />
         {presets.flatMap((preset) => {
           if (!preset.label.toLowerCase().includes(q)) return [];
-          const checked = range !== null && matchesPreset(preset, range, nowMs);
           return (
-            <div key={preset.id} className="wgi-editor-opt">
-              <button
-                type="button"
-                className="wgi-editor-row"
-                aria-pressed={checked}
-                onClick={() => {
-                  setParam(def.key, def.encode(preset.range));
-                }}
-              >
-                <span aria-hidden="true" className="wgi-editor-tick">
-                  {checked ? <RowTick /> : null}
-                </span>
-                {preset.label}
-              </button>
-            </div>
+            <TickRow
+              key={preset.id}
+              label={preset.label}
+              checked={range !== null && matchesPreset(preset, range, nowMs)}
+              onClick={() => {
+                setParam(def.key, def.encode(preset.range));
+              }}
+            />
           );
         })}
-        <div className="wgi-editor-opt">
-          <button
-            type="button"
-            className="wgi-editor-row"
-            aria-pressed={isCustomRange}
-            onClick={(event) => {
-              parkFocus(event);
-              setQuery("");
-              setView("range");
-            }}
-          >
-            <span aria-hidden="true" className="wgi-editor-tick">
-              {isCustomRange ? <RowTick /> : null}
-            </span>
-            Custom range
-            <ChevronRight data-chevron="true" width={14} height={14} />
-          </button>
-        </div>
+        <TickRow
+          label="Custom range"
+          checked={isCustomRange}
+          chevron
+          onClick={(event) => {
+            parkFocus(event);
+            setQuery("");
+            setView("range");
+          }}
+        />
       </div>
     </>
   );
@@ -556,15 +522,11 @@ function TextEditor({
   return (
     <>
       <EditorHead label={def.label} onBack={onBack}>
-        <input
-          // react-doctor-disable-next-line react-doctor/no-autofocus -- focus lands in the just-opened popover's text input (a user-initiated open), not page-load focus stealing
-          autoFocus
-          aria-label={def.label}
-          className="wgi-editor-input"
+        <EditorInput
+          ariaLabel={def.label}
           placeholder={def.placeholder}
           value={draft}
-          onChange={(event) => {
-            const value = event.target.value;
+          onChange={(value) => {
             setDraft(value);
             if (timer.current !== null) window.clearTimeout(timer.current);
             timer.current = window.setTimeout(() => {

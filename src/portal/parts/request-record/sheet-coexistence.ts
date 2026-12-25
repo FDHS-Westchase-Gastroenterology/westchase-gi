@@ -1,7 +1,9 @@
-import type { PopoverChangeDetails } from "@/design/ui/popover-behavior";
-import { DAY_POPOVER } from "@/portal/parts/booking/day-popover";
+import type { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 
-import type { HomeSheetChangeDetails } from "./sheet";
+import type { PopoverChangeDetails } from "@/design/ui/popover-behavior";
+import { DAY_POPOVER } from "@/portal/parts/booking/card-booking-model";
+
+type SheetChangeDetails = SheetPrimitive.Root.ChangeEventDetails;
 
 /* The surfaces that share the screen, and the rules for dismissing each.
    The full-record sheet is the record's inspector — undimmed and
@@ -35,15 +37,13 @@ export const CARD_BUTTON = `${OPEN_CARD} .wgi-record-full`;
 /** The first-sign-in tour's tip (tour-runner.tsx, issue #358), which points
     at the card while it is open: Next, Skip and its own Escape are the
     tour's, never a dismissal of the card it is explaining. */
-export const TOUR_TIP = "[data-tour-tip]";
+const TOUR_TIP = "[data-tour-tip]";
 
 /** True when the element holding focus sits inside `selector`. */
 function focusWithin(selector: string): boolean {
   const active = document.activeElement;
   return active !== null && active.closest(selector) !== null;
 }
-
-export type CardChangeDetails = PopoverChangeDetails;
 
 /** True when the card declines a close: the press, the focus move, or the
     Escape belongs to a surface the card shares the screen with — or the
@@ -54,7 +54,7 @@ export type CardChangeDetails = PopoverChangeDetails;
     card the key is the card's; anywhere else, a mounted sheet — open or
     on its way out — takes it and the card stays. */
 export function cardStaysOpen(
-  details: CardChangeDetails,
+  details: PopoverChangeDetails,
   row: HTMLElement | null,
   detached: boolean,
 ): boolean {
@@ -109,13 +109,13 @@ export const HISTORY_POPOVER = ".wgi-history-popover";
     or on its way out, and the key is its. Both listen on the document, so
     without this one press would close the popover and the sheet under it;
     the popover goes first and the sheet takes the next Escape. */
-export function sheetStaysOpen(details: HomeSheetChangeDetails): boolean {
+export function sheetStaysOpen(details: SheetChangeDetails): boolean {
   return details.reason === "escape-key" && document.querySelector(HISTORY_POPOVER) !== null;
 }
 
 /* A close is keyboard-initiated on Escape, or when the close button was
    pressed with Enter or Space (a click with no pointer behind it). */
-export function closedByKeyboard(details: HomeSheetChangeDetails): boolean {
+export function closedByKeyboard(details: SheetChangeDetails): boolean {
   if (details.reason === "escape-key") return true;
   if (details.reason !== "close-press") return false;
   const { event } = details;

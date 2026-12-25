@@ -4,12 +4,10 @@ import { z } from "zod";
 
 import { TELEMETRY_RATE_LIMIT, telemetryEventSchema } from "@/domains/telemetry/contract";
 import { attempt } from "@/platform/database/call";
-import { claimRateLimit, rateLimitClient } from "@/platform/database/rate-limit";
-import { serviceClient } from "@/platform/database/service-client";
-import type { ServiceClient } from "@/platform/database/service-client";
+import { gatePublicRateLimit } from "@/platform/database/rate-limit";
 import type { Json } from "@/platform/json";
 
-export type TelemetryStatus = 204 | 400 | 429 | 503;
+type TelemetryStatus = 204 | 400 | 429 | 503;
 
 function logOperationalFailure(
   event: string,
@@ -25,32 +23,10 @@ export async function processTelemetry(
   headers: Headers,
 ): Promise<{ status: TelemetryStatus }> {
   const parsed = telemetryEventSchema.safeParse(rawInput);
-  if (!parsed.success) {
-    return { status: 400 };
-  }
+  if (!parsed.success) return { status: 400 };
 
-  let client: ServiceClient;
-  try {
-    client = serviceClient();
-  } catch {
-    logOperationalFailure("service client unavailable");
-    return { status: 503 };
-  }
-
-  const rateAllowed = await claimRateLimit(
-    TELEMETRY_RATE_LIMIT,
-    rateLimitClient(headers),
-    client,
-    (code) => {
-      logOperationalFailure("rate-limit claim failed", { code });
-    },
-  );
-  if (rateAllowed === null) {
-    return { status: 503 };
-  }
-  if (!rateAllowed) {
-    return { status: 429 };
-  }
+  const gated = await gatePublicRateLimit(TELEMETRY_RATE_LIMIT, headers, logOperationalFailure);
+  if (!gated.ok) return { status: gated.status };
 
   const input = parsed.data;
   const recorded = await attempt(
@@ -62,7 +38,7 @@ export async function processTelemetry(
       p_device_class: input.deviceClass,
     },
     z.literal(true),
-    client,
+    gated.client,
   );
   if (!recorded.ok) {
     logOperationalFailure("analytics event record failed", {

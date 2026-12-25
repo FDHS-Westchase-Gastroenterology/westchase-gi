@@ -1,8 +1,11 @@
 import "server-only";
 
+import { RECIPIENT_CONFIRMATION_BODY } from "@/domains/notifications/contract";
+import { serviceClient } from "@/platform/database/service-client";
+import type { ServiceClient } from "@/platform/database/service-client";
 import type { DeliveryOutcome, PortalEmailOutcome, SendPortalEmail } from "@/platform/email/email";
 
-export type NotificationRecipient = Readonly<{
+type NotificationRecipient = Readonly<{
   id: string;
   email: string;
 }>;
@@ -27,10 +30,9 @@ export interface NotificationEvent {
 export const NOTIFICATION_SUBJECT = "New appointment request — Westchase GI portal";
 
 /** A test send says so in its subject, so nobody mistakes it for a patient's request. */
-export const TEST_NOTIFICATION_SUBJECT = `[Test] ${NOTIFICATION_SUBJECT}`;
+const TEST_NOTIFICATION_SUBJECT = `[Test] ${NOTIFICATION_SUBJECT}`;
 
-export const NOTIFICATION_INTRO =
-  "A new appointment request is waiting in the Westchase GI portal.";
+const NOTIFICATION_INTRO = "A new appointment request is waiting in the Westchase GI portal.";
 
 export function notificationText(portalUrl: string): string {
   return `${NOTIFICATION_INTRO}\n\nOpen the portal: ${portalUrl}`;
@@ -115,12 +117,42 @@ export async function sendTestNotifications(
   );
 }
 
+/** Confirms to a newly added address that it will receive new-request notices. */
+export async function sendRecipientConfirmation(
+  sendEmail: SendPortalEmail,
+  recipient: Readonly<{ id: string; email: string }>,
+): Promise<DeliveryOutcome> {
+  const outcome = await sendEmail({
+    purpose: "recipient_confirmation",
+    to: recipient.email,
+    subject: "Appointment notification access — Westchase GI portal",
+    text: RECIPIENT_CONFIRMATION_BODY,
+    idempotencyKey: `recipient-confirmation/${recipient.id}`,
+  });
+  return outcome.status;
+}
+
 /* A send settles within seconds of the request: the provider gets 8. A row still `pending`
    after this long lost its server before the send, or before the outcome was saved. */
 const PENDING_GRACE_MS = 5 * 60_000;
+const DAY_MS = 86_400_000;
 
 /** The PostgREST `or` filter for outbox rows whose email staff cannot count on. */
 export function deliveryTroubleFilter(now: Date): string {
   const overdue = new Date(now.getTime() - PENDING_GRACE_MS).toISOString();
   return `status.in.(failed,retry_pending,exhausted),and(status.eq.pending,created_at.lt.${overdue})`;
+}
+
+/** How many new-request emails from the last day have not gone out, or null when unread. */
+export async function countUndelivered(now: Date, db?: ServiceClient): Promise<number | null> {
+  try {
+    const { count, error } = await (db ?? serviceClient())
+      .from("notification_outbox")
+      .select("id", { count: "exact", head: true })
+      .or(deliveryTroubleFilter(now))
+      .gte("updated_at", new Date(now.getTime() - DAY_MS).toISOString());
+    return error === null ? (count ?? 0) : null;
+  } catch {
+    return null;
+  }
 }
