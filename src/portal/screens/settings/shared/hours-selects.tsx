@@ -1,4 +1,10 @@
-import { NativeSelect } from "@/design/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectOptions,
+  SelectTrigger,
+  SelectValue,
+} from "@/design/ui/select";
 import { clockOf } from "@/domains/scheduling/hours";
 
 import { QUARTERS } from "./settings-model";
@@ -16,22 +22,22 @@ function MinuteSelect({
   invalid?: boolean;
   onChange: (minute: number) => void;
 }>) {
+  const items = choices.map((minute) => ({ value: String(minute), label: clockOf(minute) }));
   return (
-    <NativeSelect
-      aria-label={label}
-      aria-invalid={invalid}
-      className="settings-time-select"
-      value={value}
-      onChange={(event) => {
-        onChange(Number(event.target.value));
+    <Select
+      items={items}
+      value={String(value)}
+      onValueChange={(next) => {
+        if (next !== null) onChange(Number(next));
       }}
     >
-      {choices.map((minute) => (
-        <option key={minute} value={minute}>
-          {clockOf(minute)}
-        </option>
-      ))}
-    </NativeSelect>
+      <SelectTrigger aria-label={label} aria-invalid={invalid} className="settings-time-select">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectOptions items={items} />
+      </SelectContent>
+    </Select>
   );
 }
 

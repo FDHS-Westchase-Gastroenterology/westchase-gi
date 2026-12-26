@@ -38,7 +38,7 @@
   }
 }
 
-.wgi-add-filter[data-popup-open] {
+.wgi-add-filter[data-open] {
   background: var(--color-mint);
 }
 
@@ -79,7 +79,7 @@
 }
 
 .wgi-pill-label:active,
-.wgi-pill-label[data-popup-open] {
+.wgi-pill-label[data-open] {
   background: var(--color-mint-2);
 }
 

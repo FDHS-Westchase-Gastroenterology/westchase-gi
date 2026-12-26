@@ -6,9 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { Check, MessageSquare, Phone } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { buttonVariants } from "@/design/ui/button-variants";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
+import { Field, FieldControl, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
-import { NativeSelect } from "@/design/ui/native-select";
 import { Textarea } from "@/design/ui/textarea";
 import { site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
@@ -41,6 +40,15 @@ interface FieldErrors {
 type Status = "idle" | "submitting" | "success" | "failure" | "unknown";
 
 const FETCH_TIMEOUT_MS = 20_000;
+
+/* The native element in ui/input's paint: the form posts without
+   JavaScript, and a phone's own picker serves patients better than a
+   scripted list. */
+const SELECT = [
+  "min-h-11 w-full min-w-0 rounded-sm border-[1.5px] border-line-2 bg-white px-4 py-3",
+  "text-base text-ink outline-none transition-[border-color,box-shadow] duration-200 ease-[ease]",
+  "focus-visible:border-teal-ink focus-visible:ring-3 focus-visible:ring-teal/25",
+].join(" ");
 
 function requireKnownIntakeStatus(response: Response) {
   switch (response.status) {
@@ -235,22 +243,34 @@ function AppointmentFields({
       </Field>
       <Field>
         <FieldLabel htmlFor="location">{f.location}</FieldLabel>
-        <NativeSelect id="location" name="location" defaultValue="any">
+        <FieldControl
+          render={<select />}
+          id="location"
+          name="location"
+          defaultValue="any"
+          className={SELECT}
+        >
           <option value="any">{f.locationAny}</option>
           {site.locations.map((loc) => (
             <option key={loc.id} value={loc.id}>
               {loc.name[locale]}
             </option>
           ))}
-        </NativeSelect>
+        </FieldControl>
       </Field>
       <Field>
         <FieldLabel htmlFor="time">{f.time}</FieldLabel>
-        <NativeSelect id="time" name="time" defaultValue="any">
+        <FieldControl
+          render={<select />}
+          id="time"
+          name="time"
+          defaultValue="any"
+          className={SELECT}
+        >
           <option value="any">{f.timeAny}</option>
           <option value="morning">{f.timeMorning}</option>
           <option value="afternoon">{f.timeAfternoon}</option>
-        </NativeSelect>
+        </FieldControl>
       </Field>
       <Field className="sm:col-span-2">
         <FieldLabel htmlFor="message">{f.message}</FieldLabel>

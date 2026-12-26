@@ -2,13 +2,13 @@
    Home, Schedule, the Activity log, Review flyers, Help and the tours draw
    from the design file's own variables, so they are declared once here and
    loaded with the portal shell (layout.tsx). Each surface that reads them,
-   including the ones portaled to body, joins both selector lists below. */
+   including the ones outside their page, joins both selector lists below. */
 
 /* The record card, the full-record sheet, its history popover, the card's
    booking day popover, the Schedule's day preview, week card, shortcuts list
    and patient search, Settings' popovers, the Activity log's date popover and
    provider menu, the Review flyers' menus, the help button's popover and the
-   tour's tip are portaled outside their page, so they read the same paints
+   tour's tip can stand on more than one page, so they read the same paints
    from this shared rule rather than restating them. */
 .wgi-home,
 .wgi-record-card,

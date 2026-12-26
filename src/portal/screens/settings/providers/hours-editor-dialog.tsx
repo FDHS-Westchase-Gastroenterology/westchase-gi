@@ -6,7 +6,13 @@ import { Plus, X } from "@/design/icons";
 import { CalendarDay } from "@/design/ui/calendar";
 import { Checkbox } from "@/design/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
-import { NativeSelect } from "@/design/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectOptions,
+  SelectTrigger,
+  SelectValue,
+} from "@/design/ui/select";
 import { Switch } from "@/design/ui/switch";
 import type {
   SchedulingSettings,
@@ -110,24 +116,34 @@ function BlockRow({
   const which = index === 0 ? day : `${day}, later`;
   const location = locations.find((each) => each.id === block.locationId);
   const office = officeDay(location, weekday) ?? { open: 0, close: 24 * 60 };
+  const offices = locations.map((each) => {
+    const closed = officeDay(each, weekday) === null;
+    return {
+      value: each.id,
+      label: `${placeName(each)}${closed ? " (closed)" : ""}`,
+      disabled: closed,
+    };
+  });
   return (
     <div className="settings-hours-block">
-      <NativeSelect
-        aria-label={`${which}: office`}
-        className="settings-time-select settings-hours-office"
+      <Select
+        items={offices}
         value={block.locationId}
-        onChange={(event) => {
-          const next = locations.find((each) => each.id === event.target.value);
+        onValueChange={(id) => {
+          const next = locations.find((each) => each.id === id);
           if (next !== undefined) onChange(moveBlock(block, next));
         }}
       >
-        {locations.map((each) => (
-          <option key={each.id} value={each.id} disabled={officeDay(each, weekday) === null}>
-            {placeName(each)}
-            {officeDay(each, weekday) === null ? " (closed)" : ""}
-          </option>
-        ))}
-      </NativeSelect>
+        <SelectTrigger
+          aria-label={`${which}: office`}
+          className="settings-time-select settings-hours-office"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectOptions items={offices} />
+        </SelectContent>
+      </Select>
       {block.followsOffice ? (
         <span className="settings-hours-office-times">{clockRange(openMinute, closeMinute)}</span>
       ) : (
@@ -174,26 +190,30 @@ function StartField({
   onChange: (day: string) => void;
 }>) {
   const [picking, setPicking] = useState(false);
+  const starts = [
+    ...startChoices(today, startsOn).map(([value, label]) => ({ value, label })),
+    { value: ANOTHER_DAY, label: "Another day…" },
+  ];
   return (
     <Field>
       <FieldLabel htmlFor="hours-starts-on">Starting</FieldLabel>
-      <NativeSelect
-        id="hours-starts-on"
-        data-initial-focus
+      <Select
+        items={starts}
         value={picking ? ANOTHER_DAY : startsOn}
-        onChange={(event) => {
-          const picked = event.target.value === ANOTHER_DAY;
+        onValueChange={(next) => {
+          if (next === null) return;
+          const picked = next === ANOTHER_DAY;
           setPicking(picked);
-          if (!picked) onChange(event.target.value);
+          if (!picked) onChange(next);
         }}
       >
-        {startChoices(today, startsOn).map(([day, label]) => (
-          <option key={day} value={day}>
-            {label}
-          </option>
-        ))}
-        <option value={ANOTHER_DAY}>Another day…</option>
-      </NativeSelect>
+        <SelectTrigger id="hours-starts-on" data-initial-focus>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectOptions items={starts} />
+        </SelectContent>
+      </Select>
       {picking ? (
         <CalendarDay
           className="settings-span-calendar"

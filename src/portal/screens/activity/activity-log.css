@@ -85,7 +85,7 @@
   font-size: 0.875rem;
 }
 
-.wgi-activity-pick[data-popup-open] {
+.wgi-activity-pick[data-open] {
   border-color: var(--color-navy-800);
   background: var(--color-navy-50);
 }

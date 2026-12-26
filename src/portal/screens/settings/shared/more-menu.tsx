@@ -49,7 +49,7 @@ export function MoreMenu({
             {group !== groups[0] ? <MenuSeparator /> : null}
             <MenuGroup>
               {group.items.map((item) => (
-                <MenuItem key={item.label} data-action={item.action} onClick={item.onSelect}>
+                <MenuItem key={item.label} data-action={item.action} onSelect={item.onSelect}>
                   {item.label}
                 </MenuItem>
               ))}

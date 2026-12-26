@@ -22,8 +22,11 @@ import type {
 } from "react";
 import type { DayProps, MonthGridProps } from "react-day-picker";
 
+import { createFocusPress } from "@/design/follow-focus";
 import { ChevronRight } from "@/design/icons";
 import { Calendar } from "@/design/ui/calendar";
+import { createPopoverController } from "@/design/ui/controllers";
+import type { PopoverController } from "@/design/ui/controllers";
 import {
   Popover,
   PopoverArrow,
@@ -31,8 +34,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/design/ui/popover";
-import { createPopoverHandle, usePopoverHoverIntent } from "@/design/ui/popover-behavior";
-import type { PopoverHandle } from "@/design/ui/popover-behavior";
+import { useWarmDelay } from "@/design/warm-delay";
 import { addDays, LONG_WEEKDAYS, weekStartOf } from "@/platform/time/week-calendar";
 import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
 import {
@@ -64,35 +66,20 @@ import "@/portal/screens/schedule/schedule.css";
      open, or just closed, the next day opens at once, so sweeping across
      a week is one gesture.
    - Keyboard focus on a day opens it at once and it follows focus; the
-     day keeps focus (the popover holds nothing to press), and Escape
-     closes it without moving focus.
+     day keeps focus, and Escape or focus leaving the month closes it.
    - A click on a day, or Return or Space on the focused one, opens it in
      the day view (issue #351); the preview's "Open day" does the same
      for a pointer resting there.
 
-   One popover serves every day through a handle, so there is never more
+   One popover serves every day through a controller, so there is never more
    than one open. */
 
-/* How long a pointer rests on a day before its preview opens, and how
-   long after one closes the next still opens at once. */
-const PREVIEW_INTENT = { rest: 400, warm: 300 } as const;
-const PREVIEW_COLLISION = { side: "flip", align: "shift", fallbackAxisSide: "end" } as const;
+/* How long a pointer rests on a day before its preview opens. */
+const PREVIEW_REST_MS = 400;
 
-function DayPreviewPopup({ preview, keyed }: Readonly<{ preview: DayPreview; keyed: boolean }>) {
+function PreviewDetail({ preview }: Readonly<{ preview: DayPreview }>) {
   return (
-    <PopoverContent
-      className="wgi-day-preview"
-      paint="card"
-      motion={keyed ? "none" : "wgi"}
-      side="right"
-      align="center"
-      sideOffset={10}
-      collisionPadding={12}
-      arrowPadding={14}
-      collisionAvoidance={PREVIEW_COLLISION}
-      initialFocus={false}
-      finalFocus={false}
-    >
+    <>
       <PopoverArrow className="wgi-day-preview-arrow" />
       <header className="wgi-day-preview-head">
         <PopoverTitle className="wgi-day-preview-title">{preview.heading}</PopoverTitle>
@@ -122,7 +109,7 @@ function DayPreviewPopup({ preview, keyed }: Readonly<{ preview: DayPreview; key
         Open day
         <ChevronRight width={16} height={16} aria-hidden="true" />
       </Link>
-    </PopoverContent>
+    </>
   );
 }
 
@@ -207,8 +194,8 @@ interface MonthContext {
   readonly titleId: string;
   readonly active: string;
   readonly cells: ReadonlyMap<string, ScheduleCell>;
-  readonly handle: PopoverHandle<DayPreview>;
-  readonly triggerProps: ReturnType<typeof usePopoverHoverIntent<DayPreview>>["triggerProps"];
+  readonly controller: PopoverController<DayPreview>;
+  readonly focus: ReturnType<typeof createFocusPress>;
   readonly baseId: string;
   readonly handlers: RefObject<GridHandlers | null>;
 }
@@ -216,7 +203,6 @@ interface MonthContext {
 interface GridHandlers {
   readonly onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
   readonly onFocus: (event: FocusEvent<HTMLDivElement>) => void;
-  readonly onBlur: (event: FocusEvent<HTMLDivElement>) => void;
   readonly onClick: (event: MouseEvent<HTMLDivElement>) => void;
 }
 
@@ -249,7 +235,6 @@ function MonthGrid({ children }: MonthGridProps) {
       className="wgi-schedule-grid"
       onKeyDown={(event) => month.handlers.current?.onKeyDown(event)}
       onFocus={(event) => month.handlers.current?.onFocus(event)}
-      onBlur={(event) => month.handlers.current?.onBlur(event)}
       onClick={(event) => month.handlers.current?.onClick(event)}
     >
       {children}
@@ -303,18 +288,17 @@ function Day({ day }: DayProps) {
     );
   return (
     <PopoverTrigger
-      role="gridcell"
       {...shared}
-      {...month.triggerProps}
-      handle={month.handle}
+      controller={month.controller}
       payload={cell.preview}
-      nativeButton={false}
-      render={<div />}
+      render={<div role="gridcell" />}
       data-tone={cell.tone}
       data-day={cell.date}
-      /* A press opens the day (the view's handler); the preview is hover's. */
-      onClick={(event: MouseEvent<HTMLElement> & { preventBaseUIHandler: () => void }) => {
-        event.preventBaseUIHandler();
+      onFocus={month.focus.onFocus}
+      /* A press opens the day (the view's handler); the preview is hover's
+         and focus's. */
+      onClick={(event) => {
+        if (!month.focus.pressing()) event.preventDefault();
       }}
     >
       <CellBody cell={cell} narrow={narrow} />
@@ -356,12 +340,9 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
   /* A view that stays mounted across months keeps its last day; one not
      in this month gives the tab stop back to today or the first day. */
   const current = days.some((cell) => cell.date === active) ? active : home;
-  const [handle] = useState(() => createPopoverHandle<DayPreview>());
-  /* Rest, warmth, and keyed opens that appear and leave at once. */
-  const intent = usePopoverHoverIntent(handle, PREVIEW_INTENT);
-  /* The preview follows focus only while focus opened it; a hovered one
-     is left to its own dismissal. */
-  const byFocus = useRef(false);
+  const [controller] = useState(() => createPopoverController<DayPreview>());
+  const [focus] = useState(createFocusPress);
+  const warm = useWarmDelay(PREVIEW_REST_MS);
 
   const columns: CSSProperties & Record<`--${string}`, string> = {
     "--schedule-columns": view.columns
@@ -385,10 +366,6 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
   }
 
   function onGridKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape" && handle.isOpen) {
-      handle.close();
-      return;
-    }
     const step = {
       ArrowLeft: -1,
       ArrowRight: 1,
@@ -405,7 +382,7 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
       event.preventDefault();
       const month = event.key === "PageUp" ? view.previous : view.next;
       if (month === null) return;
-      if (handle.isOpen) handle.close();
+      controller.close();
       const target = sameDayIn(month, current);
       pageFocus = target;
       setActive(target);
@@ -420,28 +397,14 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
     }
   }
 
-  /* Focus on a future day opens its preview at once; focus on any other
-     day closes one that focus opened. */
   function onDayFocus(event: FocusEvent<HTMLDivElement>) {
-    const day = dayOf(event.target);
-    if (day?.dataset.day === undefined) return;
-    setActive(day.dataset.day);
-    if (day.dataset.kind === "future" && day.matches(":focus-visible")) {
-      byFocus.current = true;
-      intent.openNow(day.id);
-    } else if (byFocus.current && handle.isOpen) handle.close();
+    const date = dayOf(event.target)?.dataset.day;
+    if (date !== undefined) setActive(date);
   }
 
   function onDayClick(event: MouseEvent<HTMLDivElement>) {
     const date = dayOf(event.target)?.dataset.day;
-    if (date !== undefined) router.push(dayHref(date));
-  }
-
-  function onGridBlur(event: FocusEvent<HTMLDivElement>) {
-    const next = event.relatedTarget;
-    if (!byFocus.current || !handle.isOpen) return;
-    if (next instanceof Element && event.currentTarget.contains(next)) return;
-    handle.close();
+    if (date !== undefined && !focus.pressing()) router.push(dayHref(date));
   }
 
   const handlers = useRef<GridHandlers>(null);
@@ -449,11 +412,9 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
     handlers.current = {
       onKeyDown: onGridKeyDown,
       onFocus: onDayFocus,
-      onBlur: onGridBlur,
       onClick: onDayClick,
     };
   });
-  const triggerProps = intent.triggerProps;
   const context = useMemo<MonthContext>(
     () => ({
       view,
@@ -462,12 +423,12 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
       cells: new Map(
         view.weeks.flat().flatMap((cell) => (cell.kind === "blank" ? [] : [[cell.date, cell]])),
       ),
-      handle,
-      triggerProps,
+      controller,
+      focus,
       baseId,
       handlers,
     }),
-    [view, titleId, current, handle, triggerProps, baseId],
+    [view, titleId, current, controller, focus, baseId],
   );
 
   return (
@@ -509,15 +470,22 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
         <Legend />
       </div>
       <Popover
-        handle={handle}
-        onOpenChange={(open, details) => {
-          intent.onOpenChange(open, details);
-          if (!open || details.reason !== "imperative-action") byFocus.current = false;
-        }}
+        controller={controller}
+        openOnHover
+        delay={warm.delay}
+        onOpenChange={warm.onOpenChange}
       >
-        {({ payload }) =>
-          payload === undefined ? null : <DayPreviewPopup preview={payload} keyed={intent.keyed} />
-        }
+        <PopoverContent<DayPreview>
+          className="wgi-day-preview"
+          paint="card"
+          side="right"
+          sideOffset={10}
+          arrowPadding={14}
+          initialFocus="none"
+          finalFocus="none"
+        >
+          {({ payload }) => (payload === undefined ? null : <PreviewDetail preview={payload} />)}
+        </PopoverContent>
       </Popover>
     </section>
   );

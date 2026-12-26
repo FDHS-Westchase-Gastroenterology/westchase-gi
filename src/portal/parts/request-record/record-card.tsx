@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useReducer } from "react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { ChevronRight, Phone, PhoneOff, X } from "@/design/icons";
 import { CalendarDay } from "@/design/ui/calendar";
@@ -50,9 +50,7 @@ import "@/portal/parts/booking/booking.css";
    section 03). Under the sidebar breakpoint the column stacks above the
    month and the card scrolls with the footer pinned along its lower edge.
    The rules live in record-card-model.ts, the save in
-   use-record-commit.ts. Dragged by its head, the card detaches into a
-   panel (use-card-detach.ts) — the head is the grab surface, and a panel
-   carries its own close button where a popover has none (HIG Panels). */
+   use-record-commit.ts. */
 
 /* The answers: the registry radio group, one whole-row label per answer,
    the closing row ruled off beneath the others. */
@@ -206,8 +204,8 @@ function RecordFoot({
         <button
           type="button"
           className="wgi-record-full"
-          /* The sheet's toggle: the card detaches into the sheet's
-           companion, so the foot that opened it also hides it. */
+          /* The sheet's toggle: the card stays as the sheet's companion,
+             so the foot that opened it also hides it. */
           aria-expanded={fullOpen}
           aria-controls={fullOpen ? "wgi-full-record" : undefined}
           onClick={(event) => {
@@ -245,7 +243,6 @@ function SaveButton({
 export function RecordCard({
   line,
   fullOpen = false,
-  dragHandleProps,
   answer: firstAnswer = null,
   onClose,
   onOpenFull,
@@ -254,8 +251,6 @@ export function RecordCard({
   line: Readonly<HomeLine>;
   /** This record's full-record sheet is open beside the card. */
   fullOpen?: boolean;
-  /** The head's grab surface, from use-card-detach.ts. */
-  dragHandleProps?: Pick<ComponentProps<"div">, "onPointerDown">;
   /** The answer the card opens on; Book appointment opens it booking. */
   answer?: CardAnswer | null;
   onClose: () => void;
@@ -308,7 +303,7 @@ export function RecordCard({
   return (
     <>
       <div className="wgi-record-side" inert={plan.book.pending || undefined}>
-        <div className="wgi-record-head" {...dragHandleProps}>
+        <div className="wgi-record-head">
           <p className="wgi-record-name" data-ui-redact="patient-name">
             {line.name}
           </p>
@@ -320,8 +315,8 @@ export function RecordCard({
           </p>
           <p className="wgi-record-pref">{prefersText(line.pref)}</p>
           {/* The card's own close, at the head's right like the sheet's: an
-              outside press also closes the popover, but not the panel it
-              becomes once dragged, and a pointer should not have to guess. */}
+              outside press also closes it, but not a press in the sheet
+              beside it, and a pointer should not have to guess. */}
           <button
             type="button"
             className="wgi-record-close"

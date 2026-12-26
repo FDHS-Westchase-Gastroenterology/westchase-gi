@@ -2,7 +2,7 @@
 
 import { cn } from "cn";
 import { useState } from "react";
-import type { ComponentProps, ReactNode, RefObject } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
 import { Button } from "@/design/ui/button";
@@ -80,7 +80,6 @@ function ModalDialog({
   describedBy,
   busy,
   onClose,
-  dialogRef,
   glass = false,
   children,
 }: Readonly<{
@@ -89,14 +88,12 @@ function ModalDialog({
   describedBy?: string;
   busy: boolean;
   onClose: () => void;
-  dialogRef?: RefObject<HTMLDialogElement | null>;
   glass?: boolean;
   children: ReactNode;
 }>) {
   return (
     <dialog
       ref={(dialog) => {
-        if (dialogRef !== undefined) dialogRef.current = dialog;
         if (dialog !== null && !dialog.open) {
           dialog.toggleAttribute(
             "data-instant",
@@ -270,7 +267,6 @@ export function SettingsSheet({
   onSubmit,
   footer,
   children,
-  dialogRef,
 }: Readonly<{
   title: ReactNode;
   testId: string;
@@ -280,17 +276,9 @@ export function SettingsSheet({
   onSubmit: () => void;
   footer: ReactNode;
   children: ReactNode;
-  dialogRef?: RefObject<HTMLDialogElement | null>;
 }>) {
   return (
-    <ModalDialog
-      testId={testId}
-      className={className}
-      busy={busy}
-      onClose={onClose}
-      dialogRef={dialogRef}
-      glass
-    >
+    <ModalDialog testId={testId} className={className} busy={busy} onClose={onClose} glass>
       {/* react-doctor-disable-next-line react-doctor/no-prevent-default -- a form action would reset the fields while the save is under way */}
       <form
         className="contents"

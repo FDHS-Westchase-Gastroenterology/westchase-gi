@@ -10,7 +10,6 @@ import { keepTabInDialog } from "@/design/dialog-focus";
 import { Calendar, ChevronDown, Clock, MapPin, Repeat } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/design/ui/menu";
-import { PopoverContainer } from "@/design/ui/popover-behavior";
 import { SegmentedControl } from "@/design/ui/segmented-control";
 import type { SegmentedControlOption } from "@/design/ui/segmented-control";
 import { Slider } from "@/design/ui/slider";
@@ -523,38 +522,36 @@ function HoursSheet({
         editor.close(null, true);
       }}
     >
-      <PopoverContainer value={editor.dialog}>
-        <HoursSheetContext value={sheetContext}>
-          <header className="wgi-hours-head">
-            <h2 id={titleId} className="portal-confirm-dialog-title">
-              Hours for {shortDate(hours.date).split(",").at(0)}, {longDate(hours.date)}
-            </h2>
-            <p className="wgi-hours-subtitle" aria-live="polite">
-              {subtitleOf(editor, hours, added)}
-            </p>
-          </header>
-          <ScopeBand />
-          <div className="wgi-hours-rows">
-            <HoursRuler />
-            {groups.map(({ place, providers }) => (
-              <section key={place.id} className="wgi-hours-group" aria-label={placeName(place)}>
-                <h3 className="wgi-hours-group-head">
-                  <span className="wgi-hours-group-name">{placeName(place)}</span>
-                  {`${String(providers.filter((provider) => editor.draftOf(provider).length > 0 && rowAway(provider, scope, span) === undefined).length)} of ${String(providers.length)} working`}
-                </h3>
-                {providers.map((provider) => (
-                  <HoursRow
-                    key={provider.id}
-                    provider={provider}
-                    isAdded={addedIds.has(provider.id)}
-                  />
-                ))}
-              </section>
-            ))}
-          </div>
-          <HoursFoot />
-        </HoursSheetContext>
-      </PopoverContainer>
+      <HoursSheetContext value={sheetContext}>
+        <header className="wgi-hours-head">
+          <h2 id={titleId} className="portal-confirm-dialog-title">
+            Hours for {shortDate(hours.date).split(",").at(0)}, {longDate(hours.date)}
+          </h2>
+          <p className="wgi-hours-subtitle" aria-live="polite">
+            {subtitleOf(editor, hours, added)}
+          </p>
+        </header>
+        <ScopeBand />
+        <div className="wgi-hours-rows">
+          <HoursRuler />
+          {groups.map(({ place, providers }) => (
+            <section key={place.id} className="wgi-hours-group" aria-label={placeName(place)}>
+              <h3 className="wgi-hours-group-head">
+                <span className="wgi-hours-group-name">{placeName(place)}</span>
+                {`${String(providers.filter((provider) => editor.draftOf(provider).length > 0 && rowAway(provider, scope, span) === undefined).length)} of ${String(providers.length)} working`}
+              </h3>
+              {providers.map((provider) => (
+                <HoursRow
+                  key={provider.id}
+                  provider={provider}
+                  isAdded={addedIds.has(provider.id)}
+                />
+              ))}
+            </section>
+          ))}
+        </div>
+        <HoursFoot />
+      </HoursSheetContext>
     </dialog>
   );
 }
@@ -802,7 +799,7 @@ function RowWho({
                 <MenuRadioItem
                   key={location.id}
                   value={location.id}
-                  closeOnClick
+                  closeOnSelect
                   disabled={officeHours(location) === null}
                 >
                   <span className="truncate">{placeName(location)}</span>

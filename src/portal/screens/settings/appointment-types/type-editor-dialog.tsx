@@ -1,14 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { Check } from "@/design/icons";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
 import {
   Select,
   SelectContent,
-  SelectGroup,
-  SelectItem,
+  SelectOptions,
   SelectTrigger,
   SelectValue,
 } from "@/design/ui/select";
@@ -69,8 +68,6 @@ export function TypeEditorDialog({
   send: SettingsSend;
 }>) {
   const leave = useLeaveAddress("add", "type", "field");
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const [picker, setPicker] = useState<Picker | null>(null);
   const [name, setName] = useState(() => type?.name ?? "");
   const [icon, setIcon] = useState<AppointmentTypeIcon>(() => type?.icon ?? "stethoscope");
   const [length, setLength] = useState(() => type?.durationMinutes ?? 30);
@@ -93,7 +90,7 @@ export function TypeEditorDialog({
     onChange: (minutes: number) => void,
   ) {
     const items = choices.map((minutes) => ({
-      value: minutes,
+      value: String(minutes),
       label: minutes === 0 && which !== "length" ? "None" : `${String(minutes)} min`,
     }));
     const inputId = `type-${which}-input`;
@@ -102,26 +99,16 @@ export function TypeEditorDialog({
         <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
         <Select
           items={items}
-          value={value}
-          open={picker === which}
-          onOpenChange={(open) => {
-            setPicker(open ? which : null);
-          }}
+          value={String(value)}
           onValueChange={(next) => {
-            if (next !== null) onChange(next);
+            if (next !== null) onChange(Number(next));
           }}
         >
           <SelectTrigger id={inputId}>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent container={dialogRef}>
-            <SelectGroup>
-              {items.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
+          <SelectContent>
+            <SelectOptions items={items} />
           </SelectContent>
         </Select>
       </Field>
@@ -181,12 +168,9 @@ export function TypeEditorDialog({
       title={type === null ? "Add type" : `Edit ${type.name}`}
       testId="type-editor-dialog"
       className="settings-type-editor"
-      dialogRef={dialogRef}
-      busy={pending && picker === null}
+      busy={pending}
       onClose={() => {
-        /* Escape in an open list closes the list, not the sheet. */
-        if (picker === null) leave();
-        else setPicker(null);
+        leave();
       }}
       onSubmit={() => {
         void save();

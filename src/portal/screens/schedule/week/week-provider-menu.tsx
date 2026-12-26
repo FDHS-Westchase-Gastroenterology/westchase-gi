@@ -9,8 +9,8 @@ import {
   MenuCheckboxItem,
   MenuContent,
   MenuGroup,
+  MenuGroupLabel,
   MenuItem,
-  MenuLabel,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
@@ -107,7 +107,7 @@ export function WeekProviderMenu({
               }}
             >
               {catalog.map((provider) => (
-                <MenuRadioItem key={provider.id} value={provider.id} closeOnClick>
+                <MenuRadioItem key={provider.id} value={provider.id} closeOnSelect>
                   <Initials initials={provider.initials} />
                   <span className="truncate">{provider.name}</span>
                 </MenuRadioItem>
@@ -115,8 +115,8 @@ export function WeekProviderMenu({
             </MenuRadioGroup>
             <MenuSeparator />
             <MenuItem
-              closeOnClick={false}
-              onClick={() => {
+              closeOnSelect={false}
+              onSelect={() => {
                 setMode("compare");
               }}
             >
@@ -126,12 +126,12 @@ export function WeekProviderMenu({
         ) : (
           <>
             <MenuGroup>
-              <MenuLabel className="flex justify-between gap-3">
+              <MenuGroupLabel className="flex justify-between gap-3">
                 <span>Compare up to {COMPARE_MAX}</span>
                 <span aria-live="polite">
                   {picked.length} of {view.activeProviderCount} selected
                 </span>
-              </MenuLabel>
+              </MenuGroupLabel>
               <span id={upToId} hidden>
                 Up to {COMPARE_MAX}
               </span>
@@ -141,6 +141,7 @@ export function WeekProviderMenu({
                 return (
                   <MenuCheckboxItem
                     key={provider.id}
+                    value={provider.id}
                     checked={checked}
                     disabled={capped}
                     aria-describedby={capped ? upToId : undefined}
@@ -158,7 +159,7 @@ export function WeekProviderMenu({
             <MenuItem
               disabled={picked.length < 2}
               tone="primary"
-              onClick={() => {
+              onSelect={() => {
                 onCompare(picked);
               }}
             >
@@ -166,8 +167,8 @@ export function WeekProviderMenu({
             </MenuItem>
             {view.compare ? (
               <MenuItem
-                closeOnClick={false}
-                onClick={() => {
+                closeOnSelect={false}
+                onSelect={() => {
                   setMode("list");
                 }}
               >

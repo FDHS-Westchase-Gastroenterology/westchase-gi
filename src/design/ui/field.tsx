@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldControl as FieldControlPrimitive } from "@ui-sdk/react/field";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
@@ -163,6 +164,11 @@ const fieldDescriptionVariants = cva(
   },
 );
 
+/** A native control the kit has no part for, like a `<select>`. */
+function FieldControl(props: ComponentProps<typeof FieldControlPrimitive>) {
+  return <FieldControlPrimitive {...props} />;
+}
+
 function FieldDescription({
   className,
   size,
@@ -268,6 +274,7 @@ function FieldError({
 }
 
 export {
+  FieldControl,
   Field,
   FieldLabel,
   FieldDescription,

@@ -1,35 +1,40 @@
 "use client";
 
-import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
+import {
+  Tooltip as TooltipPrimitive,
+  TooltipArrow as TooltipArrowPrimitive,
+  TooltipContent as TooltipContentPrimitive,
+  TooltipTrigger as TooltipTriggerPrimitive,
+} from "@ui-sdk/react/tooltip";
+import type { TooltipContentState } from "@ui-sdk/react/tooltip";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
-import { use } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
-import { PopoverContainer } from "./popover-behavior";
+import { KeyedPopup, useInstant, useKeyedPopup } from "./keyed-popup";
 
 /*
  * A tooltip: a short label for a control that cannot say it itself, such
- * as why it is unavailable. Adapted from the shadcn Tooltip
- * (base-nova registry `tooltip`) on the same Base UI parts. It never
- * holds anything to press; a preview that is read beside its source is a
- * popover.
+ * as why it is unavailable. The ui-sdk Tooltip in the portal's paint. It
+ * never holds anything to press; a preview that is read beside its source
+ * is a popover.
  *
  * Paper: the navy-900 surface with white Lato at 13px, 6px corners and an
- * arrow of the same paint pointing at the trigger. Inside a
- * modal dialog that provides PopoverContainer, the label portals there so
- * it stands in the dialog's top layer.
+ * arrow of the same paint pointing at the trigger. It renders beside its
+ * trigger, in the top layer.
  *
  * Motion is its own axis. `wgi` (default): the popover temperament — grows from the
  * trigger's side at scale(0.95) with opacity on the staff home's base beat
- * and leaves on the fast one, both on --motion-standard; Base UI's
- * data-instant (a keyboard open, a dismissal) skips it. Reduced motion:
- * the blanket reset in globals.css, so it appears and leaves at once.
+ * and leaves on the fast one, both on --motion-standard. `data-instant`
+ * skips it: the ui-sdk sets it when one tooltip follows another, and
+ * keyed-popup when the keyboard acted. Reduced motion: the blanket reset
+ * in globals.css, so it appears and leaves at once.
  */
 const tooltipVariants = cva(
   [
     // Geometry: a hugging label, never wider than a short sentence
-    "z-50 w-fit max-w-xs rounded-[6px] px-2.5 py-1.5",
+    "w-fit max-w-xs overflow-visible rounded-[6px] px-2.5 py-1.5",
     // Paper: navy-900 with white Lato at 13px
     "bg-navy-900 font-sans text-[0.8125rem] leading-[1.125rem] font-normal text-white",
     "shadow-[0_4px_10px_rgb(16_20_58/0.18)]",
@@ -40,8 +45,8 @@ const tooltipVariants = cva(
         wgi: [
           "origin-(--transform-origin) transition-[transform,opacity]",
           "duration-(--motion-base-duration) ease-(--motion-standard)",
-          "data-starting-style:scale-95 data-starting-style:opacity-0",
-          "data-ending-style:scale-95 data-ending-style:opacity-0",
+          "data-starting-style:[transform:scale(0.95)] data-starting-style:opacity-0",
+          "data-ending-style:[transform:scale(0.95)] data-ending-style:opacity-0",
           "data-ending-style:duration-(--motion-fast-duration)",
           "data-instant:duration-0",
         ],
@@ -60,46 +65,56 @@ const arrowVariants = [
   "data-[side=left]:-right-1 data-[side=right]:-left-1",
 ];
 
-function Tooltip(props: TooltipPrimitive.Root.Props) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
+function Tooltip({
+  onOpenChange,
+  onOpenChangeComplete,
+  onPayloadChange,
+  ...props
+}: ComponentProps<typeof TooltipPrimitive>) {
+  const { keyed, handlers } = useKeyedPopup({
+    onOpenChange,
+    onOpenChangeComplete,
+    onPayloadChange,
+  });
+  return (
+    <KeyedPopup value={keyed}>
+      <TooltipPrimitive {...props} {...handlers} />
+    </KeyedPopup>
+  );
 }
 
-function TooltipTrigger(props: TooltipPrimitive.Trigger.Props) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
+function TooltipTrigger(props: ComponentProps<typeof TooltipTriggerPrimitive>) {
+  return <TooltipTriggerPrimitive {...props} />;
 }
 
-function TooltipContent({
+/** `children` may read the payload of the trigger that opened a shared tooltip. */
+function TooltipContent<Payload = unknown>({
   className,
   motion = "wgi",
-  side = "top",
   sideOffset = 8,
-  align = "center",
+  collisionPadding = 8,
   children,
   ...props
-}: TooltipPrimitive.Popup.Props &
-  VariantProps<typeof tooltipVariants> &
-  Pick<TooltipPrimitive.Positioner.Props, "align" | "side" | "sideOffset">) {
-  // Inside a modal dialog the label portals into the dialog's top layer, as a popover does.
-  const container = use(PopoverContainer) ?? undefined;
+}: Omit<ComponentProps<typeof TooltipContentPrimitive<Payload>>, "children"> &
+  VariantProps<typeof tooltipVariants> & {
+    children?: ReactNode | ((state: TooltipContentState<Payload>) => ReactNode);
+  }) {
+  const instant = useInstant();
   return (
-    <TooltipPrimitive.Portal container={container}>
-      <TooltipPrimitive.Positioner
-        align={align}
-        side={side}
-        sideOffset={sideOffset}
-        collisionPadding={8}
-        className="isolate z-50"
-      >
-        <TooltipPrimitive.Popup
-          data-slot="tooltip-content"
-          className={cn(tooltipVariants({ motion }), className)}
-          {...props}
-        >
-          {children}
-          <TooltipPrimitive.Arrow className={cn(arrowVariants)} />
-        </TooltipPrimitive.Popup>
-      </TooltipPrimitive.Positioner>
-    </TooltipPrimitive.Portal>
+    <TooltipContentPrimitive<Payload>
+      sideOffset={sideOffset}
+      collisionPadding={collisionPadding}
+      className={cn(tooltipVariants({ motion }), className)}
+      {...instant}
+      {...props}
+    >
+      {(state) => (
+        <>
+          {typeof children === "function" ? children(state) : children}
+          <TooltipArrowPrimitive className={cn(arrowVariants)} />
+        </>
+      )}
+    </TooltipContentPrimitive>
   );
 }
 

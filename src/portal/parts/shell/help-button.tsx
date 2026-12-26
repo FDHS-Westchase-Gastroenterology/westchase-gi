@@ -23,9 +23,8 @@ import type { HelpText, HelpTopic } from "./help-topics";
  * while the pointer rests on it; pressing it opens a ui/popover that grows
  * from the button (the recipe's `wgi` motion) with the topic's group, title
  * and answer, and "Open in Help ›" to the topic open on the Help page. Esc
- * closes the popover and Base UI returns focus to the button. Inside a
- * modal dialog, the dialog provides PopoverContainer so the popover and
- * tooltip portal into the top layer, and the dialog leaves Esc to them.
+ * closes the popover, inside a dialog before the dialog, and focus returns
+ * to the button.
  *
  * HelpAnswer and HelpRichText render a topic's answer for the Help page as
  * well, so a step reads the same wherever it is shown.
@@ -103,20 +102,13 @@ function HelpButton({
   className?: string;
 }>): ReactNode {
   const [open, setOpen] = useState(false);
-  const [hinting, setHinting] = useState(false);
   const topic = helpTopic(topicId);
   if (topic === null) return null;
   const label = `Open help on ${topic.title.charAt(0).toLowerCase()}${topic.title.slice(1)}`;
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) setHinting(false);
-      }}
-    >
-      <Tooltip open={hinting && !open} onOpenChange={setHinting}>
+    <Popover open={open} onOpenChange={setOpen}>
+      <Tooltip disabled={open}>
         <TooltipTrigger
           render={<PopoverTrigger />}
           aria-label={label}

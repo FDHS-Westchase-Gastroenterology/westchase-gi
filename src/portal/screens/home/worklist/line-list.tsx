@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
 import { Card, CardContent, CardFooter } from "@/design/ui/card";
@@ -36,11 +36,7 @@ import "@/portal/screens/home/home.css";
    it is the outside press that closes the card (HIG Popovers) and the
    rail cannot be dragged. Nothing is measured: the card's data-veiled
    flag is the whole mechanism, and the open row keeps full strength — a
-   popover should not cover the element that revealed it. The recede
-   holds for as long as the card is open, attached or dragged into a
-   panel (use-card-detach.ts). A panel only gives the presses back
-   (data-panel): it stays while staff work elsewhere, so the list scrolls
-   and another row's card can take its place. */
+   popover should not cover the element that revealed it. */
 
 interface LineListProps {
   readonly lines: readonly Readonly<HomeLine>[];
@@ -103,23 +99,6 @@ export function LineList({
   const count = lines.length;
   const tourRow = tourRowId(lines);
 
-  /* The open card's panel state, reported up from its row: a detached card
-     leaves the list answering presses under its recede. The flag
-     resets when the open row changes — another row's card starts attached
-     — and a render-phase reset keeps it in step without a painted frame
-     in the wrong state. */
-  const [detached, setDetached] = useState(false);
-  const [detachedRow, setDetachedRow] = useState(openRowId);
-  if (detachedRow !== openRowId) {
-    setDetachedRow(openRowId);
-    setDetached(false);
-  }
-  /* A committed filter change can hide the open row without its card
-     ever closing, and a detached flag for a row that is not rendered is
-     stale — the same row coming back opens attached. */
-  if (detached && openRowId !== null && !lines.some((line) => line.id === openRowId)) {
-    setDetached(false);
-  }
   const veiled = openRowId !== null;
 
   /* The footer's range is written straight to its text node from the scroll
@@ -169,7 +148,6 @@ export function LineList({
       className="wgi-list-card"
       data-testid="home-list-surface"
       data-veiled={veiled || undefined}
-      data-panel={(veiled && detached) || undefined}
     >
       <CardContent className="wgi-list-body">
         {count === 0 ? (
@@ -222,17 +200,12 @@ export function LineList({
                         settled={settledId === line.id}
                         landed={landed?.id === line.id ? landed.phase : null}
                         onOpenChange={(open) => {
-                          /* Every close comes through here — the row's
-                           click, the chevron's outside press, the panel's
-                           own close — so the panel flag clears with it. */
-                          setDetached(false);
                           onOpenRow(open ? line.id : null);
                         }}
                         onOpenFull={(instant) => {
                           onOpenFull(line.id, instant);
                         }}
                         onSettled={onSettled}
-                        onDetachChange={setDetached}
                       />
                     ))}
                   </TableBody>

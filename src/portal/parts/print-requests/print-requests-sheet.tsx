@@ -5,7 +5,6 @@ import { useId, useRef, useState } from "react";
 
 import { Printer } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
-import { PopoverContainer } from "@/design/ui/popover-behavior";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 
 import { PrintSheetBody, PrintSheetUnavailable } from "./print-sheet-body";
@@ -112,24 +111,20 @@ export function PrintRequestsSheet({
           <h2 id={titleId}>Print requests</h2>
           <p>Filters here don&rsquo;t change Home, and printing changes no status.</p>
         </header>
-        {seed === null ? null : (
-          <PopoverContainer value={dialogRef}>
-            {lines === null ? (
-              <PrintSheetUnavailable key={seed.count} onClose={close} />
-            ) : (
-              <PrintSheetBody
-                key={seed.count}
-                open={open}
-                lines={lines}
-                nowMs={nowMs}
-                closedCapped={closedCapped}
-                search={seed.search}
-                printedAt={seed.openedAt}
-                printedBy={printedBy}
-                onClose={close}
-              />
-            )}
-          </PopoverContainer>
+        {seed === null ? null : lines === null ? (
+          <PrintSheetUnavailable key={seed.count} onClose={close} />
+        ) : (
+          <PrintSheetBody
+            key={seed.count}
+            open={open}
+            lines={lines}
+            nowMs={nowMs}
+            closedCapped={closedCapped}
+            search={seed.search}
+            printedAt={seed.openedAt}
+            printedBy={printedBy}
+            onClose={close}
+          />
         )}
       </dialog>
     </>

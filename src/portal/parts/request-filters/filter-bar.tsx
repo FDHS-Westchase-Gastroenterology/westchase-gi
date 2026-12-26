@@ -6,7 +6,6 @@ import type { MouseEvent, ReactNode } from "react";
 import { ChevronDown, ChevronRight, ListFilter, X } from "@/design/icons";
 import { CalendarRange } from "@/design/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
-import { POPOVER_SHIFT_ONLY } from "@/design/ui/popover-behavior";
 import {
   datePresets,
   dayLabel,
@@ -50,8 +49,9 @@ interface FilterBarProps {
 
 type SetParam = (key: FilterKey, raw: string | null) => void;
 
-/* Park focus on the popover before swapping out a focused button so Base UI
-   does not re-home focus after the incoming view's autoFocus. */
+/* Park focus on the popover before swapping out a focused button, so focus
+   never falls out of the popover (which would close it) before the
+   incoming view's autoFocus takes it. */
 function parkFocus(event: MouseEvent<HTMLElement>): void {
   event.currentTarget.closest<HTMLElement>('[data-slot="popover-content"]')?.focus();
 }
@@ -66,7 +66,6 @@ function EditorPopover({
       paint="card"
       align="start"
       collisionPadding={8}
-      collisionAvoidance={POPOVER_SHIFT_ONLY}
       aria-label={ariaLabel}
     >
       {children}

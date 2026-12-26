@@ -392,15 +392,15 @@
 
 /* Previewed, a day deepens one step; full is already deepest. A day
    reached from the keyboard repaints at once. */
-.wgi-day[data-tone="low"][data-popup-open] {
+.wgi-day[data-tone="low"][data-open] {
   background: var(--color-teal-100);
 }
 
-.wgi-day[data-tone="mid"][data-popup-open] {
+.wgi-day[data-tone="mid"][data-open] {
   background: var(--color-teal-200);
 }
 
-.wgi-day[data-tone="high"][data-popup-open] {
+.wgi-day[data-tone="high"][data-open] {
   background: var(--color-teal-300);
 }
 

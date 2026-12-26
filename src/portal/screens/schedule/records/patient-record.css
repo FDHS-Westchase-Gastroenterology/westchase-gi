@@ -245,12 +245,7 @@
   justify-content: flex-end;
 }
 
-/* Add a note: the composer in a popover over the foot, above the sheet
-   that holds the button, as the history popover is. */
-.wgi-note-positioner {
-  z-index: calc(var(--z-drawer, 80) + 2);
-}
-
+/* Add a note: the composer in a popover over the foot. */
 .wgi-note-popover {
   width: 22rem;
   padding: 0;

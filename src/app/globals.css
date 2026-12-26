@@ -312,6 +312,22 @@
     text-rendering: optimizeLegibility;
   }
 
+  /* A popup renders inside the control or row it belongs to, so it would
+     inherit that place's text styles and whether it takes presses. It
+     starts from the page's instead. */
+  [popover] {
+    color: var(--color-body);
+    font: 400 1.0625rem/1.65 var(--font-body);
+    letter-spacing: normal;
+    text-align: start;
+    text-indent: 0;
+    text-transform: none;
+    white-space: normal;
+    cursor: auto;
+    pointer-events: auto;
+    user-select: text;
+  }
+
   h1,
   h2,
   h3 {
@@ -408,7 +424,7 @@
        a keyframe, not a transition — keeps the same beat on the fade-only
        variant request-record.css substitutes. The loading shimmer keeps a slowed
        pulse instead of freezing mid-frame. The popover's keyboard and
-       dismiss states (Base UI's data-instant) stay excluded, as do the
+       dismiss states (its data-instant) stay excluded, as do the
        sheet's keyboard open and close (its own data-instant): keyboard-
        initiated actions never animate, reduced motion or not. */
     [data-slot="popover-content"][data-motion="wgi"]:not([data-instant]),

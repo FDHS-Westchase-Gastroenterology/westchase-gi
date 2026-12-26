@@ -1,7 +1,14 @@
 "use client";
 
 import { Input } from "@/design/ui/input";
-import { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuTrigger } from "@/design/ui/menu";
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuTrigger,
+} from "@/design/ui/menu";
 import type { SettingsLocation } from "@/domains/scheduling/contract/settings-contracts";
 import { placeName } from "@/domains/scheduling/hours";
 import { addDays } from "@/platform/time/week-calendar";
@@ -170,9 +177,9 @@ export function ClosedDays({
                   </MenuTrigger>
                   <MenuContent align="end" className="min-w-48">
                     <MenuGroup>
-                      {run.note === null ? null : <MenuLabel>{run.note}</MenuLabel>}
+                      {run.note === null ? null : <MenuGroupLabel>{run.note}</MenuGroupLabel>}
                       <MenuItem
-                        onClick={() => {
+                        onSelect={() => {
                           reopen(run);
                         }}
                       >

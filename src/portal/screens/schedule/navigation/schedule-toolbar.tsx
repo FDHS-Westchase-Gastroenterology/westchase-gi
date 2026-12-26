@@ -8,17 +8,17 @@ import {
   useEffect,
   useEffectEvent,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
   useTransition,
 } from "react";
-import type { CSSProperties, ReactNode, Ref, RefObject } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { ChevronLeft, ChevronRight } from "@/design/icons";
+import { createPopoverController } from "@/design/ui/controllers";
+import type { PopoverController } from "@/design/ui/controllers";
 import { Kbd, KbdGroup } from "@/design/ui/kbd";
 import { Popover, PopoverClose, PopoverContent, PopoverTitle } from "@/design/ui/popover";
-import type { PopoverChangeDetails, PopoverHandle } from "@/design/ui/popover-behavior";
 import { SegmentedControl } from "@/design/ui/segmented-control";
 import type { SegmentedControlOption } from "@/design/ui/segmented-control";
 import { SCHEDULE_SHORTCUTS, spokenKeys } from "@/portal/parts/shell/schedule-shortcut-list";
@@ -158,25 +158,19 @@ export function useScheduleShortcuts(targets: Readonly<ShortcutTargets>, onHelp:
 }
 
 export function ShortcutsList({
-  open,
-  onOpenChange,
-  handle,
+  controller,
   anchor,
   side,
-  keyed,
 }: Readonly<{
-  open: boolean;
-  onOpenChange: (open: boolean, details: PopoverChangeDetails) => void;
-  handle?: PopoverHandle<undefined>;
-  anchor: RefObject<HTMLElement | null>;
+  controller: PopoverController;
+  /** A selector: the list may open before the control it stands beside. */
+  anchor: string;
   side: "top" | "bottom";
-  keyed: boolean;
 }>) {
   return (
-    <Popover handle={handle} open={open} onOpenChange={onOpenChange}>
+    <Popover controller={controller}>
       <PopoverContent
         className="wgi-shortcuts"
-        motion={keyed ? "none" : "wgi"}
         anchor={anchor}
         side={side}
         align={side === "top" ? "start" : "end"}
@@ -273,17 +267,15 @@ export function ScheduleDateNav({
 export function ScheduleTools({
   value,
   targets,
-  toolsRef,
   children,
 }: Readonly<{
   value: ScheduleView;
   targets: ShortcutTargets;
-  toolsRef?: Ref<HTMLDivElement>;
   children?: ReactNode;
 }>) {
   const { pending, navigate } = useScheduleNavigation();
   return (
-    <div ref={toolsRef} className="wgi-schedule-tools">
+    <div className="wgi-schedule-tools">
       {children}
       <ScheduleSearch />
       <SegmentedControl<ScheduleView>
@@ -306,15 +298,14 @@ export function ScheduleToolsWithShortcuts({
   value,
   targets,
 }: Readonly<{ value: ScheduleView; targets: ShortcutTargets }>) {
-  const tools = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [shortcuts] = useState(() => createPopoverController());
   useScheduleShortcuts(targets, () => {
-    setOpen(true);
+    void shortcuts.open();
   });
   return (
     <>
-      <ScheduleTools value={value} targets={targets} toolsRef={tools} />
-      <ShortcutsList open={open} onOpenChange={setOpen} anchor={tools} side="bottom" keyed />
+      <ScheduleTools value={value} targets={targets} />
+      <ShortcutsList controller={shortcuts} anchor=".wgi-schedule-tools" side="bottom" />
     </>
   );
 }

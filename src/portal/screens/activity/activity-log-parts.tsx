@@ -136,12 +136,12 @@ function ProviderMenu({
             onPick(value === ANY_PROVIDER ? undefined : value);
           }}
         >
-          <MenuRadioItem value={ANY_PROVIDER} closeOnClick>
+          <MenuRadioItem value={ANY_PROVIDER} closeOnSelect>
             Any provider
           </MenuRadioItem>
           {providers.length > 0 ? <MenuSeparator /> : null}
           {providers.map((candidate) => (
-            <MenuRadioItem key={candidate.id} value={candidate.id} closeOnClick>
+            <MenuRadioItem key={candidate.id} value={candidate.id} closeOnSelect>
               <Avatar size="sm" aria-hidden="true">
                 <AvatarFallback>{candidate.initials}</AvatarFallback>
               </Avatar>

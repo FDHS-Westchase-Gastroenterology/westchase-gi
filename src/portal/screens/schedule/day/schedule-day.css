@@ -316,7 +316,7 @@
 
 /* Pointed at, focused or opened, a block lifts to white, above the now
    line. */
-.wgi-dayview-block:is(:focus-within, :has([data-popup-open])) {
+.wgi-dayview-block:is(:focus-within, :has([data-open])) {
   z-index: 2;
   border-color: var(--wgi-rule);
   background: #fff;
@@ -371,7 +371,7 @@
   }
 }
 
-.wgi-dayview-block:is(:focus-within, :has([data-popup-open])) .wgi-dayview-checkin {
+.wgi-dayview-block:is(:focus-within, :has([data-open])) .wgi-dayview-checkin {
   display: inline-flex;
 }
 
@@ -392,7 +392,7 @@
 }
 
 /* The name and line end where the pill begins. */
-.wgi-dayview-block:is(:focus-within, :has([data-popup-open])):has(.wgi-dayview-checkin)
+.wgi-dayview-block:is(:focus-within, :has([data-open])):has(.wgi-dayview-checkin)
   .wgi-dayview-block-open {
   padding-right: 112px;
 }
@@ -611,17 +611,17 @@
 }
 
 .wgi-dayview-open-book,
-.wgi-dayview-open:is([data-popup-open], :focus-visible) .wgi-dayview-open-word {
+.wgi-dayview-open:is([data-open], :focus-visible) .wgi-dayview-open-word {
   display: none;
 }
 
-.wgi-dayview-open:is([data-popup-open], :focus-visible) {
+.wgi-dayview-open:is([data-open], :focus-visible) {
   border-style: solid;
   border-color: var(--color-teal-600);
   background: var(--color-mint);
 }
 
-.wgi-dayview-open:is([data-popup-open], :focus-visible) .wgi-dayview-open-book {
+.wgi-dayview-open:is([data-open], :focus-visible) .wgi-dayview-open-book {
   display: inline;
 }
 
@@ -784,7 +784,9 @@
 .wgi-shortcuts {
   width: 23.625rem;
   max-width: calc(100vw - 1.5rem);
+  max-height: var(--available-height);
   box-sizing: border-box;
+  overflow-y: auto;
   padding: 18px 0 8px;
 }
 

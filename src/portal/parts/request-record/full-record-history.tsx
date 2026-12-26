@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type { ComponentType, FocusEvent, KeyboardEvent, ReactNode, SVGProps } from "react";
+import { useId, useRef, useState } from "react";
+import type { ComponentType, ReactNode, SVGProps } from "react";
 
+import { createFocusPress } from "@/design/follow-focus";
 import {
   Archive,
   CalendarCheck,
@@ -14,6 +15,8 @@ import {
   Undo2,
   Voicemail,
 } from "@/design/icons";
+import { createPopoverController } from "@/design/ui/controllers";
+import type { PopoverController, VirtualAnchor } from "@/design/ui/controllers";
 import {
   Popover,
   PopoverArrow,
@@ -21,7 +24,6 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/design/ui/popover";
-import { createPopoverHandle, usePopoverHoverIntent } from "@/design/ui/popover-behavior";
 import {
   ScrollArea,
   ScrollAreaContent,
@@ -29,9 +31,9 @@ import {
   ScrollAreaViewport,
   ScrollAreaScrollbar,
 } from "@/design/ui/scroll-area";
+import { useWarmDelay } from "@/design/warm-delay";
 
 import type { HistoryDay, HistoryIcon, HistoryRow } from "./record-sections";
-import { CARD, HISTORY_POPOVER } from "./sheet-coexistence";
 
 import "./request-record.css";
 import "@/portal/parts/booking/booking.css";
@@ -46,15 +48,15 @@ import "@/portal/parts/booking/booking.css";
 
    - A pointer resting on a row opens it after a short delay; once one is
      open, or just closed, the next row opens at once, so reading down the
-     list is one gesture. The safe triangle keeps it open while the pointer
-     travels from the row to the popover.
+     list is one gesture. It stays open while the pointer travels from the
+     row to the popover.
    - Keyboard focus on a row opens it too, and it follows focus from row
      to row; the row keeps focus (the popover takes none), so the arrow
-     keys and Tab stay the list's.
-   - A click pins it, the way the popover's own trigger does; an outside
-     press, Escape, or a second click closes it.
+     keys and Tab stay the list's. Focus leaving the list closes it.
+   - A click pins it; an outside press or Escape closes it. Escape is the
+     popover's before the sheet's (sheet-coexistence.ts).
 
-   One popover serves every row through a handle, so there is never more
+   One popover serves every row through a controller, so there is never more
    than one open (HIG Popovers). */
 
 const ICONS = {
@@ -85,67 +87,34 @@ interface Opened {
   readonly triggerId: string;
 }
 
-/* How long a pointer rests on a row before its popover opens, and how long
-   after one closes the next still opens at once. */
-const ROW_INTENT = { rest: 400, warm: 300 } as const;
+/* How long a pointer rests on a row before its popover opens. */
+const ROW_REST_MS = 400;
 /* The popover sits beside the sheet only when the room to the sheet's
    left holds it; narrower, it drops below its row. */
 const SIDE_ROOM = 332;
 
 const SHEET_SURFACE = ".wgi-sheet-surface";
-/* Beside the sheet it stays on the left and shifts along it; below its
-   row it may flip above. */
-const HISTORY_LEFT = { side: "none", align: "shift", fallbackAxisSide: "none" } as const;
-const HISTORY_BELOW = { side: "flip", align: "shift", fallbackAxisSide: "none" } as const;
-
 /* The popover's anchor: the sheet's left edge at the row's height, so the
-   popover stands clear of the sheet with its arrow level with the row.
-   The rect is read on every positioning pass, so it follows the row as the
-   history scrolls and the sheet as it is resized. */
-function useAnchor(triggerId: string) {
-  return useMemo(() => {
-    const trigger = () => document.getElementById(triggerId);
-    const beside =
-      (trigger()?.closest(SHEET_SURFACE)?.getBoundingClientRect().left ?? 0) >= SIDE_ROOM;
-    if (!beside) return { side: "bottom" as const, anchor: trigger };
-    return {
-      side: "left" as const,
-      anchor: () => {
-        const row = trigger();
-        if (row === null) return null;
-        return {
-          contextElement: row,
-          getBoundingClientRect: () => {
-            const rowRect = row.getBoundingClientRect();
-            const left = row.closest(SHEET_SURFACE)?.getBoundingClientRect().left ?? rowRect.left;
-            return new DOMRect(left, rowRect.top, 0, rowRect.height);
-          },
-        };
-      },
-    };
-  }, [triggerId]);
+   popover stands clear of the sheet with its arrow level with the row, or
+   the row itself when the popover drops below it. Read on every
+   positioning pass, so it follows the row as the history scrolls. */
+function anchorFor(controller: PopoverController<Opened>): VirtualAnchor {
+  return {
+    getBoundingClientRect: () => {
+      const row = document.getElementById(controller.getPayload()?.triggerId ?? "");
+      const rect = row?.getBoundingClientRect() ?? new DOMRect();
+      const sheet = row?.closest(SHEET_SURFACE)?.getBoundingClientRect();
+      return sheet !== undefined && sheet.left >= SIDE_ROOM
+        ? new DOMRect(sheet.left, rect.top, 0, rect.height)
+        : rect;
+    },
+  };
 }
 
-function HistoryPopup({ opened }: Readonly<{ opened: Opened }>) {
-  const { row, triggerId } = opened;
-  const { side, anchor } = useAnchor(triggerId);
+function RowDetail({ row }: Readonly<{ row: HistoryRow }>) {
   const { detail } = row;
   return (
-    /* The row keeps focus: the popover is read, not worked in, and focus
-       staying on the list keeps its keys the list's. */
-    <PopoverContent
-      className="wgi-history-popover"
-      positionerClassName="wgi-history-positioner"
-      paint="card"
-      anchor={anchor}
-      side={side}
-      align="center"
-      sideOffset={12}
-      collisionPadding={12}
-      arrowPadding={14}
-      collisionAvoidance={side === "left" ? HISTORY_LEFT : HISTORY_BELOW}
-      initialFocus={false}
-    >
+    <>
       <PopoverArrow className="wgi-history-arrow" />
       <PopoverTitle className="wgi-history-heading">
         <RowIcon icon={row.icon} />
@@ -177,6 +146,24 @@ function HistoryPopup({ opened }: Readonly<{ opened: Opened }>) {
           ))}
         </dl>
       )}
+    </>
+  );
+}
+
+/* The row keeps focus: the popover is read, not worked in, and focus
+   staying on the list keeps its keys the list's. */
+function HistoryPopup({ anchor, beside }: Readonly<{ anchor: VirtualAnchor; beside: boolean }>) {
+  return (
+    <PopoverContent<Opened>
+      className="wgi-history-popover"
+      paint="card"
+      anchor={anchor}
+      side={beside ? "left" : "bottom"}
+      sideOffset={12}
+      arrowPadding={14}
+      initialFocus="none"
+    >
+      {({ payload }) => (payload === undefined ? null : <RowDetail row={payload.row} />)}
     </PopoverContent>
   );
 }
@@ -203,65 +190,18 @@ export function RecordHistory({
   rowCount,
 }: Readonly<{ days: readonly HistoryDay[]; rowCount: number }>) {
   const baseId = useId();
-  const [handle] = useState(() => createPopoverHandle<Opened>());
-  /* Rest, and warmth: once one is open, or closed within the grace, the
-     next row opens without the rest delay. */
-  const intent = usePopoverHoverIntent(handle, ROW_INTENT);
-  /* The popover follows focus only while focus opened it; a pinned or
-     hovered one is left to its own dismissal. */
-  const byFocus = useRef(false);
+  const [controller] = useState(() => createPopoverController<Opened>());
+  const [focus] = useState(createFocusPress);
+  const warm = useWarmDelay(ROW_REST_MS);
+  /* Whether the sheet leaves room for the popover beside it, read as one opens. */
+  const [beside, setBeside] = useState(true);
+  const list = useRef<HTMLElement>(null);
   const labelId = `${baseId}-label`;
 
-  /* Escape closes the popover first, wherever focus is but the card: the
-     card keeps its own key. The sheet declines the same press while the
-     popover is up (sheet-coexistence.ts), so the next Escape is the
-     sheet's. Heard in the capture phase: the sheet stops the key on its
-     way up. */
-  useEffect(() => {
-    const onEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape" || !handle.isOpen) return;
-      if (document.activeElement?.closest(CARD) != null) return;
-      handle.close();
-    };
-    document.addEventListener("keydown", onEscape, true);
-    return () => {
-      document.removeEventListener("keydown", onEscape, true);
-    };
-  }, [handle]);
-
-  function openFor(triggerId: string) {
-    byFocus.current = true;
-    handle.open(triggerId);
-  }
-
-  function onFocus(event: FocusEvent<HTMLButtonElement>) {
-    if (event.currentTarget.matches(":focus-visible")) openFor(event.currentTarget.id);
-  }
-
-  /* Focus leaving the list for anywhere but the popover closes a popover
-     that focus opened. */
-  function onBlur(event: FocusEvent<HTMLElement>) {
-    const next = event.relatedTarget;
-    if (!byFocus.current || !handle.isOpen) return;
-    if (
-      next instanceof Element &&
-      (event.currentTarget.contains(next) || next.closest(HISTORY_POPOVER) !== null)
-    )
-      return;
-    handle.close();
-  }
-
-  /* Escape closes the popover and stops there, so the sheet stays: the
-     surface holding focus hears the key first (sheet-coexistence.ts). */
-  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === "Escape" && handle.isOpen) {
-      event.stopPropagation();
-      handle.close();
-    }
-  }
+  const [anchor] = useState(() => anchorFor(controller));
 
   return (
-    <section className="wgi-history" aria-labelledby={labelId}>
+    <section ref={list} className="wgi-history" aria-labelledby={labelId}>
       <h3 id={labelId} className="wgi-sheet-label">
         History · {rowCount}
       </h3>
@@ -275,25 +215,25 @@ export function RecordHistory({
             aria-labelledby={labelId}
             tabIndex={0}
           >
-            <ScrollAreaContent className="wgi-history-days" onBlur={onBlur} onKeyDown={onKeyDown}>
+            <ScrollAreaContent className="wgi-history-days">
               {days.map((day) => (
                 <div key={day.key} className="wgi-history-day">
                   <h4 className="wgi-history-date">{day.label}</h4>
                   <ul className="wgi-history-rows">
                     {day.rows.map((row) => {
                       const id = `${baseId}-${row.id}`;
+                      const opened: Opened = { row, triggerId: id };
                       return (
                         <li key={row.id}>
                           <PopoverTrigger
-                            handle={handle}
-                            payload={{ row, triggerId: id }}
+                            controller={controller}
+                            payload={opened}
                             id={id}
-                            {...intent.triggerProps}
                             className="wgi-history-row"
                             data-emphasis={row.emphasis}
                             data-note={row.detail.note || undefined}
                             data-undone={row.undone || undefined}
-                            onFocus={onFocus}
+                            onFocus={focus.onFocus}
                           >
                             <RowIcon icon={row.icon} />
                             <RowText row={row} />
@@ -312,13 +252,17 @@ export function RecordHistory({
         </ScrollArea>
       )}
       <Popover
-        handle={handle}
-        onOpenChange={(open, details) => {
-          intent.onOpenChange(open, details);
-          if (!open || details.reason !== "imperative-action") byFocus.current = false;
+        controller={controller}
+        openOnHover
+        delay={warm.delay}
+        onOpenChange={(open) => {
+          warm.onOpenChange(open);
+          if (!open) return;
+          const sheet = list.current?.closest(SHEET_SURFACE)?.getBoundingClientRect();
+          setBeside((sheet?.left ?? 0) >= SIDE_ROOM);
         }}
       >
-        {({ payload }) => (payload === undefined ? null : <HistoryPopup opened={payload} />)}
+        <HistoryPopup anchor={anchor} beside={beside} />
       </Popover>
     </section>
   );

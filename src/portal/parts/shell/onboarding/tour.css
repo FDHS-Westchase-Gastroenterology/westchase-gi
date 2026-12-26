@@ -8,10 +8,13 @@
 
 .wgi-tour-ring {
   position: fixed;
-  z-index: 50;
   box-sizing: border-box;
   border: 2px solid var(--color-teal);
   border-radius: 12px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  overflow: visible;
   pointer-events: none;
   transition: opacity var(--motion-base-duration) var(--motion-standard);
 }
@@ -23,7 +26,6 @@
 }
 
 .wgi-tour-tip {
-  position: relative;
   display: grid;
   width: 23.625rem;
   max-width: calc(100vw - 2rem);

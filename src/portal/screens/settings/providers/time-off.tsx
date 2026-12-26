@@ -159,7 +159,7 @@ function AddTimeOff({
                 }}
               >
                 {TIME_OFF_REASONS.map((reason) => (
-                  <MenuRadioItem key={reason} value={reason} closeOnClick>
+                  <MenuRadioItem key={reason} value={reason} closeOnSelect>
                     {reasonLabel(reason)}
                   </MenuRadioItem>
                 ))}

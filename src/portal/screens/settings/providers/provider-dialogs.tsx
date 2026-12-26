@@ -4,7 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
-import { NativeSelect } from "@/design/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectOptions,
+  SelectTrigger,
+  SelectValue,
+} from "@/design/ui/select";
 import type {
   SettingsLocation,
   SettingsProvider,
@@ -41,6 +47,7 @@ export function AddProviderDialog({
   const location = locations.find((place) => place.id === locationId);
   const week = officeWeek(location);
   const valid = name.trim() !== "" && location !== undefined;
+  const places = locations.map((place) => ({ value: place.id, label: placeName(place) }));
 
   async function add() {
     if (!valid) return;
@@ -103,20 +110,20 @@ export function AddProviderDialog({
         />
         <Field>
           <FieldLabel htmlFor="provider-location-input">Works at</FieldLabel>
-          <NativeSelect
-            id="provider-location-input"
-            aria-describedby="provider-location-hours"
+          <Select
+            items={places}
             value={locationId}
-            onChange={(event) => {
-              setLocationId(event.target.value);
+            onValueChange={(next) => {
+              if (next !== null) setLocationId(next);
             }}
           >
-            {locations.map((place) => (
-              <option key={place.id} value={place.id}>
-                {placeName(place)}
-              </option>
-            ))}
-          </NativeSelect>
+            <SelectTrigger id="provider-location-input" aria-describedby="provider-location-hours">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectOptions items={places} />
+            </SelectContent>
+          </Select>
           <FieldDescription id="provider-location-hours">
             {week.length === 0
               ? "That office has no weekday hours, so they start with none."

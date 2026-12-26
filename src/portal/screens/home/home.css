@@ -197,14 +197,11 @@
    dimmed, because dimming means modal. The anchor row keeps its open
    tint at full strength. The same 35% holds under reduced transparency,
    because an opacity is not a translucent material. Nothing is measured:
-   the card's data-veiled flag is the whole mechanism. The popover portals
-   out of the body, so the card itself is untouched. Each element fades on
-   the base beat; under reduced motion it keeps the cross-fade
-   (globals.css, beside the blanket reset). The recede holds while the
-   card is dragged into a panel and after it is let go (use-card-detach.ts);
-   a panel gives the body its presses back (data-panel), because it stays
-   while staff scroll the list or open another row. */
-.wgi-list-card[data-veiled]:not([data-panel]) .wgi-list-body {
+   the card's data-veiled flag is the whole mechanism. The record card
+   renders in its row, which never fades, and takes its own presses. Each
+   element fades on the base beat; under reduced motion it keeps the
+   cross-fade (globals.css, beside the blanket reset). */
+.wgi-list-card[data-veiled] .wgi-list-body {
   pointer-events: none;
 }
 
@@ -372,9 +369,9 @@
   background-color: var(--wgi-open);
 }
 
-/* Pressed: deeper still, the whole row at its normal size. */
-.wgi-list-row:active > td,
-.wgi-list-row[data-selected]:active > td {
+/* Pressed: deeper still, the whole row at its normal size. A press in the
+   record card, which renders inside its row, is not a press on the row. */
+.wgi-list-row:active:not(:has([popover]:active)) > td {
   background-color: var(--color-mint-press);
 }
 
@@ -505,7 +502,7 @@ a.appt-phone {
   }
 }
 
-.appt-line-trigger[data-popup-open] {
+.appt-line-trigger[data-open] {
   background: var(--color-mint-2);
   color: var(--color-ink);
 }

@@ -1,23 +1,39 @@
 "use client";
 
-import { Select as SelectPrimitive } from "@base-ui/react/select";
+import {
+  Select as SelectPrimitive,
+  SelectContent as SelectContentPrimitive,
+  SelectGroup as SelectGroupPrimitive,
+  SelectItem as SelectItemPrimitive,
+  SelectItemIndicator as SelectItemIndicatorPrimitive,
+  SelectItemText as SelectItemTextPrimitive,
+  SelectTrigger as SelectTriggerPrimitive,
+  SelectValue as SelectValuePrimitive,
+} from "@ui-sdk/react/select";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
 
-/* Adopted from the shadcn Select (base-nova registry `select`). Appointment type Length
-   is the first consumer. The registry's Root, trigger, list, options and
-   scroll arrows retain Base UI's selection and keyboard behavior.
-   Adaptations: 44px targets, the semantic brand bridge, registry motion,
-   and a portal container so a native dialog keeps its list in the top layer.
-   No brand-token collisions: background/foreground, input, ring, popover,
-   accent, muted-foreground and destructive all resolve through the bridge. */
+/* A field whose answer is one of a short list: the ui-sdk Select in the
+   committed field recipe. Pass the root the list as `items`, so the trigger
+   shows a label before the list has ever opened, and render the same list
+   with SelectOptions. The rows keep the 44px target.
 
-const Select = SelectPrimitive.Root;
+   The list opens beside the field, and as a bottom sheet on a small touch
+   screen, where rows beside a thumb would sit under it. Opening beside the
+   field is instant, as a choice made many times a day is. */
+
+function Select<Value = string>({
+  presentation = "auto",
+  ...props
+}: ComponentProps<typeof SelectPrimitive<Value>>) {
+  return <SelectPrimitive<Value> presentation={presentation} {...props} />;
+}
 
 const triggerVariants = cva(
-  "flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-sm border-[1.5px] border-input bg-background px-4 py-3 text-left text-base text-foreground outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-sm border-[1.5px] border-input bg-background px-4 py-3 text-left text-base text-foreground outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive data-placeholder:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       motion: {
@@ -34,92 +50,85 @@ function SelectTrigger({
   children,
   motion,
   ...props
-}: SelectPrimitive.Trigger.Props & VariantProps<typeof triggerVariants>) {
+}: Omit<ComponentProps<typeof SelectTriggerPrimitive>, "children"> &
+  VariantProps<typeof triggerVariants> & { children?: ReactNode }) {
   return (
-    <SelectPrimitive.Trigger
-      data-slot="select-trigger"
-      className={cn(triggerVariants({ motion }), className)}
-      {...props}
-    >
+    <SelectTriggerPrimitive className={cn(triggerVariants({ motion }), className)} {...props}>
       {children}
-      <SelectPrimitive.Icon>
-        <ChevronDown className="text-muted-foreground" />
-      </SelectPrimitive.Icon>
-    </SelectPrimitive.Trigger>
+      <ChevronDown aria-hidden="true" className="text-muted-foreground" />
+    </SelectTriggerPrimitive>
   );
 }
 
-function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
+function SelectValue({ className, ...props }: ComponentProps<typeof SelectValuePrimitive>) {
+  return <SelectValuePrimitive className={cn("flex-1 truncate", className)} {...props} />;
+}
+
+function SelectContent({
+  className,
+  align = "start",
+  ...props
+}: ComponentProps<typeof SelectContentPrimitive>) {
   return (
-    <SelectPrimitive.Value
-      data-slot="select-value"
-      className={cn("flex-1 truncate", className)}
+    <SelectContentPrimitive
+      align={align}
+      className={cn(
+        "max-h-(--available-height) overflow-y-auto border border-border bg-popover p-0 text-popover-foreground shadow-popover outline-none",
+        "data-[presentation=popover]:w-(--anchor-width) data-[presentation=popover]:min-w-36 data-[presentation=popover]:rounded-lg",
+        "data-[presentation=sheet]:w-full data-[presentation=sheet]:max-w-none data-[presentation=sheet]:rounded-t-[16px]",
+        "data-[presentation=sheet]:border-x-0 data-[presentation=sheet]:border-b-0 data-[presentation=sheet]:p-2",
+        "data-[presentation=sheet]:pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
+        className,
+      )}
       {...props}
     />
   );
 }
 
-function SelectContent({
+function SelectGroup({ className, ...props }: ComponentProps<typeof SelectGroupPrimitive>) {
+  return <SelectGroupPrimitive className={cn("p-1", className)} {...props} />;
+}
+
+function SelectItem<Value = string>({
   className,
   children,
-  container,
   ...props
-}: SelectPrimitive.Popup.Props & Pick<SelectPrimitive.Portal.Props, "container">) {
+}: Omit<ComponentProps<typeof SelectItemPrimitive<Value>>, "children"> & {
+  children?: ReactNode;
+}) {
   return (
-    <SelectPrimitive.Portal container={container}>
-      <SelectPrimitive.Positioner
-        alignItemWithTrigger={false}
-        positionMethod="absolute"
-        align="start"
-        sideOffset={4}
-        collisionPadding={8}
-        className="isolate z-50"
-      >
-        {/* Anchor within the portal container, including a native dialog.
-            Opening and closing are instant for this repeated field choice. */}
-        <SelectPrimitive.Popup
-          data-slot="select-content"
-          className={cn(
-            "max-h-(--available-height) w-(--anchor-width) min-w-36 overflow-y-auto rounded-lg border border-border bg-popover text-popover-foreground shadow-popover outline-none",
-            className,
-          )}
-          {...props}
-        >
-          <SelectPrimitive.ScrollUpArrow className="flex min-h-8 items-center justify-center bg-popover [&_svg]:size-4">
-            <ChevronUp />
-          </SelectPrimitive.ScrollUpArrow>
-          <SelectPrimitive.List>{children}</SelectPrimitive.List>
-          <SelectPrimitive.ScrollDownArrow className="flex min-h-8 items-center justify-center bg-popover [&_svg]:size-4">
-            <ChevronDown />
-          </SelectPrimitive.ScrollDownArrow>
-        </SelectPrimitive.Popup>
-      </SelectPrimitive.Positioner>
-    </SelectPrimitive.Portal>
-  );
-}
-
-function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
-  return (
-    <SelectPrimitive.Group data-slot="select-group" className={cn("p-1", className)} {...props} />
-  );
-}
-
-function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Props) {
-  return (
-    <SelectPrimitive.Item
-      data-slot="select-item"
+    <SelectItemPrimitive<Value>
       className={cn(
         "relative flex min-h-11 cursor-default items-center gap-2 rounded-sm py-2 pr-9 pl-3 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground data-selected:font-semibold",
         className,
       )}
       {...props}
     >
-      <SelectPrimitive.ItemText className="flex-1">{children}</SelectPrimitive.ItemText>
-      <SelectPrimitive.ItemIndicator className="absolute right-3 [&_svg]:size-4">
+      <SelectItemTextPrimitive className="flex-1">{children}</SelectItemTextPrimitive>
+      <SelectItemIndicatorPrimitive className="absolute right-3 [&_svg]:size-4">
         <Check />
-      </SelectPrimitive.ItemIndicator>
-    </SelectPrimitive.Item>
+      </SelectItemIndicatorPrimitive>
+    </SelectItemPrimitive>
   );
 }
 
-export { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue };
+export interface SelectOption {
+  readonly value: string;
+  readonly label: string;
+  readonly disabled?: boolean;
+}
+
+/** The rows for the list the root was given as `items`. */
+function SelectOptions({ items }: { readonly items: readonly SelectOption[] }) {
+  return (
+    <SelectGroup>
+      {items.map((item) => (
+        <SelectItem key={item.value} value={item.value} disabled={item.disabled}>
+          {item.label}
+        </SelectItem>
+      ))}
+    </SelectGroup>
+  );
+}
+
+export { Select, SelectContent, SelectOptions, SelectTrigger, SelectValue };

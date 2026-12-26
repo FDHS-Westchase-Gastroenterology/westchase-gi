@@ -38,7 +38,6 @@ export function RecordNoteComposer({
   onAdded,
 }: Readonly<{ requestId: string; onAdded: () => void }>) {
   const [open, setOpen] = useState(false);
-  const [keyed, setKeyed] = useState(false);
   const [draft, setDraft] = useState("");
   const [feedback, formAction, pending] = useActionState(
     async (previous: Readonly<AddRequestNoteResult> | null, formData: FormData) => {
@@ -72,19 +71,10 @@ export function RecordNoteComposer({
     >
       <PopoverTrigger
         render={<Button type="button" variant="outline" className="wgi-sheet-foot-command" />}
-        onClick={(event) => {
-          setKeyed(event.detail === 0);
-        }}
       >
         Add a note
       </PopoverTrigger>
-      <PopoverContent
-        side="top"
-        align="start"
-        motion={keyed ? "none" : "wgi"}
-        className="wgi-note-popover"
-        positionerClassName="wgi-note-positioner"
-      >
+      <PopoverContent side="top" align="start" className="wgi-note-popover">
         <form action={formAction} className="flex flex-col gap-3 p-4">
           <PopoverTitle>Add a note</PopoverTitle>
           <input type="hidden" name="requestId" value={requestId} />

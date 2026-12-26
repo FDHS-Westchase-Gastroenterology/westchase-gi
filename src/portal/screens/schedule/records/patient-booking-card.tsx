@@ -11,6 +11,7 @@ import { BookButton, RecordBookingMain } from "@/portal/parts/booking/record-boo
 import { useRecordBooking } from "@/portal/parts/booking/use-record-booking";
 import { dayHorizon } from "@/portal/parts/request-record/record-card-model";
 import { phoneParts } from "@/portal/parts/request-record/record-sections";
+import { SHEET_FOOT } from "@/portal/parts/request-record/sheet-coexistence";
 
 import { RecordNoteComposer } from "./record-note-composer";
 
@@ -39,7 +40,6 @@ export function PatientRecordFoot({
   /** The record changed underneath: a note or a visit. Read it again. */
   onChanged: () => void;
 }>) {
-  const foot = useRef<HTMLElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   /* Null while closed; otherwise whether the keyboard opened it. */
   const [keyed, setKeyed] = useState<boolean | null>(null);
@@ -54,7 +54,7 @@ export function PatientRecordFoot({
   }
 
   return (
-    <footer ref={foot} className="wgi-sheet-foot">
+    <footer className="wgi-sheet-foot">
       <Button
         ref={button}
         type="button"
@@ -89,12 +89,12 @@ export function PatientRecordFoot({
           <PopoverContent
             className="wgi-record-card wgi-sheet-card"
             paint="card"
-            anchor={foot}
+            anchor={SHEET_FOOT}
             side="left"
             align="end"
             sideOffset={12}
             motion={shownKeyed ? "none" : "wgi"}
-            finalFocus={button}
+            finalFocus={() => button.current}
           >
             <PatientBookingCard
               record={record}

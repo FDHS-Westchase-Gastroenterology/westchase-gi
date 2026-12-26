@@ -5,7 +5,6 @@ import type { MouseEvent as ReactMouseEvent } from "react";
 
 import { ChevronRight, Phone } from "@/design/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
-import { POPOVER_SHIFT_ONLY } from "@/design/ui/popover-behavior";
 import { TableCell, TableRow } from "@/design/ui/table";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 import type { LandedPhase } from "@/portal/parts/add-request/landed-request";
@@ -14,8 +13,6 @@ import { RecordCard } from "@/portal/parts/request-record/record-card";
 import { cardStaysOpen } from "@/portal/parts/request-record/sheet-coexistence";
 import { useTourStep } from "@/portal/parts/shell/onboarding/tour-runner";
 
-import { useCardDetach } from "./use-card-detach";
-
 import "@/portal/screens/home/home.css";
 import "@/portal/parts/request-record/request-record.css";
 
@@ -23,19 +20,16 @@ import "@/portal/parts/request-record/request-record.css";
    target — its phone number stays a dial on touch and copyable text on a
    desk, its chevron is the keyboard's way in — and the card anchors to
    the row while the trigger is only the chevron. The row picks the side
-   the card opens on (the roomier of above and below, ties below); the
-   positioner only shifts the card into view, never flips and never
-   shrinks it, so a row in the middle of the screen still gets the whole
-   card. Dragged by its head, the card detaches into a panel
-   (use-card-detach.ts). */
+   the card opens on, the roomier of above and below, ties below. */
 
 function stop(event: Readonly<{ stopPropagation: () => void }>): void {
   event.stopPropagation();
 }
 
-/** True when the click landed on a control of its own — a link or a button. */
+/** True when the click landed on a control of its own — a link or a button —
+    or in the card, which renders inside its row. */
 function onControl(event: ReactMouseEvent<HTMLTableRowElement>): boolean {
-  return event.target instanceof Element && event.target.closest("a, button") !== null;
+  return event.target instanceof Element && event.target.closest("a, button, [popover]") !== null;
 }
 
 /** True when the click ends a text selection inside the row: staff copying
@@ -63,7 +57,6 @@ export function LineRow({
   onOpenChange,
   onOpenFull,
   onSettled,
-  onDetachChange,
   tour,
 }: Readonly<{
   line: Readonly<HomeLine>;
@@ -79,20 +72,12 @@ export function LineRow({
   onOpenChange: (open: boolean) => void;
   onOpenFull: (instant: boolean) => void;
   onSettled: (id: string) => void;
-  /** The card's panel state, up to the list's press block. */
-  onDetachChange: (detached: boolean) => void;
   /** The row the first-sign-in tour points at (tours.ts), if it is this one. */
   tour?: "home-new-row" | "home-top-row";
 }>) {
   const rowRef = useRef<HTMLTableRowElement>(null);
   const tourStep = useTourStep();
   const [side, setSide] = useState<"top" | "bottom">("bottom");
-  const detach = useCardDetach({
-    open,
-    sheetOpen: fullOpen,
-    row: rowRef,
-    onDetachChange,
-  });
   /* Staff work at a desk with a phone in hand: the number is text to read
     and copy (one click selects all of it), not a link that would open a
     softphone. On a touch screen it is a dial. The record card keeps its own
@@ -129,11 +114,7 @@ export function LineRow({
       onClick={(event) => {
         /* The whole row opens the record; its phone link stays a dial, its
            chevron is the trigger itself, and a click that selected text
-           (the phone number, to copy) is a selection, not an open. The card
-           is portaled to body but still a React child of this row, so its
-           clicks bubble here — the release that ends a drag of its head
-           among them. Only a click on the row itself toggles the card. */
-        if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
+           (the phone number, to copy) is a selection, not an open. */
         if (onControl(event) || selecting(event.currentTarget)) return;
         if (!open) setSide(preferredSide(rowRef.current));
         onOpenChange(!open);
@@ -169,21 +150,17 @@ export function LineRow({
         </span>
       </TableCell>
       <TableCell data-cell="open">
-        {/* The popover lives in the row's last cell, not around the row: its
-            portal leaves focus-guard spans beside the trigger, and a span is
-            valid inside a cell where it is not inside a table body. The card
-            still anchors to the whole row — or to the frozen rect the detach
-            left behind, which keeps the panel still while the row scrolls. */}
+        {/* The card renders beside its trigger, so it lives in the row's last
+            cell, where a panel is valid markup; it anchors to the whole row. */}
         <Popover
           open={open}
           onOpenChange={(next, details) => {
             /* The card declines a close that belongs to a surface it shares
                the screen with — its own row, the save toast, or the
-               full-record sheet beside it. A detached card is a panel: it
-               declines every outside press and focus move. Escape is the
-               card's only while the card holds focus; otherwise a mounted
-               sheet takes it (sheet-coexistence.ts). */
-            if (!next && cardStaysOpen(details, rowRef.current, detach.detached)) {
+               full-record sheet beside it. Escape is the card's only while
+               the card holds focus; otherwise a mounted sheet takes it
+               (sheet-coexistence.ts). */
+            if (!next && cardStaysOpen(details, rowRef.current)) {
               details.cancel();
               return;
             }
@@ -203,31 +180,21 @@ export function LineRow({
             className="wgi-record-card"
             data-tour="home-card"
             paint="card"
-            anchor={detach.anchor ?? rowRef}
+            anchor={`[data-row="${line.id}"]`}
             side={side}
             align="start"
             sideOffset={8}
             collisionPadding={8}
-            /* The row supplies the side — the roomier of above and below
-               (preferredSide) — and the positioner only shifts the card
-               into the viewport when it overflows, never flips the side
-               and never shrinks it: the card slides over its anchor row
-               instead of crushing a column. The perpendicular fallback
-               stays off, so the card never lands beside the row where the
-               sidebar is. */
-            collisionAvoidance={POPOVER_SHIFT_ONLY}
             /* While the tour explains this card, its tip keeps focus. */
             initialFocus={
               tour !== undefined && (tourStep === "log-the-call" || tourStep === "book-from-card")
-                ? false
-                : undefined
+                ? "none"
+                : "auto"
             }
-            {...detach.popupProps}
           >
             <RecordCard
               line={line}
               fullOpen={fullOpen}
-              dragHandleProps={detach.handleProps}
               onClose={() => {
                 onOpenChange(false);
               }}

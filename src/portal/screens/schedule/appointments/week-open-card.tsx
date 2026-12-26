@@ -2,19 +2,26 @@
 
 import { useEffect, useId, useState } from "react";
 
+import { useAsyncOptions } from "@/design/async-options";
 import { Clock, MapPin, Search, User } from "@/design/icons";
-import { readAfterRest, readWhileLive } from "@/design/live-read";
+import { readWhileLive } from "@/design/live-read";
 import { Button } from "@/design/ui/button";
 import {
-  Combobox,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxStatus,
-} from "@/design/ui/combobox";
+  Command,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandStatus,
+} from "@/design/ui/command";
 import { FieldLabel } from "@/design/ui/field";
-import { NativeSelect } from "@/design/ui/native-select";
 import { PopoverTitle } from "@/design/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectOptions,
+  SelectTrigger,
+  SelectValue,
+} from "@/design/ui/select";
 import { searchWeekPatients } from "@/domains/patients/actions";
 import { bookOpenTime, readOpenTimeFit, readOpenTimeTypes } from "@/domains/scheduling/actions";
 import type { OpenTimeFitOutcome } from "@/domains/scheduling/actions";
@@ -107,24 +114,29 @@ function VisitField({
 }: Readonly<{ choice: Readonly<ReturnType<typeof useVisitChoice>>; time: string }>) {
   const visitId = useId();
   const { fit } = choice;
+  const visits = choice.options.map((each) => ({
+    value: each.id,
+    label: `${each.name} · ${String(each.durationMinutes)} min`,
+  }));
   return (
     <div className="wgi-week-card-face">
       <FieldLabel htmlFor={visitId} className="wgi-week-card-label">
         Visit
       </FieldLabel>
-      <NativeSelect
-        id={visitId}
+      <Select
+        items={visits}
         value={choice.type.id}
-        onChange={(event) => {
-          choice.choose(event.target.value);
+        onValueChange={(typeId) => {
+          if (typeId !== null) choice.choose(typeId);
         }}
       >
-        {choice.options.map((each) => (
-          <option key={each.id} value={each.id}>
-            {each.name} · {each.durationMinutes} min
-          </option>
-        ))}
-      </NativeSelect>
+        <SelectTrigger id={visitId}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectOptions items={visits} />
+        </SelectContent>
+      </Select>
       {choice.listFailed ? (
         <p className="wgi-week-card-quiet">Other visit types couldn&apos;t be loaded.</p>
       ) : null}
@@ -234,21 +246,18 @@ export function OpenTimeCard({
 
 const SEARCHING = "Searching…";
 const NO_MATCH = "No patients match.";
+const SEARCH_MIN = 2;
 
-/** What the search's live region says: nothing under two characters or
-   after a failed search (the error is its own alert), otherwise the wait,
-   the miss, or the count. */
-function searchStatus(term: string, results: readonly WeekPatient[] | null | undefined) {
-  if (term.length < 2 || results === null) return "";
-  if (results === undefined) return SEARCHING;
-  if (results.length === 0) return NO_MATCH;
-  return `${results.length} ${results.length === 1 ? "patient" : "patients"}`;
+async function findPatients(term: string): Promise<WeekPatient[]> {
+  const outcome = await searchWeekPatients(term);
+  if (!outcome.ok) throw new Error("The patient search failed.");
+  return [...outcome.patients];
 }
 
 /* ---- Patient search: two characters, then a short rest. The card keeps
-   the query, so "Change patient" comes back to the same search. The list
-   is a combobox: arrows walk it while focus stays in the field, Return
-   picks, and Escape clears a query before it closes the card. ---- */
+   the query, so "Change patient" comes back to the same search. The
+   arrows walk the list while focus stays in the field, Return picks, and
+   Escape clears a query before it closes the card. ---- */
 
 function PatientSearch({
   query,
@@ -260,81 +269,79 @@ function PatientSearch({
   onPick: (patient: WeekPatient) => void;
 }>) {
   const searchId = useId();
-  const [found, setFound] = useState<{
-    query: string;
-    patients: readonly WeekPatient[] | null;
-  } | null>(null);
   const term = query.trim();
+  const search = useAsyncOptions(findPatients, {
+    query: term,
+    debounce: SEARCH_REST_MS,
+    minLength: SEARCH_MIN,
+    immediate: true,
+  });
+  const failed = search.status === "error";
+  /* Only rows that answer what is typed now can be picked. */
+  const patients = search.status === "idle" ? search.items : [];
+  /* What the live region says: nothing under two characters or after a
+     failed search (the error is its own alert), otherwise the wait, the
+     miss, or the count. */
+  let status = "";
+  if (term.length >= SEARCH_MIN && !failed) {
+    if (search.status === "loading") status = SEARCHING;
+    else if (patients.length === 0) status = NO_MATCH;
+    else status = `${String(patients.length)} ${patients.length === 1 ? "patient" : "patients"}`;
+  }
 
-  useEffect(() => {
-    if (term.length < 2) return undefined;
-    return readAfterRest(SEARCH_REST_MS, searchWeekPatients, term, (outcome) => {
-      setFound({ query: term, patients: outcome?.ok === true ? outcome.patients : null });
-    });
-  }, [term]);
-
-  const results = found?.query === term ? found.patients : undefined;
-  const status = searchStatus(term, results);
-  const patients = term.length < 2 ? [] : (results ?? []);
+  function type(typed: string) {
+    onQuery(typed);
+    search.setQuery(typed.trim());
+  }
 
   return (
     <div className="wgi-week-card-face">
       <FieldLabel htmlFor={searchId} className="wgi-week-card-label">
         Patient
       </FieldLabel>
-      <Combobox
-        inline
-        open
-        items={patients}
-        filter={null}
-        autoHighlight
-        itemToStringLabel={(patient: WeekPatient) => patient.name}
-        inputValue={query}
-        onInputValueChange={(value) => {
-          onQuery(value);
-        }}
-        value={null}
-        onValueChange={(patient: WeekPatient | null) => {
-          if (patient !== null) onPick(patient);
-        }}
-      >
+      <Command filter={false} status={search.status} query={query} onQueryChange={type}>
         <div className="wgi-week-card-search">
           <Search width={16} height={16} />
-          <ComboboxInput
+          <CommandInput
             id={searchId}
             type="search"
             placeholder="Search by name or phone"
             onKeyDown={(event) => {
               if (event.key !== "Escape" || query === "") return;
               /* The first Escape clears the query; the card stays. */
-              event.preventBaseUIHandler();
-              event.stopPropagation();
-              onQuery("");
+              event.preventDefault();
+              type("");
             }}
           />
         </div>
-        <ComboboxStatus className="sr-only">{status}</ComboboxStatus>
-        {results === null ? (
-          <CardError>Patients couldn&apos;t be searched. Try again.</CardError>
-        ) : null}
+        <CommandStatus className="sr-only">{status}</CommandStatus>
+        {failed ? <CardError>Patients couldn&apos;t be searched. Try again.</CardError> : null}
         {status === SEARCHING || status === NO_MATCH ? (
           <p className="wgi-week-card-quiet" aria-hidden="true">
             {status}
           </p>
         ) : null}
-        <ComboboxList className="wgi-week-card-patients" aria-label="Patients">
-          {(patient: WeekPatient) => (
-            <ComboboxItem key={patient.id} value={patient} className="wgi-week-card-patient">
+        <CommandList className="wgi-week-card-patients" aria-label="Patients">
+          {patients.map((patient) => (
+            <CommandItem
+              key={patient.id}
+              value={patient.id}
+              label={patient.name}
+              className="wgi-week-card-patient"
+              onSelect={() => {
+                onPick(patient);
+              }}
+            >
               <span data-ui-redact="patient-name">{patient.name}</span>
               {patient.dateOfBirth === null ? null : (
                 <span className="wgi-week-card-quiet" data-ui-redact="patient-contact">
                   {patient.dateOfBirth}
                 </span>
               )}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </Combobox>
+            </CommandItem>
+          ))}
+        </CommandList>
+      </Command>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, use, useEffect, useMemo, useRef } from "react";
-import type { FocusEvent, KeyboardEvent } from "react";
+import type { FocusEvent, MouseEvent } from "react";
 import { getDefaultClassNames } from "react-day-picker";
 import type { DayButtonProps } from "react-day-picker";
 
@@ -11,7 +11,7 @@ import type { MonthAvailability } from "@/domains/scheduling/contract/read-contr
 
 import { DayPopup } from "./booking-day-popover";
 import type { DayPopover, DayPopupActions } from "./booking-day-popover";
-import { DAY_POPOVER, dayAccessibleName, dayIsOpen, dayOf } from "./card-booking-model";
+import { dayAccessibleName, dayIsOpen, dayOf } from "./card-booking-model";
 import type { TakenTime } from "./card-booking-model";
 import type { CardMonthStatus } from "./use-record-booking";
 
@@ -37,13 +37,14 @@ function dateToDay(date: Date): string {
 
    - A pointer resting on a day opens it, and resting on another day moves
      it there; crossing days on the way to the popover leaves it where it
-     is, and leaving for elsewhere closes it (ui/popover's hover intent).
+     is, and leaving for elsewhere closes it.
    - Keyboard focus on a day opens it at once, with no transition, and it
      follows focus through the grid; Tab moves into its times, Escape
-     closes it and leaves focus on the day.
+     closes it and leaves focus on the day. Enter picks the day and keeps
+     its popover up.
    - A tap opens it; the day's hit area is 44px round a 34px disc.
 
-   One popover serves every day through a handle, so there is never more
+   One popover serves every day through a controller, so there is never more
    than one open (booking-day-popover.tsx). */
 
 /* What the custom day button needs from the calendar that renders it.
@@ -68,7 +69,7 @@ function BookingDayButton({ day, modifiers, ...props }: DayButtonProps) {
   const date = dateToDay(day.date);
   const read = context === null ? null : dayOf(context.availability, date);
   const name = dayAccessibleName(date, read);
-  const selected = modifiers.selected;
+  const { selected } = modifiers;
 
   /* Days before today, other months' days and a locked card are inert:
      a plain disabled button, no popover. */
@@ -82,43 +83,35 @@ function BookingDayButton({ day, modifiers, ...props }: DayButtonProps) {
 
   const { popover } = context;
   const id = popover.idFor(date);
-  const { onFocus, onKeyDown, onClick, children, ...rest } = props;
+  const { onClick, onFocus, children, ...rest } = props;
 
   return (
     <PopoverTrigger
       ref={ref}
-      handle={popover.handle}
+      controller={popover.controller}
       payload={{ date }}
       id={id}
       {...rest}
-      {...popover.intent.triggerProps}
       aria-label={name}
       data-open-times={dayIsOpen(read) || undefined}
       data-selected-single={selected || undefined}
       onFocus={(event: FocusEvent<HTMLButtonElement>) => {
         onFocus?.(event);
-        if (event.currentTarget.matches(":focus-visible")) popover.openNow(date);
+        popover.focus.onFocus(event);
       }}
-      onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
-        if (event.key === "Escape" && popover.handle.isOpen) {
-          /* The popover goes; the day keeps focus and the card stays. */
-          event.stopPropagation();
-          popover.close();
-          return;
-        }
-        onKeyDown?.(event);
-      }}
-      onClick={(event) => {
-        onClick?.(event);
-        /* Enter or Space picks the day and keeps its popover up; the
-           trigger's own toggle would close it under the keyboard. */
-        if (event.detail === 0 && popover.handle.isOpen) event.preventBaseUIHandler();
+      onClick={(event: MouseEvent<HTMLButtonElement>) => {
+        if (!popover.focus.pressing()) onClick?.(event);
       }}
     >
       <span className="wgi-day-number">{children}</span>
     </PopoverTrigger>
   );
 }
+
+/* A pointer resting on a day opens its popover, which outlasts a pointer
+   that left for elsewhere long enough to come back (Figma 09f). */
+const DAY_REST_MS = 250;
+const DAY_LEAVE_MS = 150;
 
 const BOOKING_COMPONENTS = { DayButton: BookingDayButton };
 const TODAY_CLASS = { today: getDefaultClassNames().today };
@@ -161,22 +154,9 @@ export function BookingCalendar({
     [availability, popover, locked],
   );
 
-  /* Focus leaving the month for anywhere but the popover closes a popover
-     that focus opened. */
-  function onBlur(event: FocusEvent<HTMLElement>) {
-    if (!popover.intent.keyed || !popover.handle.isOpen) return;
-    const next = event.relatedTarget;
-    if (
-      next instanceof Element &&
-      (event.currentTarget.contains(next) || next.closest(DAY_POPOVER) !== null)
-    )
-      return;
-    popover.close();
-  }
-
   return (
     <BookingDayContext value={context}>
-      <div className="wgi-booking-month" onBlur={onBlur}>
+      <div className="wgi-booking-month">
         <Calendar
           className="wgi-editor-cal wgi-booking-cal"
           classNames={TODAY_CLASS}
@@ -206,19 +186,19 @@ export function BookingCalendar({
           }}
         />
       </div>
-      <Popover handle={popover.handle} onOpenChange={popover.intent.onOpenChange}>
-        {({ payload }) =>
-          payload === undefined ? null : (
-            <DayPopup
-              date={payload.date}
-              availability={availability}
-              status={status}
-              taken={taken}
-              popover={popover}
-              actions={actions}
-            />
-          )
-        }
+      <Popover
+        controller={popover.controller}
+        openOnHover
+        delay={DAY_REST_MS}
+        closeDelay={DAY_LEAVE_MS}
+      >
+        <DayPopup
+          availability={availability}
+          status={status}
+          taken={taken}
+          popover={popover}
+          actions={actions}
+        />
       </Popover>
     </BookingDayContext>
   );

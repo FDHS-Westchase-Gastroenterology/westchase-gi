@@ -13,8 +13,8 @@
 }
 
 /* Below the sidebar breakpoint the column stacks above the month at the
-   editor's width and the card scrolls inside the space the positioner
-   reports, the footer pinned along its lower edge. The primary nav docks
+   editor's width and the card scrolls inside the space beside its row,
+   the footer pinned along its lower edge. The primary nav docks
    along the bottom edge above the popover layer (portal-workbench.css),
    so a card opening downward stops short of the dock by its 5rem height
    plus a breath. */
@@ -207,12 +207,12 @@
 
 /* The day whose popover is up keeps its hover paint while the pointer
    is in the popover. */
-.wgi-booking-cal .rdp-day_button[data-open-times][data-popup-open]:not([data-selected-single]) {
+.wgi-booking-cal .rdp-day_button[data-open-times][data-open]:not([data-selected-single]) {
   background: var(--color-mint-200);
   box-shadow: inset 0 0 0 1.5px var(--color-mint-800);
 }
 
-.wgi-booking-cal .rdp-day_button:not([data-open-times], [data-selected-single])[data-popup-open] {
+.wgi-booking-cal .rdp-day_button:not([data-open-times], [data-selected-single])[data-open] {
   background: var(--color-slate-100);
 }
 
@@ -408,52 +408,31 @@
   font-weight: 700;
 }
 
-/* The selects: the registry's native-select shape (shadcn base-nova native-select),
-   a native control with its own arrow cleared and a chevron drawn over the
-   end of it, in the frame's chip: a hairline in the chip stroke, 8px
-   corners, semibold name ink. */
-.wgi-booking-pick {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  flex: 0 1 auto;
-  color: var(--wgi-muted-ink);
-}
-
-/* The select hugs the chosen type the way the frame's does; a browser
-   without field-sizing sizes it to the longest option, up to the cap. */
+/* The selects in the frame's chip: a hairline in the chip stroke, 8px
+   corners, semibold name ink, hugging the chosen type up to the cap. */
 .wgi-booking-select {
   width: auto;
-  min-width: 0;
-  field-sizing: content;
+  flex: 0 1 auto;
   max-width: 11rem;
   min-height: 0;
-  appearance: none;
+  gap: 4px;
   border-width: 1px;
   border-color: var(--wgi-chip-stroke);
   border-radius: 8px;
-  padding: 6px 23px 6px 10px;
+  padding: 6px 6px 6px 10px;
   color: var(--wgi-name-ink);
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: normal;
-  text-overflow: ellipsis;
 }
 
 .wgi-booking-squeeze .wgi-booking-select {
   max-width: 14rem;
 }
 
-.wgi-booking-pick > svg {
-  position: absolute;
-  top: 50%;
-  right: 7px;
-  pointer-events: none;
-  transform: translateY(-50%) rotate(90deg);
-}
-
-.wgi-booking-pick:has(select:disabled) > svg {
-  opacity: 0.5;
+.wgi-booking-select svg {
+  width: 14px;
+  height: 14px;
 }
 
 .wgi-booking-detail {
@@ -645,16 +624,12 @@
 /* ---------- The booking day popover (issue #344; Figma 09d, 09e) ----------
    Beside the card, level with the day's row, never over the month: the
    anchor is the card's width at that row (booking-calendar.tsx).
-   Above the card. The header and the way to enter a time hold still and
+   The header and the way to enter a time hold still and
    the providers scroll between them when the viewport is short. Opened
    from the keyboard, or reopened by a start lost to someone else, it
-   appears at once (motion="none" on ui/popover). The type and spacing are the frames' (560:11801,
+   appears at once. The type and spacing are the frames' (560:11801,
    556:11100, 577:11409): 12px corners, a 14px step between parts, and it
    sits a step below the card with the soft lift. */
-.wgi-day-positioner {
-  z-index: calc(var(--z-drawer, 80) + 2);
-}
-
 .wgi-day-popover {
   display: flex;
   width: 17.5rem;

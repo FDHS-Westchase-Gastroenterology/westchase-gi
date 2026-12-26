@@ -2,8 +2,10 @@
 
 import { useId, useMemo, useState } from "react";
 
+import { createFocusPress } from "@/design/follow-focus";
+import { createPopoverController } from "@/design/ui/controllers";
+import type { VirtualAnchor } from "@/design/ui/controllers";
 import { PopoverArrow, PopoverContent, PopoverTitle } from "@/design/ui/popover";
-import { createPopoverHandle, usePopoverHoverIntent } from "@/design/ui/popover-behavior";
 import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import type {
   MonthAvailability,
@@ -29,7 +31,7 @@ import "./booking.css";
    starts per provider for one day, why a closed day is closed, a start
    lost to someone else struck beside the nearest one still open, and
    "Enter a time…" for a start the month does not offer. One popover serves
-   every day through a handle (booking-calendar.tsx), so there is
+   every day through a controller (booking-calendar.tsx), so there is
    never more than one open; its payload is the day, and what it lists is
    read from the month at render, so a re-read redraws it in place. */
 
@@ -40,63 +42,44 @@ interface DayPayload {
 
 const CARD_SURFACE = ".wgi-record-card";
 
-/* How the day popover follows the pointer (Figma 09f): a pointer resting
-   250ms on a day opens it or moves it there; crossing days on the way to
-   it leaves it where it is, and it outlasts a pointer that left for
-   anywhere else by 150ms (ui/popover's hover intent, with the triangle). */
-const DAY_INTENT = { rest: 250, leave: 150, triangle: true } as const;
-
-/* The handle lives with the card, so a start lost to someone else can
+/* The controller lives with the card, so a start lost to someone else can
    reopen its day's popover from the booking's own outcome. */
 export function useDayPopover() {
   const baseId = useId();
-  const [handle] = useState(() => createPopoverHandle<DayPayload>());
-  const intent = usePopoverHoverIntent(handle, DAY_INTENT);
+  const [controller] = useState(() => createPopoverController<DayPayload>());
   return useMemo(() => {
     const idFor = (date: string) => `${baseId}-day-${date}`;
-    return {
-      handle,
-      intent,
-      idFor,
-      /** Opens a day's popover at once, as if the keyboard had. A day that
-         is not a trigger on screen (another month, a locked card) has no
-         popover to open. */
-      openNow: (date: string) => {
-        intent.openNow(idFor(date));
+    /* The card's full width at the day's row, so the popover stands clear
+       of the month on either side with its arrow level with the row. */
+    const anchor: VirtualAnchor = {
+      getBoundingClientRect: () => {
+        const day = document.getElementById(idFor(controller.getPayload()?.date ?? ""));
+        const row = day?.getBoundingClientRect() ?? new DOMRect();
+        const card = day?.closest(CARD_SURFACE)?.getBoundingClientRect();
+        return card === undefined ? row : new DOMRect(card.left, row.top, card.width, row.height);
       },
-      close: intent.close,
     };
-  }, [baseId, handle, intent]);
+    const focus = createFocusPress();
+    return {
+      controller,
+      anchor,
+      idFor,
+      focus,
+      /** Opens a day's popover at once, as the booking's outcome does. A day
+         that is not a trigger on screen (another month, a locked card) has
+         no popover to open. */
+      openNow: (date: string) => {
+        const day = document.getElementById(idFor(date));
+        if (day !== null) focus.press(day);
+      },
+      close: () => {
+        controller.close();
+      },
+    };
+  }, [baseId, controller]);
 }
 
 export type DayPopover = ReturnType<typeof useDayPopover>;
-
-/* The popover's anchor: the card's full width at the day's row, so it
-   stands clear of the month on either side with its arrow level with the
-   row. Read on every positioning pass, it follows the card when dragged. */
-function useAnchor(triggerId: string) {
-  return useMemo(
-    () =>
-      function anchor() {
-        const trigger = document.getElementById(triggerId);
-        if (trigger === null) return null;
-        return {
-          contextElement: trigger,
-          getBoundingClientRect: () => {
-            const row = trigger.getBoundingClientRect();
-            const card = trigger.closest(CARD_SURFACE)?.getBoundingClientRect();
-            return card === undefined
-              ? row
-              : new DOMRect(card.left, row.top, card.width, row.height);
-          },
-        };
-      },
-    [triggerId],
-  );
-}
-
-/* Beside the card on either side, never over the month. */
-const DAY_COLLISION = { side: "flip", align: "shift", fallbackAxisSide: "none" } as const;
 
 export interface DayPopupActions {
   /** A start from the popover: the day, the provider and office, the time. */
@@ -244,43 +227,26 @@ function DayBody({
   );
 }
 
-export function DayPopup({
+interface DayReads {
+  readonly availability: MonthAvailability | null;
+  readonly status: CardMonthStatus;
+  readonly taken: TakenTime | null;
+  readonly popover: DayPopover;
+  readonly actions: DayPopupActions;
+}
+
+function DayDetail({
   date,
   availability,
   status,
   taken,
   popover,
   actions,
-}: Readonly<{
-  date: string;
-  availability: MonthAvailability | null;
-  status: CardMonthStatus;
-  taken: TakenTime | null;
-  popover: DayPopover;
-  actions: DayPopupActions;
-}>) {
-  const anchor = useAnchor(popover.idFor(date));
+}: Readonly<DayReads & { date: string }>) {
   const read = dayOf(availability, date);
   const blocks = read === null ? [] : openBlocks(read, taken);
-
-  /* The day keeps focus: Tab is the way in, the popover's own focus
-     guards placing it next in order after the day. */
   return (
-    <PopoverContent
-      {...popover.intent.popupProps}
-      className="wgi-day-popover"
-      positionerClassName="wgi-day-positioner"
-      paint="card"
-      motion={popover.intent.keyed ? "none" : "wgi"}
-      anchor={anchor}
-      side="right"
-      align="center"
-      sideOffset={12}
-      collisionPadding={12}
-      arrowPadding={14}
-      collisionAvoidance={DAY_COLLISION}
-      initialFocus={false}
-    >
+    <>
       <PopoverArrow className="wgi-history-arrow wgi-day-arrow" />
       <div className="wgi-day-head">
         <PopoverTitle className="wgi-day-title">{fullDate(date)}</PopoverTitle>
@@ -309,6 +275,25 @@ export function DayPopup({
           Enter a time…
         </button>
       </div>
+    </>
+  );
+}
+
+/* The day keeps focus when its popover opens: Tab is the way in. */
+export function DayPopup(reads: Readonly<DayReads>) {
+  return (
+    <PopoverContent<DayPayload>
+      className="wgi-day-popover"
+      paint="card"
+      anchor={reads.popover.anchor}
+      side="right"
+      sideOffset={12}
+      arrowPadding={14}
+      initialFocus="none"
+    >
+      {({ payload }) =>
+        payload === undefined ? null : <DayDetail {...reads} date={payload.date} />
+      }
     </PopoverContent>
   );
 }
