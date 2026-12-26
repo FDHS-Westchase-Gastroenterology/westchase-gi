@@ -1,12 +1,12 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { cn } from "cn";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { ChevronDown, Mail } from "@/design/icons";
-import { Button } from "@/design/ui/button";
+import { Button, PlainButton } from "@/design/ui/button";
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/design/ui/menu";
 import { showUndoToast } from "@/design/ui/undo-toast";
 import { changeStaffRole, deactivateStaff, resendStaffInvite } from "@/domains/staff/actions";
@@ -260,7 +260,6 @@ export function StaffScreen({
             onDone={() => {
               /* A cancelled invite's setup link no longer works. */
               if (fallback?.email === confirming.person.email) setFallback(null);
-              setConfirming(null);
               router.refresh();
             }}
           />
@@ -435,8 +434,7 @@ function SignInCell({
           {canEdit ? (
             <>
               {" · "}
-              <button
-                type="button"
+              <PlainButton
                 data-action="resend-invite"
                 disabled={resending}
                 aria-label={`Resend the invite to ${person.email}`}
@@ -449,7 +447,7 @@ function SignInCell({
                 }}
               >
                 {resending ? "Sending…" : "Resend"}
-              </button>
+              </PlainButton>
             </>
           ) : null}
         </>

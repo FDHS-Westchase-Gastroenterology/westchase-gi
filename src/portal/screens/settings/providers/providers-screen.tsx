@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { Check } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { Switch } from "@/design/ui/switch";
-import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
+import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import type {
   SchedulingSettings,
   SettingsLocation,
@@ -308,13 +308,7 @@ function ProviderDetail({
       <ProviderHeader name={provider.name} subtitle={provider.credentials}>
         <label className="flex items-center gap-3 text-[0.8125rem] font-semibold text-(--wgi-name-ink)">
           Takes appointments
-          <Switch
-            checked={bookable}
-            disabled={!canEdit}
-            onCheckedChange={(next) => {
-              setProfile(next);
-            }}
-          />
+          <Switch checked={bookable} disabled={!canEdit} onCheckedChange={setProfile} />
         </label>
         {canEdit ? (
           <MoreMenu
@@ -356,19 +350,17 @@ function ProviderDetail({
             disabled={!canEdit}
             aria-labelledby="provider-types"
             className="flex-wrap"
-            onValueChange={(next: readonly string[]) => {
-              setTypes(next);
-            }}
+            onValueChange={setTypes}
           >
             {shownTypes.map((type) => (
-              <ToggleGroupItem
+              <Toggle
                 key={type.id}
                 value={type.id}
                 className={cn("settings-type-pill", !type.active && "is-retired")}
               >
                 <Check aria-hidden="true" className="settings-type-pill-check size-3.5" />
                 {type.name}
-              </ToggleGroupItem>
+              </Toggle>
             ))}
           </ToggleGroup>
         )}

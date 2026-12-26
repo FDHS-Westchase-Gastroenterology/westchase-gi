@@ -4,9 +4,9 @@ import type { ComponentProps } from "react";
 /*
  * A keycap: one key a person can press, shown where the Schedule names its
  * shortcuts (issue #351: the Day view's hint strip and the shortcuts list).
- * Adapted from the shadcn Kbd (base-nova registry `kbd`). The registry's
- * muted chip becomes a raised key: white on a line-2 edge with a 1px
- * bottom lip, 4px corners, 11px bold Lato (the sans, over the browser's monospace for kbd) in ink, at least 22px square.
+ * A raised key: white on a line-2 edge with a 1px bottom lip, 4px corners,
+ * 11px bold Lato (over the browser's monospace for kbd) in ink, at least
+ * 22px square.
  * KbdGroup sets keys pressed together or in turn 4px apart. A keycap never
  * takes the pointer, so one inside a button leaves the press to the button.
  */

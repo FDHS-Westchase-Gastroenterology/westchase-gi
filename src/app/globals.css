@@ -1,6 +1,5 @@
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
 /* Documentation is not a class source: Markdown files quote correct and incorrect
    class strings, which Tailwind's automatic scan would otherwise compile into the stylesheet. */
@@ -182,7 +181,6 @@
   /* Z-index scale */
   --z-header: 50;
   --z-dropdown: 60;
-  --z-drawer: 80;
   --z-overlay: 70;
 
   /* Fluid type scale (ratio >= 1.25) */
@@ -191,6 +189,66 @@
   --step-2: clamp(1.6rem, 1.3rem + 1.4vw, 2.25rem);
   --step-3: clamp(1.3rem, 1.12rem + 0.8vw, 1.6rem);
   --step-lead: clamp(1.1rem, 1.02rem + 0.4vw, 1.28rem);
+}
+
+/* ------------------------------------------------------------------ *
+   Shimmer: one highlight sweeping across a line of text, for the
+   sign-in card's wordmark (auth-card.tsx). Off under reduced motion.
+ * ------------------------------------------------------------------ */
+@property --shimmer-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 20deg;
+}
+
+@theme inline {
+  @keyframes shimmer-sweep {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0 0;
+    }
+  }
+}
+
+@utility shimmer {
+  --_spread: calc(3ch + 40px);
+  --_highlight: var(--shimmer-color, oklch(from currentColor l c h / calc(alpha * 0.2)));
+
+  background-image: linear-gradient(
+    calc(90deg + var(--shimmer-angle)),
+    currentColor calc(50% - var(--_spread)),
+    color-mix(in oklch, var(--_highlight), currentColor 50%) calc(50% - var(--_spread) * 0.5),
+    var(--_highlight) 50%,
+    color-mix(in oklch, var(--_highlight), currentColor 50%) calc(50% + var(--_spread) * 0.5),
+    currentColor calc(50% + var(--_spread))
+  );
+  background-repeat: no-repeat;
+  background-size: calc(200% + var(--_spread) * 2) 100%;
+  background-position: 0 0;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer-sweep var(--shimmer-duration, 2s) linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+@utility shimmer-once {
+  animation-iteration-count: 1;
+}
+
+@utility shimmer-color-* {
+  --shimmer-color: --value(--color, [color]);
+}
+
+@utility shimmer-duration-* {
+  --shimmer-duration: calc(--value(integer) * 1ms);
 }
 
 /* ------------------------------------------------------------------ *
@@ -251,6 +309,22 @@
     line-height: 1.65;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  /* A popup renders inside the control or row it belongs to, so it would
+     inherit that place's text styles and whether it takes presses. It
+     starts from the page's instead. */
+  [popover] {
+    color: var(--color-body);
+    font: 400 1.0625rem/1.65 var(--font-body);
+    letter-spacing: normal;
+    text-align: start;
+    text-indent: 0;
+    text-transform: none;
+    white-space: normal;
+    cursor: auto;
+    pointer-events: auto;
+    user-select: text;
   }
 
   h1,
@@ -322,7 +396,7 @@
        properties resolve by inheritance rather than by layer: the value is
        authored once on .portal-scope with the rest of the motion registry. */
     .portal-confirm-dialog,
-    .portal-confirm-dialog::backdrop {
+    .portal-dialog-backdrop {
       transition-duration: var(--pm-reduced-duration, 120ms) !important;
     }
 
@@ -349,7 +423,7 @@
        a keyframe, not a transition — keeps the same beat on the fade-only
        variant request-record.css substitutes. The loading shimmer keeps a slowed
        pulse instead of freezing mid-frame. The popover's keyboard and
-       dismiss states (Base UI's data-instant) stay excluded, as do the
+       dismiss states (its data-instant) stay excluded, as do the
        sheet's keyboard open and close (its own data-instant): keyboard-
        initiated actions never animate, reduced motion or not. */
     [data-slot="popover-content"][data-motion="wgi"]:not([data-instant]),
@@ -383,12 +457,11 @@
       animation-delay: 0ms !important;
     }
 
-    /* The save toast (ui/toaster.tsx, on Sonner) keeps the cross-fade and
-       gives up its rise: per-property against the recipe's
-       `transform, opacity, height` list. Sonner's own reduced-motion rule
-       is unlayered, which the cascade ranks below a layered !important. */
-    [data-sonner-toast] {
-      transition-duration: 0s, var(--pm-reduced-duration, 120ms), 0s !important;
+    /* The save toast (ui/toaster.tsx) keeps the cross-fade and gives up its
+       rise: per-property against the recipe's
+       `translate, scale, opacity` list. */
+    [data-slot="toast"] {
+      transition-duration: 0s, 0s, var(--pm-reduced-duration, 120ms) !important;
     }
 
     .wgi-list-skeleton td > span,
@@ -405,8 +478,8 @@
        where a duration can never outrank the reset above. The property
        lists stay there; the durations live here. */
     .release-summary,
-    .release-summary[data-open="true"] {
-      transition-duration: var(--pm-reduced-duration, 120ms), 0s !important;
+    .release-summary[data-ending-style] {
+      transition-duration: var(--pm-reduced-duration, 120ms) !important;
     }
 
     .release-signal :where(.release-signal__list, .release-signal__row, .release-signal__check) {
@@ -659,35 +732,23 @@
     display: none;
   }
 
-  /* ---- First-visit language chooser (native modal dialog) ---- */
+  /* ---- First-visit language chooser ----
+     The kit's dialog centers it, or seats it on the bottom edge of a phone
+     (LanguageChooser.tsx). */
   .language-dialog {
+    --overlay-scale: 0.985;
     width: min(calc(100% - 2rem), 42rem);
     max-height: min(90dvh, 46rem);
-    margin: auto;
-    padding: 0;
     overflow: auto;
-    border: 0;
     border-radius: var(--radius-lg);
     background: var(--color-paper);
     color: var(--color-body);
     box-shadow: 0 28px 80px -24px oklch(0.18 0.05 248 / 0.65);
   }
 
-  .language-dialog:not([open]) {
-    display: none;
-  }
-
-  .language-dialog::backdrop {
+  .language-dialog-dim {
     background: oklch(0.18 0.04 248 / 0.72);
     backdrop-filter: blur(3px);
-  }
-
-  .language-dialog[open] {
-    --overlay-scale: 0.985;
-    animation: overlay-rise 260ms var(--ease-out-quint);
-  }
-  .language-dialog[open]::backdrop {
-    animation: overlay-dim 180ms ease-out;
   }
 
   .language-dialog__header {
@@ -800,10 +861,6 @@
     font-weight: 800;
   }
 
-  .language-dialog__suggested[hidden] {
-    display: none;
-  }
-
   .language-dialog__suggested svg {
     width: 1rem;
     height: 1rem;
@@ -819,38 +876,40 @@
     text-underline-offset: 0.2em;
   }
 
-  /* ---- Shared overlay entrance ----
-     One keyframe pair carries every overlay's arrival: the surface rises
-     while the backdrop dims. Each call site assigns its own temperament in
-     the animation shorthand (its exact duration, an easing from the motion
-     vocabulary) and shapes the travel through --overlay-rise /
-     --overlay-scale, which resolve per element. */
-  @keyframes overlay-rise {
-    from {
-      opacity: 0;
-      transform: translateY(var(--overlay-rise, 0)) scale(var(--overlay-scale, 1));
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
+  /* ---- The site's overlays ----
+     The language chooser and the profile-card viewer arrive the same way:
+     the surface rises on the brand's ease while the page dims, and both
+     leave on the exit curve. --overlay-rise and --overlay-scale shape the
+     travel per surface. One the keyboard opened is there at once. */
+  .language-dialog,
+  .pc-shell {
+    transition:
+      opacity var(--overlay-duration, var(--motion-base-duration)) var(--ease-out-quint),
+      transform var(--overlay-duration, var(--motion-base-duration)) var(--ease-out-quint);
   }
-
-  @keyframes overlay-dim {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
+  .language-dialog-dim,
+  .pc-dim {
+    transition: opacity var(--motion-base-duration) var(--ease-out-quint);
+  }
+  :is(.language-dialog, .pc-shell):is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    transform: translateY(var(--overlay-rise, 0)) scale(var(--overlay-scale, 1));
+  }
+  :is(.language-dialog-dim, .pc-dim):is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+  }
+  :is(.language-dialog, .language-dialog-dim, .pc-shell, .pc-dim)[data-ending-style] {
+    transition-duration: var(--motion-exit-duration);
+    transition-timing-function: var(--motion-exit);
+  }
+  :is(.language-dialog, .language-dialog-dim, .pc-shell, .pc-dim)[data-instant] {
+    transition: none;
   }
 
   @media (max-width: 30rem) {
     .language-dialog {
       width: 100%;
-      max-width: none;
       max-height: calc(100dvh - 0.75rem);
-      margin: auto 0 0;
       border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     }
 
@@ -1068,70 +1127,25 @@
     color: var(--color-ink);
   }
 
-  /* ---- Profile-card viewer (native <dialog>) ----
+  /* ---- Profile-card viewer ----
      The practice's official provider card graphics, viewed in place with
-     photo-app gestures (pinch / double-tap / wheel / drag). The dialog
-     element owns the top layer, so no z-index management is needed.
-     On phones it is a full-screen sheet; on larger screens a large panel. */
-  .pc-dialog {
-    /* Always the full viewport; the visible panel is the centered .pc-shell.
-       This keeps the dismiss target a real button (the scrim) instead of a
-       click handler on the dialog element. */
-    display: flex;
-    flex-direction: column;
-    margin: 0;
-    width: 100vw;
-    width: 100dvw;
-    height: 100vh;
-    height: 100dvh;
-    max-width: none;
-    max-height: none;
-    background: transparent;
-    border: none;
-    padding: 0;
-    overflow: visible;
-  }
-  .pc-dialog:not([open]) {
-    display: none;
-  }
-  .pc-dialog::backdrop {
+     photo-app gestures (pinch / double-tap / wheel / drag). On phones it is
+     a full-screen sheet; on larger screens a large panel. */
+  .pc-dim {
     background: oklch(0.22 0.04 248 / 0.72);
     backdrop-filter: blur(6px);
   }
-  .pc-dialog[open] .pc-shell {
+  .pc-shell {
+    --overlay-duration: var(--motion-sheet-duration);
     --overlay-rise: 14px;
     --overlay-scale: 0.985;
-    animation: overlay-rise 0.42s var(--ease-out-quint) both;
-  }
-  .pc-dialog[open]::backdrop {
-    animation: overlay-dim 0.3s ease-out both;
-  }
-
-  /* Pointer-only dismiss target behind the shell (a real button; keyboard
-     users close with Escape or the labeled close control). */
-  .pc-scrim {
-    position: absolute;
-    inset: 0;
-    background: transparent;
-    border: none;
-    padding: 0;
-    cursor: default;
-  }
-  .pc-shell {
-    position: relative; /* above the scrim, inside the dialog's top layer */
     display: flex;
     flex-direction: column;
-    flex: 1;
-    min-height: 0;
     background: oklch(0.2 0.035 248);
     overflow: hidden;
   }
   @media (min-width: 40rem) {
     .pc-shell {
-      flex: none;
-      margin: auto;
-      width: min(94vw, 68rem);
-      height: min(92vh, 92dvh);
       border-radius: var(--radius-lg);
       box-shadow: var(--shadow-card);
     }
@@ -1170,23 +1184,18 @@
     touch-action: none;
     overscroll-behavior: contain;
   }
-  .pc-tw {
-    width: 100% !important;
-    height: 100% !important;
+  .pc-frame[data-panning] {
+    cursor: grabbing;
   }
-  .pc-tc {
-    width: 100% !important;
-    height: 100% !important;
-  }
-  /* Letterbox inside the gesture surface (the library zeroes padding on its
-     own nodes, so the breathing room lives one level down). The extra
-     bottom inset keeps the fit view clear of the floating zoom cluster. */
-  .pc-frame {
+  /* The picture at 100%, letterboxed. The extra bottom inset keeps it clear
+     of the floating zoom cluster. */
+  .pc-picture {
     box-sizing: border-box;
-    width: 100%;
-    height: 100%;
     padding: clamp(0.75rem, 2.5vw, 2rem);
     padding-bottom: 4.5rem;
+  }
+  .pc-picture[data-gliding] {
+    transition: transform var(--motion-base-duration) var(--motion-standard);
   }
   /* Explicit loading state: the streamed card must never look like a dead
      tap — indeterminate bar up top, spinner mid-stage. */
@@ -1551,19 +1560,19 @@
     }
   }
 
-  /* One reduced-motion block for the overlay entrances and their reveals:
-     every entrance stops entirely and the surface appears in place. Sits
-     after every call site above, so source order keeps it winning. */
+  /* One reduced-motion block for the site's overlays: the surface appears
+     in place. Sits after every rule above, so source order keeps it winning. */
   @media (prefers-reduced-motion: reduce) {
-    .language-dialog[open],
-    .language-dialog[open]::backdrop,
-    .pc-dialog[open] .pc-shell,
-    .pc-dialog[open]::backdrop,
     .pc-hint {
       animation: none;
     }
 
-    .language-dialog__option {
+    .language-dialog,
+    .language-dialog-dim,
+    .language-dialog__option,
+    .pc-shell,
+    .pc-dim,
+    .pc-picture[data-gliding] {
       transition: none;
     }
   }
@@ -1609,10 +1618,6 @@
      than a literal object or celebration. Re-entry stays crisp and
      utility-like. Expanded surfaces are anchored overlays, so the queue never
      jumps while the briefing opens. */
-  .portal-release-home {
-    z-index: var(--z-dropdown);
-  }
-
   .release-open-button,
   .release-quick-button,
   .release-icon-button {
@@ -1796,59 +1801,41 @@
   }
 
   .release-summary {
-    position: absolute;
-    inset-inline-end: 0;
-    top: calc(100% + 0.55rem);
-    z-index: var(--z-dropdown);
-    width: min(42rem, 100%);
-    max-height: min(70dvh, 38rem);
-    overflow-y: auto;
-    border-radius: var(--radius-lg);
-    background: white;
+    width: min(42rem, var(--anchor-width), calc(100vw - 2.5rem));
+    max-height: min(70dvh, 38rem, var(--available-height));
     padding: clamp(1.25rem, 3vw, 1.75rem);
     color: var(--color-body);
-    box-shadow: 0 28px 70px -30px oklch(0.22 0.05 248 / 0.68);
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transform: translate3d(0, -8px, 0) scaleY(0.96);
+    font: inherit;
     transform-origin: top right;
     transition:
-      opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
-      transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
-      visibility 0s linear 180ms;
+      opacity var(--motion-exit-duration) var(--motion-exit),
+      transform var(--motion-base-duration) var(--motion-exit);
   }
 
-  .release-summary[data-open="true"] {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-    transform: none;
-    transition:
-      opacity 180ms cubic-bezier(0.23, 1, 0.32, 1),
-      transform 240ms cubic-bezier(0.23, 1, 0.32, 1),
-      visibility 0s linear 0s;
+  .release-summary[data-starting-style],
+  .release-summary[data-ending-style] {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scaleY(0.96);
   }
 
-  .release-summary[data-animate="false"] {
-    transition: none;
+  .release-summary[data-ending-style] {
+    transition-duration: var(--motion-exit-duration);
   }
 
   .release-summary__row {
-    opacity: 0;
-    transform: translate3d(0, -5px, 0);
     transition:
-      opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
-      transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
-  }
-
-  .release-summary[data-open="true"] .release-summary__row {
-    opacity: 1;
-    transform: none;
+      opacity var(--motion-exit-duration) var(--motion-exit),
+      transform var(--motion-exit-duration) var(--motion-exit);
     transition-delay: calc(var(--release-row) * 35ms + 70ms);
   }
 
-  .release-summary[data-animate="false"] .release-summary__row {
+  .release-summary[data-starting-style] .release-summary__row {
+    opacity: 0;
+    transform: translate3d(0, -5px, 0);
+  }
+
+  .release-summary[data-instant],
+  .release-summary[data-instant] .release-summary__row {
     transition: none;
   }
 
@@ -1875,16 +1862,12 @@
     transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
   }
 
-  .release-quick-button[data-open="true"] .release-quick-chevron {
+  .release-quick-button[data-open] .release-quick-chevron {
     transform: rotate(180deg);
   }
 
   .release-quick-button[data-animate="false"] .release-quick-chevron {
     transition: none;
-  }
-
-  .portal-release-utility .release-summary {
-    width: min(42rem, calc(100vw - 2.5rem));
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -1911,23 +1894,21 @@
       justify-content: space-between;
     }
 
-    .portal-release-utility .release-summary {
-      inset-inline: 1.25rem;
-      width: auto;
+    .release-summary {
       transform-origin: top center;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .release-summary,
-    .release-summary[data-open="true"] {
+    .release-summary:is([data-starting-style], [data-ending-style]) {
       transform: none;
       /* Duration lives in the @layer base reduced-motion block. */
-      transition-property: opacity, visibility;
+      transition-property: opacity;
     }
 
     .release-summary__row,
-    .release-summary[data-open="true"] .release-summary__row {
+    .release-summary[data-starting-style] .release-summary__row {
       opacity: 1;
       transform: none;
       transition: none;
@@ -1950,21 +1931,20 @@
     }
   }
 
-  /* ---- Testimonial rail: scroll-snap, native momentum ---- */
+  /* ---- Testimonial rail: scroll-snap, native momentum ----
+     The kit's carousel owns the scrolling and the snap (TestimonialRail.tsx). */
   .rail {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: min(21.5rem, 82vw);
-    gap: 1rem;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    padding-block: 0.5rem;
-    padding-inline: max(clamp(1.25rem, 4vw, 3rem), (100vw - 76rem) / 2 + clamp(1.25rem, 4vw, 3rem));
     scrollbar-width: thin;
     scrollbar-color: var(--color-line-2) transparent;
   }
-  .rail > * {
-    scroll-snap-align: start;
+  .rail__row {
+    --carousel-display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(21.5rem, 82vw);
+    width: max-content;
+    gap: 1rem;
+    padding-block: 0.5rem;
+    padding-inline: max(clamp(1.25rem, 4vw, 3rem), (100vw - 76rem) / 2 + clamp(1.25rem, 4vw, 3rem));
   }
 }
 
@@ -2341,23 +2321,21 @@
 }
 
 /* ------------------------------------------------------------------ *
-   shadcn/ui semantic token bridge
-   shadcn components resolve every color through the semantic tokens
-   below; each one is mapped onto the committed brand palette in the
-   @theme block at the top of this file. This bridge is the ONLY place
-   shadcn's tokens exist. Every token, --destructive included, resolves
+   Semantic token bridge
+   The components in src/design/ui resolve every color through the
+   semantic tokens below; each one is mapped onto the committed brand
+   palette in the @theme block at the top of this file. This bridge is the
+   ONLY place they exist. Every token, --destructive included, resolves
    to a brand token: --destructive reads the coral ramp, the warm red that
    belongs with the brand (coral-700 for text; coral-600 for borders and
    marks, never text).
 
-   NEVER let the shadcn CLI (`init`/`apply`/`add` with a preset) or an
-   agent rewrite this block back to neutral OKLCH literals, and never
-   let it touch the brand `@theme` block above. Brand anchors: navy,
-   teal, amber, mint.
+   NEVER let a tool or an agent rewrite this block to neutral OKLCH
+   literals, and never let one touch the brand `@theme` block above. Brand
+   anchors: navy, teal, amber, mint.
  * ------------------------------------------------------------------ */
 @theme inline {
-  /* Fonts stay brand-owned: Lato carries interface text for shadcn
-     components exactly as it does for hand-authored ones. */
+  /* Fonts stay brand-owned: Lato carries interface text everywhere. */
   --font-sans: var(--font-lato), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-lato), ui-sans-serif, system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
@@ -2391,11 +2369,10 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  /* Radius: the shadcn-generated --radius-sm/md/lg re-declarations were
-     removed ON PURPOSE. The brand `@theme` block above owns the radius
-     namespace (--radius 0.625rem, sm 0.375rem, lg 0.875rem); letting
-     this block re-declare them silently shrank every rounded-lg on the
-     site. shadcn components inherit the brand scale. */
+  /* No --radius-sm/md/lg here ON PURPOSE. The brand `@theme` block above
+     owns the radius namespace (--radius 0.625rem, sm 0.375rem, lg
+     0.875rem); re-declaring them in this block once silently shrank every
+     rounded-lg on the site. */
 }
 
 /* Semantic → brand values (light). Every pairing below resolves to a
@@ -2438,7 +2415,7 @@
 
 /* Dark mode is not a shipped surface. The mapping exists so an
    accidental .dark class or dark: utility still resolves to brand
-   darks (navy family) instead of shadcn's neutral grays. Any real
+   darks (navy family) instead of neutral grays. Any real
    dark theme is a practice decision. */
 .dark {
   --background: var(--color-navy-2);

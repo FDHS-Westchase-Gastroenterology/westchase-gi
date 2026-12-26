@@ -1,7 +1,7 @@
 "use client";
 
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
+import { renderElement } from "@ui-sdk/react/primitive";
+import type { PartProps } from "@ui-sdk/react/primitive";
 import { cn } from "cn";
 import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps, FocusEvent, ReactElement, ReactNode, RefObject } from "react";
@@ -12,13 +12,10 @@ import { Separator } from "./separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 /*
- * A sidebar: the portal's persistent index of destinations, which folds to
- * a rail of icons when the window narrows and lays itself back over the
- * canvas from the sidebar button (issue #351; adopted here by issue #360).
- * Adapted from the shadcn Sidebar (base-nova registry `sidebar`) in
- * its `collapsible="icon"` mode.
+ * A sidebar: the portal's persistent index of destinations, which folds to a
+ * rail of icons when the window narrows and lays itself back over the canvas
+ * from the sidebar button.
  *
- * Changes from the registry:
  * - Icon mode follows a media query (`iconQuery`), not a stored preference:
  *   inside it the sidebar is collapsed until the trigger opens it, and the
  *   open sidebar lies over the canvas rather than pushing it. Escape, a
@@ -26,16 +23,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
  *   collapses it. Opening moves focus to the current destination (else the
  *   first); collapsing by Escape, an outside press or a move to another
  *   page returns focus to the trigger. Focus that leaves on its own stays
- *   where it went. The registry's cookie and ⌘B shortcut are left out.
+ *   where it went.
  * - The provider renders no wrapper: the shell already lays out the
- *   sidebar beside its stage. The mobile sheet path and SidebarMenuSkeleton
- *   are left out; the phone has its own bar, and skeletons are authored per
- *   surface.
- * - No paint. The registry's utilities would outrank the shell's layered
- *   CSS, so the sidebar's frame, rail and links are drawn in
- *   portal-workbench.css on the navy `--sidebar-*` bridge. The parts carry
- *   the registry's data attributes (data-state, data-collapsible,
- *   data-sidebar, data-active) for that CSS and for tests.
+ *   sidebar beside its stage.
+ * - No paint. Utilities would outrank the shell's layered CSS, so the
+ *   sidebar's frame, rail and links are drawn in portal-workbench.css on the
+ *   navy `--sidebar-*` bridge, from the parts' data attributes (data-state,
+ *   data-collapsible, data-sidebar, data-active).
  * - SidebarRail, the edge that opens or collapses it under a pointer, is
  *   inside the sidebar's edge rather than straddling it (the sidebar clips
  *   its overflow) and hidden from assistive technology.
@@ -43,17 +37,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
  *   names (a Next Link with aria-current), and its tooltip names it only
  *   while the sidebar is collapsed to icons.
  *
- * - SidebarGroup, SidebarGroupLabel and SidebarSeparator (issue #352, for
- *   the Settings window's Schedule, Practice and About groups) keep the
- *   registry's parts and data attributes and drop its paint and its label
- *   transition: the shell lays them out, and on the icon rail a label is
- *   removed whole rather than slid away. The separator keeps the
- *   registry's sidebar-border hairline on the ui/ Separator.
- *
- * The open/collapse transition belongs to the shell's CSS (the staff
- * home's base beat opening, fast beat closing, on --motion-standard);
- * `data-instant` marks an open or collapse that came from the keyboard, so
- * it moves at once. Reduced motion: the blanket reset in globals.css.
+ * The open/collapse transition belongs to the shell's CSS; `data-instant`
+ * marks an open or collapse that came from the keyboard, so it moves at once.
  */
 
 type CloseReason = "blur" | "escape" | "outside" | "toggle";
@@ -272,7 +257,7 @@ function SidebarTrigger({
 
 /** The sidebar's edge: a pointer target that opens or collapses it, in icon
     mode only. Hidden from assistive technology, where the trigger already
-    does the same (the registry names it, which reads as a second button). */
+    does the same. */
 function SidebarRail({ className, ...props }: ComponentProps<"button">) {
   const { iconMode, open, toggleSidebar } = useSidebar();
   if (!iconMode) return null;
@@ -319,19 +304,28 @@ function SidebarMenuButton({
   tooltip,
   className,
   ...props
-}: useRender.ComponentProps<"button"> & {
+}: Omit<PartProps<"button">, "className" | "render"> & {
+  className?: string;
+  render?: ReactElement;
   isActive?: boolean;
   /** The destination's name, shown beside it while the sidebar is collapsed. */
   tooltip?: string;
 }) {
-  const element = useRender({
-    defaultTagName: "button",
-    props: mergeProps<"button">({ className: cn(className) }, props),
-    render: tooltip === undefined ? render : <TooltipTrigger render={render} />,
-    state: { slot: "sidebar-menu-button", sidebar: "menu-button", active: isActive },
-  });
+  const element = renderElement(
+    "button",
+    {
+      ...props,
+      "data-slot": "sidebar-menu-button",
+      "data-sidebar": "menu-button",
+      "data-active": isActive ? "" : undefined,
+      className,
+    },
+    render,
+  );
   if (tooltip === undefined) return element;
-  return <SidebarTooltip label={tooltip} trigger={element} />;
+  /* The element carries its own `type`: a trigger given `type="submit"` still
+     renders `type="button"`, and Sign out would never submit. */
+  return <SidebarTooltip label={tooltip} trigger={<TooltipTrigger render={element} />} />;
 }
 
 function SidebarGroup({ className, ...props }: ComponentProps<"div">) {
@@ -340,13 +334,12 @@ function SidebarGroup({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function SidebarGroupLabel({ className, render, ...props }: useRender.ComponentProps<"div">) {
-  return useRender({
-    defaultTagName: "div",
-    props: mergeProps<"div">({ className: cn(className) }, props),
+function SidebarGroupLabel({ render, ...props }: PartProps<"div">) {
+  return renderElement(
+    "div",
+    { ...props, "data-slot": "sidebar-group-label", "data-sidebar": "group-label" },
     render,
-    state: { slot: "sidebar-group-label", sidebar: "group-label" },
-  });
+  );
 }
 
 function SidebarSeparator({ className, ...props }: ComponentProps<typeof Separator>) {

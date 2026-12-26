@@ -1,12 +1,11 @@
 "use client";
 
-import { Tooltip } from "@base-ui/react/tooltip";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
 import { ChevronDown } from "@/design/icons";
-import { createPopoverHandle } from "@/design/ui/popover-behavior";
-import { TooltipContent } from "@/design/ui/tooltip";
+import { createPopoverController, createTooltipController } from "@/design/ui/controllers";
+import { Tooltip, TooltipContent } from "@/design/ui/tooltip";
 import { rememberWeekProvider } from "@/domains/scheduling/actions";
 import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
 import { WeekCardPopover } from "@/portal/screens/schedule/appointments/week-cards";
@@ -21,6 +20,7 @@ import {
   usePendingSection,
 } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 
+import { createLevelAnchor } from "./level-anchor";
 import { WeekGrid } from "./week-grid";
 import type { Grid, TipPayload } from "./week-grid";
 import { WeekProviderMenu } from "./week-provider-menu";
@@ -36,7 +36,7 @@ import "@/portal/screens/schedule/schedule.css";
      the compare picker (week-provider-menu.tsx).
    - A click on an appointment opens its card; a click on an open time
      opens the booking card (week-cards.tsx). One popover serves every
-     cell through a handle, so only one card is ever open, and it points
+     cell through a controller, so only one card is ever open, and it points
      at its cell without covering it (HIG Popovers).
    - In compare mode the cells are too narrow for the visit type, so a
      resting pointer or keyboard focus shows the full line in a tooltip;
@@ -50,16 +50,12 @@ import "@/portal/screens/schedule/schedule.css";
 
 /* ---- The page ---- */
 
-function renderTip({ payload }: Readonly<{ payload: TipPayload | undefined }>) {
-  return payload === undefined ? null : (
-    <TooltipContent side={payload.side} className="wgi-week-tip">
-      {payload.lines.map((line) => (
-        <span key={line} className="block">
-          {line}
-        </span>
-      ))}
-    </TooltipContent>
-  );
+function tipLines({ payload }: Readonly<{ payload: TipPayload | undefined }>) {
+  return payload?.lines.map((line) => (
+    <span key={line} className="block">
+      {line}
+    </span>
+  ));
 }
 
 /** The Schedule before the practice has a provider to show. */
@@ -79,26 +75,38 @@ export function ScheduleWeekView({
   const baseId = useId();
   const titleId = `${baseId}-title`;
   const pendingSection = usePendingSection();
-  const [tip] = useState(() => Tooltip.createHandle<TipPayload>());
-  const [band] = useState(() => Tooltip.createHandle<TipPayload>());
-  const [card] = useState(() => createPopoverHandle<WeekCardPayload>());
-  /* Opened from the keyboard: the card appears and leaves at once. */
-  const [keyed, setKeyed] = useState(false);
-  const grid: Grid = { view, baseId, tip, band, card, onKeyed: setKeyed };
+  const [tip] = useState(() => createTooltipController<TipPayload>());
+  const [band] = useState(() => createTooltipController<TipPayload>());
+  const [level] = useState(createLevelAnchor);
+  const [bandSide, setBandSide] = useState<TipPayload["side"]>("bottom");
+  const [card] = useState(() => createPopoverController<WeekCardPayload>());
+  const grid: Grid = { view, baseId, tip, band, level, card };
 
   return (
     <section className="wgi-schedule wgi-week" aria-labelledby={titleId} {...pendingSection}>
       <WeekHeader view={view} catalog={catalog} titleId={titleId} />
       <WeekGrid grid={grid} />
-      <Tooltip.Root handle={tip} disableHoverablePopup>
-        {renderTip}
-      </Tooltip.Root>
+      <Tooltip controller={tip}>
+        <TooltipContent<TipPayload> side="top" className="wgi-week-tip">
+          {tipLines}
+        </TooltipContent>
+      </Tooltip>
       {/* A strip or an Off lane runs the grid's height, so its tooltip
-          meets the pointer where it rests (H5, H8). */}
-      <Tooltip.Root handle={band} disableHoverablePopup trackCursorAxis="y">
-        {renderTip}
-      </Tooltip.Root>
-      <WeekCardPopover card={card} keyed={keyed} />
+          stands where the pointer came to rest (H5, H8). */}
+      <Tooltip
+        controller={band}
+        onOpenChange={() => {
+          setBandSide(band.getPayload()?.side ?? "bottom");
+        }}
+        onPayloadChange={() => {
+          setBandSide(band.getPayload()?.side ?? "bottom");
+        }}
+      >
+        <TooltipContent<TipPayload> anchor={level.anchor} side={bandSide} className="wgi-week-tip">
+          {tipLines}
+        </TooltipContent>
+      </Tooltip>
+      <WeekCardPopover card={card} />
     </section>
   );
 }

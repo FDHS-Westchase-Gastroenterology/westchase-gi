@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { describe, it, mock } from "node:test";
 import { setImmediate as settled } from "node:timers/promises";
 
 import { startTransition } from "react";
 
-import { readAfterRest, readWhileLive } from "@/design/live-read";
+import { readWhileLive } from "@/design/live-read";
 
 /** What a read answers with: an object, as every action's outcome is. */
 interface Answer {
@@ -130,48 +130,4 @@ void describe("a read an effect asks for", () => {
       assert.equal(landedAt.helper, landedAt.writtenOut);
     });
   }
-});
-
-void describe("a read that waits for a rest", () => {
-  /* The helper asks the browser's `window` for its timer. */
-  beforeEach(() => {
-    mock.timers.enable({ apis: ["setTimeout"] });
-    Object.defineProperty(globalThis, "window", { configurable: true, value: globalThis });
-  });
-  afterEach(() => {
-    mock.timers.reset();
-    Reflect.deleteProperty(globalThis, "window");
-  });
-
-  void it("starts nothing before the wait is over, then lands its answer", async () => {
-    const { read, land, landed, resolve } = heldRead();
-    readAfterRest(250, read, "input", land);
-    mock.timers.tick(249);
-    assert.equal(read.mock.callCount(), 0);
-    mock.timers.tick(1);
-    assert.deepEqual(
-      read.mock.calls.map((call) => call.arguments),
-      [["input"]],
-    );
-    resolve(ANSWER);
-    await settled();
-    assert.deepEqual(landed, [ANSWER]);
-  });
-
-  void it("starts nothing when it is cleaned up during the wait", () => {
-    const { read, land } = heldRead();
-    readAfterRest(250, read, "input", land)();
-    mock.timers.tick(1000);
-    assert.equal(read.mock.callCount(), 0);
-  });
-
-  void it("lands nothing when it is cleaned up while the read is in flight", async () => {
-    const { read, land, landed, resolve } = heldRead();
-    const cleanUp = readAfterRest(250, read, "input", land);
-    mock.timers.tick(250);
-    cleanUp();
-    resolve(LATE);
-    await settled();
-    assert.deepEqual(landed, []);
-  });
 });

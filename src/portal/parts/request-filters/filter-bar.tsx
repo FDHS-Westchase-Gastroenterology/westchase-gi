@@ -1,12 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { MouseEvent, ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { ChevronDown, ChevronRight, ListFilter, X } from "@/design/icons";
-import { CalendarRange } from "@/design/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
-import { POPOVER_SHIFT_ONLY } from "@/design/ui/popover-behavior";
+import { PlainButton } from "@/design/ui/button";
+import { RangeCalendar } from "@/design/ui/calendar-pickers";
+import { createPopoverController } from "@/design/ui/controllers";
+import type { PopoverController } from "@/design/ui/controllers";
+import { DateInput } from "@/design/ui/date-input";
+import { Field, FieldLabel } from "@/design/ui/field";
+import { PlainInput } from "@/design/ui/input";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
+import { Toolbar, ToolbarButton } from "@/design/ui/toolbar";
 import {
   datePresets,
   dayLabel,
@@ -50,25 +56,11 @@ interface FilterBarProps {
 
 type SetParam = (key: FilterKey, raw: string | null) => void;
 
-/* Park focus on the popover before swapping out a focused button so Base UI
-   does not re-home focus after the incoming view's autoFocus. */
-function parkFocus(event: MouseEvent<HTMLElement>): void {
-  event.currentTarget.closest<HTMLElement>('[data-slot="popover-content"]')?.focus();
-}
-
 function EditorPopover({
-  ariaLabel,
   children,
-}: Readonly<{ ariaLabel: string; children: ReactNode }>) {
+}: Readonly<Pick<ComponentProps<typeof PopoverContent<FilterKey>>, "children">>) {
   return (
-    <PopoverContent
-      className="wgi-editor"
-      paint="card"
-      align="start"
-      collisionPadding={8}
-      collisionAvoidance={POPOVER_SHIFT_ONLY}
-      aria-label={ariaLabel}
-    >
+    <PopoverContent className="wgi-editor" paint="card" align="start" collisionPadding={8}>
       {children}
     </PopoverContent>
   );
@@ -86,7 +78,7 @@ function EditorInput({
   onChange: (value: string) => void;
 }>) {
   return (
-    <input
+    <PlainInput
       // react-doctor-disable-next-line react-doctor/no-autofocus -- focus lands in the just-opened popover's input (a user-initiated open), not page-load focus stealing
       autoFocus
       aria-label={ariaLabel}
@@ -108,52 +100,81 @@ export function FilterBar({
   onRemove,
   onActivate,
 }: FilterBarProps) {
-  const dimensionRaws = new Map(active.map((entry) => [entry.key, entry.raw]));
+  const [adder] = useState(() => createPopoverController());
+  const [editor] = useState(() => createPopoverController<FilterKey>());
   return (
-    <div role="toolbar" aria-label="Filters" className="wgi-filter-bar print-hide">
-      <AddFilterButton active={active} nowMs={nowMs} setParam={setParam} />
-      {filterPills(active).map((pill) => (
-        <ActivePill
-          key={`${pill.key}:${pill.choice}`}
-          pill={pill}
-          dimensionRaw={dimensionRaws.get(pill.key) ?? pill.raw}
-          nowMs={nowMs}
-          setParam={setParam}
-          onRemove={() => {
-            onRemove(pill);
-          }}
-        />
-      ))}
-      {suggestions.map((suggestion) => {
-        const def = filterByKey(suggestion.key);
-        return (
-          <button
-            key={suggestionId(suggestion)}
-            type="button"
-            className="wgi-sug"
-            aria-label={suggestionLabel(suggestion, nowMs)}
-            onClick={() => {
-              onActivate(suggestion);
+    <>
+      <Toolbar aria-label="Filters" className="wgi-filter-bar print-hide">
+        <PopoverTrigger controller={adder} render={<ToolbarButton className="wgi-add-filter" />}>
+          <ListFilter width={15} height={15} />
+          Add filter
+        </PopoverTrigger>
+        {filterPills(active).map((pill) => (
+          <ActivePill
+            key={`${pill.key}:${pill.choice}`}
+            pill={pill}
+            editor={editor}
+            nowMs={nowMs}
+            onRemove={() => {
+              onRemove(pill);
             }}
-          >
-            <span className="wgi-pill-key">{def.label}</span>
-            <span className="wgi-pill-value">{filterValueLabel(def, suggestion.raw, nowMs)}</span>
-            {suggestion.count === undefined ? null : (
-              <span className="wgi-sug-count">{suggestion.count}</span>
-            )}
-          </button>
-        );
-      })}
-    </div>
+          />
+        ))}
+        {suggestions.map((suggestion) => {
+          const def = filterByKey(suggestion.key);
+          return (
+            <ToolbarButton
+              key={suggestionId(suggestion)}
+              className="wgi-sug"
+              aria-label={suggestionLabel(suggestion, nowMs)}
+              onClick={() => {
+                onActivate(suggestion);
+              }}
+            >
+              <span className="wgi-pill-key">{def.label}</span>
+              <span className="wgi-pill-value">{filterValueLabel(def, suggestion.raw, nowMs)}</span>
+              {suggestion.count === undefined ? null : (
+                <span className="wgi-sug-count">{suggestion.count}</span>
+              )}
+            </ToolbarButton>
+          );
+        })}
+      </Toolbar>
+      {/* Beside the toolbar, not in it: a toggle inside a toolbar joins its arrow keys. */}
+      <AddFilterPopover controller={adder} active={active} nowMs={nowMs} setParam={setParam} />
+      <Popover controller={editor}>
+        <EditorPopover>
+          {({ payload: key }) =>
+            key === undefined ? null : (
+              <>
+                <PopoverTitle className="sr-only">Filter by {filterByKey(key).label}</PopoverTitle>
+                <FilterEditor
+                  key={key}
+                  def={filterByKey(key)}
+                  raw={active.find((entry) => entry.key === key)?.raw ?? null}
+                  nowMs={nowMs}
+                  setParam={setParam}
+                />
+              </>
+            )
+          }
+        </EditorPopover>
+      </Popover>
+    </>
   );
 }
 
-function AddFilterButton({
+function AddFilterPopover({
+  controller,
   active,
   nowMs,
   setParam,
-}: Readonly<{ active: readonly ActiveFilter[]; nowMs: number; setParam: SetParam }>) {
-  const [open, setOpen] = useState(false);
+}: Readonly<{
+  controller: PopoverController;
+  active: readonly ActiveFilter[];
+  nowMs: number;
+  setParam: SetParam;
+}>) {
   const [viewKey, setViewKey] = useState<FilterKey | null>(null);
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
@@ -165,20 +186,16 @@ function AddFilterButton({
 
   return (
     <Popover
-      open={open}
+      controller={controller}
       onOpenChange={(next) => {
-        setOpen(next);
         if (!next) {
           setViewKey(null);
           setQuery("");
         }
       }}
     >
-      <PopoverTrigger render={<button type="button" className="wgi-add-filter" />}>
-        <ListFilter width={15} height={15} />
-        Add filter
-      </PopoverTrigger>
-      <EditorPopover ariaLabel="Add filter">
+      <EditorPopover>
+        <PopoverTitle className="sr-only">Add filter</PopoverTitle>
         {viewDef === null ? (
           <>
             <EditorInput
@@ -190,18 +207,16 @@ function AddFilterButton({
             <div className="wgi-editor-body">
               {categories.map((def) => (
                 <div key={def.key} className="wgi-editor-opt">
-                  <button
-                    type="button"
+                  <PlainButton
                     className="wgi-editor-row"
-                    onClick={(event) => {
-                      parkFocus(event);
+                    onClick={() => {
                       setViewKey(def.key);
                       setQuery("");
                     }}
                   >
                     {def.label}
                     <ChevronRight data-chevron="true" width={14} height={14} />
-                  </button>
+                  </PlainButton>
                 </div>
               ))}
             </div>
@@ -226,40 +241,35 @@ function AddFilterButton({
 
 function ActivePill({
   pill,
-  dimensionRaw,
+  editor,
   nowMs,
-  setParam,
   onRemove,
 }: Readonly<{
   pill: FilterPill;
-  dimensionRaw: string;
+  editor: PopoverController<FilterKey>;
   nowMs: number;
-  setParam: SetParam;
   onRemove: () => void;
 }>) {
   const def = filterByKey(pill.key);
   const value = filterValueLabel(def, pill.raw, nowMs);
-  const [open, setOpen] = useState(false);
 
   return (
     <span className="wgi-pill" data-pill={pill.key}>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger render={<button type="button" className="wgi-pill-label" />}>
-          <span className="wgi-pill-key">{def.label}</span>
-          <span className="wgi-pill-value">{value}</span>
-        </PopoverTrigger>
-        <EditorPopover ariaLabel={`Filter by ${def.label}`}>
-          <FilterEditor def={def} raw={dimensionRaw} nowMs={nowMs} setParam={setParam} />
-        </EditorPopover>
-      </Popover>
-      <button
-        type="button"
+      <PopoverTrigger
+        controller={editor}
+        payload={pill.key}
+        render={<ToolbarButton className="wgi-pill-label" />}
+      >
+        <span className="wgi-pill-key">{def.label}</span>
+        <span className="wgi-pill-value">{value}</span>
+      </PopoverTrigger>
+      <ToolbarButton
         className="wgi-pill-remove"
         aria-label={`Remove ${def.label} ${value} filter`}
         onClick={onRemove}
       >
         <X width={13} height={13} strokeWidth={2.2} />
-      </button>
+      </ToolbarButton>
     </span>
   );
 }
@@ -288,15 +298,12 @@ function FilterEditor({
   return <OptionEditor def={def} raw={raw} setParam={setParam} onBack={onBack} />;
 }
 
-function DimButton({
-  label,
-  onClick,
-}: Readonly<{ label: string; onClick: (event: MouseEvent<HTMLElement>) => void }>) {
+function DimButton({ label, onClick }: Readonly<{ label: string; onClick: () => void }>) {
   return (
-    <button type="button" className="wgi-editor-dim" onClick={onClick}>
+    <PlainButton className="wgi-editor-dim" onClick={onClick}>
       {label}
       <ChevronDown width={12} height={12} strokeWidth={2.2} />
-    </button>
+    </PlainButton>
   );
 }
 
@@ -400,8 +407,7 @@ function DateEditor({
         <div className="wgi-editor-head">
           <DimButton
             label={def.label}
-            onClick={(event) => {
-              parkFocus(event);
+            onClick={() => {
               setView("list");
             }}
           />
@@ -412,45 +418,39 @@ function DateEditor({
           </span>
         </div>
         <div className="wgi-editor-range">
-          <CalendarRange
+          <RangeCalendar
             className="wgi-editor-cal"
             from={fromDraft}
             to={toDraft}
-            fallbackMonth={practiceDate(nowMs)}
+            today={practiceDate(nowMs)}
+            takeFocus
             onChange={(from, to) => {
               setFromDraft(from);
               setToDraft(to);
             }}
           />
           <div className="wgi-editor-range-fields">
-            <label>
-              Start
-              <input
-                type="date"
-                value={fromDraft}
-                onChange={(event) => {
-                  setFromDraft(event.target.value);
+            <Field>
+              <FieldLabel>Start</FieldLabel>
+              <DateInput
+                value={fromDraft === "" ? null : fromDraft}
+                onValueChange={(value) => {
+                  setFromDraft(value ?? "");
                 }}
               />
-            </label>
-            <label>
-              End
-              <input
-                type="date"
-                value={toDraft}
-                onChange={(event) => {
-                  setToDraft(event.target.value);
+            </Field>
+            <Field>
+              <FieldLabel>End</FieldLabel>
+              <DateInput
+                value={toDraft === "" ? null : toDraft}
+                onValueChange={(value) => {
+                  setToDraft(value ?? "");
                 }}
               />
-            </label>
-            <button
-              type="button"
-              className="wgi-editor-apply"
-              disabled={!draftValid}
-              onClick={apply}
-            >
+            </Field>
+            <PlainButton className="wgi-editor-apply" disabled={!draftValid} onClick={apply}>
               Apply
-            </button>
+            </PlainButton>
           </div>
         </div>
       </>
@@ -487,8 +487,7 @@ function DateEditor({
           label="Custom range"
           checked={isCustomRange}
           chevron
-          onClick={(event) => {
-            parkFocus(event);
+          onClick={() => {
             setQuery("");
             setView("range");
           }}

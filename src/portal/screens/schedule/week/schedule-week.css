@@ -85,7 +85,7 @@
 }
 
 /* While its menu is open the title wears the hover band (W1b). */
-.wgi-week-trigger[data-popup-open] {
+.wgi-week-trigger[data-open] {
   background-color: var(--wgi-hover);
 }
 
@@ -222,8 +222,8 @@
   transition: background-color var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-week-strip[data-popup-open],
-.wgi-week-strip[data-popup-open]::after {
+.wgi-week-strip[data-open],
+.wgi-week-strip[data-open]::after {
   background-color: var(--color-slate-100);
 }
 
@@ -343,11 +343,11 @@
   transition: background-color var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-week-lane-label[data-popup-open] {
+.wgi-week-lane-label[data-open] {
   color: var(--wgi-name-ink);
 }
 
-.wgi-week-lane-label[data-popup-open] .wgi-week-lane-name {
+.wgi-week-lane-label[data-open] .wgi-week-lane-name {
   background: var(--color-slate-100);
 }
 
@@ -536,7 +536,7 @@
   color: var(--color-amber-800);
 }
 
-.wgi-week-cell[data-state="past"][data-popup-open] {
+.wgi-week-cell[data-state="past"][aria-expanded="true"] {
   background: var(--color-slate-200);
 }
 
@@ -554,7 +554,7 @@
   color: var(--wgi-muted-ink);
 }
 
-.wgi-week-cell[data-state="upcoming"][data-popup-open] {
+.wgi-week-cell[data-state="upcoming"][aria-expanded="true"] {
   background: var(--color-navy-200);
 }
 
@@ -569,7 +569,7 @@
   color: var(--color-teal-800);
 }
 
-.wgi-week-cell[data-state="here"][data-popup-open] {
+.wgi-week-cell[data-state="here"][aria-expanded="true"] {
   background: var(--color-teal-200);
 }
 
@@ -613,7 +613,7 @@
   white-space: nowrap;
 }
 
-.wgi-week-open[data-popup-open] {
+.wgi-week-open[data-open] {
   border-style: solid;
   border-color: var(--color-teal-600);
   background: var(--color-mint-100);
@@ -631,11 +631,11 @@
 }
 
 .wgi-week-open-book,
-.wgi-week-open[data-popup-open] .wgi-week-open-word {
+.wgi-week-open[data-open] .wgi-week-open-word {
   display: none;
 }
 
-.wgi-week-open[data-popup-open] .wgi-week-open-book {
+.wgi-week-open[data-open] .wgi-week-open-book {
   display: inline;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -649,7 +649,7 @@
 @container (max-width: 4.5rem) {
   .wgi-week-open-word,
   .wgi-week-open-book,
-  .wgi-week-open[data-popup-open] .wgi-week-open-book {
+  .wgi-week-open[data-open] .wgi-week-open-book {
     display: none;
   }
 
@@ -720,7 +720,10 @@
 
 /* A radio mark draws its own focus outline (ui/radio-group), so the ring
    here never replaces the ring that shows its checked state. */
-.wgi-week-card :where(a, button, input, textarea, [tabindex]:not([role="radio"])):focus-visible {
+.wgi-week-card
+  :where(a, button, input, textarea, [tabindex]):not(
+    :where([popover], [role="radio"], [role="option"], [role^="menuitem"])
+  ):focus-visible {
   outline: none;
   box-shadow:
     0 0 0 2px #fff,
@@ -897,7 +900,7 @@
     transform var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-week-card-more[data-popup-open] {
+.wgi-week-card-more[data-open] {
   background: var(--color-slate-100);
 }
 
@@ -1176,7 +1179,7 @@
   background: var(--wgi-hover);
 }
 
-.wgi-week-card-time:disabled {
+.wgi-week-card-time[data-disabled] {
   cursor: progress;
   opacity: 0.6;
 }
@@ -1208,9 +1211,9 @@
   padding: 2px;
 }
 
-/* Base UI keeps the list mounted with no rows; it takes no gap until a
-   search returns patients. */
-.wgi-week-card-patients[data-empty] {
+/* The list stays mounted with no rows; it takes no gap until a search
+   returns patients. */
+.wgi-week-card-patients:empty {
   display: none;
 }
 
@@ -1237,7 +1240,7 @@
 }
 
 /* Hover tints, for a pointer that can hover; an open card keeps its cell's
-   tint through data-popup-open above. */
+   tint through data-open above. */
 @media (hover: hover) and (pointer: fine) {
   .wgi-week-strip:hover,
   .wgi-week-strip:hover::after,

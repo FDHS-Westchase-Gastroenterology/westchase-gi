@@ -128,7 +128,7 @@ westchase-gi/
 │   │                           staff · notifications · website · releases · activity ·
 │   │                           telemetry · practice
 │   ├── platform/               database · session · email · http · time · text · json.ts
-│   ├── design/                 ui recipes, icons, fonts (one module per non-Latin script), motion, dialog focus,
+│   ├── design/                 ui recipes, icons, fonts (one module per non-Latin script), motion,
 │   │                           reads that drop a stale answer
 │   └── proxy.ts                locale redirect, legacy-query scrubbing, admin session refresh
 ├── public/                     public static assets
@@ -155,7 +155,7 @@ app ──► site | portal/screens ──► portal/parts ──► domains ─
 | `portal/parts` | `domains`, `platform`, `design` | From other parts, only what the table below allows |
 | `domains` | `platform` | From other domains, only what [Domains](#domains) allows |
 | `platform` | Nothing above it | Knows no business rule |
-| `design` | None of these layers | Colors, recipes, icons, and motion only |
+| `design` | None of these layers | Colors, recipes, icons, and motion only; the one layer that imports `@ui-sdk/react/<component>` |
 | `proxy.ts` | `domains`, `platform` | Reads the locale list and the intake field names |
 
 | Part | May import |
@@ -208,7 +208,9 @@ module that defines a thing: there are no barrel files that re-export a director
 
 A component imports the stylesheet for the classes it wears, so a screen never depends on another
 one having loaded. When two files style one element, the owner's selector carries the higher
-specificity, and load order never decides.
+specificity, and load order never decides. Popups, dialogs, and toasts render in place, in the
+browser's top layer: they stack by the order they opened, never by `z-index`, and they inherit from
+the element that holds them.
 
 | Stylesheet | Styles | Loaded by |
 | --- | --- | --- |
@@ -1082,7 +1084,7 @@ the adapter or database. The matching change-type check matrix is
 | The record card's questions and Save | `portal/parts/request-record/record-card-model.ts` | `record-card.tsx`, `use-record-commit.ts` |
 | Queue order and attention groups | `domains/requests/server/queue-attention.ts` | `domains/requests/server/queue.ts`, `portal_read_request_worklist` |
 | What a line says | `domains/requests/server/home-line-for.ts` | `home-line.ts` and `format.ts` in `domains/requests/contract/` |
-| Home's list, rows, or detached card | `portal/screens/home/worklist/` | `portal/screens/home/dashboard/home-dashboard.tsx` |
+| Home's list, rows, or record card | `portal/screens/home/worklist/` | `portal/screens/home/dashboard/home-dashboard.tsx` |
 | Filters | `domains/requests/contract/filters.ts` | `portal/parts/request-filters/`, which the print sheet also uses |
 | The full-record sheet or its history | `portal/parts/request-record/record-sections.ts` | `full-record-sheet.tsx`, `domains/requests/server/record-reads.ts`; the printed page renders the same sections |
 | Booking from a record | `portal/parts/booking/use-record-booking.ts` | `domains/booking/actions.ts`, `domains/booking/server/register.ts`, `domains/scheduling/server/service.ts` |
@@ -1138,6 +1140,8 @@ the adapter or database. The matching change-type check matrix is
   used before route or domain code branches on untrusted data.
 - **Design and shared UI:** `app/globals.css`, `design/ui/`, `design/icons/`, `design/fonts/`, and
   the affected `ui-reference/` capture surfaces (generated on demand).
+- **Component behavior:** the pinned `@ui-sdk/core` and `@ui-sdk/react`, wrapped in `design/ui/`;
+  [Adding a component from ui-sdk](CONTRIBUTING.md#adding-a-component-from-ui-sdk).
 - **CI and dependency automation:** `.github/workflows/`,
   `.github/scripts/dependency-automation.cjs`, and `.github/scripts/production-verification.cjs`;
   each executable policy and its regression test change together.

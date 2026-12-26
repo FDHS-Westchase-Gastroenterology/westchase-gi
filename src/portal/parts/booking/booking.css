@@ -1,5 +1,5 @@
 /* ---- Booking from a record card ----
-   The card's main column: the month, the strip under it, the time wheels
+   The card's main column: the month, the strip under it, the time popover
    and the day popover, with the Save button the column and the card share.
    The card itself is the request record's (request-record.css). */
 
@@ -13,8 +13,8 @@
 }
 
 /* Below the sidebar breakpoint the column stacks above the month at the
-   editor's width and the card scrolls inside the space the positioner
-   reports, the footer pinned along its lower edge. The primary nav docks
+   editor's width and the card scrolls inside the space beside its row,
+   the footer pinned along its lower edge. The primary nav docks
    along the bottom edge above the popover layer (portal-workbench.css),
    so a card opening downward stops short of the dock by its 5rem height
    plus a breath. */
@@ -43,38 +43,38 @@
   padding: 0.25rem 0.625rem 0.375rem;
 }
 
-.wgi-record-cal .rdp-month {
-  gap: 0;
+.wgi-record-cal [data-slot="calendar-grid"] {
+  margin-top: 0;
 }
 
-.wgi-record-cal .rdp-caption_label {
+.wgi-record-cal [data-slot="calendar-heading"] {
   color: var(--wgi-name-ink);
   font-size: 0.8875rem;
   font-weight: 700;
 }
 
-.wgi-record-cal .rdp-weekdays {
+.wgi-record-cal [data-slot="calendar-weekdays"] {
   height: 2.1875rem;
   align-items: center;
 }
 
-.wgi-record-cal .rdp-weekday {
+.wgi-record-cal [data-slot="calendar-weekday"] {
   color: var(--wgi-label-ink);
   font-size: var(--wgi-card-row-size);
 }
 
-.wgi-record-cal .rdp-week {
+.wgi-record-cal [data-slot="calendar-week"] {
   margin-top: 0.215rem;
 }
 
-.wgi-record-cal .rdp-day {
+.wgi-record-cal [data-slot="calendar-day"] {
   display: flex;
   align-items: center;
   justify-content: center;
   opacity: 1;
 }
 
-.wgi-record-cal .rdp-day_button {
+.wgi-record-cal [data-slot="calendar-day-face"] {
   width: 2.125rem;
   min-width: 0;
   height: 2.125rem;
@@ -83,34 +83,32 @@
   font-size: var(--wgi-card-row-size);
   font-variant-numeric: tabular-nums;
   opacity: 1;
-  /* The registry ships transition-all on Tailwind's ease; the pick and the
-     rest-to-active repaint are fill and ink, on the feedback beat. */
+  /* The pick and the rest-to-active repaint are fill and ink, on the
+     feedback beat. */
   transition:
     background-color var(--motion-fast-duration) var(--motion-standard),
     color var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-record-cal .rdp-day_button > span {
-  opacity: 1;
-}
-
-.wgi-record-cal .rdp-disabled .rdp-day_button {
+.wgi-record-cal [data-disabled] > [data-slot="calendar-day-face"] {
   color: var(--wgi-thumb);
 }
 
-.wgi-record-cal .rdp-outside .rdp-day_button {
+.wgi-record-cal [data-outside] > [data-slot="calendar-day-face"] {
   color: var(--wgi-outside-day);
 }
 
-.wgi-record-cal:not([data-idle]) .rdp-today:not(.rdp-disabled, .rdp-outside) .rdp-day_button {
+.wgi-record-cal:not([data-idle])
+  [data-today]:not([data-disabled], [data-outside], [data-selected])
+  [data-slot="calendar-day-face"] {
   gap: 0.125rem;
   color: var(--color-teal-ink);
   font-weight: 700;
 }
 
 .wgi-record-cal:not([data-idle])
-  .rdp-today:not(.rdp-disabled, .rdp-outside)
-  .rdp-day_button::after {
+  [data-today]:not([data-disabled], [data-outside], [data-selected])
+  [data-slot="calendar-day-face"]::after {
   content: "";
   width: 4px;
   height: 4px;
@@ -118,32 +116,23 @@
   background: currentcolor;
 }
 
-.wgi-record-cal .rdp-day_button[data-selected-single="true"] {
+.wgi-record-cal [data-selected] > [data-slot="calendar-day-face"] {
   background: var(--wgi-cmd-primary);
   color: white;
   font-weight: 700;
 }
 
-.wgi-record-cal .rdp-day_button[data-selected-single="true"]::after {
-  display: none;
-}
-
-/* The registry rings the focused day whenever it holds focus, so a click
-   would leave a halo round the pick the frame draws bare. The ring is for
-   the keyboard: it stays for focus-visible and goes for a pointer. */
-.wgi-record-cal .rdp-day_button:not(:focus-visible) {
-  --tw-ring-shadow: 0 0 #0000;
-}
-
-.wgi-record-cal[data-idle] .rdp-caption_label {
+.wgi-record-cal[data-idle] [data-slot="calendar-heading"] {
   color: var(--wgi-label-ink);
 }
 
-.wgi-record-cal[data-idle] .rdp-weekday {
+.wgi-record-cal[data-idle] [data-slot="calendar-weekday"] {
   color: var(--wgi-thumb);
 }
 
-.wgi-record-cal[data-idle] .rdp-day:not(.rdp-outside) .rdp-day_button {
+.wgi-record-cal[data-idle]
+  [data-slot="calendar-day"]:not([data-outside])
+  > [data-slot="calendar-day-face"] {
   color: var(--wgi-thumb);
 }
 
@@ -153,9 +142,9 @@
    rest stay plain ink. Not yet read looks the same as no open times, so
    a read in flight never flickers a spinner over the grid. The number
    holds its weight through hover and the pick; the paint changes, never
-   the glyphs. The day buttons are DayPicker's, bare of the registry
-   button recipe, so the disc is drawn here in full. */
-.wgi-booking-cal .rdp-day_button {
+   the glyphs. The cell is the target and carries the state; the face in it
+   is bare (booking-calendar.tsx), so the disc is drawn here in full. */
+.wgi-booking-cal [data-slot="calendar-day-face"] {
   position: relative;
   display: inline-flex;
   flex-direction: column;
@@ -176,59 +165,67 @@
 }
 
 /* A 44px target round the 34px disc; ::after stays today's dot. */
-.wgi-booking-cal .rdp-day_button::before {
+.wgi-booking-cal [data-slot="calendar-day-face"]::before {
   content: "";
   position: absolute;
   inset: -5px;
   border-radius: 999px;
 }
 
-.wgi-booking-cal .rdp-day_button:disabled {
+.wgi-booking-cal [data-slot="calendar-day"][data-disabled] > [data-slot="calendar-day-face"] {
   cursor: default;
 }
 
-.wgi-booking-cal .rdp-day_button[data-open-times] {
+.wgi-booking-cal [data-slot="calendar-day"][data-open-times] > [data-slot="calendar-day-face"] {
   background: var(--color-mint-2);
   font-weight: 700;
 }
 
 @media (hover: hover) {
-  .wgi-booking-cal .rdp-day_button[data-open-times]:hover:not([data-selected-single]) {
+  .wgi-booking-cal
+    [data-slot="calendar-day"][data-open-times]:hover:not([data-selected])
+    > [data-slot="calendar-day-face"] {
     background: var(--color-mint-200);
     box-shadow: inset 0 0 0 1.5px var(--color-mint-800);
   }
 
   .wgi-booking-cal
-    .rdp-day:not(.rdp-disabled, .rdp-outside)
-    .rdp-day_button:not([data-open-times], [data-selected-single]):hover {
+    [data-slot="calendar-day"]:not([data-disabled], [data-open-times], [data-selected]):hover
+    > [data-slot="calendar-day-face"] {
     background: var(--color-slate-100);
   }
 }
 
 /* The day whose popover is up keeps its hover paint while the pointer
    is in the popover. */
-.wgi-booking-cal .rdp-day_button[data-open-times][data-popup-open]:not([data-selected-single]) {
+.wgi-booking-cal
+  [data-slot="calendar-day"][data-open-times][data-open]:not([data-selected])
+  > [data-slot="calendar-day-face"] {
   background: var(--color-mint-200);
   box-shadow: inset 0 0 0 1.5px var(--color-mint-800);
 }
 
-.wgi-booking-cal .rdp-day_button:not([data-open-times], [data-selected-single])[data-popup-open] {
+.wgi-booking-cal
+  [data-slot="calendar-day"]:not([data-open-times], [data-selected])[data-open]
+  > [data-slot="calendar-day-face"] {
   background: var(--color-slate-100);
 }
 
-.wgi-booking-cal .rdp-day_button:focus-visible {
+.wgi-booking-cal [data-slot="calendar-day"]:focus-visible > [data-slot="calendar-day-face"] {
   outline: 2px solid var(--color-teal-ink);
   outline-offset: 2px;
 }
 
 /* The pick is the navy disc, over the mint one when the day has open
    times; a day without open times keeps its regular number under it. */
-.wgi-booking-cal .rdp-day_button[data-selected-single] {
+.wgi-booking-cal [data-slot="calendar-day"][data-selected] > [data-slot="calendar-day-face"] {
   background: var(--wgi-cmd-primary);
   color: white;
 }
 
-.wgi-booking-cal .rdp-day_button[data-selected-single]:not([data-open-times]) {
+.wgi-booking-cal
+  [data-slot="calendar-day"][data-selected]:not([data-open-times])
+  > [data-slot="calendar-day-face"] {
   font-weight: 400;
 }
 
@@ -247,21 +244,21 @@
 }
 
 /* The time beside its word: one field-shaped trigger on the strip, and
-   the wheels it raises over the month. */
+   the popover it opens over the month. */
 .wgi-record-when {
-  width: auto;
+  display: flex;
   align-items: center;
   gap: 0.5rem;
 }
 
-.wgi-record-when > [data-slot="field-label"] {
+.wgi-record-when-label {
   flex: none;
   color: var(--wgi-muted-ink);
   font-size: 0.781rem;
   font-weight: 600;
 }
 
-/* The trigger wears the field's hairline, and while its wheels are up the
+/* The trigger wears the field's hairline, and while its popover is up the
    card's checked tint, so the open surface is traceable to the control
    that opened it. */
 .wgi-time-trigger {
@@ -408,52 +405,31 @@
   font-weight: 700;
 }
 
-/* The selects: the registry's native-select shape (shadcn base-nova native-select),
-   a native control with its own arrow cleared and a chevron drawn over the
-   end of it, in the frame's chip: a hairline in the chip stroke, 8px
-   corners, semibold name ink. */
-.wgi-booking-pick {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  flex: 0 1 auto;
-  color: var(--wgi-muted-ink);
-}
-
-/* The select hugs the chosen type the way the frame's does; a browser
-   without field-sizing sizes it to the longest option, up to the cap. */
+/* The selects in the frame's chip: a hairline in the chip stroke, 8px
+   corners, semibold name ink, hugging the chosen type up to the cap. */
 .wgi-booking-select {
   width: auto;
-  min-width: 0;
-  field-sizing: content;
+  flex: 0 1 auto;
   max-width: 11rem;
   min-height: 0;
-  appearance: none;
+  gap: 4px;
   border-width: 1px;
   border-color: var(--wgi-chip-stroke);
   border-radius: 8px;
-  padding: 6px 23px 6px 10px;
+  padding: 6px 6px 6px 10px;
   color: var(--wgi-name-ink);
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: normal;
-  text-overflow: ellipsis;
 }
 
 .wgi-booking-squeeze .wgi-booking-select {
   max-width: 14rem;
 }
 
-.wgi-booking-pick > svg {
-  position: absolute;
-  top: 50%;
-  right: 7px;
-  pointer-events: none;
-  transform: translateY(-50%) rotate(90deg);
-}
-
-.wgi-booking-pick:has(select:disabled) > svg {
-  opacity: 0.5;
+.wgi-booking-select svg {
+  width: 14px;
+  height: 14px;
 }
 
 .wgi-booking-detail {
@@ -508,49 +484,13 @@
   opacity: 0.55;
 }
 
-/* The month behind the wheels is context, not a control: the scrim quiets
-   it and dismisses the wheels without committing. The stock calendar
-   paints its day buttons at z-index 10 in this same stacking context, so
-   the scrim and the wheels sit above that rather than at 1 and 2. */
-.wgi-time-scrim {
-  position: absolute;
-  z-index: 20;
-  inset: 0;
-  appearance: none;
-  border: 0;
-  padding: 0;
-  background: color-mix(in oklch, var(--color-navy) 24%, transparent);
-  cursor: default;
+.wgi-time-popover {
+  padding: 0.75rem;
 }
 
-/* The wheels are a popover over the month: they sit just above the strip,
-   never over the field that raised them (HIG Popovers), and grow out of
-   that field and shrink back into it. time-picker.tsx sets the transform origin at the
-   trigger; the arrival, the exit and the reduced-motion temperament are
-   the motion.dev presets in src/design/motion.ts. */
-.wgi-time-sheet {
-  position: absolute;
-  z-index: 21;
-  right: 0.625rem;
-  bottom: calc(3rem + 0.375rem);
-  left: 0.625rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  border: 1px solid var(--wgi-rule);
-  border-radius: 8px;
-  padding: 0.7rem 0.75rem 0.75rem;
-  background: var(--wgi-surface);
-  box-shadow: var(--wgi-card-shadow);
-  transform-origin: var(--wgi-time-origin, 50% 100%);
-}
-
-/* A transformed descendant still counts toward an ancestor's scrollable
-   overflow, so while the wheels scale in they would hand the card, which
-   is overflow: auto, a range that exists only during the entrance. Clipping
-   main for the life of the wheels removes it; nothing visible is lost. */
-.wgi-record-main:has(.wgi-time-sheet) {
-  overflow: clip;
+.wgi-time-popover > form {
+  display: grid;
+  gap: 0.625rem;
 }
 
 .wgi-time-title {
@@ -558,11 +498,6 @@
   color: var(--wgi-name-ink);
   font-size: var(--pt-sm);
   font-weight: 700;
-  text-align: center;
-}
-
-.wgi-time-done {
-  width: 100%;
 }
 
 /* Save: the card's one commit, as wide as its word. Enabled it is the
@@ -645,16 +580,12 @@
 /* ---------- The booking day popover (issue #344; Figma 09d, 09e) ----------
    Beside the card, level with the day's row, never over the month: the
    anchor is the card's width at that row (booking-calendar.tsx).
-   Above the card. The header and the way to enter a time hold still and
+   The header and the way to enter a time hold still and
    the providers scroll between them when the viewport is short. Opened
    from the keyboard, or reopened by a start lost to someone else, it
-   appears at once (motion="none" on ui/popover). The type and spacing are the frames' (560:11801,
+   appears at once. The type and spacing are the frames' (560:11801,
    556:11100, 577:11409): 12px corners, a 14px step between parts, and it
    sits a step below the card with the soft lift. */
-.wgi-day-positioner {
-  z-index: calc(var(--z-drawer, 80) + 2);
-}
-
 .wgi-day-popover {
   display: flex;
   width: 17.5rem;
@@ -775,7 +706,7 @@
 }
 
 @media (hover: hover) {
-  .wgi-day-time:hover:enabled {
+  .wgi-day-time:hover:not([data-disabled]) {
     background: var(--color-mint-200);
     box-shadow: inset 0 0 0 1.5px var(--color-mint-800);
   }

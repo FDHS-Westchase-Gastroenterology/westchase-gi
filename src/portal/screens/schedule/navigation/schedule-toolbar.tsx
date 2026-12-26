@@ -1,24 +1,17 @@
 "use client";
 
+import { useShortcut } from "@ui-sdk/react/shortcuts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  createContext,
-  use,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  useTransition,
-} from "react";
-import type { CSSProperties, ReactNode, Ref, RefObject } from "react";
+import { createContext, use, useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { ChevronLeft, ChevronRight } from "@/design/icons";
+import { PlainButton } from "@/design/ui/button";
+import { createPopoverController } from "@/design/ui/controllers";
+import type { PopoverController } from "@/design/ui/controllers";
 import { Kbd, KbdGroup } from "@/design/ui/kbd";
 import { Popover, PopoverClose, PopoverContent, PopoverTitle } from "@/design/ui/popover";
-import type { PopoverChangeDetails, PopoverHandle } from "@/design/ui/popover-behavior";
 import { SegmentedControl } from "@/design/ui/segmented-control";
 import type { SegmentedControlOption } from "@/design/ui/segmented-control";
 import { SCHEDULE_SHORTCUTS, spokenKeys } from "@/portal/parts/shell/schedule-shortcut-list";
@@ -107,76 +100,58 @@ export interface ShortcutTargets {
   readonly month: string | null;
 }
 
-const OWNS_KEYS =
-  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="combobox"], [role="dialog"], [role="menu"], [role="listbox"]';
+/* The page's keys rest while focus is in a popup: a booking card, the
+   patient search's list, a menu. Text fields and modals rest them already. */
+const onThePage = () => (document.activeElement?.closest("[popover]") ?? null) === null;
 
-const VIEW_KEYS: ReadonlyMap<string, ScheduleView> = new Map([
-  ["d", "day"],
-  ["w", "week"],
-  ["m", "month"],
-]);
+/** One letter moves the Schedule, at once. Held down, it keeps moving. */
+function useMoveKey(
+  key: string,
+  description: string,
+  href: string | null,
+  view: ScheduleView | null = null,
+): void {
+  const { navigate } = useScheduleNavigation();
+  useShortcut(
+    href === null ? null : key,
+    () => {
+      if (href !== null) navigate(href, { view, instant: true });
+    },
+    { description, when: onThePage, repeat: true },
+  );
+}
 
 export function useScheduleShortcuts(targets: Readonly<ShortcutTargets>, onHelp: () => void) {
-  const { navigate } = useScheduleNavigation();
-
-  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.target instanceof Element && event.target.closest(OWNS_KEYS) !== null) return;
-    if (event.key === "?") {
-      event.preventDefault();
-      onHelp();
-      return;
-    }
-    if (event.key === "/") {
-      const search = document.querySelector<HTMLInputElement>("[data-schedule-search] input");
-      if (search === null) return;
-      event.preventDefault();
-      search.focus();
-      return;
-    }
-    if (event.shiftKey) return;
-    const key = event.key.toLowerCase();
-    const href = {
-      t: targets.today,
-      j: targets.next,
-      k: targets.previous,
-      d: targets.day,
-      w: targets.week,
-      m: targets.month,
-    }[key];
-    if (href === undefined || href === null) return;
-    event.preventDefault();
-    navigate(href, { view: VIEW_KEYS.get(key) ?? null, instant: true });
-  });
-
-  useEffect(() => {
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, []);
+  useMoveKey("t", "Today", targets.today);
+  useMoveKey("j", "Next day, week or month", targets.next);
+  useMoveKey("k", "Previous day, week or month", targets.previous);
+  useMoveKey("d", "Day", targets.day, "day");
+  useMoveKey("w", "Week", targets.week, "week");
+  useMoveKey("m", "Month", targets.month, "month");
+  useShortcut("?", onHelp, { description: "Keyboard shortcuts", when: onThePage });
+  useShortcut(
+    "/",
+    () => {
+      document.querySelector<HTMLInputElement>("[data-schedule-search] input")?.focus();
+    },
+    { description: "Search patients", when: onThePage },
+  );
 }
 
 export function ShortcutsList({
-  open,
-  onOpenChange,
-  handle,
+  controller,
   anchor,
   side,
-  keyed,
 }: Readonly<{
-  open: boolean;
-  onOpenChange: (open: boolean, details: PopoverChangeDetails) => void;
-  handle?: PopoverHandle<undefined>;
-  anchor: RefObject<HTMLElement | null>;
+  controller: PopoverController;
+  /** A selector: the list may open before the control it stands beside. */
+  anchor: string;
   side: "top" | "bottom";
-  keyed: boolean;
 }>) {
   return (
-    <Popover handle={handle} open={open} onOpenChange={onOpenChange}>
+    <Popover controller={controller}>
       <PopoverContent
         className="wgi-shortcuts"
-        motion={keyed ? "none" : "wgi"}
         anchor={anchor}
         side={side}
         align={side === "top" ? "start" : "end"}
@@ -230,9 +205,9 @@ function ScheduleArrow({
 }: Readonly<{ href: string | null; label: string; children: ReactNode }>) {
   if (href === null)
     return (
-      <button type="button" className="wgi-schedule-arrow" disabled aria-label={label}>
+      <PlainButton className="wgi-schedule-arrow" disabled aria-label={label}>
         {children}
-      </button>
+      </PlainButton>
     );
   return (
     <Link href={href} className="wgi-schedule-arrow" aria-label={label}>
@@ -273,18 +248,15 @@ export function ScheduleDateNav({
 export function ScheduleTools({
   value,
   targets,
-  toolsRef,
   children,
 }: Readonly<{
   value: ScheduleView;
   targets: ShortcutTargets;
-  toolsRef?: Ref<HTMLDivElement>;
   children?: ReactNode;
 }>) {
   const { pending, navigate } = useScheduleNavigation();
-  const keyed = useRef(false);
   return (
-    <div ref={toolsRef} className="wgi-schedule-tools">
+    <div className="wgi-schedule-tools">
       {children}
       <ScheduleSearch />
       <SegmentedControl<ScheduleView>
@@ -294,15 +266,9 @@ export function ScheduleTools({
         options={VIEW_OPTIONS}
         value={pending?.view ?? value}
         className="w-auto"
-        onPointerDown={() => {
-          keyed.current = false;
-        }}
-        onKeyDownCapture={() => {
-          keyed.current = true;
-        }}
-        onValueChange={(next) => {
+        onValueChange={(next, { source }) => {
           const href = targets[next];
-          if (href !== null) navigate(href, { view: next, instant: keyed.current });
+          if (href !== null) navigate(href, { view: next, instant: source === "keyboard" });
         }}
       />
     </div>
@@ -313,15 +279,14 @@ export function ScheduleToolsWithShortcuts({
   value,
   targets,
 }: Readonly<{ value: ScheduleView; targets: ShortcutTargets }>) {
-  const tools = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [shortcuts] = useState(() => createPopoverController());
   useScheduleShortcuts(targets, () => {
-    setOpen(true);
+    void shortcuts.open();
   });
   return (
     <>
-      <ScheduleTools value={value} targets={targets} toolsRef={tools} />
-      <ShortcutsList open={open} onOpenChange={setOpen} anchor={tools} side="bottom" keyed />
+      <ScheduleTools value={value} targets={targets} />
+      <ShortcutsList controller={shortcuts} anchor=".wgi-schedule-tools" side="bottom" />
     </>
   );
 }

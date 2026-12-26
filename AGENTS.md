@@ -6,7 +6,7 @@ Hard rules, environment facts, and pointers to the single owner of each topic. T
 
 - **Fictional data only outside Production.** Never target Production, never use real patient or staff data, and never record or submit the sign-in form. Never weaken RLS, server-side authorization, intake validation, or PHI-free notifications/logs ([ARCHITECTURE.md](ARCHITECTURE.md#trust-boundaries)).
 - **End-to-end ownership.** The agent that picks up a task finishes all of it (server, DB, UI, tests, verification) without deferring work to another harness. Subagents in your own harness are fine; name an explicit model/effort and verify their output. Enforcement stays on the server; UI reflects it.
-- **Design system and shadcn/ui.** Reuse `src/design/ui/` and, on the patient website, `src/site/components/patterns/`; adopt missing primitives from shadcn (`base-nova`, Base UI, Tailwind v4) into `ui/` with provenance and `import { cn } from "cn";`. Never let shadcn CLI overwrite the brand `@theme` palette in `src/app/globals.css` ([CONTRIBUTING.md](CONTRIBUTING.md#shadcn-registry-procedure)).
+- **Design system and ui-sdk.** Reuse `src/design/ui/` and, on the patient website, `src/site/components/patterns/`. A missing component comes from `@ui-sdk/react`, wrapped in `ui/` with the WGI recipe; a missing behavior is built on `@ui-sdk/core`. Never hand-write a role, focus trap, or keyboard pattern the ui-sdk ships, and never import `@ui-sdk/react/<component>` outside `src/design/`. The brand `@theme` palette in `src/app/globals.css` is never overwritten ([CONTRIBUTING.md](CONTRIBUTING.md#adding-a-component-from-ui-sdk)).
 - **Layers.** Code under `src/` imports one way: `app` → `site` or `portal/screens` → `portal/parts` → `domains` → `platform`, with `design` for any interface. Only `domains/*/server/` and `platform/session/` reach the database. Keep code in the layer that owns it ([ARCHITECTURE.md](ARCHITECTURE.md#which-layer-may-import-which)).
 - **Gates and release honesty.** Before opening a PR or merging, run `npm run gates`: every credential-free CI check in one pass. Database tests (`npm run test:db`) run in `supabase-integration`. Distinguish code merged, code deployed, and operational; list every unverified external dependency or post-deploy check.
 
@@ -15,7 +15,7 @@ Hard rules, environment facts, and pointers to the single owner of each topic. T
 | Topic | Owner |
 | --- | --- |
 | System map, layers and what each may import, module owners, trust boundaries, change-type → files | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| Setup, verification, Preview DB rules, demo data, shadcn CSS reconciliation, shipping | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Setup, verification, Preview DB rules, demo data, adding a ui-sdk component, shipping | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | AWS account (`wgi` profile, holds all envs), BAA, regions, `aws login`, HIPAA services, INIT-1 | [AWS.md](AWS.md) |
 | Visual baseline captures (patient site + staff portal) | [ui-reference/README.md](ui-reference/README.md) |
 | User-facing overview and custody split | [README.md](README.md) |
@@ -50,3 +50,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

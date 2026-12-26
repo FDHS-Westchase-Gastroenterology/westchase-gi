@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   createContext,
@@ -13,14 +14,14 @@ import {
   useState,
 } from "react";
 import type { ReactNode, RefObject } from "react";
-import { toast } from "sonner";
 
 import { readWhileLive } from "@/design/live-read";
+import { createDialogController } from "@/design/ui/controllers";
 import type { FoundPerson } from "@/domains/patients/contract";
 import { readWeekRecordLine } from "@/domains/requests/actions";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 import { AddRequestDialog } from "@/portal/parts/add-request/add-appointment-dialog";
-import type { AddRequestDialogHandle } from "@/portal/parts/add-request/add-appointment-dialog";
+import type { StaffRequestPrefill } from "@/portal/parts/add-request/add-appointment-dialog";
 import { recordHref } from "@/portal/parts/request-record/record-address";
 import type { RecordHint } from "@/portal/screens/schedule/appointments/week-card-parts";
 import { PatientRecordSheet } from "@/portal/screens/schedule/records/patient-record-sheet";
@@ -46,8 +47,8 @@ import { requestPrefill } from "./schedule-search-model";
 interface SchedulePeopleValue {
   /** Opens what the search found: the person's request, or their record. */
   readonly openPerson: (person: FoundPerson, instant: boolean) => void;
-  /** Opens Add request with what the search typed, if anything. */
-  readonly startRequest: (typed: string, instant: boolean) => void;
+  /** Opens Add request with what the search typed, if anything; `event` is the press behind it. */
+  readonly startRequest: (typed: string, event: Event) => void;
   /** Opens the record of the patient behind an appointment card. */
   readonly openRecord: (patient: RecordHint, appointmentId: string, instant: boolean) => void;
 }
@@ -190,7 +191,7 @@ export function SchedulePeople({
   const [visits, setVisits] = useState<ReadonlySet<string>>(NO_VISITS);
   const [instant, setInstant] = useState(false);
   const origin = useRef<string | null>(null);
-  const addDialog = useRef<AddRequestDialogHandle>(null);
+  const [addDialog] = useState(() => createDialogController<StaffRequestPrefill>());
 
   /* A new set every read; the grid repaints only when the appointments change. */
   const showVisits = useCallback((ids: ReadonlySet<string>) => {
@@ -230,14 +231,14 @@ export function SchedulePeople({
         }
         openPatient({ id: person.id, name: person.name, phone: person.phone }, null, keyed);
       },
-      startRequest(typed, keyed) {
-        addDialog.current?.open(requestPrefill(typed), keyed);
+      startRequest(typed, event) {
+        void addDialog.open({ payload: requestPrefill(typed), event });
       },
       openRecord(patient, appointmentId, keyed) {
         openPatient(patient, appointmentId, keyed);
       },
     };
-  }, []);
+  }, [addDialog]);
 
   return (
     <SchedulePeopleContext value={value}>
@@ -256,12 +257,10 @@ export function SchedulePeople({
       <AddRequestDialog
         idempotencyKey={addRequestKey}
         permalink="/admin/schedule"
-        handleRef={addDialog}
+        controller={addDialog}
+        finalFocus={searchField}
         onCreated={() => {
           router.refresh();
-        }}
-        onClosed={() => {
-          searchField()?.focus();
         }}
       />
     </SchedulePeopleContext>

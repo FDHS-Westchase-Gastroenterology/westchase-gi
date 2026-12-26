@@ -8,15 +8,23 @@ import {
   use,
   useCallback,
   useEffect,
-  useEffectEvent,
   useMemo,
   useRef,
   useState,
 } from "react";
+import type { ComponentProps } from "react";
 
 import { ArrowRight, ChevronDown, X } from "@/design/icons";
-import { Button } from "@/design/ui/button";
+import { Button, PlainButton } from "@/design/ui/button";
 import { buttonVariants } from "@/design/ui/button-variants";
+import type { ChangeDetails, PopoverOpenChangeReason } from "@/design/ui/controllers";
+import {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/design/ui/popover";
 import {
   acknowledgePortalReleaseAction,
   hidePortalReleaseAction,
@@ -44,10 +52,11 @@ interface PortalReleaseContextValue {
   actionError: string | null;
   quickButtonRef: React.RefObject<HTMLButtonElement | null>;
   openHome: (animate: boolean) => void;
-  dismiss: () => void;
+  /** `refocus` when the summary was closed from inside it, so focus needs somewhere to go. */
+  dismiss: (refocus: boolean) => void;
   acknowledge: () => void;
   hide: () => void;
-  toggleQuick: (animate: boolean) => void;
+  openQuick: (animate: boolean) => void;
   openGuide: (navigator: Readonly<PortalNavigator>) => void;
 }
 
@@ -62,22 +71,6 @@ function usePortalRelease(): PortalReleaseContextValue {
     throw new Error("Portal release briefing must be rendered inside its provider.");
   }
   return context;
-}
-
-/** Tracks whether an activation came from a pointer or keyboard so motion only runs on pointer clicks. */
-function usePointerClick(handler: (animate: boolean) => void) {
-  const pointer = useRef(false);
-  return {
-    onPointerDown: () => {
-      pointer.current = true;
-    },
-    onKeyDown: () => {
-      pointer.current = false;
-    },
-    onClick: () => {
-      handler(pointer.current);
-    },
-  };
 }
 
 export function PortalReleaseProvider({
@@ -145,18 +138,17 @@ export function PortalReleaseProvider({
     setQuickOpen(false);
   }, []);
 
-  const recordDismiss = useCallback(() => {
-    runAction(
-      recordPortalReleaseDismissAction,
-      "The summary closed, but the portal could not record that dismissal.",
-    );
-  }, [runAction]);
-
-  const dismiss = useCallback(() => {
-    closePanels();
-    recordDismiss();
-    requestAnimationFrame(() => quickButtonRef.current?.focus());
-  }, [closePanels, recordDismiss]);
+  const dismiss = useCallback(
+    (refocus: boolean) => {
+      closePanels();
+      runAction(
+        recordPortalReleaseDismissAction,
+        "The summary closed, but the portal could not record that dismissal.",
+      );
+      if (refocus) requestAnimationFrame(() => quickButtonRef.current?.focus());
+    },
+    [closePanels, runAction],
+  );
 
   const commitPreference = useCallback(
     (
@@ -205,18 +197,13 @@ export function PortalReleaseProvider({
     );
   }, [commitPreference]);
 
-  const toggleQuick = useCallback(
+  const openQuick = useCallback(
     (animate: boolean) => {
       setQuickMotion(animate);
-      if (quickOpen) {
-        setQuickOpen(false);
-        recordDismiss();
-        return;
-      }
       setQuickOpen(true);
       runAction(openPortalReleaseAction, OPEN_NOT_SAVED);
     },
-    [quickOpen, recordDismiss, runAction],
+    [runAction],
   );
 
   const openGuide = useCallback(
@@ -234,19 +221,6 @@ export function PortalReleaseProvider({
     [runAction],
   );
 
-  const handleEscape = useEffectEvent(dismiss);
-
-  useEffect(() => {
-    if (!quickOpen && !homeOpen) return undefined;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") handleEscape();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [homeOpen, quickOpen]);
-
   const value = useMemo<PortalReleaseContextValue>(
     () => ({
       available: available && !hidden,
@@ -263,7 +237,7 @@ export function PortalReleaseProvider({
       dismiss,
       acknowledge,
       hide,
-      toggleQuick,
+      openQuick,
       openGuide,
     }),
     [
@@ -281,9 +255,9 @@ export function PortalReleaseProvider({
       initialState.status,
       openGuide,
       openHome,
+      openQuick,
       quickMotion,
       quickOpen,
-      toggleQuick,
     ],
   );
 
@@ -333,46 +307,37 @@ const RELEASE_HIGHLIGHTS = [
   ["Work from the top.", "New requests and due call-agains rise. Scheduled requests stay visible."],
 ] as const;
 
+/* The summary itself, laid over the page from `anchor` so the queue never moves. */
 function ReleaseSummary({
-  animate,
-  id,
-  open,
-  onClose,
-}: Readonly<{ animate: boolean; id: string; open: boolean; onClose: () => void }>) {
+  anchor,
+  finalFocus,
+}: Readonly<Pick<ComponentProps<typeof PopoverContent>, "anchor" | "finalFocus">>) {
   const router = useRouter();
   const { acknowledge, actionError, actionPending, guidePending, hide, openGuide } =
     usePortalRelease();
 
   return (
-    <section
-      id={id}
-      aria-hidden={!open}
-      aria-labelledby={`${id}-heading`}
-      className="release-summary"
-      data-animate={animate}
-      data-open={open}
-      inert={!open}
+    <PopoverContent
+      anchor={anchor}
+      align="end"
+      collisionPadding={20}
+      initialFocus="content"
+      finalFocus={finalFocus}
+      motion="none"
+      className="release-summary overflow-auto rounded-(--radius-lg) border-0"
     >
       <div className="flex items-start justify-between gap-5">
         <div>
           <p className="text-[0.8rem] font-bold text-[var(--portal-attention-ink)]">
             Updated August 6
           </p>
-          <h2
-            id={`${id}-heading`}
-            className="mt-1 text-[1.25rem] leading-snug font-black text-[var(--color-ink)]"
-          >
+          <PopoverTitle className="mt-1 text-[1.25rem] leading-snug font-black text-[var(--color-ink)]">
             Record what happened — the portal does the rest
-          </h2>
+          </PopoverTitle>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close what’s new"
-          className="release-icon-button"
-        >
+        <PopoverClose aria-label="Close what’s new" className="release-icon-button">
           <X className="h-5 w-5" />
-        </button>
+        </PopoverClose>
       </div>
 
       <dl className="mt-5 divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
@@ -421,31 +386,33 @@ function ReleaseSummary({
         >
           {guidePending ? "Opening guide…" : "See the 2-minute guide"}
         </Button>
-        <button
-          type="button"
+        <PlainButton
           onClick={acknowledge}
           disabled={actionPending}
           className="min-h-11 rounded-[var(--radius-sm)] px-3 text-[0.9rem] font-bold text-[var(--color-teal-ink)] underline-offset-2 hover:underline disabled:cursor-wait disabled:opacity-65"
         >
           {actionPending ? "Saving…" : "Got it"}
-        </button>
+        </PlainButton>
       </div>
 
-      <button
-        type="button"
+      <PlainButton
         onClick={hide}
         disabled={actionPending}
         className="mt-3 min-h-11 text-[0.82rem] font-bold text-[var(--color-muted-ink)] underline underline-offset-2 disabled:cursor-wait disabled:opacity-65"
       >
         Hide this update now
-      </button>
-    </section>
+      </PlainButton>
+    </PopoverContent>
   );
+}
+
+/** Closing by pressing or moving elsewhere leaves focus where the person put it. */
+function wasClosedFromInside(details: Readonly<ChangeDetails<PopoverOpenChangeReason>>): boolean {
+  return details.reason !== "outside-press" && details.reason !== "focus-out";
 }
 
 export function PortalReleaseHomeAnnouncement() {
   const { dismiss, firstOpenMotion, homeOpen, openHome, announcementVisible } = usePortalRelease();
-  const openProps = usePointerClick(openHome);
 
   if (!announcementVisible && !homeOpen) return null;
 
@@ -453,9 +420,9 @@ export function PortalReleaseHomeAnnouncement() {
     <aside
       aria-labelledby="portal-release-title"
       data-testid="portal-release-announcement"
-      className="portal-release-home relative mt-6"
+      className="portal-release-home mt-6"
     >
-      <div className="relative z-10 flex flex-col gap-4 rounded-[var(--radius-lg)] border border-[var(--color-line-2)] bg-[var(--color-mint)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="flex flex-col gap-4 rounded-[var(--radius-lg)] border border-[var(--color-line-2)] bg-[var(--color-mint)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
           <p className="text-[0.8rem] font-bold text-[var(--portal-attention-ink)]">
             Updated August 6
@@ -467,31 +434,28 @@ export function PortalReleaseHomeAnnouncement() {
             Recording calls now starts with one question: what happened?
           </h2>
         </div>
-        <button
-          type="button"
-          aria-controls="portal-release-home-summary"
-          aria-expanded={homeOpen}
-          {...openProps}
-          className="release-open-button min-h-12"
+        <Popover
+          open={homeOpen}
+          onOpenChange={(open, details) => {
+            if (open) openHome(details.source !== "keyboard");
+            else dismiss(wasClosedFromInside(details));
+          }}
         >
-          <ReleaseSignal animate={firstOpenMotion} resolved={homeOpen} />
-          <span>See what changed</span>
-        </button>
+          <PopoverTrigger className="release-open-button min-h-12">
+            <ReleaseSignal animate={firstOpenMotion} resolved={homeOpen} />
+            <span>See what changed</span>
+          </PopoverTrigger>
+          {/* The announcement goes with its summary; `dismiss` sends focus to the quick reference. */}
+          <ReleaseSummary anchor=".portal-release-home" finalFocus="none" />
+        </Popover>
       </div>
-      <ReleaseSummary
-        animate={firstOpenMotion}
-        id="portal-release-home-summary"
-        open={homeOpen}
-        onClose={dismiss}
-      />
     </aside>
   );
 }
 
 export function PortalReleaseUtility() {
-  const { available, dismiss, homeOpen, quickMotion, quickButtonRef, quickOpen, toggleQuick } =
+  const { available, dismiss, homeOpen, quickMotion, quickButtonRef, quickOpen, openQuick } =
     usePortalRelease();
-  const toggleProps = usePointerClick(toggleQuick);
   const pathname = usePathname();
 
   if (!available || (pathname === "/admin" && homeOpen)) return null;
@@ -502,32 +466,30 @@ export function PortalReleaseUtility() {
       data-testid="portal-release-utility"
       className="portal-release-utility"
     >
-      <div className="container-x relative flex min-h-12 items-center justify-end">
-        <button
-          ref={quickButtonRef}
-          type="button"
-          aria-controls="portal-release-quick-summary"
-          aria-expanded={quickOpen}
-          data-animate={quickMotion}
-          data-open={quickOpen}
-          {...toggleProps}
-          className="release-quick-button"
-        >
-          <ReleaseSignal animate={false} resolved compact />
-          <span>
-            <strong className="font-black">What’s new</strong>
-            <span className="ml-2 hidden text-[0.8rem] text-[var(--color-muted-ink)] sm:inline">
-              Opened recently
-            </span>
-          </span>
-          <ChevronDown className="release-quick-chevron h-4 w-4 text-[var(--color-teal-ink)]" />
-        </button>
-        <ReleaseSummary
-          animate={quickMotion}
-          id="portal-release-quick-summary"
+      <div className="container-x flex min-h-12 items-center justify-end">
+        <Popover
           open={quickOpen}
-          onClose={dismiss}
-        />
+          onOpenChange={(open, details) => {
+            if (open) openQuick(details.source !== "keyboard");
+            else dismiss(wasClosedFromInside(details));
+          }}
+        >
+          <PopoverTrigger
+            ref={quickButtonRef}
+            data-animate={quickMotion}
+            className="release-quick-button"
+          >
+            <ReleaseSignal animate={false} resolved compact />
+            <span>
+              <strong className="font-black">What’s new</strong>
+              <span className="ml-2 hidden text-[0.8rem] text-[var(--color-muted-ink)] sm:inline">
+                Opened recently
+              </span>
+            </span>
+            <ChevronDown className="release-quick-chevron h-4 w-4 text-[var(--color-teal-ink)]" />
+          </PopoverTrigger>
+          <ReleaseSummary anchor=".portal-release-utility > .container-x" />
+        </Popover>
       </div>
     </aside>
   );

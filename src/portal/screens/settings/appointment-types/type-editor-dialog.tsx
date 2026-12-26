@@ -1,19 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { Check } from "@/design/icons";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
 import {
   Select,
   SelectContent,
-  SelectGroup,
-  SelectItem,
+  SelectOptions,
   SelectTrigger,
   SelectValue,
 } from "@/design/ui/select";
 import { Textarea } from "@/design/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
+import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import { APPOINTMENT_TYPE_ICONS } from "@/domains/scheduling/contract/commands";
 import type { AppointmentTypeIcon } from "@/domains/scheduling/contract/commands";
 import type {
@@ -59,10 +58,6 @@ const ICON_NAMES = {
   "file-text": "Document",
 } as const satisfies Record<AppointmentTypeIcon, string>;
 
-function isIcon(value: string | undefined): value is AppointmentTypeIcon {
-  return APPOINTMENT_TYPE_ICONS.some((icon) => icon === value);
-}
-
 export function TypeEditorDialog({
   type,
   providers,
@@ -73,8 +68,6 @@ export function TypeEditorDialog({
   send: SettingsSend;
 }>) {
   const leave = useLeaveAddress("add", "type", "field");
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const [picker, setPicker] = useState<Picker | null>(null);
   const [name, setName] = useState(() => type?.name ?? "");
   const [icon, setIcon] = useState<AppointmentTypeIcon>(() => type?.icon ?? "stethoscope");
   const [length, setLength] = useState(() => type?.durationMinutes ?? 30);
@@ -97,35 +90,24 @@ export function TypeEditorDialog({
     onChange: (minutes: number) => void,
   ) {
     const items = choices.map((minutes) => ({
-      value: minutes,
+      value: String(minutes),
       label: minutes === 0 && which !== "length" ? "None" : `${String(minutes)} min`,
     }));
-    const inputId = `type-${which}-input`;
     return (
       <Field>
-        <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
+        <FieldLabel>{label}</FieldLabel>
         <Select
           items={items}
-          value={value}
-          open={picker === which}
-          onOpenChange={(open) => {
-            setPicker(open ? which : null);
-          }}
+          value={String(value)}
           onValueChange={(next) => {
-            if (next !== null) onChange(next);
+            if (next !== null) onChange(Number(next));
           }}
         >
-          <SelectTrigger id={inputId}>
+          <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent container={dialogRef}>
-            <SelectGroup>
-              {items.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
+          <SelectContent>
+            <SelectOptions items={items} />
           </SelectContent>
         </Select>
       </Field>
@@ -185,12 +167,9 @@ export function TypeEditorDialog({
       title={type === null ? "Add type" : `Edit ${type.name}`}
       testId="type-editor-dialog"
       className="settings-type-editor"
-      dialogRef={dialogRef}
-      busy={pending && picker === null}
+      busy={pending}
       onClose={() => {
-        /* Escape in an open list closes the list, not the sheet. */
-        if (picker === null) leave();
-        else setPicker(null);
+        leave();
       }}
       onSubmit={() => {
         void save();
@@ -200,15 +179,11 @@ export function TypeEditorDialog({
           busy={pending}
           valid={valid}
           submitLabel={pending ? "Saving…" : type === null ? "Add type" : "Save"}
-          onCancel={() => {
-            leave();
-          }}
         />
       }
     >
       <FieldGroup>
         <TextField
-          id="type-name-input"
           label="Name"
           data-initial-focus
           required
@@ -219,25 +194,25 @@ export function TypeEditorDialog({
           onChange={setName}
         />
         <Field>
-          <FieldLabel id="type-icon-label">Icon</FieldLabel>
+          <FieldLabel>Icon</FieldLabel>
           <ToggleGroup
             value={[icon]}
-            aria-labelledby="type-icon-label"
             className="flex-wrap gap-1.5"
-            onValueChange={(next: readonly string[]) => {
-              const [chosen] = next;
-              if (isIcon(chosen)) setIcon(chosen);
+            deselectable={false}
+            onValueChange={(value) => {
+              const chosen = value.at(0);
+              if (chosen !== undefined) setIcon(chosen);
             }}
           >
             {APPOINTMENT_TYPE_ICONS.map((choice) => (
-              <ToggleGroupItem
+              <Toggle
                 key={choice}
                 value={choice}
                 aria-label={ICON_NAMES[choice]}
                 className="settings-icon-choice"
               >
                 <TypeIcon icon={choice} className="size-[1.125rem]" />
-              </ToggleGroupItem>
+              </Toggle>
             ))}
           </ToggleGroup>
         </Field>
@@ -252,34 +227,28 @@ export function TypeEditorDialog({
           </FieldDescription>
         )}
         <Field>
-          <FieldLabel htmlFor="type-description-input">What it is for</FieldLabel>
+          <FieldLabel>What it is for</FieldLabel>
           <Textarea
-            id="type-description-input"
             maxLength={200}
             rows={2}
             placeholder="Before a colonoscopy or upper endoscopy."
             value={description}
-            onChange={(event) => {
-              setDescription(event.target.value);
-            }}
+            onValueChange={setDescription}
           />
         </Field>
         <Field>
-          <FieldLabel id="type-providers-label">Seen by</FieldLabel>
+          <FieldLabel>Seen by</FieldLabel>
           <ToggleGroup
             multiple
             value={[...providerIds]}
-            aria-labelledby="type-providers-label"
             className="flex-wrap"
-            onValueChange={(next: readonly string[]) => {
-              setProviderIds(next);
-            }}
+            onValueChange={setProviderIds}
           >
             {providers.map((provider) => (
-              <ToggleGroupItem key={provider.id} value={provider.id} className="settings-type-pill">
+              <Toggle key={provider.id} value={provider.id} className="settings-type-pill">
                 <Check aria-hidden="true" className="settings-type-pill-check size-3.5" />
                 {provider.name}
-              </ToggleGroupItem>
+              </Toggle>
             ))}
           </ToggleGroup>
         </Field>

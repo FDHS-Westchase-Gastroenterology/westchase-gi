@@ -1,38 +1,26 @@
-import type { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
-
-import type { PopoverChangeDetails } from "@/design/ui/popover-behavior";
-import { DAY_POPOVER } from "@/portal/parts/booking/card-booking-model";
-
-type SheetChangeDetails = SheetPrimitive.Root.ChangeEventDetails;
+import type { ChangeDetails, PopoverOpenChangeReason } from "@/design/ui/controllers";
 
 /* The surfaces that share the screen, and the rules for dismissing each.
    The full-record sheet is the record's inspector — undimmed and
    non-modal — and the record card is its companion, a popover beside its
    row: staff work the phone with
    both in view, so a press or a focus move into the sheet is work on this
-   same record, not a dismissal of the card. A card dragged into a panel
-   (use-card-detach.ts) stops being a popover for dismissal too: a panel
-   stays while people work elsewhere, so every outside press and focus
-   move is declined until the card's own close — its head button, its
-   row's toggle, Escape — or another row's card taking its place. Escape
+   same record, not a dismissal of the card. Escape
    closes the surface holding keyboard focus; with focus in neither, it
    closes the sheet, the companion without a draft. Dismissing the card
-   is never the side effect of a key pressed elsewhere — a popup that
-   contains focus hears Escape on its own onKeyDown and stops it there,
-   so the document listeners on the two roots race only when focus is in
-   neither surface, which is when the card asks `cardStaysOpen` and yields
-   the key to the sheet. */
+   is never the side effect of a key pressed elsewhere. */
 
-/** The sheet's popup. */
-export const SHEET = '[data-slot="sheet-content"]';
-/** The record card's popup. */
-export const CARD = '[data-slot="popover-content"].wgi-record-card';
-/** The card that is open: `data-open` keeps a card on its way out — another
-    row's card took over — from being measured or focused. */
-export const OPEN_CARD = `${CARD}[data-open]`;
+/** The sheet. */
+const SHEET = '[data-slot="drawer-content"].wgi-sheet';
+/** The commands along the foot of a Schedule record's sheet, which the card
+    opened from them stands beside. */
+export const SHEET_FOOT = ".wgi-sheet-foot";
+/** The record card. */
+const CARD = '[data-slot="popover-content"].wgi-record-card';
 /** The button inside the open card that toggles the sheet; focus returns
-    to it when the sheet closes while the card is still up. */
-export const CARD_BUTTON = `${OPEN_CARD} .wgi-record-full`;
+    to it when the sheet closes while the card is still up. `data-open`
+    leaves out a card on its way out, when another row's took over. */
+export const CARD_BUTTON = `${CARD}[data-open] .wgi-record-full`;
 
 /** The first-sign-in tour's tip (tour-runner.tsx, issue #358), which points
     at the card while it is open: Next, Skip and its own Escape are the
@@ -45,79 +33,42 @@ function focusWithin(selector: string): boolean {
   return active !== null && active.closest(selector) !== null;
 }
 
+/** Where a press or a focus move is never a dismissal of the card: the
+    sheet, where it is work on this record; the save toast (ui/toaster.tsx),
+    part of the save it reports, so Try again and its close button keep the
+    card open; and the tour's tip. */
+const CARD_COMPANIONS = `${SHEET}, [data-slot="toast"], ${TOUR_TIP}`;
+
 /** True when the card declines a close: the press, the focus move, or the
-    Escape belongs to a surface the card shares the screen with — or the
-    card is a detached panel, which stays while people work elsewhere and
-    so declines every outside press and focus move. The row is taken as
-    the element the helper actually asks of — whether it contains the
-    press — not as the table row it happens to be. With focus inside the
-    card the key is the card's; anywhere else, a mounted sheet — open or
-    on its way out — takes it and the card stays. */
+    Escape belongs to a surface the card shares the screen with. A press on
+    the open row is the row's own toggle, whose click closes the card; the
+    press closing it first would have the click reopen it. */
 export function cardStaysOpen(
-  details: PopoverChangeDetails,
+  { reason, event }: ChangeDetails<PopoverOpenChangeReason>,
   row: HTMLElement | null,
-  detached: boolean,
 ): boolean {
-  if (details.reason === "outside-press") {
-    if (detached) return true;
-    /* A press on the open row is the row's own toggle (the row's click
-       closes the card); Base UI would otherwise close on the pointerdown
-       and the click would reopen it. A press on the save toast
-       (ui/toaster.tsx, portaled beside the popover) is part of the save it
-       reports: Try again and its close button keep the card open. A press
-       in the sheet is work on this record, and so is a press in the
-       card's day popover. */
-    const { target } = details.event;
+  /* Both carry the element that was pressed, or that focus moved to. */
+  if (reason === "outside-press" || reason === "focus-out") {
+    const target = event?.target;
     return (
       target instanceof Element &&
-      (row?.contains(target) === true ||
-        target.closest("[data-sonner-toaster]") !== null ||
-        target.closest(SHEET) !== null ||
-        target.closest(DAY_POPOVER) !== null ||
-        target.closest(TOUR_TIP) !== null)
+      ((reason === "outside-press" && row?.contains(target) === true) ||
+        target.closest(CARD_COMPANIONS) !== null)
     );
   }
-  if (details.reason === "focus-out") {
-    if (detached) return true;
-    const { event } = details;
-    return (
-      event instanceof FocusEvent &&
-      event.relatedTarget instanceof Element &&
-      (event.relatedTarget.closest(SHEET) !== null ||
-        event.relatedTarget.closest(DAY_POPOVER) !== null ||
-        event.relatedTarget.closest(TOUR_TIP) !== null)
-    );
-  }
-  if (details.reason === "escape-key") {
+  if (reason === "escape-key") {
     /* Focus inside the card makes the key the card's own. Heard any other
-       way — from the document, focus in neither surface — it belongs to
-       the sheet while one is mounted, open or on its way out. A day
-       popover up beside the card takes it first: it closes and the card
-       stays for the next Escape. */
-    if (document.querySelector(DAY_POPOVER) !== null) return true;
+       way, it belongs to the sheet while one is mounted, open or on its
+       way out. */
     if (focusWithin(TOUR_TIP)) return true;
     return !focusWithin(CARD) && document.querySelector(SHEET) !== null;
   }
   return false;
 }
 
-/** The history's row popover (full-record-history.tsx), portaled beside
-    the sheet. */
-export const HISTORY_POPOVER = ".wgi-history-popover";
-
-/** True when the sheet declines an Escape: a history popover is up, open
-    or on its way out, and the key is its. Both listen on the document, so
-    without this one press would close the popover and the sheet under it;
-    the popover goes first and the sheet takes the next Escape. */
-export function sheetStaysOpen(details: SheetChangeDetails): boolean {
-  return details.reason === "escape-key" && document.querySelector(HISTORY_POPOVER) !== null;
-}
-
-/* A close is keyboard-initiated on Escape, or when the close button was
-   pressed with Enter or Space (a click with no pointer behind it). */
-export function closedByKeyboard(details: SheetChangeDetails): boolean {
-  if (details.reason === "escape-key") return true;
-  if (details.reason !== "close-press") return false;
-  const { event } = details;
-  return event instanceof KeyboardEvent || (event instanceof MouseEvent && event.detail === 0);
+/** True when the Escape the card declined found focus in neither surface.
+    The card, opened over the page, is the only one that hears that key, so
+    its row passes it on; an Escape inside the sheet reaches the sheet. */
+export function escapeIsForSheet({ reason }: ChangeDetails<PopoverOpenChangeReason>): boolean {
+  return reason === "escape-key" && !focusWithin(`${SHEET}, ${CARD}, ${TOUR_TIP}`);
 }

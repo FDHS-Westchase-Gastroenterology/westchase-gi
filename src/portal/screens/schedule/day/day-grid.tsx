@@ -1,11 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 import { Check } from "@/design/icons";
+import { PlainButton } from "@/design/ui/button";
+import type { PopoverController } from "@/design/ui/controllers";
 import { PopoverTrigger } from "@/design/ui/popover";
-import type { PopoverHandle } from "@/design/ui/popover-behavior";
 import { practiceTime } from "@/platform/time/week-calendar";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
 import type { WeekCardPayload } from "@/portal/screens/schedule/appointments/week-cards";
@@ -30,7 +31,7 @@ import "./schedule-day.css";
 /* The day view's grid (issue #351; Figma Ypf9ohpRcGWF5C9T9bSvWW, page 02,
    S5, B6 and the keyboard frame): the hour gutter, then a column per
    provider working the date. Every block and open time opens the view's
-   one card through `card`, the handle #345's week shares.
+   one card through `card`, the controller #345's week shares.
 
    - A scheduled visit offers Check in on its block from an hour before it
      starts until it ends, the window the server accepts; pointing at the
@@ -107,8 +108,7 @@ function canCheckIn(cell: Readonly<DayAppointmentCell>, now: number | null): boo
 interface DayGridProps {
   readonly view: ScheduleDay;
   readonly baseId: string;
-  readonly card: PopoverHandle<WeekCardPayload>;
-  readonly onKeyed: (keyed: boolean) => void;
+  readonly card: PopoverController<WeekCardPayload>;
   /** The first arrow press: the view shows its keyboard hints. */
   readonly onArrow: () => void;
   readonly onCheckIn: (cell: DayAppointmentCell) => void;
@@ -283,7 +283,6 @@ interface CellViewProps extends DayGridProps {
 function DayCellView({
   baseId,
   card,
-  onKeyed,
   onCheckIn,
   checking,
   drag,
@@ -295,16 +294,10 @@ function DayCellView({
   const recordOpen = useOpenRecordVisits();
   const shared = {
     id: `${baseId}-${cellKey(cell)}`,
-    handle: card,
+    controller: card,
     tabIndex: active ? 0 : -1,
     "aria-label": cell.label,
     onFocus,
-    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
-      if (event.key === "Enter" || event.key === " ") onKeyed(true);
-    },
-    onPointerDown: () => {
-      onKeyed(false);
-    },
   };
   const position = place({ "--top": cell.top, "--height": cell.height });
 
@@ -339,11 +332,9 @@ function DayCellView({
     >
       <PopoverTrigger
         {...shared}
-        onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {
-          onKeyed(false);
+        onPointerDown={(event) => {
           drag.onPointerDown(event, cell);
         }}
-        onClickCapture={drag.onClickCapture}
         payload={{ kind: "appointment", cell }}
         className="wgi-dayview-block-open"
         data-appointment={cell.id}
@@ -358,8 +349,7 @@ function DayCellView({
         {cell.tag === null ? null : <span className="wgi-dayview-block-tag">{cell.tag}</span>}
       </PopoverTrigger>
       {offer ? (
-        <button
-          type="button"
+        <PlainButton
           className="wgi-dayview-checkin"
           tabIndex={active ? 0 : -1}
           disabled={checking === cell.id}
@@ -371,7 +361,7 @@ function DayCellView({
         >
           <Check width={14} height={14} aria-hidden="true" />
           {checking === cell.id ? "Checking in…" : "Check in"}
-        </button>
+        </PlainButton>
       ) : null}
     </div>
   );

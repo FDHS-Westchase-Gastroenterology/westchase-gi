@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 
-import { Button } from "@/design/ui/button";
+import { Button, PlainButton } from "@/design/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import { requestPasswordResetAction } from "@/domains/staff/sign-in-actions";
@@ -88,9 +88,9 @@ export function ResetRequestForm({
   const backControl = (
     <div className="mt-3 text-center">
       {onBack ? (
-        <button type="button" onClick={backToSignIn} className={textActionClassName}>
+        <PlainButton onClick={backToSignIn} className={textActionClassName}>
           Back to sign in
-        </button>
+        </PlainButton>
       ) : (
         <Link href="/admin/login" className={textActionClassName}>
           Back to sign in
@@ -170,12 +170,10 @@ export function ResetRequestForm({
         }}
       >
         <FieldGroup>
-          <Field data-disabled={pending || undefined}>
-            <FieldLabel htmlFor="reset-email">Email</FieldLabel>
+          <Field name="email" disabled={pending}>
+            <FieldLabel>Email</FieldLabel>
             <Input
               ref={emailRef}
-              id="reset-email"
-              name="email"
               type="email"
               inputMode="email"
               autoComplete="email"
@@ -183,11 +181,8 @@ export function ResetRequestForm({
               spellCheck={false}
               required
               maxLength={254}
-              disabled={pending}
               value={email}
-              onChange={(event) => {
-                updateEmail(event.target.value);
-              }}
+              onValueChange={updateEmail}
             />
           </Field>
           <Button

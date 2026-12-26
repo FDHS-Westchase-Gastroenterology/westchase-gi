@@ -1,4 +1,5 @@
 import { Check, ChevronRight } from "@/design/icons";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/design/ui/collapsible";
 import {
   cancelMaintainerInvite,
   inviteMaintainer,
@@ -109,8 +110,8 @@ export function SoftwareScreen({
             ))}
           </dl>
 
-          <details data-testid="maintainer-details" className="settings-software-details">
-            <summary className="settings-software-row">
+          <Collapsible data-testid="maintainer-details" className="settings-software-details">
+            <CollapsibleTrigger className="settings-software-row">
               <span className="settings-software-label">{MAINTAINER_ACCESS_ROW.label}</span>
               <span className="settings-software-value">{MAINTAINER_ACCESS_ROW.value}</span>
               <span aria-hidden="true" className="settings-software-trailing">
@@ -120,40 +121,42 @@ export function SoftwareScreen({
                   <ChevronRight className="settings-software-chevron size-3.5" />
                 </span>
               </span>
-            </summary>
+            </CollapsibleTrigger>
 
-            <div className="settings-software-maintainers">
-              <p>{MAINTAINER_DISCLOSURE_INTRO}</p>
-              <dl className="settings-software-services">
-                {WEBSITE_MAINTAINER_SERVICES.map((service) => (
-                  <div key={service.id}>
-                    <dt>{service.title}</dt>
-                    <dd>
-                      {service.body}
-                      {service.linkId === "porkbun" || service.linkId === "supabase" ? (
-                        <>
-                          {" "}
-                          <ProviderLink id={service.linkId}>Open</ProviderLink>
-                        </>
-                      ) : null}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <p>{MAINTAINER_GRANT_ACCESS}</p>
-              <div className="settings-software-access">
-                <MaintainerAccess
-                  model={model}
-                  isAdmin={isAdmin}
-                  actions={
-                    isAdmin
-                      ? { inviteMaintainer, cancelMaintainerInvite, revokeMaintainer }
-                      : undefined
-                  }
-                />
+            <CollapsiblePanel hiddenUntilFound>
+              <div className="settings-software-maintainers">
+                <p>{MAINTAINER_DISCLOSURE_INTRO}</p>
+                <dl className="settings-software-services">
+                  {WEBSITE_MAINTAINER_SERVICES.map((service) => (
+                    <div key={service.id}>
+                      <dt>{service.title}</dt>
+                      <dd>
+                        {service.body}
+                        {service.linkId === "porkbun" || service.linkId === "supabase" ? (
+                          <>
+                            {" "}
+                            <ProviderLink id={service.linkId}>Open</ProviderLink>
+                          </>
+                        ) : null}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p>{MAINTAINER_GRANT_ACCESS}</p>
+                <div className="settings-software-access">
+                  <MaintainerAccess
+                    model={model}
+                    isAdmin={isAdmin}
+                    actions={
+                      isAdmin
+                        ? { inviteMaintainer, cancelMaintainerInvite, revokeMaintainer }
+                        : undefined
+                    }
+                  />
+                </div>
               </div>
-            </div>
-          </details>
+            </CollapsiblePanel>
+          </Collapsible>
         </section>
 
         <section

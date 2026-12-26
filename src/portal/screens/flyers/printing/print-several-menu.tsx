@@ -9,8 +9,8 @@ import {
   MenuCheckboxItem,
   MenuContent,
   MenuGroup,
+  MenuGroupLabel,
   MenuItem,
-  MenuLabel,
   MenuSeparator,
   MenuTrigger,
 } from "@/design/ui/menu";
@@ -80,10 +80,11 @@ export function PrintSeveralMenu({ flyers }: Readonly<{ flyers: readonly ReviewF
       </MenuTrigger>
       <MenuContent align="end" className="wgi-flyers-popover wgi-flyer-menu">
         <MenuGroup>
-          <MenuLabel>Flyers to print</MenuLabel>
+          <MenuGroupLabel>Flyers to print</MenuGroupLabel>
           {flyers.map((flyer) => (
             <MenuCheckboxItem
               key={flyer.key}
+              value={flyer.key}
               checked={chosen.has(flyer.key)}
               data-review-choice={flyer.key}
               onCheckedChange={(checked: boolean) => {
@@ -104,7 +105,7 @@ export function PrintSeveralMenu({ flyers }: Readonly<{ flyers: readonly ReviewF
           tone="primary"
           disabled={next === null || locked}
           data-testid="review-flyer-print-chosen"
-          onClick={() => {
+          onSelect={() => {
             if (next !== null) print(next.target, next.message);
           }}
         >

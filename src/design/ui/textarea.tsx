@@ -1,15 +1,13 @@
+import { Textarea as TextareaPrimitive } from "@ui-sdk/react/textarea";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
 /*
- * Brand adaptation of the shadcn Textarea: the same committed field
- * recipe as Input (white paper, 1.5px line-2 border, brand radius-sm,
- * teal focus), with content-following sizing.
- *
- * Motion is decoupled onto its own axis, mirroring Input: `wgi` (default) is the authored .field-input
- * physics; `shadcn` is the stock transition-colors, verbatim.
+ * The ui-sdk Textarea in the same committed field recipe as Input (white
+ * paper, 1.5px line-2 border, brand radius-sm, teal focus), with
+ * content-following sizing.
  */
 const textareaVariants = cva(
   [
@@ -33,8 +31,6 @@ const textareaVariants = cva(
       motion: {
         /* The authored field physics: border and focus ring fade at 200ms. */
         wgi: "transition-[border-color,box-shadow] duration-200 ease-[ease]",
-        /* The upstream registry's stock feel, verbatim; no consumer today. */
-        shadcn: "transition-colors",
         /* No transitions at all; no consumer today. */
         none: "transition-none",
       },
@@ -49,14 +45,8 @@ function Textarea({
   className,
   motion = "wgi",
   ...props
-}: ComponentProps<"textarea"> & VariantProps<typeof textareaVariants>) {
-  return (
-    <textarea
-      data-slot="textarea"
-      className={cn(textareaVariants({ motion }), className)}
-      {...props}
-    />
-  );
+}: ComponentProps<typeof TextareaPrimitive> & VariantProps<typeof textareaVariants>) {
+  return <TextareaPrimitive className={cn(textareaVariants({ motion }), className)} {...props} />;
 }
 
 export { Textarea };

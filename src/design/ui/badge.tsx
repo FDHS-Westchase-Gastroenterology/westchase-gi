@@ -1,29 +1,15 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
+import { renderElement } from "@ui-sdk/react/primitive";
+import type { PartProps } from "@ui-sdk/react/primitive";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
 /*
- * Brand adaptation of the shadcn Badge.
- * The stamp shape is the full pill on the committed type step (0.8125rem,
- * weight 600). The named variants below make the color law
- * executable: each hue holds exactly one role, and a stamp always carries
- * words beside its color.
- *
- * Importers: the Schedule's appointment statuses
- * (week-appointment-card.tsx and patient-record-sheet.tsx, over Home's
- * .wgi-badge paints) and Help's samples; the staff home has its own
- * wrapper.
- *
- * Two axes, decoupled:
- * - `variant` is color and surface only, and is required: the color law
- *   means there is no meaningless stamp. The registry's six stock variants
- *   were pruned unconsumed (2026-08-28); re-fetch from the registry if a
- *   consumer ever wants one.
- * - `motion` is animation temperament. The default, `none`, is the brand
- *   stance — a stamp is static ink. `shadcn` keeps the upstream registry's
- *   stock transition-all by name. The base string carries no motion.
+ * A stamp: the full pill on the committed type step (0.8125rem, weight 600).
+ * The variants make the color law executable: each hue holds exactly one
+ * role, and a stamp always carries words beside its color. `variant` is
+ * required, because there is no meaningless stamp. No motion: a stamp is
+ * static ink.
  */
 const badgeVariants = cva(
   [
@@ -44,13 +30,6 @@ const badgeVariants = cva(
   ],
   {
     variants: {
-      motion: {
-        /* The brand default: stamps don't move, state changes swap
-           instantly. Worn by every StatusBadge. */
-        none: "transition-none",
-        /* The upstream registry's stock feel, verbatim; no consumer today. */
-        shadcn: "transition-all",
-      },
       variant: {
         /* The color law on the glass gradient: a vertical fill from ramp step n to n+1,
            a stroke one step deeper, a white top highlight, and the first
@@ -67,37 +46,28 @@ const badgeVariants = cva(
         quiet: "border-slate-300 bg-transparent text-slate-700",
       },
     },
-    defaultVariants: {
-      motion: "none",
-    },
   },
 );
 
 function Badge({
   className,
   variant,
-  motion = "none",
   render,
   ...props
-}: useRender.ComponentProps<"span"> &
-  VariantProps<typeof badgeVariants> & {
-    /* Required on purpose: every stamp carries a meaning. */
-    variant: NonNullable<VariantProps<typeof badgeVariants>["variant"]>;
-  }) {
-  return useRender({
-    defaultTagName: "span",
-    props: mergeProps<"span">(
-      {
-        className: cn(badgeVariants({ motion, variant }), className),
-      },
-      props,
-    ),
-    render,
-    state: {
-      slot: "badge",
-      variant,
+}: PartProps<"span"> & {
+  /* Required on purpose: every stamp carries a meaning. */
+  variant: NonNullable<VariantProps<typeof badgeVariants>["variant"]>;
+}) {
+  return renderElement(
+    "span",
+    {
+      ...props,
+      "data-slot": "badge",
+      "data-variant": variant,
+      className: cn(badgeVariants({ variant }), className),
     },
-  });
+    render,
+  );
 }
 
 export { Badge };

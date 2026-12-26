@@ -53,8 +53,8 @@
   }
 }
 
-.wgi-flyers-several[data-popup-open],
-.wgi-flyer-download[data-popup-open] {
+.wgi-flyers-several[data-open],
+.wgi-flyer-download[data-open] {
   background: var(--color-navy-100);
   box-shadow: inset 0 0 0 1px var(--color-navy-800);
 }
@@ -217,8 +217,7 @@
 }
 
 /* With a pointer, the actions wait for the card to be pointed at or
-   focused, and stay while one of its menus is open (the menu is portaled,
-   so focus leaves the card). On a touch screen they are always there. */
+   focused, and stay while one of its menus is open. On a touch screen they are always there. */
 @media (hover: hover) and (pointer: fine) {
   .wgi-flyer-actions {
     opacity: 0;
@@ -230,7 +229,7 @@
 
   .wgi-flyer:hover .wgi-flyer-actions,
   .wgi-flyer:focus-within .wgi-flyer-actions,
-  .wgi-flyer:has([data-popup-open]) .wgi-flyer-actions {
+  .wgi-flyer:has([data-open]) .wgi-flyer-actions {
     opacity: 1;
     transform: translateX(-50%);
   }
@@ -243,7 +242,7 @@
 
   .wgi-flyer:hover,
   .wgi-flyer:focus-within,
-  .wgi-flyer:has([data-popup-open]) {
+  .wgi-flyer:has([data-open]) {
     border-color: var(--wgi-chip-stroke);
     box-shadow: var(--wgi-card-shadow);
   }
@@ -258,7 +257,6 @@
   box-shadow: var(--wgi-card-shadow);
 }
 
-.wgi-flyer-menu [data-slot="menu-link-item"],
 .wgi-flyer-menu [data-slot="menu-item"],
 .wgi-flyer-menu [data-slot="menu-checkbox-item"] {
   gap: 0.625rem;
@@ -266,7 +264,7 @@
   font-size: 0.8125rem;
 }
 
-.wgi-flyer-menu [data-slot="menu-link-item"] {
+.wgi-flyer-menu [data-slot="menu-item"] {
   padding: 0.5rem 0.625rem;
   color: var(--wgi-name-ink);
   text-decoration: none;

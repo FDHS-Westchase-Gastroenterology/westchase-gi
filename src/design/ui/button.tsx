@@ -1,10 +1,11 @@
-import { Button as ButtonPrimitive } from "@base-ui/react/button";
+import { Button as ButtonPrimitive } from "@ui-sdk/react/button";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
+import type { ComponentProps } from "react";
 
 import { buttonVariants } from "./button-variants";
 
-/* Brand adaptation of the shadcn Button; the recipe itself lives in
+/* The ui-sdk Button in the WGI recipe. The recipe itself lives in
    button-variants.ts so zero-JS anchors can wear it without this client
    component. */
 function Button({
@@ -13,14 +14,18 @@ function Button({
   size = "default",
   motion = "wgi",
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: ComponentProps<typeof ButtonPrimitive> & VariantProps<typeof buttonVariants>) {
   return (
     <ButtonPrimitive
-      data-slot="button"
       className={cn(buttonVariants({ motion, variant, size, className }))}
       {...props}
     />
   );
 }
 
-export { Button };
+/** The ui-sdk Button with no recipe, for a control its own screen's stylesheet paints. */
+function PlainButton(props: ComponentProps<typeof ButtonPrimitive>) {
+  return <ButtonPrimitive {...props} />;
+}
+
+export { Button, PlainButton };

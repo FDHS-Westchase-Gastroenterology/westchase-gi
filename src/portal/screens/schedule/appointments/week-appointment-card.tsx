@@ -43,7 +43,8 @@ type Face = "details" | "reschedule" | "cancel";
 
 interface CardHandlers {
   readonly onDone: DoneHandler;
-  readonly onOpenRecord: (patient: RecordHint, appointmentId: string) => void;
+  /** `keyed`: pressed from the keyboard, so the record opens at once. */
+  readonly onOpenRecord: (patient: RecordHint, appointmentId: string, keyed: boolean) => void;
 }
 
 export function AppointmentCard({
@@ -333,7 +334,7 @@ function DetailsFace({
                   {actions.more.map((kind) => (
                     <MenuItem
                       key={kind}
-                      onClick={() => {
+                      onSelect={() => {
                         run(kind);
                       }}
                     >
@@ -368,8 +369,8 @@ function RecordFoot({
         size="sm"
         motion="none"
         className="wgi-week-card-record"
-        onClick={() => {
-          onOpenRecord(patient, appointmentId);
+        onClick={(event) => {
+          onOpenRecord(patient, appointmentId, event.detail === 0);
         }}
       >
         Open full record

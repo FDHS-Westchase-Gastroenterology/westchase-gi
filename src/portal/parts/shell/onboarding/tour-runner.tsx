@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   createContext,
@@ -13,13 +14,11 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { ComponentType, ReactNode } from "react";
-import { toast } from "sonner";
 
 import { Calendar, Check, ClipboardCheck, Clock, Home, Mail, Users, X } from "@/design/icons";
 import type { IconProps } from "@/design/icons/base";
 import { Button } from "@/design/ui/button";
 import { Popover, PopoverArrow, PopoverContent, PopoverTitle } from "@/design/ui/popover";
-import type { PopoverChangeDetails } from "@/design/ui/popover-behavior";
 import { TOUR_LABELS, TOUR_STEPS, tourStepMatches } from "@/domains/staff/contract/tours";
 import type { TourIcon, TourStep } from "@/domains/staff/contract/tours";
 import { endTourAction } from "@/domains/staff/tour-actions";
@@ -337,7 +336,6 @@ function TourTip({ state }: Readonly<{ state: TourState }>) {
     const elements = measure.elements;
     return {
       getBoundingClientRect: () => unionBox(elements),
-      contextElement: elements[0],
     };
   }, [measure]);
 
@@ -370,25 +368,18 @@ function TourTip({ state }: Readonly<{ state: TourState }>) {
     if (!tourStepMatches(next, pathname, view)) router.push(next.href);
   }
 
-  function onOpenChange(next: boolean, details: PopoverChangeDetails) {
-    if (next) return;
-    /* The tip stays while people look around and work the screen it is
-       explaining; only its own controls and Esc end the tour. Esc is the
-       tip's while focus is in it or on the page itself, not while a field
-       or the card beside it holds focus. */
-    if (details.reason === "escape-key") {
-      const active = document.activeElement;
-      const ours =
-        active === null ||
-        active === document.body ||
-        active.id === "portal-main" ||
-        (popupRef.current?.contains(active) ?? false);
-      if (ours) {
-        end("skipped");
-        return;
-      }
-    }
-    details.cancel();
+  /* The tip stays while people look around and work the screen it is
+     explaining; only its own controls and Esc end the tour. Esc is the
+     tip's while focus is in it or on the page itself, not while a field
+     or the card beside it holds focus. */
+  function onEscape() {
+    const active = document.activeElement;
+    const ours =
+      active === null ||
+      active === document.body ||
+      active.id === "portal-main" ||
+      (popupRef.current?.contains(active) ?? false);
+    if (ours) end("skipped");
   }
 
   const Icon = ICONS[step.icon];
@@ -396,6 +387,11 @@ function TourTip({ state }: Readonly<{ state: TourState }>) {
     open && measure.found ? (
       <div
         key={`ring-${step.id}`}
+        /* The top layer, so the ring stands above a card it points into. */
+        popover="manual"
+        ref={(node) => {
+          if (node?.matches(":popover-open") === false) node.showPopover();
+        }}
         className="wgi-tour-ring"
         aria-hidden="true"
         style={{
@@ -409,15 +405,20 @@ function TourTip({ state }: Readonly<{ state: TourState }>) {
 
   return (
     <>
-      {/* The tip renders beside the workspace, outside any transformed box,
-          so the fixed ring needs no portal. */}
       {ring}
       <p className="sr-only" role="status" aria-live="polite">
         {open
           ? `${TOUR_LABELS[state.tour]}, step ${String(state.index + 1)} of ${String(steps.length)}: ${step.title}`
           : ""}
       </p>
-      <Popover key={`tip-${step.id}`} open={open} onOpenChange={onOpenChange}>
+      <Popover
+        key={`tip-${step.id}`}
+        open={open}
+        dismissible={false}
+        onDismissAttempt={({ reason }) => {
+          if (reason === "escape-key") onEscape();
+        }}
+      >
         <PopoverContent
           ref={popupRef}
           anchor={anchor}
@@ -431,8 +432,8 @@ function TourTip({ state }: Readonly<{ state: TourState }>) {
           tabIndex={-1}
           aria-labelledby={titleId}
           aria-describedby={bodyId}
-          initialFocus={popupRef}
-          finalFocus={false}
+          initialFocus="content"
+          finalFocus="none"
           onKeyDown={(event) => {
             if (event.key === "Enter" && event.target === event.currentTarget) {
               event.preventDefault();

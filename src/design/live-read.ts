@@ -27,20 +27,3 @@ export function readWhileLive<Input, Answer extends object>(
     live = false;
   };
 }
-
-/** `readWhileLive` once `restMs` pass without a cleanup, so a run of typing sends one read. */
-export function readAfterRest<Input, Answer extends object>(
-  restMs: number,
-  read: (input: Input) => Promise<Answer>,
-  input: Input,
-  land: (answer: Answer | null) => void,
-): () => void {
-  let drop: (() => void) | null = null;
-  const timer = window.setTimeout(() => {
-    drop = readWhileLive(read, input, land);
-  }, restMs);
-  return () => {
-    window.clearTimeout(timer);
-    drop?.();
-  };
-}

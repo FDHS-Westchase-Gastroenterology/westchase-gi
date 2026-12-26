@@ -2,6 +2,7 @@
 
 import { startTransition, useEffect, useRef, useState } from "react";
 
+import { PlainButton } from "@/design/ui/button";
 import { readFullRecord } from "@/domains/requests/actions";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 import type { FullRecord } from "@/domains/requests/contract/record";
@@ -34,10 +35,7 @@ interface PreviewReadState {
   readonly retry: () => void;
 }
 
-export function usePreviewRead(
-  line: Readonly<HomeLine> | null,
-  enabled: boolean,
-): PreviewReadState {
+export function usePreviewRead(line: Readonly<HomeLine> | null): PreviewReadState {
   const id = line?.id ?? null;
   const key = line === null ? null : `${line.id}:${line.version}`;
   const [reads, setReads] = useState<ReadonlyMap<string, PreviewRead>>(() => new Map());
@@ -45,7 +43,7 @@ export function usePreviewRead(
   const cached = key === null ? false : reads.has(key);
 
   useEffect(() => {
-    if (!enabled || id === null || key === null || cached || inFlight.current.has(key)) {
+    if (id === null || key === null || cached || inFlight.current.has(key)) {
       return undefined;
     }
     const timer = setTimeout(() => {
@@ -67,7 +65,7 @@ export function usePreviewRead(
     return () => {
       clearTimeout(timer);
     };
-  }, [enabled, id, key, cached]);
+  }, [id, key, cached]);
 
   const retry = () => {
     if (key === null) return;
@@ -131,9 +129,9 @@ export function PrintPreview({
         {read?.kind === "unavailable" ? (
           <div className="wgi-print-paper-note" role="status">
             <p>The preview couldn&rsquo;t load.</p>
-            <button type="button" className="wgi-empty-clear" onClick={onRetry}>
+            <PlainButton className="wgi-empty-clear" onClick={onRetry}>
               Try again
-            </button>
+            </PlainButton>
           </div>
         ) : null}
         {read?.kind === "gone" ? (

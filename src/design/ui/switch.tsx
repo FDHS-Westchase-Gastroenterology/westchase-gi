@@ -1,37 +1,23 @@
 "use client";
 
-import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
+import { Switch as SwitchPrimitive, SwitchThumb } from "@ui-sdk/react/switch";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
+import type { ComponentProps } from "react";
 
 /*
- * Brand adoption of the shadcn Switch (base-nova registry `switch`) for a setting that applies the moment it
- * changes: Settings' "Takes appointments" on a provider and "In use" on an
- * appointment type (issue #352, Figma St1 and St3). HIG Toggles: a switch
- * manages one on/off state, labeled by the row it sits in, and its states
- * differ by more than color (the thumb travels to the other end).
+ * The ui-sdk Switch for a setting that applies the moment it changes (HIG
+ * Toggles: one on/off state, labeled by the row it sits in, and its states
+ * differ by more than color, because the thumb travels to the other end).
  *
- * Reused unchanged: Base UI's Switch.Root and Thumb, a `role="switch"` button
- * with a hidden native checkbox beside it, the `data-checked` /
- * `data-unchecked` state attributes and the wider invisible hit area.
+ * A 40×24 track with a 20px thumb, level with the 13px label beside it: the
+ * steel-blue teal when on, the line-3 control boundary when off (≥3:1 on
+ * white), a white thumb with a hairline shadow, and the teal-ink focus ring.
  *
- * Adapted, and why:
- * - Geometry is the frame's 40×24 track with a 20px thumb, rather than the
- *   registry's 32×18, so the control sits level with the 13px label beside it.
- * - Paint reads brand tokens: the steel-blue teal when on (the frame's
- *   toggle), the line-3 control boundary when off (≥3:1 on white), a white
- *   thumb with a hairline shadow. The registry's `dark:` overrides are
- *   dropped, as in every approved recipe: dark mode is not a shipped surface.
- * - Focus is the portal's teal-ink ring.
- *
- * Motion is its own axis.
- * `wgi` (default): the micro temperament — the track's paint and the thumb's
- * travel run --motion-micro-duration on --motion-exit, named properties only
- * (the registry's `transition-all` would animate anything that changes).
- * Both are CSS transitions, so a quick second toggle retargets from where the
- * thumb is. Reduced motion: the blanket reset in globals.css, so the thumb
- * lands at once. `none`: no transitions.
+ * Motion is its own axis. `wgi` (default) runs the track's paint and the
+ * thumb's travel on the micro beat; a quick second toggle retargets from
+ * where the thumb is. `none` has no transitions.
  */
 const switchVariants = cva(
   [
@@ -75,15 +61,11 @@ function Switch({
   className,
   motion = "wgi",
   ...props
-}: SwitchPrimitive.Root.Props & VariantProps<typeof switchVariants>) {
+}: ComponentProps<typeof SwitchPrimitive> & VariantProps<typeof switchVariants>) {
   return (
-    <SwitchPrimitive.Root
-      data-slot="switch"
-      className={cn(switchVariants({ motion }), className)}
-      {...props}
-    >
-      <SwitchPrimitive.Thumb data-slot="switch-thumb" className={thumbVariants({ motion })} />
-    </SwitchPrimitive.Root>
+    <SwitchPrimitive className={cn(switchVariants({ motion }), className)} {...props}>
+      <SwitchThumb className={thumbVariants({ motion })} />
+    </SwitchPrimitive>
   );
 }
 

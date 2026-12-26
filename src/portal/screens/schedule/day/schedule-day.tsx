@@ -1,14 +1,14 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { useRouter } from "next/navigation";
-import { startTransition, useId, useRef, useState } from "react";
-import type { ReactNode, RefObject } from "react";
-import { toast } from "sonner";
+import { startTransition, useId, useState } from "react";
+import type { ReactNode } from "react";
 
+import { createPopoverController } from "@/design/ui/controllers";
+import type { PopoverController } from "@/design/ui/controllers";
 import { Kbd, KbdGroup } from "@/design/ui/kbd";
 import { PopoverTrigger } from "@/design/ui/popover";
-import { createPopoverHandle } from "@/design/ui/popover-behavior";
-import type { PopoverHandle } from "@/design/ui/popover-behavior";
 import { weekAppointmentCommand } from "@/domains/scheduling/actions";
 import type { WeekAppointmentOutcome } from "@/domains/scheduling/actions";
 import { practiceTime } from "@/platform/time/week-calendar";
@@ -44,7 +44,7 @@ import "@/portal/screens/schedule/schedule.css";
 
    - A click on a block opens #345's appointment card; a click on open
      time opens its booking card. One popover serves every cell through a
-     handle, so only one card is open at a time.
+     controller, so only one card is open at a time.
    - A booking, or a Check in from a block, re-reads the day and raises
      the undo toast: what landed, when and where, and Undo while the
      server still allows it.
@@ -60,15 +60,11 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
   const baseId = useId();
   const titleId = `${baseId}-title`;
   const pendingSection = usePendingSection();
-  const [card] = useState(() => createPopoverHandle<WeekCardPayload>());
-  /* Opened from the keyboard: the card appears and leaves at once. */
-  const [keyed, setKeyed] = useState(false);
+  const [card] = useState(() => createPopoverController<WeekCardPayload>());
   const [checking, setChecking] = useState<string | null>(null);
   const [move, setMove] = useState<PendingMove | null>(null);
   const [hints, setHints] = useState(false);
-  const [shortcuts, setShortcuts] = useState(false);
-  const [shortcutsHandle] = useState(() => createPopoverHandle<undefined>());
-  const shortcutsRef = useRef<HTMLButtonElement>(null);
+  const [shortcuts] = useState(() => createPopoverController());
 
   const targets: ShortcutTargets = {
     today: view.todayHref,
@@ -80,8 +76,7 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
   };
   useScheduleShortcuts(targets, () => {
     setHints(true);
-    setKeyed(true);
-    setShortcuts(true);
+    void shortcuts.open();
   });
 
   const landed = useUndoLanded();
@@ -175,11 +170,15 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
             <HoursButton
               date={view.date}
               onReschedule={(id) => {
-                setKeyed(false);
+                const cell = view.cells.find(
+                  (each) => each.kind === "appointment" && each.id === id,
+                );
+                const block = document.getElementById(`${baseId}-${id}`);
+                if (cell?.kind !== "appointment" || block === null) return;
                 setOpening(id);
                 // The visit may sit below the fold; bring it into view so the card opens beside it.
-                document.getElementById(`${baseId}-${id}`)?.scrollIntoView({ block: "nearest" });
-                card.open(`${baseId}-${id}`);
+                block.scrollIntoView({ block: "nearest" });
+                void card.open({ payload: { kind: "appointment", cell }, anchor: block });
               }}
             />
           ) : null
@@ -190,7 +189,6 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
         baseId={baseId}
         card={card}
         onMove={moveTo}
-        onKeyed={setKeyed}
         onArrow={() => {
           setHints(true);
         }}
@@ -204,30 +202,12 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
           )
         }
         foot={
-          nobody ? null : (
-            <DayFoot
-              hints={hints}
-              offLine={view.offLine}
-              shortcutsRef={shortcutsRef}
-              shortcutsHandle={shortcutsHandle}
-            />
-          )
+          nobody ? null : <DayFoot hints={hints} offLine={view.offLine} shortcuts={shortcuts} />
         }
       />
-      <ShortcutsList
-        open={shortcuts}
-        onOpenChange={(open, details) => {
-          if (open && details.reason === "trigger-press") setKeyed(false);
-          setShortcuts(open);
-        }}
-        handle={shortcutsHandle}
-        anchor={shortcutsRef}
-        side="top"
-        keyed={keyed}
-      />
+      <ShortcutsList controller={shortcuts} anchor=".wgi-dayview-hint-button" side="top" />
       <WeekCardPopover
         card={card}
-        keyed={keyed}
         rescheduling={opening}
         onClosed={() => {
           setOpening(null);
@@ -274,13 +254,11 @@ function DayHeader({
 function DayFoot({
   hints,
   offLine,
-  shortcutsRef,
-  shortcutsHandle,
+  shortcuts,
 }: Readonly<{
   hints: boolean;
   offLine: string | null;
-  shortcutsRef: RefObject<HTMLButtonElement | null>;
-  shortcutsHandle: PopoverHandle<undefined>;
+  shortcuts: PopoverController;
 }>) {
   if (!hints && offLine === null) return null;
   return (
@@ -305,8 +283,7 @@ function DayFoot({
             <Kbd>Return</Kbd> Open
           </span>
           <PopoverTrigger
-            ref={shortcutsRef}
-            handle={shortcutsHandle}
+            controller={shortcuts}
             className="wgi-dayview-hint wgi-dayview-hint-button"
           >
             <KbdGroup aria-hidden="true">

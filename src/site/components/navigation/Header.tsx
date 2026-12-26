@@ -4,7 +4,8 @@ import { cn } from "cn";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import type { ComponentProps } from "react";
 
 import {
   Check,
@@ -16,7 +17,18 @@ import {
   Phone,
   X,
 } from "@/design/icons";
+import { sheetArrive, sheetAtOnce, sheetLeave } from "@/design/motion";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { Drawer, DrawerContent, DrawerTrigger } from "@/design/ui/dialog";
+import {
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+} from "@/design/ui/navigation-menu";
+import { useMediaQuery } from "@/design/use-media-query";
 import { site, localePath, locales, localeNames, pathInLocale } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 import type { Dictionary } from "@/site/localization/i18n";
@@ -33,6 +45,8 @@ interface NavChild {
   external?: boolean;
 }
 interface NavGroup {
+  /** Names the group's panel; the label is translated and may hold spaces. */
+  id?: string;
   label: string;
   href?: string;
   children?: NavChild[];
@@ -43,6 +57,7 @@ function buildNav(locale: Locale, dict: Readonly<Dictionary>): NavGroup[] {
   const p = (path: string) => localePath(locale, path);
   return [
     {
+      id: "about",
       label: n.about,
       children: [
         { label: n.aboutUs, href: p("/about") },
@@ -55,6 +70,7 @@ function buildNav(locale: Locale, dict: Readonly<Dictionary>): NavGroup[] {
     { label: n.services, href: p("/services") },
     { label: n.physicians, href: p("/physicians") },
     {
+      id: "patients",
       label: dict.common.footer.patientsHeading,
       children: [
         { label: n.newPatients, href: p("/new-patients") },
@@ -77,20 +93,24 @@ function NavChildLink({
   child,
   className,
   iconClassName,
-}: Readonly<{ child: NavChild; className: string; iconClassName: string }>) {
+  ...props
+}: Readonly<
+  Omit<ComponentProps<"a">, "children" | "href"> & { child: NavChild; iconClassName: string }
+>) {
   if (child.external !== true) {
     return (
-      <Link href={child.href} className={`block ${className}`}>
+      <Link {...props} href={child.href} className={cn("block", className)}>
         {child.label}
       </Link>
     );
   }
   return (
     <a
+      {...props}
       href={child.href}
       target="_blank"
       rel="noopener noreferrer"
-      className={`flex items-center justify-between gap-2 ${className}`}
+      className={cn("flex items-center justify-between gap-2", className)}
     >
       {child.label}
       <ExternalLink className={`${iconClassName} flex-none text-[var(--color-muted-ink)]`} />
@@ -101,84 +121,62 @@ function NavChildLink({
 /** The five-language menu that replaced the EN<->ES toggle (2026-07-08). */
 function LanguageMenu({ locale, label }: Readonly<{ locale: Locale; label: string }>) {
   const pathname = usePathname() || `/${locale}`;
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    function onClick(e: MouseEvent) {
-      const target = e.target;
-      if (!(target instanceof Node) || wrapRef.current?.contains(target) !== true) {
-        setOpen(false);
-      }
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("click", onClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("click", onClick);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
   return (
-    <div ref={wrapRef} className="relative">
-      <button
-        id={LANGUAGE_TRIGGER_ID}
-        type="button"
-        aria-expanded={open}
-        aria-haspopup="true"
-        aria-label={label}
-        onClick={() => {
-          setOpen(!open);
-        }}
-        className="flex items-center gap-1.5 rounded-full border border-[color-mix(in_oklch,white_38%,transparent)] bg-[color-mix(in_oklch,white_12%,transparent)] px-3 py-1 whitespace-nowrap transition-colors hover:border-[color-mix(in_oklch,white_60%,transparent)] hover:bg-[color-mix(in_oklch,white_22%,transparent)]"
-      >
-        <Globe className="h-3.5 w-3.5 flex-none text-[var(--color-amber)]" />
-        <span className="hidden font-normal text-[var(--color-on-dark-muted)] md:inline">
-          {label}:
-        </span>
-        {localeNames[locale]}
-        <ChevronDown
-          className={`h-3.5 w-3.5 flex-none transition-transform duration-200 ${open ? "rotate-180" : ""}`}
-        />
-      </button>
-      {open && (
-        <div className="absolute end-0 top-full z-[var(--z-dropdown)] mt-2 w-48 rounded-[var(--radius-md)] bg-white p-1.5 shadow-[var(--shadow-card)]">
-          {locales.map((l) => (
-            <Link
-              key={l}
-              href={pathInLocale(pathname, l)}
-              onClick={() => {
-                rememberLocale(l);
-              }}
-              lang={l}
-              aria-current={l === locale ? "true" : undefined}
-              className={`flex items-center justify-between gap-2 rounded-md px-3 py-2 font-semibold transition-colors hover:bg-[var(--color-mint)] ${
-                l === locale
-                  ? "bg-[var(--color-mint)] text-[var(--color-teal-ink)]"
-                  : "text-[var(--color-body)]"
-              }`}
-            >
-              {localeNames[l]}
-              {l === locale ? <Check className="h-4 w-4 flex-none" /> : null}
-            </Link>
-          ))}
-        </div>
-      )}
-    </div>
+    <NavigationMenu aria-label={label}>
+      <NavigationMenuList>
+        <NavigationMenuItem value="language">
+          <NavigationMenuTrigger
+            id={LANGUAGE_TRIGGER_ID}
+            aria-label={`${label}: ${localeNames[locale]}`}
+            className="group flex items-center gap-1.5 rounded-full border border-[color-mix(in_oklch,white_38%,transparent)] bg-[color-mix(in_oklch,white_12%,transparent)] px-3 py-1 whitespace-nowrap transition-colors hover:border-[color-mix(in_oklch,white_60%,transparent)] hover:bg-[color-mix(in_oklch,white_22%,transparent)]"
+          >
+            <Globe className="h-3.5 w-3.5 flex-none text-[var(--color-amber)]" />
+            <span className="hidden font-normal text-[var(--color-on-dark-muted)] md:inline">
+              {label}:
+            </span>
+            {localeNames[locale]}
+            <ChevronDown className="h-3.5 w-3.5 flex-none transition-transform duration-200 group-data-open:rotate-180" />
+          </NavigationMenuTrigger>
+          <NavigationMenuContent
+            align="end"
+            className="w-48 rounded-[var(--radius-md)] p-1.5 text-[0.88rem]"
+          >
+            {locales.map((l) => (
+              <NavigationMenuLink
+                key={l}
+                render={<Link href={pathInLocale(pathname, l)} />}
+                current={l === locale}
+                lang={l}
+                onClick={() => {
+                  rememberLocale(l);
+                }}
+                className={`flex items-center justify-between gap-2 rounded-md px-3 py-2 font-semibold transition-colors hover:bg-[var(--color-mint)] ${
+                  l === locale
+                    ? "bg-[var(--color-mint)] text-[var(--color-teal-ink)]"
+                    : "text-[var(--color-body)]"
+                }`}
+              >
+                {localeNames[l]}
+                {l === locale ? <Check className="h-4 w-4 flex-none" /> : null}
+              </NavigationMenuLink>
+            ))}
+          </NavigationMenuContent>
+        </NavigationMenuItem>
+      </NavigationMenuList>
+    </NavigationMenu>
   );
 }
 
 export function Header({ locale, dict }: Readonly<HeaderProps>) {
   const pathname = usePathname() || `/${locale}`;
   const nav = buildNav(locale, dict);
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
+  const [drawerByKey, setDrawerByKey] = useState(false);
   const [lastPath, setLastPath] = useState(pathname);
   const barRef = useRef<HTMLElement | null>(null);
+  /* The width at which the bar holds every link itself: Tailwind's `xl`. */
+  const wide = useMediaQuery("(min-width: 80rem)");
 
   // Close dropdowns/drawer on route change (render-time state adjustment).
   if (lastPath !== pathname) {
@@ -186,36 +184,7 @@ export function Header({ locale, dict }: Readonly<HeaderProps>) {
     setOpen(null);
     setDrawer(false);
   }
-
-  // Close dropdowns on outside click / Escape.
-  useEffect(() => {
-    function onClick(e: MouseEvent) {
-      const target = e.target;
-      if (!(target instanceof Node) || barRef.current?.contains(target) !== true) {
-        setOpen(null);
-      }
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setOpen(null);
-        setDrawer(false);
-      }
-    }
-    document.addEventListener("click", onClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("click", onClick);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, []);
-
-  // Lock scroll while the drawer is open.
-  useEffect(() => {
-    document.documentElement.style.overflow = drawer ? "hidden" : "";
-    return () => {
-      document.documentElement.style.overflow = "";
-    };
-  }, [drawer]);
+  if (wide && drawer) setDrawer(false);
 
   const c = dict.common;
 
@@ -291,145 +260,146 @@ export function Header({ locale, dict }: Readonly<HeaderProps>) {
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-1 xl:flex" aria-label={c.menu}>
-            {nav.map((item, i) =>
-              item.children ? (
-                <div key={item.label} className="relative">
-                  <button
-                    type="button"
-                    aria-expanded={open === i}
-                    onClick={() => {
-                      setOpen(open === i ? null : i);
-                    }}
-                    className={`flex items-center gap-1 rounded-md px-2.5 py-2 text-[0.98rem] font-bold whitespace-nowrap transition-colors hover:bg-[var(--color-mint)] ${
-                      open === i ? "bg-[var(--color-mint)]" : ""
-                    }`}
-                  >
-                    {item.label}
-                    <ChevronDown
-                      className={`h-4 w-4 text-[var(--color-teal-ink)] transition-transform duration-200 ${
-                        open === i ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
-                  {open === i && (
-                    <div className="absolute start-0 top-full z-[var(--z-dropdown)] mt-2 w-72 rounded-[var(--radius-lg)] bg-white p-2 shadow-[var(--shadow-card)]">
+          <NavigationMenu
+            value={open}
+            onValueChange={setOpen}
+            className="hidden xl:block"
+            aria-label={c.menu}
+          >
+            <NavigationMenuList>
+              {nav.map((item) =>
+                item.children ? (
+                  <NavigationMenuItem key={item.label} value={item.id}>
+                    <NavigationMenuTrigger className="group flex items-center gap-1 rounded-md px-2.5 py-2 text-[0.98rem] font-bold whitespace-nowrap transition-colors hover:bg-[var(--color-mint)] data-open:bg-[var(--color-mint)]">
+                      {item.label}
+                      <ChevronDown className="h-4 w-4 text-[var(--color-teal-ink)] transition-transform duration-200 group-data-open:rotate-180" />
+                    </NavigationMenuTrigger>
+                    <NavigationMenuContent className="w-72 rounded-[var(--radius-lg)] p-2">
+                      {item.children.map((child) => (
+                        <NavigationMenuLink
+                          key={child.label}
+                          render={<NavChildLink child={child} iconClassName="h-3.5 w-3.5" />}
+                          current={pathname === child.href}
+                          className="rounded-md px-3 py-2.5 font-semibold text-[var(--color-body)] transition-colors hover:bg-[var(--color-mint)] hover:text-[var(--color-ink)]"
+                        />
+                      ))}
+                    </NavigationMenuContent>
+                  </NavigationMenuItem>
+                ) : (
+                  <NavigationMenuItem key={item.label}>
+                    <NavigationMenuLink
+                      render={<Link href={item.href!} />}
+                      current={pathname === item.href}
+                      className="block rounded-md px-2.5 py-2 text-[0.98rem] font-bold whitespace-nowrap transition-colors hover:bg-[var(--color-mint)] aria-[current=page]:text-[var(--color-teal-ink)]"
+                    >
+                      {item.label}
+                    </NavigationMenuLink>
+                  </NavigationMenuItem>
+                ),
+              )}
+              <NavigationMenuItem className="ms-2">
+                <NavigationMenuLink
+                  render={<Link href={localePath(locale, "/appointment")} />}
+                  className={cn(buttonVariants({ variant: "amber", size: "sm" }))}
+                >
+                  {c.requestAppointment}
+                </NavigationMenuLink>
+              </NavigationMenuItem>
+            </NavigationMenuList>
+          </NavigationMenu>
+
+          {/* The header stays usable above the open drawer, so the button that
+              opened it closes it, and the phone and text lines stay one tap away. */}
+          <Drawer
+            open={drawer}
+            onOpenChange={(next, { source }) => {
+              setDrawerByKey(source === "keyboard");
+              setDrawer(next);
+            }}
+            side="end"
+            physics={drawerByKey ? sheetAtOnce : drawer ? sheetArrive : sheetLeave}
+            persistentElements={() => (barRef.current === null ? [] : [barRef.current])}
+          >
+            <DrawerTrigger
+              className="rounded-md p-2 transition-colors hover:bg-[var(--color-mint)] xl:hidden"
+              aria-label={drawer ? c.close : c.menu}
+            >
+              {drawer ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            </DrawerTrigger>
+            {/* Offset = utility bar 2.5rem + main bar 5.5rem */}
+            <DrawerContent
+              aria-label={c.menu}
+              className="mt-[8rem] w-full overflow-y-auto overscroll-contain bg-white outline-none xl:hidden"
+            >
+              <nav className="container-x flex flex-col gap-1 py-5" aria-label={c.menu}>
+                <Link
+                  href={localePath(locale, "/")}
+                  className="rounded-md px-3 py-3 text-lg font-bold hover:bg-[var(--color-mint)]"
+                >
+                  {c.nav.home}
+                </Link>
+                {nav.map((item) =>
+                  item.children ? (
+                    <div key={item.label} className="mt-1">
+                      <p className="px-3 pt-3 pb-1 text-[0.8rem] font-extrabold tracking-wide text-[var(--color-muted-ink)] uppercase">
+                        {item.label}
+                      </p>
                       {item.children.map((child) => (
                         <NavChildLink
                           key={child.label}
                           child={child}
-                          className="rounded-md px-3 py-2.5 font-semibold text-[var(--color-body)] transition-colors hover:bg-[var(--color-mint)] hover:text-[var(--color-ink)]"
-                          iconClassName="h-3.5 w-3.5"
+                          className="rounded-md px-3 py-3 text-lg font-semibold hover:bg-[var(--color-mint)]"
+                          iconClassName="h-4 w-4"
                         />
                       ))}
                     </div>
-                  )}
-                </div>
-              ) : (
-                <Link
-                  key={item.label}
-                  href={item.href!}
-                  className={`rounded-md px-2.5 py-2 text-[0.98rem] font-bold whitespace-nowrap transition-colors hover:bg-[var(--color-mint)] ${
-                    pathname === item.href ? "text-[var(--color-teal-ink)]" : ""
-                  }`}
+                  ) : (
+                    <Link
+                      key={item.label}
+                      href={item.href!}
+                      className="rounded-md px-3 py-3 text-lg font-bold hover:bg-[var(--color-mint)]"
+                    >
+                      {item.label}
+                    </Link>
+                  ),
+                )}
+                <a
+                  href={site.links.portal}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between gap-2 rounded-md px-3 py-3 text-lg font-bold hover:bg-[var(--color-mint)]"
                 >
-                  {item.label}
-                </Link>
-              ),
-            )}
-            <Link
-              href={localePath(locale, "/appointment")}
-              data-slot="button"
-              className={cn(buttonVariants({ variant: "amber", size: "sm" }), "ms-2")}
-            >
-              {c.requestAppointment}
-            </Link>
-          </nav>
-
-          <button
-            type="button"
-            className="rounded-md p-2 transition-colors hover:bg-[var(--color-mint)] xl:hidden"
-            aria-expanded={drawer}
-            aria-label={drawer ? c.close : c.menu}
-            onClick={() => {
-              setDrawer(!drawer);
-            }}
-          >
-            {drawer ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-          </button>
+                  {c.patientPortal}
+                  <ExternalLink className="h-4 w-4 flex-none text-[var(--color-muted-ink)]" />
+                </a>
+                <div className="mt-4 grid gap-3 border-t border-[var(--color-line)] pt-5">
+                  <Link
+                    href={localePath(locale, "/appointment")}
+                    data-slot="button"
+                    className={buttonVariants({ variant: "amber", size: "lg" })}
+                  >
+                    {c.requestAppointment}
+                  </Link>
+                  <a
+                    href={site.phone.href}
+                    data-slot="button"
+                    className={buttonVariants({ variant: "outline" })}
+                  >
+                    <Phone className="h-4 w-4" /> {c.callUs}
+                  </a>
+                  <a
+                    href={site.textLine.href}
+                    data-slot="button"
+                    className={buttonVariants({ variant: "outline" })}
+                  >
+                    <MessageSquare className="h-4 w-4" /> {c.textUs}
+                  </a>
+                </div>
+              </nav>
+            </DrawerContent>
+          </Drawer>
         </div>
       </div>
-
-      {/* Mobile drawer (offset = utility bar 2.5rem + main bar 5.5rem) */}
-      {drawer && (
-        <div className="fixed inset-x-0 top-[8rem] bottom-0 z-[var(--z-drawer)] overflow-y-auto bg-white xl:hidden">
-          <nav className="container-x flex flex-col gap-1 py-5" aria-label={c.menu}>
-            <Link
-              href={localePath(locale, "/")}
-              className="rounded-md px-3 py-3 text-lg font-bold hover:bg-[var(--color-mint)]"
-            >
-              {c.nav.home}
-            </Link>
-            {nav.map((item) =>
-              item.children ? (
-                <div key={item.label} className="mt-1">
-                  <p className="px-3 pt-3 pb-1 text-[0.8rem] font-extrabold tracking-wide text-[var(--color-muted-ink)] uppercase">
-                    {item.label}
-                  </p>
-                  {item.children.map((child) => (
-                    <NavChildLink
-                      key={child.label}
-                      child={child}
-                      className="rounded-md px-3 py-3 text-lg font-semibold hover:bg-[var(--color-mint)]"
-                      iconClassName="h-4 w-4"
-                    />
-                  ))}
-                </div>
-              ) : (
-                <Link
-                  key={item.label}
-                  href={item.href!}
-                  className="rounded-md px-3 py-3 text-lg font-bold hover:bg-[var(--color-mint)]"
-                >
-                  {item.label}
-                </Link>
-              ),
-            )}
-            <a
-              href={site.links.portal}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-between gap-2 rounded-md px-3 py-3 text-lg font-bold hover:bg-[var(--color-mint)]"
-            >
-              {c.patientPortal}
-              <ExternalLink className="h-4 w-4 flex-none text-[var(--color-muted-ink)]" />
-            </a>
-            <div className="mt-4 grid gap-3 border-t border-[var(--color-line)] pt-5">
-              <Link
-                href={localePath(locale, "/appointment")}
-                data-slot="button"
-                className={buttonVariants({ variant: "amber", size: "lg" })}
-              >
-                {c.requestAppointment}
-              </Link>
-              <a
-                href={site.phone.href}
-                data-slot="button"
-                className={buttonVariants({ variant: "outline" })}
-              >
-                <Phone className="h-4 w-4" /> {c.callUs}
-              </a>
-              <a
-                href={site.textLine.href}
-                data-slot="button"
-                className={buttonVariants({ variant: "outline" })}
-              >
-                <MessageSquare className="h-4 w-4" /> {c.textUs}
-              </a>
-            </div>
-          </nav>
-        </div>
-      )}
     </header>
   );
 }

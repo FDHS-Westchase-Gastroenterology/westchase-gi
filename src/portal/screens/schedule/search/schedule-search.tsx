@@ -1,15 +1,14 @@
 "use client";
 
-import { startTransition, useEffect, useRef, useState } from "react";
+import { startTransition, useId, useRef, useState } from "react";
 
+import { useAsyncOptions } from "@/design/async-options";
 import { Plus, Search, User } from "@/design/icons";
-import { readAfterRest } from "@/design/live-read";
 import { Button } from "@/design/ui/button";
 import {
   Combobox,
   ComboboxContent,
   ComboboxInput,
-  ComboboxInputGroup,
   ComboboxItem,
   ComboboxList,
   ComboboxStatus,
@@ -48,23 +47,20 @@ import "@/portal/parts/shell/header-commands.css";
 const SEARCH_REST_MS = 200;
 const SEARCHING = "Searching…";
 
-interface Found {
-  readonly query: string;
-  readonly outcome: SchedulePeopleOutcome | null;
+type PeopleAnswer = Extract<SchedulePeopleOutcome, { ok: true }>;
+
+/** The server's answer for a term: its people, and how many there are in all. */
+async function findPeople(term: string): Promise<PeopleAnswer[]> {
+  const outcome = await findSchedulePeople(term);
+  if (!outcome.ok) throw new Error("The patient search failed.");
+  return [outcome];
 }
 
-function announce(term: string, found: Found | null, current: boolean): string {
+function announce(term: string, view: SearchView): string {
   if (term.length < SEARCH_MIN) return "";
-  if (!current) return SEARCHING;
-  if (found?.outcome?.ok !== true) return "Patients couldn't be searched.";
-  return found.outcome.total === 0
-    ? `No patients matching ${term}.`
-    : countWords(found.outcome.total);
-}
-
-/** A choice made from the keyboard opens what it chose at once, without motion. */
-function isKeyed(event: Event): boolean {
-  return event instanceof KeyboardEvent || (event instanceof MouseEvent && event.detail === 0);
+  if (!view.current) return SEARCHING;
+  if (view.failed) return "Patients couldn't be searched.";
+  return view.nobody ? `No patients matching ${term}.` : countWords(view.total);
 }
 
 interface SearchView {
@@ -78,44 +74,10 @@ interface SearchView {
   readonly firstDay: boolean;
 }
 
-/** What the popup shows for the typed term; the last answer stays up while the next one is on its way. */
-function searchView(term: string, found: Found | null, anyone: boolean | null): SearchView {
-  const searching = term.length >= SEARCH_MIN;
-  const current = found?.query === term;
-  const outcome = found?.outcome ?? null;
-  const answer = searching && outcome?.ok === true ? outcome : null;
-  return {
-    current,
-    people: answer?.people ?? [],
-    total: answer?.total ?? 0,
-    nobody: current && outcome?.ok === true && outcome.total === 0,
-    failed: current && outcome === null,
-    firstDay: anyone === false && !searching,
-  };
-}
-
-interface PeopleSearch {
-  readonly found: Found | null;
-  readonly anyone: boolean | null;
-  /** Asks once whether anyone is in the portal at all. */
-  readonly probe: () => void;
-}
-
-/** The server's answer for `term`, read once the typing rests. */
-function usePeopleSearch(term: string): PeopleSearch {
+/** Whether anyone is in the portal at all, asked once on the first focus so
+    its first day can say so before anything is typed. */
+function useAnyone() {
   const [anyone, setAnyone] = useState<boolean | null>(null);
-  const [found, setFound] = useState<Found | null>(null);
-
-  useEffect(() => {
-    if (term.length < SEARCH_MIN) return undefined;
-    return readAfterRest(SEARCH_REST_MS, findSchedulePeople, term, (outcome) => {
-      setFound({ query: term, outcome });
-      if (outcome?.ok === true) setAnyone(outcome.anyone);
-    });
-  }, [term]);
-
-  /* The first focus asks once whether anyone is in the portal at all, so
-     its first day can say so before anything is typed. */
   function probe() {
     if (anyone !== null) return;
     startTransition(async () => {
@@ -127,50 +89,70 @@ function usePeopleSearch(term: string): PeopleSearch {
       }
     });
   }
-
-  return { found, anyone, probe };
+  return { anyone, probe };
 }
 
 export function ScheduleSearch() {
   const { openPerson, startRequest } = useSchedulePeople();
+  const fieldId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const term = query.trim();
-  const { found, anyone, probe } = usePeopleSearch(term);
-  const view = searchView(term, found, anyone);
-  const shown = open && (term.length >= SEARCH_MIN || view.firstDay);
+  const searching = term.length >= SEARCH_MIN;
+  const { anyone, probe } = useAnyone();
+  /* The last answer stays up while the next one is on its way. */
+  const search = useAsyncOptions(findPeople, { debounce: SEARCH_REST_MS, minLength: SEARCH_MIN });
+  const failed = search.status === "error";
+  const answer = failed ? undefined : search.items.at(0);
+  const current = search.status !== "loading";
+  const view: SearchView = {
+    current,
+    people: answer?.people ?? [],
+    total: answer?.total ?? 0,
+    nobody: current && answer?.total === 0,
+    failed,
+    firstDay: anyone === false && !searching,
+  };
+  const shown = open && (searching || view.firstDay);
 
-  function start(typed: string, keyed: boolean) {
+  function type(typed: string) {
+    setQuery(typed);
+    search.setQuery(typed.trim());
+  }
+
+  function start(typed: string, event: Event) {
     setOpen(false);
-    setQuery("");
-    startRequest(typed, keyed);
+    type("");
+    startRequest(typed, event);
   }
 
   return (
     <Combobox<FoundPerson>
-      items={view.people}
-      filter={null}
+      filter={false}
+      status={search.status}
       autoHighlight="always"
       open={shown}
       onOpenChange={(next) => {
         setOpen(next);
       }}
-      itemToStringLabel={(person) => person.name}
-      inputValue={query}
-      onInputValueChange={(value) => {
-        setQuery(value);
+      itemToLabel={(person) => person.name}
+      itemToValue={(person) => `${person.kind}:${person.id}`}
+      query={query}
+      onQueryChange={(typed) => {
+        type(typed);
         setOpen(true);
       }}
       value={null}
-      onValueChange={(person, details) => {
+      onValueChange={(person, { source }) => {
         if (person === null) return;
         setOpen(false);
-        setQuery("");
-        openPerson(person, isKeyed(details.event));
+        type("");
+        /* A choice made from the keyboard opens what it chose at once. */
+        openPerson(person, source === "keyboard");
       }}
     >
-      <ComboboxInputGroup className="wgi-schedule-search" data-schedule-search="">
+      <div className="wgi-schedule-search" data-schedule-search={fieldId}>
         <Search width={18} height={18} aria-hidden="true" />
         <ComboboxInput
           ref={input}
@@ -189,8 +171,8 @@ export function ScheduleSearch() {
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               // The first Escape clears the field; the next one leaves it.
-              event.preventBaseUIHandler();
-              if (query !== "") setQuery("");
+              event.preventDefault();
+              if (query !== "") type("");
               else {
                 setOpen(false);
                 input.current?.blur();
@@ -200,34 +182,33 @@ export function ScheduleSearch() {
             /* The rows on screen still answer an earlier term until the
                search for this one returns, so Return waits for it rather
                than open someone the typed name no longer finds. */
-            if (event.key === "Enter" && !view.current && term.length >= SEARCH_MIN) {
+            if (event.key === "Enter" && !view.current) {
               event.preventDefault();
-              event.preventBaseUIHandler();
               return;
             }
             if (event.key === "Enter" && view.nobody) {
               event.preventDefault();
-              start(term, true);
+              start(term, event.nativeEvent);
             }
           }}
         />
-      </ComboboxInputGroup>
+      </div>
       <ComboboxStatus className="sr-only" data-ui-redact="patient-name">
-        {open ? announce(term, found, view.current) : ""}
+        {open ? announce(term, view) : ""}
       </ComboboxStatus>
-      <ComboboxContent className="wgi-people-popup">
+      <ComboboxContent anchor={`[data-schedule-search="${fieldId}"]`} className="wgi-people-popup">
         {view.firstDay ? (
           <FirstDay
-            onAdd={(keyed) => {
-              start("", keyed);
+            onAdd={(event) => {
+              start("", event);
             }}
           />
         ) : (
           <Results
             view={view}
             term={term}
-            onStart={(keyed) => {
-              start(term, keyed);
+            onStart={(event) => {
+              start(term, event);
             }}
           />
         )}
@@ -240,7 +221,7 @@ function Results({
   view,
   term,
   onStart,
-}: Readonly<{ view: SearchView; term: string; onStart: (keyed: boolean) => void }>) {
+}: Readonly<{ view: SearchView; term: string; onStart: (event: Event) => void }>) {
   const { current, people, total, nobody, failed } = view;
   return (
     <>
@@ -248,9 +229,9 @@ function Results({
         Patients · {current || people.length > 0 ? total : "…"}
       </p>
       <ComboboxList className="wgi-people-list" aria-label="Patients">
-        {(person: FoundPerson) => (
+        {people.map((person) => (
           <PersonRow key={`${person.kind}:${person.id}`} person={person} query={term} />
-        )}
+        ))}
       </ComboboxList>
       {!current && people.length === 0 ? <p className="wgi-people-quiet">{SEARCHING}</p> : null}
       {failed ? (
@@ -278,7 +259,7 @@ function Results({
 function PersonRow({ person, query }: Readonly<{ person: FoundPerson; query: string }>) {
   const line = standingLine(person.status);
   return (
-    <ComboboxItem value={person} className="wgi-people-row">
+    <ComboboxItem<FoundPerson> value={person} className="wgi-people-row">
       <span className="wgi-people-avatar" data-kind={person.kind} aria-hidden="true">
         <User width={15} height={15} />
       </span>
@@ -301,10 +282,7 @@ function PersonRow({ person, query }: Readonly<{ person: FoundPerson; query: str
   );
 }
 
-function NoMatch({
-  query,
-  onStart,
-}: Readonly<{ query: string; onStart: (keyed: boolean) => void }>) {
+function NoMatch({ query, onStart }: Readonly<{ query: string; onStart: (event: Event) => void }>) {
   const offer = startOffer(query);
   return (
     <div className="wgi-people-none">
@@ -318,7 +296,7 @@ function NoMatch({
         className="wgi-cmd wgi-cmd-primary wgi-people-start"
         data-ui-redact="patient-name"
         onClick={(event) => {
-          onStart(event.detail === 0);
+          onStart(event.nativeEvent);
         }}
       >
         <Plus width={16} height={16} aria-hidden="true" />
@@ -328,7 +306,7 @@ function NoMatch({
   );
 }
 
-function FirstDay({ onAdd }: Readonly<{ onAdd: (keyed: boolean) => void }>) {
+function FirstDay({ onAdd }: Readonly<{ onAdd: (event: Event) => void }>) {
   return (
     <div className="wgi-people-first">
       <p className="wgi-people-title">No patients yet</p>
@@ -341,7 +319,7 @@ function FirstDay({ onAdd }: Readonly<{ onAdd: (keyed: boolean) => void }>) {
         variant="outline"
         className="wgi-cmd wgi-people-start"
         onClick={(event) => {
-          onAdd(event.detail === 0);
+          onAdd(event.nativeEvent);
         }}
       >
         Add request…

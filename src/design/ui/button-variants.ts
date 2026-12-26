@@ -16,8 +16,7 @@ import { cva } from "class-variance-authority";
  *   authored .btn physics (200ms quint journey, the -2px hover lift,
  *   an instant 0.98 press) — defaults produce the brand, so no call
  *   site has to opt in. `commit` is the firmer press for controls that wait
- *   on a server answer. `shadcn` preserves the upstream registry's
- *   stock feel by name; `none` turns transitions off. The base string
+ *   on a server answer. `none` turns transitions off. The base string
  *   carries no motion at all.
  *
  * Temperament knobs: the `wgi` motion resolves through --btn-*
@@ -90,10 +89,6 @@ export const buttonVariants = cva(
           // Reduced motion: the depth cue alone carries press and commit
           "motion-reduce:transition-[box-shadow] motion-reduce:active:scale-100 motion-reduce:data-pending:scale-100",
         ],
-        /* The upstream base-nova button's stock feel, verbatim from the
-           registry — kept unmodified so the difference between stock and
-           ours stays feelable; no consumer today. */
-        shadcn: "transition-all active:not-aria-[haspopup]:translate-y-px",
         /* No transitions at all; no consumer today. */
         none: "transition-none",
       },
@@ -133,7 +128,7 @@ export const buttonVariants = cva(
           // Hovered paint
           "hover:bg-white/20",
         ],
-        /* Kept from the upstream registry as vocabulary; no consumer today. */
+        /* A tinted secondary; no consumer today. */
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]",
         /* The booking strip's text actions (booking-strip.tsx), whose paint

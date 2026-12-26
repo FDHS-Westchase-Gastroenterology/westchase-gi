@@ -1,41 +1,30 @@
 "use client";
 
-import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";
-import { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group";
+import {
+  ToggleGroup as ToggleGroupPrimitive,
+  Toggle as TogglePrimitive,
+} from "@ui-sdk/react/toggle";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import { createContext, use, useMemo } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 /*
- * A row of toggles, one tab stop, the arrow keys moving between them:
- * the record card's follow-up choice (issue #332), the booking month's
- * open starts (issue #344) and the week card's reschedule times (issue
- * #345), each adopted here by issue #360. Adapted from the shadcn
- * ToggleGroup and Toggle (base-nova registry `toggle-group`, `toggle`)
- * on the same Base UI parts. A choice
- * that must post with a form is a segmented control (ui/segmented-control),
- * which is a radio group with a name; this one is not a form control.
+ * The ui-sdk ToggleGroup: a row of toggles with one tab stop, the arrow keys
+ * moving between them. A choice that must post with a form is a segmented
+ * control (ui/segmented-control.tsx), which has a name; this one has none.
  *
  * Variant is an axis on the group, and every item wears it:
- * - `default` / `outline`: the registry's toggles at its three sizes. The
- *   record card's follow-up restates their paint in request-record.css.
- * - `time`: open start times to pick one from, three to a row. It brings
- *   the grid, tabular figures and the focus ring; the surface that holds
- *   it paints the chips (the booking popover's mint, the week card's
- *   white), because each matches its own frame. Picking a time is the
- *   action, so the group is usually uncontrolled-empty (`value={[]}`) and
- *   reads the pick from `onValueChange`. A taken time is `disabled`, and
- *   the arrow keys pass over it.
+ * - `default` / `outline`: toggles at three sizes.
+ * - `time`: open start times to pick one from, three to a row. It brings the
+ *   grid, tabular figures and the focus ring; the surface that holds it
+ *   paints the chips, because each matches its own frame. Picking a time is
+ *   the action, so the group stays empty (`value={[]}`) and reads the pick
+ *   from `onValueChange`.
  *
- * Changes from the registry: no spacing prop (the registry's default gap
- * is the variant's; a consumer restates its own), pressed paint reads Base
- * UI's `data-pressed` (the registry's `data-[state=on]` is Radix's and
- * never matches here), and motion names its properties — fill, ink, edge and
- * ring at the micro duration on the exit curve, where the registry ships
- * `transition-all` on Tailwind's ease. `time` carries no motion of its
- * own; its consumers' chips restate theirs. Reduced motion: the blanket
- * reset in globals.css.
+ * Motion names its properties, on the micro beat; `time` carries none of its
+ * own.
  */
 const toggleGroupVariants = cva("group/toggle-group", {
   variants: {
@@ -48,7 +37,7 @@ const toggleGroupVariants = cva("group/toggle-group", {
   defaultVariants: { variant: "default" },
 });
 
-const toggleItemVariants = cva(
+const toggleVariants = cva(
   [
     "shrink-0 outline-none select-none focus:z-10 focus-visible:z-10",
     "[&_svg]:pointer-events-none [&_svg]:shrink-0",
@@ -76,7 +65,7 @@ const toggleItemVariants = cva(
         className: [
           "group/toggle inline-flex items-center justify-center gap-1 rounded-lg text-sm font-medium whitespace-nowrap",
           "hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-          "disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-muted data-pressed:bg-muted",
+          "data-disabled:pointer-events-none data-disabled:opacity-50 data-pressed:bg-muted",
           "aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg:not([class*='size-'])]:size-4",
           "transition-[color,background-color,border-color,box-shadow]",
           "duration-(--motion-micro-duration) ease-(--motion-exit)",
@@ -88,21 +77,21 @@ const toggleItemVariants = cva(
   },
 );
 
-type ToggleVariants = VariantProps<typeof toggleItemVariants>;
+type ToggleVariants = VariantProps<typeof toggleVariants>;
 
 const ToggleGroupContext = createContext<ToggleVariants>({ variant: "default", size: "default" });
 
-function ToggleGroup({
+function ToggleGroup<T extends string>({
   className,
   variant = "default",
   size = "default",
   children,
   ...props
-}: ToggleGroupPrimitive.Props & ToggleVariants) {
+}: Omit<ComponentProps<typeof ToggleGroupPrimitive<T>>, "children"> &
+  ToggleVariants & { readonly children: ReactNode }) {
   const context = useMemo(() => ({ variant, size }), [variant, size]);
   return (
-    <ToggleGroupPrimitive
-      data-slot="toggle-group"
+    <ToggleGroupPrimitive<T>
       data-variant={variant}
       data-size={size}
       className={cn(
@@ -117,17 +106,21 @@ function ToggleGroup({
   );
 }
 
-function ToggleGroupItem({ className, ...props }: TogglePrimitive.Props) {
+function Toggle({ className, ...props }: ComponentProps<typeof TogglePrimitive>) {
   const { variant, size } = use(ToggleGroupContext);
   return (
     <TogglePrimitive
-      data-slot="toggle-group-item"
       data-variant={variant}
       data-size={size}
-      className={cn(toggleItemVariants({ variant, size }), className)}
+      className={cn(toggleVariants({ variant, size }), className)}
       {...props}
     />
   );
 }
 
-export { ToggleGroup, ToggleGroupItem };
+/** The ui-sdk Toggle with no recipe, for a control its own screen's stylesheet paints. */
+function PlainToggle(props: ComponentProps<typeof TogglePrimitive>) {
+  return <TogglePrimitive {...props} />;
+}
+
+export { PlainToggle, Toggle, ToggleGroup };

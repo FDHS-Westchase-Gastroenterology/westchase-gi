@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { buttonVariants } from "@/design/ui/button-variants";
+import { Button } from "@/design/ui/button";
 import { Kbd, KbdGroup } from "@/design/ui/kbd";
 import { site } from "@/domains/practice/site";
 import { TOUR_LABELS, TOUR_SUMMARIES } from "@/domains/staff/contract/tours";
@@ -34,19 +34,17 @@ function TourCard({ role }: Readonly<{ role: StaffRole }>) {
       <div className="wgi-help-tour-starts">
         {tours.map((tour: StaffTour, place) => (
           <form key={tour} action={startTourAction.bind(null, tour)}>
-            <button
+            <Button
               type="submit"
-              data-slot="button"
               data-testid={`help-start-${tour}`}
               data-tone={place === 0 ? "primary" : "quiet"}
               aria-describedby={both ? `help-tour-${tour}` : undefined}
-              className={buttonVariants({
-                variant: place === 0 ? "outline" : "ghost-light",
-                size: "sm",
-              })}
+              variant={place === 0 ? "outline" : "ghost-light"}
+              size="sm"
+              className="text-[0.98rem] leading-none"
             >
               {both ? `Start the ${TOUR_LABELS[tour].toLowerCase()}` : "Start the tour"}
-            </button>
+            </Button>
             {both ? (
               <p id={`help-tour-${tour}`} className="wgi-help-tour-summary">
                 {TOUR_SUMMARIES[tour]}

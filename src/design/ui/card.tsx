@@ -2,9 +2,8 @@ import { cn } from "cn";
 import type { ComponentProps } from "react";
 
 /*
- * Upstream shadcn Card (base-nova registry `card`). Adopted verbatim: every class string here
- * matches the registry, including the `size` axis, whose `sm` value tightens
- * the padding; only the repo's import and lint conventions differ.
+ * A card: a header, content and footer that share one inset. `size="sm"`
+ * tightens it.
  *
  * Colors resolve through the semantic token bridge in globals.css; brand
  * surfaces restyle through className, never by editing token values here.

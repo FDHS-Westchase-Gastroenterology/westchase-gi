@@ -4,7 +4,7 @@
    inside the card belong to booking (booking.css). Hover tints and presses
    ride the fast beat (140ms), popovers grow from their trigger on the base
    beat (240ms) and leave on the fast one, and the sheet slides in on the
-   sheet beat (420ms) and leaves on the base one. */
+   sheet beat (420ms) and leaves on the base one (design/motion.ts). */
 
 /* ---------- The record card ---------- */
 
@@ -13,10 +13,8 @@
    and the strip beneath it, and one footer across both — the way into the
    full record and Save. The month is six weeks tall whatever it shows and
    the strip holds its height in every state, so the card is one fixed
-   height. The positioner keeps the side the row gives it and shifts the
-   card into view rather than shrinking it (a popover is only as big as
-   its contents): the max-height with a whole-card scroll is the last
-   resort for a viewport shorter than the card, not a mode. The four type
+   height. It opens on the side of its row with more room, and scrolls as
+   a whole only where that room is shorter than the card. The four type
    sizes below sit between the closed --pt-* steps; they are the frame's,
    scoped to the card, and used nowhere else. */
 .wgi-record-card {
@@ -56,8 +54,8 @@
 }
 
 /* Below the sidebar breakpoint the column stacks above the month at the
-   editor's width and the card scrolls inside the space the positioner
-   reports, the footer pinned along its lower edge. The primary nav docks
+   editor's width and the card scrolls inside the space beside its row,
+   the footer pinned along its lower edge. The primary nav docks
    along the bottom edge above the popover layer (portal-workbench.css),
    so a card opening downward stops short of the dock by its 5rem height
    plus a breath. */
@@ -84,46 +82,14 @@
   }
 }
 
-/* The head is the card's grab surface: a drag here past the threshold
-   detaches the card into a panel (use-card-detach.ts; HIG Popovers on
-   detachable popovers). `touch-action: none` keeps the pointer events on
-   the head rather than starting a scroll, `user-select: none` keeps the
-   name from selecting under the grab, and the grab cursor says the card
-   can move. The name makes room for the close; the lines under it run
-   the column's full width. */
+/* The name makes room for the close; the lines under it run the column's
+   full width. */
 .wgi-record-head {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
   padding: 1rem 0.9375rem 0.625rem;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-}
-
-.wgi-record-card[data-dragging] .wgi-record-head {
-  cursor: grabbing;
-}
-
-/* The panel moves on its own only when the lane changes under it
-   (use-card-detach.ts), and only `translate` travels — the drag writes it
-   1:1 with no transition, and transform and opacity keep the entrance's
-   beat. The sheet's arrival pushes the panel aside on the sheet's own beat,
-   so the two read as one change; the rubber band past the sheet's edge
-   eases home on the base beat, like the sheet grip's. */
-.wgi-record-card[data-yielding] {
-  transition:
-    transform var(--motion-base-duration) var(--motion-standard),
-    opacity var(--motion-base-duration) var(--motion-standard),
-    translate var(--motion-sheet-duration) var(--motion-standard);
-}
-
-.wgi-record-card[data-settling] {
-  transition:
-    transform var(--motion-base-duration) var(--motion-standard),
-    opacity var(--motion-base-duration) var(--motion-standard),
-    translate var(--motion-base-duration) var(--motion-standard);
 }
 
 /* The card's close: the sheet's small quiet button at the head's corner,
@@ -158,15 +124,6 @@
   .wgi-record-close:hover {
     background: var(--color-mint-hover);
     color: var(--wgi-name-ink);
-  }
-}
-
-/* Below the sidebar breakpoint the card cannot detach, so the head is
-   not a grab surface and touches on it keep their scroll. */
-@media (max-width: 59.99rem) {
-  .wgi-record-head {
-    cursor: default;
-    touch-action: auto;
   }
 }
 
@@ -264,10 +221,10 @@
   padding: 0 0.5rem;
 }
 
-/* One row = one answer: the registry radio inside a whole-row label, at
+/* One row = one answer: a radio inside a whole-row label, at
    the card's density. The chosen row
    says so twice without a fill: the radio becomes a navy ring and the
-   label turns semibold ink. The registry's own row utilities sit in the
+   label turns semibold ink. The radio's own row utilities sit in the
    utilities layer, so these unlayered rules win. */
 .wgi-answer {
   display: flex;
@@ -294,13 +251,13 @@
 }
 
 @media (hover: hover) {
-  .wgi-answer:has([data-slot="radio-group-item"]:enabled):hover {
+  .wgi-answer:has([data-slot="radio"]:enabled):hover {
     background: var(--color-mint-hover);
   }
 }
 
 /* A whole-row press is a deeper tint, not a scale (a wide bar). */
-.wgi-answer:has([data-slot="radio-group-item"]:enabled):active {
+.wgi-answer:has([data-slot="radio"]:enabled):active {
   background: var(--color-mint-press);
 }
 
@@ -309,15 +266,15 @@
 }
 
 /* The ring is the row's, inside it; the radio itself draws nothing. */
-.wgi-answer:has([data-slot="radio-group-item"]:focus-visible) {
+.wgi-answer:has([data-slot="radio"]:focus-visible) {
   box-shadow: inset 0 0 0 2px var(--color-teal);
 }
 
-.wgi-answer [data-slot="radio-group-item"]:focus-visible {
+.wgi-answer [data-slot="radio"]:focus-visible {
   outline: none;
 }
 
-.wgi-answer:has([data-slot="radio-group-item"]:disabled) {
+.wgi-answer:has([data-slot="radio"]:disabled) {
   cursor: default;
   opacity: 0.55;
 }
@@ -325,7 +282,7 @@
 /* The frame's radio, drawn as strokes: a hairline in the muted ink at
    rest, and chosen, a 5px navy ring around the surface — no dot, no fill.
    ui/radio-group renders the inset ring without an indicator child. */
-.wgi-answer [data-slot="radio-group-item"] {
+.wgi-answer [data-slot="radio"] {
   width: 1rem;
   height: 1rem;
   border: 0;
@@ -333,12 +290,12 @@
   box-shadow: inset 0 0 0 1px var(--wgi-muted-ink);
 }
 
-.wgi-answer [data-slot="radio-group-item"][data-checked] {
+.wgi-answer [data-slot="radio"][data-checked] {
   background: var(--wgi-surface);
   box-shadow: inset 0 0 0 5px var(--wgi-cmd-primary);
 }
 
-/* The segmented control: the registry toggle group on the band, the
+/* The segmented control: a toggle group on the band, the
    pressed segment raised onto the surface. */
 .wgi-record-follow {
   gap: 2px;
@@ -347,7 +304,7 @@
   background: var(--wgi-band);
 }
 
-.wgi-record-follow > [data-slot="toggle-group-item"] {
+.wgi-record-follow > [data-slot="toggle"] {
   height: auto;
   gap: 0.3125rem;
   border: 1px solid transparent;
@@ -357,8 +314,8 @@
   color: var(--wgi-muted-ink);
   font-size: 0.781rem;
   font-weight: 400;
-  /* The registry ships transition-all on Tailwind's ease; name the
-     properties and read the registry curve, the button recipe's way. */
+  /* Name the properties that move and read the motion registry's curve,
+     the button recipe's way. */
   transition:
     background-color var(--motion-fast-duration) var(--motion-standard),
     border-color var(--motion-fast-duration) var(--motion-standard),
@@ -368,13 +325,13 @@
 }
 
 @media (hover: hover) {
-  .wgi-record-follow > [data-slot="toggle-group-item"]:hover:not([data-pressed]) {
+  .wgi-record-follow > [data-slot="toggle"]:hover:not([data-pressed]) {
     background: var(--color-mint-hover);
     color: var(--wgi-name-ink);
   }
 }
 
-.wgi-record-follow > [data-slot="toggle-group-item"][data-pressed] {
+.wgi-record-follow > [data-slot="toggle"][data-pressed] {
   border-color: var(--wgi-chip-stroke);
   background: var(--wgi-surface);
   box-shadow: 0 1px 2px rgb(15 20 59 / 0.08);
@@ -401,6 +358,15 @@
   border-top: 1px solid var(--wgi-rule);
   padding: 0.75rem 0.75rem 0.75rem 1.125rem;
   grid-area: foot;
+}
+
+/* Where the card is taller than the space beside its row it scrolls, and
+   the footer, with Save in it, stays along the lower edge. */
+.wgi-record-card .wgi-record-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--wgi-surface);
 }
 
 /* The full record's toggle — Open, then Hide — as a link: command navy
@@ -453,84 +419,38 @@
 /* ---------- Full record: the right sheet ---------- */
 
 /* The sheet is the record's inspector: it runs beside the record card,
-   undimmed — no backdrop and no blur, because dimming the page says modal
-   and this surface is not one (Apple HIG's panels and inspectors). The card stays on top of
-   the sheet on the sidebar layout, never covered, and it is the wall the
-   sheet resizes against (full-record-sheet-geometry.ts).
+   undimmed, because dimming the page says modal and this surface is not
+   one (Apple HIG's panels and inspectors). It is the ui-sdk Drawer on the
+   right edge: the drawer places it, slides it in from off screen and back
+   out (design/motion.ts), and fades it under reduced motion. What it is
+   given here is a size and a paint.
 
    On the sidebar layout the sheet floats inside the inset canvas (issue
    #327, section 05, frame C): 8px from the canvas's top, right and bottom
    edges, a 12px radius, and the layered --wgi-sheet-shadow in place of a
    hairline, so it reads as a surface above the canvas rather than an edge
-   of the window. It opens 521px wide, which at 1440 leaves the frame's
-   16px gap to the card; the grip narrows it, and widens it until it stops
-   one gap short of the card. Below the breakpoint it keeps the full-height
-   edge sheet: flush to the viewport's right edge, a hairline and a spill.
-
-   It slides in from off the right edge on the sheet beat (420ms) of the
-   standard curve and leaves along the same path on the base beat (240ms):
-   exits are quieter than entrances, and the path in is the path out. The
-   travel is the sheet's width plus its inset, so the floating sheet
-   starts and ends wholly off screen. Transitions rather than keyframes,
-   so a close during the entrance reverses from wherever the sheet is. The
-   slide is transform only; under reduced motion the surface cross-fades
-   instead, with no travel.
-
-   Below the breakpoint the box bleeds 4vw past the viewport's right edge:
-   the resize grip's rubber band translates the sheet toward that edge past
-   its narrow bound, and the bleed keeps the edge covered instead of
-   flashing a strip of page. The floating sheet has no bleed — its band
-   carries the whole surface toward the edge, and the inset shows it
-   move. The widths below are the visible sheet; the resize code measures
-   any bleed rather than repeating the number.
-
-   The sheet sits on the drawer layer above the sidebar (z 60) and the
-   popovers (z 50); on the sidebar layout the record card's positioner
-   rises one layer above it (below), and below the breakpoint the
-   full-width sheet covers the card as before. */
+   of the window. It is 521px wide; Home narrows it on smaller windows so
+   it stands clear of the record card (home.css). Below the breakpoint it
+   is a full-height edge sheet: flush to the viewport's right edge, a
+   hairline and a spill. */
 .wgi-sheet {
-  --wgi-sheet-bleed: 4vw;
-  --wgi-sheet-travel: 100%;
-  position: fixed;
-  inset-block: 0;
-  right: calc(-1 * var(--wgi-sheet-bleed));
-  z-index: var(--z-drawer, 80);
   box-sizing: border-box;
-  height: 100%;
-  /* The edge sheet (node 72:627): 542px wide on the list surface, a
-     hairline in the list rule, a soft spill toward the page. It is
-     portaled to body and reads Home's paints from the shared rule. */
-  width: calc(33.875rem + var(--wgi-sheet-bleed));
-  /* Never the whole viewport when there is no sidebar column to stop at. */
-  max-width: calc(94vw + var(--wgi-sheet-bleed));
-  background: var(--wgi-surface);
-  border: 0;
+  /* 542px wide on the list surface (node 72:627), and never the whole
+     viewport when there is no sidebar column to stop at. */
+  width: min(33.875rem, 94vw);
   border-left: 1px solid var(--wgi-rule);
+  background: var(--wgi-surface);
   box-shadow: -10px 0 14px rgba(31, 56, 79, 0.16);
-  padding: 0 var(--wgi-sheet-bleed) 0 0;
   outline: none;
-  transition:
-    transform var(--motion-sheet-duration) var(--motion-standard),
-    opacity var(--motion-sheet-duration) var(--motion-standard);
 }
 
 /* The floating sheet. Its inset is the canvas's own (1rem from the
-   viewport, portal-workbench.css) plus the frame's 8px; the canvas is the
-   wall, so the sheet never reaches past the canvas's left edge less the
-   same 8px. The content clips to the radius (below); the sheet itself
-   does not, so the grip can straddle its left edge. */
+   viewport, portal-workbench.css) plus the frame's 8px. */
 @media (min-width: 60rem) {
   .wgi-sheet {
-    --wgi-sheet-bleed: 0px;
-    --wgi-sheet-inset: 1.5rem;
-    --wgi-sheet-travel: calc(100% + var(--wgi-sheet-inset));
-    inset-block: var(--wgi-sheet-inset);
-    right: var(--wgi-sheet-inset);
-    height: auto;
-    width: 32.5625rem;
-    /* The canvas's width (the viewport less the 17rem sidebar and the
-       1rem inset on its right), less the 8px the sheet keeps each side. */
-    max-width: min(94vw, 100vw - 17rem - 1rem - 1rem);
+    width: var(--wgi-sheet-width, 32.5625rem);
+    margin: 1.5rem;
+    overflow: hidden;
     border-left: 0;
     border-radius: 0.75rem;
     box-shadow: var(--wgi-sheet-shadow);
@@ -544,70 +464,12 @@
       0 0 0 4px var(--color-teal),
       var(--wgi-sheet-shadow);
   }
-
-  .wgi-sheet-content {
-    overflow: hidden;
-    border-radius: inherit;
-  }
-
-  .wgi-sheet-surface {
-    border-radius: inherit;
-  }
 }
 
-.wgi-sheet[data-starting-style],
-.wgi-sheet[data-ending-style] {
-  transform: translateX(var(--wgi-sheet-travel));
-}
-
-.wgi-sheet[data-ending-style] {
-  transition-duration: var(--motion-base-duration);
-}
-
-/* Keyboard-initiated actions never animate: the sheet marks itself
-   data-instant for an open or close that came from the keyboard, the
-   attribute Base UI's popovers set on their own. The content's settle
-   goes with it. */
-.wgi-sheet[data-instant],
+/* Keyboard-initiated actions never animate: the content's settle goes with
+   the sheet's slide. */
 .wgi-sheet[data-instant] :is(.wgi-sheet-head, .wgi-sheet-body) {
-  transition-duration: 0ms;
-  transition-delay: 0ms;
   animation: none;
-}
-
-/* A live drag tracks the pointer 1:1 — nothing eases while a finger is on
-   the grip — and letting go of the rubber band eases it home on the base
-   beat, not the sheet's slower arrival. data-fitting is the one case a
-   width change animates: a programmatic refit when the bounds moved under
-   an open sheet (the card arriving beside it, a retarget, the window
-   resizing), never during a drag. */
-.wgi-sheet[data-dragging] {
-  transition: none;
-}
-
-.wgi-sheet[data-fitting] {
-  transition:
-    width var(--motion-base-duration) var(--motion-standard),
-    transform var(--motion-sheet-duration) var(--motion-standard),
-    opacity var(--motion-sheet-duration) var(--motion-standard);
-}
-
-/* After data-fitting, so the band's ease home keeps the base beat even
-   while a width fit is in flight. */
-.wgi-sheet[data-settling] {
-  transition-duration: var(--motion-base-duration);
-}
-
-/* The card is never covered: on the sidebar layout its positioner rises
-   one layer above the sheet. A detached panel keeps to the lane left of
-   the sheet (panel-lane.ts), so the layer only shows where the window is
-   too narrow for both — and the panel is the wall the sheet's resize
-   stops at. Below the breakpoint the card keeps the popover layer and the
-   full-width sheet covers it, as before. */
-@media (min-width: 60rem) {
-  [data-slot="popover-positioner"]:has(.wgi-record-card) {
-    z-index: calc(var(--z-drawer, 80) + 1);
-  }
 }
 
 /* The content settles a beat behind the surface: header, then body, a
@@ -638,13 +500,6 @@
   animation-delay: 60ms;
 }
 
-.wgi-sheet-surface {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
 /* Keyed by the record on screen: a retarget remounts it and the settle
    replays above. */
 .wgi-sheet-content {
@@ -652,63 +507,6 @@
   flex-direction: column;
   min-height: 0;
   height: 100%;
-}
-
-/* A left-edge grip drags the panel wider — the "bring the sheet across"
-   gesture. Pointer capture keeps the drag alive off the strip. */
-.wgi-sheet-grip {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  z-index: 2;
-  width: 14px;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  background: none;
-  padding: 0;
-  cursor: col-resize;
-  touch-action: none;
-}
-
-/* The pill lengthens a third on hover, focus and drag: a transform, so the
-   stretch composites instead of relaying the strip. */
-.wgi-sheet-grip > span {
-  width: 4px;
-  height: 3rem;
-  border-radius: 999px;
-  background: var(--color-line-2);
-  box-shadow: -1px 0 0 rgb(255 255 255 / 60%);
-  transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
-}
-
-@media (hover: hover) {
-  .wgi-sheet-grip:hover > span {
-    background: var(--color-teal);
-    transform: scaleY(1.333);
-  }
-}
-
-.wgi-sheet-grip:focus-visible > span,
-.wgi-sheet-grip[data-dragging] > span {
-  background: var(--color-teal);
-  transform: scaleY(1.333);
-}
-
-/* The strip is a tall invisible target; the ring belongs to the pill. */
-.wgi-sheet-grip:focus-visible {
-  box-shadow: none;
-}
-
-.wgi-sheet-grip:focus-visible > span {
-  box-shadow:
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
 }
 
 /* The pinned header (Figma Ypf9ohpRcGWF5C9T9bSvWW, section 04): the name
@@ -988,12 +786,12 @@
   transition: opacity var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-history-scroll[data-overflow-y-end]::after {
+.wgi-history-scroll[data-overflow-y]:not([data-at-end])::after {
   opacity: 1;
 }
 
 /* The scrollbar shows only while the rows move, or while the pointer is
-   on the bar itself: a 4px thumb in the list's thumb ink. Base UI's
+   on the bar itself: a 4px thumb in the list's thumb ink.
    data-hovering covers the whole region, so the bar's own :hover is used. */
 .wgi-history-bar {
   width: 0.625rem;
@@ -1003,7 +801,7 @@
 }
 
 .wgi-history-bar[data-scrolling],
-.wgi-history-bar[data-held] {
+.wgi-history-bar[data-dragging] {
   opacity: 1;
 }
 
@@ -1112,7 +910,7 @@
   }
 }
 
-.wgi-history-row[data-popup-open] {
+.wgi-history-row[data-open] {
   --wgi-row-fill: var(--wgi-hover);
 }
 
@@ -1195,13 +993,8 @@
 }
 
 /* ---------- The history popover ----------
-   Beside the sheet, level with its row, the arrow on the row; above the
-   sheet and the card. It grows from the arrow's point on the popover
+   Beside the sheet, level with its row, the arrow on the row. It grows from the arrow's point on the popover
    recipe's beats (ui/popover). */
-.wgi-history-positioner {
-  z-index: calc(var(--z-drawer, 80) + 2);
-}
-
 .wgi-history-popover {
   width: 18.75rem;
   max-width: calc(100vw - 1.5rem);
@@ -1336,7 +1129,7 @@
   transition: transform var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-disclosure-trigger[data-panel-open] .wgi-disclosure-chevron {
+.wgi-disclosure-trigger[data-open] .wgi-disclosure-chevron {
   transform: rotate(90deg);
 }
 
@@ -1369,14 +1162,14 @@
   transition: padding-top var(--motion-base-duration) var(--motion-standard);
 }
 
-.wgi-disclosure-trigger[data-panel-open] .wgi-disclosure-summary {
+.wgi-disclosure-trigger[data-open] .wgi-disclosure-summary {
   grid-template-rows: 0fr;
   opacity: 0;
 }
 
 /* The gap above the summary goes with it: a collapsed track keeps its
    item's padding. */
-.wgi-disclosure-trigger[data-panel-open] .wgi-disclosure-summary > span {
+.wgi-disclosure-trigger[data-open] .wgi-disclosure-summary > span {
   padding-top: 0;
 }
 
@@ -1483,41 +1276,10 @@
 /* ---------- Reduced motion: gentler, never zero comprehension ---------- */
 
 @media (prefers-reduced-motion: reduce) {
-  /* Durations are authored in globals.css's @layer base reduced-motion
-     block — the blanket reset there is !important, and important
-     declarations outrank everything non-important regardless of layers, so
-     nothing this (unlayered) file declares can restore a duration. Only
-     the travel is dropped here. */
-  .wgi-sheet[data-starting-style],
-  .wgi-sheet[data-ending-style] {
-    transform: none;
-  }
-
-  /* The slide gave the sheet nothing to fade; the cross-fade needs a
-     start. The content's settle keeps its fade the same way — the fade
-     variant drops the keyframe's nudge. */
-  .wgi-sheet[data-starting-style],
-  .wgi-sheet[data-ending-style] {
-    opacity: 0;
-  }
-
+  /* The content's settle keeps its fade and drops the nudge; its duration
+     is authored in globals.css's reduced-motion block. */
   .wgi-sheet-head,
   .wgi-sheet-body {
     animation-name: wgi-sheet-settle-fade;
-  }
-
-  /* The rubber band's ease home is travel too; the sheet snaps to bounds.
-     The panel's yield and settle are the same: it lands in its lane. */
-  .wgi-sheet[data-settling],
-  .wgi-record-card[data-yielding],
-  .wgi-record-card[data-settling] {
-    transition: none;
-  }
-
-  /* The grip's stretch is travel too; the tint alone says "live". */
-  .wgi-sheet-grip:hover > span,
-  .wgi-sheet-grip:focus-visible > span,
-  .wgi-sheet-grip[data-dragging] > span {
-    transform: none;
   }
 }

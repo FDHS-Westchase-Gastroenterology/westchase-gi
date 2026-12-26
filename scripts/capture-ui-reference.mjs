@@ -75,7 +75,7 @@ const publicCaptures = [
   publicCapture("desktop", "en-home-locale-hint", "/en", {
     firstVisit: true,
     browserLocale: "es",
-    ready: "dialog.language-dialog[open]",
+    ready: ".language-dialog[data-open]",
   }),
   publicCapture("desktop", "en-services", "/en/services", { locale: "en" }),
   publicCapture("desktop", "en-physicians", "/en/physicians", { locale: "en" }),
@@ -93,6 +93,11 @@ const publicCaptures = [
     afterReady: async (page) => {
       await page.getByRole("button", { name: "Menu", exact: true }).click();
       await page.getByRole("button", { name: "Close", exact: true }).waitFor();
+      /* With reduced motion the drawer fades in. */
+      await page.waitForFunction(() => {
+        const menu = document.querySelector('[data-slot="drawer-content"]');
+        return menu !== null && getComputedStyle(menu).opacity === "1";
+      });
     },
   }),
   publicCapture("mobile", "en-procedure-prep", "/en/procedure-prep", { locale: "en" }),
@@ -373,7 +378,7 @@ async function capturePortalReferences(browser, credentials) {
     /* Pressed before React takes the form over, Sign in is a plain post the server refuses. */
     await page.goto(new URL("/admin/login", origin).toString(), { waitUntil: "networkidle" });
     await page.getByLabel("Email").fill(credentials.email);
-    await page.getByLabel("Password").fill(credentials.password);
+    await page.getByLabel("Password", { exact: true }).fill(credentials.password);
     await Promise.all([
       page.waitForURL((url) => url.origin === origin.origin && url.pathname === "/admin"),
       page.getByRole("button", { name: "Sign in", exact: true }).click(),

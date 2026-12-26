@@ -3,7 +3,8 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-import { Button } from "@/design/ui/button";
+import { Button, PlainButton } from "@/design/ui/button";
+import { DialogClose } from "@/design/ui/dialog";
 import type {
   SettingsCommandOutcome,
   SettingsConflict,
@@ -66,33 +67,30 @@ export function RetireDialog({
       onClose={onClose}
       onSubmit={() => {
         if (blocked === null) void run();
-        else onClose();
       }}
       footer={
         blocked === null ? (
           <>
-            <Button
-              type="button"
-              variant="outline"
+            <DialogClose
               data-glass="secondary"
               data-initial-focus
               disabled={pending}
-              onClick={onClose}
+              render={<Button variant="outline" />}
             >
               Keep {name}
-            </Button>
-            <button
+            </DialogClose>
+            <PlainButton
               type="submit"
               disabled={pending}
               className="portal-confirm-dialog-destructive min-h-11 disabled:opacity-60"
             >
               {pending ? "Retiring…" : "Retire"}
-            </button>
+            </PlainButton>
           </>
         ) : (
-          <Button type="submit" data-glass="primary" data-initial-focus>
+          <DialogClose key="done" autoFocus data-glass="primary" render={<Button />}>
             Done
-          </Button>
+          </DialogClose>
         )
       }
     >

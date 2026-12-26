@@ -2,9 +2,14 @@
 
 import { useActionState, useState } from "react";
 
-import { Button } from "@/design/ui/button";
-import { Field, FieldGroup, FieldLabel } from "@/design/ui/field";
+import { Button, PlainButton } from "@/design/ui/button";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
+import {
+  PasswordInput,
+  PasswordInputControl,
+  PasswordInputToggle,
+} from "@/design/ui/password-input";
 import { loginAction } from "@/domains/staff/sign-in-actions";
 
 import { ResetRequestForm } from "./reset-request-form";
@@ -47,11 +52,9 @@ export function LoginForm({
   return (
     <form action={formAction} className="mt-7">
       <FieldGroup>
-        <Field data-disabled={pending || undefined}>
-          <FieldLabel htmlFor="email">{identifierField.label}</FieldLabel>
+        <Field name="email" invalid={hasError} disabled={pending}>
+          <FieldLabel>{identifierField.label}</FieldLabel>
           <Input
-            id="email"
-            name="email"
             type={identifierField.type}
             inputMode={identifierField.inputMode}
             autoComplete="username"
@@ -59,51 +62,33 @@ export function LoginForm({
             spellCheck={false}
             required
             maxLength={254}
-            disabled={pending}
             value={email}
-            onChange={(event) => {
-              setEmail(event.target.value);
-            }}
-            aria-invalid={hasError ? true : undefined}
-            aria-describedby={hasError ? "login-error" : undefined}
+            onValueChange={setEmail}
           />
         </Field>
 
-        <Field data-disabled={pending || undefined}>
+        <Field name="password" invalid={hasError} disabled={pending}>
           <div className="flex flex-wrap items-center justify-between gap-x-4">
-            <FieldLabel htmlFor="password">Password</FieldLabel>
-            <button
-              type="button"
+            <FieldLabel>Password</FieldLabel>
+            <PlainButton
               onClick={() => {
                 setMode("recovery");
               }}
               className="-mx-2 inline-flex min-h-11 shrink-0 items-center justify-center rounded-[var(--radius)] px-2 py-2 text-sm font-bold text-[var(--color-teal-ink)] underline underline-offset-2 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] active:bg-[var(--color-teal-ink)]/14 motion-reduce:transition-none motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-teal-ink)]/8"
             >
               Forgot password?
-            </button>
+            </PlainButton>
           </div>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            disabled={pending}
-            aria-invalid={hasError ? true : undefined}
-            aria-describedby={hasError ? "login-error" : undefined}
-          />
+          <PasswordInput autoComplete="current-password" required>
+            <PasswordInputControl />
+            <PasswordInputToggle />
+          </PasswordInput>
+          {hasError ? (
+            <FieldError className="mt-3 rounded-[var(--radius)] bg-[var(--color-amber-soft)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]">
+              {state.error}
+            </FieldError>
+          ) : null}
         </Field>
-
-        {hasError ? (
-          <p
-            id="login-error"
-            role="alert"
-            aria-live="polite"
-            className="rounded-[var(--radius)] bg-[var(--color-amber-soft)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]"
-          >
-            {state.error}
-          </p>
-        ) : null}
 
         {/* The submit wears the `commit` motion temperament: a firm, deep
             press, a fast snap on release, and — once the action commits —

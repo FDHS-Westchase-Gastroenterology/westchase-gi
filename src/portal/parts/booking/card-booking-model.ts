@@ -13,9 +13,6 @@ import { calendarFormat, fullDate, shortDate } from "@/platform/time/week-calend
    recovery, squeeze-in options, draft state machine, and strip readouts.
    Days are practice-local YYYY-MM-DD, months YYYY-MM, times HH:MM. */
 
-/** The booking month's day popover selector, shared with sheet-coexistence. */
-export const DAY_POPOVER = ".wgi-day-popover";
-
 const weekdayName = calendarFormat({ weekday: "long" });
 
 export function addMonths(month: string, count: number): string {

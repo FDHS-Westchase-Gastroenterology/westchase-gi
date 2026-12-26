@@ -6,6 +6,7 @@ import { useState, useSyncExternalStore } from "react";
 
 import { ExternalLink, Facebook, Globe, MessageSquare, Phone, Star } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { ChoicePills } from "@/design/ui/segmented-control";
 import { localeNames, locales, localeSet, site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 
@@ -108,6 +109,8 @@ const STRINGS = {
   },
 } as const satisfies Record<Locale, Strings>;
 
+const LANGUAGES = locales.map((code) => ({ value: code, label: localeNames[code], lang: code }));
+
 /** Deep-link into the main site only for locales it actually serves. */
 function siteHref(lang: Locale): string {
   return localeSet.has(lang) ? `/${lang}` : "/en";
@@ -156,26 +159,13 @@ export function ReviewHub() {
       </header>
 
       {/* Language pills. Each pill is typeset in its own script. */}
-      <nav aria-label={t.languageLabel} className="mt-6 flex flex-wrap justify-center gap-2">
-        {locales.map((code) => (
-          <button
-            key={code}
-            type="button"
-            lang={code}
-            aria-pressed={lang === code}
-            onClick={() => {
-              setPicked(code);
-            }}
-            className={`rounded-full px-3.5 py-1.5 text-[0.9rem] font-bold transition-colors ${
-              lang === code
-                ? "bg-[var(--color-navy)] text-[var(--color-on-dark)]"
-                : "bg-white text-[var(--color-body)] shadow-[inset_0_0_0_1.5px_var(--color-line-2)] hover:bg-[var(--color-mint)]"
-            }`}
-          >
-            {localeNames[code]}
-          </button>
-        ))}
-      </nav>
+      <ChoicePills
+        aria-label={t.languageLabel}
+        className="mt-6"
+        options={LANGUAGES}
+        value={lang}
+        onValueChange={setPicked}
+      />
 
       <h1 className="mt-8 text-center text-[1.9rem] leading-[1.15]">{t.heading}</h1>
       <p className="mx-auto mt-3 max-w-[36ch] text-center text-[1.02rem] text-[var(--color-muted-ink)]">

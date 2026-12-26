@@ -5,11 +5,12 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, CircleAlert } from "@/design/icons";
 import { readWhileLive } from "@/design/live-read";
 import { Button } from "@/design/ui/button";
-import { CalendarDay } from "@/design/ui/calendar";
+import { CALENDAR_DAY_FOCUS } from "@/design/ui/calendar-bounds";
+import { DayCalendar } from "@/design/ui/calendar-pickers";
 import { Label } from "@/design/ui/label";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
-import { RadioGroup, RadioGroupItem } from "@/design/ui/radio-group";
-import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
+import { RadioGroup, Radio } from "@/design/ui/radio-group";
+import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import { readRescheduleTimes } from "@/domains/scheduling/actions";
 import type {
   WeekAppointmentDetail,
@@ -74,10 +75,10 @@ export function RescheduleFace({
         Move to
       </p>
       <div className="wgi-week-card-cal" role="group" aria-labelledby={dateId}>
-        <CalendarDay
+        <DayCalendar
           className="wgi-editor-cal"
           day={date}
-          min={today}
+          today={today}
           max={addDays(today, dayHorizon("booked"))}
           disabled={pending}
           onChange={setDate}
@@ -92,7 +93,7 @@ export function RescheduleFace({
       ) : slots.length === 0 ? (
         <p className="wgi-week-card-quiet">No open times that day.</p>
       ) : (
-        <ToggleGroup
+        <ToggleGroup<string>
           variant="time"
           className="wgi-week-card-times"
           aria-label="Open times"
@@ -104,9 +105,9 @@ export function RescheduleFace({
           }}
         >
           {slots.map((slot) => (
-            <ToggleGroupItem key={slot.startsAt} value={slot.time} className="wgi-week-card-time">
+            <Toggle key={slot.startsAt} value={slot.time} className="wgi-week-card-time">
               {practiceTime(slot.startsAt)}
-            </ToggleGroupItem>
+            </Toggle>
           ))}
         </ToggleGroup>
       )}
@@ -187,13 +188,12 @@ export function CancelFace({
           value={reason}
           disabled={pending}
           onValueChange={(value) => {
-            const picked = CANCEL_REASONS.find((row) => row === value);
-            if (picked !== undefined) setReason(picked);
+            if (value !== null) setReason(value);
           }}
         >
           {CANCEL_REASONS.map((row) => (
             <Label key={row} className="wgi-week-card-choice">
-              <RadioGroupItem value={row} />
+              <Radio value={row} />
               {row}
             </Label>
           ))}
@@ -210,12 +210,12 @@ export function CancelFace({
             value={after}
             disabled={pending}
             onValueChange={(value) => {
-              setAfter(value === "close" ? "close" : "call_again");
+              if (value !== null) setAfter(value);
             }}
           >
             <div className="wgi-week-card-choice-line">
               <Label className="wgi-week-card-choice">
-                <RadioGroupItem value="call_again" />
+                <Radio value="call_again" />
                 Call again on
               </Label>
               <CallAgainChip
@@ -229,7 +229,7 @@ export function CancelFace({
               />
             </div>
             <Label className="wgi-week-card-choice">
-              <RadioGroupItem value="close" />
+              <Radio value="close" />
               Close the request
             </Label>
           </RadioGroup>
@@ -263,7 +263,7 @@ export function CancelFace({
   );
 }
 
-/* The day to call again: a chip that opens the registry calendar beside
+/* The day to call again: a chip that opens a calendar beside
    it, the next weekday until staff pick another. */
 function CallAgainChip({
   day,
@@ -288,12 +288,18 @@ function CallAgainChip({
         {label}
         <ChevronDown width={12} height={12} />
       </PopoverTrigger>
-      <PopoverContent side="bottom" align="start" sideOffset={6} className="wgi-week-card-chip-cal">
+      <PopoverContent
+        side="bottom"
+        align="start"
+        sideOffset={6}
+        initialFocus={CALENDAR_DAY_FOCUS}
+        className="wgi-week-card-chip-cal"
+      >
         <PopoverTitle className="sr-only">Call again on</PopoverTitle>
-        <CalendarDay
+        <DayCalendar
           className="wgi-editor-cal"
           day={day}
-          min={today}
+          today={today}
           max={addDays(today, dayHorizon("no_answer"))}
           disabled={false}
           onChange={(next) => {

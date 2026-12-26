@@ -108,12 +108,12 @@
   transition: background-color var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-help-summary[data-panel-open] {
+.wgi-help-summary[data-open] {
   font-weight: 700;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .wgi-help-summary:not([data-panel-open]):hover {
+  .wgi-help-summary:not([data-open]):hover {
     background: var(--color-navy-50);
   }
 }
@@ -133,7 +133,7 @@
   transition: transform var(--motion-fast-duration) var(--motion-standard);
 }
 
-[data-panel-open] > .wgi-help-chevron {
+[data-open] > .wgi-help-chevron {
   transform: rotate(180deg);
 }
 

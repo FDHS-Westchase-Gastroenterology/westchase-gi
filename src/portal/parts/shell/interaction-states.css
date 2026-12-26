@@ -17,28 +17,27 @@
    fills. :where() keeps it at zero specificity: a control that must draw the
    ring inside its clipped box (a capsule, a list row, the list viewport) or
    as an underline (the filter search box) restates it beside its own rules.
+   A popup opens in place, inside the surface: the panel itself and a list's
+   options take focus without a ring, since the highlight marks the option.
+   One part of a time or date takes none either: the ring stands round the
+   whole field and a wash marks the part.
    This file is unlayered, so it outranks the amber outline in
-   portal-workbench.css and the site's base outline on the portaled
-   surfaces. */
-.wgi-home :where(a, button, input, [tabindex]):focus-visible,
-.wgi-schedule :where(a, button, input, [tabindex]):focus-visible,
-.wgi-activity :where(a, button, input, [tabindex]):focus-visible,
-.wgi-activity-popover :where(a, button, input, [tabindex]):focus-visible,
-.wgi-flyers :where(a, button, [tabindex]):focus-visible,
-.wgi-flyers-popover :where(a, button, [tabindex]):focus-visible,
-.wgi-help :where(a, button, input, [tabindex]):focus-visible,
-.wgi-help-popover :where(a, button, input, [tabindex]):focus-visible,
-[data-paint="card"]:where([data-slot="popover-content"])
-  :where(
-    a,
-    button,
-    input,
-    [role="checkbox"],
-    [role="radio"],
-    [data-slot="radio-group-item"],
-    [tabindex]
+   portal-workbench.css and the site's base outline. */
+:is(
+    .wgi-home,
+    .wgi-schedule,
+    .wgi-activity,
+    .wgi-activity-popover,
+    .wgi-flyers,
+    .wgi-flyers-popover,
+    .wgi-help,
+    .wgi-help-popover,
+    .wgi-sheet,
+    [data-paint="card"]:where([data-slot="popover-content"])
+  )
+  :where(a, button, input, [tabindex]):not(
+    :where([popover], [role="option"], [role^="menuitem"], [data-slot$="-input-segment"])
   ):focus-visible,
-.wgi-sheet :where(a, button, input, [tabindex]):focus-visible,
 .wgi-sheet:focus-visible {
   outline: none;
   box-shadow:
@@ -59,29 +58,20 @@
 .wgi-editor-apply:active:enabled,
 .wgi-record-save:active:enabled,
 .wgi-time-trigger:active:enabled,
-.wgi-record-follow > [data-slot="toggle-group-item"]:active:enabled,
+.wgi-record-follow > [data-slot="toggle"]:active:not([data-disabled]),
 .wgi-record-call:active,
 .wgi-record-close:active,
 .wgi-empty-clear:active,
 .wgi-sheet-close:active,
 .wgi-sheet-call:active,
-.wgi-booking-cal .rdp-day_button:active:enabled,
+.wgi-booking-cal
+  [data-slot="calendar-day"]:active:not([data-disabled])
+  > [data-slot="calendar-day-face"],
 .wgi-booking-action:active:enabled,
-.wgi-day-time:active:enabled,
+.wgi-day-time:active:not([data-disabled]),
 .wgi-day-use:active,
 .wgi-day-enter:active {
   transform: scale(0.98);
-}
-
-/* ---------- Text selection ----------
-   Amber, the portal's own (portal-workbench.css). The popover and the sheet
-   are portaled outside .portal-scope and would otherwise take the site's
-   base selection; they restate it here so a phone number reads the same
-   whether copied from the list, the card or the sheet. */
-[data-slot="popover-content"][data-paint="card"] ::selection,
-.wgi-sheet ::selection {
-  background: var(--color-amber-soft);
-  color: var(--color-navy-2);
 }
 
 /* ---------- Loading: one opacity loop, shared by every skeleton ---------- */
@@ -109,7 +99,7 @@
   .wgi-editor-apply:active:enabled,
   .wgi-record-save:active:enabled,
   .wgi-time-trigger:active:enabled,
-  .wgi-record-follow > [data-slot="toggle-group-item"]:active:enabled,
+  .wgi-record-follow > [data-slot="toggle"]:active:not([data-disabled]),
   .wgi-record-call:active,
   .wgi-record-close:active,
   .wgi-empty-clear:active,

@@ -1,22 +1,20 @@
 "use client";
 
-import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
-import { useEffect, useRef, useState } from "react";
+import { useShortcut } from "@ui-sdk/react/shortcuts";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { Phone, X } from "@/design/icons";
+import { sheetArrive, sheetAtOnce, sheetLeave } from "@/design/motion";
+import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/design/ui/dialog";
 import { isMailbox } from "@/platform/text/mailbox";
-
-import { useSheetResize } from "./full-record-sheet-geometry";
-import { closedByKeyboard, sheetStaysOpen } from "./sheet-coexistence";
 
 import "./request-record.css";
 
 /* The record sheet's frame, shared by Home's full record and the
    Schedule's patient and request records (issue #356): the right sheet,
-   undimmed and non-modal, with its resize grip, its dismissal policy, the
-   keyboard rule that an open or close from the keyboard is instant, and
-   the refit when the record on screen changes. What a record says sits
+   undimmed and non-modal, its dismissal, and the keyboard rule that an
+   open or close from the keyboard is instant. What a record says sits
    inside it; full-record-sheet.tsx tells the story of the surface. */
 
 export function RecordSheetFrame({
@@ -42,40 +40,35 @@ export function RecordSheetFrame({
 }>) {
   const [arrived, setArrived] = useState(false);
   const [leavingByKey, setLeavingByKey] = useState(false);
-  const { popup, mount, refit, beginResize, resizeByKey } = useSheetResize();
+  /* A close from outside the sheet (the card's toggle, the address) brings
+     the sheet no event to read, so the owner says through `instant`
+     whether it was the keyboard. */
+  const atOnce = (instant && (!arrived || !open)) || leavingByKey;
 
-  /* A retarget (another record opened while the sheet was up) keeps the
-     popup mounted, so the mount-time fit does not run again: refit once
-     the new record has taken its place, a frame later, on the base beat
-     that data-fitting gives a programmatic width change. */
-  const fittedFor = useRef<string | null>(null);
-  useEffect(() => {
-    const previous = fittedFor.current;
-    fittedFor.current = contentKey;
-    if (contentKey === null || previous === null || previous === contentKey) return undefined;
-    const frame = requestAnimationFrame(() => {
-      refit(popup.current);
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [contentKey, refit, popup]);
+  function leave(byKey: boolean): void {
+    setLeavingByKey(byKey);
+    onOpenChange(false);
+  }
+
+  /* The sheet sits beside the page, so it hears Escape itself only while it
+     holds focus. With focus on the page the key is the sheet's too; beside
+     an open card the card's row passes it on (sheet-coexistence.ts). */
+  useShortcut(
+    open ? "escape" : null,
+    () => {
+      leave(true);
+    },
+    { allowInInput: true },
+  );
 
   return (
-    <SheetPrimitive.Root
-      data-slot="sheet"
+    <Drawer
       open={open}
+      side="end"
       modal={false}
-      disablePointerDismissal
-      onOpenChange={(next, details) => {
-        /* Escape heard here is the sheet's own: a popup holding focus takes
-           the key on its onKeyDown and stops it there, and the card yields
-           document-level Escapes to the sheet while one is mounted
-           (sheet-coexistence.ts). A history popover beside the sheet takes
-           the Escape first. */
-        if (!next && sheetStaysOpen(details)) return;
-        if (!next) setLeavingByKey(closedByKeyboard(details));
-        onOpenChange(next);
+      physics={atOnce ? sheetAtOnce : open ? sheetArrive : sheetLeave}
+      onOpenChange={(next, { source }) => {
+        if (!next) leave(source === "keyboard");
       }}
       onOpenChangeComplete={(next) => {
         setArrived(next);
@@ -86,64 +79,41 @@ export function RecordSheetFrame({
       }}
     >
       {contentKey === null ? null : (
-        <SheetPrimitive.Portal>
-          <SheetPrimitive.Popup
-            ref={mount}
-            id="wgi-full-record"
-            data-slot="sheet-content"
-            data-side="right"
-            /* A close from outside the sheet (the card's toggle, the address)
-               carries no Base UI change details for closedByKeyboard to read,
-               so the owner says through `instant` whether it was the keyboard. */
-            data-instant={(instant && (!arrived || !open)) || leavingByKey ? "keyboard" : undefined}
-            className="wgi-sheet"
-            /* Focus lands on the sheet itself, which reads its title, not on
-               the resize grip that happens to come first in the tab order. */
-            initialFocus={popup}
-            finalFocus={finalFocus}
-          >
-            <div className="wgi-sheet-surface">
-              <button
-                type="button"
-                className="wgi-sheet-grip"
-                aria-label="Resize the full record panel"
-                title="Drag, or press the arrow keys, to resize"
-                onPointerDown={beginResize}
-                onKeyDown={resizeByKey}
-              >
-                <span aria-hidden="true" />
-              </button>
-              {/* Keyed by the record on screen: a retarget remounts the
-                  content and its settle replays, the cue that the selection
-                  changed. The grip stays outside — it is the surface's own
-                  affordance, not the record's. */}
-              <div className="wgi-sheet-content" key={contentKey}>
-                {children}
-              </div>
-            </div>
-          </SheetPrimitive.Popup>
-        </SheetPrimitive.Portal>
+        <DrawerContent
+          id="wgi-full-record"
+          className="wgi-sheet"
+          data-instant={atOnce ? "" : undefined}
+          /* The record is there to be read and copied: a pointer dragged
+             across it selects text rather than moving the sheet. */
+          data-drawer-no-drag=""
+          /* Focus lands on the sheet itself, which reads its title. */
+          initialFocus="content"
+          finalFocus={finalFocus}
+        >
+          {/* Keyed by the record on screen: a retarget remounts the
+              content and its settle replays, the cue that the selection
+              changed. */}
+          <div className="wgi-sheet-content" key={contentKey}>
+            {children}
+          </div>
+        </DrawerContent>
       )}
-    </SheetPrimitive.Root>
+    </Drawer>
   );
 }
 
-/* The header's first line: the name and the close. Base UI's Title renders
-   an <h2> itself, and the sheet is named by it: the patient, and, for a
-   screen reader, what this surface is. */
+/* The header's first line: the name and the close. The sheet is named by
+   the title: the patient, and, for a screen reader, what this surface is. */
 export function SheetTitleRow({ name }: Readonly<{ name: string }>) {
   return (
     <>
-      <SheetPrimitive.Title data-slot="sheet-title" className="wgi-sheet-name">
+      <DrawerTitle className="wgi-sheet-name">
         <span className="sr-only">Full record: </span>
         <span data-ui-redact="patient-name">{name}</span>
-      </SheetPrimitive.Title>
-      <SheetPrimitive.Close
-        data-slot="sheet-close"
-        render={<button type="button" className="wgi-sheet-close" aria-label="Close full record" />}
-      >
+      </DrawerTitle>
+      <DrawerClose className="wgi-sheet-close" aria-label="Close full record">
         <X width={16} height={16} />
-      </SheetPrimitive.Close>
+      </DrawerClose>
     </>
   );
 }

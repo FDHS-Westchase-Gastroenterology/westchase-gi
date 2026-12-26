@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { PlainButton } from "@/design/ui/button";
 import { isDefaultView } from "@/domains/requests/contract/filters";
 import type { ActiveFilter } from "@/domains/requests/contract/filters";
 import { emptyStateMessage, requestCount } from "@/domains/requests/contract/home-line";
@@ -57,9 +58,9 @@ export function FilterEmptyState({
           No new requests and no calls due. {requestCount(lines.length)} wait on a later date or are
           already handled.
         </p>
-        <button type="button" className="wgi-empty-clear" onClick={onShowAll}>
+        <PlainButton className="wgi-empty-clear" onClick={onShowAll}>
           Show all requests
-        </button>
+        </PlainButton>
       </div>
     );
   }
@@ -71,9 +72,9 @@ export function FilterEmptyState({
     >
       <h2>No results</h2>
       <p>{emptyStateMessage(lines, active, nowMs)}</p>
-      <button type="button" className="wgi-empty-clear" onClick={onClear}>
+      <PlainButton className="wgi-empty-clear" onClick={onClear}>
         Clear filters
-      </button>
+      </PlainButton>
     </div>
   );
 }

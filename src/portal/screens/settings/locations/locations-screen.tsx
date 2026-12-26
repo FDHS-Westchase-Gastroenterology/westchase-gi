@@ -1,9 +1,9 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { ExternalLink, MapPin } from "@/design/icons";
 import { Button } from "@/design/ui/button";

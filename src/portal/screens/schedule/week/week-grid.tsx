@@ -1,11 +1,10 @@
 "use client";
 
-import { Tooltip } from "@base-ui/react/tooltip";
 import Link from "next/link";
-import type { KeyboardEvent } from "react";
 
+import type { PopoverController, TooltipController } from "@/design/ui/controllers";
 import { PopoverTrigger } from "@/design/ui/popover";
-import type { PopoverHandle } from "@/design/ui/popover-behavior";
+import { TooltipTrigger } from "@/design/ui/tooltip";
 import { rememberWeekProvider } from "@/domains/scheduling/actions";
 import { dayTitle } from "@/platform/time/week-calendar";
 import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
@@ -24,6 +23,8 @@ import { useMinuteClock } from "@/portal/screens/schedule/navigation/schedule-to
 import type { CssVars } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 import { useOpenRecordVisits } from "@/portal/screens/schedule/search/schedule-people";
 
+import type { createLevelAnchor } from "./level-anchor";
+
 import "@/portal/screens/schedule/schedule.css";
 import "./schedule-week.css";
 
@@ -31,25 +32,24 @@ import "./schedule-week.css";
    day — a strip for a day without hours, lanes for each provider shown,
    and a trigger per cell that opens the one shared card. Its tooltips and
    card are the view's own (schedule-week.tsx), reached through the
-   handles in `Grid`. */
-
-type TipSide = "top" | "bottom" | "left" | "right";
+   controllers in `Grid`. */
 
 export interface TipPayload {
   readonly lines: readonly string[];
-  readonly side: TipSide;
+  /** Where a tall target's tooltip stands; a cell's is always above it. */
+  readonly side?: "bottom" | "left" | "right";
 }
 
-/** What every piece of the grid shares: the week, the handles, and the
-    keyboard flag the card reads. `band` is the tooltip of the tall
-    targets, strips and Off lanes, which follows the pointer's height. */
+/** What every piece of the grid shares: the week and the controllers.
+    `band` is the tooltip of the tall targets, strips and Off lanes, which
+    stands level with the pointer through `level`. */
 export interface Grid {
   readonly view: ScheduleWeek;
   readonly baseId: string;
-  readonly tip: Tooltip.Handle<TipPayload>;
-  readonly band: Tooltip.Handle<TipPayload>;
-  readonly card: PopoverHandle<WeekCardPayload>;
-  readonly onKeyed: (keyed: boolean) => void;
+  readonly tip: TooltipController<TipPayload>;
+  readonly band: TooltipController<TipPayload>;
+  readonly level: ReturnType<typeof createLevelAnchor>;
+  readonly card: PopoverController<WeekCardPayload>;
 }
 
 function place(values: Readonly<Record<`--${string}`, number>>): CssVars {
@@ -108,9 +108,10 @@ function WeekStrip({
   first,
 }: Readonly<{ grid: Grid; column: Extract<WeekColumn, { kind: "strip" }>; first: boolean }>) {
   return (
-    <Tooltip.Trigger
-      handle={grid.band}
+    <TooltipTrigger
+      controller={grid.band}
       payload={{ lines: [column.hint], side: first ? "right" : "left" }}
+      onPointerMove={grid.level.follow}
       render={<div role="group" aria-label={column.label} className="wgi-week-strip" />}
     >
       <span className="wgi-week-strip-day" aria-hidden="true">
@@ -118,7 +119,7 @@ function WeekStrip({
         <br />
         {column.day}
       </span>
-    </Tooltip.Trigger>
+    </TooltipTrigger>
   );
 }
 
@@ -182,10 +183,11 @@ function WeekDay({
         {view.compare
           ? column.lanes.map((lane, laneIndex) =>
               lane.off ? (
-                <Tooltip.Trigger
+                <TooltipTrigger
                   key={`off:${lane.providerId}`}
-                  handle={grid.band}
+                  controller={grid.band}
                   payload={{ lines: [lane.offLabel], side: "bottom" }}
+                  onPointerMove={grid.level.follow}
                   render={
                     <span
                       className="wgi-week-off"
@@ -195,7 +197,7 @@ function WeekDay({
                   }
                 >
                   Off
-                </Tooltip.Trigger>
+                </TooltipTrigger>
               ) : null,
             )
           : null}
@@ -218,9 +220,9 @@ function WeekDay({
    provider's week alone. */
 function LaneLabel({ grid, lane }: Readonly<{ grid: Grid; lane: WeekLane }>) {
   return (
-    <Tooltip.Trigger
-      handle={grid.tip}
-      payload={{ lines: [lane.name], side: "top" }}
+    <TooltipTrigger
+      controller={grid.tip}
+      payload={{ lines: [lane.name] }}
       render={
         <Link
           href={weekHref(grid.view.weekStart, [lane.providerId])}
@@ -233,28 +235,22 @@ function LaneLabel({ grid, lane }: Readonly<{ grid: Grid; lane: WeekLane }>) {
       }
     >
       <span className="wgi-week-lane-name">{lane.surname}</span>
-    </Tooltip.Trigger>
+    </TooltipTrigger>
   );
 }
 
-/* Every cell opens the one card through the shared handle. */
+/* Every cell opens the one card through the shared controller. */
 function WeekCellTrigger({ grid, cell }: Readonly<{ grid: Grid; cell: WeekCell }>) {
   const recordOpen = useOpenRecordVisits();
   const shared = {
     id: `${grid.baseId}-${cell.kind === "appointment" ? cell.id : cell.key}`,
-    handle: grid.card,
+    controller: grid.card,
     payload:
       cell.kind === "appointment"
         ? ({ kind: "appointment", cell } as const)
         : ({ kind: "open", cell } as const),
     "aria-label": cell.label,
     style: place({ "--top": cell.top, "--height": cell.height, "--lane": cell.lane }),
-    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
-      if (event.key === "Enter" || event.key === " ") grid.onKeyed(true);
-    },
-    onPointerDown: () => {
-      grid.onKeyed(false);
-    },
   };
   if (cell.kind === "open")
     return (
@@ -277,13 +273,13 @@ function WeekCellTrigger({ grid, cell }: Readonly<{ grid: Grid; cell: WeekCell }
       </PopoverTrigger>
     );
   return (
-    <Tooltip.Trigger
-      handle={grid.tip}
-      payload={{ lines: cell.tooltip, side: "top" }}
+    <TooltipTrigger
+      controller={grid.tip}
+      payload={{ lines: cell.tooltip }}
       render={<PopoverTrigger {...attrs} />}
     >
       <AppointmentBody cell={cell} compare />
-    </Tooltip.Trigger>
+    </TooltipTrigger>
   );
 }
 

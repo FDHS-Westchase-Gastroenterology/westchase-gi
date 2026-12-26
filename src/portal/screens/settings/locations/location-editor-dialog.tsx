@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Field, FieldGroup, FieldLabel } from "@/design/ui/field";
+import { FieldGroup, FieldLegend, FieldSet } from "@/design/ui/field";
 import { Switch } from "@/design/ui/switch";
 import type {
   SettingsAdjusted,
@@ -76,7 +76,6 @@ interface Address {
 }
 
 function textField(
-  id: string,
   label: string,
   value: string,
   maxLength: number,
@@ -85,14 +84,13 @@ function textField(
 ) {
   return (
     <TextField
-      id={id}
       label={label}
       data-initial-focus={extra.initialFocus === true || undefined}
       required
       maxLength={maxLength}
       autoComplete="off"
       inputMode={extra.numeric === true ? "numeric" : undefined}
-      aria-invalid={extra.invalid === true}
+      invalid={extra.invalid === true}
       value={value}
       onChange={onChange}
     />
@@ -107,7 +105,6 @@ function AddressFields({
   return (
     <>
       {textField(
-        "location-name-input",
         "Name",
         address.name,
         120,
@@ -116,18 +113,17 @@ function AddressFields({
         },
         { initialFocus: true },
       )}
-      {textField("location-street-input", "Street", address.street, 200, (street) => {
+      {textField("Street", address.street, 200, (street) => {
         onChange({ ...address, street });
       })}
       <div className="settings-location-address">
-        {textField("location-city-input", "City", address.city, 120, (city) => {
+        {textField("City", address.city, 120, (city) => {
           onChange({ ...address, city });
         })}
-        {textField("location-region-input", "State", address.region, 60, (region) => {
+        {textField("State", address.region, 60, (region) => {
           onChange({ ...address, region });
         })}
         {textField(
-          "location-postal-input",
           "ZIP",
           address.postal,
           10,
@@ -149,9 +145,11 @@ function OfficeHoursField({
   onChange: (weekday: number, next: Partial<DayHours>) => void;
 }>) {
   return (
-    <Field>
-      <FieldLabel id="location-hours-label">Office hours</FieldLabel>
-      <ul aria-labelledby="location-hours-label" className="settings-office-hours">
+    <FieldSet>
+      <FieldLegend variant="label" className="mb-2 leading-snug font-semibold text-ink">
+        Office hours
+      </FieldLegend>
+      <ul className="settings-office-hours">
         {WEEK_ORDER.map((weekday) => {
           const day = hours.get(weekday);
           if (day === undefined) return null;
@@ -191,7 +189,7 @@ function OfficeHoursField({
           );
         })}
       </ul>
-    </Field>
+    </FieldSet>
   );
 }
 
@@ -402,11 +400,13 @@ export function LocationEditorDialog({
           submitLabel={
             pending ? "Saving…" : review === null ? "Save" : "Save and update their hours"
           }
-          cancelLabel={review === null ? "Cancel" : "Back"}
-          onCancel={() => {
-            if (review === null) leave();
-            else setReview(null);
-          }}
+          onBack={
+            review === null
+              ? undefined
+              : () => {
+                  setReview(null);
+                }
+          }
         />
       }
     >

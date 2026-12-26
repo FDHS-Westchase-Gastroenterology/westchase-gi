@@ -1,4 +1,11 @@
-import { NativeSelect } from "@/design/ui/native-select";
+import { Field } from "@/design/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectOptions,
+  SelectTrigger,
+  SelectValue,
+} from "@/design/ui/select";
 import { clockOf } from "@/domains/scheduling/hours";
 
 import { QUARTERS } from "./settings-model";
@@ -7,7 +14,7 @@ function MinuteSelect({
   label,
   value,
   choices,
-  invalid,
+  invalid = false,
   onChange,
 }: Readonly<{
   label: string;
@@ -16,22 +23,24 @@ function MinuteSelect({
   invalid?: boolean;
   onChange: (minute: number) => void;
 }>) {
+  const items = choices.map((minute) => ({ value: String(minute), label: clockOf(minute) }));
   return (
-    <NativeSelect
-      aria-label={label}
-      aria-invalid={invalid}
-      className="settings-time-select"
-      value={value}
-      onChange={(event) => {
-        onChange(Number(event.target.value));
-      }}
-    >
-      {choices.map((minute) => (
-        <option key={minute} value={minute}>
-          {clockOf(minute)}
-        </option>
-      ))}
-    </NativeSelect>
+    <Field invalid={invalid} className="contents">
+      <Select
+        items={items}
+        value={String(value)}
+        onValueChange={(next) => {
+          if (next !== null) onChange(Number(next));
+        }}
+      >
+        <SelectTrigger aria-label={label} className="settings-time-select">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectOptions items={items} />
+        </SelectContent>
+      </Select>
+    </Field>
   );
 }
 
@@ -41,7 +50,7 @@ export function HoursSelects({
   until,
   labels,
   choices = { from: QUARTERS.slice(0, -1), until: QUARTERS.slice(1) },
-  invalid,
+  invalid = false,
   onFrom,
   onUntil,
 }: Readonly<{

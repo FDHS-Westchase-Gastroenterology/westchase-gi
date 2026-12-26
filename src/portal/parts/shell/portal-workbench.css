@@ -160,7 +160,7 @@
     position: relative;
   }
 
-  .portal-account-menu > summary {
+  .portal-account-trigger {
     display: grid;
     width: 2.75rem;
     height: 2.75rem;
@@ -172,11 +172,12 @@
     color: var(--color-navy);
   }
 
-  .portal-account-menu > summary::-webkit-details-marker {
+  .portal-account-trigger::-webkit-details-marker {
     display: none;
   }
 
-  .portal-account-menu[open] > summary {
+  .portal-account-menu[open] > .portal-account-trigger,
+  .portal-account-trigger[data-open] {
     border-color: var(--color-teal-ink);
     background: var(--color-mint);
   }
@@ -1086,11 +1087,6 @@
     padding-block-start: 1rem;
   }
 
-  .portal-request-form-footer a[aria-disabled="true"] {
-    pointer-events: none;
-    opacity: 0.55;
-  }
-
   /* A5: the discard question, asked in place of the footer on solid coral
      paper. It crossfades in on the fast beat. */
   .portal-request-discard {
@@ -1155,79 +1151,54 @@
      wasted on it, and the quick fade finishes "it's here" while the spring
      settles the travel. It leaves faster than it came, along a shorter
      version of the same path. Transitions rather than keyframes, so a close
-     during the entrance reverses from wherever the surface is, and
-     `allow-discrete` holds the dialog in the top layer while it leaves.
-     Modals stay centered — they answer the whole sheet, not one trigger. */
+     during the entrance reverses from wherever the surface is. The kit's
+     dialog (ui/dialog) holds the paper centered over the page and in place
+     while it leaves, and says which way it is going in data-starting-style
+     and data-ending-style. Modals stay centered — they answer the whole
+     sheet, not one trigger. */
   .portal-confirm-dialog {
     width: min(92vw, 28rem);
     max-height: min(90dvh, 32rem);
-    margin: auto;
     overflow: auto;
-    border: 0;
     border-radius: var(--radius-lg);
     background: white;
-    padding: 0;
     color: var(--color-ink);
     box-shadow: var(--shadow-card);
-    opacity: 1;
-    transform: none;
     transition:
       opacity var(--pm-exit-duration) var(--pm-exit),
-      transform var(--pm-exit-duration) var(--pm-exit),
-      display var(--pm-exit-duration) allow-discrete,
-      overlay var(--pm-exit-duration) allow-discrete;
+      transform var(--pm-spring-duration) var(--pm-spring);
   }
 
-  .portal-confirm-dialog:not([open]) {
-    display: none;
+  .portal-confirm-dialog[data-starting-style] {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.97);
+  }
+
+  .portal-confirm-dialog[data-ending-style] {
     opacity: 0;
     transform: translateY(0.4rem) scale(0.985);
-  }
-
-  .portal-confirm-dialog[open] {
     transition:
       opacity var(--pm-exit-duration) var(--pm-exit),
-      transform var(--pm-spring-duration) var(--pm-spring),
-      display var(--pm-spring-duration) allow-discrete,
-      overlay var(--pm-spring-duration) allow-discrete;
-  }
-
-  @starting-style {
-    .portal-confirm-dialog[open] {
-      opacity: 0;
-      transform: translateY(0.75rem) scale(0.97);
-    }
+      transform var(--pm-exit-duration) var(--pm-exit);
   }
 
   /* The scrim is plain dim: focus comes from the paper rising, not glass. */
-  .portal-confirm-dialog::backdrop {
+  .portal-dialog-backdrop {
     background: rgba(20, 32, 45, 0.48);
+    transition: opacity var(--pm-scrim-duration) var(--pm-exit);
+  }
+
+  .portal-dialog-backdrop:is([data-starting-style], [data-ending-style]) {
     opacity: 0;
-    transition:
-      opacity var(--pm-exit-duration) var(--pm-exit),
-      display var(--pm-exit-duration) allow-discrete,
-      overlay var(--pm-exit-duration) allow-discrete;
   }
 
-  .portal-confirm-dialog[open]::backdrop {
-    opacity: 1;
-    transition:
-      opacity var(--pm-scrim-duration) var(--pm-exit),
-      display var(--pm-scrim-duration) allow-discrete,
-      overlay var(--pm-scrim-duration) allow-discrete;
+  .portal-dialog-backdrop[data-ending-style] {
+    transition-duration: var(--pm-exit-duration);
   }
 
-  @starting-style {
-    .portal-confirm-dialog[open]::backdrop {
-      opacity: 0;
-    }
-  }
-
-  /* Set before opening or in click capture before a descendant closes the
-     dialog. Removing the transition properties also skips the backdrop and
-     stays instant when reduced-motion rules override transition-duration. */
-  .portal-confirm-dialog[data-instant],
-  .portal-confirm-dialog[data-instant]::backdrop {
+  /* The keyboard acted (ui/keyed-popup). Without a transition at all it
+     stays instant when reduced-motion rules set a duration. */
+  :is(.portal-confirm-dialog, .portal-dialog-backdrop)[data-instant] {
     transition: none;
   }
 
@@ -1322,17 +1293,10 @@
      layer, and it reads as a fix that is doing nothing. */
   @media (prefers-reduced-motion: reduce) {
     .portal-confirm-dialog,
-    .portal-confirm-dialog[open],
-    .portal-confirm-dialog:not([open]) {
+    .portal-confirm-dialog:is([data-starting-style], [data-ending-style]) {
       transform: none;
       transition-duration: 120ms;
       transition-timing-function: ease-out;
-    }
-
-    @starting-style {
-      .portal-confirm-dialog[open] {
-        transform: none;
-      }
     }
   }
 
@@ -1519,8 +1483,8 @@
 }
 
 /* ---------- Glass sheets (issue #332, section 1) ----------
-   Add request, Print requests and the type editor are native dialogs wearing the confirm
-   dialog's motion grammar (portal-workbench.css) and this material: a lit,
+   Add request, Print requests and the Settings editors wear the confirm
+   dialog's motion grammar (above) and this material: a lit,
    frosted slab rather than paper. The slab runs glass-top at 76% to
    glass-bottom at 66% under a 36px frost, a 1px rim brightest at the top,
    and two shadows in the navy-slate it floats over. Everything a person
@@ -1533,9 +1497,9 @@
 /* The glass inks: the slab runs top to
    bottom under the frost; solid is its Reduce Transparency stand-in; the
    shadow and scrim are the navy-slate the sheet floats over. Declared on the
-   backdrop too, which does not inherit from its dialog in every browser. */
+   backdrop too, which is a sibling of its sheet. */
 .wgi-glass-sheet,
-.wgi-glass-sheet::backdrop {
+.wgi-glass-backdrop {
   --wgi-glass-top: #fafcfd;
   --wgi-glass-bottom: #eef3f7;
   --wgi-glass-solid: #eef2f5;
@@ -1545,7 +1509,7 @@
 
 @media (color-gamut: p3) {
   .wgi-glass-sheet,
-  .wgi-glass-sheet::backdrop {
+  .wgi-glass-backdrop {
     --wgi-glass-top: color(display-p3 0.98 0.988 0.992);
     --wgi-glass-bottom: color(display-p3 0.933 0.953 0.969);
     --wgi-glass-solid: color(display-p3 0.933 0.949 0.961);
@@ -1554,6 +1518,9 @@
   }
 }
 
+/* The frost forms on the same spring as the rise, so the sheet reads as a
+   material arriving rather than a pane fading in, and it leaves with the
+   sheet's own fade. */
 .wgi-glass-sheet {
   --wgi-glass-frost: blur(36px) saturate(185%) brightness(106%);
   --wgi-glass-edge:
@@ -1563,6 +1530,8 @@
   --btn-radius: 999px;
   --btn-lift: 0px;
   --btn-hover-shadow: none;
+  display: flex;
+  flex-direction: column;
   width: min(92vw, 35rem);
   max-height: min(94dvh, 52rem);
   overflow: hidden;
@@ -1577,26 +1546,17 @@
   backdrop-filter: var(--wgi-glass-frost);
 }
 
-/* Only while open: the closed dialog keeps the grammar's display: none. */
-.wgi-glass-sheet[open] {
-  display: flex;
-  flex-direction: column;
-  /* The frost forms on the same spring as the rise, so the sheet reads as
-     a material arriving rather than a pane fading in. */
+.wgi-glass-sheet:not([data-instant], [data-ending-style]) {
   transition:
     opacity var(--pm-exit-duration) var(--pm-exit),
     transform var(--pm-spring-duration) var(--pm-spring),
     backdrop-filter var(--pm-spring-duration) var(--pm-spring),
-    -webkit-backdrop-filter var(--pm-spring-duration) var(--pm-spring),
-    display var(--pm-spring-duration) allow-discrete,
-    overlay var(--pm-spring-duration) allow-discrete;
+    -webkit-backdrop-filter var(--pm-spring-duration) var(--pm-spring);
 }
 
-@starting-style {
-  .wgi-glass-sheet[open] {
-    -webkit-backdrop-filter: blur(0) saturate(100%) brightness(100%);
-    backdrop-filter: blur(0) saturate(100%) brightness(100%);
-  }
+.wgi-glass-sheet[data-starting-style] {
+  -webkit-backdrop-filter: blur(0) saturate(100%) brightness(100%);
+  backdrop-filter: blur(0) saturate(100%) brightness(100%);
 }
 
 /* The rim: a 1px inside stroke with a vertical gradient, drawn as a masked
@@ -1620,14 +1580,8 @@
 }
 
 /* A light dim, no blur: the frost is the sheet's, never the scrim's. */
-.wgi-glass-sheet::backdrop {
+.wgi-glass-backdrop {
   background: color-mix(in srgb, var(--wgi-glass-scrim) 18%, transparent);
-}
-
-/* Restated beside the transition above, which outranks the grammar's. */
-.wgi-glass-sheet[data-instant],
-.wgi-glass-sheet[data-instant]::backdrop {
-  transition: none;
 }
 
 .wgi-glass-sheet-header {
@@ -1766,7 +1720,7 @@
 /* Reduce Transparency: the same slab and rim, solid, no frost. */
 @media (prefers-reduced-transparency: reduce) {
   .wgi-glass-sheet,
-  .wgi-glass-sheet[open] {
+  .wgi-glass-sheet[data-starting-style] {
     background: var(--wgi-glass-solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -1790,11 +1744,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  @starting-style {
-    .wgi-glass-sheet[open] {
-      -webkit-backdrop-filter: var(--wgi-glass-frost);
-      backdrop-filter: var(--wgi-glass-frost);
-    }
+  .wgi-glass-sheet[data-starting-style] {
+    -webkit-backdrop-filter: var(--wgi-glass-frost);
+    backdrop-filter: var(--wgi-glass-frost);
   }
 
   .wgi-glass-sheet [data-glass]:active {

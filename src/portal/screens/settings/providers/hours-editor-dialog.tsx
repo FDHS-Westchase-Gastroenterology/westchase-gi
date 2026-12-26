@@ -3,10 +3,17 @@
 import { useState } from "react";
 
 import { Plus, X } from "@/design/icons";
-import { CalendarDay } from "@/design/ui/calendar";
+import { PlainButton } from "@/design/ui/button";
+import { DayCalendar } from "@/design/ui/calendar-pickers";
 import { Checkbox } from "@/design/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
-import { NativeSelect } from "@/design/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectOptions,
+  SelectTrigger,
+  SelectValue,
+} from "@/design/ui/select";
 import { Switch } from "@/design/ui/switch";
 import type {
   SchedulingSettings,
@@ -110,24 +117,34 @@ function BlockRow({
   const which = index === 0 ? day : `${day}, later`;
   const location = locations.find((each) => each.id === block.locationId);
   const office = officeDay(location, weekday) ?? { open: 0, close: 24 * 60 };
+  const offices = locations.map((each) => {
+    const closed = officeDay(each, weekday) === null;
+    return {
+      value: each.id,
+      label: `${placeName(each)}${closed ? " (closed)" : ""}`,
+      disabled: closed,
+    };
+  });
   return (
     <div className="settings-hours-block">
-      <NativeSelect
-        aria-label={`${which}: office`}
-        className="settings-time-select settings-hours-office"
+      <Select
+        items={offices}
         value={block.locationId}
-        onChange={(event) => {
-          const next = locations.find((each) => each.id === event.target.value);
+        onValueChange={(id) => {
+          const next = locations.find((each) => each.id === id);
           if (next !== undefined) onChange(moveBlock(block, next));
         }}
       >
-        {locations.map((each) => (
-          <option key={each.id} value={each.id} disabled={officeDay(each, weekday) === null}>
-            {placeName(each)}
-            {officeDay(each, weekday) === null ? " (closed)" : ""}
-          </option>
-        ))}
-      </NativeSelect>
+        <SelectTrigger
+          aria-label={`${which}: office`}
+          className="settings-time-select settings-hours-office"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectOptions items={offices} />
+        </SelectContent>
+      </Select>
       {block.followsOffice ? (
         <span className="settings-hours-office-times">{clockRange(openMinute, closeMinute)}</span>
       ) : (
@@ -148,14 +165,13 @@ function BlockRow({
         />
       )}
       {onRemove === null ? null : (
-        <button
-          type="button"
+        <PlainButton
           className="settings-row-more"
           aria-label={`Remove ${day}'s later hours`}
           onClick={onRemove}
         >
           <X aria-hidden="true" className="size-3.5" />
-        </button>
+        </PlainButton>
       )}
     </div>
   );
@@ -174,31 +190,35 @@ function StartField({
   onChange: (day: string) => void;
 }>) {
   const [picking, setPicking] = useState(false);
+  const starts = [
+    ...startChoices(today, startsOn).map(([value, label]) => ({ value, label })),
+    { value: ANOTHER_DAY, label: "Another day…" },
+  ];
   return (
     <Field>
-      <FieldLabel htmlFor="hours-starts-on">Starting</FieldLabel>
-      <NativeSelect
-        id="hours-starts-on"
-        data-initial-focus
+      <FieldLabel>Starting</FieldLabel>
+      <Select
+        items={starts}
         value={picking ? ANOTHER_DAY : startsOn}
-        onChange={(event) => {
-          const picked = event.target.value === ANOTHER_DAY;
+        onValueChange={(next) => {
+          if (next === null) return;
+          const picked = next === ANOTHER_DAY;
           setPicking(picked);
-          if (!picked) onChange(event.target.value);
+          if (!picked) onChange(next);
         }}
       >
-        {startChoices(today, startsOn).map(([day, label]) => (
-          <option key={day} value={day}>
-            {label}
-          </option>
-        ))}
-        <option value={ANOTHER_DAY}>Another day…</option>
-      </NativeSelect>
+        <SelectTrigger data-initial-focus>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectOptions items={starts} />
+        </SelectContent>
+      </Select>
       {picking ? (
-        <CalendarDay
+        <DayCalendar
           className="settings-span-calendar"
           day={startsOn}
-          min={today}
+          today={today}
           max={addDays(today, 366)}
           disabled={false}
           onChange={(day) => {
@@ -274,8 +294,7 @@ function DayEditor({
           />
         ))}
         {later === null || blocks.length >= 3 ? null : (
-          <button
-            type="button"
+          <PlainButton
             className="settings-text-command self-start"
             onClick={() => {
               onChange([...blocks, later]);
@@ -283,7 +302,7 @@ function DayEditor({
           >
             <Plus aria-hidden="true" className="size-3.5" />
             Add hours later in the day
-          </button>
+          </PlainButton>
         )}
         {first === undefined ? null : (
           <label className="settings-hours-follow">
@@ -292,7 +311,9 @@ function DayEditor({
               disabled={!canFollow}
               onCheckedChange={(checked) => {
                 onChange(
-                  checked ? [officeBlock(first, locations)] : [{ ...first, followsOffice: false }],
+                  checked === true
+                    ? [officeBlock(first, locations)]
+                    : [{ ...first, followsOffice: false }],
                 );
               }}
             />
@@ -393,11 +414,13 @@ export function HoursEditorDialog({
           submitLabel={
             pending ? "Saving…" : conflicts === null ? "Save hours" : "Save and keep them booked"
           }
-          cancelLabel={conflicts === null ? "Cancel" : "Back"}
-          onCancel={() => {
-            if (conflicts === null) onClose();
-            else setConflicts(null);
-          }}
+          onBack={
+            conflicts === null
+              ? undefined
+              : () => {
+                  setConflicts(null);
+                }
+          }
         />
       }
     >

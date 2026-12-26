@@ -1,18 +1,30 @@
 "use client";
 
-import { cn } from "cn";
 import { useState } from "react";
-import type { ComponentProps, ReactNode, RefObject } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
-import { keepTabInDialog, showModalWithInitialFocus } from "@/design/dialog-focus";
 import { Button } from "@/design/ui/button";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  Dialog,
+  DialogClose,
+  DialogDescription,
+  DialogTitle,
+} from "@/design/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
+import { PortalDialogContent, PortalQuestionContent } from "@/portal/parts/shell/portal-dialog";
 
-/* Settings window modals and form controls on native <dialog>: plain modals
-   (`FormDialog`, `ConfirmDialog`), glass sheets (`SettingsSheet`,
-   `SheetActions`), inline notice (`SettingsError`), and labeled text inputs
-   (`TextField`). */
+/* Settings window modals and form controls: plain modals (`FormDialog`,
+   `ConfirmDialog`), glass sheets (`SettingsSheet`, `SheetActions`), inline
+   notice (`SettingsError`), and labeled text inputs (`TextField`).
+
+   A screen mounts one to open it. Closed by its own buttons or Escape it
+   animates away first and then says so through `onClose`, which unmounts
+   it; focus opens on the control that carries `data-initial-focus`. */
 
 /** What went wrong with a change, said beside it. */
 export function SettingsError({ message }: Readonly<{ message: string | null }>) {
@@ -23,53 +35,33 @@ export function SettingsError({ message }: Readonly<{ message: string | null }>)
   );
 }
 
-/** A labeled line of text in a Settings dialog. Pass `error` and/or `description` for managed
-    `aria-invalid` / `aria-describedby` wiring, or `children` for custom markup beneath the input. */
+/** A labeled line of text in a Settings dialog. An `error` takes the description's place and marks
+    the line; `invalid` marks it alone. */
 export function TextField({
-  id,
   label,
-  error,
+  error = null,
+  invalid = error !== null,
   description,
   onChange,
-  children,
-  "aria-invalid": ariaInvalid,
-  "aria-describedby": ariaDescribedBy,
   ...input
 }: Readonly<
-  Omit<ComponentProps<typeof Input>, "id" | "onChange" | "children" | "aria-invalid"> & {
-    id: string;
+  Omit<ComponentProps<typeof Input>, "onChange"> & {
     label: ReactNode;
     error?: string | null;
+    invalid?: boolean;
     description?: ReactNode;
-    "aria-invalid"?: boolean | undefined;
     onChange: (value: string) => void;
-    children?: ReactNode;
   }
 >) {
-  const hasError = error !== undefined && error !== null;
-  const invalid = ariaInvalid ?? (hasError || undefined);
-  const describedBy =
-    ariaDescribedBy ??
-    (hasError ? `${id}-error` : description !== undefined ? `${id}-hint` : undefined);
-
   return (
-    <Field data-invalid={invalid === true || undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        aria-invalid={invalid}
-        aria-describedby={describedBy}
-        {...input}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
-      {hasError ? (
-        <FieldError id={`${id}-error`}>{error}</FieldError>
+    <Field invalid={invalid}>
+      <FieldLabel>{label}</FieldLabel>
+      <Input {...input} onValueChange={onChange} />
+      {error !== null ? (
+        <FieldError>{error}</FieldError>
       ) : description !== undefined ? (
-        <FieldDescription id={`${id}-hint`}>{description}</FieldDescription>
+        <FieldDescription>{description}</FieldDescription>
       ) : null}
-      {children}
     </Field>
   );
 }
@@ -77,62 +69,38 @@ export function TextField({
 function ModalDialog({
   testId,
   className,
-  describedBy,
   busy,
   onClose,
-  dialogRef,
   glass = false,
   children,
 }: Readonly<{
   testId: string;
-  className?: string;
-  describedBy?: string;
+  className?: string | undefined;
   busy: boolean;
   onClose: () => void;
-  dialogRef?: RefObject<HTMLDialogElement | null>;
   glass?: boolean;
   children: ReactNode;
 }>) {
+  const [open, setOpen] = useState(true);
   return (
-    <dialog
-      ref={(dialog) => {
-        if (dialogRef !== undefined) dialogRef.current = dialog;
-        if (dialog !== null && !dialog.open) {
-          dialog.toggleAttribute(
-            "data-instant",
-            document.activeElement?.matches(":focus-visible") === true,
-          );
-          showModalWithInitialFocus(dialog);
-        }
-      }}
-      aria-modal="true"
-      aria-labelledby={`${testId}-title`}
-      aria-describedby={describedBy}
-      data-testid={testId}
-      className={cn("portal-confirm-dialog", glass && "wgi-glass-sheet", className)}
-      onKeyDown={keepTabInDialog}
-      onPointerDownCapture={(event) => {
-        event.currentTarget.toggleAttribute("data-instant", false);
-      }}
-      onKeyDownCapture={(event) => {
-        event.currentTarget.toggleAttribute("data-instant", true);
-      }}
-      onCancel={(event) => {
-        event.preventDefault();
-        event.currentTarget.toggleAttribute("data-instant", true);
-        if (!busy) onClose();
+    <Dialog
+      open={open}
+      dismissible={!busy}
+      closeOnOutsidePress={false}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(settled) => {
+        if (!settled) onClose();
       }}
     >
-      {children}
-    </dialog>
-  );
-}
-
-function CloseButton({ busy, onClose }: Readonly<{ busy: boolean; onClose: () => void }>) {
-  return (
-    <button type="button" disabled={busy} className="portal-confirm-dialog-close" onClick={onClose}>
-      Close
-    </button>
+      <PortalDialogContent
+        glass={glass}
+        data-testid={testId}
+        className={className}
+        initialFocus="[data-initial-focus]"
+      >
+        {children}
+      </PortalDialogContent>
+    </Dialog>
   );
 }
 
@@ -156,7 +124,7 @@ export function FormDialog({
   children: ReactNode;
 }>) {
   return (
-    <ModalDialog testId={testId} describedBy={`${testId}-copy`} busy={busy} onClose={onClose}>
+    <ModalDialog testId={testId} busy={busy} onClose={onClose}>
       {/* react-doctor-disable-next-line react-doctor/no-prevent-default -- a form action would reset the fields while the save is under way */}
       <form
         className="contents"
@@ -169,21 +137,19 @@ export function FormDialog({
         <div className="portal-confirm-dialog-body">
           <div className="portal-confirm-dialog-heading">
             <div>
-              <h2 id={`${testId}-title`} className="portal-confirm-dialog-title">
-                {title}
-              </h2>
-              <p id={`${testId}-copy`} className="settings-dialog-lead">
-                {lead}
-              </p>
+              <DialogTitle className="portal-confirm-dialog-title">{title}</DialogTitle>
+              <DialogDescription className="settings-dialog-lead">{lead}</DialogDescription>
             </div>
-            <CloseButton busy={busy} onClose={onClose} />
+            <DialogClose disabled={busy} className="portal-confirm-dialog-close">
+              Close
+            </DialogClose>
           </div>
           {children}
         </div>
         <div className="portal-confirm-dialog-actions">
-          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+          <DialogClose disabled={busy} render={<Button variant="outline" />}>
             Cancel
-          </Button>
+          </DialogClose>
           <Button type="submit" disabled={busy}>
             {submitLabel}
           </Button>
@@ -214,50 +180,56 @@ export function ConfirmDialog({
   onClose: () => void;
   children: ReactNode;
 }>) {
-  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  /* A refusal keeps the question open, with the reason beside it. */
   async function run() {
-    setBusy(true);
     setError(null);
+    let refusal: string | null;
     try {
-      setError(await confirm());
+      refusal = await confirm();
     } catch {
-      setError(failure);
-    } finally {
-      setBusy(false);
+      refusal = failure;
     }
+    if (refusal === null) return;
+    setError(refusal);
+    throw new Error(refusal);
   }
 
   return (
-    <ModalDialog testId={testId} describedBy={`${testId}-copy`} busy={busy} onClose={onClose}>
-      <div className="portal-confirm-dialog-body">
-        <div className="portal-confirm-dialog-heading">
-          <h2 id={`${testId}-title`} className="portal-confirm-dialog-title">
-            {title}
-          </h2>
-          <CloseButton busy={busy} onClose={onClose} />
+    <AlertDialog
+      open={open}
+      pendingAnnouncement={busyLabel}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(settled) => {
+        if (!settled) onClose();
+      }}
+    >
+      <PortalQuestionContent data-testid={testId}>
+        <div className="portal-confirm-dialog-body">
+          <div className="portal-confirm-dialog-heading">
+            <AlertDialogTitle className="portal-confirm-dialog-title">{title}</AlertDialogTitle>
+            <AlertDialogClose className="portal-confirm-dialog-close">Close</AlertDialogClose>
+          </div>
+          <AlertDialogDescription>{children}</AlertDialogDescription>
+          <SettingsError message={error} />
         </div>
-        <p id={`${testId}-copy`}>{children}</p>
-        <SettingsError message={error} />
-      </div>
-      <div className="portal-confirm-dialog-actions">
-        <Button type="button" data-initial-focus disabled={busy} onClick={onClose}>
-          {keepLabel}
-        </Button>
-        <button
-          type="button"
-          data-action="confirm"
-          disabled={busy}
-          onClick={() => {
-            void run();
-          }}
-          className="portal-confirm-dialog-destructive min-h-11 disabled:opacity-60"
-        >
-          {busy ? busyLabel : confirmLabel}
-        </button>
-      </div>
-    </ModalDialog>
+        <div className="portal-confirm-dialog-actions">
+          <AlertDialogClose data-initial-focus render={<Button />}>
+            {keepLabel}
+          </AlertDialogClose>
+          <AlertDialogClose
+            value="confirm"
+            action={run}
+            data-action="confirm"
+            className="portal-confirm-dialog-destructive min-h-11 data-disabled:opacity-60 data-pending:opacity-60"
+          >
+            {({ pending }) => (pending ? busyLabel : confirmLabel)}
+          </AlertDialogClose>
+        </div>
+      </PortalQuestionContent>
+    </AlertDialog>
   );
 }
 
@@ -270,7 +242,6 @@ export function SettingsSheet({
   onSubmit,
   footer,
   children,
-  dialogRef,
 }: Readonly<{
   title: ReactNode;
   testId: string;
@@ -280,17 +251,9 @@ export function SettingsSheet({
   onSubmit: () => void;
   footer: ReactNode;
   children: ReactNode;
-  dialogRef?: RefObject<HTMLDialogElement | null>;
 }>) {
   return (
-    <ModalDialog
-      testId={testId}
-      className={className}
-      busy={busy}
-      onClose={onClose}
-      dialogRef={dialogRef}
-      glass
-    >
+    <ModalDialog testId={testId} className={className} busy={busy} onClose={onClose} glass>
       {/* react-doctor-disable-next-line react-doctor/no-prevent-default -- a form action would reset the fields while the save is under way */}
       <form
         className="contents"
@@ -300,7 +263,7 @@ export function SettingsSheet({
         }}
       >
         <header className="wgi-glass-sheet-header">
-          <h2 id={`${testId}-title`}>{title}</h2>
+          <DialogTitle>{title}</DialogTitle>
         </header>
         <div className="wgi-glass-well wgi-settings">{children}</div>
         <div className="portal-confirm-dialog-actions wgi-glass-footer">{footer}</div>
@@ -313,26 +276,25 @@ export function SheetActions({
   busy,
   valid = true,
   submitLabel,
-  cancelLabel = "Cancel",
-  onCancel,
+  onBack,
 }: Readonly<{
   busy: boolean;
   valid?: boolean;
   submitLabel: string;
-  cancelLabel?: string;
-  onCancel: () => void;
+  /** Set on a second step: goes back to the first, where Cancel would close the sheet. */
+  onBack?: (() => void) | undefined;
 }>) {
   return (
     <>
-      <Button
-        type="button"
-        variant="outline"
-        data-glass="secondary"
-        disabled={busy}
-        onClick={onCancel}
-      >
-        {cancelLabel}
-      </Button>
+      {onBack === undefined ? (
+        <DialogClose data-glass="secondary" disabled={busy} render={<Button variant="outline" />}>
+          Cancel
+        </DialogClose>
+      ) : (
+        <Button variant="outline" data-glass="secondary" disabled={busy} onClick={onBack}>
+          Back
+        </Button>
+      )}
       <Button type="submit" data-glass="primary" disabled={!valid || busy}>
         {submitLabel}
       </Button>

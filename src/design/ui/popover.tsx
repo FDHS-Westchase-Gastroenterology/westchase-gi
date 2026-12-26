@@ -1,25 +1,30 @@
 "use client";
 
-import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import {
+  Popover as PopoverPrimitive,
+  PopoverArrow as PopoverArrowPrimitive,
+  PopoverClose as PopoverClosePrimitive,
+  PopoverContent as PopoverContentPrimitive,
+  PopoverTitle as PopoverTitlePrimitive,
+  PopoverTrigger as PopoverTriggerPrimitive,
+} from "@ui-sdk/react/popover";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
-import { use } from "react";
+import type { ComponentProps } from "react";
 
-import { PopoverContainer } from "./popover-behavior";
+import { KeyedPopup, useInstant, useKeyedPopup } from "./keyed-popup";
 
 /*
  * A popover: a panel read or used beside the control that opened it — the
  * Schedule's keyboard shortcuts list (issue #351), the staff home's filter
  * editors and record card, the booking month's day, the month's day
- * preview and the week's appointment card (issue #360). Adapted from the
- * shadcn Popover (base-nova registry `popover`) on the same Base UI
- * parts. The registry's Header and Description parts have no product
- * consumer yet and are left out; this adoption adds Close and Arrow, a
- * container context, hover intent, and passes the positioner's placement
- * and collision options through, because each surface knows where it
- * stands; the handle, hover intent and container live in
- * popover-behavior.ts. A list of commands is a menu, and a label is a tooltip.
+ * preview and the week's appointment card (issue #360). The ui-sdk Popover
+ * in the portal's paint. It renders where it is written, in the top layer,
+ * so it stands above a dialog it was opened from; it flips and then shifts
+ * to stay in the viewport. One popover served by many triggers takes a
+ * controller from controllers.ts. A list of commands is a menu, and a
+ * label is a tooltip.
  *
  * Paint is an axis:
  * - `paper` (default): white on a 1px line edge, 16px corners and the
@@ -32,17 +37,12 @@ import { PopoverContainer } from "./popover-behavior";
  *
  * Motion is its own axis. `wgi` (default): the popover temperament — grows from the
  * trigger at scale(0.95) with opacity on the staff home's base beat and
- * leaves on the fast one, both on --motion-standard; Base UI's
- * data-instant (a keyboard open, a dismissal) skips it. `none` is for a
- * popover opened by a shortcut key or by focus, which appears and leaves
- * at once. Reduced motion: no travel, and the cross-fade registered in
- * globals.css.
- *
- * The positioner is a box at the anchor, not a surface: a card dragged
- * into a panel (use-card-detach.ts) leaves it behind, and what is under
- * that empty box must still take the press. The popup takes its own.
+ * leaves on the fast one, both on --motion-standard; `data-instant` (the
+ * keyboard acted, keyed-popup) skips it. `none` is for a popover opened by
+ * a shortcut key or by focus, which appears and leaves at once. Reduced
+ * motion: no travel, and the cross-fade registered in globals.css.
  */
-const popoverVariants = cva(["outline-none pointer-events-auto"], {
+const popoverVariants = cva(["overflow-visible outline-none"], {
   variants: {
     paint: {
       paper: "rounded-[16px] border border-slate-200 bg-white text-body shadow-popover",
@@ -56,7 +56,7 @@ const popoverVariants = cva(["outline-none pointer-events-auto"], {
       wgi: [
         /* The transform property, not Tailwind's `scale`: a surface that
            restates its transition (the record card yielding to the sheet)
-           names transform, and the card's drag writes only translate. */
+           names transform. */
         "origin-(--transform-origin) transition-[transform,opacity]",
         "duration-(--motion-base-duration) ease-(--motion-standard)",
         "data-starting-style:[transform:scale(0.95)] data-starting-style:opacity-0",
@@ -75,89 +75,68 @@ const popoverVariants = cva(["outline-none pointer-events-auto"], {
   },
 });
 
-function Popover<Payload = unknown>(props: PopoverPrimitive.Root.Props<Payload>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />;
+function Popover({
+  onOpenChange,
+  onOpenChangeComplete,
+  onPayloadChange,
+  ...props
+}: ComponentProps<typeof PopoverPrimitive>) {
+  const { keyed, handlers } = useKeyedPopup({
+    onOpenChange,
+    onOpenChangeComplete,
+    onPayloadChange,
+  });
+  return (
+    <KeyedPopup value={keyed}>
+      <PopoverPrimitive {...props} {...handlers} />
+    </KeyedPopup>
+  );
 }
 
-function PopoverTrigger<Payload = unknown>(props: PopoverPrimitive.Trigger.Props<Payload>) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
+function PopoverTrigger(props: ComponentProps<typeof PopoverTriggerPrimitive>) {
+  return <PopoverTriggerPrimitive {...props} />;
 }
 
-function PopoverContent({
+/** `children` may read the payload of the trigger that opened a shared popover. */
+function PopoverContent<Payload = unknown>({
   className,
-  positionerClassName,
   paint = "paper",
   motion = "wgi",
-  align = "center",
-  alignOffset = 0,
-  side = "bottom",
   sideOffset = 8,
-  anchor,
-  arrowPadding,
   collisionPadding = 12,
-  collisionAvoidance,
   ...props
-}: PopoverPrimitive.Popup.Props &
-  VariantProps<typeof popoverVariants> &
-  Pick<
-    PopoverPrimitive.Positioner.Props,
-    | "align"
-    | "alignOffset"
-    | "side"
-    | "sideOffset"
-    | "anchor"
-    | "arrowPadding"
-    | "collisionPadding"
-    | "collisionAvoidance"
-  > & {
-    /** The positioner's own class: its layer when it must rise above a sheet. */
-    positionerClassName?: string;
-  }) {
-  const container = use(PopoverContainer);
+}: ComponentProps<typeof PopoverContentPrimitive<Payload>> & VariantProps<typeof popoverVariants>) {
+  const instant = useInstant();
   return (
-    <PopoverPrimitive.Portal container={container ?? undefined}>
-      <PopoverPrimitive.Positioner
-        data-slot="popover-positioner"
-        align={align}
-        alignOffset={alignOffset}
-        side={side}
-        sideOffset={sideOffset}
-        anchor={anchor}
-        arrowPadding={arrowPadding}
-        collisionPadding={collisionPadding}
-        collisionAvoidance={collisionAvoidance}
-        className={cn("pointer-events-none isolate z-50", positionerClassName)}
-      >
-        <PopoverPrimitive.Popup
-          data-slot="popover-content"
-          data-paint={paint}
-          data-motion={motion}
-          className={cn(popoverVariants({ paint, motion }), className)}
-          {...props}
-        />
-      </PopoverPrimitive.Positioner>
-    </PopoverPrimitive.Portal>
+    <PopoverContentPrimitive<Payload>
+      data-paint={paint}
+      data-motion={motion}
+      sideOffset={sideOffset}
+      collisionPadding={collisionPadding}
+      className={cn(popoverVariants({ paint, motion }), className)}
+      {...instant}
+      {...props}
+    />
   );
 }
 
 /* The arrow points at the source; its shape and edge belong to the
    consumer's frame, which draws it beside the popup's own hairline. */
-function PopoverArrow(props: PopoverPrimitive.Arrow.Props) {
-  return <PopoverPrimitive.Arrow data-slot="popover-arrow" {...props} />;
+function PopoverArrow(props: ComponentProps<typeof PopoverArrowPrimitive>) {
+  return <PopoverArrowPrimitive {...props} />;
 }
 
-function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props) {
+function PopoverTitle({ className, ...props }: ComponentProps<typeof PopoverTitlePrimitive>) {
   return (
-    <PopoverPrimitive.Title
-      data-slot="popover-title"
+    <PopoverTitlePrimitive
       className={cn("m-0 font-sans text-[1rem] leading-[22px] font-bold text-ink", className)}
       {...props}
     />
   );
 }
 
-function PopoverClose(props: PopoverPrimitive.Close.Props) {
-  return <PopoverPrimitive.Close data-slot="popover-close" {...props} />;
+function PopoverClose(props: ComponentProps<typeof PopoverClosePrimitive>) {
+  return <PopoverClosePrimitive {...props} />;
 }
 
 export { Popover, PopoverArrow, PopoverClose, PopoverContent, PopoverTitle, PopoverTrigger };

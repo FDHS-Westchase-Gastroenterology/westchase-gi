@@ -2,41 +2,45 @@
 
 import Link from "next/link";
 import { useActionState, useLayoutEffect } from "react";
+import type { ReactNode } from "react";
 
 import { Button } from "@/design/ui/button";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
-import { Input } from "@/design/ui/input";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/design/ui/field";
+import {
+  PasswordInput,
+  PasswordInputControl,
+  PasswordInputToggle,
+} from "@/design/ui/password-input";
 import { recoverPasswordAction, setPasswordAction } from "@/domains/staff/sign-in-actions";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 
 function PasswordField({
-  id,
   name,
   label,
-  pending,
-  hasError,
+  invalid,
+  children,
 }: Readonly<{
-  id: string;
   name: string;
   label: string;
-  pending: boolean;
-  hasError: boolean;
+  invalid: boolean;
+  children?: ReactNode;
 }>) {
   return (
-    <Field data-disabled={pending || undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        name={name}
-        type="password"
-        autoComplete="new-password"
-        minLength={12}
-        maxLength={1024}
-        required
-        disabled={pending}
-        aria-invalid={hasError ? true : undefined}
-        aria-describedby={hasError ? "password-policy password-error" : "password-policy"}
-      />
+    <Field name={name} invalid={invalid}>
+      <FieldLabel>{label}</FieldLabel>
+      <PasswordInput autoComplete="new-password" required>
+        <PasswordInputControl minLength={12} maxLength={1024} />
+        <PasswordInputToggle />
+      </PasswordInput>
+      {children}
     </Field>
   );
 }
@@ -69,33 +73,20 @@ export function PasswordForm({
     <form action={formAction} className="mt-7">
       {hasRecoveryToken ? <input type="hidden" name="tokenHash" value={recoveryTokenHash} /> : null}
       <FieldGroup>
-        <FieldDescription id="password-policy">
-          Use at least 12 characters. Password managers and pasted passwords are supported.
-        </FieldDescription>
-        <PasswordField
-          id="new-password"
-          name="password"
-          label="New password"
-          pending={pending}
-          hasError={hasError}
-        />
-        <PasswordField
-          id="confirm-password"
-          name="passwordConfirmation"
-          label="Confirm password"
-          pending={pending}
-          hasError={hasError}
-        />
-        {hasError ? (
-          <p
-            id="password-error"
-            role="alert"
-            aria-live="polite"
-            className="rounded-[var(--radius)] bg-[var(--color-amber-soft)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]"
-          >
-            {state.error}
-          </p>
-        ) : null}
+        <FieldSet className="gap-5" disabled={pending}>
+          <FieldLegend className="sr-only">Choose a password</FieldLegend>
+          <FieldDescription>
+            Use at least 12 characters. Password managers and pasted passwords are supported.
+          </FieldDescription>
+          <PasswordField name="password" label="New password" invalid={hasError} />
+          <PasswordField name="passwordConfirmation" label="Confirm password" invalid={hasError}>
+            {hasError ? (
+              <FieldError className="mt-3 rounded-[var(--radius)] bg-[var(--color-amber-soft)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]">
+                {state.error}
+              </FieldError>
+            ) : null}
+          </PasswordField>
+        </FieldSet>
         {changeCommitted && mode === "recovery" ? (
           <div className="rounded-[var(--radius)] border border-[var(--color-line)] p-4 text-sm text-[var(--color-muted-ink)]">
             <p>Do not repeat the reset. Your new password is already active.</p>

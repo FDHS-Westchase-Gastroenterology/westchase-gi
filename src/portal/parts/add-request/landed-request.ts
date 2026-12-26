@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 /* A6: the request just added from Home lands on the line washed amber, and
-   the wash lasts as long as the toast that names it (created-toast.ts). The
+   the wash lasts as long as the toast that names it (staff-request-form.tsx). The
    add sheet and the list are siblings with no shared parent state, and the
    toast outlives the sheet, so the landing is a tiny module store: the sheet
    marks the id when the server confirms the request, the toast clears it as

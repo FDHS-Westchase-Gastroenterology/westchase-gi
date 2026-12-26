@@ -1,7 +1,7 @@
 "use client";
 
+import type { PopoverController } from "@/design/ui/controllers";
 import { Popover, PopoverArrow, PopoverContent } from "@/design/ui/popover";
-import type { PopoverHandle } from "@/design/ui/popover-behavior";
 import type {
   AppointmentCell,
   WeekOpenCell,
@@ -39,18 +39,13 @@ export type WeekCardPayload =
   | { readonly kind: "appointment"; readonly cell: Pick<AppointmentCell, "id" | "name"> }
   | { readonly kind: "open"; readonly cell: WeekOpenCell };
 
-const CARD_COLLISION = { side: "flip", align: "shift", fallbackAxisSide: "end" } as const;
-
 /** The one card a view's cells share, opened on a cell through `card`. */
 export function WeekCardPopover({
   card,
-  keyed,
   rescheduling = null,
   onClosed,
 }: Readonly<{
-  card: PopoverHandle<WeekCardPayload>;
-  /** Opened from the keyboard: the card appears and leaves at once. */
-  keyed: boolean;
+  card: PopoverController<WeekCardPayload>;
   /** The appointment whose card opens on its Reschedule face. */
   rescheduling?: string | null;
   onClosed?: () => void;
@@ -63,43 +58,40 @@ export function WeekCardPopover({
   };
   return (
     <Popover
-      handle={card}
+      controller={card}
       onOpenChange={(open) => {
         if (!open) onClosed?.();
       }}
     >
-      {({ payload }) =>
-        payload === undefined ? null : (
-          /* Opened by Enter or Space, it appears and leaves at once. */
-          <PopoverContent
-            key={payload.kind === "appointment" ? payload.cell.id : payload.cell.key}
-            className="wgi-week-card"
-            paint="card"
-            motion={keyed ? "none" : "wgi"}
-            side="right"
-            align="center"
-            sideOffset={10}
-            collisionPadding={12}
-            arrowPadding={14}
-            collisionAvoidance={CARD_COLLISION}
-          >
-            <PopoverArrow className="wgi-week-card-arrow" />
-            {payload.kind === "appointment" ? (
-              <AppointmentCard
-                cell={payload.cell}
-                face={payload.cell.id === rescheduling ? "reschedule" : undefined}
-                onDone={onDone}
-                onOpenRecord={(patient, appointmentId) => {
-                  card.close();
-                  openRecord(patient, appointmentId, keyed);
-                }}
-              />
-            ) : (
-              <OpenTimeCard cell={payload.cell} onDone={onDone} />
-            )}
-          </PopoverContent>
-        )
-      }
+      <PopoverContent<WeekCardPayload>
+        className="wgi-week-card"
+        paint="card"
+        side="right"
+        sideOffset={10}
+        arrowPadding={14}
+      >
+        {({ payload }) =>
+          payload === undefined ? null : (
+            <>
+              <PopoverArrow className="wgi-week-card-arrow" />
+              {payload.kind === "appointment" ? (
+                <AppointmentCard
+                  key={payload.cell.id}
+                  cell={payload.cell}
+                  face={payload.cell.id === rescheduling ? "reschedule" : undefined}
+                  onDone={onDone}
+                  onOpenRecord={(patient, appointmentId, keyed) => {
+                    card.close();
+                    openRecord(patient, appointmentId, keyed);
+                  }}
+                />
+              ) : (
+                <OpenTimeCard key={payload.cell.key} cell={payload.cell} onDone={onDone} />
+              )}
+            </>
+          )
+        }
+      </PopoverContent>
     </Popover>
   );
 }

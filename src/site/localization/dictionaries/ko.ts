@@ -214,6 +214,9 @@ export const ko: Dictionary = {
     // Stay English-only in every locale, with this explicit qualifier.
     testimonialsNote: "환자분들이 직접 남겨 주신 후기를 그대로 전합니다(영어 원문).",
     railLabel: "환자 후기",
+    /* What a screen reader calls the rail and each card on it. */
+    railRole: "캐러셀",
+    railCardRole: "카드",
     railPrev: "이전 후기",
     railNext: "다음 후기",
     reviewCta: "Google에 경험을 공유해 주십시오",

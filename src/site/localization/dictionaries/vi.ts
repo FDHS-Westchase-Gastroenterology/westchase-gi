@@ -224,6 +224,9 @@ export const vi: Dictionary = {
     testimonialsNote:
       "Những đánh giá do bệnh nhân của chúng tôi chia sẻ, bằng chính lời của họ (bằng tiếng Anh).",
     railLabel: "Cảm nhận của bệnh nhân",
+    /* What a screen reader calls the rail and each card on it. */
+    railRole: "băng chuyền",
+    railCardRole: "thẻ",
     railPrev: "Các cảm nhận trước",
     railNext: "Các cảm nhận tiếp theo",
     reviewCta: "Chia sẻ trải nghiệm của quý vị trên Google",

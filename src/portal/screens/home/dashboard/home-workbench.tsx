@@ -73,10 +73,7 @@ export function HomeWorkbench({
             closedCapped={closedCapped}
             printedBy={printedBy}
           />
-          <AddAppointmentDialog
-            idempotencyKey={addRequestKey}
-            triggerClassName={cn(buttonVariants({ variant: "outline" }), "wgi-cmd wgi-cmd-primary")}
-          />
+          <AddAppointmentDialog idempotencyKey={addRequestKey} />
         </div>
       </header>
       {announcements}

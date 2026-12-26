@@ -1,10 +1,10 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { useActionState, useState } from "react";
-import { toast } from "sonner";
 
-import { followed } from "@/design/toast-follow";
 import { Button } from "@/design/ui/button";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
 import { Textarea } from "@/design/ui/textarea";
 import { addRequestNote } from "@/domains/requests/actions";
@@ -25,31 +25,25 @@ import "./patient-record.css";
    button on the base beat and leaves on the fast one. Opened from the
    keyboard it appears at once. */
 
-const NOTE_TOAST_TEST_ID = "request-note-toast";
-
-function noteAdded(
-  result: Readonly<AddRequestNoteResult>,
-): result is Extract<AddRequestNoteResult, { ok: true }> {
-  return result.ok;
-}
-
 export function RecordNoteComposer({
   requestId,
   onAdded,
 }: Readonly<{ requestId: string; onAdded: () => void }>) {
   const [open, setOpen] = useState(false);
-  const [keyed, setKeyed] = useState(false);
   const [draft, setDraft] = useState("");
   const [feedback, formAction, pending] = useActionState(
     async (previous: Readonly<AddRequestNoteResult> | null, formData: FormData) => {
       const attempt = addRequestNote(previous, formData);
       /* One toast per request: the next note updates it in place. */
-      toast.promise(followed(attempt, noteAdded), {
-        id: `${NOTE_TOAST_TEST_ID}:${requestId}`,
-        testId: NOTE_TOAST_TEST_ID,
-        loading: "Saving note…",
-        success: (result) => result.message,
+      const landed = attempt.then((result) => {
+        if (!result.ok) throw new Error("The note was not saved.");
+        return result.message;
       });
+      toast.promise(
+        landed,
+        { loading: "Saving note…", success: (message) => message },
+        { id: `request-note:${requestId}` },
+      );
       const result = await attempt;
       if (result.ok) {
         setOpen(false);
@@ -72,48 +66,32 @@ export function RecordNoteComposer({
     >
       <PopoverTrigger
         render={<Button type="button" variant="outline" className="wgi-sheet-foot-command" />}
-        onClick={(event) => {
-          setKeyed(event.detail === 0);
-        }}
       >
         Add a note
       </PopoverTrigger>
-      <PopoverContent
-        side="top"
-        align="start"
-        motion={keyed ? "none" : "wgi"}
-        className="wgi-note-popover"
-        positionerClassName="wgi-note-positioner"
-      >
+      <PopoverContent side="top" align="start" className="wgi-note-popover">
         <form action={formAction} className="flex flex-col gap-3 p-4">
           <PopoverTitle>Add a note</PopoverTitle>
           <input type="hidden" name="requestId" value={requestId} />
-          <Textarea
-            name="note"
-            rows={3}
-            required
-            maxLength={2000}
-            value={draft}
-            readOnly={pending}
-            aria-label="Note"
-            aria-invalid={failure !== null || undefined}
-            aria-describedby={
-              failure !== null ? "wgi-note-guidance wgi-note-error" : "wgi-note-guidance"
-            }
-            placeholder="What should the next staff member know?"
-            data-ui-redact="staff-note"
-            onChange={(event) => {
-              setDraft(event.target.value);
-            }}
-          />
-          <p id="wgi-note-guidance" className="wgi-note-guidance">
-            Keep medical details in the clinical record.
-          </p>
-          {failure !== null ? (
-            <p id="wgi-note-error" role="alert" className="wgi-note-error">
-              {failure.message}
-            </p>
-          ) : null}
+          <Field name="note" invalid={failure !== null} className="gap-3">
+            <FieldLabel className="sr-only">Note</FieldLabel>
+            <Textarea
+              rows={3}
+              required
+              maxLength={2000}
+              value={draft}
+              readOnly={pending}
+              placeholder="What should the next staff member know?"
+              data-ui-redact="staff-note"
+              onValueChange={setDraft}
+            />
+            <FieldDescription className="wgi-note-guidance">
+              Keep medical details in the clinical record.
+            </FieldDescription>
+            {failure !== null ? (
+              <FieldError className="wgi-note-error font-normal">{failure.message}</FieldError>
+            ) : null}
+          </Field>
           <div className="flex justify-end gap-2">
             <Button
               type="button"

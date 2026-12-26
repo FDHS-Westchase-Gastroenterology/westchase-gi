@@ -1,16 +1,25 @@
 "use client";
 
-import Image from "next/image";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import {
-  TransformComponent,
-  TransformWrapper,
-  useControls,
-  useTransformComponent,
-} from "react-zoom-pan-pinch";
-import type { ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
+import Image, { getImageProps } from "next/image";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { preload } from "react-dom";
 
 import { Download, Maximize, X, ZoomIn, ZoomOut } from "@/design/icons";
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogTrigger,
+} from "@/design/ui/dialog";
+import {
+  ZoomPane,
+  ZoomPaneFrame,
+  ZoomPaneIn,
+  ZoomPaneOut,
+  ZoomPanePicture,
+  ZoomPaneReset,
+} from "@/design/ui/zoom-pane";
 import { useMediaQuery } from "@/design/use-media-query";
 
 interface CardImage {
@@ -42,97 +51,127 @@ interface ProfileCardViewerProps {
 
 const emptySubscribe = () => () => {};
 
-/** False during SSR and hydration's first client render, true after. */
-function useHydrated() {
+/** Whether the viewer can open: false until React hydrates, and in a browser
+ * too old for a native dialog (iOS < 15.4), which keeps the plain link. */
+function useViewer() {
   return useSyncExternalStore(
     emptySubscribe,
-    () => true,
+    () => "HTMLDialogElement" in window,
     () => false,
   );
 }
 
-/** Zoom cluster: −, live percentage (tap to reset), +. Must live inside
- * the TransformWrapper context. */
-function ZoomToolbar({ t }: Readonly<{ t: CardStrings }>) {
-  const { zoomIn, zoomOut, resetTransform } = useControls();
-  const readout = useTransformComponent(({ state }) => (
-    <span className="min-w-12 text-center tabular-nums">{Math.round(state.scale * 100)}%</span>
-  ));
-  return (
-    <div className="pc-toolbar">
-      <button
-        type="button"
-        aria-label={t.zoomOut}
-        onClick={() => {
-          void zoomOut();
-        }}
-        className="pc-tool"
-      >
-        <ZoomOut className="h-4.5 w-4.5" />
-      </button>
-      <button
-        type="button"
-        aria-label={t.zoomReset}
-        title={t.zoomReset}
-        onClick={() => {
-          void resetTransform();
-        }}
-        className="pc-tool px-2 text-[0.88rem] font-bold"
-      >
-        {readout}
-      </button>
-      <button
-        type="button"
-        aria-label={t.zoomIn}
-        onClick={() => {
-          void zoomIn();
-        }}
-        className="pc-tool"
-      >
-        <ZoomIn className="h-4.5 w-4.5" />
-      </button>
-    </div>
-  );
+const FULL_SIZE = "64rem";
+
+/** Starts the full-size picture on its way, before the press that opens it. */
+function warm({ src, width, height }: CardImage) {
+  const { props } = getImageProps({ src, width, height, alt: "", sizes: FULL_SIZE });
+  preload(props.src, {
+    as: "image",
+    ...(props.srcSet === undefined ? {} : { imageSrcSet: props.srcSet }),
+    imageSizes: FULL_SIZE,
+  });
 }
 
 function ProfileCardStatus({
   loaded,
-  hintHidden,
-  coarse,
+  hinting,
+  t,
+}: Readonly<{ loaded: boolean; hinting: boolean; t: CardStrings }>) {
+  const coarse = useMediaQuery("(pointer: coarse)");
+  if (!loaded)
+    return (
+      <div className="pc-loading" role="status">
+        <span className="pc-progress" aria-hidden="true">
+          <span />
+        </span>
+        <span className="pc-spinner" aria-hidden="true" />
+        <span className="sr-only">{t.loading}</span>
+      </div>
+    );
+  return hinting ? (
+    <p className="pc-hint" aria-hidden="true">
+      {coarse ? t.hintTouch : t.hintPointer}
+    </p>
+  ) : null;
+}
+
+/** The picture and its zoom cluster: −, live percentage (tap to reset), +. */
+function ProfileCardStage({
+  image,
+  alt,
+  loaded,
+  onLoad,
   t,
 }: Readonly<{
+  image: CardImage;
+  alt: string;
   loaded: boolean;
-  hintHidden: boolean;
-  coarse: boolean;
+  onLoad: () => void;
   t: CardStrings;
 }>) {
-  return (
-    <>
-      {!loaded ? (
-        <div className="pc-loading" role="status">
-          <span className="pc-progress" aria-hidden="true">
-            <span />
-          </span>
-          <span className="pc-spinner" aria-hidden="true" />
-          <span className="sr-only">{t.loading}</span>
-        </div>
-      ) : null}
+  // The gesture hint retires itself once the reader zooms, or after a beat.
+  const [hinting, setHinting] = useState(true);
+  useEffect(() => {
+    if (!loaded || !hinting) return undefined;
+    const timer = window.setTimeout(() => {
+      setHinting(false);
+    }, 6000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [loaded, hinting]);
 
-      {loaded && !hintHidden ? (
-        <p className="pc-hint" aria-hidden="true">
-          {coarse ? t.hintTouch : t.hintPointer}
-        </p>
-      ) : null}
-    </>
+  return (
+    <ZoomPane
+      className="pc-stage"
+      onPercentChange={() => {
+        setHinting(false);
+      }}
+    >
+      <ZoomPaneFrame aria-label={t.label} className="pc-frame">
+        <ZoomPanePicture className="pc-picture">
+          <Image
+            src={image.src}
+            alt={alt}
+            width={image.width}
+            height={image.height}
+            sizes={FULL_SIZE}
+            draggable={false}
+            onLoad={onLoad}
+            className={`h-full w-full object-contain transition-opacity duration-300 ${
+              loaded ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        </ZoomPanePicture>
+      </ZoomPaneFrame>
+
+      <ProfileCardStatus loaded={loaded} hinting={hinting} t={t} />
+
+      <div className="pc-toolbar">
+        <ZoomPaneOut aria-label={t.zoomOut} className="pc-tool">
+          <ZoomOut className="h-4.5 w-4.5" />
+        </ZoomPaneOut>
+        <ZoomPaneReset
+          aria-label={t.zoomReset}
+          title={t.zoomReset}
+          className="pc-tool px-2 text-[0.88rem] font-bold"
+        >
+          {({ percent }) => <span className="min-w-12 text-center tabular-nums">{percent}%</span>}
+        </ZoomPaneReset>
+        <ZoomPaneIn aria-label={t.zoomIn} className="pc-tool">
+          <ZoomIn className="h-4.5 w-4.5" />
+        </ZoomPaneIn>
+      </div>
+    </ZoomPane>
   );
 }
 
 /**
  * The practice's official provider profile-card graphic, kept ON the page:
  * a real thumbnail in the profile itself, and a same-page full-screen
- * viewer (native <dialog>) with photo-app gestures — pinch, double-tap,
- * mouse wheel, drag — plus labeled zoom controls and a download of the
- * byte-exact original.
+ * viewer with photo-app gestures — pinch, double-tap, mouse wheel, drag —
+ * plus labeled zoom controls and a download of the byte-exact original.
  *
  * Until React hydrates, the thumbnail is a plain link to the original
  * graphic, so a tap always does something even on a slow connection.
@@ -145,61 +184,11 @@ export function ProfileCardViewer({
   t,
   className = "",
 }: Readonly<ProfileCardViewerProps>) {
-  const mounted = useHydrated();
-  const [open, setOpen] = useState(false);
-  const [warm, setWarm] = useState(false); // Start fetching the full-size image
+  const viewer = useViewer();
   const [loaded, setLoaded] = useState(false);
-  const [hintHidden, setHintHidden] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const zoomRef = useRef<ReactZoomPanPinchRef | null>(null);
-  const coarse = useMediaQuery("(pointer: coarse)");
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
 
   const landscape = image.width > image.height;
   const alt = `${t.label} — ${subject}`;
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return undefined;
-    if (open && !dialog.open) {
-      dialog.showModal();
-      document.documentElement.style.overflow = "hidden";
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-    if (!open) document.documentElement.style.overflow = "";
-    return () => {
-      document.documentElement.style.overflow = "";
-    };
-  }, [open]);
-
-  // The gesture hint retires itself once the reader zooms, or after a beat.
-  useEffect(() => {
-    if (!open || !loaded || hintHidden) return undefined;
-    const timer = window.setTimeout(() => {
-      setHintHidden(true);
-    }, 6000);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [open, loaded, hintHidden]);
-
-  function openViewer() {
-    // Browsers too old for <dialog> (iOS < 15.4) still get the graphic.
-    const dialog = dialogRef.current;
-    if (!(dialog instanceof HTMLDialogElement) || !("showModal" in dialog)) {
-      window.open(image.src, "_blank", "noopener");
-      return;
-    }
-    setWarm(true);
-    setOpen(true);
-  }
-
-  function close() {
-    setOpen(false);
-    setHintHidden(false);
-    void zoomRef.current?.resetTransform(0);
-  }
 
   const tileInner = (
     <>
@@ -229,114 +218,54 @@ export function ProfileCardViewer({
   );
   const tileClass = `group flex w-full max-w-sm items-center gap-4 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-white p-3.5 text-start transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-[var(--color-line-2)] ${className}`;
 
+  if (!viewer)
+    return (
+      <a href={image.src} target="_blank" rel="noopener" className={tileClass}>
+        {tileInner}
+      </a>
+    );
+
   return (
-    <>
-      {mounted ? (
-        <button
-          type="button"
-          onClick={openViewer}
-          onPointerEnter={() => {
-            setWarm(true);
+    <Dialog>
+      <DialogTrigger
+        onPointerEnter={() => {
+          warm(image);
+        }}
+        onFocus={() => {
+          warm(image);
+        }}
+        className={tileClass}
+      >
+        {tileInner}
+      </DialogTrigger>
+      <DialogBackdrop className="pc-dim" />
+      {/* The whole screen on a phone; a large panel over the dimmed page from there up. */}
+      <DialogContent
+        aria-label={alt}
+        initialFocus=".pc-frame"
+        className="pc-shell h-dvh w-full sm:h-[92dvh] sm:w-[min(94vw,68rem)]"
+      >
+        <header className="pc-top">
+          <p className="min-w-0 flex-1 truncate text-[0.95rem] font-bold text-white">{subject}</p>
+          <a href={image.src} download className="pc-top-btn" title={t.download}>
+            <Download className="h-4.5 w-4.5 flex-none" />
+            <span className="hidden sm:inline">{t.download}</span>
+            <span className="sr-only sm:hidden">{t.download}</span>
+          </a>
+          <DialogClose aria-label={t.close} className="pc-top-btn">
+            <X className="h-4.5 w-4.5" />
+          </DialogClose>
+        </header>
+        <ProfileCardStage
+          image={image}
+          alt={alt}
+          loaded={loaded}
+          onLoad={() => {
+            setLoaded(true);
           }}
-          onFocus={() => {
-            setWarm(true);
-          }}
-          className={tileClass}
-        >
-          {tileInner}
-        </button>
-      ) : (
-        // Pre-hydration fallback: a real link to the original graphic, so a
-        // Tap is never a dead end while the page is still booting.
-        <a
-          href={image.src}
-          target="_blank"
-          rel="noopener"
-          onClick={(e) => {
-            e.preventDefault();
-            openViewer();
-          }}
-          className={tileClass}
-        >
-          {tileInner}
-        </a>
-      )}
-
-      <dialog ref={dialogRef} aria-label={alt} onClose={close} className="pc-dialog">
-        {/* Click-to-dismiss is a real (pointer-only) button, not a bare
-            handler; keyboard users have Escape + the labeled close button. */}
-        <button
-          type="button"
-          aria-label={t.close}
-          tabIndex={-1}
-          onClick={close}
-          className="pc-scrim"
+          t={t}
         />
-        {warm || open ? (
-          <div className="pc-shell">
-            <header className="pc-top">
-              <p className="min-w-0 flex-1 truncate text-[0.95rem] font-bold text-white">
-                {subject}
-              </p>
-              <a href={image.src} download className="pc-top-btn" title={t.download}>
-                <Download className="h-4.5 w-4.5 flex-none" />
-                <span className="hidden sm:inline">{t.download}</span>
-                <span className="sr-only sm:hidden">{t.download}</span>
-              </a>
-              <button type="button" onClick={close} aria-label={t.close} className="pc-top-btn">
-                <X className="h-4.5 w-4.5" />
-              </button>
-            </header>
-
-            <div className="pc-stage">
-              <TransformWrapper
-                ref={zoomRef}
-                minScale={1}
-                maxScale={6}
-                centerOnInit
-                centerZoomedOut
-                // On touch devices the browser synthesizes a mousedown right
-                // After a double-tap's touchend; the library's mouse-pan
-                // Handler would cancel the just-started zoom animation.
-                // Touch panning has its own path, so left-click pan is only
-                // Needed for fine pointers.
-                panning={{ allowLeftClickPan: !coarse }}
-                // Step is an exponent (scale × e^step): 0.95 ≈ 2.6× — right
-                // At card-text reading size; the same step toggles back to 1.
-                doubleClick={{ mode: "toggle", step: 0.95, animationTime: reduced ? 0 : 220 }}
-                zoomAnimation={{ animationTime: reduced ? 0 : 220 }}
-                velocityAnimation={{ disabled: reduced }}
-                onTransform={(_ref, state) => {
-                  if (state.scale > 1.02) setHintHidden(true);
-                }}
-              >
-                <TransformComponent wrapperClass="pc-tw" contentClass="pc-tc">
-                  <div className="pc-frame">
-                    <Image
-                      src={image.src}
-                      alt={alt}
-                      width={image.width}
-                      height={image.height}
-                      sizes="64rem"
-                      draggable={false}
-                      onLoad={() => {
-                        setLoaded(true);
-                      }}
-                      className={`h-full w-full object-contain transition-opacity duration-300 ${
-                        loaded ? "opacity-100" : "opacity-0"
-                      }`}
-                    />
-                  </div>
-                </TransformComponent>
-
-                <ProfileCardStatus loaded={loaded} hintHidden={hintHidden} coarse={coarse} t={t} />
-
-                <ZoomToolbar t={t} />
-              </TransformWrapper>
-            </div>
-          </div>
-        ) : null}
-      </dialog>
-    </>
+      </DialogContent>
+    </Dialog>
   );
 }

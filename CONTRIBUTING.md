@@ -1,6 +1,6 @@
 # Contributing — Westchase GI
 
-Setup, verification, Preview database rules, shadcn CSS reconciliation, and shipping to production.
+Setup, verification, Preview database rules, adding a ui-sdk component, and shipping to production.
 For system architecture and module owners, see [ARCHITECTURE.md](ARCHITECTURE.md); for hard agent rules,
 [AGENTS.md](AGENTS.md).
 
@@ -93,20 +93,18 @@ npm run dev:patients -- inspect --profile portal-review
 
 Any migration adding a portal-visible table or column must update `scripts/demo-data/` (including `TABLES`/`PORTAL_TABLES` in `scripts/demo-data/sql.mjs`). Run `npm run demo:data -- --help` or `npm run dev:patients -- --help` for full CLI flags and recovery options.
 
-## shadcn registry procedure
+## Adding a component from ui-sdk
 
-`AGENTS.md` owns the component rules. Use `import { cn } from "cn";` (`src/design/utils.ts` re-exports it for `components.json` compatibility).
+`AGENTS.md` owns the rule; this is how. The ui-sdk supplies behavior (keyboard, focus, dismissal, ARIA) and no paint. `@ui-sdk/core` and `@ui-sdk/react` are pinned to one exact version and move together.
 
-**Reconciliation checklist — run after every shadcn CLI command that touches CSS:**
+1. **Look in `src/design/ui/` first.** Then read the component's page in `node_modules/@ui-sdk/react/docs/components/` (`docs/llms.txt` is the index). The installed docs and `.d.ts` files are the API; never guess a part or prop name.
+2. **Wrap it in `src/design/ui/`** under the ui-sdk's own part names, with the recipe in the `className` and `import { cn } from "cn";`. Screens import the wrapper. Only the `toast`, `shortcuts`, `overlays`, and `preferences` entries are imported outside `src/design/`; `npm run lint` enforces this.
+3. **Style from state.** Use `data-*` attributes and the CSS variables the page lists. Enter and exit moves go on `data-starting-style` and `data-ending-style`, on the `--motion-*` tokens; a popup the keyboard opened wears `data-instant` and doesn't move (`keyed-popup.ts`). Never import `@ui-sdk/core/web.css`.
+4. **Remember where a popup lives.** It renders in place, in the browser's top layer: `z-index` and an ancestor's `overflow` don't touch it, but inherited styles and parent selectors such as `space-y-*` do.
+5. **Name every control.** Inside a `Field`, the label, hint, and error wire themselves; write no `htmlFor`, `aria-describedby`, or `aria-invalid` by hand.
+6. **When the ui-sdk has no such component,** define a primitive on `@ui-sdk/core`'s behaviors. `reorder.ts`, `roving-rows.ts`, and `zoom-view.ts` are the examples.
 
-1. Commit or stash `src/app/globals.css` before running the command.
-2. Inspect `git diff src/app/globals.css` and reject or rewrite anything that:
-   - adds OKLCH color literals to `:root`/`.dark` (map every semantic token to a brand `--color-*` token; dark `--destructive` is the only allowed literal since dark mode is unshipped);
-   - edits the brand `@theme` block or its token values;
-   - re-declares `--radius-*` inside `@theme inline` (brand `@theme` owns `--radius-sm`, `--radius`, `--radius-lg`);
-   - injects `@apply` resets into `@layer base` or alters `--font-sans`/`--font-heading` (Lato).
-3. Check for `--color-*` collisions (e.g., `--color-muted` is shadcn's surface tint; brand secondary ink is `--color-muted-ink`).
-4. Rerun `npm run gates` and verify visually.
+Colors resolve through the token bridge at the end of `src/app/globals.css`, which maps every semantic token to a brand `--color-*` token. Add no color literals there, and re-declare no `--radius-*` or font token: the brand `@theme` block owns them. `--color-muted` is a surface tint; secondary ink is `--color-muted-ink`.
 
 ## Commits, PRs, and merging
 

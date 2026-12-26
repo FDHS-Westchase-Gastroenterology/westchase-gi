@@ -212,6 +212,9 @@ export const en = {
     testimonialsHeading: "What patients say",
     testimonialsNote: "Reviews shared by our patients, in their own words.",
     railLabel: "Patient testimonials",
+    /* What a screen reader calls the rail and each card on it. */
+    railRole: "carousel",
+    railCardRole: "slide",
     railPrev: "Previous testimonials",
     railNext: "Next testimonials",
     reviewCta: "Share your experience on Google",

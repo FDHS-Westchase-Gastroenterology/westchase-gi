@@ -1,12 +1,13 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
 
 import { Plus } from "@/design/icons";
 import { Button } from "@/design/ui/button";
-import { CalendarSpan } from "@/design/ui/calendar";
+import { CALENDAR_DAY_FOCUS } from "@/design/ui/calendar-bounds";
+import { SpanCalendar } from "@/design/ui/calendar-pickers";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
 import type { SettingsCommand } from "@/domains/scheduling/contract/settings-contracts";
 
@@ -118,15 +119,16 @@ export function DateSpanPopover<Draft extends DateSpan>({
       <PopoverContent
         side="top"
         align="end"
+        initialFocus={CALENDAR_DAY_FOCUS}
         className="wgi-settings-popover settings-time-off-popover"
       >
         <div className="flex flex-col gap-3 p-[18px] pb-4">
           <PopoverTitle>{title}</PopoverTitle>
-          <CalendarSpan
+          <SpanCalendar
             className="settings-span-calendar"
             from={draft.from}
             to={draft.to}
-            min={today}
+            today={today}
             off={taken}
             onChange={(from, to) => {
               change({ ...draft, from, to });

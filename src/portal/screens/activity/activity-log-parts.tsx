@@ -5,7 +5,7 @@ import type { RefObject } from "react";
 
 import { Activity, Calendar, ChevronDown, Search } from "@/design/icons";
 import { Avatar, AvatarFallback } from "@/design/ui/avatar";
-import { Button } from "@/design/ui/button";
+import { Button, PlainButton } from "@/design/ui/button";
 import {
   Empty,
   EmptyContent,
@@ -23,7 +23,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@/design/ui/menu";
-import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
+import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import {
   ACTIVITY_CATEGORY_LABELS,
   ACTIVITY_QUERY_MAX,
@@ -136,12 +136,12 @@ function ProviderMenu({
             onPick(value === ANY_PROVIDER ? undefined : value);
           }}
         >
-          <MenuRadioItem value={ANY_PROVIDER} closeOnClick>
+          <MenuRadioItem value={ANY_PROVIDER} closeOnSelect>
             Any provider
           </MenuRadioItem>
           {providers.length > 0 ? <MenuSeparator /> : null}
           {providers.map((candidate) => (
-            <MenuRadioItem key={candidate.id} value={candidate.id} closeOnClick>
+            <MenuRadioItem key={candidate.id} value={candidate.id} closeOnSelect>
               <Avatar size="sm" aria-hidden="true">
                 <AvatarFallback>{candidate.initials}</AvatarFallback>
               </Avatar>
@@ -186,13 +186,13 @@ export function ActivityFilterBar({
             });
           }}
         >
-          <ToggleGroupItem value={EVERYTHING} className="wgi-activity-chip">
+          <Toggle value={EVERYTHING} className="wgi-activity-chip">
             Everything
-          </ToggleGroupItem>
+          </Toggle>
           {categories.map((candidate) => (
-            <ToggleGroupItem key={candidate} value={candidate} className="wgi-activity-chip">
+            <Toggle key={candidate} value={candidate} className="wgi-activity-chip">
               {ACTIVITY_CATEGORY_LABELS[candidate]}
-            </ToggleGroupItem>
+            </Toggle>
           ))}
         </ToggleGroup>
         <div className="wgi-activity-picks">
@@ -230,9 +230,9 @@ export function ActivityFilterBar({
           }}
         >
           {APPOINTMENT_ACTIONS.map((action: AppointmentAction) => (
-            <ToggleGroupItem key={action} value={action} className="wgi-activity-chip">
+            <Toggle key={action} value={action} className="wgi-activity-chip">
               {APPOINTMENT_ACTION_LABELS[action]}
-            </ToggleGroupItem>
+            </Toggle>
           ))}
         </ToggleGroup>
       ) : null}
@@ -333,9 +333,9 @@ function ActivityDays({
           {log.moreFailed ? (
             <p className="wgi-activity-more-error" data-testid="activity-more-error">
               The next changes could not be loaded.{" "}
-              <button type="button" className="wgi-activity-clear" onClick={onMore}>
+              <PlainButton className="wgi-activity-clear" onClick={onMore}>
                 Try again
-              </button>
+              </PlainButton>
             </p>
           ) : (
             <Button
@@ -362,14 +362,13 @@ export function ActivityHiddenLine({
   return (
     <p className="wgi-activity-hidden" data-testid="activity-hidden">
       {hidden.toLocaleString("en-US")} hidden by these filters ·{" "}
-      <button
-        type="button"
+      <PlainButton
         className="wgi-activity-clear"
         data-testid="activity-clear-all"
         onClick={onClear}
       >
         Clear all
-      </button>
+      </PlainButton>
     </p>
   );
 }

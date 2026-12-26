@@ -1,13 +1,14 @@
 "use client";
 
 import { useId, useReducer } from "react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { ChevronRight, Phone, PhoneOff, X } from "@/design/icons";
-import { CalendarDay } from "@/design/ui/calendar";
-import { FieldLabel } from "@/design/ui/field";
-import { RadioGroup, RadioGroupItem } from "@/design/ui/radio-group";
-import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
+import { PlainButton } from "@/design/ui/button";
+import { DayCalendar } from "@/design/ui/calendar-pickers";
+import { Label } from "@/design/ui/label";
+import { RadioGroup, Radio } from "@/design/ui/radio-group";
+import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import { prefersText } from "@/domains/requests/contract/home-line";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 import { practiceLocalDay } from "@/platform/time/week-calendar";
@@ -36,9 +37,9 @@ import "./request-record.css";
 import "@/portal/parts/booking/booking.css";
 
 /* ---- The record card: the calendar is the surface ----
-   The registry's "date picker with presets" shape, in the portal's words:
-   the registry calendar fills the card, six weeks tall, never scrolling,
-   with the registry radio group beside it for what happened and a strip
+   A date picker with presets, in the portal's words: the calendar fills
+   the card, six weeks tall, never scrolling, with a radio group beside it
+   for what happened and a strip
    along the month's lower edge for the second question and its answer. A
    contact answer puts Call again and No call there; the right of the strip
    reads back what Save records. A booking hands the column to the booking
@@ -50,11 +51,9 @@ import "@/portal/parts/booking/booking.css";
    section 03). Under the sidebar breakpoint the column stacks above the
    month and the card scrolls with the footer pinned along its lower edge.
    The rules live in record-card-model.ts, the save in
-   use-record-commit.ts. Dragged by its head, the card detaches into a
-   panel (use-card-detach.ts) — the head is the grab surface, and a panel
-   carries its own close button where a popover has none (HIG Panels). */
+   use-record-commit.ts. */
 
-/* The answers: the registry radio group, one whole-row label per answer,
+/* The answers: a radio group, one whole-row label per answer,
    the closing row ruled off beneath the others. */
 function AnswerRows({
   labelId,
@@ -73,27 +72,26 @@ function AnswerRows({
       className="wgi-record-answers"
       value={answer}
       disabled={locked}
-      onValueChange={(value) => {
-        const picked = CARD_ANSWERS.find((row) => row === value);
-        if (picked !== undefined) onPick(picked);
+      onValueChange={(picked) => {
+        if (picked !== null) onPick(picked);
       }}
     >
       {CARD_ANSWERS.map((row) => (
-        <FieldLabel
+        <Label
           key={row}
-          className="wgi-answer"
+          className="wgi-answer leading-snug"
           data-closes={row === "not_actionable" ? "true" : undefined}
         >
-          <RadioGroupItem value={row} />
+          <Radio value={row} />
           {ANSWER_LABELS[row]}
-        </FieldLabel>
+        </Label>
       ))}
     </RadioGroup>
   );
 }
 
-/* The second question, at the strip's left. A contact answer: the
-   registry toggle group as a segmented control, Call again or No call,
+/* The second question, at the strip's left. A contact answer: a
+   toggle group as a segmented control, Call again or No call,
    the pressed one raised onto the surface. Any other state leaves the
    place empty. */
 function StripControl({
@@ -112,23 +110,22 @@ function StripControl({
       className="wgi-record-follow"
       size="sm"
       value={[draft.followUp]}
+      deselectable={false}
       disabled={locked}
       onValueChange={(value) => {
-        /* One of the two is always chosen: pressing the pressed one
-           again is not a way to choose neither. */
-        const next = FOLLOW_UPS.find((followUp) => followUp === value[0]);
-        if (next !== undefined) dispatch({ type: "followUp", followUp: next });
+        const followUp = value.at(0);
+        if (followUp !== undefined) dispatch({ type: "followUp", followUp });
       }}
     >
       {FOLLOW_UPS.map((followUp) => (
-        <ToggleGroupItem key={followUp} value={followUp}>
+        <Toggle key={followUp} value={followUp}>
           {followUp === "call" ? (
             <Phone data-icon="inline-start" />
           ) : (
             <PhoneOff data-icon="inline-start" />
           )}
           {FOLLOW_UP_LABELS[followUp]}
-        </ToggleGroupItem>
+        </Toggle>
       ))}
     </ToggleGroup>
   );
@@ -171,10 +168,10 @@ function DayMain({
   return (
     <div className="wgi-record-main" data-tour="home-card-booking">
       <div className="wgi-record-cal" data-idle={idle || undefined}>
-        <CalendarDay
+        <DayCalendar
           className="wgi-editor-cal"
           day={idle ? "" : draft.day}
-          min={today}
+          today={today}
           max={practiceLocalDay(dayHorizon(draft.answer))}
           disabled={locked || idle}
           onChange={(day) => {
@@ -205,11 +202,10 @@ function RecordFoot({
   return (
     <div className="wgi-record-foot">
       {onOpenFull === undefined ? null : (
-        <button
-          type="button"
+        <PlainButton
           className="wgi-record-full"
-          /* The sheet's toggle: the card detaches into the sheet's
-           companion, so the foot that opened it also hides it. */
+          /* The sheet's toggle: the card stays as the sheet's companion,
+             so the foot that opened it also hides it. */
           aria-expanded={fullOpen}
           aria-controls={fullOpen ? "wgi-full-record" : undefined}
           onClick={(event) => {
@@ -219,7 +215,7 @@ function RecordFoot({
         >
           {fullOpen ? "Hide full record" : "Open full record"}
           <ChevronRight width={14} height={14} />
-        </button>
+        </PlainButton>
       )}
       {children}
     </div>
@@ -232,22 +228,20 @@ function SaveButton({
   onSave,
 }: Readonly<{ pending: boolean; disabled: boolean; onSave: () => void }>) {
   return (
-    <button
-      type="button"
+    <PlainButton
       className="wgi-record-save"
       data-tour="home-card-booking"
       disabled={disabled}
       onClick={onSave}
     >
       {pending ? "Saving…" : "Save"}
-    </button>
+    </PlainButton>
   );
 }
 
 export function RecordCard({
   line,
   fullOpen = false,
-  dragHandleProps,
   answer: firstAnswer = null,
   onClose,
   onOpenFull,
@@ -256,8 +250,6 @@ export function RecordCard({
   line: Readonly<HomeLine>;
   /** This record's full-record sheet is open beside the card. */
   fullOpen?: boolean;
-  /** The head's grab surface, from use-card-detach.ts. */
-  dragHandleProps?: Pick<ComponentProps<"div">, "onPointerDown">;
   /** The answer the card opens on; Book appointment opens it booking. */
   answer?: CardAnswer | null;
   onClose: () => void;
@@ -310,7 +302,7 @@ export function RecordCard({
   return (
     <>
       <div className="wgi-record-side" inert={plan.book.pending || undefined}>
-        <div className="wgi-record-head" {...dragHandleProps}>
+        <div className="wgi-record-head">
           <p className="wgi-record-name" data-ui-redact="patient-name">
             {line.name}
           </p>
@@ -322,16 +314,15 @@ export function RecordCard({
           </p>
           <p className="wgi-record-pref">{prefersText(line.pref)}</p>
           {/* The card's own close, at the head's right like the sheet's: an
-              outside press also closes the popover, but not the panel it
-              becomes once dragged, and a pointer should not have to guess. */}
-          <button
-            type="button"
+              outside press also closes it, but not a press in the sheet
+              beside it, and a pointer should not have to guess. */}
+          <PlainButton
             className="wgi-record-close"
             aria-label="Close record card"
             onClick={onClose}
           >
             <X width={16} height={16} />
-          </button>
+          </PlainButton>
         </div>
         <a href={line.tel} className="wgi-record-call" data-ui-redact="patient-contact">
           <Phone width={15} height={15} />

@@ -1,11 +1,12 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { cn } from "cn";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { Mail } from "@/design/icons";
+import { PlainButton } from "@/design/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/design/ui/empty";
 import { Switch } from "@/design/ui/switch";
 import { showUndoToast } from "@/design/ui/undo-toast";
@@ -175,7 +176,6 @@ export function NotificationsScreen({
               setRemoving(null);
             }}
             onDone={() => {
-              setRemoving(null);
               router.refresh();
             }}
           />
@@ -311,8 +311,7 @@ function EmailPreviewSection({
         </p>
         {canEdit ? (
           <div className="flex flex-col items-start gap-1.5">
-            <button
-              type="button"
+            <PlainButton
               data-action="send-test"
               disabled={testing || firstOn === undefined}
               aria-describedby={firstOn === undefined ? "send-test-reason" : undefined}
@@ -323,7 +322,7 @@ function EmailPreviewSection({
             >
               <Mail aria-hidden="true" className="size-4" />
               {testing ? "Sending…" : "Send a test email to everyone who is on"}
-            </button>
+            </PlainButton>
             {firstOn === undefined ? (
               <p id="send-test-reason" className="text-[0.8125rem] text-(--wgi-muted-ink)">
                 Turn an address on to send a test.

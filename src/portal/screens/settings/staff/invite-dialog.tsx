@@ -85,7 +85,6 @@ export function InviteDialog({
       <FieldGroup>
         <TextField
           ref={emailRef}
-          id="invite-email"
           label="Email"
           type="email"
           data-initial-focus
@@ -103,19 +102,15 @@ export function InviteDialog({
           }}
         />
         <Field>
-          <FieldLabel id="invite-role-label">Role</FieldLabel>
+          <FieldLabel>Role</FieldLabel>
           <SegmentedControl
             name="role"
-            aria-labelledby="invite-role-label"
-            aria-describedby="invite-role-reach"
             options={ROLE_OPTIONS}
             value={role}
             disabled={pending}
             onValueChange={setRole}
           />
-          <FieldDescription id="invite-role-reach" aria-live="polite">
-            {ROLE_REACH[role]}
-          </FieldDescription>
+          <FieldDescription aria-live="polite">{ROLE_REACH[role]}</FieldDescription>
         </Field>
       </FieldGroup>
     </FormDialog>

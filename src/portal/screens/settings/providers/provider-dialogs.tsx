@@ -4,7 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
-import { NativeSelect } from "@/design/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectOptions,
+  SelectTrigger,
+  SelectValue,
+} from "@/design/ui/select";
 import type {
   SettingsLocation,
   SettingsProvider,
@@ -41,6 +47,7 @@ export function AddProviderDialog({
   const location = locations.find((place) => place.id === locationId);
   const week = officeWeek(location);
   const valid = name.trim() !== "" && location !== undefined;
+  const places = locations.map((place) => ({ value: place.id, label: placeName(place) }));
 
   async function add() {
     if (!valid) return;
@@ -74,15 +81,11 @@ export function AddProviderDialog({
           busy={pending}
           valid={valid}
           submitLabel={pending ? "Adding…" : "Add provider"}
-          onCancel={() => {
-            leave();
-          }}
         />
       }
     >
       <FieldGroup>
         <TextField
-          id="provider-name-input"
           label="Name"
           data-initial-focus
           required
@@ -93,7 +96,6 @@ export function AddProviderDialog({
           onChange={setName}
         />
         <TextField
-          id="provider-credentials-input"
           label="Credentials"
           maxLength={120}
           autoComplete="off"
@@ -102,22 +104,22 @@ export function AddProviderDialog({
           onChange={setCredentials}
         />
         <Field>
-          <FieldLabel htmlFor="provider-location-input">Works at</FieldLabel>
-          <NativeSelect
-            id="provider-location-input"
-            aria-describedby="provider-location-hours"
+          <FieldLabel>Works at</FieldLabel>
+          <Select
+            items={places}
             value={locationId}
-            onChange={(event) => {
-              setLocationId(event.target.value);
+            onValueChange={(next) => {
+              if (next !== null) setLocationId(next);
             }}
           >
-            {locations.map((place) => (
-              <option key={place.id} value={place.id}>
-                {placeName(place)}
-              </option>
-            ))}
-          </NativeSelect>
-          <FieldDescription id="provider-location-hours">
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectOptions items={places} />
+            </SelectContent>
+          </Select>
+          <FieldDescription>
             {week.length === 0
               ? "That office has no weekday hours, so they start with none."
               : `Starts on ${location === undefined ? "the office" : placeName(location)}'s office hours: ${hoursByDays(week, ", ")}`}
@@ -186,17 +188,11 @@ export function ProfileDialog({
         void save();
       }}
       footer={
-        <SheetActions
-          busy={pending}
-          valid={valid}
-          submitLabel={pending ? "Saving…" : "Save"}
-          onCancel={onClose}
-        />
+        <SheetActions busy={pending} valid={valid} submitLabel={pending ? "Saving…" : "Save"} />
       }
     >
       <FieldGroup>
         <TextField
-          id="provider-profile-name"
           label="Name"
           data-initial-focus
           required
@@ -207,7 +203,6 @@ export function ProfileDialog({
           onChange={setName}
         />
         <TextField
-          id="provider-profile-credentials"
           label="Credentials"
           maxLength={120}
           autoComplete="off"

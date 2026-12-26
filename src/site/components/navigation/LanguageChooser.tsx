@@ -1,9 +1,18 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useState } from "react";
 
 import { Check, Globe, X } from "@/design/icons";
+import { createDialogController } from "@/design/ui/controllers";
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/design/ui/dialog";
 import { localeNames, locales, pathInLocale } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 import type { Dictionary } from "@/site/localization/i18n";
@@ -21,10 +30,6 @@ interface LanguageChooserProps {
   dict: Dictionary;
 }
 
-function returnFocus() {
-  document.getElementById(LANGUAGE_TRIGGER_ID)?.focus();
-}
-
 /**
  * Evidence-gated first-visit chooser (I4). The dialog auto-opens only on
  * positive evidence of a mismatch: the browser's top supported language
@@ -35,14 +40,11 @@ function returnFocus() {
  * never depends on a response-cache-friendly transport.
  */
 export function LanguageChooser({ locale, dict }: Readonly<LanguageChooserProps>) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  /* Opened with the language to suggest. */
+  const [chooser] = useState(() => createDialogController<Locale>());
   const pathname = usePathname() || `/${locale}`;
   const router = useRouter();
-  const titleId = useId();
-  const descriptionId = useId();
   const copy = dict.common.languageChooser;
-
-  const hintRef = useRef<Locale | null>(null);
 
   function trackChooser(
     event:
@@ -57,22 +59,11 @@ export function LanguageChooser({ locale, dict }: Readonly<LanguageChooserProps>
   }
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog || hasCompletedLanguageChoice()) return;
+    if (chooser.isOpen() || hasCompletedLanguageChoice()) return;
     const candidate = browserLocale();
     if (candidate === locale) return;
-    const option = dialog.querySelector<HTMLElement>(`button[lang="${candidate}"]`);
-    if (!option) return;
-    // The badge and focus belong to the browser's language — the dialog's
-    // Whole reason to open is the mismatch. The effect synchronizes the DOM
-    // Directly so no extra render stands between evidence and interruption.
-    hintRef.current = candidate;
-    option.querySelector<HTMLElement>("[data-suggested]")?.removeAttribute("hidden");
-    if (!dialog.open) {
-      dialog.showModal();
-      option.focus();
-      trackChooser("chooser_shown");
-    }
+    void chooser.open({ payload: candidate });
+    trackChooser("chooser_shown");
     // oxlint-disable-next-line react/exhaustive-deps
   }, [locale]);
 
@@ -81,78 +72,79 @@ export function LanguageChooser({ locale, dict }: Readonly<LanguageChooserProps>
     trackChooser(
       target === locale
         ? "chooser_kept_current"
-        : target === hintRef.current
+        : target === chooser.getPayload()
           ? "chooser_accepted_hint"
           : "chooser_switched",
     );
-    dialogRef.current?.close();
     if (target !== locale) router.push(pathInLocale(pathname, target));
   }
 
   function dismiss() {
     dismissLanguageChoice();
     trackChooser("chooser_dismissed");
-    dialogRef.current?.close();
   }
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby={titleId}
-      aria-describedby={descriptionId}
-      onCancel={(event) => {
-        event.preventDefault();
-        dismiss();
+    <Dialog
+      controller={chooser}
+      /* An interruption nobody asked for waits for an answer: a stray press
+         beside it is not one. */
+      closeOnOutsidePress={false}
+      onOpenChange={(open, { returnValue }) => {
+        if (open) return;
+        const chosen = locales.find((target) => target === returnValue);
+        if (chosen === undefined) dismiss();
+        else finish(chosen);
       }}
-      onClose={returnFocus}
-      className="language-dialog"
     >
-      <div className="language-dialog__header">
-        <span className="language-dialog__mark" aria-hidden="true">
-          <Globe />
-        </span>
-      </div>
-      <div className="language-dialog__body">
-        <p className="language-dialog__eyebrow">{copy.eyebrow}</p>
-        <h2 id={titleId}>{copy.title}</h2>
-        <p id={descriptionId}>{copy.description}</p>
-        <div className="language-dialog__options">
-          {locales.map((target) => (
-            <button
-              key={target}
-              type="button"
-              lang={target}
-              onClick={() => {
-                finish(target);
-              }}
-              className="language-dialog__option"
-            >
-              <span>{localeNames[target]}</span>
-              <span className="language-dialog__suggested" data-suggested hidden>
-                <Check aria-hidden="true" />
-                {copy.suggested}
-              </span>
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            finish(locale);
-          }}
-          className="language-dialog__continue"
-        >
-          {copy.continue}
-        </button>
-      </div>
-      <button
-        type="button"
-        onClick={dismiss}
-        aria-label={copy.close}
-        className="language-dialog__close"
+      <DialogBackdrop className="language-dialog-dim" />
+      <DialogContent<Locale>
+        className="language-dialog max-[30rem]:mb-0"
+        /* The badge and focus belong to the browser's language: the
+           mismatch is the dialog's whole reason to open. */
+        initialFocus="[data-suggested]"
+        finalFocus={`#${LANGUAGE_TRIGGER_ID}`}
       >
-        <X />
-      </button>
-    </dialog>
+        {({ payload: suggested }) => (
+          <>
+            <div className="language-dialog__header">
+              <span className="language-dialog__mark" aria-hidden="true">
+                <Globe />
+              </span>
+            </div>
+            <div className="language-dialog__body">
+              <p className="language-dialog__eyebrow">{copy.eyebrow}</p>
+              <DialogTitle>{copy.title}</DialogTitle>
+              <DialogDescription>{copy.description}</DialogDescription>
+              <div className="language-dialog__options">
+                {locales.map((target) => (
+                  <DialogClose
+                    key={target}
+                    value={target}
+                    lang={target}
+                    data-suggested={target === suggested ? "" : undefined}
+                    className="language-dialog__option"
+                  >
+                    <span>{localeNames[target]}</span>
+                    {target === suggested ? (
+                      <span className="language-dialog__suggested">
+                        <Check aria-hidden="true" />
+                        {copy.suggested}
+                      </span>
+                    ) : null}
+                  </DialogClose>
+                ))}
+              </div>
+              <DialogClose value={locale} className="language-dialog__continue">
+                {copy.continue}
+              </DialogClose>
+            </div>
+            <DialogClose aria-label={copy.close} className="language-dialog__close">
+              <X />
+            </DialogClose>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,13 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useId, useImperativeHandle, useRef, useState } from "react";
-import type { Ref } from "react";
+import { useRef, useState } from "react";
 
+import { Button } from "@/design/ui/button";
+import { createDialogController } from "@/design/ui/controllers";
+import type { DialogController, DialogFinalFocus } from "@/design/ui/controllers";
+import { Dialog, DialogDescription, DialogTitle, DialogTrigger } from "@/design/ui/dialog";
 import type { StaffRequestDraft } from "@/domains/requests/contract/intake";
+import { PortalDialogContent } from "@/portal/parts/shell/portal-dialog";
 
 import { clearLanded, markLanded } from "./landed-request";
-import { StaffRequestForm } from "./staff-request-form";
+import { DISCARDED, StaffRequestForm } from "./staff-request-form";
 import type { StaffRequestFormHandle } from "./staff-request-form";
 
 /** What the form opens with when the Schedule's search starts it (issue #356): the name, or the number, that was typed. */
@@ -25,162 +29,102 @@ export type StaffRequestPrefill = Readonly<Partial<Pick<StaffRequestDraft, "name
    never touched; when it hides the new row, the toast is the confirmation.
 
    The sheet is Home's glass (portal-workbench.css "Glass sheets"). Cancel and Escape
-   are its ways out, so it has no Close button.
+   are its ways out, so it has no Close button. Each asks the form first,
+   however often it is pressed, because closing would drop the draft.
 
-   The dialog itself is AddRequestDialog, opened through a handle: Home's
+   The dialog itself is AddRequestDialog, opened through a controller: Home's
    button opens it empty, and the Schedule's search (issue #356) opens it
    with the name or the number that found nobody. */
-
-export interface AddRequestDialogHandle {
-  /** Opens the form, with what a search typed when it has any; `instant` when the keyboard asked. */
-  readonly open: (prefill: StaffRequestPrefill, instant: boolean) => void;
-}
-
 export function AddRequestDialog({
   idempotencyKey,
   permalink,
-  handleRef,
+  controller,
+  finalFocus,
   onCreated,
-  onClosed,
 }: Readonly<{
   /** Server-generated per page render, so a double submit cannot duplicate work. */
   idempotencyKey: string;
-  /** The page the form posts back to without JavaScript, and Cancel's way out there. */
+  /** The page the form posts back to without JavaScript. */
   permalink: string;
-  handleRef: Ref<AddRequestDialogHandle>;
+  controller: DialogController<StaffRequestPrefill>;
+  /** Where focus goes on close, when not back to the button that opened it. */
+  finalFocus?: DialogFinalFocus;
   /** The request exists and the dialog has closed over it. */
   onCreated: (requestId: string) => void;
-  /** The dialog has closed, whichever way: focus goes back to whoever opened it. */
-  onClosed: () => void;
 }>) {
-  const titleId = useId();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const formHandleRef = useRef<StaffRequestFormHandle>(null);
-  const [prefill, setPrefill] = useState<StaffRequestPrefill | null>(null);
-
-  useImperativeHandle(
-    handleRef,
-    () => ({
-      open(next, instant) {
-        dialogRef.current?.toggleAttribute("data-instant", instant);
-        dialogRef.current?.showModal();
-        setPrefill(next);
-      },
-    }),
-    [],
-  );
-
-  const close = useCallback(() => {
-    dialogRef.current?.close();
-  }, []);
-
-  const requestClose = useCallback(() => {
-    formHandleRef.current?.requestDismiss();
-  }, []);
-
-  const created = useCallback(
-    (requestId: string) => {
-      close();
-      onCreated(requestId);
-    },
-    [close, onCreated],
-  );
+  const form = useRef<StaffRequestFormHandle>(null);
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-modal="true"
-      aria-labelledby={titleId}
-      data-testid="add-appointment-dialog"
-      onPointerDownCapture={(event) => {
-        event.currentTarget.toggleAttribute("data-instant", false);
+    <Dialog
+      controller={controller}
+      closeOnOutsidePress={false}
+      onOpenChange={(open, details) => {
+        /* A saved request and a discarded draft close without a question. */
+        if (open || details.reason === "imperative" || details.returnValue === DISCARDED) return;
+        if (form.current?.mayClose() === false) details.cancel();
       }}
-      onKeyDownCapture={(event) => {
-        event.currentTarget.toggleAttribute("data-instant", true);
-      }}
-      /* Escape is answered here, before it becomes a close request: Chrome
-         lets a page refuse only a couple of Escape cancels in a row and
-         closes the dialog on the next, which would drop the draft. */
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) {
-          return;
-        }
-        event.preventDefault();
-        requestClose();
-      }}
-      onCancel={(event) => {
-        if (event.target !== event.currentTarget) return;
-        event.preventDefault();
-        event.currentTarget.toggleAttribute("data-instant", true);
-        requestClose();
-      }}
-      onClose={(event) => {
-        if (event.target !== event.currentTarget) return;
-        setPrefill(null);
-        onClosed();
-      }}
-      className="portal-confirm-dialog wgi-glass-sheet portal-add-appointment"
     >
-      <header className="wgi-glass-sheet-header">
-        <h2 id={titleId}>Add request</h2>
-        <p>It joins the line under New. No chart is created and no email is sent.</p>
-      </header>
-      {prefill === null ? null : (
-        <StaffRequestForm
-          idempotencyKey={idempotencyKey}
-          permalink={permalink}
-          onCreated={created}
-          onCreatedToastLeave={clearLanded}
-          onDismiss={close}
-          dismissRequestRef={formHandleRef}
-          prefill={prefill}
-        />
-      )}
-    </dialog>
+      <PortalDialogContent<StaffRequestPrefill>
+        glass
+        className="portal-add-appointment"
+        data-testid="add-appointment-dialog"
+        finalFocus={finalFocus}
+      >
+        {({ payload }) => (
+          <>
+            <header className="wgi-glass-sheet-header">
+              <DialogTitle>Add request</DialogTitle>
+              <DialogDescription>
+                It joins the line under New. No chart is created and no email is sent.
+              </DialogDescription>
+            </header>
+            <StaffRequestForm
+              idempotencyKey={idempotencyKey}
+              permalink={permalink}
+              onCreated={(requestId) => {
+                controller.close();
+                onCreated(requestId);
+              }}
+              onCreatedToastLeave={clearLanded}
+              handleRef={form}
+              prefill={payload}
+            />
+          </>
+        )}
+      </PortalDialogContent>
+    </Dialog>
   );
 }
 
+const EMPTY: StaffRequestPrefill = {};
+
 /** Home's Add request button and the dialog it opens. */
 export function AddAppointmentDialog({
-  triggerClassName,
   idempotencyKey,
 }: Readonly<{
-  triggerClassName: string;
   /** Server-generated per page render, so a double submit cannot duplicate work. */
   idempotencyKey: string;
 }>) {
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const dialog = useRef<AddRequestDialogHandle>(null);
-  const [open, setOpen] = useState(false);
+  const [dialog] = useState(() => createDialogController<StaffRequestPrefill>());
   const router = useRouter();
 
   return (
     <>
-      <button
-        ref={triggerRef}
-        type="button"
+      <DialogTrigger
+        controller={dialog}
+        payload={EMPTY}
         data-testid="home-add-patient-request"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        className={triggerClassName}
-        onClick={(event) => {
-          dialog.current?.open({}, event.detail === 0);
-          setOpen(true);
-        }}
+        render={<Button variant="outline" className="wgi-cmd wgi-cmd-primary" />}
       >
         Add request…
-      </button>
+      </DialogTrigger>
       <AddRequestDialog
         idempotencyKey={idempotencyKey}
         permalink="/admin"
-        handleRef={dialog}
+        controller={dialog}
         onCreated={(requestId) => {
           markLanded(requestId);
           router.refresh();
-        }}
-        onClosed={() => {
-          setOpen(false);
-          triggerRef.current?.focus();
         }}
       />
     </>

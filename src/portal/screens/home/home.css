@@ -47,14 +47,27 @@
   --wgi-row-h: 2.9rem;
   --wgi-head-h: 2.25rem;
   --wgi-gutter: 2.4375rem;
-  /* The gap between companion surfaces: the record card and the floating
-     sheet beside it (issue #327, section 05, frame C). Read by
-     panel-lane.ts, because the two are portaled to body. */
-  --wgi-companion-gap: 1rem;
   --wgi-day-size: 2.25rem;
   --wgi-name-size: 1.156rem;
   --wgi-phone-size: 0.969rem;
   --wgi-label-size: 0.906rem;
+}
+
+/* The full-record sheet's width beside an open record card: the frame's
+   521px where the window has the room, less where it doesn't, so the sheet
+   opens clear of the card with a 1rem gap. What it subtracts is what lies
+   left of the sheet: the sidebar (4.5rem as the rail, 17rem as the column),
+   the page's 4vw padding, the card, and the gap. */
+@media (min-width: 60rem) {
+  .wgi-home {
+    --wgi-sheet-width: clamp(20rem, 96vw - 41.4375rem, 32.5625rem);
+  }
+}
+
+@media (min-width: 85.375rem) {
+  .wgi-home {
+    --wgi-sheet-width: clamp(20rem, 96vw - 53.9375rem, 32.5625rem);
+  }
 }
 
 /* The header loses its navy rule: the surface below closes the header now.
@@ -197,14 +210,11 @@
    dimmed, because dimming means modal. The anchor row keeps its open
    tint at full strength. The same 35% holds under reduced transparency,
    because an opacity is not a translucent material. Nothing is measured:
-   the card's data-veiled flag is the whole mechanism. The popover portals
-   out of the body, so the card itself is untouched. Each element fades on
-   the base beat; under reduced motion it keeps the cross-fade
-   (globals.css, beside the blanket reset). The recede holds while the
-   card is dragged into a panel and after it is let go (use-card-detach.ts);
-   a panel gives the body its presses back (data-panel), because it stays
-   while staff scroll the list or open another row. */
-.wgi-list-card[data-veiled]:not([data-panel]) .wgi-list-body {
+   the card's data-veiled flag is the whole mechanism. The record card
+   renders in its row, which never fades, and takes its own presses. Each
+   element fades on the base beat; under reduced motion it keeps the
+   cross-fade (globals.css, beside the blanket reset). */
+.wgi-list-card[data-veiled] .wgi-list-body {
   pointer-events: none;
 }
 
@@ -372,9 +382,9 @@
   background-color: var(--wgi-open);
 }
 
-/* Pressed: deeper still, the whole row at its normal size. */
-.wgi-list-row:active > td,
-.wgi-list-row[data-selected]:active > td {
+/* Pressed: deeper still, the whole row at its normal size. A press in the
+   record card, which renders inside its row, is not a press on the row. */
+.wgi-list-row:active:not(:has([popover]:active)) > td {
   background-color: var(--color-mint-press);
 }
 
@@ -505,7 +515,7 @@ a.appt-phone {
   }
 }
 
-.appt-line-trigger[data-popup-open] {
+.appt-line-trigger[data-open] {
   background: var(--color-mint-2);
   color: var(--color-ink);
 }
@@ -520,13 +530,13 @@ a.appt-phone {
 /* ---------- The rail ----------
    Track 11px wide, inset 26px from the surface's right edge, from the foot
    of the column labels to the bottom of the rows; thumb 10px in the track,
-   6px corners. Base UI sizes and moves the thumb as a pure function of
+   6px corners. The scroll area sizes and moves the thumb as a pure function of
    the scroll position, and nothing here transitions its transform or
    height: only its ink tints, on the micro beat. The browser owns
    overscroll (the viewport's `overscroll-behavior-y: contain`), and no
    script draws it (issue #302). */
 .wgi-list-rail {
-  /* Base UI positions the rail inline (top: 0; inset-inline-end: 0), so the
+  /* The scroll area positions the rail inline, so the
      offsets below the column labels and in from the gutter are margins. */
   --wgi-rail-gap: 0.8125rem;
   margin-block-start: var(--wgi-head-h);
@@ -543,6 +553,11 @@ a.appt-phone {
   height: auto;
 }
 
+/* The rows all fit. */
+.wgi-list-rail:not([data-visible]) {
+  visibility: hidden;
+}
+
 .wgi-list-thumb {
   position: relative;
   width: 100%;
@@ -554,7 +569,7 @@ a.appt-phone {
 
 /* A 44px-wide hit area around an 11px track, inside the gutter; the drawn
    thumb keeps its measured size, and the pseudo-element belongs to the
-   thumb, so Base UI reads a press on it as a grab rather than a track
+   thumb, so a press on it is a grab rather than a track
    jump. The card clips at its edge, `--wgi-rail-gap` past the rail, so
    the area reaches exactly that far right and takes the rest of its 44px
    (33px less the gap) on the left, over the gutter. */
@@ -564,8 +579,8 @@ a.appt-phone {
   inset: 0 calc(-1 * var(--wgi-rail-gap)) 0 calc(var(--wgi-rail-gap) - 2.0625rem);
 }
 
-/* Emphasis while the rows are moving (Base UI's data-scrolling, held for
-   500ms past the last scroll) and, with a mouse, while the rail is
+/* Emphasis while the rows are moving (data-scrolling, held for a moment past
+   the last scroll) and, with a mouse, while the rail is
    hovered: the same tint. */
 .wgi-list-rail[data-scrolling] .wgi-list-thumb {
   background: var(--color-line-3);
@@ -584,15 +599,14 @@ a.appt-phone {
 }
 
 /* Held wins over scrolling and hover: the strongest ink the instant the
-   button goes down, released with it (data-held is the recipe's own
-   flag). */
-.wgi-list-rail[data-held] .wgi-list-thumb,
-.wgi-list-rail[data-held] .wgi-list-thumb:hover {
+   button goes down, released with it. */
+.wgi-list-rail[data-dragging] .wgi-list-thumb,
+.wgi-list-rail[data-dragging] .wgi-list-thumb:hover {
   background: var(--color-muted-ink);
 }
 
-.wgi-list-rail[data-held] .wgi-list-thumb,
-.wgi-list-rail[data-held] .wgi-list-thumb:hover {
+.wgi-list-rail[data-dragging] .wgi-list-thumb,
+.wgi-list-rail[data-dragging] .wgi-list-thumb:hover {
   cursor: grabbing;
 }
 
@@ -620,9 +634,9 @@ a.appt-phone {
   .wgi-list-rail .wgi-list-thumb,
   .wgi-list-rail[data-scrolling] .wgi-list-thumb,
   .wgi-list-rail[data-hovering] .wgi-list-thumb,
-  .wgi-list-rail[data-held] .wgi-list-thumb,
+  .wgi-list-rail[data-dragging] .wgi-list-thumb,
   .wgi-list-rail .wgi-list-thumb:hover,
-  .wgi-list-rail[data-held] .wgi-list-thumb:hover {
+  .wgi-list-rail[data-dragging] .wgi-list-thumb:hover {
     background: CanvasText;
     forced-color-adjust: none;
   }

@@ -17,6 +17,7 @@ import type { CardAnswer } from "@/portal/parts/request-record/record-card-model
 import type { ReadOutcome, RecordSections } from "@/portal/parts/request-record/record-sections";
 import { recordSections } from "@/portal/parts/request-record/record-sections";
 import { RecordSheetFrame } from "@/portal/parts/request-record/record-sheet-frame";
+import { SHEET_FOOT } from "@/portal/parts/request-record/sheet-coexistence";
 import { useRecordRead } from "@/portal/parts/request-record/use-record-read";
 
 import { notBookedText } from "./patient-record-model";
@@ -154,7 +155,7 @@ type CardOpening = Readonly<{
   /** Opened from the keyboard: the card appears at once. */
   keyed: boolean;
   /** The button that opened it, where focus goes back on close. */
-  from: HTMLButtonElement;
+  from: HTMLElement;
 }>;
 
 /* The foot: Book appointment, then Add a note and Log a call. Book and
@@ -175,7 +176,7 @@ function RequestRecordFoot({
   const [shownCard, setShownCard] = useState(card);
   if (card !== null && card !== shownCard) setShownCard(card);
 
-  function open(answer: CardAnswer | null, button: HTMLButtonElement, keyed: boolean): void {
+  function open(answer: CardAnswer | null, button: HTMLElement, keyed: boolean): void {
     setCard({ answer, keyed, from: button });
   }
 
@@ -210,7 +211,7 @@ function RequestRecordFoot({
           const { event } = details;
           if (
             details.reason === "outside-press" &&
-            event.target instanceof Element &&
+            event?.target instanceof Element &&
             foot.current?.contains(event.target) === true
           ) {
             details.cancel();
@@ -228,7 +229,7 @@ function RequestRecordFoot({
           <PopoverContent
             className="wgi-record-card wgi-sheet-card"
             paint="card"
-            anchor={foot}
+            anchor={SHEET_FOOT}
             side="left"
             align="end"
             sideOffset={12}

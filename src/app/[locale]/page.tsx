@@ -251,7 +251,13 @@ export default async function HomePage({ params }: Readonly<PageProps>) {
           </Reveal>
         </div>
         <div className="mt-8">
-          <TestimonialRail label={t.railLabel} prevLabel={t.railPrev} nextLabel={t.railNext} />
+          <TestimonialRail
+            label={t.railLabel}
+            roleLabel={t.railRole}
+            slideLabel={t.railCardRole}
+            prevLabel={t.railPrev}
+            nextLabel={t.railNext}
+          />
         </div>
         <div className="container-x mt-8">
           <a

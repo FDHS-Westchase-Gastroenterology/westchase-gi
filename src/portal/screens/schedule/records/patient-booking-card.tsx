@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 
 import { Phone, Plus, X } from "@/design/icons";
-import { Button } from "@/design/ui/button";
+import { Button, PlainButton } from "@/design/ui/button";
 import { Popover, PopoverContent } from "@/design/ui/popover";
 import type { SchedulePatientRecord } from "@/domains/patients/actions";
 import { practiceLocalDay } from "@/platform/time/week-calendar";
@@ -11,6 +11,7 @@ import { BookButton, RecordBookingMain } from "@/portal/parts/booking/record-boo
 import { useRecordBooking } from "@/portal/parts/booking/use-record-booking";
 import { dayHorizon } from "@/portal/parts/request-record/record-card-model";
 import { phoneParts } from "@/portal/parts/request-record/record-sections";
+import { SHEET_FOOT } from "@/portal/parts/request-record/sheet-coexistence";
 
 import { RecordNoteComposer } from "./record-note-composer";
 
@@ -39,7 +40,6 @@ export function PatientRecordFoot({
   /** The record changed underneath: a note or a visit. Read it again. */
   onChanged: () => void;
 }>) {
-  const foot = useRef<HTMLElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   /* Null while closed; otherwise whether the keyboard opened it. */
   const [keyed, setKeyed] = useState<boolean | null>(null);
@@ -54,7 +54,7 @@ export function PatientRecordFoot({
   }
 
   return (
-    <footer ref={foot} className="wgi-sheet-foot">
+    <footer className="wgi-sheet-foot">
       <Button
         ref={button}
         type="button"
@@ -89,12 +89,12 @@ export function PatientRecordFoot({
           <PopoverContent
             className="wgi-record-card wgi-sheet-card"
             paint="card"
-            anchor={foot}
+            anchor={SHEET_FOOT}
             side="left"
             align="end"
             sideOffset={12}
             motion={shownKeyed ? "none" : "wgi"}
-            finalFocus={button}
+            finalFocus={() => button.current}
           >
             <PatientBookingCard
               record={record}
@@ -144,14 +144,13 @@ function PatientBookingCard({
             {patient.name}
           </p>
           <p className="wgi-record-pref">Another visit</p>
-          <button
-            type="button"
+          <PlainButton
             className="wgi-record-close"
             aria-label="Close booking card"
             onClick={onClose}
           >
             <X width={16} height={16} />
-          </button>
+          </PlainButton>
         </div>
         {phone.tel === null ? null : (
           <a href={phone.tel} className="wgi-record-call" data-ui-redact="patient-contact">

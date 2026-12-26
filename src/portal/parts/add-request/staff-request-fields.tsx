@@ -132,11 +132,6 @@ export function useFieldChecks(
   };
 }
 
-function noteId(id: string, hint: string | null, error: string | null): string | undefined {
-  if (error !== null) return `${id}-error`;
-  return hint === null ? undefined : `${id}-hint`;
-}
-
 /** True when focus is leaving for the sheet's own way out: Cancel, or the
     discard question. A fix shown then would flash under a sheet that is
     closing, so the check waits for the next blur or the submit. */
@@ -146,7 +141,6 @@ function leavingForExit(event: FocusEvent<HTMLElement>): boolean {
 }
 
 interface TextFieldProps {
-  readonly id: string;
   readonly name: string;
   readonly label: string;
   readonly optional?: boolean;
@@ -160,14 +154,14 @@ interface TextFieldProps {
 }
 
 function RequestFieldShell({
-  id,
+  name,
   label,
   optional = false,
   hint = null,
   error,
   children,
 }: Readonly<{
-  id: string;
+  name: string;
   label: string;
   optional?: boolean;
   hint?: string | null;
@@ -175,8 +169,8 @@ function RequestFieldShell({
   children: ReactNode;
 }>) {
   return (
-    <Field className="portal-request-field">
-      <FieldLabel htmlFor={id}>
+    <Field name={name} invalid={error !== null} className="portal-request-field">
+      <FieldLabel>
         {label}
         {optional ? <span className="portal-request-field-optional">Optional</span> : null}
       </FieldLabel>
@@ -184,11 +178,11 @@ function RequestFieldShell({
       {hint === null && error === null ? null : (
         <div className="portal-request-field-note">
           {error === null ? (
-            <FieldDescription key="hint" id={`${id}-hint`} size="note">
+            <FieldDescription key="hint" size="note">
               {hint}
             </FieldDescription>
           ) : (
-            <FieldError key={error} id={`${id}-error`} size="note">
+            <FieldError key={error} size="note">
               <CircleAlert />
               {error}
             </FieldError>
@@ -199,31 +193,15 @@ function RequestFieldShell({
   );
 }
 
-function controlProps({
-  id,
-  name,
-  hint = null,
-  error,
-  value,
-  maxLength,
-  readOnly,
-  onValueChange,
-  onCheck,
-}: TextFieldProps) {
+function controlProps({ value, maxLength, readOnly, onValueChange, onCheck }: TextFieldProps) {
   return {
-    id,
-    name,
     maxLength,
     value,
     readOnly,
-    onChange: (event: { target: { value: string } }) => {
-      onValueChange(event.target.value);
-    },
+    onValueChange,
     onBlur: (event: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       if (!leavingForExit(event)) onCheck(event.target.value);
     },
-    "aria-invalid": error === null ? undefined : true,
-    "aria-describedby": noteId(id, hint, error),
   };
 }
 
@@ -268,7 +246,6 @@ function RequestNoteField({
 }
 
 function RequestChoiceField<Value extends string>({
-  id,
   name,
   legend,
   options,
@@ -276,7 +253,6 @@ function RequestChoiceField<Value extends string>({
   readOnly,
   onValueChange,
 }: Readonly<{
-  id: string;
   name: string;
   legend: string;
   options: readonly SegmentedControlOption<Value>[];
@@ -286,16 +262,14 @@ function RequestChoiceField<Value extends string>({
 }>) {
   return (
     <FieldSet className="portal-request-field gap-2">
-      <FieldLegend id={`${id}-legend`} variant="label" className="mb-2">
+      <FieldLegend variant="label" className="mb-2">
         {legend}
       </FieldLegend>
       <SegmentedControl<Value>
-        id={id}
         name={name}
         options={options}
         value={value}
         readOnly={readOnly}
-        aria-labelledby={`${id}-legend`}
         onValueChange={onValueChange}
       />
     </FieldSet>
@@ -339,16 +313,10 @@ export function StaffRequestFields({
 
   return (
     <>
-      <RequestTextField
-        id="staff-request-name"
-        label="Patient name"
-        autoFocus
-        {...checked("name")}
-      />
+      <RequestTextField label="Patient name" autoFocus {...checked("name")} />
 
       <div className="portal-request-form-pair">
         <RequestTextField
-          id="staff-request-phone"
           label="Phone"
           type="tel"
           inputMode="tel"
@@ -356,7 +324,6 @@ export function StaffRequestFields({
           {...checked("phone")}
         />
         <RequestTextField
-          id="staff-request-email"
           label="Email"
           optional
           type="email"
@@ -367,7 +334,6 @@ export function StaffRequestFields({
 
       <div className="portal-request-form-pair">
         <RequestChoiceField<RequestLocation>
-          id="staff-request-location"
           name="location"
           legend="Office"
           options={LOCATION_OPTIONS}
@@ -378,7 +344,6 @@ export function StaffRequestFields({
           }}
         />
         <RequestChoiceField<RequestTime>
-          id="staff-request-time"
           name="time"
           legend="Time"
           options={TIME_OPTIONS}
@@ -399,7 +364,6 @@ export function StaffRequestFields({
       </div>
 
       <RequestNoteField
-        id="staff-request-message"
         label="Scheduling note"
         placeholder="For example: referred by Dr. Smith; afternoons work best."
         {...checked("message")}

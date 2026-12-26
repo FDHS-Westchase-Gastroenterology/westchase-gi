@@ -1,12 +1,16 @@
 "use client";
 
 import { Loader2Icon } from "lucide-react";
-import { useId } from "react";
 
-import { ChevronRight } from "@/design/icons";
-import { Button } from "@/design/ui/button";
-import { Field, FieldLabel } from "@/design/ui/field";
-import { NativeSelect } from "@/design/ui/native-select";
+import { Button, PlainButton } from "@/design/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectOptions,
+  SelectTrigger,
+  SelectValue,
+} from "@/design/ui/select";
+import type { SelectOption } from "@/design/ui/select";
 
 import { BookingCalendar } from "./booking-calendar";
 import { squeezeOptions } from "./card-booking-model";
@@ -39,34 +43,29 @@ function BookingSelect({
   value: string;
   placeholder: string;
   disabled: boolean;
-  options: readonly { readonly value: string; readonly label: string }[];
+  options: readonly SelectOption[];
   onChange: (value: string) => void;
 }>) {
   return (
-    <span className="wgi-booking-pick">
-      <NativeSelect
-        aria-label={label}
-        className="wgi-booking-select"
-        value={value}
-        disabled={disabled || options.length === 0}
-        onChange={(event) => {
-          onChange(event.currentTarget.value);
-        }}
-      >
-        {value === "" ? <option value="">{placeholder}</option> : null}
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </NativeSelect>
-      <ChevronRight width={14} height={14} />
-    </span>
+    <Select
+      items={[...options]}
+      value={value === "" ? null : value}
+      disabled={disabled || options.length === 0}
+      onValueChange={(next) => {
+        if (next !== null) onChange(next);
+      }}
+    >
+      <SelectTrigger aria-label={label} className="wgi-booking-select">
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectOptions items={options} />
+      </SelectContent>
+    </Select>
   );
 }
 
 function BookingStrip({ booking, locked }: Readonly<{ booking: RecordBooking; locked: boolean }>) {
-  const timeId = useId();
   const { draft, month, strip: line, pick, onStripAction } = booking;
   const roster = month.availability ?? month.roster;
   const options = roster === null ? [] : squeezeOptions(roster);
@@ -135,17 +134,13 @@ function BookingStrip({ booking, locked }: Readonly<{ booking: RecordBooking; lo
                 });
             }}
           />
-          <Field orientation="horizontal" className="wgi-record-when">
-            <FieldLabel htmlFor={timeId}>Time</FieldLabel>
-            <TimePicker
-              id={timeId}
-              time={draft.time}
-              disabled={locked}
-              onPick={(time) => {
-                pick({ type: "squeezeTime", time });
-              }}
-            />
-          </Field>
+          <TimePicker
+            time={draft.time}
+            disabled={locked}
+            onPick={(time) => {
+              pick({ type: "squeezeTime", time });
+            }}
+          />
         </div>
       ) : null}
     </div>
@@ -207,8 +202,7 @@ export function BookButton({
 }: Readonly<{ booking: RecordBooking; locked: boolean }>) {
   const { book, command } = booking;
   return (
-    <button
-      type="button"
+    <PlainButton
       className="wgi-record-save"
       data-tour="home-card-booking"
       disabled={locked || command === null}
@@ -224,6 +218,6 @@ export function BookButton({
       ) : (
         "Book"
       )}
-    </button>
+    </PlainButton>
   );
 }

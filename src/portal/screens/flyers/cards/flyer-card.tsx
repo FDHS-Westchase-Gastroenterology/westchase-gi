@@ -9,7 +9,7 @@ import {
   Menu,
   MenuContent,
   MenuGroup,
-  MenuLinkItem,
+  MenuItem,
   MenuSeparator,
   MenuTrigger,
 } from "@/design/ui/menu";
@@ -56,17 +56,18 @@ function FlyerDownloadItem({
 }>) {
   const started = useFlyerDownload();
   return (
-    <MenuLinkItem
-      href={href}
-      download={filename}
+    <MenuItem
+      render={
+        <a href={href} download={filename}>
+          {children}
+        </a>
+      }
       className="wgi-flyer-menu-item"
       data-review-download={kind}
       onClick={(event) => {
         started(event, message);
       }}
-    >
-      {children}
-    </MenuLinkItem>
+    />
   );
 }
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { ChevronDown, Clock } from "@/design/icons";
-import { Menu, MenuContent, MenuGroup, MenuLinkItem, MenuTrigger } from "@/design/ui/menu";
+import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
 import type {
   NeedsNewTime as NeedsNewTimeEntry,
   NewTimeReason,
@@ -52,7 +52,7 @@ export function NeedsNewTime({
       <MenuContent align="start" className="max-w-[min(26rem,92vw)] min-w-72">
         <MenuGroup>
           {entries.map((entry) => (
-            <MenuLinkItem
+            <MenuItem
               key={entry.id}
               render={<Link href={dayHref(entry.date)} />}
               className="settings-needs-time-item"
@@ -68,7 +68,7 @@ export function NeedsNewTime({
               <span className="ms-auto shrink-0 text-[0.75rem] text-(--wgi-muted-ink)">
                 {REASON[entry.reason]}
               </span>
-            </MenuLinkItem>
+            </MenuItem>
           ))}
         </MenuGroup>
       </MenuContent>

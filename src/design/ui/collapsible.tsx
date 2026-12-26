@@ -1,30 +1,25 @@
 "use client";
 
-import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
+import {
+  Collapsible,
+  CollapsiblePanel as CollapsiblePanelPrimitive,
+  CollapsibleTrigger,
+} from "@ui-sdk/react/collapsible";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
+import type { ComponentProps } from "react";
 
 /*
- * A disclosure: a summary that opens in place to show what it holds — the
- * Activity log's rows, which open to their before and after (issue #357).
- * Adopted from the shadcn Collapsible (base-nova registry `collapsible`)
- * on the same Base UI parts and slot names. The full-record sheet wears it
- * in src/portal/parts/request-record/full-record-sheet-body.tsx with the
- * paint and panel motion from request-record.css.
+ * The ui-sdk Collapsible: a summary that opens in place to show what it holds.
+ * The root and trigger carry no paint, because the consumer's row is the
+ * trigger; its chevron reads `data-open`.
  *
- * The root and trigger carry no paint: the consumer's row is the trigger,
- * and Base UI marks it `data-panel-open` for its chevron to read. The
- * panel's motion is an axis:
- * - `wgi` (default): the panel's height follows Base UI's
- *   --collapsible-panel-height on the staff home's base beat and closes on
- *   the fast one, both on --motion-standard, the timing of Home's
- *   disclosure. Reduced motion: the blanket reset in globals.css opens and
- *   closes it at once, with no travel.
- * - `none`: no motion of its own; the panel opens and closes at once unless
- *   the consumer's class moves it.
- * Consumers: activity-log-row.tsx (wgi) and the full record's
- * full-record-sheet-body.tsx (none).
+ * The panel's motion is an axis:
+ * - `wgi` (default): its height follows --collapsible-panel-height on the
+ *   base beat and closes on the fast one, both on --motion-standard.
+ * - `none`: the panel opens and closes at once unless the consumer's class
+ *   moves it.
  */
 const collapsiblePanelVariants = cva(["overflow-hidden"], {
   variants: {
@@ -43,27 +38,18 @@ const collapsiblePanelVariants = cva(["overflow-hidden"], {
   },
 });
 
-function Collapsible(props: CollapsiblePrimitive.Root.Props) {
-  return <CollapsiblePrimitive.Root data-slot="collapsible" {...props} />;
-}
-
-function CollapsibleTrigger(props: CollapsiblePrimitive.Trigger.Props) {
-  return <CollapsiblePrimitive.Trigger data-slot="collapsible-trigger" {...props} />;
-}
-
-function CollapsibleContent({
+function CollapsiblePanel({
   className,
   motion = "wgi",
   ...props
-}: CollapsiblePrimitive.Panel.Props & VariantProps<typeof collapsiblePanelVariants>) {
+}: ComponentProps<typeof CollapsiblePanelPrimitive> &
+  VariantProps<typeof collapsiblePanelVariants>) {
   return (
-    <CollapsiblePrimitive.Panel
-      data-slot="collapsible-content"
-      data-motion={motion}
+    <CollapsiblePanelPrimitive
       className={cn(collapsiblePanelVariants({ motion }), className)}
       {...props}
     />
   );
 }
 
-export { Collapsible, CollapsibleContent, CollapsibleTrigger };
+export { Collapsible, CollapsiblePanel, CollapsibleTrigger };
