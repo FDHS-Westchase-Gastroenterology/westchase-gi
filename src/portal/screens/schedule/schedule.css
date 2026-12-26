@@ -293,19 +293,26 @@
   background: var(--wgi-surface);
 }
 
+.wgi-schedule-month {
+  width: auto;
+  padding: 0;
+  background: none;
+}
+
 .wgi-schedule-grid {
   display: flex;
   flex-direction: column;
+  margin-top: 0;
 }
 
-.wgi-schedule-weekdays,
-.wgi-schedule-week {
+.wgi-schedule-grid [data-slot="calendar-weekdays"],
+.wgi-schedule-grid [data-slot="calendar-week"] {
   display: grid;
   grid-template-columns: var(--schedule-columns, repeat(7, minmax(0, 1fr)));
   gap: 6px;
 }
 
-.wgi-schedule-weekdays {
+.wgi-schedule-grid [data-slot="calendar-weekdays"] {
   height: 2.25rem;
   align-items: center;
   margin-bottom: 8px;
@@ -315,15 +322,22 @@
   font-weight: 500;
 }
 
-.wgi-schedule-weekdays > * {
-  padding-left: 10px;
+.wgi-schedule-grid [data-slot="calendar-weekday"] {
+  padding: 0 0 0 10px;
+  color: inherit;
+  font: inherit;
+  text-align: start;
 }
 
-.wgi-schedule-week + .wgi-schedule-week {
+.wgi-schedule-grid [data-slot="calendar-week"] {
+  margin-top: 0;
+}
+
+.wgi-schedule-grid [data-slot="calendar-week"] + [data-slot="calendar-week"] {
   margin-top: 6px;
 }
 
-.wgi-schedule-week:last-child {
+.wgi-schedule-grid [data-slot="calendar-week"]:last-child {
   margin-bottom: 10px;
 }
 
@@ -340,6 +354,7 @@
   border-radius: 12px;
   cursor: default;
   outline: none;
+  text-align: start;
   transition: background-color var(--motion-fast-duration) var(--motion-standard);
 }
 

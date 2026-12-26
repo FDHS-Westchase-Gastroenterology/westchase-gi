@@ -4,7 +4,7 @@ import { useId, useReducer } from "react";
 import type { ReactNode } from "react";
 
 import { ChevronRight, Phone, PhoneOff, X } from "@/design/icons";
-import { CalendarDay } from "@/design/ui/calendar";
+import { DayCalendar } from "@/design/ui/calendar-pickers";
 import { Label } from "@/design/ui/label";
 import { RadioGroup, Radio } from "@/design/ui/radio-group";
 import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
@@ -36,9 +36,9 @@ import "./request-record.css";
 import "@/portal/parts/booking/booking.css";
 
 /* ---- The record card: the calendar is the surface ----
-   The registry's "date picker with presets" shape, in the portal's words:
-   the registry calendar fills the card, six weeks tall, never scrolling,
-   with the registry radio group beside it for what happened and a strip
+   A date picker with presets, in the portal's words: the calendar fills
+   the card, six weeks tall, never scrolling, with a radio group beside it
+   for what happened and a strip
    along the month's lower edge for the second question and its answer. A
    contact answer puts Call again and No call there; the right of the strip
    reads back what Save records. A booking hands the column to the booking
@@ -52,7 +52,7 @@ import "@/portal/parts/booking/booking.css";
    The rules live in record-card-model.ts, the save in
    use-record-commit.ts. */
 
-/* The answers: the registry radio group, one whole-row label per answer,
+/* The answers: a radio group, one whole-row label per answer,
    the closing row ruled off beneath the others. */
 function AnswerRows({
   labelId,
@@ -89,8 +89,8 @@ function AnswerRows({
   );
 }
 
-/* The second question, at the strip's left. A contact answer: the
-   registry toggle group as a segmented control, Call again or No call,
+/* The second question, at the strip's left. A contact answer: a
+   toggle group as a segmented control, Call again or No call,
    the pressed one raised onto the surface. Any other state leaves the
    place empty. */
 function StripControl({
@@ -167,10 +167,10 @@ function DayMain({
   return (
     <div className="wgi-record-main" data-tour="home-card-booking">
       <div className="wgi-record-cal" data-idle={idle || undefined}>
-        <CalendarDay
+        <DayCalendar
           className="wgi-editor-cal"
           day={idle ? "" : draft.day}
-          min={today}
+          today={today}
           max={practiceLocalDay(dayHorizon(draft.answer))}
           disabled={locked || idle}
           onChange={(day) => {

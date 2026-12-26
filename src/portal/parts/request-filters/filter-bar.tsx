@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
 import { ChevronDown, ChevronRight, ListFilter, X } from "@/design/icons";
-import { CalendarRange } from "@/design/ui/calendar";
+import { RangeCalendar } from "@/design/ui/calendar-pickers";
 import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
 import {
   datePresets,
@@ -51,7 +51,7 @@ type SetParam = (key: FilterKey, raw: string | null) => void;
 
 /* Park focus on the popover before swapping out a focused button, so focus
    never falls out of the popover (which would close it) before the
-   incoming view's autoFocus takes it. */
+   incoming view takes it. */
 function parkFocus(event: MouseEvent<HTMLElement>): void {
   event.currentTarget.closest<HTMLElement>('[data-slot="popover-content"]')?.focus();
 }
@@ -411,11 +411,12 @@ function DateEditor({
           </span>
         </div>
         <div className="wgi-editor-range">
-          <CalendarRange
+          <RangeCalendar
             className="wgi-editor-cal"
             from={fromDraft}
             to={toDraft}
-            fallbackMonth={practiceDate(nowMs)}
+            today={practiceDate(nowMs)}
+            takeFocus
             onChange={(from, to) => {
               setFromDraft(from);
               setToDraft(to);

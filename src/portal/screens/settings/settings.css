@@ -412,7 +412,7 @@
   padding: 0;
 }
 
-.settings-time-off-popover .is-off button {
+.settings-time-off-popover .is-off > [data-slot="calendar-day-face"] {
   background: var(--color-slate-100);
   color: var(--wgi-muted-ink);
   text-decoration: line-through;

@@ -1,11 +1,16 @@
 "use client";
 
-import { createContext, use, useEffect, useMemo, useRef } from "react";
-import type { FocusEvent, MouseEvent } from "react";
-import { getDefaultClassNames } from "react-day-picker";
-import type { DayButtonProps } from "react-day-picker";
+import type { ReactNode } from "react";
 
-import { Calendar } from "@/design/ui/calendar";
+import {
+  Calendar,
+  CalendarDay,
+  CalendarGrid,
+  CalendarHeader,
+  CalendarWeekdays,
+  CalendarWeeks,
+} from "@/design/ui/calendar";
+import { isBeyondBounds } from "@/design/ui/calendar-bounds";
 import { Popover, PopoverTrigger } from "@/design/ui/popover";
 import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
 
@@ -16,16 +21,6 @@ import type { TakenTime } from "./card-booking-model";
 import type { CardMonthStatus } from "./use-record-booking";
 
 import "./booking.css";
-
-function parseDay(day: string): Date {
-  return new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
-}
-
-function dateToDay(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
 
 /* The record card's month when a linked patient is being booked (issue
    #344; Figma Ypf9ohpRcGWF5C9T9bSvWW, sections 09d–09f). Every day with an
@@ -47,64 +42,45 @@ function dateToDay(date: Date): string {
    One popover serves every day through a controller, so there is never more
    than one open (booking-day-popover.tsx). */
 
-/* What the custom day button needs from the calendar that renders it.
-   DayPicker owns the button's props; a context carries the rest, so the
-   component is defined once rather than per render. */
-interface DayContext {
-  readonly availability: MonthAvailability | null;
-  readonly popover: DayPopover;
-  readonly locked: boolean;
-}
-
-const BookingDayContext = createContext<DayContext | null>(null);
-
-function BookingDayButton({ day, modifiers, ...props }: DayButtonProps) {
-  const context = use(BookingDayContext);
-  const ref = useRef<HTMLButtonElement>(null);
-  /* DayPicker moves focus by marking a day focused; the button takes it. */
-  useEffect(() => {
-    if (modifiers.focused) ref.current?.focus();
-  }, [modifiers.focused]);
-
-  const date = dateToDay(day.date);
-  const read = context === null ? null : dayOf(context.availability, date);
+/* One day of the month. Its cell is its popover's trigger; a day before
+   today, another month's and every day of a locked card is only drawn. */
+function BookingDay({
+  date,
+  inert,
+  blank,
+  availability,
+  popover,
+}: Readonly<{
+  date: string;
+  inert: boolean;
+  /** In a month that can't be opened. */
+  blank: boolean;
+  availability: MonthAvailability | null;
+  popover: DayPopover;
+}>) {
+  const read = dayOf(availability, date);
   const name = dayAccessibleName(date, read);
-  const { selected } = modifiers;
-
-  /* Days before today, other months' days and a locked card are inert:
-     a plain disabled button, no popover. */
-  if (context === null || modifiers.disabled || modifiers.outside) {
+  const face = ({ label }: Readonly<{ label: string }>): ReactNode => (
+    <span data-slot="calendar-day-face">
+      <span className="wgi-day-number">{label}</span>
+    </span>
+  );
+  if (inert)
     return (
-      <button ref={ref} type="button" {...props} aria-label={name}>
-        <span className="wgi-day-number">{props.children}</span>
-      </button>
+      <CalendarDay value={date} aria-label={name} className={blank ? "invisible" : undefined}>
+        {face}
+      </CalendarDay>
     );
-  }
-
-  const { popover } = context;
-  const id = popover.idFor(date);
-  const { onClick, onFocus, children, ...rest } = props;
-
   return (
     <PopoverTrigger
-      ref={ref}
       controller={popover.controller}
       payload={{ date }}
-      id={id}
-      {...rest}
+      id={popover.idFor(date)}
       aria-label={name}
       data-open-times={dayIsOpen(read) || undefined}
-      data-selected-single={selected || undefined}
-      onFocus={(event: FocusEvent<HTMLButtonElement>) => {
-        onFocus?.(event);
-        popover.focus.onFocus(event);
-      }}
-      onClick={(event: MouseEvent<HTMLButtonElement>) => {
-        if (!popover.focus.pressing()) onClick?.(event);
-      }}
-    >
-      <span className="wgi-day-number">{children}</span>
-    </PopoverTrigger>
+      onFocus={popover.focus.onFocus}
+      render={<CalendarDay value={date}>{face}</CalendarDay>}
+    />
   );
 }
 
@@ -112,9 +88,6 @@ function BookingDayButton({ day, modifiers, ...props }: DayButtonProps) {
    that left for elsewhere long enough to come back (Figma 09f). */
 const DAY_REST_MS = 250;
 const DAY_LEAVE_MS = 150;
-
-const BOOKING_COMPONENTS = { DayButton: BookingDayButton };
-const TODAY_CLASS = { today: getDefaultClassNames().today };
 
 export function BookingCalendar({
   month,
@@ -146,45 +119,46 @@ export function BookingCalendar({
   onDay: (day: string) => void;
   actions: DayPopupActions;
 }>) {
-  const shown = parseDay(`${month}-01`);
-  const first = parseDay(today);
-  const end = parseDay(last);
-  const context = useMemo(
-    () => ({ availability, popover, locked }),
-    [availability, popover, locked],
-  );
-
   return (
-    <BookingDayContext value={context}>
+    <>
       <div className="wgi-booking-month">
         <Calendar
           className="wgi-editor-cal wgi-booking-cal"
-          classNames={TODAY_CLASS}
-          components={BOOKING_COMPONENTS}
-          mode="single"
-          required
           fixedWeeks
-          numberOfMonths={1}
-          month={shown}
+          today={today}
+          min={today}
+          max={last}
+          unavailable={(date) => !date.startsWith(month)}
+          disabled={locked}
+          month={month}
           onMonthChange={(next) => {
             popover.close();
-            onMonth(dateToDay(next).slice(0, 7));
+            onMonth(next);
           }}
-          startMonth={first}
-          endMonth={end}
-          disabled={
-            locked
-              ? true
-              : [
-                  { before: first, after: end },
-                  (date: Date) => date.getMonth() !== shown.getMonth(),
-                ]
-          }
-          selected={day === "" ? undefined : parseDay(day)}
-          onSelect={(date) => {
-            onDay(dateToDay(date));
+          value={day === "" ? null : day}
+          onValueChange={(value, details) => {
+            /* Focus reaching a day presses it for its popover alone. */
+            if (popover.focus.pressing()) details.cancel();
+            else if (typeof value === "string") onDay(value);
           }}
-        />
+        >
+          <CalendarHeader />
+          <CalendarGrid>
+            <CalendarWeekdays />
+            <CalendarWeeks>
+              {({ date, outside }) => (
+                <BookingDay
+                  key={date}
+                  date={date}
+                  inert={locked || outside || date < today || date > last}
+                  blank={isBeyondBounds(date, { min: today, max: last })}
+                  availability={availability}
+                  popover={popover}
+                />
+              )}
+            </CalendarWeeks>
+          </CalendarGrid>
+        </Calendar>
       </div>
       <Popover
         controller={popover.controller}
@@ -200,6 +174,6 @@ export function BookingCalendar({
           actions={actions}
         />
       </Popover>
-    </BookingDayContext>
+    </>
   );
 }

@@ -1,10 +1,8 @@
 "use client";
 
 import { Loader2Icon } from "lucide-react";
-import { useId } from "react";
 
 import { Button } from "@/design/ui/button";
-import { Field, FieldLabel } from "@/design/ui/field";
 import {
   Select,
   SelectContent,
@@ -68,7 +66,6 @@ function BookingSelect({
 }
 
 function BookingStrip({ booking, locked }: Readonly<{ booking: RecordBooking; locked: boolean }>) {
-  const timeId = useId();
   const { draft, month, strip: line, pick, onStripAction } = booking;
   const roster = month.availability ?? month.roster;
   const options = roster === null ? [] : squeezeOptions(roster);
@@ -137,17 +134,13 @@ function BookingStrip({ booking, locked }: Readonly<{ booking: RecordBooking; lo
                 });
             }}
           />
-          <Field orientation="horizontal" className="wgi-record-when">
-            <FieldLabel htmlFor={timeId}>Time</FieldLabel>
-            <TimePicker
-              id={timeId}
-              time={draft.time}
-              disabled={locked}
-              onPick={(time) => {
-                pick({ type: "squeezeTime", time });
-              }}
-            />
-          </Field>
+          <TimePicker
+            time={draft.time}
+            disabled={locked}
+            onPick={(time) => {
+              pick({ type: "squeezeTime", time });
+            }}
+          />
         </div>
       ) : null}
     </div>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Check, ChevronDown } from "@/design/icons";
-import { CalendarRange } from "@/design/ui/calendar";
+import { RangeCalendar } from "@/design/ui/calendar-pickers";
 import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
 import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import { addDays, calendarFormat, shortDate } from "@/platform/time/week-calendar";
@@ -136,18 +136,14 @@ export function ActivityDateRange({
               </p>
             ) : null}
           </div>
-          <CalendarRange
+          <RangeCalendar
             className="wgi-activity-cal"
             from={from ?? ""}
             to={to ?? from ?? ""}
-            fallbackMonth={today}
+            today={today}
             max={today}
             onChange={(nextFrom, nextTo) => {
-              if (nextFrom === "") {
-                onChange({});
-                return;
-              }
-              onChange({ from: nextFrom, to: nextTo === "" ? nextFrom : nextTo });
+              onChange({ from: nextFrom, to: nextTo });
             }}
           />
         </div>

@@ -2,30 +2,20 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  createContext,
-  use,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import type {
-  CSSProperties,
-  FocusEvent,
-  KeyboardEvent,
-  MouseEvent,
-  ReactNode,
-  RefObject,
-} from "react";
-import type { DayProps, MonthGridProps } from "react-day-picker";
+import { useEffect, useId, useState } from "react";
+import type { CSSProperties } from "react";
 
 import { createFocusPress } from "@/design/follow-focus";
 import { ChevronRight } from "@/design/icons";
-import { Calendar } from "@/design/ui/calendar";
-import { createPopoverController } from "@/design/ui/controllers";
+import {
+  Calendar,
+  CalendarDay,
+  CalendarGrid,
+  CalendarWeekday,
+  CalendarWeekdays,
+  CalendarWeeks,
+} from "@/design/ui/calendar";
+import { createCalendarController, createPopoverController } from "@/design/ui/controllers";
 import type { PopoverController } from "@/design/ui/controllers";
 import {
   Popover,
@@ -35,7 +25,7 @@ import {
   PopoverTrigger,
 } from "@/design/ui/popover";
 import { useWarmDelay } from "@/design/warm-delay";
-import { addDays, LONG_WEEKDAYS, weekStartOf } from "@/platform/time/week-calendar";
+import { noon, weekStartOf } from "@/platform/time/week-calendar";
 import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
 import {
   ScheduleDateNav,
@@ -52,13 +42,12 @@ import "@/portal/screens/schedule/schedule.css";
    visits it still has open, tinted deeper as it fills; past days say how
    many patients were seen, closed days are outlined and say nothing else.
 
-   The month is ui/calendar: DayPicker lays the month out in weeks and
-   each day is the model's own cell (closed, past, future or outside the
-   month), so the grid, its rows and its cells are this view's markup.
-   It is one grid with one tab stop: the arrow keys move a day or a week,
-   Home and End go to the month's first and last day, and Page Up and
-   Page Down open the month before or after with the same day focused
-   (the last day when it is shorter). A future day
+   The month is ui/calendar, with each day's cell painted from the model
+   (closed, past or future). It is one grid with one tab stop: the arrow
+   keys move a day or a week, Home and End go to the ends of the week, and
+   Page Up and Page Down go a month back or on, to the same day (the last
+   day when that month is shorter). A key that leaves the month opens the
+   next one with its day focused. A future day
    previews its providers in a popover beside it (HIG Popovers: the arrow
    points at its source and it never covers it):
 
@@ -165,161 +154,45 @@ function monthHref(month: string): string {
   return `/admin/schedule?month=${month}`;
 }
 
-/* The day a focus or press event came from, if any. */
-function dayOf(target: EventTarget): HTMLElement | null {
-  if (!(target instanceof Element)) return null;
-  return target.closest<HTMLElement>(".wgi-day[data-day]");
-}
-
-/* The same day of the month in another month, or its last day. */
-function sameDayIn(month: string, date: string): string {
-  const year = Number(month.slice(0, 4));
-  const index = Number(month.slice(5, 7));
-  const length = new Date(Date.UTC(year, index, 0)).getUTCDate();
-  const day = Math.min(Number(date.slice(8, 10)), length);
-  return `${month}-${String(day).padStart(2, "0")}`;
-}
-
-/* The day Page Up or Page Down asked for. The loading boundary can mount
-   a fresh view for the new month, so it outlives the one that asked. */
+/* The day a key asked for in another month. The loading boundary can mount
+   a fresh view for that month, so it outlives the one that asked. */
 let pageFocus: string | null = null;
 
-/* What the grid, its rows and its days need from the view that renders
-   them. DayPicker owns their props; a context carries the rest, so the
-   parts are defined once rather than per render. The grid's keys, focus
-   and presses reach the view's latest handlers through a ref, so the
-   value changes only when what the days show does. */
-interface MonthContext {
-  readonly view: ScheduleMonth;
-  readonly titleId: string;
-  readonly active: string;
-  readonly cells: ReadonlyMap<string, ScheduleCell>;
-  readonly controller: PopoverController<DayPreview>;
-  readonly focus: ReturnType<typeof createFocusPress>;
-  readonly baseId: string;
-  readonly handlers: RefObject<GridHandlers | null>;
-}
-
-interface GridHandlers {
-  readonly onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
-  readonly onFocus: (event: FocusEvent<HTMLDivElement>) => void;
-  readonly onClick: (event: MouseEvent<HTMLDivElement>) => void;
-}
-
-const MonthGridContext = createContext<MonthContext | null>(null);
-
-function useMonth(): MonthContext {
-  const context = use(MonthGridContext);
-  if (context === null) throw new Error("The month's parts render inside ScheduleMonthView.");
-  return context;
-}
-
-function Passthrough({ children }: Readonly<{ children?: ReactNode }>) {
-  return <>{children}</>;
-}
-
-/* The header above names the month; DayPicker's caption would say it
-   again, and announce it. */
-function NoCaption() {
-  return <></>;
-}
-
-function MonthGrid({ children }: MonthGridProps) {
-  const month = useMonth();
-  return (
-    <div
-      role="grid"
-      data-slot="calendar"
-      aria-labelledby={month.titleId}
-      aria-readonly="true"
-      className="wgi-schedule-grid"
-      onKeyDown={(event) => month.handlers.current?.onKeyDown(event)}
-      onFocus={(event) => month.handlers.current?.onFocus(event)}
-      onClick={(event) => month.handlers.current?.onClick(event)}
-    >
-      {children}
-    </div>
-  );
-}
-
-function Weekdays() {
-  const { view } = useMonth();
-  return (
-    <div role="row" className="wgi-schedule-weekdays">
-      {view.columns.map((column, index) => (
-        <div key={column.label} role="columnheader" aria-label={LONG_WEEKDAYS[index]}>
-          {column.label}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Week({ children }: Readonly<{ children?: ReactNode }>) {
-  return (
-    <div role="row" className="wgi-schedule-week">
-      {children}
-    </div>
-  );
-}
-
-function Day({ day }: DayProps) {
-  const month = useMonth();
-  const cell = day.outside ? undefined : month.cells.get(day.isoDate);
-  if (cell === undefined || cell.kind === "blank")
-    return (
-      <div role="gridcell" aria-label="Outside this month" className="wgi-day" data-kind="blank" />
-    );
-  const narrow = month.view.columns[day.date.getDay()]?.narrow ?? false;
-  const shared = {
-    id: `${month.baseId}-${cell.date}`,
-    tabIndex: cell.date === month.active ? 0 : -1,
-    "aria-label": cell.label,
-    "aria-current": cell.today ? ("date" as const) : undefined,
-    className: "wgi-day",
-    "data-kind": cell.kind,
-    "data-narrow": narrow || undefined,
-  };
-  if (cell.kind !== "future")
-    return (
-      <div role="gridcell" {...shared} data-day={cell.date}>
-        <CellBody cell={cell} narrow={narrow} />
-      </div>
-    );
-  return (
-    <PopoverTrigger
-      {...shared}
-      controller={month.controller}
-      payload={cell.preview}
-      render={<div role="gridcell" />}
-      data-tone={cell.tone}
-      data-day={cell.date}
-      onFocus={month.focus.onFocus}
-      /* A press opens the day (the view's handler); the preview is hover's
-         and focus's. */
-      onClick={(event) => {
-        if (!month.focus.pressing()) event.preventDefault();
-      }}
+/* A day that opens its day view on a press. A future one also previews its
+   providers. */
+function MonthDay({
+  cell,
+  narrow,
+  controller,
+  focus,
+}: Readonly<{
+  cell: ScheduleCell | undefined;
+  narrow: boolean;
+  controller: PopoverController<DayPreview>;
+  focus: ReturnType<typeof createFocusPress>;
+}>) {
+  if (cell === undefined || cell.kind === "blank") return null;
+  const day = (
+    <CalendarDay
+      value={cell.date}
+      aria-label={cell.label}
+      className="wgi-day"
+      data-kind={cell.kind}
+      data-narrow={narrow || undefined}
+      data-tone={cell.kind === "future" ? cell.tone : undefined}
     >
       <CellBody cell={cell} narrow={narrow} />
-    </PopoverTrigger>
+    </CalendarDay>
   );
-}
-
-const MONTH_COMPONENTS = {
-  Root: Passthrough,
-  Months: Passthrough,
-  Month: Passthrough,
-  MonthCaption: NoCaption,
-  MonthGrid,
-  Weekdays,
-  Weeks: Passthrough,
-  Week,
-  Day,
-};
-
-function monthStart(month: string): Date {
-  return new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1);
+  if (cell.kind !== "future") return day;
+  return (
+    <PopoverTrigger
+      controller={controller}
+      payload={cell.preview}
+      render={day}
+      onFocus={focus.onFocus}
+    />
+  );
 }
 
 export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
@@ -327,19 +200,13 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
   const baseId = useId();
   const titleId = `${baseId}-title`;
   const pendingSection = usePendingSection();
-  const cellId = (date: string) => `${baseId}-${date}`;
   const days = view.weeks.flat().filter((cell) => cell.kind !== "blank");
-  const firstDay = days[0]?.date ?? "";
-  const lastDay = days.at(-1)?.date ?? "";
+  const cells = new Map(days.map((cell) => [cell.date, cell]));
+  const today = days.find((cell) => cell.today)?.date;
   /* Where D and W go: today in this month, else its first day with hours. */
-  const anchor = days.some((cell) => cell.today)
-    ? null
-    : (days.find((cell) => cell.kind !== "closed")?.date ?? null);
-  const home = days.find((cell) => cell.today)?.date ?? firstDay;
-  const [active, setActive] = useState(() => pageFocus ?? home);
-  /* A view that stays mounted across months keeps its last day; one not
-     in this month gives the tab stop back to today or the first day. */
-  const current = days.some((cell) => cell.date === active) ? active : home;
+  const anchor =
+    today === undefined ? (days.find((cell) => cell.kind !== "closed")?.date ?? null) : null;
+  const [calendar] = useState(createCalendarController);
   const [controller] = useState(() => createPopoverController<DayPreview>());
   const [focus] = useState(createFocusPress);
   const warm = useWarmDelay(PREVIEW_REST_MS);
@@ -350,86 +217,13 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
       .join(" "),
   };
 
-  /* The day Page Up or Page Down asked for takes focus once its month is
-     on screen. */
+  /* The day a key asked for takes focus once its month is on screen. */
   useEffect(() => {
     const target = pageFocus;
     if (target?.startsWith(view.month) !== true) return;
     pageFocus = null;
-    document.getElementById(`${baseId}-${target}`)?.focus();
-  }, [baseId, view.month]);
-
-  function moveTo(date: string) {
-    if (date < firstDay || date > lastDay) return;
-    setActive(date);
-    document.getElementById(cellId(date))?.focus();
-  }
-
-  function onGridKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const step = {
-      ArrowLeft: -1,
-      ArrowRight: 1,
-      ArrowUp: -7,
-      ArrowDown: 7,
-    }[event.key];
-    if (step !== undefined) {
-      event.preventDefault();
-      moveTo(addDays(current, step));
-    } else if (event.key === "Home" || event.key === "End") {
-      event.preventDefault();
-      moveTo(event.key === "Home" ? firstDay : lastDay);
-    } else if (event.key === "PageUp" || event.key === "PageDown") {
-      event.preventDefault();
-      const month = event.key === "PageUp" ? view.previous : view.next;
-      if (month === null) return;
-      controller.close();
-      const target = sameDayIn(month, current);
-      pageFocus = target;
-      setActive(target);
-      router.push(monthHref(month), { scroll: false });
-    } else if (
-      (event.key === "Enter" || event.key === " ") &&
-      event.target instanceof HTMLElement &&
-      event.target.id === cellId(current)
-    ) {
-      event.preventDefault();
-      router.push(dayHref(current));
-    }
-  }
-
-  function onDayFocus(event: FocusEvent<HTMLDivElement>) {
-    const date = dayOf(event.target)?.dataset.day;
-    if (date !== undefined) setActive(date);
-  }
-
-  function onDayClick(event: MouseEvent<HTMLDivElement>) {
-    const date = dayOf(event.target)?.dataset.day;
-    if (date !== undefined && !focus.pressing()) router.push(dayHref(date));
-  }
-
-  const handlers = useRef<GridHandlers>(null);
-  useLayoutEffect(() => {
-    handlers.current = {
-      onKeyDown: onGridKeyDown,
-      onFocus: onDayFocus,
-      onClick: onDayClick,
-    };
-  });
-  const context = useMemo<MonthContext>(
-    () => ({
-      view,
-      titleId,
-      active: current,
-      cells: new Map(
-        view.weeks.flat().flatMap((cell) => (cell.kind === "blank" ? [] : [[cell.date, cell]])),
-      ),
-      controller,
-      focus,
-      baseId,
-      handlers,
-    }),
-    [view, titleId, current, controller, focus, baseId],
-  );
+    calendar.focus(target);
+  }, [calendar, view.month]);
 
   return (
     <section className="wgi-schedule" aria-labelledby={titleId} {...pendingSection}>
@@ -458,22 +252,62 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
         />
       </header>
       <div className="wgi-schedule-surface" style={columns}>
-        <MonthGridContext value={context}>
-          <Calendar
-            components={MONTH_COMPONENTS}
-            month={monthStart(view.month)}
-            hideNavigation
-            showOutsideDays={false}
-            weekStartsOn={0}
-          />
-        </MonthGridContext>
+        <Calendar
+          controller={calendar}
+          className="wgi-schedule-month"
+          showOutsideDays={false}
+          today={today}
+          month={view.month}
+          min={view.previous === null ? days.at(0)?.date : undefined}
+          max={view.next === null ? days.at(-1)?.date : undefined}
+          onFocusedChange={(date) => {
+            pageFocus = date.startsWith(view.month) ? null : date;
+          }}
+          onMonthChange={(month, details) => {
+            /* The month stays until the next one's days have been read. */
+            details.cancel();
+            controller.close();
+            router.push(monthHref(month), { scroll: false });
+          }}
+          value={null}
+          onValueChange={(date, details) => {
+            /* A press opens the day; focus reaching one only previews it. */
+            details.cancel();
+            if (typeof date === "string" && !focus.pressing()) router.push(dayHref(date));
+          }}
+        >
+          <CalendarGrid aria-labelledby={titleId} className="wgi-schedule-grid">
+            <CalendarWeekdays>
+              {(weekday) => (
+                <CalendarWeekday key={weekday} index={weekday}>
+                  {view.columns[weekday]?.label}
+                </CalendarWeekday>
+              )}
+            </CalendarWeekdays>
+            <CalendarWeeks>
+              {({ date }) => (
+                <MonthDay
+                  key={date}
+                  cell={cells.get(date)}
+                  narrow={view.columns[noon(date).getUTCDay()]?.narrow ?? false}
+                  controller={controller}
+                  focus={focus}
+                />
+              )}
+            </CalendarWeeks>
+          </CalendarGrid>
+        </Calendar>
         <Legend />
       </div>
       <Popover
         controller={controller}
         openOnHover
         delay={warm.delay}
-        onOpenChange={warm.onOpenChange}
+        onOpenChange={(open, details) => {
+          /* The preview is hover's and focus's; a press opens the day. */
+          if (details.reason === "trigger-press" && !focus.pressing()) details.cancel();
+          else warm.onOpenChange(open);
+        }}
       >
         <PopoverContent<DayPreview>
           className="wgi-day-preview"

@@ -5,6 +5,7 @@
    opened from a search. Here rather
    than beside the wrappers, which export only components. */
 
+export { createCalendarController } from "@ui-sdk/react/calendar";
 export { createDialogController } from "@ui-sdk/react/dialog";
 export type { DialogController, DialogFinalFocus } from "@ui-sdk/react/dialog";
 export { createPopoverController } from "@ui-sdk/react/popover";

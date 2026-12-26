@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Plus, X } from "@/design/icons";
-import { CalendarDay } from "@/design/ui/calendar";
+import { DayCalendar } from "@/design/ui/calendar-pickers";
 import { Checkbox } from "@/design/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
 import {
@@ -215,10 +215,10 @@ function StartField({
         </SelectContent>
       </Select>
       {picking ? (
-        <CalendarDay
+        <DayCalendar
           className="settings-span-calendar"
           day={startsOn}
-          min={today}
+          today={today}
           max={addDays(today, 366)}
           disabled={false}
           onChange={(day) => {

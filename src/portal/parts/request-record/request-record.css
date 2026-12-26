@@ -221,10 +221,10 @@
   padding: 0 0.5rem;
 }
 
-/* One row = one answer: the registry radio inside a whole-row label, at
+/* One row = one answer: a radio inside a whole-row label, at
    the card's density. The chosen row
    says so twice without a fill: the radio becomes a navy ring and the
-   label turns semibold ink. The registry's own row utilities sit in the
+   label turns semibold ink. The radio's own row utilities sit in the
    utilities layer, so these unlayered rules win. */
 .wgi-answer {
   display: flex;
@@ -295,7 +295,7 @@
   box-shadow: inset 0 0 0 5px var(--wgi-cmd-primary);
 }
 
-/* The segmented control: the registry toggle group on the band, the
+/* The segmented control: a toggle group on the band, the
    pressed segment raised onto the surface. */
 .wgi-record-follow {
   gap: 2px;
@@ -314,8 +314,8 @@
   color: var(--wgi-muted-ink);
   font-size: 0.781rem;
   font-weight: 400;
-  /* The registry ships transition-all on Tailwind's ease; name the
-     properties and read the registry curve, the button recipe's way. */
+  /* Name the properties that move and read the motion registry's curve,
+     the button recipe's way. */
   transition:
     background-color var(--motion-fast-duration) var(--motion-standard),
     border-color var(--motion-fast-duration) var(--motion-standard),

@@ -5,7 +5,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, CircleAlert } from "@/design/icons";
 import { readWhileLive } from "@/design/live-read";
 import { Button } from "@/design/ui/button";
-import { CalendarDay } from "@/design/ui/calendar";
+import { CALENDAR_DAY_FOCUS } from "@/design/ui/calendar-bounds";
+import { DayCalendar } from "@/design/ui/calendar-pickers";
 import { Label } from "@/design/ui/label";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
 import { RadioGroup, Radio } from "@/design/ui/radio-group";
@@ -74,10 +75,10 @@ export function RescheduleFace({
         Move to
       </p>
       <div className="wgi-week-card-cal" role="group" aria-labelledby={dateId}>
-        <CalendarDay
+        <DayCalendar
           className="wgi-editor-cal"
           day={date}
-          min={today}
+          today={today}
           max={addDays(today, dayHorizon("booked"))}
           disabled={pending}
           onChange={setDate}
@@ -262,7 +263,7 @@ export function CancelFace({
   );
 }
 
-/* The day to call again: a chip that opens the registry calendar beside
+/* The day to call again: a chip that opens a calendar beside
    it, the next weekday until staff pick another. */
 function CallAgainChip({
   day,
@@ -287,12 +288,18 @@ function CallAgainChip({
         {label}
         <ChevronDown width={12} height={12} />
       </PopoverTrigger>
-      <PopoverContent side="bottom" align="start" sideOffset={6} className="wgi-week-card-chip-cal">
+      <PopoverContent
+        side="bottom"
+        align="start"
+        sideOffset={6}
+        initialFocus={CALENDAR_DAY_FOCUS}
+        className="wgi-week-card-chip-cal"
+      >
         <PopoverTitle className="sr-only">Call again on</PopoverTitle>
-        <CalendarDay
+        <DayCalendar
           className="wgi-editor-cal"
           day={day}
-          min={today}
+          today={today}
           max={addDays(today, dayHorizon("no_answer"))}
           disabled={false}
           onChange={(next) => {
