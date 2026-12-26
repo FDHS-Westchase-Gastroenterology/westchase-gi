@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useCallback } from "react";
 
 import { X } from "@/design/icons";
+import { PlainButton } from "@/design/ui/button";
 import { BANNER_KEY } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 import { routeTemplateFor, track } from "@/site/telemetry/telemetry-client";
@@ -63,14 +64,13 @@ export function NoticeBanner({
             {cta}
           </Link>
         </p>
-        <button
-          type="button"
+        <PlainButton
           onClick={dismiss}
           aria-label={dismissLabel}
           className="absolute end-3 mt-0.5 rounded-md p-1.5 text-[var(--color-muted-ink)] transition-colors hover:bg-[color-mix(in_oklch,var(--color-amber)_25%,transparent)] hover:text-[var(--color-ink)] sm:static sm:ms-auto"
         >
           <X className="h-4.5 w-4.5" />
-        </button>
+        </PlainButton>
       </div>
     </aside>
   );

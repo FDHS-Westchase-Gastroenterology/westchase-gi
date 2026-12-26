@@ -227,6 +227,9 @@ export const es: Dictionary = {
     testimonialsNote:
       "Reseñas compartidas por nuestros pacientes, en sus propias palabras (en inglés).",
     railLabel: "Testimonios de pacientes",
+    /* What a screen reader calls the rail and each card on it. */
+    railRole: "carrusel",
+    railCardRole: "tarjeta",
     railPrev: "Testimonios anteriores",
     railNext: "Siguientes testimonios",
     reviewCta: "Comparta su experiencia en Google",

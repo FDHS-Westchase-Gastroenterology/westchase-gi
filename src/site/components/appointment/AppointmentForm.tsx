@@ -28,11 +28,10 @@ interface AppointmentFormProps {
   dict: Dictionary;
 }
 
-interface FieldErrors {
-  name?: string;
-  phone?: string;
-  email?: string;
-}
+/** The fields that can be refused, in the order they are read. */
+const CHECKED_FIELDS = ["name", "phone", "email"] as const;
+
+type FieldErrors = Partial<Record<(typeof CHECKED_FIELDS)[number], string>>;
 
 // Idle: form ready · submitting: POST in flight · success: durable acceptance
 // Confirmed by the server · failure: the server refused or could not save ·
@@ -180,76 +179,57 @@ function AppointmentFields({
   locale: Locale;
   errors: Readonly<FieldErrors>;
 }>) {
-  const hasNameError = errors.name !== undefined && errors.name !== "";
-  const hasPhoneError = errors.phone !== undefined && errors.phone !== "";
-  const hasEmailError = errors.email !== undefined && errors.email !== "";
-
   return (
     <div className="grid gap-5 sm:grid-cols-2">
-      <Field className="sm:col-span-2">
-        <FieldLabel htmlFor="name">
+      <Field className="sm:col-span-2" invalid={errors.name !== undefined}>
+        <FieldLabel>
           {f.name}{" "}
           <span aria-hidden="true" className="text-[var(--color-amber-deep)]">
             *
           </span>
         </FieldLabel>
         <Input
-          id="name"
           name="name"
           type="text"
           autoComplete="name"
           required
           maxLength={REQUEST_FIELD_LIMITS.name}
-          aria-invalid={hasNameError ? "true" : undefined}
-          aria-describedby={hasNameError ? "err-name" : undefined}
         />
-        {hasNameError && <FieldError id="err-name">{errors.name}</FieldError>}
+        {errors.name === undefined ? null : <FieldError>{errors.name}</FieldError>}
       </Field>
-      <Field>
-        <FieldLabel htmlFor="phone">
+      <Field invalid={errors.phone !== undefined}>
+        <FieldLabel>
           {f.phone}{" "}
           <span aria-hidden="true" className="text-[var(--color-amber-deep)]">
             *
           </span>
         </FieldLabel>
         <Input
-          id="phone"
           name="phone"
           type="tel"
           inputMode="tel"
           autoComplete="tel"
           required
           maxLength={REQUEST_FIELD_LIMITS.phone}
-          aria-invalid={hasPhoneError ? "true" : undefined}
-          aria-describedby={hasPhoneError ? "err-phone" : undefined}
         />
-        {hasPhoneError && <FieldError id="err-phone">{errors.phone}</FieldError>}
+        {errors.phone === undefined ? null : <FieldError>{errors.phone}</FieldError>}
       </Field>
-      <Field>
-        <FieldLabel htmlFor="email">
+      <Field invalid={errors.email !== undefined}>
+        <FieldLabel>
           {f.email}{" "}
           <span className="font-semibold text-[var(--color-muted-ink)]">{f.emailOptional}</span>
         </FieldLabel>
         <Input
-          id="email"
           name="email"
           type="email"
           autoComplete="email"
           maxLength={REQUEST_FIELD_LIMITS.email}
-          aria-invalid={hasEmailError ? "true" : undefined}
-          aria-describedby={hasEmailError ? "err-email" : undefined}
         />
-        {hasEmailError && <FieldError id="err-email">{errors.email}</FieldError>}
+        {errors.email === undefined ? null : <FieldError>{errors.email}</FieldError>}
       </Field>
       <Field>
-        <FieldLabel htmlFor="location">{f.location}</FieldLabel>
-        <FieldControl
-          render={<select />}
-          id="location"
-          name="location"
-          defaultValue="any"
-          className={SELECT}
-        >
+        <FieldLabel>{f.location}</FieldLabel>
+        <FieldControl render={<select />} name="location" defaultValue="any" className={SELECT}>
           <option value="any">{f.locationAny}</option>
           {site.locations.map((loc) => (
             <option key={loc.id} value={loc.id}>
@@ -259,30 +239,22 @@ function AppointmentFields({
         </FieldControl>
       </Field>
       <Field>
-        <FieldLabel htmlFor="time">{f.time}</FieldLabel>
-        <FieldControl
-          render={<select />}
-          id="time"
-          name="time"
-          defaultValue="any"
-          className={SELECT}
-        >
+        <FieldLabel>{f.time}</FieldLabel>
+        <FieldControl render={<select />} name="time" defaultValue="any" className={SELECT}>
           <option value="any">{f.timeAny}</option>
           <option value="morning">{f.timeMorning}</option>
           <option value="afternoon">{f.timeAfternoon}</option>
         </FieldControl>
       </Field>
       <Field className="sm:col-span-2">
-        <FieldLabel htmlFor="message">{f.message}</FieldLabel>
+        <FieldLabel>{f.message}</FieldLabel>
         <Textarea
-          id="message"
           name="message"
           rows={4}
           maxLength={REQUEST_FIELD_LIMITS.message}
-          aria-describedby="hint-message"
           className="min-h-28"
         />
-        <FieldDescription id="hint-message">{f.messageHint}</FieldDescription>
+        <FieldDescription>{f.messageHint}</FieldDescription>
       </Field>
     </div>
   );
@@ -317,6 +289,15 @@ export function AppointmentForm({ locale, dict }: Readonly<AppointmentFormProps>
     }
   }, [status]);
 
+  // A refused form puts focus on the first field to fix, the same way: after
+  // The render that marks it, so its message is read along with it.
+  useEffect(() => {
+    const first = CHECKED_FIELDS.find((field) => errors[field] !== undefined);
+    if (first === undefined) return;
+    const control = formRef.current?.elements.namedItem(first);
+    if (control instanceof HTMLElement) control.focus();
+  }, [errors]);
+
   function showProblem(state: "failure" | "unknown") {
     submittingRef.current = false;
     setStatus(state);
@@ -326,16 +307,11 @@ export function AppointmentForm({ locale, dict }: Readonly<AppointmentFormProps>
     e.preventDefault();
     if (submittingRef.current) return;
 
-    const form = e.currentTarget;
-    const data = new FormData(form);
+    const data = new FormData(e.currentTarget);
 
     const next = localFieldErrors(f, data);
     setErrors(next);
-    if (Object.keys(next).length > 0) {
-      const first = form.querySelector<HTMLElement>('[aria-invalid="true"]');
-      first?.focus();
-      return;
-    }
+    if (Object.keys(next).length > 0) return;
 
     submittingRef.current = true;
     setStatus("submitting");
@@ -396,13 +372,9 @@ export function AppointmentForm({ locale, dict }: Readonly<AppointmentFormProps>
     }
 
     if (body.code === "validation" && body.fieldErrors) {
-      const mapped = serverFieldErrors(f, body.fieldErrors);
-      setErrors(mapped);
+      setErrors(serverFieldErrors(f, body.fieldErrors));
       submittingRef.current = false;
       setStatus("idle");
-      requestAnimationFrame(() => {
-        form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-      });
       return;
     }
 

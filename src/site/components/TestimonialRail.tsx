@@ -1,78 +1,74 @@
 "use client";
 
-import { useRef } from "react";
-
 import { ChevronLeft, ChevronRight, Star } from "@/design/icons";
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+  CarouselViewport,
+} from "@/design/ui/carousel";
 import { testimonials } from "@/site/content/testimonials";
 
 interface TestimonialRailProps {
   label: string;
+  /** What a screen reader calls the rail and one of its cards, in the page's language. */
+  roleLabel: string;
+  slideLabel: string;
   prevLabel: string;
   nextLabel: string;
 }
 
 /**
  * The 11 published patient testimonials, verbatim, on a scroll-snap rail.
- * Native touch scrolling; buttons assist pointer users.
+ * Native touch scrolling; buttons, arrow keys and a mouse drag assist
+ * pointer and keyboard users.
  */
-export function TestimonialRail({ label, prevLabel, nextLabel }: Readonly<TestimonialRailProps>) {
-  const railRef = useRef<HTMLUListElement | null>(null);
-
-  function scroll(dir: 1 | -1) {
-    const rail = railRef.current;
-    if (!rail) return;
-    const card = rail.firstElementChild;
-    const step = card instanceof HTMLElement ? card.offsetWidth + 16 : 360;
-    // In RTL the rail flows right-to-left: "next" content sits to the left.
-    const sign = getComputedStyle(rail).direction === "rtl" ? -dir : dir;
-    rail.scrollBy({ left: sign * step, behavior: "smooth" });
-  }
-
+export function TestimonialRail({
+  label,
+  roleLabel,
+  slideLabel,
+  prevLabel,
+  nextLabel,
+}: Readonly<TestimonialRailProps>) {
   return (
-    <div>
-      <ul ref={railRef} className="rail" aria-label={label}>
-        {testimonials.map((t) => (
-          <li key={t.name + t.quote.slice(0, 16)}>
-            {/* Quotes are published verbatim in English (never translated), so
-                each card is an LTR island even when the page is RTL. */}
-            <figure dir="ltr" className="card flex flex-col gap-5 p-7">
-              <div>
-                <p className="flex gap-0.5 text-[var(--color-amber)]" aria-hidden="true">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} className="h-4 w-4" />
-                  ))}
-                </p>
-                <blockquote className="mt-4">
-                  <p className="text-[0.98rem] leading-relaxed">“{t.quote}”</p>
-                </blockquote>
-              </div>
-              <figcaption className="font-bold text-[var(--color-ink)]">{t.name}</figcaption>
-            </figure>
-          </li>
-        ))}
-      </ul>
+    <Carousel aria-label={label} aria-roledescription={roleLabel}>
+      <CarouselViewport className="rail">
+        <CarouselContent className="rail__row">
+          {testimonials.map((t, index) => (
+            <CarouselItem
+              key={t.name + t.quote.slice(0, 16)}
+              aria-label={`${t.name} (${String(index + 1)}/${String(testimonials.length)})`}
+              aria-roledescription={slideLabel}
+            >
+              {/* Quotes are published verbatim in English (never translated), so
+                  each card is an LTR island even when the page is RTL. */}
+              <figure dir="ltr" className="card flex flex-col gap-5 p-7">
+                <div>
+                  <p className="flex gap-0.5 text-[var(--color-amber)]" aria-hidden="true">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star key={i} className="h-4 w-4" />
+                    ))}
+                  </p>
+                  <blockquote className="mt-4">
+                    <p className="text-[0.98rem] leading-relaxed">“{t.quote}”</p>
+                  </blockquote>
+                </div>
+                <figcaption className="font-bold text-[var(--color-ink)]">{t.name}</figcaption>
+              </figure>
+            </CarouselItem>
+          ))}
+        </CarouselContent>
+      </CarouselViewport>
       <div className="container-x mt-5 flex gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            scroll(-1);
-          }}
-          aria-label={prevLabel}
-          className="rounded-full border-[1.5px] border-[var(--color-line-2)] p-2.5 transition-colors hover:border-[var(--color-navy)] hover:bg-white"
-        >
+        <CarouselPrevious aria-label={prevLabel}>
           <ChevronLeft className="h-5 w-5 rtl:-scale-x-100" />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            scroll(1);
-          }}
-          aria-label={nextLabel}
-          className="rounded-full border-[1.5px] border-[var(--color-line-2)] p-2.5 transition-colors hover:border-[var(--color-navy)] hover:bg-white"
-        >
+        </CarouselPrevious>
+        <CarouselNext aria-label={nextLabel}>
           <ChevronRight className="h-5 w-5 rtl:-scale-x-100" />
-        </button>
+        </CarouselNext>
       </div>
-    </div>
+    </Carousel>
   );
 }

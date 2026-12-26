@@ -181,7 +181,6 @@
   /* Z-index scale */
   --z-header: 50;
   --z-dropdown: 60;
-  --z-drawer: 80;
   --z-overlay: 70;
 
   /* Fluid type scale (ratio >= 1.25) */
@@ -733,35 +732,23 @@
     display: none;
   }
 
-  /* ---- First-visit language chooser (native modal dialog) ---- */
+  /* ---- First-visit language chooser ----
+     The kit's dialog centers it, or seats it on the bottom edge of a phone
+     (LanguageChooser.tsx). */
   .language-dialog {
+    --overlay-scale: 0.985;
     width: min(calc(100% - 2rem), 42rem);
     max-height: min(90dvh, 46rem);
-    margin: auto;
-    padding: 0;
     overflow: auto;
-    border: 0;
     border-radius: var(--radius-lg);
     background: var(--color-paper);
     color: var(--color-body);
     box-shadow: 0 28px 80px -24px oklch(0.18 0.05 248 / 0.65);
   }
 
-  .language-dialog:not([open]) {
-    display: none;
-  }
-
-  .language-dialog::backdrop {
+  .language-dialog-dim {
     background: oklch(0.18 0.04 248 / 0.72);
     backdrop-filter: blur(3px);
-  }
-
-  .language-dialog[open] {
-    --overlay-scale: 0.985;
-    animation: overlay-rise 260ms var(--ease-out-quint);
-  }
-  .language-dialog[open]::backdrop {
-    animation: overlay-dim 180ms ease-out;
   }
 
   .language-dialog__header {
@@ -874,10 +861,6 @@
     font-weight: 800;
   }
 
-  .language-dialog__suggested[hidden] {
-    display: none;
-  }
-
   .language-dialog__suggested svg {
     width: 1rem;
     height: 1rem;
@@ -893,38 +876,40 @@
     text-underline-offset: 0.2em;
   }
 
-  /* ---- Shared overlay entrance ----
-     One keyframe pair carries every overlay's arrival: the surface rises
-     while the backdrop dims. Each call site assigns its own temperament in
-     the animation shorthand (its exact duration, an easing from the motion
-     vocabulary) and shapes the travel through --overlay-rise /
-     --overlay-scale, which resolve per element. */
-  @keyframes overlay-rise {
-    from {
-      opacity: 0;
-      transform: translateY(var(--overlay-rise, 0)) scale(var(--overlay-scale, 1));
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
+  /* ---- The site's overlays ----
+     The language chooser and the profile-card viewer arrive the same way:
+     the surface rises on the brand's ease while the page dims, and both
+     leave on the exit curve. --overlay-rise and --overlay-scale shape the
+     travel per surface. One the keyboard opened is there at once. */
+  .language-dialog,
+  .pc-shell {
+    transition:
+      opacity var(--overlay-duration, var(--motion-base-duration)) var(--ease-out-quint),
+      transform var(--overlay-duration, var(--motion-base-duration)) var(--ease-out-quint);
   }
-
-  @keyframes overlay-dim {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
+  .language-dialog-dim,
+  .pc-dim {
+    transition: opacity var(--motion-base-duration) ease-out;
+  }
+  :is(.language-dialog, .pc-shell):is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    transform: translateY(var(--overlay-rise, 0)) scale(var(--overlay-scale, 1));
+  }
+  :is(.language-dialog-dim, .pc-dim):is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+  }
+  :is(.language-dialog, .language-dialog-dim, .pc-shell, .pc-dim)[data-ending-style] {
+    transition-duration: var(--motion-exit-duration);
+    transition-timing-function: var(--motion-exit);
+  }
+  :is(.language-dialog, .language-dialog-dim, .pc-shell, .pc-dim)[data-instant] {
+    transition: none;
   }
 
   @media (max-width: 30rem) {
     .language-dialog {
       width: 100%;
-      max-width: none;
       max-height: calc(100dvh - 0.75rem);
-      margin: auto 0 0;
       border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     }
 
@@ -1142,70 +1127,25 @@
     color: var(--color-ink);
   }
 
-  /* ---- Profile-card viewer (native <dialog>) ----
+  /* ---- Profile-card viewer ----
      The practice's official provider card graphics, viewed in place with
-     photo-app gestures (pinch / double-tap / wheel / drag). The dialog
-     element owns the top layer, so no z-index management is needed.
-     On phones it is a full-screen sheet; on larger screens a large panel. */
-  .pc-dialog {
-    /* Always the full viewport; the visible panel is the centered .pc-shell.
-       This keeps the dismiss target a real button (the scrim) instead of a
-       click handler on the dialog element. */
-    display: flex;
-    flex-direction: column;
-    margin: 0;
-    width: 100vw;
-    width: 100dvw;
-    height: 100vh;
-    height: 100dvh;
-    max-width: none;
-    max-height: none;
-    background: transparent;
-    border: none;
-    padding: 0;
-    overflow: visible;
-  }
-  .pc-dialog:not([open]) {
-    display: none;
-  }
-  .pc-dialog::backdrop {
+     photo-app gestures (pinch / double-tap / wheel / drag). On phones it is
+     a full-screen sheet; on larger screens a large panel. */
+  .pc-dim {
     background: oklch(0.22 0.04 248 / 0.72);
     backdrop-filter: blur(6px);
   }
-  .pc-dialog[open] .pc-shell {
+  .pc-shell {
+    --overlay-duration: var(--motion-sheet-duration);
     --overlay-rise: 14px;
     --overlay-scale: 0.985;
-    animation: overlay-rise 0.42s var(--ease-out-quint) both;
-  }
-  .pc-dialog[open]::backdrop {
-    animation: overlay-dim 0.3s ease-out both;
-  }
-
-  /* Pointer-only dismiss target behind the shell (a real button; keyboard
-     users close with Escape or the labeled close control). */
-  .pc-scrim {
-    position: absolute;
-    inset: 0;
-    background: transparent;
-    border: none;
-    padding: 0;
-    cursor: default;
-  }
-  .pc-shell {
-    position: relative; /* above the scrim, inside the dialog's top layer */
     display: flex;
     flex-direction: column;
-    flex: 1;
-    min-height: 0;
     background: oklch(0.2 0.035 248);
     overflow: hidden;
   }
   @media (min-width: 40rem) {
     .pc-shell {
-      flex: none;
-      margin: auto;
-      width: min(94vw, 68rem);
-      height: min(92vh, 92dvh);
       border-radius: var(--radius-lg);
       box-shadow: var(--shadow-card);
     }
@@ -1244,23 +1184,18 @@
     touch-action: none;
     overscroll-behavior: contain;
   }
-  .pc-tw {
-    width: 100% !important;
-    height: 100% !important;
+  .pc-frame[data-panning] {
+    cursor: grabbing;
   }
-  .pc-tc {
-    width: 100% !important;
-    height: 100% !important;
-  }
-  /* Letterbox inside the gesture surface (the library zeroes padding on its
-     own nodes, so the breathing room lives one level down). The extra
-     bottom inset keeps the fit view clear of the floating zoom cluster. */
-  .pc-frame {
+  /* The picture at 100%, letterboxed. The extra bottom inset keeps it clear
+     of the floating zoom cluster. */
+  .pc-picture {
     box-sizing: border-box;
-    width: 100%;
-    height: 100%;
     padding: clamp(0.75rem, 2.5vw, 2rem);
     padding-bottom: 4.5rem;
+  }
+  .pc-picture[data-gliding] {
+    transition: transform var(--motion-base-duration) var(--motion-standard);
   }
   /* Explicit loading state: the streamed card must never look like a dead
      tap — indeterminate bar up top, spinner mid-stage. */
@@ -1625,19 +1560,19 @@
     }
   }
 
-  /* One reduced-motion block for the overlay entrances and their reveals:
-     every entrance stops entirely and the surface appears in place. Sits
-     after every call site above, so source order keeps it winning. */
+  /* One reduced-motion block for the site's overlays: the surface appears
+     in place. Sits after every rule above, so source order keeps it winning. */
   @media (prefers-reduced-motion: reduce) {
-    .language-dialog[open],
-    .language-dialog[open]::backdrop,
-    .pc-dialog[open] .pc-shell,
-    .pc-dialog[open]::backdrop,
     .pc-hint {
       animation: none;
     }
 
-    .language-dialog__option {
+    .language-dialog,
+    .language-dialog-dim,
+    .language-dialog__option,
+    .pc-shell,
+    .pc-dim,
+    .pc-picture[data-gliding] {
       transition: none;
     }
   }
@@ -1996,21 +1931,20 @@
     }
   }
 
-  /* ---- Testimonial rail: scroll-snap, native momentum ---- */
+  /* ---- Testimonial rail: scroll-snap, native momentum ----
+     The kit's carousel owns the scrolling and the snap (TestimonialRail.tsx). */
   .rail {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: min(21.5rem, 82vw);
-    gap: 1rem;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    padding-block: 0.5rem;
-    padding-inline: max(clamp(1.25rem, 4vw, 3rem), (100vw - 76rem) / 2 + clamp(1.25rem, 4vw, 3rem));
     scrollbar-width: thin;
     scrollbar-color: var(--color-line-2) transparent;
   }
-  .rail > * {
-    scroll-snap-align: start;
+  .rail__row {
+    --carousel-display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(21.5rem, 82vw);
+    width: max-content;
+    gap: 1rem;
+    padding-block: 0.5rem;
+    padding-inline: max(clamp(1.25rem, 4vw, 3rem), (100vw - 76rem) / 2 + clamp(1.25rem, 4vw, 3rem));
   }
 }
 

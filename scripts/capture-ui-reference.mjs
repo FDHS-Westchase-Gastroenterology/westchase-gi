@@ -75,7 +75,7 @@ const publicCaptures = [
   publicCapture("desktop", "en-home-locale-hint", "/en", {
     firstVisit: true,
     browserLocale: "es",
-    ready: "dialog.language-dialog[open]",
+    ready: ".language-dialog[data-open]",
   }),
   publicCapture("desktop", "en-services", "/en/services", { locale: "en" }),
   publicCapture("desktop", "en-physicians", "/en/physicians", { locale: "en" }),

@@ -181,4 +181,53 @@ function SegmentedControl<Value extends string>({
   );
 }
 
-export { SegmentedControl };
+interface ChoicePillOption<Value extends string> {
+  readonly value: Value;
+  readonly label: string;
+  /** The language the label is written in, when it isn't the page's. */
+  readonly lang?: string;
+}
+
+type ChoicePillsProps<Value extends string> = Omit<
+  SegmentedControlProps<Value>,
+  "motion" | "options" | "paper"
+> & { readonly options: readonly ChoicePillOption<Value>[] };
+
+/**
+ * The same choice as separate pills that wrap onto as many rows as they need,
+ * each as wide as its own label. With no shared track there is no indicator
+ * to slide: the chosen pill is navy, the patient site's selected ink.
+ */
+function ChoicePills<Value extends string>({
+  className,
+  options,
+  onValueChange,
+  ...props
+}: ChoicePillsProps<Value>) {
+  return (
+    <SegmentedControlPrimitive<Value>
+      onValueChange={(next, details) => {
+        if (next !== null) onValueChange?.(next, details);
+      }}
+      className={cn("flex flex-wrap justify-center gap-2", className)}
+      {...props}
+    >
+      {options.map(({ value, label, lang }) => (
+        <SegmentedControlItem
+          key={value}
+          value={value}
+          lang={lang}
+          className={cn(
+            "cursor-pointer rounded-full bg-white px-3.5 py-1.5 text-[0.9rem] font-bold text-body",
+            "shadow-[inset_0_0_0_1.5px_var(--color-line-2)] transition-colors hover:bg-mint",
+            "data-checked:bg-navy data-checked:text-on-dark data-checked:shadow-none",
+          )}
+        >
+          {label}
+        </SegmentedControlItem>
+      ))}
+    </SegmentedControlPrimitive>
+  );
+}
+
+export { ChoicePills, SegmentedControl };

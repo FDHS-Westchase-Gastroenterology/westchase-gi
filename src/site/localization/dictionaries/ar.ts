@@ -218,6 +218,9 @@ export const ar: Dictionary = {
     // Stay English-only in every locale, with this explicit qualifier.
     testimonialsNote: "تقييمات شاركها مرضانا بكلماتهم الخاصة (بالإنجليزية).",
     railLabel: "آراء المرضى",
+    /* What a screen reader calls the rail and each card on it. */
+    railRole: "عرض متحرك",
+    railCardRole: "بطاقة",
     railPrev: "الآراء السابقة",
     railNext: "الآراء التالية",
     reviewCta: "شاركوا تجربتكم على Google",
