@@ -81,9 +81,6 @@ export function AddProviderDialog({
           busy={pending}
           valid={valid}
           submitLabel={pending ? "Adding…" : "Add provider"}
-          onCancel={() => {
-            leave();
-          }}
         />
       }
     >
@@ -193,12 +190,7 @@ export function ProfileDialog({
         void save();
       }}
       footer={
-        <SheetActions
-          busy={pending}
-          valid={valid}
-          submitLabel={pending ? "Saving…" : "Save"}
-          onCancel={onClose}
-        />
+        <SheetActions busy={pending} valid={valid} submitLabel={pending ? "Saving…" : "Save"} />
       }
     >
       <FieldGroup>

@@ -175,7 +175,6 @@ export function NotificationsScreen({
               setRemoving(null);
             }}
             onDone={() => {
-              setRemoving(null);
               router.refresh();
             }}
           />

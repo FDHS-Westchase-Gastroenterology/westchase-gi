@@ -1,9 +1,12 @@
 "use client";
 
 /* Controllers for popups whose triggers live elsewhere: one tooltip or one
-   popover serving every appointment, day or row on a surface. Here rather
+   popover serving every appointment, day or row on a surface, or a dialog
+   opened from a search. Here rather
    than beside the wrappers, which export only components. */
 
+export { createDialogController } from "@ui-sdk/react/dialog";
+export type { DialogController, DialogFinalFocus } from "@ui-sdk/react/dialog";
 export { createPopoverController } from "@ui-sdk/react/popover";
 export type {
   PopoverController,

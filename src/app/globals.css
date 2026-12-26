@@ -397,7 +397,7 @@
        properties resolve by inheritance rather than by layer: the value is
        authored once on .portal-scope with the rest of the motion registry. */
     .portal-confirm-dialog,
-    .portal-confirm-dialog::backdrop {
+    .portal-dialog-backdrop {
       transition-duration: var(--pm-reduced-duration, 120ms) !important;
     }
 

@@ -402,11 +402,13 @@ export function LocationEditorDialog({
           submitLabel={
             pending ? "Saving…" : review === null ? "Save" : "Save and update their hours"
           }
-          cancelLabel={review === null ? "Cancel" : "Back"}
-          onCancel={() => {
-            if (review === null) leave();
-            else setReview(null);
-          }}
+          onBack={
+            review === null
+              ? undefined
+              : () => {
+                  setReview(null);
+                }
+          }
         />
       }
     >

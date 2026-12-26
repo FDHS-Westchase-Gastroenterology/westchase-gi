@@ -415,11 +415,13 @@ export function HoursEditorDialog({
           submitLabel={
             pending ? "Saving…" : conflicts === null ? "Save hours" : "Save and keep them booked"
           }
-          cancelLabel={conflicts === null ? "Cancel" : "Back"}
-          onCancel={() => {
-            if (conflicts === null) onClose();
-            else setConflicts(null);
-          }}
+          onBack={
+            conflicts === null
+              ? undefined
+              : () => {
+                  setConflicts(null);
+                }
+          }
         />
       }
     >

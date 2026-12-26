@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, RefObject } from "react";
 
+import { Button } from "@/design/ui/button";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { Checkbox } from "@/design/ui/checkbox";
+import { DialogClose } from "@/design/ui/dialog";
 import { Kbd, KbdGroup } from "@/design/ui/kbd";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/design/ui/table";
 import { TableRovingBody, TableRovingControl, TableRovingRow } from "@/design/ui/table-roving";
@@ -40,7 +42,7 @@ type Line = Readonly<HomeLine>;
 const OWN_KEYS = '.wgi-filter-bar, [data-slot="popover-content"], input, textarea, select';
 
 /** The sheet when Home's queue could not be read: nothing to filter or print. */
-export function PrintSheetUnavailable({ onClose }: Readonly<{ onClose: () => void }>) {
+export function PrintSheetUnavailable() {
   return (
     <>
       <div className="wgi-glass-well wgi-print-unavailable" data-testid="print-unavailable">
@@ -52,22 +54,19 @@ export function PrintSheetUnavailable({ onClose }: Readonly<{ onClose: () => voi
           </Link>
         </div>
       </div>
-      <PrintSheetFooter total={0} chosen={[]} printRef={null} onClose={onClose} />
+      <PrintSheetFooter total={0} chosen={[]} printRef={null} />
     </>
   );
 }
 
 export function PrintSheetBody({
-  open,
   lines,
   nowMs,
   closedCapped,
   search,
   printedAt,
   printedBy,
-  onClose,
 }: Readonly<{
-  open: boolean;
   lines: readonly Line[];
   nowMs: number;
   closedCapped: boolean;
@@ -75,7 +74,6 @@ export function PrintSheetBody({
   search: string;
   printedAt: string;
   printedBy: string | null;
-  onClose: () => void;
 }>) {
   /* The sheet's own filters, seeded from Home's URL as it was on open. */
   const [active, setActive] = useState<readonly ActiveFilter[]>(() => readActiveFilters(search));
@@ -109,18 +107,9 @@ export function PrintSheetBody({
       ? 1
       : (pageOf.get(highlighted.id) ?? chosenBefore(chosen, highlighted) + 1);
 
-  const { read, retry } = usePreviewRead(highlighted, open);
+  const { read, retry } = usePreviewRead(highlighted);
 
-  const tableRef = useRef<HTMLTableElement>(null);
   const printRef = useRef<HTMLAnchorElement>(null);
-
-  /* Keys work the moment the sheet opens: focus lands on the highlighted
-     row's box, not on Add filter. */
-  useEffect(() => {
-    tableRef.current
-      ?.querySelector<HTMLElement>('[data-highlighted] [data-roving="control"]')
-      ?.focus();
-  }, []);
 
   const toggle = (id: string) => {
     setExcluded((current) => {
@@ -198,7 +187,7 @@ export function PrintSheetBody({
           {/* The column heads stay when nothing matches (P4): the table is
               still what will print, and the empty state says why it is empty. */}
           <div className="wgi-print-scroll">
-            <Table ref={tableRef} className="wgi-print-table" data-testid="print-table">
+            <Table className="wgi-print-table" data-testid="print-table">
               <TableHeader className="tracking-normal normal-case">
                 <TableRow>
                   <TableHead className="wgi-print-check">
@@ -299,7 +288,7 @@ export function PrintSheetBody({
         />
       </div>
 
-      <PrintSheetFooter total={rows.length} chosen={chosen} printRef={printRef} onClose={onClose} />
+      <PrintSheetFooter total={rows.length} chosen={chosen} printRef={printRef} />
     </div>
   );
 }
@@ -319,55 +308,44 @@ function PrintSheetFooter({
   total,
   chosen,
   printRef,
-  onClose,
 }: Readonly<{
   total: number;
   chosen: readonly Line[];
   printRef: RefObject<HTMLAnchorElement | null> | null;
-  onClose: () => void;
 }>) {
   return (
     <footer className="wgi-glass-footer wgi-print-footer">
       <p className="wgi-print-summary" data-testid="print-summary">
         {printSummary(total, chosen.length)}
       </p>
-      <button
-        type="button"
-        data-glass="secondary"
-        className={buttonVariants({ variant: "outline" })}
-        onClick={onClose}
-      >
+      <DialogClose data-glass="secondary" render={<Button variant="outline" />}>
         Cancel
-      </button>
+      </DialogClose>
       {isPrintable(chosen.length) ? (
         /* A plain anchor, never a prefetching Link: the packet route
            records a print audit when it renders. */
-        <a
-          ref={printRef}
-          href={printPacketIdsHref(
-            chosen.map((line) => line.id),
-            true,
-          )}
-          target="_blank"
-          rel="noopener"
-          data-slot="button"
+        <DialogClose
           data-glass="primary"
           data-testid="print-requests-submit"
-          className={buttonVariants()}
-          onClick={onClose}
-        >
-          Print {requestCount(chosen.length)}
-        </a>
+          render={
+            <a
+              ref={printRef}
+              href={printPacketIdsHref(
+                chosen.map((line) => line.id),
+                true,
+              )}
+              target="_blank"
+              rel="noopener"
+              className={buttonVariants()}
+            >
+              Print {requestCount(chosen.length)}
+            </a>
+          }
+        />
       ) : (
-        <button
-          type="button"
-          disabled
-          data-glass="primary"
-          data-testid="print-requests-submit"
-          className={buttonVariants()}
-        >
+        <Button disabled data-glass="primary" data-testid="print-requests-submit">
           Print
-        </button>
+        </Button>
       )}
     </footer>
   );

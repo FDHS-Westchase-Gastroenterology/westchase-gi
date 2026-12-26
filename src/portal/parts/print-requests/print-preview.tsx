@@ -34,10 +34,7 @@ interface PreviewReadState {
   readonly retry: () => void;
 }
 
-export function usePreviewRead(
-  line: Readonly<HomeLine> | null,
-  enabled: boolean,
-): PreviewReadState {
+export function usePreviewRead(line: Readonly<HomeLine> | null): PreviewReadState {
   const id = line?.id ?? null;
   const key = line === null ? null : `${line.id}:${line.version}`;
   const [reads, setReads] = useState<ReadonlyMap<string, PreviewRead>>(() => new Map());
@@ -45,7 +42,7 @@ export function usePreviewRead(
   const cached = key === null ? false : reads.has(key);
 
   useEffect(() => {
-    if (!enabled || id === null || key === null || cached || inFlight.current.has(key)) {
+    if (id === null || key === null || cached || inFlight.current.has(key)) {
       return undefined;
     }
     const timer = setTimeout(() => {
@@ -67,7 +64,7 @@ export function usePreviewRead(
     return () => {
       clearTimeout(timer);
     };
-  }, [enabled, id, key, cached]);
+  }, [id, key, cached]);
 
   const retry = () => {
     if (key === null) return;

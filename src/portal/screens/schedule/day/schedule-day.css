@@ -1030,8 +1030,9 @@
   cursor: progress;
 }
 
+/* Hung from the top of the window rather than centered: its rows grow under it. */
 .portal-confirm-dialog.wgi-hours-sheet {
-  /* The column holds through the exit too, while display stays flex until the transition ends. */
+  display: flex;
   flex-direction: column;
   width: min(94vw, 51.25rem);
   max-height: calc(100dvh - 3.5rem);
@@ -1040,31 +1041,17 @@
   transform-origin: top center;
 }
 
-.portal-confirm-dialog.wgi-hours-sheet[open] {
-  display: flex;
+.portal-confirm-dialog.wgi-hours-sheet[data-starting-style] {
+  transform: translateY(-0.75rem) scale(0.97);
 }
 
-.portal-confirm-dialog.wgi-hours-sheet:not([open]) {
+.portal-confirm-dialog.wgi-hours-sheet[data-ending-style] {
   transform: translateY(-0.5rem) scale(0.985);
 }
 
-@starting-style {
-  .portal-confirm-dialog.wgi-hours-sheet[open] {
-    opacity: 0;
-    transform: translateY(-0.75rem) scale(0.97);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .portal-confirm-dialog.wgi-hours-sheet,
-  .portal-confirm-dialog.wgi-hours-sheet:not([open]) {
+  .portal-confirm-dialog.wgi-hours-sheet:is([data-starting-style], [data-ending-style]) {
     transform: none;
-  }
-
-  @starting-style {
-    .portal-confirm-dialog.wgi-hours-sheet[open] {
-      transform: none;
-    }
   }
 }
 

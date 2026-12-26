@@ -8,6 +8,7 @@ import type { RefObject } from "react";
 
 import { GripVertical } from "@/design/icons";
 import { base } from "@/design/motion";
+import { confirm } from "@/design/ui/confirm";
 import { Switch } from "@/design/ui/switch";
 import type {
   SchedulingSettings,
@@ -18,7 +19,6 @@ import { shortName } from "@/domains/scheduling/hours";
 import { initialsOf } from "@/platform/text/names";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
 import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
-import { ConfirmDialog } from "@/portal/screens/settings/shared/settings-dialog";
 import { SettingsHeader } from "@/portal/screens/settings/shared/settings-header";
 import { useServerValue } from "@/portal/screens/settings/shared/settings-hooks";
 import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";
@@ -107,7 +107,6 @@ export function AppointmentTypesScreen({
   const [order, setOrder] = useServerValue(serverOrder, serverOrder.join(","));
   const [lifted, setLifted] = useState<Lifted | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  const [deleting, setDeleting] = useState<SettingsType | null>(null);
   const [grips] = useState(() => new Map<string, HTMLButtonElement>());
   const groupRef = useRef<HTMLUListElement>(null);
   const byId = new Map(types.map((type) => [type.id, type]));
@@ -119,6 +118,19 @@ export function AppointmentTypesScreen({
 
   function nameOf(id: string) {
     return byId.get(id)?.name ?? "That type";
+  }
+
+  /** `send` says what went wrong, so a refusal needs nothing more here. */
+  async function deleteType({ id, name, version }: SettingsType) {
+    const agreed = await confirm({
+      testId: "delete-type-dialog",
+      title: `Delete ${name}?`,
+      description:
+        "No appointment has used it. Staff will no longer see it when booking, and this can't be undone.",
+      keepLabel: "Cancel",
+      confirmLabel: "Delete type",
+    });
+    if (agreed) await send({ kind: "delete_appointment_type", id, expectedVersion: version });
   }
 
   function commitMove(id: string, from: readonly string[], to: readonly string[]) {
@@ -269,7 +281,7 @@ export function AppointmentTypesScreen({
                   commitMove(type.id, lifted.from, order);
                 }}
                 onDelete={() => {
-                  setDeleting(type);
+                  void deleteType(type);
                 }}
               />
             ))}
@@ -293,31 +305,6 @@ export function AppointmentTypesScreen({
             send={send}
           />
         ) : null}
-        {deleting === null ? null : (
-          <ConfirmDialog
-            testId="delete-type-dialog"
-            title={`Delete ${deleting.name}?`}
-            keepLabel="Cancel"
-            confirmLabel="Delete type"
-            busyLabel="Deleting…"
-            failure="That didn't go through. Try again."
-            confirm={async () => {
-              const outcome = await send({
-                kind: "delete_appointment_type",
-                id: deleting.id,
-                expectedVersion: deleting.version,
-              });
-              if (outcome.ok) setDeleting(null);
-              return null;
-            }}
-            onClose={() => {
-              setDeleting(null);
-            }}
-          >
-            No appointment has used it. Staff will no longer see it when booking, and this
-            can&apos;t be undone.
-          </ConfirmDialog>
-        )}
       </div>
     </>
   );

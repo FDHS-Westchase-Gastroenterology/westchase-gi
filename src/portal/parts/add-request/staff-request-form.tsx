@@ -3,13 +3,14 @@
 import { Loader2Icon } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useImperativeHandle, useRef, useState } from "react";
-import type { KeyboardEvent, MouseEvent, Ref, RefObject, SubmitEvent } from "react";
+import type { KeyboardEvent, Ref, RefObject, SubmitEvent } from "react";
 import { toast } from "sonner";
 
 import { CircleAlert } from "@/design/icons";
 import { followed } from "@/design/toast-follow";
 import { Button } from "@/design/ui/button";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { DialogClose } from "@/design/ui/dialog";
 import { createStaffRequest } from "@/domains/requests/actions";
 import { INTAKE_FIELDS } from "@/domains/requests/contract/intake";
 import type {
@@ -20,9 +21,14 @@ import type {
 import type { StaffRequestPrefill } from "./add-appointment-dialog";
 import { StaffRequestFields, useFieldChecks } from "./staff-request-fields";
 
-/** Lets a host route Escape through the form's draft protection. */
+/** What Discard closes the dialog with, so nothing asks again. */
+export const DISCARDED = "discarded";
+
+/** Lets the dialog ask before it closes over the draft. */
 export interface StaffRequestFormHandle {
-  requestDismiss: () => void;
+  /** Whether closing now loses nothing. Asks to discard when it would, and keeps
+      editing when it was already asking. */
+  mayClose: () => boolean;
 }
 
 const EMPTY_DRAFT: StaffRequestDraft = {
@@ -84,18 +90,14 @@ function followCreation(
 function useLeaveGuard({
   dirty,
   pending,
-  dismiss,
-  onDiscard,
   handleRef,
 }: Readonly<{
   dirty: boolean;
   pending: boolean;
-  dismiss: () => void;
-  onDiscard: () => void;
   handleRef: Ref<StaffRequestFormHandle> | undefined;
 }>) {
   const [asking, setAsking] = useState(false);
-  const cancelRef = useRef<HTMLAnchorElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const askedFromRef = useRef<HTMLElement | null>(null);
   const returningRef = useRef(false);
 
@@ -121,34 +123,18 @@ function useLeaveGuard({
   useImperativeHandle(
     handleRef,
     () => ({
-      requestDismiss() {
-        if (pending) return;
-        if (asking) {
-          keepEditing();
-          return;
-        }
-        if (dirty) ask();
-        else dismiss();
+      mayClose() {
+        if (pending) return false;
+        if (asking) keepEditing();
+        else if (dirty) ask();
+        else return true;
+        return false;
       },
     }),
-    [asking, dirty, dismiss, pending],
+    [asking, dirty, pending],
   );
 
-  return {
-    asking,
-    cancelRef,
-    requestLeave: (event: MouseEvent<HTMLAnchorElement>) => {
-      event.preventDefault();
-      if (pending) return;
-      if (dirty) ask();
-      else dismiss();
-    },
-    keepEditing,
-    discard: () => {
-      onDiscard();
-      dismiss();
-    },
-  };
+  return { asking, cancelRef, keepEditing };
 }
 
 function StaffRequestError({
@@ -180,32 +166,24 @@ function StaffRequestFormFooter({
   conflicted,
   pending,
   unavailable,
-  returnHref,
-  onCancelClick,
 }: Readonly<{
-  cancelRef: RefObject<HTMLAnchorElement | null>;
+  cancelRef: RefObject<HTMLButtonElement | null>;
   conflicted: boolean;
   pending: boolean;
   unavailable: boolean;
-  returnHref: string;
-  onCancelClick: (event: MouseEvent<HTMLAnchorElement>) => void;
 }>) {
   return (
     <footer className="portal-request-form-footer">
-      <Link
+      <DialogClose
         ref={cancelRef}
-        href={returnHref}
-        aria-disabled={pending || undefined}
-        tabIndex={pending ? -1 : undefined}
-        data-slot="button"
+        disabled={pending}
         data-glass="secondary"
         data-request-exit=""
         data-testid="cancel-staff-request"
-        onClick={onCancelClick}
-        className={buttonVariants({ variant: "outline" })}
+        render={<Button variant="outline" />}
       >
         Cancel
-      </Link>
+      </DialogClose>
       {conflicted ? (
         <Link
           href="/admin?status=new"
@@ -239,10 +217,7 @@ function StaffRequestFormFooter({
   );
 }
 
-function DiscardStaffRequestPrompt({
-  onKeepEditing,
-  onDiscard,
-}: Readonly<{ onKeepEditing: () => void; onDiscard: () => void }>) {
+function DiscardStaffRequestPrompt({ onKeepEditing }: Readonly<{ onKeepEditing: () => void }>) {
   return (
     <div
       role="group"
@@ -267,15 +242,14 @@ function DiscardStaffRequestPrompt({
         >
           Keep editing
         </Button>
-        <Button
-          type="button"
-          variant="destructive"
+        <DialogClose
+          value={DISCARDED}
           data-glass="destructive"
           data-testid="discard-staff-request"
-          onClick={onDiscard}
+          render={<Button variant="destructive" />}
         >
           Discard
-        </Button>
+        </DialogClose>
       </div>
     </div>
   );
@@ -295,17 +269,15 @@ export function StaffRequestForm({
   permalink,
   onCreated,
   onCreatedToastLeave,
-  onDismiss,
-  dismissRequestRef,
+  handleRef,
   prefill,
 }: Readonly<{
   idempotencyKey: string;
   permalink: string;
   onCreated: (requestId: string) => void;
   onCreatedToastLeave?: (requestId: string) => void;
-  onDismiss: () => void;
-  dismissRequestRef?: Ref<StaffRequestFormHandle>;
-  prefill?: StaffRequestPrefill;
+  handleRef?: Ref<StaffRequestFormHandle>;
+  prefill?: StaffRequestPrefill | undefined;
 }>) {
   const [initialIdempotencyKey] = useState(idempotencyKey);
   const [state, formAction, pending] = useActionState(
@@ -351,11 +323,7 @@ export function StaffRequestForm({
   const guard = useLeaveGuard({
     dirty: INTAKE_FIELDS.some((field) => draft[field] !== opened[field]),
     pending,
-    dismiss: onDismiss,
-    onDiscard: () => {
-      setDraft(opened);
-    },
-    handleRef: dismissRequestRef,
+    handleRef,
   });
 
   function checkBeforeSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -401,15 +369,13 @@ export function StaffRequestForm({
       </div>
 
       {guard.asking ? (
-        <DiscardStaffRequestPrompt onKeepEditing={guard.keepEditing} onDiscard={guard.discard} />
+        <DiscardStaffRequestPrompt onKeepEditing={guard.keepEditing} />
       ) : (
         <StaffRequestFormFooter
           cancelRef={guard.cancelRef}
           conflicted={conflicted}
           pending={pending}
           unavailable={unavailable}
-          returnHref={permalink}
-          onCancelClick={guard.requestLeave}
         />
       )}
     </form>

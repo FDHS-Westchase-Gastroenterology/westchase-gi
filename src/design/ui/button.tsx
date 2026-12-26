@@ -23,4 +23,9 @@ function Button({
   );
 }
 
-export { Button };
+/** The ui-sdk Button with no recipe, for a control its own screen's stylesheet paints. */
+function PlainButton(props: ComponentProps<typeof ButtonPrimitive>) {
+  return <ButtonPrimitive {...props} />;
+}
+
+export { Button, PlainButton };

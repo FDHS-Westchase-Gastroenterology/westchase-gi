@@ -260,7 +260,6 @@ export function StaffScreen({
             onDone={() => {
               /* A cancelled invite's setup link no longer works. */
               if (fallback?.email === confirming.person.email) setFallback(null);
-              setConfirming(null);
               router.refresh();
             }}
           />

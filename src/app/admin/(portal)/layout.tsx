@@ -5,6 +5,7 @@ import { isPortalReleaseEligible, PORTAL_RELEASE_BRIEFING } from "@/domains/rele
 import { getPortalReleaseState } from "@/domains/releases/server/release-briefing";
 import { getSessionUser } from "@/platform/session/auth";
 import { TourProvider } from "@/portal/parts/shell/onboarding/tour-runner";
+import { PortalQuestions } from "@/portal/parts/shell/portal-dialog";
 import { PortalFrame } from "@/portal/parts/shell/portal-frame";
 import { PortalReleaseProvider } from "@/portal/parts/shell/releases/portal-release-briefing";
 
@@ -41,6 +42,7 @@ export default async function PortalLayout({
           that earned it (the home record card closes on a confirmed save). */}
       <Toaster />
       <PortalOverlays />
+      <PortalQuestions />
     </PortalReleaseProvider>
   );
 }

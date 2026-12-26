@@ -6,9 +6,9 @@ import { createContext, startTransition, use, useMemo, useRef, useState } from "
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import { toast } from "sonner";
 
-import { keepTabInDialog } from "@/design/dialog-focus";
 import { Calendar, ChevronDown, Clock, MapPin, Repeat } from "@/design/icons";
-import { Button } from "@/design/ui/button";
+import { Button, PlainButton } from "@/design/ui/button";
+import { Dialog, DialogClose, DialogTitle } from "@/design/ui/dialog";
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/design/ui/menu";
 import { SegmentedControl } from "@/design/ui/segmented-control";
 import type { SegmentedControlOption } from "@/design/ui/segmented-control";
@@ -42,6 +42,7 @@ import {
   shortDate,
 } from "@/platform/time/week-calendar";
 import { HelpButton } from "@/portal/parts/shell/help-button";
+import { PortalDialogContent } from "@/portal/parts/shell/portal-dialog";
 
 import {
   addedLine,
@@ -108,9 +109,7 @@ export function HoursButton({
   date,
   onReschedule,
 }: Readonly<{ date: string; onReschedule: (appointmentId: string) => void }>) {
-  const [open, setOpen] = useState<{ readonly hours: DayHours; readonly instant: boolean } | null>(
-    null,
-  );
+  const [hours, setHours] = useState<DayHours | null>(null);
   const [reading, setReading] = useState(false);
   const early = useRef<{
     readonly date: string;
@@ -129,8 +128,7 @@ export function HoursButton({
 
   return (
     <>
-      <button
-        type="button"
+      <PlainButton
         className="wgi-schedule-today wgi-hours-pill"
         aria-haspopup="dialog"
         aria-busy={reading || undefined}
@@ -140,15 +138,14 @@ export function HoursButton({
         onFocus={() => {
           void read();
         }}
-        onClick={(event) => {
+        onClick={() => {
           if (reading) return;
-          const instant = event.detail === 0;
           setReading(true);
           startTransition(async () => {
             try {
               const outcome = await read();
               early.current = null;
-              if (outcome.ok) setOpen({ hours: outcome, instant });
+              if (outcome.ok) setHours(outcome);
               else toast.error(hoursFailureMessage(outcome.code));
             } catch {
               early.current = null;
@@ -161,14 +158,13 @@ export function HoursButton({
       >
         <Clock aria-hidden="true" className="size-4 shrink-0" />
         Hours
-      </button>
-      {open === null ? null : (
+      </PlainButton>
+      {hours === null ? null : (
         <HoursSheet
-          key={open.hours.observedAt}
-          hours={open.hours}
-          instant={open.instant}
+          key={hours.observedAt}
+          hours={hours}
           onClosed={(appointmentId) => {
-            setOpen(null);
+            setHours(null);
             if (appointmentId !== null) onReschedule(appointmentId);
           }}
         />
@@ -314,7 +310,9 @@ function useHoursEditor(
   onClosed: (rescheduleId: string | null) => void,
 ) {
   const router = useRouter();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(true);
+  /* The visit to move once the sheet has left. */
+  const reschedule = useRef<string | null>(null);
   const sent = useRef(new Map<string, number>());
   const waiting = useRef(new Map<string, number>());
   const [scope, setScope] = useState<DayHoursScope>("date");
@@ -337,22 +335,6 @@ function useHoursEditor(
     changed.length > 0 &&
     changed.every((provider) => lineOf(provider.id)?.check?.state === "ok") &&
     !saving;
-
-  function close(rescheduleId: string | null, keyed: boolean) {
-    for (const timer of waiting.current.values()) window.clearTimeout(timer);
-    const node = dialog.current;
-    if (node === null) {
-      onClosed(rescheduleId);
-      return;
-    }
-    node.toggleAttribute("data-instant", keyed || node.hasAttribute("data-instant"));
-    node.close();
-    void Promise.allSettled(node.getAnimations().map(async (animation) => animation.finished)).then(
-      () => {
-        onClosed(rescheduleId);
-      },
-    );
-  }
 
   function check(provider: Readonly<DayHoursProvider>, windows: readonly HoursWindow[]) {
     const atScope = scope;
@@ -409,12 +391,20 @@ function useHoursEditor(
         router.refresh();
       });
       if (failure !== null) toast.error(failure);
-      close(null, false);
+      setOpen(false);
     });
   }
 
   return {
-    dialog,
+    dialog: {
+      open,
+      onOpenChange: setOpen,
+      onOpenChangeComplete: (settled: boolean) => {
+        if (settled) return;
+        for (const timer of waiting.current.values()) window.clearTimeout(timer);
+        onClosed(reschedule.current);
+      },
+    },
     scope,
     lock,
     live,
@@ -436,7 +426,9 @@ function useHoursEditor(
     },
     commit,
     save,
-    close,
+    rescheduleNext: (appointmentId: string) => {
+      reschedule.current = appointmentId;
+    },
   };
 }
 
@@ -473,16 +465,13 @@ function subtitleOf(
 
 function HoursSheet({
   hours,
-  instant,
   onClosed,
 }: Readonly<{
   hours: DayHours;
-  instant: boolean;
   onClosed: (rescheduleId: string | null) => void;
 }>) {
   const editor = useHoursEditor(hours, onClosed);
   const { scope, lock } = editor;
-  const titleId = `${hours.date}-hours-title`;
   const span = useMemo(() => sheetSpan(hours.locations), [hours.locations]);
   const now = scope === "date" ? nowMinute(hours) : null;
   const sheetContext = useMemo(() => ({ hours, span, now, editor }), [hours, span, now, editor]);
@@ -499,60 +488,40 @@ function HoursSheet({
   });
 
   return (
-    <dialog
-      ref={(node) => {
-        editor.dialog.current = node;
-        if (node !== null && !node.open) {
-          node.toggleAttribute("data-instant", instant);
-          node.showModal();
-        }
-      }}
-      aria-modal="true"
-      aria-labelledby={titleId}
-      className="portal-confirm-dialog wgi-hours-sheet"
-      onKeyDown={(event) => {
-        keepTabInDialog(event, "[tabindex]");
-      }}
-      onClickCapture={(event) => {
-        event.currentTarget.toggleAttribute("data-instant", event.detail === 0);
-      }}
-      onCancel={(event) => {
-        event.preventDefault();
-        if (event.currentTarget.querySelector('[data-slot="popover-content"][data-open]')) return;
-        editor.close(null, true);
-      }}
-    >
-      <HoursSheetContext value={sheetContext}>
-        <header className="wgi-hours-head">
-          <h2 id={titleId} className="portal-confirm-dialog-title">
-            Hours for {shortDate(hours.date).split(",").at(0)}, {longDate(hours.date)}
-          </h2>
-          <p className="wgi-hours-subtitle" aria-live="polite">
-            {subtitleOf(editor, hours, added)}
-          </p>
-        </header>
-        <ScopeBand />
-        <div className="wgi-hours-rows">
-          <HoursRuler />
-          {groups.map(({ place, providers }) => (
-            <section key={place.id} className="wgi-hours-group" aria-label={placeName(place)}>
-              <h3 className="wgi-hours-group-head">
-                <span className="wgi-hours-group-name">{placeName(place)}</span>
-                {`${String(providers.filter((provider) => editor.draftOf(provider).length > 0 && rowAway(provider, scope, span) === undefined).length)} of ${String(providers.length)} working`}
-              </h3>
-              {providers.map((provider) => (
-                <HoursRow
-                  key={provider.id}
-                  provider={provider}
-                  isAdded={addedIds.has(provider.id)}
-                />
-              ))}
-            </section>
-          ))}
-        </div>
-        <HoursFoot />
-      </HoursSheetContext>
-    </dialog>
+    <Dialog closeOnOutsidePress={false} {...editor.dialog}>
+      <PortalDialogContent className="wgi-hours-sheet">
+        <HoursSheetContext value={sheetContext}>
+          <header className="wgi-hours-head">
+            <DialogTitle className="portal-confirm-dialog-title">
+              Hours for {shortDate(hours.date).split(",").at(0)}, {longDate(hours.date)}
+            </DialogTitle>
+            <p className="wgi-hours-subtitle" aria-live="polite">
+              {subtitleOf(editor, hours, added)}
+            </p>
+          </header>
+          <ScopeBand />
+          <div className="wgi-hours-rows">
+            <HoursRuler />
+            {groups.map(({ place, providers }) => (
+              <section key={place.id} className="wgi-hours-group" aria-label={placeName(place)}>
+                <h3 className="wgi-hours-group-head">
+                  <span className="wgi-hours-group-name">{placeName(place)}</span>
+                  {`${String(providers.filter((provider) => editor.draftOf(provider).length > 0 && rowAway(provider, scope, span) === undefined).length)} of ${String(providers.length)} working`}
+                </h3>
+                {providers.map((provider) => (
+                  <HoursRow
+                    key={provider.id}
+                    provider={provider}
+                    isAdded={addedIds.has(provider.id)}
+                  />
+                ))}
+              </section>
+            ))}
+          </div>
+          <HoursFoot />
+        </HoursSheetContext>
+      </PortalDialogContent>
+    </Dialog>
   );
 }
 
@@ -617,14 +586,7 @@ function HoursFoot() {
         </p>
       )}
       <div className="wgi-hours-actions">
-        <Button
-          variant="outline"
-          onClick={(event) => {
-            editor.close(null, event.detail === 0);
-          }}
-        >
-          Cancel
-        </Button>
+        <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
         <Button
           disabled={!editor.ready}
           aria-busy={editor.saving || undefined}
@@ -1052,15 +1014,14 @@ function ConflictBanner({
           {keep.button}
         </Button>
         {movable === undefined ? null : (
-          <button
-            type="button"
+          <DialogClose
             className="wgi-hours-reschedule"
             onClick={() => {
-              editor.close(movable.id, false);
+              editor.rescheduleNext(movable.id);
             }}
           >
             Reschedule <Patient>{firstName(movable.patientName)}</Patient> ›
-          </button>
+          </DialogClose>
         )}
       </div>
     </div>

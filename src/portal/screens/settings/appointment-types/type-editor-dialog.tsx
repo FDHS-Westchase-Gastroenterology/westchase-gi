@@ -180,9 +180,6 @@ export function TypeEditorDialog({
           busy={pending}
           valid={valid}
           submitLabel={pending ? "Saving…" : type === null ? "Add type" : "Save"}
-          onCancel={() => {
-            leave();
-          }}
         />
       }
     >

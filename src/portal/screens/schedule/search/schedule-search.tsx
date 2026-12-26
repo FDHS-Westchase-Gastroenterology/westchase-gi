@@ -121,10 +121,10 @@ export function ScheduleSearch() {
     search.setQuery(typed.trim());
   }
 
-  function start(typed: string, keyed: boolean) {
+  function start(typed: string, event: Event) {
     setOpen(false);
     type("");
-    startRequest(typed, keyed);
+    startRequest(typed, event);
   }
 
   return (
@@ -188,7 +188,7 @@ export function ScheduleSearch() {
             }
             if (event.key === "Enter" && view.nobody) {
               event.preventDefault();
-              start(term, true);
+              start(term, event.nativeEvent);
             }
           }}
         />
@@ -199,16 +199,16 @@ export function ScheduleSearch() {
       <ComboboxContent anchor={`[data-schedule-search="${fieldId}"]`} className="wgi-people-popup">
         {view.firstDay ? (
           <FirstDay
-            onAdd={(keyed) => {
-              start("", keyed);
+            onAdd={(event) => {
+              start("", event);
             }}
           />
         ) : (
           <Results
             view={view}
             term={term}
-            onStart={(keyed) => {
-              start(term, keyed);
+            onStart={(event) => {
+              start(term, event);
             }}
           />
         )}
@@ -221,7 +221,7 @@ function Results({
   view,
   term,
   onStart,
-}: Readonly<{ view: SearchView; term: string; onStart: (keyed: boolean) => void }>) {
+}: Readonly<{ view: SearchView; term: string; onStart: (event: Event) => void }>) {
   const { current, people, total, nobody, failed } = view;
   return (
     <>
@@ -282,10 +282,7 @@ function PersonRow({ person, query }: Readonly<{ person: FoundPerson; query: str
   );
 }
 
-function NoMatch({
-  query,
-  onStart,
-}: Readonly<{ query: string; onStart: (keyed: boolean) => void }>) {
+function NoMatch({ query, onStart }: Readonly<{ query: string; onStart: (event: Event) => void }>) {
   const offer = startOffer(query);
   return (
     <div className="wgi-people-none">
@@ -299,7 +296,7 @@ function NoMatch({
         className="wgi-cmd wgi-cmd-primary wgi-people-start"
         data-ui-redact="patient-name"
         onClick={(event) => {
-          onStart(event.detail === 0);
+          onStart(event.nativeEvent);
         }}
       >
         <Plus width={16} height={16} aria-hidden="true" />
@@ -309,7 +306,7 @@ function NoMatch({
   );
 }
 
-function FirstDay({ onAdd }: Readonly<{ onAdd: (keyed: boolean) => void }>) {
+function FirstDay({ onAdd }: Readonly<{ onAdd: (event: Event) => void }>) {
   return (
     <div className="wgi-people-first">
       <p className="wgi-people-title">No patients yet</p>
@@ -322,7 +319,7 @@ function FirstDay({ onAdd }: Readonly<{ onAdd: (keyed: boolean) => void }>) {
         variant="outline"
         className="wgi-cmd wgi-people-start"
         onClick={(event) => {
-          onAdd(event.detail === 0);
+          onAdd(event.nativeEvent);
         }}
       >
         Add request…
