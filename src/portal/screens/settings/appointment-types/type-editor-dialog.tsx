@@ -1,0 +1,258 @@
+"use client";
+
+import { useState } from "react";
+
+import { Check } from "@/design/icons";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectOptions,
+  SelectTrigger,
+  SelectValue,
+} from "@/design/ui/select";
+import { Textarea } from "@/design/ui/textarea";
+import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
+import { APPOINTMENT_TYPE_ICONS } from "@/domains/scheduling/contract/commands";
+import type { AppointmentTypeIcon } from "@/domains/scheduling/contract/commands";
+import type {
+  SettingsProvider,
+  SettingsType,
+} from "@/domains/scheduling/contract/settings-contracts";
+import { TypeIcon } from "@/portal/parts/shell/type-icon";
+import {
+  SettingsSheet,
+  SheetActions,
+  TextField,
+} from "@/portal/screens/settings/shared/settings-dialog";
+import { useLeaveAddress } from "@/portal/screens/settings/shared/settings-hooks";
+import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
+
+/* Add or edit an appointment type (issue #352, Figma St3). The header's Add
+   type and a row's ••• menu open this modal through the address (?add=1,
+   ?type=<id>), so Back closes it. A type is its name, icon, length, the time
+   held before and after it, a line on what it is for, and the providers who
+   see it when booking. */
+
+const LENGTHS = [10, 15, 20, 30, 40, 45, 60, 75, 90, 120] as const;
+const EXTRAS = [0, 5, 10, 15, 20, 30, 45, 60] as const;
+
+type Picker = "length" | "before" | "after";
+
+function withValue(choices: readonly number[], value: number): number[] {
+  return choices.some((choice) => choice === value)
+    ? [...choices]
+    : [...choices, value].toSorted((a, b) => a - b);
+}
+
+const ICON_NAMES = {
+  "user-plus": "New patient",
+  history: "History",
+  stethoscope: "Stethoscope",
+  "clipboard-check": "Clipboard",
+  syringe: "Syringe",
+  droplet: "Droplet",
+  microscope: "Microscope",
+  pill: "Pill",
+  activity: "Activity",
+  "file-text": "Document",
+} as const satisfies Record<AppointmentTypeIcon, string>;
+
+export function TypeEditorDialog({
+  type,
+  providers,
+  send,
+}: Readonly<{
+  type: SettingsType | null;
+  providers: readonly SettingsProvider[];
+  send: SettingsSend;
+}>) {
+  const leave = useLeaveAddress("add", "type", "field");
+  const [name, setName] = useState(() => type?.name ?? "");
+  const [icon, setIcon] = useState<AppointmentTypeIcon>(() => type?.icon ?? "stethoscope");
+  const [length, setLength] = useState(() => type?.durationMinutes ?? 30);
+  const [before, setBefore] = useState(() => type?.bufferBeforeMinutes ?? 0);
+  const [after, setAfter] = useState(() => type?.bufferAfterMinutes ?? 0);
+  const [description, setDescription] = useState(() => type?.description ?? "");
+  const [providerIds, setProviderIds] = useState<readonly string[]>(
+    () =>
+      type?.providerIds ??
+      providers.flatMap((provider) => (provider.bookable ? [provider.id] : [])),
+  );
+  const [pending, setPending] = useState(false);
+  const valid = name.trim() !== "";
+
+  function minutesField(
+    which: Picker,
+    label: string,
+    value: number,
+    choices: readonly number[],
+    onChange: (minutes: number) => void,
+  ) {
+    const items = choices.map((minutes) => ({
+      value: String(minutes),
+      label: minutes === 0 && which !== "length" ? "None" : `${String(minutes)} min`,
+    }));
+    return (
+      <Field>
+        <FieldLabel>{label}</FieldLabel>
+        <Select
+          items={items}
+          value={String(value)}
+          onValueChange={(next) => {
+            if (next !== null) onChange(Number(next));
+          }}
+        >
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectOptions items={items} />
+          </SelectContent>
+        </Select>
+      </Field>
+    );
+  }
+
+  async function save() {
+    if (!valid) return;
+    setPending(true);
+    const values = {
+      name: name.trim(),
+      durationMinutes: length,
+      bufferBeforeMinutes: before,
+      bufferAfterMinutes: after,
+      icon,
+      description: description.trim() === "" ? null : description.trim(),
+      providerIds,
+    };
+    try {
+      const outcome = await send(
+        {
+          kind: "save_appointment_type",
+          id: type?.id ?? null,
+          expectedVersion: type?.version ?? null,
+          ...values,
+        },
+        type === null
+          ? undefined
+          : {
+              undo: {
+                headline: `${values.name} saved`,
+                detail: null,
+                inverse: {
+                  kind: "save_appointment_type",
+                  id: type.id,
+                  expectedVersion: type.version,
+                  name: type.name,
+                  durationMinutes: type.durationMinutes,
+                  bufferBeforeMinutes: type.bufferBeforeMinutes,
+                  bufferAfterMinutes: type.bufferAfterMinutes,
+                  icon: type.icon,
+                  description: type.description,
+                  providerIds: type.providerIds,
+                },
+                slot: `type:${type.id}`,
+              },
+            },
+      );
+      if (outcome.ok) leave();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <SettingsSheet
+      title={type === null ? "Add type" : `Edit ${type.name}`}
+      testId="type-editor-dialog"
+      className="settings-type-editor"
+      busy={pending}
+      onClose={() => {
+        leave();
+      }}
+      onSubmit={() => {
+        void save();
+      }}
+      footer={
+        <SheetActions
+          busy={pending}
+          valid={valid}
+          submitLabel={pending ? "Saving…" : type === null ? "Add type" : "Save"}
+        />
+      }
+    >
+      <FieldGroup>
+        <TextField
+          label="Name"
+          data-initial-focus
+          required
+          maxLength={120}
+          autoComplete="off"
+          placeholder="Procedure consult"
+          value={name}
+          onChange={setName}
+        />
+        <Field>
+          <FieldLabel>Icon</FieldLabel>
+          <ToggleGroup
+            value={[icon]}
+            className="flex-wrap gap-1.5"
+            deselectable={false}
+            onValueChange={(value) => {
+              const chosen = value.at(0);
+              if (chosen !== undefined) setIcon(chosen);
+            }}
+          >
+            {APPOINTMENT_TYPE_ICONS.map((choice) => (
+              <Toggle
+                key={choice}
+                value={choice}
+                aria-label={ICON_NAMES[choice]}
+                className="settings-icon-choice"
+              >
+                <TypeIcon icon={choice} className="size-[1.125rem]" />
+              </Toggle>
+            ))}
+          </ToggleGroup>
+        </Field>
+        {minutesField("length", "Length", length, withValue(LENGTHS, length), setLength)}
+        <div className="settings-type-extras">
+          {minutesField("before", "Prep time before", before, withValue(EXTRAS, before), setBefore)}
+          {minutesField("after", "Clean-up time after", after, withValue(EXTRAS, after), setAfter)}
+        </div>
+        {before + after === 0 ? null : (
+          <FieldDescription>
+            The provider is held {before + length + after} minutes for each visit.
+          </FieldDescription>
+        )}
+        <Field>
+          <FieldLabel>What it is for</FieldLabel>
+          <Textarea
+            maxLength={200}
+            rows={2}
+            placeholder="Before a colonoscopy or upper endoscopy."
+            value={description}
+            onValueChange={setDescription}
+          />
+        </Field>
+        <Field>
+          <FieldLabel>Seen by</FieldLabel>
+          <ToggleGroup
+            multiple
+            value={[...providerIds]}
+            className="flex-wrap"
+            onValueChange={setProviderIds}
+          >
+            {providers.map((provider) => (
+              <Toggle key={provider.id} value={provider.id} className="settings-type-pill">
+                <Check aria-hidden="true" className="settings-type-pill-check size-3.5" />
+                {provider.name}
+              </Toggle>
+            ))}
+          </ToggleGroup>
+        </Field>
+      </FieldGroup>
+    </SettingsSheet>
+  );
+}

@@ -9,35 +9,28 @@ import {
   Heart,
   MessageSquare,
   Phone,
-} from "@/components/icons";
-import { LocationCards } from "@/components/LocationCards";
-import { Reveal } from "@/components/Reveal";
-import { revealDelay } from "@/components/reveal-delay";
-import { TestimonialRail } from "@/components/TestimonialRail";
-import { TextBand } from "@/components/TextBand";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
-import { physicians, nursePractitioners, infusionNurse } from "@/lib/providers";
-import { site, localePath } from "@/lib/site";
-import type { Locale } from "@/lib/site";
-
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
+} from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { physicians, nursePractitioners, infusionNurse } from "@/domains/practice/providers";
+import { site, localePath } from "@/domains/practice/site";
+import { LocationCards } from "@/site/components/locations/LocationCards";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { revealDelay } from "@/site/components/patterns/reveal-delay";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { TestimonialRail } from "@/site/components/TestimonialRail";
+import { readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
+import { pageMetadata } from "@/site/content/metadata";
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const meta = pageMetadata(locale, "/", dict.meta.home.title, dict.meta.home.description);
   // The locale root is the site's front page; don't template-suffix it.
   return { ...meta, title: { absolute: dict.meta.home.title } };
 }
 
 export default async function HomePage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.home;
   const p = (path: string) => localePath(locale, path);
 
@@ -85,15 +78,21 @@ export default async function HomePage({ params }: Readonly<PageProps>) {
               <Heart className="h-4.5 w-4.5" />
               {t.heroKicker}
             </p>
-            <h1 className="display mt-4 font-[var(--font-display)] text-[var(--color-on-dark)]">
-              {t.heroTitle}
-            </h1>
+            <h1 className="display mt-4 text-[var(--color-on-dark)]">{t.heroTitle}</h1>
             <p className="lead mt-5 max-w-xl text-[var(--color-on-dark-muted)]">{t.heroLead}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href={p("/appointment")} className="btn btn-amber btn-lg">
+              <Link
+                href={p("/appointment")}
+                data-slot="button"
+                className={buttonVariants({ variant: "amber", size: "lg" })}
+              >
                 {dict.common.requestAppointment}
               </Link>
-              <a href={site.phone.href} className="btn btn-ghost-light btn-lg">
+              <a
+                href={site.phone.href}
+                data-slot="button"
+                className={buttonVariants({ variant: "ghost-light", size: "lg" })}
+              >
                 <Phone className="h-4.5 w-4.5" /> {dict.common.callUs}
               </a>
             </div>
@@ -120,7 +119,7 @@ export default async function HomePage({ params }: Readonly<PageProps>) {
               alt={t.heroPhoto}
               width={1784}
               height={882}
-              priority
+              preload
               sizes="(min-width: 1024px) 48rem, 100vw"
               className="w-full rounded-[var(--radius-lg)] shadow-[var(--shadow-card)]"
             />
@@ -160,7 +159,7 @@ export default async function HomePage({ params }: Readonly<PageProps>) {
                       {tile.title}
                       <ArrowRight className="h-4 w-4 flex-none text-[var(--color-teal-ink)] transition-transform duration-300 group-hover:translate-x-1" />
                     </span>
-                    <span className="mt-0.5 block text-[0.92rem] leading-snug text-[var(--color-muted)]">
+                    <span className="mt-0.5 block text-[0.92rem] leading-snug text-[var(--color-muted-ink)]">
                       {tile.sub}
                     </span>
                   </span>
@@ -185,7 +184,7 @@ export default async function HomePage({ params }: Readonly<PageProps>) {
             ))}
           </div>
           <div className="mt-9 flex flex-wrap items-center gap-5">
-            <Link href={p("/appointment")} className="btn btn-navy">
+            <Link href={p("/appointment")} data-slot="button" className={buttonVariants()}>
               {dict.common.requestAppointment}
             </Link>
             <Link href={p("/about")} className="link-line">
@@ -224,7 +223,7 @@ export default async function HomePage({ params }: Readonly<PageProps>) {
                       className="aspect-[7/8] w-full object-cover object-top"
                     />
                     <span className="block px-6 pt-5 pb-5">
-                      <span className="block text-xl font-[var(--font-display)] text-[var(--color-ink)] transition-colors group-hover:text-[var(--color-teal-ink)]">
+                      <span className="block text-xl text-[var(--color-ink)] transition-colors group-hover:text-[var(--color-teal-ink)]">
                         {doc.name}, {doc.credentials}
                       </span>
                       <span className="mt-1 block text-[0.95rem] font-semibold text-[var(--color-teal-ink)]">
@@ -248,18 +247,25 @@ export default async function HomePage({ params }: Readonly<PageProps>) {
         <div className="container-x">
           <Reveal>
             <h2 className="h2 heading-tick">{t.testimonialsHeading}</h2>
-            <p className="mt-3 text-[var(--color-muted)]">{t.testimonialsNote}</p>
+            <p className="mt-3 text-[var(--color-muted-ink)]">{t.testimonialsNote}</p>
           </Reveal>
         </div>
         <div className="mt-8">
-          <TestimonialRail label={t.railLabel} prevLabel={t.railPrev} nextLabel={t.railNext} />
+          <TestimonialRail
+            label={t.railLabel}
+            roleLabel={t.railRole}
+            slideLabel={t.railCardRole}
+            prevLabel={t.railPrev}
+            nextLabel={t.railNext}
+          />
         </div>
         <div className="container-x mt-8">
           <a
             href={site.links.googleReview}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn btn-outline"
+            data-slot="button"
+            className={buttonVariants({ variant: "outline" })}
           >
             {t.reviewCta} <ExternalLink className="h-4 w-4" />
           </a>
@@ -279,7 +285,7 @@ export default async function HomePage({ params }: Readonly<PageProps>) {
         </div>
       </section>
 
-      <TextBand locale={locale} dict={dict} />
+      <TextBand dict={dict} />
     </>
   );
 }

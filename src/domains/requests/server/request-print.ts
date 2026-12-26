@@ -1,0 +1,127 @@
+import "server-only";
+
+import { PRINT_ID_LIMIT } from "@/domains/requests/contract/print-selection";
+import { requestIdSchema } from "@/domains/requests/contract/record";
+import type { FullRecord } from "@/domains/requests/contract/record";
+import { presentationStatus, VIEW_DB_STATUSES } from "@/domains/requests/contract/workflow";
+import type { RequestStatus } from "@/domains/requests/contract/workflow";
+import type { ServiceClient } from "@/platform/database/service-client";
+
+import { fetchFullRecords, fetchFullRecordsByStoredStatus } from "./record-reads";
+
+const POSTGRES_TIMESTAMP_RE =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.(\d{1,6}))?(?:Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * A print packet is whole or it is nothing: patient details render only when
+ * every page can print (ARCHITECTURE.md "Atomicity").
+ * - `unavailable`: a read failed, or a stored row or the order was invalid.
+ * - `missing`: a chosen request no longer exists, so the packet cannot be
+ *   the list staff chose.
+ * `preparedAt` is the one ISO time the whole packet was read at; every page
+ * prints it.
+ */
+type RequestPrintPacketResult =
+  | { ok: true; records: FullRecord[]; preparedAt: string }
+  | { ok: false; reason: "unavailable" | "missing" };
+
+interface PostgresTimestampKey {
+  epochMilliseconds: number;
+  microsecondsWithinMillisecond: number;
+}
+
+function postgresTimestampKey(value: string): PostgresTimestampKey | null {
+  const match = POSTGRES_TIMESTAMP_RE.exec(value);
+  const epochMilliseconds = Date.parse(value);
+  if (match === null || !Number.isFinite(epochMilliseconds)) return null;
+
+  const fraction = match.at(1) ?? "";
+  const microseconds = fraction.padEnd(6, "0").slice(3, 6);
+  return {
+    epochMilliseconds,
+    microsecondsWithinMillisecond: Number.parseInt(microseconds, 10),
+  };
+}
+
+interface OrderKey {
+  readonly position: number;
+  readonly id: string;
+  readonly epochMilliseconds: number;
+  readonly microsecondsWithinMillisecond: number;
+}
+
+function compareOldestFirst(a: Readonly<OrderKey>, b: Readonly<OrderKey>): number {
+  const timeOrder =
+    a.epochMilliseconds - b.epochMilliseconds ||
+    a.microsecondsWithinMillisecond - b.microsecondsWithinMillisecond;
+  if (timeOrder !== 0) return timeOrder;
+  if (a.id === b.id) return 0;
+  return a.id < b.id ? -1 : 1;
+}
+
+/* Oldest first by `created_at` to the microsecond, then `id`: the order the
+   database's own `order by created_at, id` gives. Null when a timestamp is
+   unreadable or an id repeats, so a packet never prints a guessed order. */
+function oldestFirst(records: readonly FullRecord[]): FullRecord[] | null {
+  const keys: OrderKey[] = [];
+  const ids = new Set<string>();
+  for (const [position, record] of records.entries()) {
+    const time = postgresTimestampKey(record.createdAt);
+    if (time === null || ids.has(record.id)) return null;
+    ids.add(record.id);
+    keys.push({ position, id: record.id, ...time });
+  }
+  return keys.toSorted(compareOldestFirst).flatMap((key) => records.at(key.position) ?? []);
+}
+
+/** Every request in the chosen statuses, oldest first. */
+export async function prepareStatusRequestPrintPacket(
+  statuses: readonly RequestStatus[],
+  db?: ServiceClient,
+): Promise<RequestPrintPacketResult> {
+  if (statuses.length === 0) return { ok: false, reason: "unavailable" };
+
+  try {
+    const dbStatuses = [...new Set(statuses.flatMap((status) => VIEW_DB_STATUSES[status]))];
+    const records = await fetchFullRecordsByStoredStatus(dbStatuses, db);
+    const preparedAt = new Date().toISOString();
+    const wanted = new Set<RequestStatus>(statuses);
+    if (!records.every((record) => wanted.has(presentationStatus(record.state))))
+      return { ok: false, reason: "unavailable" };
+    const ordered = oldestFirst(records);
+    if (ordered === null) return { ok: false, reason: "unavailable" };
+    return { ok: true, records: ordered, preparedAt };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
+/**
+ * Exactly the chosen requests, re-validated here rather than trusted from
+ * the URL, oldest first. Every id must still name a request; one that does
+ * not fails the whole packet rather than printing part of the list.
+ */
+export async function prepareIdRequestPrintPacket(
+  chosen: readonly string[],
+  db?: ServiceClient,
+): Promise<RequestPrintPacketResult> {
+  const ids = [...new Set(chosen)];
+  if (
+    ids.length === 0 ||
+    ids.length !== chosen.length ||
+    ids.length > PRINT_ID_LIMIT ||
+    !ids.every((id) => requestIdSchema.safeParse(id).success)
+  )
+    return { ok: false, reason: "unavailable" };
+
+  try {
+    const records = await fetchFullRecords(ids, db);
+    const preparedAt = new Date().toISOString();
+    if (records.length !== ids.length) return { ok: false, reason: "missing" };
+    const ordered = oldestFirst(records);
+    if (ordered === null) return { ok: false, reason: "unavailable" };
+    return { ok: true, records: ordered, preparedAt };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+}

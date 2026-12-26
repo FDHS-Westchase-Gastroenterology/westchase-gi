@@ -1,0 +1,298 @@
+"use client";
+
+import { useId, useMemo, useState } from "react";
+
+import { createFocusPress } from "@/design/follow-focus";
+import { PlainButton } from "@/design/ui/button";
+import { createPopoverController } from "@/design/ui/controllers";
+import type { VirtualAnchor } from "@/design/ui/controllers";
+import { PopoverArrow, PopoverContent, PopoverTitle } from "@/design/ui/popover";
+import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
+import type {
+  MonthAvailability,
+  MonthAvailabilityDay,
+} from "@/domains/scheduling/contract/read-contracts";
+import { clockLabel } from "@/platform/time/record-card-time";
+import { fullDate } from "@/platform/time/week-calendar";
+
+import {
+  closedReasons,
+  dayOf,
+  daySubtitle,
+  fullyBooked,
+  nearestOpen,
+  openBlocks,
+} from "./card-booking-model";
+import type { OpenBlock, TakenTime } from "./card-booking-model";
+import type { CardMonthStatus } from "./use-record-booking";
+
+import "./booking.css";
+
+/* The booking month's day popover (issue #344; Figma 09d, 09e): the open
+   starts per provider for one day, why a closed day is closed, a start
+   lost to someone else struck beside the nearest one still open, and
+   "Enter a time…" for a start the month does not offer. One popover serves
+   every day through a controller (booking-calendar.tsx), so there is
+   never more than one open; its payload is the day, and what it lists is
+   read from the month at render, so a re-read redraws it in place. */
+
+/** A day popover's payload: the practice-local day. */
+interface DayPayload {
+  readonly date: string;
+}
+
+const CARD_SURFACE = ".wgi-record-card";
+
+/* The controller lives with the card, so a start lost to someone else can
+   reopen its day's popover from the booking's own outcome. */
+export function useDayPopover() {
+  const baseId = useId();
+  const [controller] = useState(() => createPopoverController<DayPayload>());
+  return useMemo(() => {
+    const idFor = (date: string) => `${baseId}-day-${date}`;
+    /* The card's full width at the day's row, so the popover stands clear
+       of the month on either side with its arrow level with the row. */
+    const anchor: VirtualAnchor = {
+      getBoundingClientRect: () => {
+        const day = document.getElementById(idFor(controller.getPayload()?.date ?? ""));
+        const row = day?.getBoundingClientRect() ?? new DOMRect();
+        const card = day?.closest(CARD_SURFACE)?.getBoundingClientRect();
+        return card === undefined ? row : new DOMRect(card.left, row.top, card.width, row.height);
+      },
+    };
+    const focus = createFocusPress();
+    return {
+      controller,
+      anchor,
+      idFor,
+      focus,
+      /** Opens a day's popover at once, as the booking's outcome does. A day
+         that is not a trigger on screen (another month, a locked card) has
+         no popover to open. */
+      openNow: (date: string) => {
+        const day = document.getElementById(idFor(date));
+        if (day !== null) focus.press(day);
+      },
+      close: () => {
+        controller.close();
+      },
+    };
+  }, [baseId, controller]);
+}
+
+export type DayPopover = ReturnType<typeof useDayPopover>;
+
+export interface DayPopupActions {
+  /** A start from the popover: the day, the provider and office, the time. */
+  readonly onPickOpen: (
+    pick: Readonly<{ day: string; providerId: string; locationId: string; time: string }>,
+  ) => void;
+  /** Enter a time…: the provider and time row for this day. */
+  readonly onSqueeze: (day: string) => void;
+}
+
+/* One provider's open starts at one office, three to a row and one tab
+   stop, the arrow keys moving between them; a start lost to someone else
+   stays struck in place, passed over, with the nearest one offered. */
+function DayBlock({
+  date,
+  block,
+  nearest,
+  nearestName,
+  popover,
+  actions,
+}: Readonly<{
+  date: string;
+  block: OpenBlock;
+  nearest: ReturnType<typeof nearestOpen>;
+  nearestName: string;
+  popover: DayPopover;
+  actions: DayPopupActions;
+}>) {
+  const lost = block.times.some((time) => time.taken);
+  return (
+    <section className="wgi-day-block">
+      <p className="wgi-day-provider">
+        <b>{block.providerName}</b>
+        <span>{block.locationName}</span>
+      </p>
+      <ToggleGroup<string>
+        variant="time"
+        className="wgi-day-times"
+        aria-label={`${block.providerName}, ${block.locationName}`}
+        value={[]}
+        onValueChange={(picked) => {
+          const time = picked.at(0);
+          if (time === undefined) return;
+          actions.onPickOpen({
+            day: date,
+            providerId: block.providerId,
+            locationId: block.locationId,
+            time,
+          });
+          popover.close();
+        }}
+      >
+        {block.times.map((start) => (
+          <Toggle
+            key={start.time}
+            value={start.time}
+            className="wgi-day-time"
+            data-taken={start.taken || undefined}
+            disabled={start.taken}
+            aria-label={start.taken ? `${clockLabel(start.time)}, booked a moment ago` : undefined}
+          >
+            {clockLabel(start.time)}
+          </Toggle>
+        ))}
+      </ToggleGroup>
+      {lost ? (
+        <div className="wgi-day-lost">
+          <p className="wgi-day-taken">Booked a moment ago.</p>
+          {nearest === null ? null : (
+            <PlainButton
+              className="wgi-day-use"
+              onClick={() => {
+                actions.onPickOpen({ day: date, ...nearest });
+                popover.close();
+              }}
+            >
+              Use {clockLabel(nearest.time)}
+              {nearestName === "" ? null : ` with ${nearestName}`}
+            </PlainButton>
+          )}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/* The day's open starts by provider, or, with none, why each provider has
+   none. A start lost to someone else offers the nearest one left. */
+function DayBody({
+  date,
+  read,
+  blocks,
+  availability,
+  taken,
+  popover,
+  actions,
+}: Readonly<{
+  date: string;
+  read: MonthAvailabilityDay;
+  blocks: readonly OpenBlock[];
+  availability: MonthAvailability | null;
+  taken: TakenTime | null;
+  popover: DayPopover;
+  actions: DayPopupActions;
+}>) {
+  if (blocks.length === 0) {
+    const reasons = closedReasons(read);
+    if (reasons.length === 0) return null;
+    return (
+      <div className="wgi-day-body">
+        <ul className="wgi-day-reasons">
+          {reasons.map((line) => (
+            <li key={line.providerId}>
+              <span>{line.name}</span>
+              <span className="wgi-day-reason">{line.reason}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+  const nearest = taken?.day === date ? nearestOpen(read, taken) : null;
+  const nearestName =
+    nearest === null || nearest.providerId === taken?.providerId
+      ? ""
+      : (availability?.providers.find((provider) => provider.id === nearest.providerId)?.name ??
+        "");
+  const full = fullyBooked(read);
+  return (
+    <div className="wgi-day-body">
+      {blocks.map((block) => (
+        <DayBlock
+          key={`${block.providerId}:${block.locationId}`}
+          date={date}
+          block={block}
+          nearest={nearest}
+          nearestName={nearestName}
+          popover={popover}
+          actions={actions}
+        />
+      ))}
+      {full.length === 0 ? null : <p className="wgi-day-full">Fully booked: {full.join(", ")}</p>}
+    </div>
+  );
+}
+
+interface DayReads {
+  readonly availability: MonthAvailability | null;
+  readonly status: CardMonthStatus;
+  readonly taken: TakenTime | null;
+  readonly popover: DayPopover;
+  readonly actions: DayPopupActions;
+}
+
+function DayDetail({
+  date,
+  availability,
+  status,
+  taken,
+  popover,
+  actions,
+}: Readonly<DayReads & { date: string }>) {
+  const read = dayOf(availability, date);
+  const blocks = read === null ? [] : openBlocks(read, taken);
+  return (
+    <>
+      <PopoverArrow className="wgi-history-arrow wgi-day-arrow" />
+      <div className="wgi-day-head">
+        <PopoverTitle className="wgi-day-title">{fullDate(date)}</PopoverTitle>
+        <p className="wgi-day-sub">{daySubtitle(read, blocks.length, status)}</p>
+      </div>
+      {read === null ? null : (
+        <DayBody
+          date={date}
+          read={read}
+          blocks={blocks}
+          availability={availability}
+          taken={taken}
+          popover={popover}
+          actions={actions}
+        />
+      )}
+      <div className="wgi-day-foot">
+        <PlainButton
+          className="wgi-day-enter"
+          onClick={() => {
+            actions.onSqueeze(date);
+            popover.close();
+          }}
+        >
+          Enter a time…
+        </PlainButton>
+      </div>
+    </>
+  );
+}
+
+/* The day keeps focus when its popover opens: Tab is the way in. */
+export function DayPopup(reads: Readonly<DayReads>) {
+  return (
+    <PopoverContent<DayPayload>
+      className="wgi-day-popover"
+      paint="card"
+      anchor={reads.popover.anchor}
+      side="right"
+      sideOffset={12}
+      arrowPadding={14}
+      initialFocus="none"
+    >
+      {({ payload }) =>
+        payload === undefined ? null : <DayDetail {...reads} date={payload.date} />
+      }
+    </PopoverContent>
+  );
+}

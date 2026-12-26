@@ -4,43 +4,33 @@
 
 ## Scope
 
-<!-- Routes, components, locales, content areas, or config touched. ARCHITECTURE.md §14 lists what
-each kind of change usually touches. Link parity or strategy docs when relevant. -->
+<!-- Routes, components, locales, content areas, or config touched. ARCHITECTURE.md "Common starting points" lists module owners. -->
 
 ## Verification
 
-These need no credentials and mirror the required CI checks. Run all of them:
+No-credentials checks from CI `quality` and `react-doctor`:
 
-- [ ] `npm run test:unit`
-- [ ] `npm run test:e2e-guard`
-- [ ] `npm run build`
-- [ ] `npm run doctor` — local React Doctor standard is 100; inspect the report, not just the status
-- [ ] `PLAYWRIGHT_PUBLIC_SMOKE=1 npx playwright test e2e/smoke.spec.ts --project=chromium`
+- [ ] `npm run gates`
 
-These need a development Supabase project via `.env.local`. State the real outcome — "not run" is
-an acceptable answer, silently implying a pass is not:
+Preview database checks (when applicable; "Not run" is acceptable, never imply a pass):
 
-- [ ] `npx playwright test` — passed / not run:
-- [ ] `node scripts/verify-schema.mjs --target dev` — required when migrations changed; N/A:
+- Database owner / project reference / intended merge destination:
+- [ ] `supabase-integration` passed on the exact head
+- [ ] `Vercel` Preview uses the selected database project reference
 
 <!-- Paste command output, CI links, or manual checks that back the boxes above. -->
 
 ## UI screenshots
 
-<!-- Required for visible changes. Before/after or annotated captures, with viewport and locale
-coverage noted. Refresh ui-reference/ images when a covered surface changed. N/A for non-UI
-work — say so explicitly. -->
+<!-- Include before/after screenshot(s) — or a short clip for multi-step workflows — for meaningful visible UI changes (fictional identity only, never Production or the sign-in form). Local ui-reference/ PNGs are generated on demand and gitignored. N/A for non-UI work. -->
 
 ## Medical / content provenance
 
-<!-- When copy, credentials, hours, prep instructions, or compliance-sensitive text changes: cite
-the source (meeting decision, client-provided asset, recon evidence). Provider credentials are
-verbatim; see AGENTS.md hard rule 1. N/A otherwise. -->
+<!-- When copy, credentials, hours, prep instructions, or compliance-sensitive text changes: cite the source. Provider credentials are verbatim (src/domains/practice/providers.ts). N/A otherwise. -->
 
 ## Risk / rollback
 
-<!-- What could break, how to detect it, and the rollback path (revert commit, redeploy prior
-Vercel deployment, rollback migration in supabase/rollbacks/). -->
+<!-- What could break, how to detect it, and the rollback path. -->
 
 ## Deployment impact
 

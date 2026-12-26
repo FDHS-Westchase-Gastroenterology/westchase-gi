@@ -37,9 +37,6 @@ A private portal at `/admin` where front-desk staff and the practice manager:
 - manage staff sign-ins, print the approved review-QR flyers, and see who can change the
   website.
 
-Product definitions live in `PRODUCT.md` (patient site and staff portal) and `DESIGN.md`
-(shared design system).
-
 ## What this rebuild fixed (vs. the old vendor site)
 
 - **33 dead patient-PDF links** replaced by an honest document registry: a download appears
@@ -93,6 +90,5 @@ covered in `CONTRIBUTING.md`.
 | `README.md`                | Everyone         | This page: what the project is, who owns what, open practice questions         |
 | `ARCHITECTURE.md`          | Developers       | System design, module interfaces, external systems, where logic lives          |
 | `CONTRIBUTING.md`          | Developers       | Setup, verification, commit/PR/merge rules, shipping to production, operations |
-| `AGENTS.md`                | AI coding agents | Hard rules and fast ramp-up for autonomous work                                |
-| `PRODUCT.md` / `DESIGN.md` | Product + design | Product definitions (patient site + staff portal) and the design system        |
-| `ui-reference/`            | Developers       | Checked-in screenshots: the visual baseline for UI work                        |
+| `AGENTS.md` | AI coding agents | Hard rules and fast ramp-up for autonomous work |
+| `ui-reference/` | Developers | On-demand visual baseline catalog; PNGs are gitignored |

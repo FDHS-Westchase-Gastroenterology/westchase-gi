@@ -1,9 +1,9 @@
 import type { MetadataRoute } from "next";
 
-import { blogPosts } from "@/lib/content/blog";
-import { educationTopics } from "@/lib/content/education";
-import { prepDocs } from "@/lib/content/preps";
-import { site, localePath, locales } from "@/lib/site";
+import { site, localePath, locales } from "@/domains/practice/site";
+import { blogPosts } from "@/site/content/blog";
+import { educationTopics } from "@/site/content/education";
+import { prepDocs } from "@/site/content/preps";
 
 const paths = [
   "/",

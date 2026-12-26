@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
+import { portalUrl } from "@/platform/http/portal-url";
 import {
+  clearAuthSession,
   clearPasswordAuthFlow,
   establishPasswordAuthFlow,
   resolveStaffAuthState,
-} from "@/lib/portal/auth";
-import { portalUrl, serverClient } from "@/lib/portal/server";
+} from "@/platform/session/auth";
+import { PortalUnavailableError } from "@/platform/session/availability";
+import { expectedPasswordFlow } from "@/platform/session/password-flow";
+import { serverClient } from "@/platform/session/server-client";
 
 function trustedRedirect(path: string): NextResponse {
   const target = portalUrl(path);
@@ -36,28 +40,21 @@ export async function GET(request: NextRequest) {
     }
 
     const staff = await resolveStaffAuthState(data.user);
-    if (staff === null || !staff.active) {
+    if (staff?.active !== true) {
       await supabase.auth.signOut({ scope: "local" });
       return trustedRedirect("/admin/login?auth=invalid");
     }
 
-    await establishPasswordAuthFlow(
-      staff.onboardedAt !== null && staff.onboardedAt !== "" ? "recovery" : "invite",
-      staff.id,
-    );
+    await establishPasswordAuthFlow(expectedPasswordFlow(staff.onboardedAt), staff.id);
     return trustedRedirect("/admin/set-password");
-  } catch {
-    try {
-      const supabase = await serverClient();
-      await supabase.auth.signOut({ scope: "local" });
-    } catch {
-      // Best-effort cleanup; never expose provider details.
+  } catch (error) {
+    if (error instanceof PortalUnavailableError) {
+      return new NextResponse("Portal authentication is unavailable.", {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      });
     }
-    try {
-      await clearPasswordAuthFlow();
-    } catch {
-      // Best-effort cleanup when cookie storage is unavailable.
-    }
+    await clearAuthSession();
     return trustedRedirect("/admin/login?auth=invalid");
   }
 }

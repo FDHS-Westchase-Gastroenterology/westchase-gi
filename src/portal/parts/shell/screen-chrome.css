@@ -1,0 +1,95 @@
+/* Shared screen chrome for the Figma-aligned portal surfaces (Schedule,
+   Activity log, Review flyers, Help): the 1056px canvas, page header,
+   title typography, and pill search field. Loaded by PortalLayout before
+   screen stylesheets so per-screen spacing or width overrides win cleanly. */
+
+.wgi-schedule,
+.wgi-activity,
+.wgi-flyers,
+.wgi-help {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 76rem;
+  margin: 0 auto;
+  color: var(--color-body);
+}
+
+@media (min-width: 60rem) {
+  .portal-content:has(> :is(.wgi-schedule, .wgi-activity, .wgi-flyers, .wgi-help)) {
+    padding: 2rem 3rem 1.5rem;
+  }
+}
+
+.wgi-schedule-head,
+.wgi-activity-head,
+.wgi-flyers-head,
+.wgi-help-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+}
+
+.wgi-schedule-title,
+.wgi-activity-title,
+.wgi-flyers-title,
+.wgi-help-title {
+  margin: 0;
+  color: var(--wgi-name-ink);
+  font-family: var(--font-body), Arial, sans-serif;
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.54px;
+  line-height: 1.1;
+}
+
+.wgi-schedule-search,
+.wgi-activity-search,
+.wgi-help-search {
+  display: flex;
+  height: 2.625rem;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--wgi-chip-stroke);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--wgi-label-ink);
+}
+
+:is(.wgi-schedule-search, .wgi-activity-search, .wgi-help-search) svg {
+  flex: none;
+}
+
+:is(.wgi-schedule-search, .wgi-activity-search, .wgi-help-search):focus-within {
+  border-color: var(--color-navy-800);
+  box-shadow: inset 0 0 0 1px var(--color-navy-800);
+}
+
+/* A ui/input (motion none) set into the pill: the pill draws the field. */
+:is(.wgi-schedule-search, .wgi-activity-search, .wgi-help-search) input {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--wgi-name-ink);
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+:is(.wgi-schedule-search, .wgi-activity-search, .wgi-help-search) input::placeholder {
+  color: var(--wgi-label-ink);
+  opacity: 1;
+}
+
+.wgi-schedule .wgi-schedule-search input:focus-visible,
+.wgi-activity .wgi-activity-search input:focus-visible,
+.wgi-help .wgi-help-search input:focus-visible {
+  box-shadow: none;
+}

@@ -3,6 +3,7 @@
 # A string used to distinguish different Supabase projects on the same host. Defaults to the
 # working directory name when running `supabase init`.
 project_id = "westchase-gi"
+# Branching: GitHub working directory is repo root (.).
 
 [api]
 enabled = true
@@ -246,9 +247,10 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-[auth.email.template.recovery]
-subject = "Reset your Westchase GI staff portal password"
-content_path = "./supabase/templates/recovery.html"
+# The recovery template is set in each hosted project's Auth settings, not here. Supabase rejects
+# template changes on free-tier projects without custom SMTP, and declaring one stops the Preview
+# deployment before its migrations run. The source is supabase/templates/recovery.html, with the
+# subject "Reset your Westchase GI staff portal password".
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]

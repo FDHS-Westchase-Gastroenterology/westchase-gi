@@ -1,8 +1,8 @@
-import { isLocale } from "@/lib/i18n";
-import type { Json } from "@/lib/json";
-import { HONEYPOT_FIELD, receiptPath } from "@/lib/portal/contracts";
-import { processIntake } from "@/lib/portal/intake";
-import type { Locale } from "@/lib/site";
+import type { Locale } from "@/domains/practice/site";
+import { HONEYPOT_FIELD, receiptPath } from "@/domains/requests/contract/intake";
+import { processIntake } from "@/domains/requests/server/intake";
+import type { Json } from "@/platform/json";
+import { isLocale } from "@/site/localization/i18n";
 
 export const runtime = "nodejs";
 

@@ -2,14 +2,16 @@
 
 const STATUS_CONTEXT = "Dependabot Auto-Merge";
 const BLOCKED_LABEL = "dependencies:blocked";
-// Every label under this prefix belongs to the controller, including the ones
-// Retired with the Codex review, so stale ones are cleared from open updates.
+// Every label under this prefix belongs to the controller, including legacy
+// Labels still present on open updates (for example #453), so stale ones are
+// Cleared automatically.
 const LABEL_PREFIX = "dependencies:";
 const BRANCH_PREFIX = "dependabot/npm_and_yarn/";
 const ALLOWED_CHANGED_FILES = new Set(["package.json", "package-lock.json"]);
-// The deterministic Actions gates every pull request must clear, with the
-// Workflow that reports each one. The controller only ever reads these results:
-// It never starts, posts, or restates one on a pull request.
+// The deterministic Actions gates every pull request into main must clear,
+// With the workflow that reports each one. `container-image` is not required
+// On main yet; add it here when #224 ships to main. The controller only ever
+// Reads these results: it never starts, posts, or restates one on a PR.
 const PR_CHECK_WORKFLOWS = {
   quality: "ci.yml",
   "react-doctor": "react-doctor.yml",
@@ -308,10 +310,6 @@ async function admitCandidate({ github, owner, repo, core }, pullNumber) {
   return null;
 }
 
-function isRejection(error) {
-  return REJECTION_STATUSES.has(Number(error?.status));
-}
-
 // Returns one update when its current head is verified and contains main, or
 // Null to move on. Dependabot moves its own branches. A refresh pushed with
 // GITHUB_TOKEN would produce a head whose required checks wait for a person's
@@ -379,7 +377,7 @@ async function mergeCandidate(run, verified) {
     if (data.merged) return data.sha;
     core.warning(`GitHub did not merge PR #${pull.number}: ${sanitizeText(data.message, 300)}`);
   } catch (error) {
-    if (!isRejection(error)) throw error;
+    if (!REJECTION_STATUSES.has(Number(error?.status))) throw error;
     core.warning(`GitHub refused to merge PR #${pull.number}: ${sanitizeText(error.message, 300)}`);
   }
   await setAutomationLabels(github, owner, repo, pull, [BLOCKED_LABEL]);
@@ -472,97 +470,6 @@ async function mergeNextDependabot({ github, context, core, clock = systemClock 
   core.notice("No Dependabot update is ready to merge.");
 }
 
-async function productionDeploymentState(github, owner, repo, sha) {
-  const deployments = await github.rest.repos.listDeployments({
-    owner,
-    repo,
-    sha,
-    environment: "Production",
-    per_page: 20,
-  });
-  if (!deployments.data.length) return { state: "pending" };
-
-  const deployment = deployments.data[0];
-  const statuses = await github.rest.repos.listDeploymentStatuses({
-    owner,
-    repo,
-    deployment_id: deployment.id,
-    per_page: 100,
-  });
-  const latest = statuses.data[0];
-  return {
-    state: latest?.state || "pending",
-    environmentUrl: latest?.environment_url || "",
-  };
-}
-
-async function verifyProduction({ github, context, core }) {
-  const { owner, repo } = context.repo;
-  const { data: main } = await github.rest.repos.getBranch({
-    owner,
-    repo,
-    branch: "main",
-  });
-  const expectedSha = process.env.EXPECTED_SHA || main.commit.sha;
-  if (main.commit.sha !== expectedSha) {
-    throw new Error(
-      `Production verification expected ${expectedSha}, but main is ${main.commit.sha}`,
-    );
-  }
-
-  const attempts = 20;
-  let lastState = "pending";
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    const deployment = await productionDeploymentState(github, owner, repo, expectedSha);
-    lastState = deployment.state;
-    if (["error", "failure"].includes(deployment.state)) {
-      throw new Error(`Vercel Production deployment ended in ${deployment.state}`);
-    }
-
-    const statusResponse = await github.rest.repos.getCombinedStatusForRef({
-      owner,
-      repo,
-      ref: expectedSha,
-      per_page: 100,
-    });
-    const vercel = latestStatus(statusResponse.data.statuses, "Vercel");
-    if (deployment.state === "success" && vercel?.state === "success") {
-      const response = await fetch("https://westchasegi.com/en", {
-        redirect: "follow",
-        headers: { "user-agent": "westchase-gi-production-verifier/1" },
-        signal: AbortSignal.timeout(20_000),
-      });
-      const body = await response.text();
-      if (
-        response.ok &&
-        new URL(response.url).hostname === "westchasegi.com" &&
-        body.includes("Digestive health, in caring hands")
-      ) {
-        await core.summary
-          .addHeading("Production verified")
-          .addTable([
-            [
-              { data: "Check", header: true },
-              { data: "Result", header: true },
-            ],
-            ["Commit", expectedSha],
-            ["Vercel Production", deployment.state],
-            ["Canonical live smoke", `${response.status} ${response.url}`],
-          ])
-          .write();
-        return;
-      }
-      lastState = `live-smoke-${response.status}`;
-    }
-
-    if (attempt < attempts) {
-      await new Promise((resolve) => setTimeout(resolve, 30_000));
-    }
-  }
-
-  throw new Error(`Production did not become verifiably healthy for ${expectedSha} (${lastState})`);
-}
-
 module.exports = {
   BLOCKED_LABEL,
   MAIN_WAIT_MS,
@@ -571,5 +478,4 @@ module.exports = {
   classifyDependabot,
   evaluateGate,
   mergeNextDependabot,
-  verifyProduction,
 };

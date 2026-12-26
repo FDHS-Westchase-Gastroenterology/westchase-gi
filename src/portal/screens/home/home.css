@@ -1,0 +1,977 @@
+/* ---- Home: the header, the request list and its loading state ----
+   Implements `Portal Home Redesign.dc.html`. Every color arrives through the
+   brand tokens / the portal bridge; type sits on the closed --pt-* scale;
+   radii are the brand's three steps. Motion is the registry's standard curve
+   (--motion-standard) over its beats, and a recorded outcome lands as a mint
+   wash on the row. On a wide-gamut screen every paint is restated in Display
+   P3 (wgi-paints.css, and .portal-scope in globals.css), as the Figma file
+   shows it. */
+
+/* ---------- The page (issue #282) ----------
+   Figma "Westchase GI · Staff portal" (node 3:46) is drawn at 3056×1918 for
+   a 1528×959 CSS viewport: one Figma unit is 0.5 CSS px, and every length
+   below is that frame's measurement halved. The home column becomes a flex
+   column that fills the viewport, so the list surface can take whatever
+   height the header, the filters and the "Other staff jobs" row leave; the
+   rows scroll inside the surface and the page does not move. */
+
+.portal-content:has(> .wgi-home) {
+  display: flex;
+  flex-direction: column;
+  /* The mobile header is sticky above the content until the sidebar docks,
+     and the shell's bottom padding stays: it is what clears the docked
+     mobile navigation when the page is scrolled to its end. */
+  min-height: calc(100dvh - 3.6rem);
+  padding-block-start: 1.25rem;
+}
+
+@media (min-width: 60rem) {
+  /* The canvas is inset 16px above and below (portal-workbench.css), so
+     the column fills the viewport less the two insets. */
+  .portal-content:has(> .wgi-home) {
+    min-height: calc(100dvh - 2rem);
+    padding-block: 2.25rem 1.5rem;
+  }
+}
+
+.wgi-home {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-width: 76rem;
+  /* Row 46.5px, heading row 36px, right gutter 39px (rows to card edge),
+     day 36px bold, name 18.5px, phone 15.5px, heading 14.5px. The four
+     type sizes sit between the closed --pt-* steps; they are scoped here,
+     derived once from the approved frame, and used nowhere else. */
+  --wgi-row-h: 2.9rem;
+  --wgi-head-h: 2.25rem;
+  --wgi-gutter: 2.4375rem;
+  --wgi-day-size: 2.25rem;
+  --wgi-name-size: 1.156rem;
+  --wgi-phone-size: 0.969rem;
+  --wgi-label-size: 0.906rem;
+}
+
+/* The full-record sheet's width beside an open record card: the frame's
+   521px where the window has the room, less where it doesn't, so the sheet
+   opens clear of the card with a 1rem gap. What it subtracts is what lies
+   left of the sheet: the sidebar (4.5rem as the rail, 17rem as the column),
+   the page's 4vw padding, the card, and the gap. */
+@media (min-width: 60rem) {
+  .wgi-home {
+    --wgi-sheet-width: clamp(20rem, 96vw - 41.4375rem, 32.5625rem);
+  }
+}
+
+@media (min-width: 85.375rem) {
+  .wgi-home {
+    --wgi-sheet-width: clamp(20rem, 96vw - 53.9375rem, 32.5625rem);
+  }
+}
+
+/* The header loses its navy rule: the surface below closes the header now.
+   Greeting 17px medium and the day 36px bold, both in the page ink, 4px
+   apart. */
+.wgi-home > .portal-sheet-head {
+  border-block-end: 0;
+  padding-block-end: 0;
+}
+
+.wgi-home .portal-sheet-greeting {
+  color: var(--wgi-name-ink);
+  font-family: var(--font-body), Arial, sans-serif;
+  font-size: var(--pt-base);
+  font-weight: 500;
+}
+
+/* The day is set in the body sans (Lato) as the frame draws it, not the
+   display serif the portal's heading base rule would give an h1. */
+.wgi-home .portal-sheet-day {
+  color: var(--wgi-name-ink);
+  font-family: var(--font-body), Arial, sans-serif;
+  font-size: var(--wgi-day-size);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
+.wgi-home .portal-sheet-commands {
+  gap: 0.75rem;
+}
+
+/* Filters sit 26px under the header, 11px apart; the Add filter capsule is
+   49px tall with a fine border and a 9px shadow; the suggestions keep their
+   dashed outline, on the frame's pale stroke, as pills. The filter bar is a
+   shared part (request-filters.css); naming the bar in each selector keeps
+   Home's paint ahead of the part's hover and open states. */
+.wgi-home .wgi-filter-bar {
+  gap: 0.6875rem;
+  margin-block-start: 1.625rem;
+}
+
+.wgi-home .wgi-filter-bar .wgi-add-filter {
+  min-height: 3.0625rem;
+  border-width: 1.5px;
+  border-color: var(--wgi-chip-stroke);
+  padding-inline: 1.125rem;
+  background: var(--wgi-surface);
+  box-shadow: 0 3px 9px rgba(27, 51, 74, 0.05);
+  color: var(--wgi-name-ink);
+  font-size: var(--pt-sm);
+}
+
+.wgi-home .wgi-filter-bar .wgi-sug {
+  min-height: 3.0625rem;
+  border-width: 1.2px;
+  border-color: var(--wgi-chip-stroke);
+  padding-inline: 1.125rem;
+  font-size: var(--pt-sm);
+}
+
+@media (hover: hover) {
+  .wgi-home .wgi-filter-bar .wgi-sug:hover {
+    background: var(--wgi-surface);
+    border-color: var(--wgi-muted-ink);
+  }
+}
+
+/* An applied filter is navy glass (issue #327, Figma section 06 After):
+   navy-50 to navy-100 under
+   a 1.2px navy-800 stroke and a white 0.8 highlight. The key reads navy-700
+   (5.8 / 5.3 on the two ends), the value slate-950 and the remove mark
+   navy-800. A suggestion stays dashed, transparent and in the muted ink, so
+   applied and suggested differ in fill, border style and ink. Hover, press
+   and focus keep the part's own pill rules. */
+.wgi-home .wgi-filter-bar .wgi-pill {
+  border: 1.2px solid var(--wgi-pill-stroke);
+  background: linear-gradient(var(--wgi-pill-fill), var(--wgi-pill-fill-end));
+  box-shadow: inset 0 1px 0 var(--wgi-pill-highlight);
+}
+
+.wgi-home .wgi-filter-bar .wgi-pill .wgi-pill-key {
+  color: var(--wgi-pill-key-ink);
+}
+
+.wgi-home .wgi-filter-bar .wgi-pill-remove {
+  color: var(--wgi-pill-stroke);
+}
+
+.wgi-home .wgi-filter-bar .wgi-pill .wgi-pill-value {
+  color: var(--wgi-pill-value-ink);
+}
+
+.wgi-home .wgi-filter-bar .wgi-sug .wgi-pill-key,
+.wgi-home .wgi-filter-bar .wgi-sug-count {
+  color: var(--wgi-muted-ink);
+}
+
+.wgi-home .wgi-filter-bar .wgi-sug .wgi-pill-value {
+  color: var(--wgi-name-ink);
+}
+
+.wgi-home .wgi-filter-bar .wgi-pill-label {
+  min-height: calc(3.0625rem - 2.4px);
+  font-size: var(--pt-sm);
+}
+
+/* ---------- The list surface ----------
+   One flat grouped surface (node 88:1220): square-cornered paper on the
+   neutral canvas, no stroke and no shadow, 23px of paper above the column
+   labels, the rows scrolling inside, a count footer that never moves. The
+   Tailwind strings the Card and Table recipes carry (spacing, ring,
+   hairlines, uppercase labels) are overridden here; this file is
+   unlayered for that reason. */
+
+.wgi-list-card {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  position: relative;
+  /* Never shorter than the labels, six and a half rows and the footer:
+     a short window scrolls the page rather than crushing the list. */
+  min-height: calc(var(--wgi-head-h) + 6.5 * var(--wgi-row-h) + 5.5rem);
+  margin-block-start: 1.5rem;
+  gap: 0;
+  overflow: hidden;
+  border-radius: 0;
+  background: var(--wgi-surface);
+  box-shadow: none;
+  padding: 1.4375rem 0 0;
+}
+
+/* The quiet recede under an open record card (issue #327, section 05):
+   every element on the surface but the anchor row — the column labels,
+   the other rows, the footer, the scroll rail — drops to 35% opacity as
+   its own paint, and the body answers no presses, so a press anywhere on
+   it is the outside press that closes the card (HIG Popovers) and the
+   rail cannot be dragged. Nothing is blurred and nothing is tinted: the
+   list steps back rather than going out of focus, and the page is not
+   dimmed, because dimming means modal. The anchor row keeps its open
+   tint at full strength. The same 35% holds under reduced transparency,
+   because an opacity is not a translucent material. Nothing is measured:
+   the card's data-veiled flag is the whole mechanism. The record card
+   renders in its row, which never fades, and takes its own presses. Each
+   element fades on the base beat; under reduced motion it keeps the
+   cross-fade (globals.css, beside the blanket reset). */
+.wgi-list-card[data-veiled] .wgi-list-body {
+  pointer-events: none;
+}
+
+.wgi-list-card[data-veiled] .wgi-list-row:not([data-open]),
+.wgi-list-card[data-veiled] .wgi-list-head th,
+.wgi-list-card[data-veiled] .wgi-list-foot,
+.wgi-list-card[data-veiled] .wgi-list-rail {
+  opacity: 0.35;
+}
+
+.wgi-list-body {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+
+.wgi-list-scroll {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 var(--wgi-gutter) 0 1.4375rem;
+}
+
+/* The real scrolling element. `overscroll-behavior` keeps a wheel at either
+   end from moving the page; `scroll-behavior: auto` keeps every keyboard
+   and script scroll instant, so nothing ever chases the thumb. */
+.wgi-list-viewport {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-behavior: auto;
+  border-radius: 0;
+}
+
+/* The card clips the viewport, so its ring sits inside. */
+.wgi-list-viewport:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--color-teal);
+}
+
+.wgi-list-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+/* Column widths from the frame (22 / 20 / 20 / 24 / 12 percent, then the chevron). */
+.wgi-list-table [data-cell="patient"] {
+  width: 22%;
+}
+
+.wgi-list-table [data-cell="phone"] {
+  width: 20%;
+}
+
+.wgi-list-table [data-cell="status"] {
+  width: 20%;
+}
+
+.wgi-list-table [data-cell="pref"] {
+  width: 24%;
+}
+
+/* Wide enough for "13 hr ago" and "5 days ago" at the 1440 desktop width,
+   the badge column giving up the room: the frame draws both at 1632. */
+.wgi-list-table [data-cell="received"] {
+  width: 12%;
+}
+
+.wgi-list-table [data-cell="open"] {
+  width: 2.5rem;
+}
+
+/* Column labels: 36px tall, title case, medium in the page ink, a hairline
+   below. Sticky inside the viewport, painted so rows pass beneath, not
+   through. */
+.wgi-list-head th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: var(--wgi-head-h);
+  border: 0;
+  border-bottom: 1px solid var(--wgi-rule);
+  background: var(--wgi-surface);
+  padding: 0 1rem;
+  color: var(--wgi-name-ink);
+  font-size: var(--wgi-label-size);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  vertical-align: middle;
+  transition: opacity var(--motion-base-duration) var(--motion-standard);
+}
+
+.wgi-list-head tr {
+  border: 0;
+}
+
+/* Rows: 46.5px, 16px in from the left and 18px from the right, no rule
+   between them. Every second row is a quiet band on the frame's tint with
+   12px corners; the band is painted on the cells because a row box cannot
+   hold a radius. */
+.wgi-list-row {
+  height: var(--wgi-row-h);
+  border: 0;
+  /* The recede lands on the row, not the cells — the opacity is the tr's
+     own paint, so the band and its radii fade as one piece. */
+  transition: opacity var(--motion-base-duration) var(--motion-standard);
+}
+
+.wgi-list-row > td {
+  height: var(--wgi-row-h);
+  padding: 0 1rem;
+  vertical-align: middle;
+  white-space: nowrap;
+  /* Two paints on one cell, on two beats. The band, hover and open tints
+     are the cell's background on the micro beat. A recorded outcome lands
+     as an inset shadow over that background: the tint arrives with the
+     settle, holds while the popover closes, and exhales over 240ms once the
+     timed clear in home-dashboard.tsx removes the attribute. A transition,
+     not a keyframe, so a second outcome retargets the wash mid-flight
+     instead of cutting it, and the attribute cycling off and back on
+     replays it. */
+  box-shadow: inset 0 0 0 100vmax transparent;
+  transition:
+    background-color var(--motion-fast-duration) var(--motion-standard),
+    box-shadow var(--motion-base-duration) var(--motion-standard);
+}
+
+.wgi-list-row > td:first-child {
+  border-start-start-radius: var(--wgi-row-radius);
+  border-end-start-radius: var(--wgi-row-radius);
+}
+
+.wgi-list-row > td:last-child {
+  border-start-end-radius: var(--wgi-row-radius);
+  border-end-end-radius: var(--wgi-row-radius);
+  padding-inline-end: 0.75rem;
+}
+
+.wgi-list-row:nth-child(even) > td {
+  background-color: var(--wgi-band);
+}
+
+/* The whole row opens the record (line-list.tsx); the light mint says so on
+   hover, on a hover-capable device only. */
+@media (hover: hover) {
+  .wgi-list-row:hover > td {
+    background-color: var(--color-mint-hover);
+  }
+}
+
+/* The record being worked on (home-dashboard.tsx owns it): the deeper mint
+   holds through hover and focus elsewhere, while the card or the sheet is
+   open, and until the sheet has finished leaving. */
+.wgi-list-row[data-selected] > td,
+.wgi-list-row[data-selected]:hover > td {
+  background-color: var(--wgi-open);
+}
+
+/* Pressed: deeper still, the whole row at its normal size. A press in the
+   record card, which renders inside its row, is not a press on the row. */
+.wgi-list-row:active:not(:has([popover]:active)) > td {
+  background-color: var(--color-mint-press);
+}
+
+.wgi-list-row[data-settled] > td {
+  box-shadow: inset 0 0 0 100vmax var(--wgi-open);
+  transition: none;
+}
+
+.wgi-list-row {
+  cursor: pointer;
+}
+
+/* A focused control scrolls in beneath the sticky labels, never under them. */
+.wgi-list-row a,
+.wgi-list-row button {
+  scroll-margin-block-start: calc(var(--wgi-head-h) + 0.25rem);
+}
+
+.appt-name {
+  display: block;
+  overflow: hidden;
+  color: var(--wgi-name-ink);
+  font-size: var(--wgi-name-size);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+}
+
+.appt-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--wgi-muted-ink);
+  font-size: var(--wgi-phone-size);
+  font-variant-numeric: tabular-nums;
+  /* Supporting data stays regular beneath the semibold patient name. */
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* On a desk the number is text: one click selects the whole of it to copy
+   into the phone system, and nothing lights up under the cursor. */
+span.appt-phone {
+  cursor: text;
+  user-select: all;
+}
+
+/* On a touch screen it is a dial, and the link says so on hover. */
+a.appt-phone {
+  transition: color var(--motion-fast-duration) var(--motion-standard);
+}
+
+@media (hover: hover) {
+  a.appt-phone:hover {
+    color: var(--color-teal-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+/* The glyph is decorative (the number beside it is the text), so it may
+   sit lighter than AA, as the frame draws it. */
+.appt-phone > svg {
+  flex: none;
+  color: var(--wgi-icon-ink);
+}
+
+/* The phone under the name only once the Phone column has gone. */
+.appt-phone-stack {
+  display: none;
+}
+
+.appt-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wgi-list-row [data-col="pref"],
+.wgi-list-row [data-col="received"] {
+  display: block;
+  overflow: hidden;
+  color: var(--wgi-muted-ink);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  /* The selected calmer Lato treatment keeps supporting data regular. */
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+/* An overdue line has no second badge: its age is the attention ink
+   (amber-700), bold (5.56 on the band, 5.09 on the open tint), and
+   line-row.tsx keeps the word for a screen reader. */
+.wgi-list-row [data-col="received"][data-overdue] {
+  color: var(--portal-attention-ink);
+  font-weight: 600;
+}
+
+/* The row-opening affordance: a chevron button at the right edge. The row
+   itself is the wider target; this is the one the keyboard reaches. At rest
+   it is a control boundary, not text: the frame draws it in its light slate,
+   and the brand's control ink is that value (3.86 on the surface, 3.15 on
+   the open tint, over the 3:1 floor); it darkens to the page ink on hover. */
+.appt-line-trigger {
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  padding: 0;
+  color: var(--color-line-3);
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--motion-fast-duration) var(--motion-standard),
+    color var(--motion-fast-duration) var(--motion-standard),
+    transform var(--motion-fast-duration) var(--motion-standard);
+}
+
+@media (hover: hover) {
+  .appt-line-trigger:hover {
+    background: var(--color-mint-2);
+    color: var(--color-ink);
+  }
+}
+
+.appt-line-trigger[data-open] {
+  background: var(--color-mint-2);
+  color: var(--color-ink);
+}
+
+/* The chevron presses with its row: the same deeper mint, and the shared
+   small-button scale. */
+.appt-line-trigger:active {
+  background: var(--color-mint-press);
+  color: var(--color-ink);
+}
+
+/* ---------- The rail ----------
+   Track 11px wide, inset 26px from the surface's right edge, from the foot
+   of the column labels to the bottom of the rows; thumb 10px in the track,
+   6px corners. The scroll area sizes and moves the thumb as a pure function of
+   the scroll position, and nothing here transitions its transform or
+   height: only its ink tints, on the micro beat. The browser owns
+   overscroll (the viewport's `overscroll-behavior-y: contain`), and no
+   script draws it (issue #302). */
+.wgi-list-rail {
+  /* The scroll area positions the rail inline, so the
+     offsets below the column labels and in from the gutter are margins. */
+  --wgi-rail-gap: 0.8125rem;
+  margin-block-start: var(--wgi-head-h);
+  margin-inline-end: var(--wgi-rail-gap);
+  width: 0.6875rem;
+  height: auto;
+  border-radius: 6px;
+  background: var(--wgi-track);
+  padding: 0;
+  transition: opacity var(--motion-base-duration) var(--motion-standard);
+}
+
+.wgi-list-rail[data-orientation="vertical"] {
+  height: auto;
+}
+
+/* The rows all fit. */
+.wgi-list-rail:not([data-visible]) {
+  visibility: hidden;
+}
+
+.wgi-list-thumb {
+  position: relative;
+  width: 100%;
+  flex: none;
+  border-radius: 6px;
+  background: var(--wgi-thumb);
+  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+}
+
+/* A 44px-wide hit area around an 11px track, inside the gutter; the drawn
+   thumb keeps its measured size, and the pseudo-element belongs to the
+   thumb, so a press on it is a grab rather than a track
+   jump. The card clips at its edge, `--wgi-rail-gap` past the rail, so
+   the area reaches exactly that far right and takes the rest of its 44px
+   (33px less the gap) on the left, over the gutter. */
+.wgi-list-thumb::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--wgi-rail-gap)) 0 calc(var(--wgi-rail-gap) - 2.0625rem);
+}
+
+/* Emphasis while the rows are moving (data-scrolling, held for a moment past
+   the last scroll) and, with a mouse, while the rail is
+   hovered: the same tint. */
+.wgi-list-rail[data-scrolling] .wgi-list-thumb {
+  background: var(--color-line-3);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wgi-list-rail[data-hovering] .wgi-list-thumb,
+  .wgi-list-thumb:hover {
+    background: var(--color-line-3);
+  }
+
+  .wgi-list-rail[data-hovering] .wgi-list-thumb,
+  .wgi-list-thumb:hover {
+    cursor: grab;
+  }
+}
+
+/* Held wins over scrolling and hover: the strongest ink the instant the
+   button goes down, released with it. */
+.wgi-list-rail[data-dragging] .wgi-list-thumb,
+.wgi-list-rail[data-dragging] .wgi-list-thumb:hover {
+  background: var(--color-muted-ink);
+}
+
+.wgi-list-rail[data-dragging] .wgi-list-thumb,
+.wgi-list-rail[data-dragging] .wgi-list-thumb:hover {
+  cursor: grabbing;
+}
+
+/* Touch: the gutter widens so the 44px-wide hit area sits over the gutter
+   rather than the rows, and the area also reaches 14px above and below
+   the thumb so the 16px shortest thumb still offers 44px to a finger. */
+@media (pointer: coarse) {
+  .wgi-home {
+    --wgi-gutter: 2.75rem;
+  }
+
+  .wgi-list-thumb::before {
+    inset: -0.875rem calc(-1 * var(--wgi-rail-gap)) -0.875rem calc(var(--wgi-rail-gap) - 2.0625rem);
+  }
+}
+
+@media (forced-colors: active) {
+  .wgi-list-rail {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  /* Every tint state above, each at its own specificity and later in
+     source, so high contrast paints the thumb one ink in all of them. */
+  .wgi-list-rail .wgi-list-thumb,
+  .wgi-list-rail[data-scrolling] .wgi-list-thumb,
+  .wgi-list-rail[data-hovering] .wgi-list-thumb,
+  .wgi-list-rail[data-dragging] .wgi-list-thumb,
+  .wgi-list-rail .wgi-list-thumb:hover,
+  .wgi-list-rail[data-dragging] .wgi-list-thumb:hover {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .wgi-list-head th {
+    border-bottom-color: CanvasText;
+  }
+}
+
+/* ---------- The footer ----------
+   Count at the left, range at the right, 16px regular in the page ink,
+   tabular, a hairline above it (node 88:1241). The rule spans the rows'
+   width, so the footer sits inside the card's own padding. */
+.wgi-list-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  min-height: 1.5625rem;
+  margin-inline: 1.4375rem var(--wgi-gutter);
+  border: 0;
+  border-top: 1px solid var(--wgi-rule);
+  border-radius: 0;
+  background: transparent;
+  transition: opacity var(--motion-base-duration) var(--motion-standard);
+  padding: 0.75rem 0 1.375rem 0.4375rem;
+  color: var(--wgi-name-ink);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.wgi-list-range {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Columns leave from the right as the surface narrows; the name, the
+   status and the affordance always hold, and the phone tucks under the
+   name once its column is gone. */
+@media (max-width: 82rem) {
+  .wgi-list-table [data-cell="received"] {
+    display: none;
+  }
+
+  .wgi-list-table [data-cell="patient"] {
+    width: 26%;
+  }
+
+  .wgi-list-table [data-cell="phone"] {
+    width: 22%;
+  }
+
+  .wgi-list-table [data-cell="status"] {
+    width: 24%;
+  }
+
+  .wgi-list-table [data-cell="pref"] {
+    width: 28%;
+  }
+}
+
+@media (max-width: 74rem) {
+  .wgi-list-table [data-cell="pref"] {
+    display: none;
+  }
+
+  .wgi-list-table [data-cell="patient"] {
+    width: 36%;
+  }
+
+  .wgi-list-table [data-cell="phone"] {
+    width: 30%;
+  }
+
+  .wgi-list-table [data-cell="status"] {
+    width: 34%;
+  }
+}
+
+@media (max-width: 48rem) {
+  .wgi-list-table [data-cell="phone"] {
+    display: none;
+  }
+
+  .wgi-list-table [data-cell="patient"] {
+    width: 54%;
+  }
+
+  .wgi-list-table [data-cell="status"] {
+    width: 46%;
+  }
+
+  .appt-phone-stack {
+    display: block;
+    margin-block-start: 0.125rem;
+  }
+
+  .appt-phone-stack .appt-phone {
+    font-size: var(--pt-xs);
+  }
+
+  .wgi-home {
+    --wgi-row-h: 3.5rem;
+    --wgi-gutter: 2rem;
+    --wgi-day-size: 1.75rem;
+  }
+
+  /* The header on a phone: the day on one line, the two commands side by
+     side on the next, and the filters one row deep that scrolls sideways,
+     so the first request is on screen without a scroll. */
+  .wgi-home > .portal-sheet-head {
+    gap: var(--ps-3);
+  }
+
+  .wgi-home > .portal-sheet-head .portal-sheet-commands {
+    flex-wrap: nowrap;
+  }
+
+  .wgi-home > .portal-sheet-head .portal-sheet-commands > * {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 0.75rem;
+    font-size: var(--pt-xs);
+  }
+
+  .wgi-home .wgi-filter-bar {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    margin-block: 0.75rem -0.5rem;
+    margin-inline: -1rem;
+    overflow-x: auto;
+    padding-block: 0.5rem;
+    padding-inline: 1rem;
+    scrollbar-width: none;
+  }
+
+  .wgi-home .wgi-filter-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .wgi-home .wgi-filter-bar > * {
+    flex: none;
+  }
+
+  .wgi-home .wgi-filter-bar .wgi-add-filter,
+  .wgi-home .wgi-filter-bar .wgi-sug {
+    min-height: 2.75rem;
+    padding-inline: 0.875rem;
+    font-size: var(--pt-xs);
+  }
+
+  .wgi-home .wgi-filter-bar .wgi-pill-label {
+    min-height: calc(2.75rem - 2.4px);
+    font-size: var(--pt-xs);
+  }
+
+  .wgi-list-card {
+    padding-top: 1rem;
+  }
+
+  .wgi-list-scroll {
+    padding-inline-start: 0.75rem;
+  }
+
+  .wgi-list-rail {
+    --wgi-rail-gap: 0.75rem;
+  }
+
+  .wgi-list-foot {
+    margin-inline: 0.75rem var(--wgi-gutter);
+    padding: 0.625rem 0 1rem 0.25rem;
+    font-size: var(--pt-xs);
+  }
+
+  .wgi-list-row > td {
+    padding-inline: 0.625rem;
+  }
+
+  .wgi-list-head th {
+    padding-inline: 0.625rem;
+  }
+
+  .appt-name {
+    font-size: var(--pt-sm);
+  }
+}
+
+.wgi-list-skeleton .wgi-list-viewport {
+  overflow: hidden;
+}
+
+.wgi-list-skeleton td > span {
+  display: block;
+  height: 0.85rem;
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklch, var(--color-line-2) 72%, white);
+  animation: wgi-skeleton 1.6s ease-in-out infinite;
+}
+
+/* ---------- Print: paper has no scroll ---------- */
+
+@media print {
+  .portal-content:has(> .wgi-home) {
+    display: block;
+    min-height: 0;
+  }
+
+  .wgi-list-card {
+    display: block;
+    min-height: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .wgi-list-scroll {
+    display: block;
+    padding: 0;
+  }
+
+  .wgi-list-viewport {
+    height: auto;
+    overflow: visible !important;
+  }
+
+  .wgi-list-rail {
+    display: none;
+  }
+
+  .wgi-list-head th {
+    position: static;
+  }
+}
+
+/* Inside the list surface the empty state is the surface's whole body:
+   centered in the room the rows would have taken, no rule above it. */
+.wgi-list-card .wgi-empty {
+  margin: auto;
+  border-top: 0;
+  padding-block: 3rem 3.5rem;
+}
+
+/* ---------- Loading (home's own segment) ---------- */
+
+.wgi-loading-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ps-2);
+}
+
+.wgi-loading-head > span {
+  display: block;
+  height: 0.9rem;
+  width: 11rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklch, var(--color-line-2) 60%, white);
+  animation: wgi-skeleton 1.6s ease-in-out infinite;
+}
+
+.wgi-loading-head > i {
+  display: block;
+  height: 2.5rem;
+  width: 18rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklch, var(--color-line-2) 72%, white);
+  animation: wgi-skeleton 1.6s ease-in-out infinite;
+}
+
+/* ---------- Landed row (issue #332, A6) ----------
+   The request just added lands on the line washed amber-50 inside a 1px
+   amber-300 ring, and holds while the toast that names it is up
+   (landed-request.ts). The row rises 4px into place on the base beat as it
+   first renders; the wash exhales on the exit curve when the toast leaves.
+   The ring is drawn as inset shadows over the cell's wash, so the row's
+   radii carry it at both ends. */
+.wgi-list-row[data-landed] {
+  transition:
+    opacity var(--motion-base-duration) var(--motion-standard),
+    translate var(--motion-base-duration) var(--motion-standard);
+}
+
+@starting-style {
+  .wgi-list-row[data-landed="on"] {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+.wgi-list-row[data-landed="on"] > td,
+.wgi-list-row[data-landed="on"]:hover > td {
+  background-color: transparent;
+  box-shadow:
+    inset 0 1px var(--color-amber-300),
+    inset 0 -1px var(--color-amber-300),
+    inset 0 0 0 100vmax var(--color-amber-50);
+}
+
+.wgi-list-row[data-landed="on"] > td:first-child {
+  box-shadow:
+    inset 1px 0 var(--color-amber-300),
+    inset 0 1px var(--color-amber-300),
+    inset 0 -1px var(--color-amber-300),
+    inset 0 0 0 100vmax var(--color-amber-50);
+}
+
+.wgi-list-row[data-landed="on"] > td:last-child {
+  box-shadow:
+    inset -1px 0 var(--color-amber-300),
+    inset 0 1px var(--color-amber-300),
+    inset 0 -1px var(--color-amber-300),
+    inset 0 0 0 100vmax var(--color-amber-50);
+}
+
+.wgi-list-row[data-landed="leaving"] > td {
+  transition:
+    background-color var(--motion-fast-duration) var(--motion-standard),
+    box-shadow var(--motion-exit-duration) var(--motion-exit);
+}
+
+/* ---------- Reduced motion: gentler, never zero comprehension ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  /* The settle wash needs no override: the timed clear in
+     home-dashboard.tsx shows the mint tint for ~200ms either way, and the
+     blanket reset in globals.css @layer base already collapses the
+     exhale to an instant change. */
+
+  /* The landed row arrives by opacity alone. */
+  @starting-style {
+    .wgi-list-row[data-landed="on"] {
+      translate: none;
+    }
+  }
+}

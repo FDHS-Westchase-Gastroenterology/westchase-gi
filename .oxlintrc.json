@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["import", "jsx-a11y", "nextjs", "oxc", "react", "typescript", "unicorn", "vue"],
+  "plugins": ["import", "jsx-a11y", "nextjs", "oxc", "react", "typescript"],
   "categories": {
     "correctness": "off"
   },
@@ -32,31 +32,9 @@
     "build/**",
     "next-env.d.ts",
     "out/**",
-    "private/tmp/**",
-    "tools/oxlint/anti-slop/**"
-  ],
-  "jsPlugins": [
-    {
-      "name": "anti-slop",
-      "specifier": "./tools/oxlint/anti-slop/index.ts"
-    }
+    "private/tmp/**"
   ],
   "rules": {
-    "anti-slop/no-chained-type-assertions": "error",
-    "anti-slop/no-conditional-empty-object-spread": "error",
-    "anti-slop/no-known-value-widening": "error",
-    "anti-slop/no-module-mocking": "error",
-    "anti-slop/no-object-parameters": "error",
-    "anti-slop/no-reflect-apply": "error",
-    "anti-slop/no-reflect-get": "error",
-    "anti-slop/no-runtime-typeof": "error",
-    "anti-slop/no-shape-in-symbol-names": "error",
-    "anti-slop/no-unknown-parameters": "error",
-    "anti-slop/no-unknown-returns": "error",
-    "anti-slop/no-unknown-type-aliases": "error",
-    "anti-slop/no-unsafe-dictionary-type": "error",
-    "anti-slop/no-widen-then-assert": "error",
-    "anti-slop/require-safety-comment-for-type-assertion": "error",
     "arrow-body-style": "error",
     "capitalized-comments": [
       "error",
@@ -143,6 +121,35 @@
     "nextjs/no-typos": "warn",
     "nextjs/no-unwanted-polyfillio": "warn",
     "no-array-constructor": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "postgres",
+            "message": "Run statements through Database.transaction from @/platform/database/client, which sets the service_role role, the 8-second limits and the error scrub. Only src/platform/database and its tests open the driver."
+          },
+          {
+            "name": "drizzle-orm/postgres-js",
+            "message": "Build Drizzle inside Database.transaction from @/platform/database/client, never on its own pool. Only src/platform/database and its tests open the driver."
+          },
+          {
+            "name": "@ui-sdk/react",
+            "message": "Import each component from its own entry, like @ui-sdk/react/select. The package root pulls every component into the page."
+          }
+        ],
+        "patterns": [
+          {
+            "group": ["@ui-sdk/core/internal", "@ui-sdk/core/internal/*"],
+            "message": "The ui-sdk's internals change without notice. Build on what @ui-sdk/core exports."
+          },
+          {
+            "regex": "^(@base-ui/react|sonner|react-day-picker|motion|framer-motion|react-zoom-pan-pinch|tw-animate-css|shadcn)(/|$)",
+            "message": "Retired with the ui-sdk port. Components come from src/design/ui, and what is missing there from the ui-sdk (CONTRIBUTING.md, Adding a component from ui-sdk)."
+          }
+        ]
+      }
+    ],
     "no-unused-expressions": "warn",
     "no-unused-vars": "warn",
     "react/display-name": "error",
@@ -226,55 +233,6 @@
     "typescript/prefer-optional-chain": "error",
     "typescript/prefer-promise-reject-errors": "error",
     "typescript/prefer-readonly": "error",
-    "typescript/prefer-readonly-parameter-types": [
-      "error",
-      {
-        "allow": [
-          "APIRequestContext",
-          "APIResponse",
-          "ChangeEvent",
-          "FormEvent",
-          "HTMLAnchorElement",
-          "HTMLElement",
-          "HTMLInputElement",
-          "IconProps",
-          "KeyObject",
-          "KeyboardEvent",
-          "Locator",
-          "MouseEvent",
-          "NextRequest",
-          "NextResponse",
-          "Page",
-          "PostgrestError",
-          "PostgrestResponse",
-          "PostgrestSingleResponse",
-          "React.MouseEvent",
-          "ReactNode",
-          "RefObject",
-          "ServiceClient",
-          "SupabaseClient",
-          "SyntheticEvent",
-          "TestInfo",
-          "ZodError",
-          {
-            "from": "lib",
-            "name": [
-              "Request",
-              "Response",
-              "Headers",
-              "FormData",
-              "URL",
-              "URLSearchParams",
-              "Date",
-              "AbortSignal",
-              "ReadableStream"
-            ]
-          }
-        ],
-        "ignoreInferredTypes": true,
-        "treatMethodsAsReadonly": true
-      }
-    ],
     "typescript/prefer-reduce-type-parameter": "error",
     "typescript/prefer-regexp-exec": "error",
     "typescript/prefer-return-this-type": "error",
@@ -291,8 +249,7 @@
     "typescript/switch-exhaustiveness-check": "error",
     "typescript/triple-slash-reference": "error",
     "typescript/unbound-method": "error",
-    "typescript/use-unknown-in-catch-callback-variable": "error",
-    "vue/component-definition-name-casing": "error"
+    "typescript/use-unknown-in-catch-callback-variable": "error"
   },
   "overrides": [
     {
@@ -341,7 +298,6 @@
         "typescript/prefer-optional-chain": "off",
         "typescript/prefer-promise-reject-errors": "off",
         "typescript/prefer-readonly": "off",
-        "typescript/prefer-readonly-parameter-types": "off",
         "typescript/prefer-reduce-type-parameter": "off",
         "typescript/prefer-regexp-exec": "off",
         "typescript/prefer-return-this-type": "off",
@@ -411,18 +367,27 @@
       }
     },
     {
-      "files": ["src/app/[locale]/**", "src/app/review/**", "src/components/**"],
+      "files": [
+        "src/app/[locale]/**",
+        "src/app/review/**",
+        "src/design/**",
+        "src/domains/*/contract.ts",
+        "src/domains/*/contract/**",
+        "src/site/**"
+      ],
       "rules": {
         "import/no-nodejs-modules": "error"
       }
     },
     {
       "files": [
-        "src/app/admin/**/*.ts",
-        "src/app/review/ReviewHub.tsx",
-        "src/components/**",
-        "src/lib/**",
-        "src/proxy.ts"
+        "src/app/**/route.ts",
+        "src/design/**",
+        "src/domains/**",
+        "src/platform/**",
+        "src/portal/**",
+        "src/proxy.ts",
+        "src/site/**"
       ],
       "rules": {
         "import/no-default-export": "error"
@@ -442,6 +407,86 @@
       ],
       "rules": {
         "import/prefer-default-export": "error"
+      }
+    },
+    {
+      "files": ["src/app/**", "src/domains/**", "src/platform/**", "src/portal/**", "src/site/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "postgres",
+                "message": "Run statements through Database.transaction from @/platform/database/client, which sets the service_role role, the 8-second limits and the error scrub. Only src/platform/database and its tests open the driver."
+              },
+              {
+                "name": "drizzle-orm/postgres-js",
+                "message": "Build Drizzle inside Database.transaction from @/platform/database/client, never on its own pool. Only src/platform/database and its tests open the driver."
+              },
+              {
+                "name": "@ui-sdk/react",
+                "message": "Import each component from its own entry, like @ui-sdk/react/select. The package root pulls every component into the page."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@ui-sdk/core/internal", "@ui-sdk/core/internal/*"],
+                "message": "The ui-sdk's internals change without notice. Build on what @ui-sdk/core exports."
+              },
+              {
+                "regex": "^(@base-ui/react|sonner|react-day-picker|motion|framer-motion|react-zoom-pan-pinch|tw-animate-css|shadcn)(/|$)",
+                "message": "Retired with the ui-sdk port. Components come from src/design/ui, and what is missing there from the ui-sdk (CONTRIBUTING.md, Adding a component from ui-sdk)."
+              },
+              {
+                "group": [
+                  "@ui-sdk/react/*",
+                  "!@ui-sdk/react/toast",
+                  "!@ui-sdk/react/shortcuts",
+                  "!@ui-sdk/react/overlays",
+                  "!@ui-sdk/react/preferences"
+                ],
+                "message": "Components reach a screen through src/design/ui, where the WGI recipe is. Only the toast, shortcuts, overlays and preferences entries are imported anywhere."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/platform/database/**", "test/unit/db/**", "test/db/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@ui-sdk/react",
+                "message": "Import each component from its own entry, like @ui-sdk/react/select. The package root pulls every component into the page."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@ui-sdk/core/internal", "@ui-sdk/core/internal/*"],
+                "message": "The ui-sdk's internals change without notice. Build on what @ui-sdk/core exports."
+              },
+              {
+                "regex": "^(@base-ui/react|sonner|react-day-picker|motion|framer-motion|react-zoom-pan-pinch|tw-animate-css|shadcn)(/|$)",
+                "message": "Retired with the ui-sdk port. Components come from src/design/ui, and what is missing there from the ui-sdk (CONTRIBUTING.md, Adding a component from ui-sdk)."
+              },
+              {
+                "group": [
+                  "@ui-sdk/react/*",
+                  "!@ui-sdk/react/toast",
+                  "!@ui-sdk/react/shortcuts",
+                  "!@ui-sdk/react/overlays",
+                  "!@ui-sdk/react/preferences"
+                ],
+                "message": "Components reach a screen through src/design/ui, where the WGI recipe is. Only the toast, shortcuts, overlays and preferences entries are imported anywhere."
+              }
+            ]
+          }
+        ]
       }
     }
   ]

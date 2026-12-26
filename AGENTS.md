@@ -1,97 +1,60 @@
-# AGENTS.md, Westchase GI agent guide
+# AGENTS.md — Westchase GI
 
-Read this first. It has the hard rules, environment facts, and pointers to the rest. The aim is work that is right on the first pass.
+Hard rules, environment facts, and pointers to the single owner of each topic. These rules outrank vendored skills and generic framework advice.
 
-[`MEMORY.md`](MEMORY.md) is scratch memory: short notes that are not (or not yet) durable product or architecture truth. Glance at it early. Append sparingly. Promote or delete when settled. Each entry: a `##` heading with the local date and time, a line `HEAD` plus the short SHA from `git log -1 --format=%h` at write time, then the note body.
+## Non-negotiables
 
-## Rule authority and ramp-up
+- **Fictional data only outside Production.** Never target Production, never use real patient or staff data, and never record or submit the sign-in form. Never weaken RLS, server-side authorization, intake validation, or PHI-free notifications/logs ([ARCHITECTURE.md](ARCHITECTURE.md#trust-boundaries)).
+- **End-to-end ownership.** The agent that picks up a task finishes all of it (server, DB, UI, tests, verification) without deferring work to another harness. Subagents in your own harness are fine; name an explicit model/effort and verify their output. Enforcement stays on the server; UI reflects it.
+- **Design system and ui-sdk.** Reuse `src/design/ui/` and, on the patient website, `src/site/components/patterns/`. A missing component comes from `@ui-sdk/react`, wrapped in `ui/` with the WGI recipe; a missing behavior is built on `@ui-sdk/core`. Never hand-write a role, focus trap, or keyboard pattern the ui-sdk ships, and never import `@ui-sdk/react/<component>` outside `src/design/`. The brand `@theme` palette in `src/app/globals.css` is never overwritten ([CONTRIBUTING.md](CONTRIBUTING.md#adding-a-component-from-ui-sdk)).
+- **Layers.** Code under `src/` imports one way: `app` → `site` or `portal/screens` → `portal/parts` → `domains` → `platform`, with `design` for any interface. Only `domains/*/server/` and `platform/session/` reach the database. Keep code in the layer that owns it ([ARCHITECTURE.md](ARCHITECTURE.md#which-layer-may-import-which)).
+- **Gates and release honesty.** Before opening a PR or merging, run `npm run gates`: every credential-free CI check in one pass. Database tests (`npm run test:db`) run in `supabase-integration`. Distinguish code merged, code deployed, and operational; list every unverified external dependency or post-deploy check.
 
-Read in this order, as the task requires:
+## Where rules live (one owner per topic)
 
-1. This file: the domain-specific rules and invariants below are hard requirements. They outrank everything, including vendored skills and general framework advice.
-2. [`MEMORY.md`](MEMORY.md): skim for open notes that would otherwise be lost between sessions.
-3. [`ARCHITECTURE.md`](ARCHITECTURE.md): system design, module interfaces, external systems, and the change-type → files map. Start here in an unfamiliar area.
-4. [`CONTRIBUTING.md`](CONTRIBUTING.md): setup, verification, commit/PR/merge discipline, and the path to production.
-5. Product truth: `PRODUCT.md` (patient-site brand register and staff-portal product register) plus `DESIGN.md` (design system). UI baseline: `ui-reference/README.md`.
+| Topic | Owner |
+| --- | --- |
+| System map, layers and what each may import, module owners, trust boundaries, change-type → files | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Setup, verification, Preview DB rules, demo data, adding a ui-sdk component, shipping | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| AWS account (`wgi` profile, holds all envs), BAA, regions, `aws login`, HIPAA services, INIT-1 | [AWS.md](AWS.md) |
+| Visual baseline captures (patient site + staff portal) | [ui-reference/README.md](ui-reference/README.md) |
+| User-facing overview and custody split | [README.md](README.md) |
 
-`README.md` is the user-facing overview. Cite it for the documented custody split. Do not treat it as developer documentation.
+## UI, visual evidence, and motion
 
-`.agents/skills/` holds the committed, vendor-authored skills this project uses. Provenance, versions, and the update procedure are in `.agents/skills/CODEX.md`. Treat them as advisory and subordinate to this file. Never hand-edit a vendored skill; re-copy it from upstream.
+- **UI-visible changes:** Include before/after screenshot(s) (or a short clip for multi-step workflows) in the PR using fictional identity on a local or Preview origin—never Production, never real patient/staff data, never the sign-in form. Generate local `ui-reference/` baseline PNGs on demand (`npm run ui:reference` / `npm run ui:reference:portal`) instead of committing them to Git.
+- **Motion:** Read curves and durations from `src/app/globals.css` (`--motion-*`) and `src/design/motion.ts`; never invent inline values. Run `review-animations` for newly authored or complex motion (sheets, popovers, springs, gestures), not trivial hover/press tints.
 
-## Contribution loop
+## Database, branches, and PRs
 
-Commits on a worktree are allowed. Use them while you work.
+- **Supabase Preview DB:** Child branches inherit their integration branch's Preview database; do not provision a separate DB for a child PR. Coordinate migrations, fixture resets (`npm run demo:data`), and destructive runs so they never overlap on a shared Preview DB. Production promotion and scheduler activation require explicit owner approval.
+- **Branch protection:** Verify actual GitHub protection before merging (`quality`, `react-doctor`, `Vercel`, `supabase-integration`, plus `container-image` on the portal integration branch) and resolved conversations. A skipped integration check is not a pass; never bypass protection.
+- **GitHub Issues:** Use `gh` and the existing labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `backlog`, `wontfix`).
+- **Demo data:** Fictional patients (`@mock.com`, `555-01xx`) and real staff from `src/domains/practice/providers.ts`; enforced by `npm run demo:data -- check`. Migrations that add portal-visible tables/columns must update `scripts/demo-data/`.
 
-The standing gates are:
+## Agent environment
 
-- `npx oxlint` reports zero warnings and zero errors under the repository's configured rules. Do not skip rules or narrow the scan to make the gate pass.
-- `npx oxfmt --check` reports that every matched file already matches `.oxfmtrc.json`. Do not skip files or narrow the scan to make the gate pass. If it fails, run `npx oxfmt` and check again.
-- `npx react-doctor@latest --verbose` reports a score of 100.
+- **Pre-installed CLIs:** `aws`, `terraform`, `gh`, `psql` (17), `java` (OpenJDK 21), `uv`, `supabase`, `vercel`. Docker is not installed; do not install it.
+- **MCP servers are opt-in:** Every session starts every server in `.mcp.json`, so the repo ships none. Add one only for the session's own work, in local scope: `claude mcp add -s local terraform -- terraform-mcp-server stdio`, or `claude mcp add -s local playwright -- npx -y @playwright/mcp@0.0.83 --browser chrome --headless --isolated --output-dir screenshots/playwright-mcp`. It loads in the next session. Remove it afterwards with `claude mcp remove -s local <name>`.
+- **AWS / MCP fallbacks:** Claude sessions inherit `AWS_PROFILE=wgi` and `JAVA_HOME`; other harnesses pass `--profile wgi` to `aws`. If an MCP server needs auth, use its CLI fallback (`aws --profile wgi`, `gh`, `supabase`, `vercel`, `npx playwright`) and note it once in your final report.
+- **Shared machine:** One heavy command at a time. `npm run gates` takes a turn by itself; run other builds, type checks and full test runs as `npm run solo -- <command>` ([CONTRIBUTING.md](CONTRIBUTING.md#shared-machine)).
+- **Destructive ops:** This repo has no in-repo PreToolUse hook (`.claude/` was removed). Always get explicit owner approval before destroying infrastructure, modifying Terraform state, deleting AWS/Supabase/Vercel/GitHub resources or database objects, or rewriting remote branches. Never force-push or delete `main`, and never retrieve secret values with `secretsmanager get-secret-value` or `batch-get-secret-value` (see [AWS.md](AWS.md#agent-rules)).
+- **Skills:** Installed globally under `~/.claude/skills/` (symlinked to `~/.agents/skills/`). Do not install skills inside this repo. Use `wgi-supabase-branching`, `supabase`, and `supabase-postgres-best-practices` for DB/Auth/RLS work.
 
-An extra linter you are asked to run, including a single oxlint rule, is added to the loop. It does not replace the standing gates. Example: you are given a rule, you fix its findings, and that rule goes quiet. You still run full `npx oxlint`, `npx oxfmt --check`, and React Doctor. Passing the extra check is not a pass of the loop.
+<!-- BEGIN:nextjs-agent-rules -->
 
-Order: run the extra check, fix what it finds, then run the standing gates. If a standing gate fails, fix those findings and rerun every check that already passed, including the extra one. A later fix can reopen an earlier lint or undo formatting.
+## This is NOT the Next.js you know
 
-Do not finish the turn until every check in the loop is clean: the extra linters you were given, plus `npx oxlint` with zero warnings and zero errors, plus `npx oxfmt --check` with no drift, plus React Doctor at 100. The same bar applies before you open a pull request or merge a worktree into a branch. Formatting drift, a warning, an error, or a score below 100 is a failed gate.
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
-Local React Doctor trap: a local score is not comparable to CI. Local scans also read untracked build output (`.next/`, `.next-e2e/`). Third-party sourcemaps trip the artifact-secret rule. Hits under build directories or `node_modules` are noise. Never "fix" them by editing generated files. The 100 that counts is a clean checkout of the work you are about to share.
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
-## Product, brand, and content rules
+<!-- END:nextjs-agent-rules -->
 
-Product identity, copy register, and brand constraints live in `PRODUCT.md` and the modules that already document them (`src/lib/providers.ts` for credentials; `src/lib/site.ts` and `src/lib/documents.ts` for fact provenance and honest document fallbacks; footer one-way partner link in `src/components/Footer.tsx`).
+<!-- BEGIN:nextjs-agent-upgrade -->
 
-## Frontend development
+## Next.js upgrade reminders
 
-### Visual QA
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
-The visual baseline is required. Before working on the frontend UI, open `ui-reference/README.md`.
-
-Refresh the affected images against the matching local or Preview origin before committing. After deployment, use the default live-origin capture for public pages.
-
-The atlas includes the seven top-level staff routes. Refresh them only with the Development/Preview seed identity, keep the browser-side redaction, and never include an individual request or Production data.
-
-## Backend development
-
-### Intake, privacy, and portal security
-
-Never weaken the [architectural invariants](ARCHITECTURE.md#architectural-invariants), [critical flows](ARCHITECTURE.md#critical-flows), [patient-data lifecycle](ARCHITECTURE.md#patient-request-data-lifecycle), or [external interfaces](ARCHITECTURE.md#external-interfaces). The executable sources are `src/lib/portal/intake.ts`, `src/lib/portal/contracts.ts`, and `src/lib/portal/auth.ts`.
-
-### Supabase guidance and dependency contract
-
-Use the committed `supabase` and `supabase-postgres-best-practices` skills for database, Auth, and RLS work.
-
-Every PR reports the `supabase-integration` gate. A database-adjacent change, including a package change, runs `e2e/supabase-dependency-contract.spec.ts` in a separate GitHub-hosted Ubuntu job. That job starts a disposable Docker Supabase stack, replays committed migrations, seeds local-only fixtures, checks Auth/SSR sessions, permission boundaries, intake persistence, shared throttling, lifecycle boundaries, and PostgREST relationships, then stops the stack even on failure.
-
-The disposable job receives no hosted Supabase, Vercel, or repository secrets. It never runs on Jason's Mac and has no path that applies migrations or test writes to Development or Production. After merge, Production verification only checks the matching Vercel deployment and does a read-only canonical-site smoke request.
-
-## GitHub conventions
-
-### Branch protection
-
-GitHub `main` requires the current-branch `quality`, `react-doctor`, and `Vercel` statuses, plus resolved conversations. Force pushes and deletions are blocked.
-
-The detector may skip the disposable suite only when the diff is not database-adjacent. The always-reported gate must still pass on the exact head.
-
-## Release and operational truth
-
-Distinguish code merged, code deployed, and operational. Before you finish, name every pending or unverified external dependency and post-deploy check.
-
-## Verification
-
-Commands, credential split, honesty rules, and the change-type → checks map live in [`CONTRIBUTING.md`](CONTRIBUTING.md#verification). [`ARCHITECTURE.md`](ARCHITECTURE.md#where-logic-lives) owns the change-type → files map.
-
-Lint and format gates for pull requests and worktree merges live in [Contribution loop](#contribution-loop).
-
-## Agent skills
-
-### Issue tracker
-
-Issues live in this repo's GitHub Issues, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-The five canonical triage labels are used as-is (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: one `CONTEXT.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+<!-- END:nextjs-agent-upgrade -->

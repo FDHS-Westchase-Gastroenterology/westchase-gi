@@ -1,5 +1,4 @@
 {
-  "$schema": "./local-only-paths.schema.json",
   "version": 1,
   "documentation": [
     "THE single source of truth for which repository paths are machine-local and must",
@@ -8,7 +7,6 @@
     "  1. .githooks/pre-commit          -> node scripts/check-local-only.mjs staged",
     "  2. .github/workflows/ci.yml      -> node scripts/check-local-only.mjs tracked",
     "  3. .gitignore (managed block)    -> node scripts/check-local-only.mjs write",
-    "  4. .claude/rules/local-only-directories.md (managed block, same write command)",
     "Change the list here and run `npm run local-only:write`. CI fails if the .gitignore",
     "managed block has drifted from this file, so the copies cannot silently diverge.",
     "",
@@ -20,7 +18,9 @@
     "",
     "ROOT CAUSE, measured: in every case the files were committed FIRST and the .gitignore entry was added AFTERWARDS. A .gitignore rule has no effect on a file git already tracks, so each rule looked like a fix while doing nothing. See whyItLeaked on each entry. That is why the guard checks TRACKED files rather than trusting .gitignore.",
     "",
-    "docs/ is local-only by owner decision on 2026-09-05. It previously held three architecture decision records and a workflow specification; those were deleted on purpose and are not to be restored. They remain reachable in git history if ever needed."
+    "docs/ is local-only by owner decision on 2026-09-05, and its remaining tracked subdirectories (docs/initiatives/, docs/migration/, docs/compliance/) along with DESIGN.md, design-system/ and plans/ were deleted by owner decision on 2026-12-24 to remove overly prescriptive documentation. Prior tracked files—including the compliance record—remain reachable in git history, and supabase-platform-shim.sql moved to scripts/supabase-platform-shim.sql.",
+    "",
+    "An entry may carry \"except\": a list of paths beneath it that stay trackable. The guard does not flag them, and the generated .gitignore block writes each as a `!/path` negation after the entry's rule. That only works when the entry's gitignore value ignores the directory's contents (`/docs/*`) rather than the directory itself (`/docs/`), because git cannot re-include a file whose parent directory is excluded; the checker refuses an except under a rule that ends in `/`."
   ],
   "localOnly": [
     {
@@ -34,10 +34,8 @@
     {
       "path": ".claude/",
       "gitignore": "/.claude/",
-      "reason": "Claude Code settings, rules and agent scratch for this machine.",
-      "firstTracked": "a6d3fe7 2026-08-30",
-      "ignoreRuleAdded": "ec71662 2026-09-02",
-      "whyItLeaked": "Rule added three days after the files were tracked."
+      "reason": "Deleted by owner decision; kept out of Git so project-level Claude Code configuration, hooks, rules, and worktrees are not re-committed.",
+      "firstTracked": "a6d3fe7e 2026-08-30"
     },
     {
       "path": ".codex/skills/",
@@ -54,7 +52,7 @@
     {
       "path": ".design-sync/",
       "gitignore": "/.design-sync/",
-      "reason": "Generated output of the claude.ai/design import pipeline.",
+      "reason": "Deleted by owner decision (2026-12-24); kept out of Git so the retired Claude Design pipeline directory is not re-committed.",
       "firstTracked": "823b332 2026-08-30",
       "ignoreRuleAdded": "596d410 2026-08-30 (narrow) / ec71662 2026-09-02 (broad)",
       "whyItLeaked": "Fourteen narrow rules landed the same day but matched none of the files actually generated; a rule that worked took three more days."
@@ -62,7 +60,7 @@
     {
       "path": ".ds-sync/",
       "gitignore": "/.ds-sync/",
-      "reason": "Generated design-sync staging directory.",
+      "reason": "Deleted by owner decision (2026-12-24); kept out of Git so the retired Claude Design sync toolchain is not re-committed.",
       "firstTracked": null
     },
     {
@@ -102,13 +100,13 @@
     {
       "path": "ds-bundle/",
       "gitignore": "/ds-bundle/",
-      "reason": "Generated design-system bundle.",
+      "reason": "Generated output of the retired Claude Design sync pipeline (.design-sync/ and .ds-sync/, deleted 2026-12-24); kept out of Git so it is not re-committed.",
       "firstTracked": null
     },
     {
       "path": "plans/",
       "gitignore": "/plans/",
-      "reason": "Local planning notes.",
+      "reason": "Deleted by owner decision (2026-12-24); kept out of Git so local planning notes are not re-committed.",
       "firstTracked": "abf52ec 2026-08-27",
       "ignoreRuleAdded": "528f7b1 2026-09-02",
       "whyItLeaked": "Rule added six days after the files were tracked."
@@ -126,18 +124,37 @@
       "firstTracked": null
     },
     {
+      "path": "DESIGN.md",
+      "gitignore": "/DESIGN.md",
+      "reason": "Deleted by owner decision (2026-12-24); kept out of Git so the removed design guide is not re-committed.",
+      "firstTracked": null
+    },
+    {
+      "path": "design-system/",
+      "gitignore": "/design-system/",
+      "reason": "Deleted by owner decision (2026-12-24); kept out of Git so the removed design-system guides are not re-committed.",
+      "firstTracked": null
+    },
+    {
       "path": "docs/",
       "gitignore": "/docs/",
-      "reason": "Local briefs, screenshots and generated component inventories. The owner deleted this tree deliberately on 2026-09-05 and does not want it restored; the architecture decision records it used to hold remain in git history and are recoverable with `git show origin/main~1:docs/adr/0001-...`.",
+      "reason": "Deleted by owner decision (2026-12-24), including docs/initiatives/, docs/migration/ (supabase-platform-shim.sql moved to scripts/supabase-platform-shim.sql), and docs/compliance/ (prior versions remain in git history for six-year retention). Kept out of Git so the tree is not re-committed.",
       "firstTracked": "73fd00b3 2026-07-13",
       "ignoreRuleAdded": "455fdc2b 2026-09-02",
       "whyItLeaked": "Tracked from the first week of the project; the ignore rule arrived seven weeks later and therefore never applied."
+    },
+    {
+      "path": "ui-reference/",
+      "gitignore": "/ui-reference/*",
+      "except": ["ui-reference/README.md"],
+      "reason": "On-demand visual baseline PNGs generated by npm run ui:reference and npm run ui:reference:portal (D5). Not committed into Git; ui-reference/README.md remains tracked as the capture catalog.",
+      "firstTracked": null
     }
   ],
   "loadBearing": [
     {
       "path": "scripts/",
-      "reason": "Tracked on main and required by CI. .github/workflows/supabase-dependency-integration.yml runs node scripts/seed-portal.mjs at line 197 and node scripts/verify-schema.mjs at line 200. package.json scripts ds:stock, ui:reference, dev and test:unit also invoke files here.",
+      "reason": "Tracked on main and required by CI. .github/workflows/supabase-dependency-integration.yml runs node scripts/seed-portal.mjs at line 197 and node scripts/verify-schema.mjs at line 200. package.json scripts ui:reference, dev, demo:data and dev:patients also invoke files here.",
       "incident": "Untracked by commit 2b85477d on 2026-09-02, which broke the supabase-integration job; reverted the same day by 899afbdc."
     },
     {
@@ -145,28 +162,16 @@
       "reason": "Two files of shared editor configuration that wire this repo's own oxlint and oxfmt toolchain (oxc.configPath points at .oxlintrc.json). Team config, not machine-local."
     },
     {
-      "path": "ui-reference/",
-      "reason": "Regenerated by npm run ui:reference (scripts/capture-ui-reference.mjs) and excluded in .oxfmtrc.json. Tracked on every branch. Reviewable-noise, not a leak."
-    },
-    {
       "path": ".github/",
-      "reason": "CI workflow definitions and the dependency-automation scripts that ci.yml tests."
+      "reason": "CI workflow definitions and the workflow scripts under .github/scripts/ that ci.yml tests."
     },
     {
       "path": "src/",
       "reason": "Application source."
     },
     {
-      "path": "e2e/",
-      "reason": "Playwright specs and the target guard that npm run test:e2e-guard executes."
-    },
-    {
       "path": "supabase/",
       "reason": "Database migrations."
-    },
-    {
-      "path": "tools/",
-      "reason": "The custom oxlint anti-slop plugin, tested by npm run test:unit."
     },
     {
       "path": "public/",

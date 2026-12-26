@@ -1,0 +1,110 @@
+/* ---- Focus, press, text selection and the loading pulse ----
+   What every staff surface answers with, in one place. The portal layout
+   loads this file before any screen, so a surface may restate a ring or a
+   press in its own stylesheet and win.
+
+   Three colors say three things (Apple-inspired
+   restraint): mint is "you can interact here" and "this is the record",
+   teal is keyboard focus, amber is text selected for copying.
+
+   Like every stylesheet of the portal's parts and screens these rules are
+   unlayered on purpose: they must outrank the Tailwind utilities the
+   stock-derived components carry. */
+
+/* ---------- Focus: one teal ring ----------
+   Keyboard focus is teal, drawn with box-shadow so nothing moves, with a
+   surface-coloured gap so it stays distinct from the mint hover and selected
+   fills. :where() keeps it at zero specificity: a control that must draw the
+   ring inside its clipped box (a capsule, a list row, the list viewport) or
+   as an underline (the filter search box) restates it beside its own rules.
+   A popup opens in place, inside the surface: the panel itself and a list's
+   options take focus without a ring, since the highlight marks the option.
+   One part of a time or date takes none either: the ring stands round the
+   whole field and a wash marks the part.
+   This file is unlayered, so it outranks the amber outline in
+   portal-workbench.css and the site's base outline. */
+:is(
+    .wgi-home,
+    .wgi-schedule,
+    .wgi-activity,
+    .wgi-activity-popover,
+    .wgi-flyers,
+    .wgi-flyers-popover,
+    .wgi-help,
+    .wgi-help-popover,
+    .wgi-sheet,
+    [data-paint="card"]:where([data-slot="popover-content"])
+  )
+  :where(a, button, input, [tabindex]):not(
+    :where([popover], [role="option"], [role^="menuitem"], [data-slot$="-input-segment"])
+  ):focus-visible,
+.wgi-sheet:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--portal-surface, #fff),
+    0 0 0 4px var(--color-teal);
+}
+
+/* ---------- Press: one shared small-button feedback ----------
+   scale(.98) on the fast beat, a transition so a release mid-press eases
+   back. Every control in this list carries `transform` in its transition.
+   Wide bars (a history row, the details disclosure, a pill's label, an
+   answer row) press as a deeper tint instead: a scale would open gaps at their ends. */
+.wgi-add-filter:active,
+.wgi-sug:active,
+.wgi-pill-remove:active,
+.appt-line-trigger:active,
+.wgi-editor-dim:active,
+.wgi-editor-apply:active:enabled,
+.wgi-record-save:active:enabled,
+.wgi-time-trigger:active:enabled,
+.wgi-record-follow > [data-slot="toggle"]:active:not([data-disabled]),
+.wgi-record-call:active,
+.wgi-record-close:active,
+.wgi-empty-clear:active,
+.wgi-sheet-close:active,
+.wgi-sheet-call:active,
+.wgi-booking-cal
+  [data-slot="calendar-day"]:active:not([data-disabled])
+  > [data-slot="calendar-day-face"],
+.wgi-booking-action:active:enabled,
+.wgi-day-time:active:not([data-disabled]),
+.wgi-day-use:active,
+.wgi-day-enter:active {
+  transform: scale(0.98);
+}
+
+/* ---------- Loading: one opacity loop, shared by every skeleton ---------- */
+
+@keyframes wgi-skeleton {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ---------- Reduced motion: gentler, never zero comprehension ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  /* The shared small-button press keeps its tint and loses the scale. */
+  .wgi-add-filter:active,
+  .wgi-sug:active,
+  .wgi-pill-remove:active,
+  .appt-line-trigger:active,
+  .wgi-editor-dim:active,
+  .wgi-editor-apply:active:enabled,
+  .wgi-record-save:active:enabled,
+  .wgi-time-trigger:active:enabled,
+  .wgi-record-follow > [data-slot="toggle"]:active:not([data-disabled]),
+  .wgi-record-call:active,
+  .wgi-record-close:active,
+  .wgi-empty-clear:active,
+  .wgi-sheet-close:active,
+  .wgi-sheet-call:active {
+    transform: none;
+  }
+}

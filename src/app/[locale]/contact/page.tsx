@@ -1,31 +1,17 @@
-import type { Metadata } from "next";
+import { AppointmentForm } from "@/site/components/appointment/AppointmentForm";
+import { HoursTable } from "@/site/components/locations/HoursTable";
+import { LocationCards } from "@/site/components/locations/LocationCards";
+import { LocationMaps } from "@/site/components/locations/LocationMaps";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { metadataFor, readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 
-import { AppointmentForm } from "@/components/AppointmentForm";
-import { HoursTable } from "@/components/HoursTable";
-import { LocationCards } from "@/components/LocationCards";
-import { LocationMaps } from "@/components/LocationMaps";
-import { PageHero } from "@/components/PageHero";
-import { Reveal } from "@/components/Reveal";
-import { TextBand } from "@/components/TextBand";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
-import type { Locale } from "@/lib/site";
-
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
-  return pageMetadata(locale, "/contact", dict.meta.contact.title, dict.meta.contact.description);
-}
+export const generateMetadata = metadataFor("/contact", "contact");
 
 export default async function ContactPage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.contact;
 
   return (
@@ -67,7 +53,7 @@ export default async function ContactPage({ params }: Readonly<PageProps>) {
         </div>
       </section>
 
-      <TextBand locale={locale} dict={dict} />
+      <TextBand dict={dict} />
     </>
   );
 }

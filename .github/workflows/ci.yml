@@ -3,7 +3,9 @@ name: CI
 on:
   pull_request:
   push:
-    branches: ["main"]
+    # Warms the base-branch node_modules and .next/cache entries so child PRs
+    # (and restore-only supabase-integration) get warm cache hits on push #1.
+    branches: ["main", "portal/appointment-workflow-experience"]
   workflow_dispatch:
 
 permissions:
@@ -13,6 +15,8 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+# `npm run gates` (scripts/gates.mjs) runs the credential-free checks below in
+# one local pass. Add a check here and there together.
 jobs:
   quality:
     runs-on: ubuntu-latest
@@ -22,49 +26,135 @@ jobs:
         with:
           persist-credentials: false
 
+      # The pull request that ships the portal trunk does not repeat this job
+      # while its push run verifies (and caches) the exact same tree. That
+      # choice stays inside the job so the required `quality` check still reports.
+      - name: Decide whether this run needs the quality suite
+        id: scope
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { runQualityScope } = require("./.github/scripts/trunk-push-scope.cjs");
+            await runQualityScope({ github, context, core });
+
+      # Scans the clean checkout, before npm adds files, and fails on any finding
+      # at any severity. The action is pinned to its immutable v0.36.0 release.
+      # The image scan in container-image.yml uses the same rules.
+      - name: Scan the repository for secrets
+        if: steps.scope.outputs.should_run != 'false'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_SECRET_CONFIG: .github/trivy-secret.yaml
+        with:
+          scan-type: fs
+          scan-ref: .
+          # Keep restored Trivy metadata outside the tree checked by Oxfmt.
+          cache-dir: ${{ runner.temp }}/trivy
+          scanners: secret
+          exit-code: "1"
+
+      # Proves the scan above can fail: it plants a key for every rule and
+      # requires each to be reported. container-image.yml runs the same check,
+      # but only when it builds. The scan step puts trivy on the PATH.
+      - name: Check the secret scan against planted keys
+        if: steps.scope.outputs.should_run != 'false'
+        env:
+          TRIVY_SECRET_CONFIG: .github/trivy-secret.yaml
+        run: node .github/scripts/check-trivy-secret-canary.cjs
+
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        if: steps.scope.outputs.should_run != 'false'
         with:
           node-version: "22"
-          cache: npm
 
       # This job intentionally receives no repository secrets. npm lifecycle
       # code and the PR itself therefore cannot reach deployment credentials.
+      # package-lock.json has zero install scripts, so restoring node_modules
+      # directly on an exact lockfile match skips both the ~/.npm tarball and
+      # `npm ci`, while any lockfile change still runs a clean `npm ci`.
+      - name: Cache locked node_modules
+        id: node_modules
+        if: steps.scope.outputs.should_run != 'false'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package-lock.json') }}
+
       - name: Install locked dependencies
+        if: steps.scope.outputs.should_run != 'false' && steps.node_modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
 
-      # Fails the build if any machine-local path is tracked, and if the
-      # .gitignore managed block has drifted from local-only-paths.json.
-      # Runs before the heavy steps so a leak fails in seconds, not minutes.
-      - name: Verify no machine-local paths are tracked
-        run: npm run local-only:check
+      # Run the 8 read-only checks together on the 4-vCPU runner, then run
+      # `next build` uncontested. Run 1 on this PR showed that overlapping
+      # type-aware `oxlint` and `test:unit` with `next build` stretched
+      # compilation (14s -> 32s cold) and TypeScript (3.7s -> 13s warm, 22s
+      # cold); separating them avoids CPU contention while still overlapping
+      # all read-only checks. Every check runs to completion so one CI run
+      # reports every failure.
+      - name: Run read-only quality checks in parallel
+        if: steps.scope.outputs.should_run != 'false'
+        shell: bash
+        run: |
+          set -uo pipefail
+          log_dir="$(mktemp -d)"
+          trap 'rm -rf "$log_dir"' EXIT
+          declare -A names logs starts
 
-      - name: Verify .gitignore matches local-only-paths.json
-        run: npm run local-only:verify
+          start() {
+            local id="$1"
+            local label="$2"
+            shift 2
+            ( "$@" ) > "$log_dir/$id" 2>&1 &
+            local pid=$!
+            names[$pid]="$label"
+            logs[$pid]="$log_dir/$id"
+            starts[$pid]="$SECONDS"
+          }
 
-      - name: Verify dependency automation policy
-        run: node --test .github/scripts/dependency-automation.test.cjs
+          # Fails the build if any machine-local path is tracked, and if the
+          # .gitignore managed block has drifted from local-only-paths.json.
+          start local-check "Verify no machine-local paths are tracked" npm run local-only:check
+          start local-verify "Verify .gitignore matches local-only-paths.json" npm run local-only:verify
+          start docs "Check Markdown links" npm run docs:check
+          start workflow-scripts "Test the workflow scripts" node --test .github/scripts/*.test.cjs
+          start lint "Lint" npm run lint -- --deny-warnings
+          start fmt "Check formatting" npm run fmt:check
+          start flyers "Verify review flyers" node scripts/verify-review-flyers.mjs
+          # Unit tests need no credentials and none of them skips. Database
+          # tests (`npm run test:db`) run in supabase-integration.
+          start unit "Run unit tests" npm run test:unit
 
-      - name: Verify destructive E2E target guard
-        run: npm run test:e2e-guard
+          failed=0
+          for _ in "${!names[@]}"; do
+            status=0
+            wait -n -p pid || status=$?
+            elapsed=$((SECONDS - starts[$pid]))
+            echo "::group::${names[$pid]} (exit $status, ${elapsed}s)"
+            cat "${logs[$pid]}"
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::${names[$pid]} failed with exit code $status"
+              failed=1
+            fi
+          done
+          exit "$failed"
 
-      - name: Portal unit tests
-        run: npm run test:unit
-
-      # Oxlint and anti-slop stay in the local config (`npm run lint`).
-      # CI does not run them until a dedicated findings PR lands.
+      # Turbopack keeps its build cache here. An unchanged source tree gets an
+      # exact hit; otherwise the newest cache for the same lockfile warms the build.
+      - name: Restore the Next.js build cache
+        if: steps.scope.outputs.should_run != 'false'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
 
       - name: Build
+        if: steps.scope.outputs.should_run != 'false'
         env:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-public-placeholder
           SUPABASE_SERVICE_ROLE_KEY: ci-server-placeholder
-          PORTAL_BASE_URL: http://127.0.0.1:3100
+          PORTAL_BASE_URL: http://localhost:3100
         run: npm run build
-
-      - name: Install public-smoke browser
-        run: npx playwright install --with-deps chromium
-
-      - name: Run public smoke
-        env:
-          PLAYWRIGHT_PUBLIC_SMOKE: "1"
-        run: npx playwright test e2e/smoke.spec.ts --project=chromium

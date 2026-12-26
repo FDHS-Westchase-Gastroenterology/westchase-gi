@@ -1,34 +1,18 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ArrowRight } from "@/components/icons";
-import { PageHero } from "@/components/PageHero";
-import { Reveal } from "@/components/Reveal";
-import { TextBand } from "@/components/TextBand";
-import { educationByGroup } from "@/lib/content/education";
-import type { EducationTopic } from "@/lib/content/types";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
-import { localePath } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { ArrowRight } from "@/design/icons";
+import { localePath } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
+import type { EducationTopic } from "@/domains/practice/types";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { educationByGroup } from "@/site/content/education";
+import { metadataFor, readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
+export const generateMetadata = metadataFor("/patient-education", "patientEducation");
 
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
-  return pageMetadata(
-    locale,
-    "/patient-education",
-    dict.meta.patientEducation.title,
-    dict.meta.patientEducation.description,
-  );
-}
-
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function TopicList({ topics, locale }: Readonly<{ topics: EducationTopic[]; locale: Locale }>) {
   return (
     <ul className="mt-7 divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
@@ -39,7 +23,7 @@ function TopicList({ topics, locale }: Readonly<{ topics: EducationTopic[]; loca
             className="group flex items-baseline justify-between gap-6 py-4.5"
           >
             <span className="min-w-0">
-              <span className="block text-[1.15rem] leading-snug font-[var(--font-display)] text-[var(--color-ink)] transition-colors group-hover:text-[var(--color-teal-ink)]">
+              <span className="block text-[1.15rem] leading-snug text-[var(--color-ink)] transition-colors group-hover:text-[var(--color-teal-ink)]">
                 {topic.title[locale]}
               </span>
               <span className="measure mt-1 block text-[0.95rem] text-[var(--color-body)]">
@@ -55,9 +39,7 @@ function TopicList({ topics, locale }: Readonly<{ topics: EducationTopic[]; loca
 }
 
 export default async function PatientEducationPage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.education;
 
   return (
@@ -79,7 +61,7 @@ export default async function PatientEducationPage({ params }: Readonly<PageProp
         </div>
       </section>
 
-      <TextBand locale={locale} dict={dict} />
+      <TextBand dict={dict} />
     </>
   );
 }
