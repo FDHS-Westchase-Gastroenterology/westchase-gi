@@ -373,7 +373,7 @@ async function capturePortalReferences(browser, credentials) {
     /* Pressed before React takes the form over, Sign in is a plain post the server refuses. */
     await page.goto(new URL("/admin/login", origin).toString(), { waitUntil: "networkidle" });
     await page.getByLabel("Email").fill(credentials.email);
-    await page.getByLabel("Password").fill(credentials.password);
+    await page.getByLabel("Password", { exact: true }).fill(credentials.password);
     await Promise.all([
       page.waitForURL((url) => url.origin === origin.origin && url.pathname === "/admin"),
       page.getByRole("button", { name: "Sign in", exact: true }).click(),

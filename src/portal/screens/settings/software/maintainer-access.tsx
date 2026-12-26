@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { Button } from "@/design/ui/button";
+import { Field, FieldLabel } from "@/design/ui/field";
+import { Input } from "@/design/ui/input";
 import type {
   MaintainerFailureCode,
   MaintainerManagementState,
@@ -350,23 +352,20 @@ export function MaintainerAccess({
                 that publish the website.
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
-                <div className="min-w-0 flex-1 basis-64">
-                  <label htmlFor="maintainer-username" className="sr-only">
-                    GitHub username
-                  </label>
-                  <input
-                    id="maintainer-username"
-                    name="username"
-                    type="text"
+                <Field
+                  name="username"
+                  disabled={pending}
+                  className="w-auto min-w-0 flex-1 basis-64"
+                >
+                  <FieldLabel className="sr-only">GitHub username</FieldLabel>
+                  <Input
                     required
                     autoComplete="off"
                     autoCapitalize="off"
                     spellCheck={false}
                     placeholder="GitHub username"
-                    disabled={pending}
-                    className="min-h-11 w-full rounded-[var(--radius)] border border-[var(--color-line-2)] bg-white px-3.5 text-[0.95rem] text-[var(--color-ink)] transition-colors outline-none focus:border-[var(--color-teal-ink)]"
                   />
-                </div>
+                </Field>
                 <Button type="submit" disabled={pending} className="disabled:opacity-60">
                   {pending ? "Sending…" : "Send invitation"}
                 </Button>

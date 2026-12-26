@@ -112,7 +112,6 @@ export function RecipientDialog({
         {editing === null ? (
           <TextField
             ref={emailRef}
-            id="recipient-email"
             label="Email"
             type="email"
             data-initial-focus
@@ -132,7 +131,6 @@ export function RecipientDialog({
         ) : null}
         <TextField
           ref={labelRef}
-          id="recipient-label"
           label={editing !== null ? "Label" : "Label (optional)"}
           type="text"
           data-initial-focus={editing !== null || undefined}

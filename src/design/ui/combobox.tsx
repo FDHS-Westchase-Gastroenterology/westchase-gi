@@ -12,7 +12,7 @@ import { cn } from "cn";
 import type { ComponentProps } from "react";
 
 import { Input } from "./input";
-import type { InputMotion } from "./input";
+import type { InputMotion } from "./input-variants";
 
 /*
  * A combobox: a field that narrows a list as it is typed into, the arrow

@@ -13,7 +13,7 @@ import {
   CommandList,
   CommandStatus,
 } from "@/design/ui/command";
-import { FieldLabel } from "@/design/ui/field";
+import { Field, FieldLabel } from "@/design/ui/field";
 import { PopoverTitle } from "@/design/ui/popover";
 import {
   Select,
@@ -112,17 +112,14 @@ function VisitField({
   choice,
   time,
 }: Readonly<{ choice: Readonly<ReturnType<typeof useVisitChoice>>; time: string }>) {
-  const visitId = useId();
   const { fit } = choice;
   const visits = choice.options.map((each) => ({
     value: each.id,
     label: `${each.name} · ${String(each.durationMinutes)} min`,
   }));
   return (
-    <div className="wgi-week-card-face">
-      <FieldLabel htmlFor={visitId} className="wgi-week-card-label">
-        Visit
-      </FieldLabel>
+    <Field className="wgi-week-card-face">
+      <FieldLabel className="wgi-week-card-label">Visit</FieldLabel>
       <Select
         items={visits}
         value={choice.type.id}
@@ -130,7 +127,7 @@ function VisitField({
           if (typeId !== null) choice.choose(typeId);
         }}
       >
-        <SelectTrigger id={visitId}>
+        <SelectTrigger>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -148,7 +145,7 @@ function VisitField({
       {fit?.ok === false ? (
         <CardError>That time couldn&apos;t be checked. Try again.</CardError>
       ) : null}
-    </div>
+    </Field>
   );
 }
 
@@ -268,7 +265,6 @@ function PatientSearch({
   onQuery: (query: string) => void;
   onPick: (patient: WeekPatient) => void;
 }>) {
-  const searchId = useId();
   const term = query.trim();
   const search = useAsyncOptions(findPatients, {
     query: term,
@@ -295,15 +291,12 @@ function PatientSearch({
   }
 
   return (
-    <div className="wgi-week-card-face">
-      <FieldLabel htmlFor={searchId} className="wgi-week-card-label">
-        Patient
-      </FieldLabel>
+    <Field className="wgi-week-card-face">
+      <FieldLabel className="wgi-week-card-label">Patient</FieldLabel>
       <Command filter={false} status={search.status} query={query} onQueryChange={type}>
         <div className="wgi-week-card-search">
           <Search width={16} height={16} />
           <CommandInput
-            id={searchId}
             type="search"
             placeholder="Search by name or phone"
             onKeyDown={(event) => {
@@ -342,6 +335,6 @@ function PatientSearch({
           ))}
         </CommandList>
       </Command>
-    </div>
+    </Field>
   );
 }

@@ -35,53 +35,33 @@ export function SettingsError({ message }: Readonly<{ message: string | null }>)
   );
 }
 
-/** A labeled line of text in a Settings dialog. Pass `error` and/or `description` for managed
-    `aria-invalid` / `aria-describedby` wiring, or `children` for custom markup beneath the input. */
+/** A labeled line of text in a Settings dialog. An `error` takes the description's place and marks
+    the line; `invalid` marks it alone. */
 export function TextField({
-  id,
   label,
-  error,
+  error = null,
+  invalid = error !== null,
   description,
   onChange,
-  children,
-  "aria-invalid": ariaInvalid,
-  "aria-describedby": ariaDescribedBy,
   ...input
 }: Readonly<
-  Omit<ComponentProps<typeof Input>, "id" | "onChange" | "children" | "aria-invalid"> & {
-    id: string;
+  Omit<ComponentProps<typeof Input>, "onChange"> & {
     label: ReactNode;
     error?: string | null;
+    invalid?: boolean;
     description?: ReactNode;
-    "aria-invalid"?: boolean | undefined;
     onChange: (value: string) => void;
-    children?: ReactNode;
   }
 >) {
-  const hasError = error !== undefined && error !== null;
-  const invalid = ariaInvalid ?? (hasError || undefined);
-  const describedBy =
-    ariaDescribedBy ??
-    (hasError ? `${id}-error` : description !== undefined ? `${id}-hint` : undefined);
-
   return (
-    <Field data-invalid={invalid === true || undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        aria-invalid={invalid}
-        aria-describedby={describedBy}
-        {...input}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
-      {hasError ? (
-        <FieldError id={`${id}-error`}>{error}</FieldError>
+    <Field invalid={invalid}>
+      <FieldLabel>{label}</FieldLabel>
+      <Input {...input} onValueChange={onChange} />
+      {error !== null ? (
+        <FieldError>{error}</FieldError>
       ) : description !== undefined ? (
-        <FieldDescription id={`${id}-hint`}>{description}</FieldDescription>
+        <FieldDescription>{description}</FieldDescription>
       ) : null}
-      {children}
     </Field>
   );
 }

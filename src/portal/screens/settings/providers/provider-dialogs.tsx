@@ -86,7 +86,6 @@ export function AddProviderDialog({
     >
       <FieldGroup>
         <TextField
-          id="provider-name-input"
           label="Name"
           data-initial-focus
           required
@@ -97,7 +96,6 @@ export function AddProviderDialog({
           onChange={setName}
         />
         <TextField
-          id="provider-credentials-input"
           label="Credentials"
           maxLength={120}
           autoComplete="off"
@@ -106,7 +104,7 @@ export function AddProviderDialog({
           onChange={setCredentials}
         />
         <Field>
-          <FieldLabel htmlFor="provider-location-input">Works at</FieldLabel>
+          <FieldLabel>Works at</FieldLabel>
           <Select
             items={places}
             value={locationId}
@@ -114,14 +112,14 @@ export function AddProviderDialog({
               if (next !== null) setLocationId(next);
             }}
           >
-            <SelectTrigger id="provider-location-input" aria-describedby="provider-location-hours">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectOptions items={places} />
             </SelectContent>
           </Select>
-          <FieldDescription id="provider-location-hours">
+          <FieldDescription>
             {week.length === 0
               ? "That office has no weekday hours, so they start with none."
               : `Starts on ${location === undefined ? "the office" : placeName(location)}'s office hours: ${hoursByDays(week, ", ")}`}
@@ -195,7 +193,6 @@ export function ProfileDialog({
     >
       <FieldGroup>
         <TextField
-          id="provider-profile-name"
           label="Name"
           data-initial-focus
           required
@@ -206,7 +203,6 @@ export function ProfileDialog({
           onChange={setName}
         />
         <TextField
-          id="provider-profile-credentials"
           label="Credentials"
           maxLength={120}
           autoComplete="off"

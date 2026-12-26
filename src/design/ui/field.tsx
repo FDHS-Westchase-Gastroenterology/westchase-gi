@@ -1,42 +1,37 @@
 "use client";
 
-import { FieldControl as FieldControlPrimitive } from "@ui-sdk/react/field";
+import {
+  Field as FieldPrimitive,
+  FieldControl as FieldControlPrimitive,
+  FieldDescription as FieldDescriptionPrimitive,
+  FieldError as FieldErrorPrimitive,
+  FieldGroup as FieldGroupPrimitive,
+  FieldLabel as FieldLabelPrimitive,
+  FieldLegend as FieldLegendPrimitive,
+  FieldSet as FieldSetPrimitive,
+} from "@ui-sdk/react/field";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
-import { useMemo } from "react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps } from "react";
 
-import { Label } from "./label";
+import { labelRecipe } from "./label-recipe";
 import { Separator } from "./separator";
 
 /*
- * Upstream shadcn Field family (base-nova registry `field`). Reused unchanged: the orientation axis,
- * the `data-invalid` and `data-disabled` wiring every part reads, the
- * de-duplication of repeated messages in `FieldError`, and each part's
- * layout.
+ * The ui-sdk Field in the portal's type. A control inside a `Field` takes its
+ * id, name, description, error and invalid state from the parts around it, so
+ * a form writes none of that wiring by hand. `invalid` and `disabled` go on the
+ * `Field`.
  *
- * The adoption repoints `FieldLabel` and `FieldSeparator` at the brand
- * `Label` and `Separator` in ui/, drops the registry's two `dark:` checked
- * variants because neither product ships a dark theme, and gives
- * `FieldError` the label's `font-semibold` so a refusal reads at the weight
- * of the control it belongs to.
- *
- * `FieldDescription` and `FieldError` carry a `size` axis. `default` is the
- * registry's text-sm line. `note` is the Add request sheet's quieter line
- * under a field: 13px and snug, and the fix is set at body weight because
- * a leading icon carries its emphasis.
- *
- * Consumers: every form in both products — the staff request form and the
- * request search, the record card's start time, the print chooser, the three
- * settings managers, the three auth forms, and the patient site's
- * AppointmentForm.
+ * `FieldDescription` and `FieldError` carry a `size` axis. `note` is the Add
+ * request sheet's quieter line under a field: 13px and snug, with the fix at
+ * body weight because a leading icon carries its emphasis.
  */
 
-function FieldSet({ className, ...props }: ComponentProps<"fieldset">) {
+function FieldSet({ className, ...props }: ComponentProps<typeof FieldSetPrimitive>) {
   return (
-    <fieldset
-      data-slot="field-set"
+    <FieldSetPrimitive
       className={cn(
         "flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
         className,
@@ -50,10 +45,9 @@ function FieldLegend({
   className,
   variant = "legend",
   ...props
-}: ComponentProps<"legend"> & { variant?: "legend" | "label" }) {
+}: ComponentProps<typeof FieldLegendPrimitive> & { variant?: "legend" | "label" }) {
   return (
-    <legend
-      data-slot="field-legend"
+    <FieldLegendPrimitive
       data-variant={variant}
       className={cn(
         "mb-1.5 font-medium data-[variant=label]:text-sm data-[variant=legend]:text-base",
@@ -64,10 +58,9 @@ function FieldLegend({
   );
 }
 
-function FieldGroup({ className, ...props }: ComponentProps<"div">) {
+function FieldGroup({ className, ...props }: ComponentProps<typeof FieldGroupPrimitive>) {
   return (
-    <div
-      data-slot="field-group"
+    <FieldGroupPrimitive
       className={cn(
         "group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4",
         className,
@@ -77,7 +70,7 @@ function FieldGroup({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-const fieldVariants = cva("group/field flex w-full gap-2 data-[invalid=true]:text-destructive", {
+const fieldVariants = cva("group/field flex w-full gap-2 data-invalid:text-destructive", {
   variants: {
     orientation: {
       vertical: "flex-col *:w-full [&>.sr-only]:w-auto",
@@ -96,11 +89,9 @@ function Field({
   className,
   orientation = "vertical",
   ...props
-}: ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
+}: ComponentProps<typeof FieldPrimitive> & VariantProps<typeof fieldVariants>) {
   return (
-    <div
-      role="group"
-      data-slot="field"
+    <FieldPrimitive
       data-orientation={orientation}
       className={cn(fieldVariants({ orientation }), className)}
       {...props}
@@ -118,13 +109,12 @@ function FieldContent({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
+function FieldLabel({ className, ...props }: ComponentProps<typeof FieldLabelPrimitive>) {
   return (
-    <Label
-      data-slot="field-label"
+    <FieldLabelPrimitive
       className={cn(
-        "group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-data-checked:border-primary/30 has-data-checked:bg-primary/5 has-[>[data-slot=field]]:rounded-lg has-[>[data-slot=field]]:border has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-muted/50 has-[>[data-slot=field]]:has-[:focus-visible]:border-ring has-[>[data-slot=field]]:has-[:focus-visible]:ring-3 has-[>[data-slot=field]]:has-[:focus-visible]:ring-ring/50 *:data-[slot=field]:p-2.5",
-        "has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col",
+        labelRecipe,
+        "group/field-label peer/field-label w-fit leading-snug group-data-disabled/field:opacity-50",
         className,
       )}
       {...props}
@@ -137,7 +127,7 @@ function FieldTitle({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="field-label"
       className={cn(
-        "flex w-fit items-center gap-2 text-sm font-medium group-data-[disabled=true]/field:opacity-50",
+        "flex w-fit items-center gap-2 text-sm font-medium group-data-disabled/field:opacity-50",
         className,
       )}
       {...props}
@@ -173,10 +163,10 @@ function FieldDescription({
   className,
   size,
   ...props
-}: ComponentProps<"p"> & VariantProps<typeof fieldDescriptionVariants>) {
+}: ComponentProps<typeof FieldDescriptionPrimitive> &
+  VariantProps<typeof fieldDescriptionVariants>) {
   return (
-    <p
-      data-slot="field-description"
+    <FieldDescriptionPrimitive
       className={cn(fieldDescriptionVariants({ size }), className)}
       {...props}
     />
@@ -221,55 +211,22 @@ const fieldErrorVariants = cva("text-destructive", {
   },
 });
 
+/* A refusal the form worked out itself, so it shows whenever it renders. Pass
+   a validity key as `match` for the browser's own validation. The alert role
+   announces a refusal that arrives after focus has left the field. */
 function FieldError({
   className,
-  children,
-  errors,
   size,
+  match = true,
   ...props
-}: ComponentProps<"div"> &
-  VariantProps<typeof fieldErrorVariants> & {
-    errors?: readonly ({ message?: string } | undefined)[];
-  }) {
-  const content = useMemo((): ReactNode => {
-    if (children !== undefined && children !== null) {
-      return children;
-    }
-
-    if (errors === undefined || errors.length === 0) {
-      return null;
-    }
-
-    const uniqueErrors = [...new Map(errors.map((error) => [error?.message, error])).values()];
-
-    if (uniqueErrors.length === 1) {
-      return uniqueErrors[0]?.message;
-    }
-
-    return (
-      <ul className="ml-4 flex list-disc flex-col gap-1">
-        {uniqueErrors.map((error) =>
-          error?.message !== undefined && error.message !== "" ? (
-            <li key={error.message}>{error.message}</li>
-          ) : null,
-        )}
-      </ul>
-    );
-  }, [children, errors]);
-
-  if (content === null || content === undefined) {
-    return null;
-  }
-
+}: ComponentProps<typeof FieldErrorPrimitive> & VariantProps<typeof fieldErrorVariants>) {
   return (
-    <div
+    <FieldErrorPrimitive
       role="alert"
-      data-slot="field-error"
+      match={match}
       className={cn(fieldErrorVariants({ size }), className)}
       {...props}
-    >
-      {content}
-    </div>
+    />
   );
 }
 

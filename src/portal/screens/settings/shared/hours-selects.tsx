@@ -1,3 +1,4 @@
+import { Field } from "@/design/ui/field";
 import {
   Select,
   SelectContent,
@@ -13,7 +14,7 @@ function MinuteSelect({
   label,
   value,
   choices,
-  invalid,
+  invalid = false,
   onChange,
 }: Readonly<{
   label: string;
@@ -24,20 +25,22 @@ function MinuteSelect({
 }>) {
   const items = choices.map((minute) => ({ value: String(minute), label: clockOf(minute) }));
   return (
-    <Select
-      items={items}
-      value={String(value)}
-      onValueChange={(next) => {
-        if (next !== null) onChange(Number(next));
-      }}
-    >
-      <SelectTrigger aria-label={label} aria-invalid={invalid} className="settings-time-select">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectOptions items={items} />
-      </SelectContent>
-    </Select>
+    <Field invalid={invalid} className="contents">
+      <Select
+        items={items}
+        value={String(value)}
+        onValueChange={(next) => {
+          if (next !== null) onChange(Number(next));
+        }}
+      >
+        <SelectTrigger aria-label={label} className="settings-time-select">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectOptions items={items} />
+        </SelectContent>
+      </Select>
+    </Field>
   );
 }
 
@@ -47,7 +50,7 @@ export function HoursSelects({
   until,
   labels,
   choices = { from: QUARTERS.slice(0, -1), until: QUARTERS.slice(1) },
-  invalid,
+  invalid = false,
   onFrom,
   onUntil,
 }: Readonly<{

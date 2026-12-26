@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { ChevronRight, Phone, PhoneOff, X } from "@/design/icons";
 import { CalendarDay } from "@/design/ui/calendar";
-import { FieldLabel } from "@/design/ui/field";
+import { Label } from "@/design/ui/label";
 import { RadioGroup, Radio } from "@/design/ui/radio-group";
 import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import { prefersText } from "@/domains/requests/contract/home-line";
@@ -76,14 +76,14 @@ function AnswerRows({
       }}
     >
       {CARD_ANSWERS.map((row) => (
-        <FieldLabel
+        <Label
           key={row}
-          className="wgi-answer"
+          className="wgi-answer leading-snug"
           data-closes={row === "not_actionable" ? "true" : undefined}
         >
           <Radio value={row} />
           {ANSWER_LABELS[row]}
-        </FieldLabel>
+        </Label>
       ))}
     </RadioGroup>
   );

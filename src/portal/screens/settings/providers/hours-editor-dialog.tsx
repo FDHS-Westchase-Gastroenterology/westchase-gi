@@ -196,7 +196,7 @@ function StartField({
   ];
   return (
     <Field>
-      <FieldLabel htmlFor="hours-starts-on">Starting</FieldLabel>
+      <FieldLabel>Starting</FieldLabel>
       <Select
         items={starts}
         value={picking ? ANOTHER_DAY : startsOn}
@@ -207,7 +207,7 @@ function StartField({
           if (!picked) onChange(next);
         }}
       >
-        <SelectTrigger id="hours-starts-on" data-initial-focus>
+        <SelectTrigger data-initial-focus>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

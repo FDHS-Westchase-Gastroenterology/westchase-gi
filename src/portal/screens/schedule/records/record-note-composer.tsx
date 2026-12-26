@@ -4,6 +4,7 @@ import { toast } from "@ui-sdk/react/toast";
 import { useActionState, useState } from "react";
 
 import { Button } from "@/design/ui/button";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
 import { Textarea } from "@/design/ui/textarea";
 import { addRequestNote } from "@/domains/requests/actions";
@@ -72,32 +73,25 @@ export function RecordNoteComposer({
         <form action={formAction} className="flex flex-col gap-3 p-4">
           <PopoverTitle>Add a note</PopoverTitle>
           <input type="hidden" name="requestId" value={requestId} />
-          <Textarea
-            name="note"
-            rows={3}
-            required
-            maxLength={2000}
-            value={draft}
-            readOnly={pending}
-            aria-label="Note"
-            aria-invalid={failure !== null || undefined}
-            aria-describedby={
-              failure !== null ? "wgi-note-guidance wgi-note-error" : "wgi-note-guidance"
-            }
-            placeholder="What should the next staff member know?"
-            data-ui-redact="staff-note"
-            onChange={(event) => {
-              setDraft(event.target.value);
-            }}
-          />
-          <p id="wgi-note-guidance" className="wgi-note-guidance">
-            Keep medical details in the clinical record.
-          </p>
-          {failure !== null ? (
-            <p id="wgi-note-error" role="alert" className="wgi-note-error">
-              {failure.message}
-            </p>
-          ) : null}
+          <Field name="note" invalid={failure !== null} className="gap-3">
+            <FieldLabel className="sr-only">Note</FieldLabel>
+            <Textarea
+              rows={3}
+              required
+              maxLength={2000}
+              value={draft}
+              readOnly={pending}
+              placeholder="What should the next staff member know?"
+              data-ui-redact="staff-note"
+              onValueChange={setDraft}
+            />
+            <FieldDescription className="wgi-note-guidance">
+              Keep medical details in the clinical record.
+            </FieldDescription>
+            {failure !== null ? (
+              <FieldError className="wgi-note-error font-normal">{failure.message}</FieldError>
+            ) : null}
+          </Field>
           <div className="flex justify-end gap-2">
             <Button
               type="button"

@@ -93,10 +93,9 @@ export function TypeEditorDialog({
       value: String(minutes),
       label: minutes === 0 && which !== "length" ? "None" : `${String(minutes)} min`,
     }));
-    const inputId = `type-${which}-input`;
     return (
       <Field>
-        <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
+        <FieldLabel>{label}</FieldLabel>
         <Select
           items={items}
           value={String(value)}
@@ -104,7 +103,7 @@ export function TypeEditorDialog({
             if (next !== null) onChange(Number(next));
           }}
         >
-          <SelectTrigger id={inputId}>
+          <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -185,7 +184,6 @@ export function TypeEditorDialog({
     >
       <FieldGroup>
         <TextField
-          id="type-name-input"
           label="Name"
           data-initial-focus
           required
@@ -196,10 +194,9 @@ export function TypeEditorDialog({
           onChange={setName}
         />
         <Field>
-          <FieldLabel id="type-icon-label">Icon</FieldLabel>
+          <FieldLabel>Icon</FieldLabel>
           <ToggleGroup
             value={[icon]}
-            aria-labelledby="type-icon-label"
             className="flex-wrap gap-1.5"
             deselectable={false}
             onValueChange={(value) => {
@@ -230,24 +227,20 @@ export function TypeEditorDialog({
           </FieldDescription>
         )}
         <Field>
-          <FieldLabel htmlFor="type-description-input">What it is for</FieldLabel>
+          <FieldLabel>What it is for</FieldLabel>
           <Textarea
-            id="type-description-input"
             maxLength={200}
             rows={2}
             placeholder="Before a colonoscopy or upper endoscopy."
             value={description}
-            onChange={(event) => {
-              setDescription(event.target.value);
-            }}
+            onValueChange={setDescription}
           />
         </Field>
         <Field>
-          <FieldLabel id="type-providers-label">Seen by</FieldLabel>
+          <FieldLabel>Seen by</FieldLabel>
           <ToggleGroup
             multiple
             value={[...providerIds]}
-            aria-labelledby="type-providers-label"
             className="flex-wrap"
             onValueChange={setProviderIds}
           >
