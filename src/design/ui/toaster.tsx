@@ -64,7 +64,7 @@ const TOAST = [
   "flex items-center gap-2.5 rounded-(--radius) border border-border bg-popover py-4 pr-4 pl-[13px]",
   "text-(length:--pt-xs,0.8125rem) wrap-anywhere text-popover-foreground shadow-popover",
   "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-ink",
-  "transition-[translate,scale,opacity,height]",
+  "transition-[translate,scale,opacity]",
   "duration-(--motion-spring-duration) ease-(--motion-spring)",
   "*:transition-opacity *:duration-(--motion-micro-duration) *:ease-(--motion-exit)",
   "data-starting-style:opacity-0 data-starting-style:transition-none",
@@ -99,7 +99,7 @@ function ToastMark({ type }: Readonly<{ type: ToastType }>) {
       key={type}
       aria-hidden="true"
       className={cn(
-        "size-4 shrink-0 transition-[opacity,scale] starting:scale-80 starting:opacity-0",
+        "size-4 shrink-0 transition-[opacity,scale]! starting:scale-95 starting:opacity-0",
         type === "loading" && "animate-spin",
       )}
     />

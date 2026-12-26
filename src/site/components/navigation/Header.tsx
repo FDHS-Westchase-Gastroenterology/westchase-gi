@@ -17,7 +17,7 @@ import {
   Phone,
   X,
 } from "@/design/icons";
-import { sheetArrive, sheetLeave } from "@/design/motion";
+import { sheetArrive, sheetAtOnce, sheetLeave } from "@/design/motion";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { Drawer, DrawerContent, DrawerTrigger } from "@/design/ui/dialog";
 import {
@@ -172,6 +172,7 @@ export function Header({ locale, dict }: Readonly<HeaderProps>) {
   const nav = buildNav(locale, dict);
   const [open, setOpen] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
+  const [drawerByKey, setDrawerByKey] = useState(false);
   const [lastPath, setLastPath] = useState(pathname);
   const barRef = useRef<HTMLElement | null>(null);
   /* The width at which the bar holds every link itself: Tailwind's `xl`. */
@@ -311,9 +312,12 @@ export function Header({ locale, dict }: Readonly<HeaderProps>) {
               opened it closes it, and the phone and text lines stay one tap away. */}
           <Drawer
             open={drawer}
-            onOpenChange={setDrawer}
+            onOpenChange={(next, { source }) => {
+              setDrawerByKey(source === "keyboard");
+              setDrawer(next);
+            }}
             side="end"
-            physics={drawer ? sheetArrive : sheetLeave}
+            physics={drawerByKey ? sheetAtOnce : drawer ? sheetArrive : sheetLeave}
             persistentElements={() => (barRef.current === null ? [] : [barRef.current])}
           >
             <DrawerTrigger
