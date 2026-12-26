@@ -16,9 +16,7 @@ import { PopoverContainer } from "./popover-behavior";
  * popover.
  *
  * Paper: the navy-900 surface with white Lato at 13px, 6px corners and an
- * arrow of the same paint pointing at the trigger. The portal wraps its
- * pages in one TooltipProvider (the (portal) layout), so moving from one
- * trigger to the next opens at once after the first has waited. Inside a
+ * arrow of the same paint pointing at the trigger. Inside a
  * modal dialog that provides PopoverContainer, the label portals there so
  * it stands in the dialog's top layer.
  *
@@ -61,10 +59,6 @@ const arrowVariants = [
   "data-[side=top]:-bottom-1 data-[side=bottom]:-top-1",
   "data-[side=left]:-right-1 data-[side=right]:-left-1",
 ];
-
-function TooltipProvider(props: TooltipPrimitive.Provider.Props) {
-  return <TooltipPrimitive.Provider data-slot="tooltip-provider" {...props} />;
-}
 
 function Tooltip(props: TooltipPrimitive.Root.Props) {
   return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
@@ -109,4 +103,4 @@ function TooltipContent({
   );
 }
 
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger };
+export { Tooltip, TooltipContent, TooltipTrigger };

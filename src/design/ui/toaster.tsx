@@ -1,5 +1,6 @@
 "use client";
 
+import { OverlayHost } from "@ui-sdk/react/overlays";
 import { cn } from "cn";
 import {
   CircleCheckIcon,
@@ -101,4 +102,10 @@ export function Toaster({ toastOptions, ...props }: ToasterProps) {
       {...props}
     />
   );
+}
+
+/** Renders what `toast()` and `confirm()` open from anywhere in the portal. Mounted once, in the
+    portal layout. */
+export function PortalOverlays() {
+  return <OverlayHost />;
 }

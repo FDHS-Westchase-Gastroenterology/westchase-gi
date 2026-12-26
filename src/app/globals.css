@@ -1,6 +1,5 @@
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
 /* Documentation is not a class source: Markdown files quote correct and incorrect
    class strings, which Tailwind's automatic scan would otherwise compile into the stylesheet. */
@@ -191,6 +190,66 @@
   --step-2: clamp(1.6rem, 1.3rem + 1.4vw, 2.25rem);
   --step-3: clamp(1.3rem, 1.12rem + 0.8vw, 1.6rem);
   --step-lead: clamp(1.1rem, 1.02rem + 0.4vw, 1.28rem);
+}
+
+/* ------------------------------------------------------------------ *
+   Shimmer: one highlight sweeping across a line of text, for the
+   sign-in card's wordmark (auth-card.tsx). Off under reduced motion.
+ * ------------------------------------------------------------------ */
+@property --shimmer-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 20deg;
+}
+
+@theme inline {
+  @keyframes shimmer-sweep {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0 0;
+    }
+  }
+}
+
+@utility shimmer {
+  --_spread: calc(3ch + 40px);
+  --_highlight: var(--shimmer-color, oklch(from currentColor l c h / calc(alpha * 0.2)));
+
+  background-image: linear-gradient(
+    calc(90deg + var(--shimmer-angle)),
+    currentColor calc(50% - var(--_spread)),
+    color-mix(in oklch, var(--_highlight), currentColor 50%) calc(50% - var(--_spread) * 0.5),
+    var(--_highlight) 50%,
+    color-mix(in oklch, var(--_highlight), currentColor 50%) calc(50% + var(--_spread) * 0.5),
+    currentColor calc(50% + var(--_spread))
+  );
+  background-repeat: no-repeat;
+  background-size: calc(200% + var(--_spread) * 2) 100%;
+  background-position: 0 0;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer-sweep var(--shimmer-duration, 2s) linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+@utility shimmer-once {
+  animation-iteration-count: 1;
+}
+
+@utility shimmer-color-* {
+  --shimmer-color: --value(--color, [color]);
+}
+
+@utility shimmer-duration-* {
+  --shimmer-duration: calc(--value(integer) * 1ms);
 }
 
 /* ------------------------------------------------------------------ *

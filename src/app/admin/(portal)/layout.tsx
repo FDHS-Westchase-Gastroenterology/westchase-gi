@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { Toaster } from "@/design/ui/toaster";
-import { TooltipProvider } from "@/design/ui/tooltip";
+import { PortalOverlays, Toaster } from "@/design/ui/toaster";
 import { isPortalReleaseEligible, PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract";
 import { getPortalReleaseState } from "@/domains/releases/server/release-briefing";
 import { getSessionUser } from "@/platform/session/auth";
@@ -33,18 +32,15 @@ export default async function PortalLayout({
 
   return (
     <PortalReleaseProvider eligible={releaseEligible} initialState={releaseState}>
-      {/* One provider for every tooltip in the portal, so moving between
-          triggers skips the second wait. */}
-      <TooltipProvider>
-        {/* The first-sign-in tour (tour-runner.tsx) wraps the workspace, so
-            the screens it walks through can read which step is showing. */}
-        <TourProvider tour={session.pendingTour} startedAt={tourStartedAt}>
-          <PortalFrame session={session}>{children}</PortalFrame>
-        </TourProvider>
-        {/* Save feedback lives with the shell, so a toast outlives the surface
+      {/* The first-sign-in tour (tour-runner.tsx) wraps the workspace, so
+          the screens it walks through can read which step is showing. */}
+      <TourProvider tour={session.pendingTour} startedAt={tourStartedAt}>
+        <PortalFrame session={session}>{children}</PortalFrame>
+      </TourProvider>
+      {/* Save feedback lives with the shell, so a toast outlives the surface
           that earned it (the home record card closes on a confirmed save). */}
-        <Toaster />
-      </TooltipProvider>
+      <Toaster />
+      <PortalOverlays />
     </PortalReleaseProvider>
   );
 }

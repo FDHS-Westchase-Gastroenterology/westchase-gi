@@ -34,7 +34,7 @@ import { cn } from "cn";
  * Motion: none. A slider tracks the pointer 1:1 (apple-design §2), so nothing
  * on it eases; the thumb's focus outline appears at once.
  */
-const trackVariants = cva("relative grow select-none data-horizontal:w-full", {
+const trackVariants = cva("relative grow select-none data-[orientation=horizontal]:w-full", {
   variants: {
     tone: {
       default: "h-1 overflow-hidden rounded-full bg-[var(--color-line)]",
@@ -44,7 +44,7 @@ const trackVariants = cva("relative grow select-none data-horizontal:w-full", {
   defaultVariants: { tone: "default" },
 });
 
-const indicatorVariants = cva("select-none data-horizontal:h-full", {
+const indicatorVariants = cva("select-none data-[orientation=horizontal]:h-full", {
   variants: {
     tone: {
       default: "bg-primary",
@@ -103,7 +103,7 @@ function Slider({
   const count = (value ?? defaultValue ?? [min, max]).length;
   return (
     <SliderPrimitive.Root
-      className={cn("data-horizontal:w-full", className)}
+      className={cn("data-[orientation=horizontal]:w-full", className)}
       data-slot="slider"
       defaultValue={defaultValue}
       value={value}

@@ -130,7 +130,7 @@ function ScrollBar({
       ref={containWheel}
       orientation={orientation}
       className={cn(
-        "flex touch-none select-none data-horizontal:h-2.5 data-horizontal:flex-col data-vertical:h-full data-vertical:w-2.5",
+        "flex touch-none select-none data-[orientation=horizontal]:h-2.5 data-[orientation=horizontal]:flex-col data-[orientation=vertical]:h-full data-[orientation=vertical]:w-2.5",
         className,
       )}
       onPointerDown={(event) => {
