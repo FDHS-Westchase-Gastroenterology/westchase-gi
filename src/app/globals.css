@@ -2321,23 +2321,21 @@
 }
 
 /* ------------------------------------------------------------------ *
-   shadcn/ui semantic token bridge
-   shadcn components resolve every color through the semantic tokens
-   below; each one is mapped onto the committed brand palette in the
-   @theme block at the top of this file. This bridge is the ONLY place
-   shadcn's tokens exist. Every token, --destructive included, resolves
+   Semantic token bridge
+   The components in src/design/ui resolve every color through the
+   semantic tokens below; each one is mapped onto the committed brand
+   palette in the @theme block at the top of this file. This bridge is the
+   ONLY place they exist. Every token, --destructive included, resolves
    to a brand token: --destructive reads the coral ramp, the warm red that
    belongs with the brand (coral-700 for text; coral-600 for borders and
    marks, never text).
 
-   NEVER let the shadcn CLI (`init`/`apply`/`add` with a preset) or an
-   agent rewrite this block back to neutral OKLCH literals, and never
-   let it touch the brand `@theme` block above. Brand anchors: navy,
-   teal, amber, mint.
+   NEVER let a tool or an agent rewrite this block to neutral OKLCH
+   literals, and never let one touch the brand `@theme` block above. Brand
+   anchors: navy, teal, amber, mint.
  * ------------------------------------------------------------------ */
 @theme inline {
-  /* Fonts stay brand-owned: Lato carries interface text for shadcn
-     components exactly as it does for hand-authored ones. */
+  /* Fonts stay brand-owned: Lato carries interface text everywhere. */
   --font-sans: var(--font-lato), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-lato), ui-sans-serif, system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
@@ -2371,11 +2369,10 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  /* Radius: the shadcn-generated --radius-sm/md/lg re-declarations were
-     removed ON PURPOSE. The brand `@theme` block above owns the radius
-     namespace (--radius 0.625rem, sm 0.375rem, lg 0.875rem); letting
-     this block re-declare them silently shrank every rounded-lg on the
-     site. shadcn components inherit the brand scale. */
+  /* No --radius-sm/md/lg here ON PURPOSE. The brand `@theme` block above
+     owns the radius namespace (--radius 0.625rem, sm 0.375rem, lg
+     0.875rem); re-declaring them in this block once silently shrank every
+     rounded-lg on the site. */
 }
 
 /* Semantic → brand values (light). Every pairing below resolves to a
@@ -2418,7 +2415,7 @@
 
 /* Dark mode is not a shipped surface. The mapping exists so an
    accidental .dark class or dark: utility still resolves to brand
-   darks (navy family) instead of shadcn's neutral grays. Any real
+   darks (navy family) instead of neutral grays. Any real
    dark theme is a practice decision. */
 .dark {
   --background: var(--color-navy-2);

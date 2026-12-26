@@ -19,10 +19,8 @@ import {
 } from "@ui-sdk/react/dialog";
 import {
   Drawer as DrawerPrimitive,
-  DrawerBackdrop as DrawerBackdropPrimitive,
   DrawerClose as DrawerClosePrimitive,
   DrawerContent as DrawerContentPrimitive,
-  DrawerDescription as DrawerDescriptionPrimitive,
   DrawerTitle as DrawerTitlePrimitive,
   DrawerTrigger as DrawerTriggerPrimitive,
 } from "@ui-sdk/react/drawer";
@@ -180,13 +178,6 @@ function DrawerTrigger(props: ComponentProps<typeof DrawerTriggerPrimitive>) {
   return <DrawerTriggerPrimitive {...props} />;
 }
 
-function DrawerBackdrop({ className, ...props }: ComponentProps<typeof DrawerBackdropPrimitive>) {
-  const instant = useInstant();
-  return (
-    <DrawerBackdropPrimitive className={cn("fixed inset-0", className)} {...instant} {...props} />
-  );
-}
-
 function DrawerContent<Payload = unknown>(
   props: ComponentProps<typeof DrawerContentPrimitive<Payload>>,
 ) {
@@ -196,10 +187,6 @@ function DrawerContent<Payload = unknown>(
 
 function DrawerTitle(props: ComponentProps<typeof DrawerTitlePrimitive>) {
   return <DrawerTitlePrimitive {...props} />;
-}
-
-function DrawerDescription(props: ComponentProps<typeof DrawerDescriptionPrimitive>) {
-  return <DrawerDescriptionPrimitive {...props} />;
 }
 
 function DrawerClose(props: ComponentProps<typeof DrawerClosePrimitive>) {
@@ -221,10 +208,8 @@ export {
   DialogTitle,
   DialogTrigger,
   Drawer,
-  DrawerBackdrop,
   DrawerClose,
   DrawerContent,
-  DrawerDescription,
   DrawerTitle,
   DrawerTrigger,
 };

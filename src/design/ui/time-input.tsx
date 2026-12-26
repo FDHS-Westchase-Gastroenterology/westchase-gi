@@ -31,4 +31,4 @@ function TimeInputSegment({
   return <TimeInputSegmentPrimitive className={cn(inputSegmentRecipe, className)} {...props} />;
 }
 
-export { TimeInput, TimeInputSegment };
+export { TimeInput };

@@ -5,10 +5,9 @@ import type { RequestStatus } from "@/domains/requests/contract/workflow";
 
 import "./request-filters.css";
 
-/* Fresh conversion of the stock registry Badge for the home dashboard
-   (portal-home-redesign-brief §4.5): the shadcn `outline` shell repainted
-   through the portal bridge, one paint per status. The word always rides
-   with the color — a stamp never speaks in color alone. Paints live in
+/* A request's status (portal-home-redesign-brief §4.5), one paint per
+   status. The word always rides with the color — a stamp never speaks in
+   color alone. Paints live in
    request-filters.css under `.wgi-badge*`. It is not ui/badge: that stamp is a full pill
    at 0.8125rem, and this one has 7.5px corners at 15px. */
 

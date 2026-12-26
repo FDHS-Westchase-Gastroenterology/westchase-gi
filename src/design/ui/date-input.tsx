@@ -30,4 +30,4 @@ function DateInputSegment({
   return <DateInputSegmentPrimitive className={cn(inputSegmentRecipe, className)} {...props} />;
 }
 
-export { DateInput, DateInputSegment };
+export { DateInput };

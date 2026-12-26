@@ -6,14 +6,11 @@ import type { ComponentProps } from "react";
 /*
  * An empty state: what a surface shows before it has anything to show,
  * and how that changes — the Schedule's day before the practice has a
- * provider (issue #351), adopted here by issue #360. Adapted from the
- * shadcn Empty (base-nova registry `empty`).
+ * provider (issue #351).
  *
- * Changes from the registry: the title is an `h2`, not a `div`, so the
- * state is reachable by heading navigation, and the description is the
- * `p` its props already promised. The parts keep the registry's stack
- * and spacing; a surface drawn to its own frame (the day's card) restates
- * gap, padding and type in its route CSS. No motion.
+ * The title is an `h2`, so the state is reachable by heading navigation. A
+ * surface drawn to its own frame (the day's card) restates gap, padding and
+ * type in its route CSS. No motion.
  */
 
 function Empty({ className, ...props }: ComponentProps<"div">) {

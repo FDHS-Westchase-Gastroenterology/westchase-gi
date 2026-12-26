@@ -198,12 +198,8 @@ function CalendarDayFace({ className, ...props }: ComponentProps<"span">) {
 export {
   Calendar,
   CalendarDay,
-  CalendarDayFace,
   CalendarGrid,
   CalendarHeader,
-  CalendarHeading,
-  CalendarNext,
-  CalendarPrevious,
   CalendarWeekday,
   CalendarWeekdays,
   CalendarWeeks,

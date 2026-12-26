@@ -1,6 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader } from "@/design/ui/card";
 
-/* The staff-portal auth surface on the shadcn Card composition. The
+/* The staff-portal auth surface on ui/card. The
    className overrides keep exact parity with the committed recipe:
    brand radius-lg + shadow-card elevation (never paired with the Card's
    default ring), white paper, and the portal's inherited type scale
@@ -23,8 +23,8 @@ export function AuthCard({
         <Card className="grid gap-0 rounded-[var(--radius-lg)] bg-white py-0 text-base leading-[1.55] shadow-[var(--shadow-card)] ring-0 sm:grid-cols-[0.85fr_1.4fr]">
           <div className="flex min-h-36 flex-col justify-between bg-[var(--color-navy)] px-7 py-7 text-[var(--color-on-dark)] sm:min-h-full sm:px-8 sm:py-9">
             <div>
-              {/* One amber glint sweeps the wordmark on arrival (shadcn
-                  shimmer: once, then done). Rare-tier motion; the utility
+              {/* One amber glint sweeps the wordmark on arrival (once,
+                  then done). Rare-tier motion; the utility
                   disables itself under prefers-reduced-motion. */}
               <p className="shimmer text-[1.15rem] leading-snug shimmer-color-amber shimmer-duration-2400 shimmer-once">
                 Westchase Gastroenterology
