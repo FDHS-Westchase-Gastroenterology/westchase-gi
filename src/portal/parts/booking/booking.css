@@ -775,7 +775,7 @@
 }
 
 @media (hover: hover) {
-  .wgi-day-time:hover:enabled {
+  .wgi-day-time:hover:not([data-disabled]) {
     background: var(--color-mint-200);
     box-shadow: inset 0 0 0 1.5px var(--color-mint-800);
   }

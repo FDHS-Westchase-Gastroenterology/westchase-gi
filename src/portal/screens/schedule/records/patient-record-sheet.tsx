@@ -8,7 +8,7 @@ import { Calendar, ChevronRight } from "@/design/icons";
 import { readWhileLive } from "@/design/live-read";
 import { Badge } from "@/design/ui/badge";
 import { Button } from "@/design/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/design/ui/tabs";
+import { Tabs, TabsPanel, TabsList, TabsTab } from "@/design/ui/tabs";
 import { readSchedulePatient } from "@/domains/patients/actions";
 import type {
   ScheduleClinicalList,
@@ -222,8 +222,7 @@ function PatientRecordWaiting({
   );
 }
 
-const TABS = ["request", "visits", "clinical", "documents", "details"] as const;
-type RecordTab = (typeof TABS)[number];
+type RecordTab = "clinical" | "details" | "documents" | "request" | "visits";
 
 function PatientRecordContent({
   record,
@@ -242,9 +241,8 @@ function PatientRecordContent({
   return (
     <Tabs
       value={tab}
-      onValueChange={(value) => {
-        const next = TABS.find((name) => name === value);
-        if (next !== undefined) setTab(next);
+      onValueChange={(next) => {
+        if (next !== null) setTab(next);
       }}
       className="min-h-0 flex-1 gap-0"
     >
@@ -253,31 +251,31 @@ function PatientRecordContent({
         <Standing groups={groups} line={requestLine} />
         <SheetContactRow tel={phone.tel} phoneDisplay={phone.phoneDisplay} email={patient.email} />
         <TabsList className="wgi-sheet-tabs" aria-label="Patient record">
-          <TabsTrigger value="request">Request</TabsTrigger>
-          <TabsTrigger value="visits">Visits</TabsTrigger>
-          <TabsTrigger value="clinical">Clinical</TabsTrigger>
-          <TabsTrigger value="documents">Documents</TabsTrigger>
-          <TabsTrigger value="details">Details</TabsTrigger>
+          <TabsTab value="request">Request</TabsTab>
+          <TabsTab value="visits">Visits</TabsTab>
+          <TabsTab value="clinical">Clinical</TabsTab>
+          <TabsTab value="documents">Documents</TabsTab>
+          <TabsTab value="details">Details</TabsTab>
         </TabsList>
       </header>
       <div className="wgi-sheet-body">
-        <TabsContent value="request" className="flex flex-col gap-7">
+        <TabsPanel value="request" className="flex flex-col gap-7">
           {requestLine === null ? (
             <p className="wgi-sheet-empty">No request on file for this patient.</p>
           ) : (
             <RequestTab key={reads} line={requestLine} />
           )}
-        </TabsContent>
-        <TabsContent value="visits">
+        </TabsPanel>
+        <TabsPanel value="visits">
           <VisitsTab groups={groups} patientId={patient.id} />
-        </TabsContent>
-        <TabsContent value="clinical">
+        </TabsPanel>
+        <TabsPanel value="clinical">
           <ClinicalTab list={record.notes} noun="clinical notes" />
-        </TabsContent>
-        <TabsContent value="documents">
+        </TabsPanel>
+        <TabsPanel value="documents">
           <ClinicalTab list={record.documents} noun="documents" />
-        </TabsContent>
-        <TabsContent value="details">
+        </TabsPanel>
+        <TabsPanel value="details">
           <dl className="wgi-sheet-dl wgi-sheet-dl-flush">
             <dt>Date of birth</dt>
             <dd data-ui-redact="patient-contact">{birthLabel(patient.dateOfBirth)}</dd>
@@ -290,7 +288,7 @@ function PatientRecordContent({
             <dt>In the portal since</dt>
             <dd>{sinceLabel(patient.createdAt)}</dd>
           </dl>
-        </TabsContent>
+        </TabsPanel>
       </div>
       <PatientRecordFoot record={record} onChanged={onChanged} />
     </Tabs>

@@ -1176,7 +1176,7 @@
   background: var(--wgi-hover);
 }
 
-.wgi-week-card-time:disabled {
+.wgi-week-card-time[data-disabled] {
   cursor: progress;
   opacity: 0.6;
 }

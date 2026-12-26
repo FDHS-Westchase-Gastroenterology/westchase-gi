@@ -8,8 +8,8 @@ import { Button } from "@/design/ui/button";
 import { CalendarDay } from "@/design/ui/calendar";
 import { Label } from "@/design/ui/label";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
-import { RadioGroup, RadioGroupItem } from "@/design/ui/radio-group";
-import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
+import { RadioGroup, Radio } from "@/design/ui/radio-group";
+import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import { readRescheduleTimes } from "@/domains/scheduling/actions";
 import type {
   WeekAppointmentDetail,
@@ -92,7 +92,7 @@ export function RescheduleFace({
       ) : slots.length === 0 ? (
         <p className="wgi-week-card-quiet">No open times that day.</p>
       ) : (
-        <ToggleGroup
+        <ToggleGroup<string>
           variant="time"
           className="wgi-week-card-times"
           aria-label="Open times"
@@ -104,9 +104,9 @@ export function RescheduleFace({
           }}
         >
           {slots.map((slot) => (
-            <ToggleGroupItem key={slot.startsAt} value={slot.time} className="wgi-week-card-time">
+            <Toggle key={slot.startsAt} value={slot.time} className="wgi-week-card-time">
               {practiceTime(slot.startsAt)}
-            </ToggleGroupItem>
+            </Toggle>
           ))}
         </ToggleGroup>
       )}
@@ -187,13 +187,12 @@ export function CancelFace({
           value={reason}
           disabled={pending}
           onValueChange={(value) => {
-            const picked = CANCEL_REASONS.find((row) => row === value);
-            if (picked !== undefined) setReason(picked);
+            if (value !== null) setReason(value);
           }}
         >
           {CANCEL_REASONS.map((row) => (
             <Label key={row} className="wgi-week-card-choice">
-              <RadioGroupItem value={row} />
+              <Radio value={row} />
               {row}
             </Label>
           ))}
@@ -210,12 +209,12 @@ export function CancelFace({
             value={after}
             disabled={pending}
             onValueChange={(value) => {
-              setAfter(value === "close" ? "close" : "call_again");
+              if (value !== null) setAfter(value);
             }}
           >
             <div className="wgi-week-card-choice-line">
               <Label className="wgi-week-card-choice">
-                <RadioGroupItem value="call_again" />
+                <Radio value="call_again" />
                 Call again on
               </Label>
               <CallAgainChip
@@ -229,7 +228,7 @@ export function CancelFace({
               />
             </div>
             <Label className="wgi-week-card-choice">
-              <RadioGroupItem value="close" />
+              <Radio value="close" />
               Close the request
             </Label>
           </RadioGroup>

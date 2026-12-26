@@ -1,20 +1,15 @@
-import { Input as InputPrimitive } from "@base-ui/react/input";
+import { Input as InputPrimitive } from "@ui-sdk/react/input";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
 /*
- * Brand adaptation of the shadcn Input: the committed field recipe.
- * White paper, a 1.5px line-2 border on the brand radius-sm, teal focus
- * (teal's one meaning: the finger tracking a line), and the 44px minimum
- * target. Invalid is a coral-600 stroke with a coral-100 halo; the fix
- * under the field is set in coral-700 (--destructive), never coral-600,
- * which is too light for text.
- *
- * Motion is decoupled onto its own axis: the base string carries none. `wgi` (default) is the authored
- * .field-input physics — border-color and box-shadow at 200ms. `shadcn`
- * is the upstream registry's stock transition-colors, verbatim.
+ * The ui-sdk Input in the committed field recipe. White paper, a 1.5px line-2
+ * border on the brand radius-sm, teal focus (teal's one meaning: the finger
+ * tracking a line), and the 44px minimum target. Invalid is a coral-600
+ * stroke with a coral-100 halo; the fix under the field is set in coral-700
+ * (--destructive), never coral-600, which is too light for text.
  */
 const inputVariants = cva(
   [
@@ -38,11 +33,9 @@ const inputVariants = cva(
   {
     variants: {
       motion: {
-        /* The authored field physics: border and focus ring fade at
-           200ms. Worn by every field unless told otherwise. */
+        /* Border and focus ring fade at 200ms. Worn by every field unless
+           told otherwise. */
         wgi: "transition-[border-color,box-shadow] duration-200 ease-[ease]",
-        /* The upstream registry's stock feel, verbatim; no consumer today. */
-        shadcn: "transition-colors",
         /* No transitions at all; no consumer today. */
         none: "transition-none",
       },
@@ -55,21 +48,13 @@ const inputVariants = cva(
 
 function Input({
   className,
-  type,
   motion = "wgi",
   ...props
-}: ComponentProps<"input"> & VariantProps<typeof inputVariants>) {
-  return (
-    <InputPrimitive
-      type={type}
-      data-slot="input"
-      className={cn(inputVariants({ motion }), className)}
-      {...props}
-    />
-  );
+}: ComponentProps<typeof InputPrimitive> & VariantProps<typeof inputVariants>) {
+  return <InputPrimitive className={cn(inputVariants({ motion }), className)} {...props} />;
 }
 
-/** The input's motion axis: the authored field physics, the registry's, or none. */
+/** The input's motion axis: the authored field physics, or none. */
 type InputMotion = NonNullable<VariantProps<typeof inputVariants>["motion"]>;
 
 export { Input };

@@ -294,13 +294,13 @@
 }
 
 @media (hover: hover) {
-  .wgi-answer:has([data-slot="radio-group-item"]:enabled):hover {
+  .wgi-answer:has([data-slot="radio"]:enabled):hover {
     background: var(--color-mint-hover);
   }
 }
 
 /* A whole-row press is a deeper tint, not a scale (a wide bar). */
-.wgi-answer:has([data-slot="radio-group-item"]:enabled):active {
+.wgi-answer:has([data-slot="radio"]:enabled):active {
   background: var(--color-mint-press);
 }
 
@@ -309,15 +309,15 @@
 }
 
 /* The ring is the row's, inside it; the radio itself draws nothing. */
-.wgi-answer:has([data-slot="radio-group-item"]:focus-visible) {
+.wgi-answer:has([data-slot="radio"]:focus-visible) {
   box-shadow: inset 0 0 0 2px var(--color-teal);
 }
 
-.wgi-answer [data-slot="radio-group-item"]:focus-visible {
+.wgi-answer [data-slot="radio"]:focus-visible {
   outline: none;
 }
 
-.wgi-answer:has([data-slot="radio-group-item"]:disabled) {
+.wgi-answer:has([data-slot="radio"]:disabled) {
   cursor: default;
   opacity: 0.55;
 }
@@ -325,7 +325,7 @@
 /* The frame's radio, drawn as strokes: a hairline in the muted ink at
    rest, and chosen, a 5px navy ring around the surface — no dot, no fill.
    ui/radio-group renders the inset ring without an indicator child. */
-.wgi-answer [data-slot="radio-group-item"] {
+.wgi-answer [data-slot="radio"] {
   width: 1rem;
   height: 1rem;
   border: 0;
@@ -333,7 +333,7 @@
   box-shadow: inset 0 0 0 1px var(--wgi-muted-ink);
 }
 
-.wgi-answer [data-slot="radio-group-item"][data-checked] {
+.wgi-answer [data-slot="radio"][data-checked] {
   background: var(--wgi-surface);
   box-shadow: inset 0 0 0 5px var(--wgi-cmd-primary);
 }
@@ -347,7 +347,7 @@
   background: var(--wgi-band);
 }
 
-.wgi-record-follow > [data-slot="toggle-group-item"] {
+.wgi-record-follow > [data-slot="toggle"] {
   height: auto;
   gap: 0.3125rem;
   border: 1px solid transparent;
@@ -368,13 +368,13 @@
 }
 
 @media (hover: hover) {
-  .wgi-record-follow > [data-slot="toggle-group-item"]:hover:not([data-pressed]) {
+  .wgi-record-follow > [data-slot="toggle"]:hover:not([data-pressed]) {
     background: var(--color-mint-hover);
     color: var(--wgi-name-ink);
   }
 }
 
-.wgi-record-follow > [data-slot="toggle-group-item"][data-pressed] {
+.wgi-record-follow > [data-slot="toggle"][data-pressed] {
   border-color: var(--wgi-chip-stroke);
   background: var(--wgi-surface);
   box-shadow: 0 1px 2px rgb(15 20 59 / 0.08);
@@ -988,12 +988,12 @@
   transition: opacity var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-history-scroll[data-overflow-y-end]::after {
+.wgi-history-scroll[data-overflow-y]:not([data-at-end])::after {
   opacity: 1;
 }
 
 /* The scrollbar shows only while the rows move, or while the pointer is
-   on the bar itself: a 4px thumb in the list's thumb ink. Base UI's
+   on the bar itself: a 4px thumb in the list's thumb ink.
    data-hovering covers the whole region, so the bar's own :hover is used. */
 .wgi-history-bar {
   width: 0.625rem;
@@ -1003,7 +1003,7 @@
 }
 
 .wgi-history-bar[data-scrolling],
-.wgi-history-bar[data-held] {
+.wgi-history-bar[data-dragging] {
   opacity: 1;
 }
 
@@ -1336,7 +1336,7 @@
   transition: transform var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-disclosure-trigger[data-panel-open] .wgi-disclosure-chevron {
+.wgi-disclosure-trigger[data-open] .wgi-disclosure-chevron {
   transform: rotate(90deg);
 }
 
@@ -1369,14 +1369,14 @@
   transition: padding-top var(--motion-base-duration) var(--motion-standard);
 }
 
-.wgi-disclosure-trigger[data-panel-open] .wgi-disclosure-summary {
+.wgi-disclosure-trigger[data-open] .wgi-disclosure-summary {
   grid-template-rows: 0fr;
   opacity: 0;
 }
 
 /* The gap above the summary goes with it: a collapsed track keeps its
    item's padding. */
-.wgi-disclosure-trigger[data-panel-open] .wgi-disclosure-summary > span {
+.wgi-disclosure-trigger[data-open] .wgi-disclosure-summary > span {
   padding-top: 0;
 }
 

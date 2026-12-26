@@ -282,7 +282,6 @@ export function ScheduleTools({
   children?: ReactNode;
 }>) {
   const { pending, navigate } = useScheduleNavigation();
-  const keyed = useRef(false);
   return (
     <div ref={toolsRef} className="wgi-schedule-tools">
       {children}
@@ -294,15 +293,9 @@ export function ScheduleTools({
         options={VIEW_OPTIONS}
         value={pending?.view ?? value}
         className="w-auto"
-        onPointerDown={() => {
-          keyed.current = false;
-        }}
-        onKeyDownCapture={() => {
-          keyed.current = true;
-        }}
-        onValueChange={(next) => {
+        onValueChange={(next, { source }) => {
           const href = targets[next];
-          if (href !== null) navigate(href, { view: next, instant: keyed.current });
+          if (href !== null) navigate(href, { view: next, instant: source === "keyboard" });
         }}
       />
     </div>

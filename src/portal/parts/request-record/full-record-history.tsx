@@ -24,9 +24,10 @@ import {
 import { createPopoverHandle, usePopoverHoverIntent } from "@/design/ui/popover-behavior";
 import {
   ScrollArea,
+  ScrollAreaContent,
   ScrollAreaThumb,
   ScrollAreaViewport,
-  ScrollBar,
+  ScrollAreaScrollbar,
 } from "@/design/ui/scroll-area";
 
 import type { HistoryDay, HistoryIcon, HistoryRow } from "./record-sections";
@@ -274,7 +275,7 @@ export function RecordHistory({
             aria-labelledby={labelId}
             tabIndex={0}
           >
-            <div className="wgi-history-days" onBlur={onBlur} onKeyDown={onKeyDown}>
+            <ScrollAreaContent className="wgi-history-days" onBlur={onBlur} onKeyDown={onKeyDown}>
               {days.map((day) => (
                 <div key={day.key} className="wgi-history-day">
                   <h4 className="wgi-history-date">{day.label}</h4>
@@ -303,11 +304,11 @@ export function RecordHistory({
                   </ul>
                 </div>
               ))}
-            </div>
+            </ScrollAreaContent>
           </ScrollAreaViewport>
-          <ScrollBar className="wgi-history-bar">
+          <ScrollAreaScrollbar className="wgi-history-bar">
             <ScrollAreaThumb className="wgi-history-thumb" />
-          </ScrollBar>
+          </ScrollAreaScrollbar>
         </ScrollArea>
       )}
       <Popover

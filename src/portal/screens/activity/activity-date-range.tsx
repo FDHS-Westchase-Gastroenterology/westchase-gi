@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Check, ChevronDown } from "@/design/icons";
 import { CalendarRange } from "@/design/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
-import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
+import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import { addDays, calendarFormat, shortDate } from "@/platform/time/week-calendar";
 
 /* The Activity log's date filter (issue #357; Figma 511:8877): a pull-down
@@ -115,18 +115,18 @@ export function ActivityDateRange({
               className="wgi-activity-preset-list"
               aria-label="Common spans"
               value={preset === null ? [] : [preset[0]]}
-              onValueChange={(value: readonly string[]) => {
-                const picked = PRESETS.find(([id]) => id === value.at(0));
+              onValueChange={([value]) => {
+                const picked = PRESETS.find(([id]) => id === value);
                 if (picked === undefined) return;
                 onChange(picked[2](today));
                 setOpen(false);
               }}
             >
               {PRESETS.map(([id, label]) => (
-                <ToggleGroupItem key={id} value={id} className="wgi-activity-preset">
+                <Toggle key={id} value={id} className="wgi-activity-preset">
                   <span>{label}</span>
                   {preset?.[0] === id ? <Check width={14} height={14} aria-hidden="true" /> : null}
-                </ToggleGroupItem>
+                </Toggle>
               ))}
             </ToggleGroup>
             {preset === null ? (

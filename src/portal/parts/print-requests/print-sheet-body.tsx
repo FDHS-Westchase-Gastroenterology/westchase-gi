@@ -206,8 +206,7 @@ export function PrintSheetBody({
                       aria-label="Include every request"
                       data-testid="print-select-all"
                       disabled={rows.length === 0}
-                      checked={allChosen}
-                      indeterminate={chosen.length > 0 && !allChosen}
+                      checked={allChosen || (chosen.length > 0 && "indeterminate")}
                       onCheckedChange={toggleAll}
                     />
                   </TableHead>

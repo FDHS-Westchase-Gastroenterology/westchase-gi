@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 import { ChevronRight } from "@/design/icons";
 import { Button } from "@/design/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/design/ui/collapsible";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/design/ui/collapsible";
 import {
   formatReceived,
   LOCATION_LABELS,
@@ -156,7 +156,7 @@ function RequestDetails({ record }: Readonly<{ record: FullRecord }>) {
           </span>
         </span>
       </CollapsibleTrigger>
-      <CollapsibleContent motion="none" className="wgi-disclosure-panel">
+      <CollapsiblePanel motion="none" className="wgi-disclosure-panel">
         <dl className="wgi-sheet-dl">
           <dt>Office</dt>
           <dd>{LOCATION_LABELS[record.location]}</dd>
@@ -177,7 +177,7 @@ function RequestDetails({ record }: Readonly<{ record: FullRecord }>) {
             </>
           ) : null}
         </dl>
-      </CollapsibleContent>
+      </CollapsiblePanel>
     </Collapsible>
   );
 }

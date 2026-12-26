@@ -161,7 +161,7 @@
   border-top: 1px solid var(--wgi-rule);
 }
 
-.wgi-activity-row:has([data-panel-open]) {
+.wgi-activity-row:has([data-open]) {
   background: var(--color-navy-50);
 }
 
@@ -228,7 +228,7 @@
   transition: transform var(--motion-fast-duration) var(--motion-standard);
 }
 
-[data-panel-open] > .wgi-activity-chevron {
+[data-open] > .wgi-activity-chevron {
   transform: rotate(90deg);
 }
 

@@ -21,7 +21,7 @@ import {
 } from "@/design/icons";
 import { Avatar, AvatarFallback } from "@/design/ui/avatar";
 import { buttonVariants } from "@/design/ui/button-variants";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/design/ui/collapsible";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/design/ui/collapsible";
 import type {
   ActivityRow,
   AppointmentAction,
@@ -119,7 +119,7 @@ export function ActivityLogRow({ row, now }: Readonly<{ row: ActivityRow; now: D
           </time>
           <ChevronRight className="wgi-activity-chevron" aria-hidden="true" />
         </CollapsibleTrigger>
-        <CollapsibleContent>
+        <CollapsiblePanel>
           <div className="wgi-activity-detail" data-testid="activity-row-detail">
             {change === null ? null : (
               <dl className="wgi-activity-change">
@@ -157,7 +157,7 @@ export function ActivityLogRow({ row, now }: Readonly<{ row: ActivityRow; now: D
               </div>
             )}
           </div>
-        </CollapsibleContent>
+        </CollapsiblePanel>
       </Collapsible>
     </li>
   );

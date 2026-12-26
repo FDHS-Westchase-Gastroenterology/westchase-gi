@@ -6,8 +6,8 @@ import type { ComponentProps, ReactNode } from "react";
 import { ChevronRight, Phone, PhoneOff, X } from "@/design/icons";
 import { CalendarDay } from "@/design/ui/calendar";
 import { FieldLabel } from "@/design/ui/field";
-import { RadioGroup, RadioGroupItem } from "@/design/ui/radio-group";
-import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
+import { RadioGroup, Radio } from "@/design/ui/radio-group";
+import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import { prefersText } from "@/domains/requests/contract/home-line";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 import { practiceLocalDay } from "@/platform/time/week-calendar";
@@ -73,9 +73,8 @@ function AnswerRows({
       className="wgi-record-answers"
       value={answer}
       disabled={locked}
-      onValueChange={(value) => {
-        const picked = CARD_ANSWERS.find((row) => row === value);
-        if (picked !== undefined) onPick(picked);
+      onValueChange={(picked) => {
+        if (picked !== null) onPick(picked);
       }}
     >
       {CARD_ANSWERS.map((row) => (
@@ -84,7 +83,7 @@ function AnswerRows({
           className="wgi-answer"
           data-closes={row === "not_actionable" ? "true" : undefined}
         >
-          <RadioGroupItem value={row} />
+          <Radio value={row} />
           {ANSWER_LABELS[row]}
         </FieldLabel>
       ))}
@@ -112,23 +111,22 @@ function StripControl({
       className="wgi-record-follow"
       size="sm"
       value={[draft.followUp]}
+      deselectable={false}
       disabled={locked}
       onValueChange={(value) => {
-        /* One of the two is always chosen: pressing the pressed one
-           again is not a way to choose neither. */
-        const next = FOLLOW_UPS.find((followUp) => followUp === value[0]);
-        if (next !== undefined) dispatch({ type: "followUp", followUp: next });
+        const followUp = value.at(0);
+        if (followUp !== undefined) dispatch({ type: "followUp", followUp });
       }}
     >
       {FOLLOW_UPS.map((followUp) => (
-        <ToggleGroupItem key={followUp} value={followUp}>
+        <Toggle key={followUp} value={followUp}>
           {followUp === "call" ? (
             <Phone data-icon="inline-start" />
           ) : (
             <PhoneOff data-icon="inline-start" />
           )}
           {FOLLOW_UP_LABELS[followUp]}
-        </ToggleGroupItem>
+        </Toggle>
       ))}
     </ToggleGroup>
   );

@@ -23,7 +23,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@/design/ui/menu";
-import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
+import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import {
   ACTIVITY_CATEGORY_LABELS,
   ACTIVITY_QUERY_MAX,
@@ -186,13 +186,13 @@ export function ActivityFilterBar({
             });
           }}
         >
-          <ToggleGroupItem value={EVERYTHING} className="wgi-activity-chip">
+          <Toggle value={EVERYTHING} className="wgi-activity-chip">
             Everything
-          </ToggleGroupItem>
+          </Toggle>
           {categories.map((candidate) => (
-            <ToggleGroupItem key={candidate} value={candidate} className="wgi-activity-chip">
+            <Toggle key={candidate} value={candidate} className="wgi-activity-chip">
               {ACTIVITY_CATEGORY_LABELS[candidate]}
-            </ToggleGroupItem>
+            </Toggle>
           ))}
         </ToggleGroup>
         <div className="wgi-activity-picks">
@@ -230,9 +230,9 @@ export function ActivityFilterBar({
           }}
         >
           {APPOINTMENT_ACTIONS.map((action: AppointmentAction) => (
-            <ToggleGroupItem key={action} value={action} className="wgi-activity-chip">
+            <Toggle key={action} value={action} className="wgi-activity-chip">
               {APPOINTMENT_ACTION_LABELS[action]}
-            </ToggleGroupItem>
+            </Toggle>
           ))}
         </ToggleGroup>
       ) : null}

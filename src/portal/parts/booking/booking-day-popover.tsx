@@ -4,7 +4,7 @@ import { useId, useMemo, useState } from "react";
 
 import { PopoverArrow, PopoverContent, PopoverTitle } from "@/design/ui/popover";
 import { createPopoverHandle, usePopoverHoverIntent } from "@/design/ui/popover-behavior";
-import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
+import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import type {
   MonthAvailability,
   MonthAvailabilityDay,
@@ -132,7 +132,7 @@ function DayBlock({
         <b>{block.providerName}</b>
         <span>{block.locationName}</span>
       </p>
-      <ToggleGroup
+      <ToggleGroup<string>
         variant="time"
         className="wgi-day-times"
         aria-label={`${block.providerName}, ${block.locationName}`}
@@ -150,7 +150,7 @@ function DayBlock({
         }}
       >
         {block.times.map((start) => (
-          <ToggleGroupItem
+          <Toggle
             key={start.time}
             value={start.time}
             className="wgi-day-time"
@@ -159,7 +159,7 @@ function DayBlock({
             aria-label={start.taken ? `${clockLabel(start.time)}, booked a moment ago` : undefined}
           >
             {clockLabel(start.time)}
-          </ToggleGroupItem>
+          </Toggle>
         ))}
       </ToggleGroup>
       {lost ? (

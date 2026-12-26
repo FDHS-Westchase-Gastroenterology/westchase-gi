@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 import { ChevronDown, Search } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/design/ui/collapsible";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/design/ui/collapsible";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/design/ui/empty";
 import { Input } from "@/design/ui/input";
 import type { StaffRole } from "@/platform/session/roles";
@@ -56,7 +56,7 @@ function HelpTopicRow({
             <ChevronDown className="wgi-help-chevron" aria-hidden="true" />
           </CollapsibleTrigger>
         </h3>
-        <CollapsibleContent>
+        <CollapsiblePanel>
           <div className="wgi-help-detail" data-testid="help-topic-detail">
             <HelpAnswer topic={topic} className="wgi-help-answer" />
             <HelpSample sample={topic.sample} />
@@ -64,7 +64,7 @@ function HelpTopicRow({
               {topic.show.label} ›
             </Link>
           </div>
-        </CollapsibleContent>
+        </CollapsiblePanel>
       </Collapsible>
     </li>
   );

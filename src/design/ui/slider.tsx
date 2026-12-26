@@ -1,53 +1,48 @@
 "use client";
 
-import { Slider as SliderPrimitive } from "@base-ui/react/slider";
+import {
+  SliderControl,
+  SliderIndicator,
+  Slider as SliderPrimitive,
+  SliderThumb,
+  SliderTrack,
+} from "@ui-sdk/react/slider";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
+import type { ComponentProps } from "react";
 
 /*
- * Brand adoption of the shadcn Slider (base-nova registry `slider`). Its first consumer is a provider's weekly
- * hours in Settings (issue #352, Figma St1): each working window is a
- * two-thumb range whose ends staff drag along an hour ruler, 15 minutes a
- * step. HIG Sliders: minimum on the leading side, the filled span between
- * the thumbs, live feedback while dragging, and the exact value available
- * as text (each thumb announces its time).
+ * The ui-sdk Slider with a thumb per value. Its consumer is a provider's hours:
+ * each working window is a two-thumb range whose ends staff drag along an
+ * hour ruler (HIG Sliders: the filled span between the thumbs, live feedback
+ * while dragging, and the exact value as text, which each thumb announces).
  *
- * Reused unchanged: Base UI's Slider Root, Control, Track, Indicator and
- * Thumb — pointer capture, keyboard steps (arrows by `step`, Page Up/Down and
- * Shift+arrows by `largeStep`), `onValueCommitted` on release, the hidden
- * range inputs and their ARIA.
+ * Thumbs sit centered on their values, so the track's width maps the range
+ * [min, max] to pixels with no thumb-width inset, and a value sits exactly
+ * under its place on the ruler.
  *
- * Adapted, and why:
- * - `thumbAlignment` defaults to `center` (the registry pins `edge`), so a
- *   value sits exactly under its ruler position: the control's width maps
- *   the range [min, max] to pixels with no thumb-width inset.
- * - Every thumb renders from the values' length, and takes an accessible
- *   name and value text through `thumbLabel` / `thumbValueText`.
- * - Paint has a `tone` axis. `default` is the registry's thin track in
- *   brand tokens. `hours` is the frame's working-window bar: a 22px mint
- *   span with a mint-500 edge and 7px corners, its thumbs drawn as the
- *   3×10 grips inside each end, on a transparent track (the ruler's hour
- *   lines sit behind it).
- * - Focus is the portal's teal-ink outline on the thumb.
+ * `tone` is the paint. `default` is a thin track in brand tokens. `hours` is
+ * the working-window bar: a 22px mint span with a mint-500 edge and 7px
+ * corners, its thumbs the 3×10 grips inside each end, on a transparent track
+ * (the ruler's hour lines sit behind it).
  *
- * Motion: none. A slider tracks the pointer 1:1 (apple-design §2), so nothing
- * on it eases; the thumb's focus outline appears at once.
+ * Motion: none. A slider tracks the pointer 1:1, so nothing on it eases.
  */
-const trackVariants = cva("relative grow select-none data-[orientation=horizontal]:w-full", {
+const trackVariants = cva("relative w-full select-none", {
   variants: {
     tone: {
-      default: "h-1 overflow-hidden rounded-full bg-[var(--color-line)]",
+      default: "h-1 rounded-full bg-[var(--color-line)]",
       hours: "h-[22px] bg-transparent",
     },
   },
   defaultVariants: { tone: "default" },
 });
 
-const indicatorVariants = cva("select-none data-[orientation=horizontal]:h-full", {
+const indicatorVariants = cva("h-full select-none", {
   variants: {
     tone: {
-      default: "bg-primary",
+      default: "rounded-full bg-primary",
       hours:
         "rounded-[7px] border border-[var(--color-mint-500)] bg-linear-to-b from-[var(--color-mint-100)] to-[var(--color-mint-200)]",
     },
@@ -57,8 +52,9 @@ const indicatorVariants = cva("select-none data-[orientation=horizontal]:h-full"
 
 const thumbVariants = cva(
   [
-    "relative block shrink-0 select-none outline-none",
-    "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-teal-ink)]",
+    "block shrink-0 select-none outline-none",
+    // Focus lands on the native range input inside the thumb
+    "has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-[var(--color-teal-ink)]",
     "data-disabled:pointer-events-none",
   ],
   {
@@ -80,63 +76,30 @@ const thumbVariants = cva(
   },
 );
 
-type SliderProps = SliderPrimitive.Root.Props<readonly number[]> &
+type SliderProps = Omit<ComponentProps<typeof SliderPrimitive<number[]>>, "children" | "value"> &
   VariantProps<typeof trackVariants> & {
-    /** The accessible name of the thumb at `index`. */
-    readonly thumbLabel?: (index: number) => string;
-    /** What the thumb at `index` announces for `value`. */
-    readonly thumbValueText?: (value: number, index: number) => string;
+    readonly value: number[];
+    /** Each thumb's accessible name, first thumb first. */
+    readonly thumbLabels: readonly string[];
   };
 
-function Slider({
-  className,
-  defaultValue,
-  value,
-  min = 0,
-  max = 100,
-  tone = "default",
-  thumbAlignment = "center",
-  thumbLabel,
-  thumbValueText,
-  ...props
-}: SliderProps) {
-  const count = (value ?? defaultValue ?? [min, max]).length;
+function Slider({ className, value, tone = "default", thumbLabels, ...props }: SliderProps) {
   return (
-    <SliderPrimitive.Root
-      className={cn("data-[orientation=horizontal]:w-full", className)}
-      data-slot="slider"
-      defaultValue={defaultValue}
-      value={value}
-      min={min}
-      max={max}
-      thumbAlignment={thumbAlignment}
-      {...props}
-    >
-      <SliderPrimitive.Control className="relative flex w-full touch-none items-center select-none data-disabled:opacity-50">
-        <SliderPrimitive.Track data-slot="slider-track" className={trackVariants({ tone })}>
-          <SliderPrimitive.Indicator
-            data-slot="slider-range"
-            className={indicatorVariants({ tone })}
-          />
-        </SliderPrimitive.Track>
-        {Array.from({ length: count }, (_, index) => (
-          <SliderPrimitive.Thumb
-            data-slot="slider-thumb"
-            // Thumbs are positional: index i is value i for the slider's life
-            key={index}
-            index={index}
-            data-index={index}
-            getAriaLabel={thumbLabel ?? null}
-            getAriaValueText={
-              thumbValueText === undefined
-                ? null
-                : (_formatted, thumbValue, thumbIndex) => thumbValueText(thumbValue, thumbIndex)
-            }
-            className={thumbVariants({ tone })}
-          />
-        ))}
-      </SliderPrimitive.Control>
-    </SliderPrimitive.Root>
+    <SliderPrimitive<number[]> className={cn("w-full", className)} value={value} {...props}>
+      <SliderControl className="relative flex w-full touch-none items-center select-none data-disabled:opacity-50">
+        <SliderTrack className={trackVariants({ tone })}>
+          <SliderIndicator className={indicatorVariants({ tone })} />
+          {thumbLabels.map((label, index) => (
+            <SliderThumb
+              key={label}
+              index={index}
+              aria-label={label}
+              className={thumbVariants({ tone })}
+            />
+          ))}
+        </SliderTrack>
+      </SliderControl>
+    </SliderPrimitive>
   );
 }
 

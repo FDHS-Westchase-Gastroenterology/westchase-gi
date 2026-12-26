@@ -957,14 +957,14 @@ function WindowBar({
       max={max}
       step={QUARTER_HOUR}
       largeStep={60}
-      minStepsBetweenValues={1}
+      minStepsBetweenThumbs={1}
       value={[current.openMinute, current.closeMinute]}
-      thumbLabel={(thumb) => `${label} ${thumb === 0 ? "start" : "end"}`}
-      thumbValueText={(minute) => clockOf(minute)}
+      thumbLabels={[`${label} start`, `${label} end`]}
+      format={clockOf}
       onValueChange={(value: readonly number[]) => {
         editor.drag(provider.id, index, windowsWith(draft, index, clampEnds(window, value, lock)));
       }}
-      onValueCommitted={(value: readonly number[]) => {
+      onValueCommit={(value: readonly number[]) => {
         editor.commit(provider, windowsWith(draft, index, clampEnds(window, value, lock)));
       }}
     />

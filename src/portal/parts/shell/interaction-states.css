@@ -35,7 +35,7 @@
     input,
     [role="checkbox"],
     [role="radio"],
-    [data-slot="radio-group-item"],
+    [data-slot="radio"],
     [tabindex]
   ):focus-visible,
 .wgi-sheet :where(a, button, input, [tabindex]):focus-visible,
@@ -59,7 +59,7 @@
 .wgi-editor-apply:active:enabled,
 .wgi-record-save:active:enabled,
 .wgi-time-trigger:active:enabled,
-.wgi-record-follow > [data-slot="toggle-group-item"]:active:enabled,
+.wgi-record-follow > [data-slot="toggle"]:active:not([data-disabled]),
 .wgi-record-call:active,
 .wgi-record-close:active,
 .wgi-empty-clear:active,
@@ -67,7 +67,7 @@
 .wgi-sheet-call:active,
 .wgi-booking-cal .rdp-day_button:active:enabled,
 .wgi-booking-action:active:enabled,
-.wgi-day-time:active:enabled,
+.wgi-day-time:active:not([data-disabled]),
 .wgi-day-use:active,
 .wgi-day-enter:active {
   transform: scale(0.98);
@@ -109,7 +109,7 @@
   .wgi-editor-apply:active:enabled,
   .wgi-record-save:active:enabled,
   .wgi-time-trigger:active:enabled,
-  .wgi-record-follow > [data-slot="toggle-group-item"]:active:enabled,
+  .wgi-record-follow > [data-slot="toggle"]:active:not([data-disabled]),
   .wgi-record-call:active,
   .wgi-record-close:active,
   .wgi-empty-clear:active,

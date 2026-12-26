@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from "@/design/ui/select";
 import { Textarea } from "@/design/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/design/ui/toggle-group";
+import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import { APPOINTMENT_TYPE_ICONS } from "@/domains/scheduling/contract/commands";
 import type { AppointmentTypeIcon } from "@/domains/scheduling/contract/commands";
 import type {
@@ -58,10 +58,6 @@ const ICON_NAMES = {
   activity: "Activity",
   "file-text": "Document",
 } as const satisfies Record<AppointmentTypeIcon, string>;
-
-function isIcon(value: string | undefined): value is AppointmentTypeIcon {
-  return APPOINTMENT_TYPE_ICONS.some((icon) => icon === value);
-}
 
 export function TypeEditorDialog({
   type,
@@ -224,20 +220,21 @@ export function TypeEditorDialog({
             value={[icon]}
             aria-labelledby="type-icon-label"
             className="flex-wrap gap-1.5"
-            onValueChange={(next: readonly string[]) => {
-              const [chosen] = next;
-              if (isIcon(chosen)) setIcon(chosen);
+            deselectable={false}
+            onValueChange={(value) => {
+              const chosen = value.at(0);
+              if (chosen !== undefined) setIcon(chosen);
             }}
           >
             {APPOINTMENT_TYPE_ICONS.map((choice) => (
-              <ToggleGroupItem
+              <Toggle
                 key={choice}
                 value={choice}
                 aria-label={ICON_NAMES[choice]}
                 className="settings-icon-choice"
               >
                 <TypeIcon icon={choice} className="size-[1.125rem]" />
-              </ToggleGroupItem>
+              </Toggle>
             ))}
           </ToggleGroup>
         </Field>
@@ -271,15 +268,13 @@ export function TypeEditorDialog({
             value={[...providerIds]}
             aria-labelledby="type-providers-label"
             className="flex-wrap"
-            onValueChange={(next: readonly string[]) => {
-              setProviderIds(next);
-            }}
+            onValueChange={setProviderIds}
           >
             {providers.map((provider) => (
-              <ToggleGroupItem key={provider.id} value={provider.id} className="settings-type-pill">
+              <Toggle key={provider.id} value={provider.id} className="settings-type-pill">
                 <Check aria-hidden="true" className="settings-type-pill-check size-3.5" />
                 {provider.name}
-              </ToggleGroupItem>
+              </Toggle>
             ))}
           </ToggleGroup>
         </Field>

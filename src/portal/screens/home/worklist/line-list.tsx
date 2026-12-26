@@ -6,9 +6,10 @@ import type { ReactNode } from "react";
 import { Card, CardContent, CardFooter } from "@/design/ui/card";
 import {
   ScrollArea,
+  ScrollAreaContent,
   ScrollAreaThumb,
   ScrollAreaViewport,
-  ScrollBar,
+  ScrollAreaScrollbar,
 } from "@/design/ui/scroll-area";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/design/ui/table";
 import { useMediaQuery } from "@/design/use-media-query";
@@ -183,62 +184,64 @@ export function LineList({
               tabIndex={0}
               className="wgi-list-viewport"
             >
-              <Table
-                ref={tableRef}
-                data-line-list="true"
-                data-testid="home-line-list"
-                className="wgi-list-table"
-              >
-                <TableHeader className="wgi-list-head">
-                  <TableRow>
-                    <TableHead data-cell="patient">Patient</TableHead>
-                    <TableHead data-cell="phone">Phone</TableHead>
-                    <TableHead data-cell="status">Status</TableHead>
-                    <TableHead data-cell="pref">Preferences</TableHead>
-                    <TableHead data-cell="received">Received</TableHead>
-                    <TableHead data-cell="open">
-                      <span className="sr-only">Open</span>
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {lines.map((line) => (
-                    <LineRow
-                      tour={
-                        line.id === tourRow
-                          ? line.status === "new"
-                            ? "home-new-row"
-                            : "home-top-row"
-                          : undefined
-                      }
-                      key={line.id}
-                      line={line}
-                      dial={dial}
-                      open={openRowId === line.id}
-                      fullOpen={sheetId === line.id}
-                      selected={selectedId === line.id}
-                      settled={settledId === line.id}
-                      landed={landed?.id === line.id ? landed.phase : null}
-                      onOpenChange={(open) => {
-                        /* Every close comes through here — the row's
+              <ScrollAreaContent>
+                <Table
+                  ref={tableRef}
+                  data-line-list="true"
+                  data-testid="home-line-list"
+                  className="wgi-list-table"
+                >
+                  <TableHeader className="wgi-list-head">
+                    <TableRow>
+                      <TableHead data-cell="patient">Patient</TableHead>
+                      <TableHead data-cell="phone">Phone</TableHead>
+                      <TableHead data-cell="status">Status</TableHead>
+                      <TableHead data-cell="pref">Preferences</TableHead>
+                      <TableHead data-cell="received">Received</TableHead>
+                      <TableHead data-cell="open">
+                        <span className="sr-only">Open</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {lines.map((line) => (
+                      <LineRow
+                        tour={
+                          line.id === tourRow
+                            ? line.status === "new"
+                              ? "home-new-row"
+                              : "home-top-row"
+                            : undefined
+                        }
+                        key={line.id}
+                        line={line}
+                        dial={dial}
+                        open={openRowId === line.id}
+                        fullOpen={sheetId === line.id}
+                        selected={selectedId === line.id}
+                        settled={settledId === line.id}
+                        landed={landed?.id === line.id ? landed.phase : null}
+                        onOpenChange={(open) => {
+                          /* Every close comes through here — the row's
                            click, the chevron's outside press, the panel's
                            own close — so the panel flag clears with it. */
-                        setDetached(false);
-                        onOpenRow(open ? line.id : null);
-                      }}
-                      onOpenFull={(instant) => {
-                        onOpenFull(line.id, instant);
-                      }}
-                      onSettled={onSettled}
-                      onDetachChange={setDetached}
-                    />
-                  ))}
-                </TableBody>
-              </Table>
+                          setDetached(false);
+                          onOpenRow(open ? line.id : null);
+                        }}
+                        onOpenFull={(instant) => {
+                          onOpenFull(line.id, instant);
+                        }}
+                        onSettled={onSettled}
+                        onDetachChange={setDetached}
+                      />
+                    ))}
+                  </TableBody>
+                </Table>
+              </ScrollAreaContent>
             </ScrollAreaViewport>
-            <ScrollBar className="wgi-list-rail" aria-hidden="true">
+            <ScrollAreaScrollbar className="wgi-list-rail">
               <ScrollAreaThumb className="wgi-list-thumb" />
-            </ScrollBar>
+            </ScrollAreaScrollbar>
           </ScrollArea>
         )}
       </CardContent>

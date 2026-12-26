@@ -292,7 +292,9 @@ function DayEditor({
               disabled={!canFollow}
               onCheckedChange={(checked) => {
                 onChange(
-                  checked ? [officeBlock(first, locations)] : [{ ...first, followsOffice: false }],
+                  checked === true
+                    ? [officeBlock(first, locations)]
+                    : [{ ...first, followsOffice: false }],
                 );
               }}
             />

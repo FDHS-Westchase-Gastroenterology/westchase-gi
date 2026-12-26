@@ -154,7 +154,7 @@ type CardOpening = Readonly<{
   /** Opened from the keyboard: the card appears at once. */
   keyed: boolean;
   /** The button that opened it, where focus goes back on close. */
-  from: HTMLButtonElement;
+  from: HTMLElement;
 }>;
 
 /* The foot: Book appointment, then Add a note and Log a call. Book and
@@ -175,7 +175,7 @@ function RequestRecordFoot({
   const [shownCard, setShownCard] = useState(card);
   if (card !== null && card !== shownCard) setShownCard(card);
 
-  function open(answer: CardAnswer | null, button: HTMLButtonElement, keyed: boolean): void {
+  function open(answer: CardAnswer | null, button: HTMLElement, keyed: boolean): void {
     setCard({ answer, keyed, from: button });
   }
 
