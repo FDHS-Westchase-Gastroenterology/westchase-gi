@@ -3,6 +3,7 @@
 import { useId, useMemo, useState } from "react";
 
 import { createFocusPress } from "@/design/follow-focus";
+import { PlainButton } from "@/design/ui/button";
 import { createPopoverController } from "@/design/ui/controllers";
 import type { VirtualAnchor } from "@/design/ui/controllers";
 import { PopoverArrow, PopoverContent, PopoverTitle } from "@/design/ui/popover";
@@ -149,8 +150,7 @@ function DayBlock({
         <div className="wgi-day-lost">
           <p className="wgi-day-taken">Booked a moment ago.</p>
           {nearest === null ? null : (
-            <button
-              type="button"
+            <PlainButton
               className="wgi-day-use"
               onClick={() => {
                 actions.onPickOpen({ day: date, ...nearest });
@@ -159,7 +159,7 @@ function DayBlock({
             >
               Use {clockLabel(nearest.time)}
               {nearestName === "" ? null : ` with ${nearestName}`}
-            </button>
+            </PlainButton>
           )}
         </div>
       ) : null}
@@ -264,8 +264,7 @@ function DayDetail({
         />
       )}
       <div className="wgi-day-foot">
-        <button
-          type="button"
+        <PlainButton
           className="wgi-day-enter"
           onClick={() => {
             actions.onSqueeze(date);
@@ -273,7 +272,7 @@ function DayDetail({
           }}
         >
           Enter a time…
-        </button>
+        </PlainButton>
       </div>
     </>
   );

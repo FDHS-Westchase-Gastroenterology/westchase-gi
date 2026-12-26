@@ -4,6 +4,7 @@ import { useId, useReducer } from "react";
 import type { ReactNode } from "react";
 
 import { ChevronRight, Phone, PhoneOff, X } from "@/design/icons";
+import { PlainButton } from "@/design/ui/button";
 import { DayCalendar } from "@/design/ui/calendar-pickers";
 import { Label } from "@/design/ui/label";
 import { RadioGroup, Radio } from "@/design/ui/radio-group";
@@ -201,8 +202,7 @@ function RecordFoot({
   return (
     <div className="wgi-record-foot">
       {onOpenFull === undefined ? null : (
-        <button
-          type="button"
+        <PlainButton
           className="wgi-record-full"
           /* The sheet's toggle: the card stays as the sheet's companion,
              so the foot that opened it also hides it. */
@@ -215,7 +215,7 @@ function RecordFoot({
         >
           {fullOpen ? "Hide full record" : "Open full record"}
           <ChevronRight width={14} height={14} />
-        </button>
+        </PlainButton>
       )}
       {children}
     </div>
@@ -228,15 +228,14 @@ function SaveButton({
   onSave,
 }: Readonly<{ pending: boolean; disabled: boolean; onSave: () => void }>) {
   return (
-    <button
-      type="button"
+    <PlainButton
       className="wgi-record-save"
       data-tour="home-card-booking"
       disabled={disabled}
       onClick={onSave}
     >
       {pending ? "Saving…" : "Save"}
-    </button>
+    </PlainButton>
   );
 }
 
@@ -317,14 +316,13 @@ export function RecordCard({
           {/* The card's own close, at the head's right like the sheet's: an
               outside press also closes it, but not a press in the sheet
               beside it, and a pointer should not have to guess. */}
-          <button
-            type="button"
+          <PlainButton
             className="wgi-record-close"
             aria-label="Close record card"
             onClick={onClose}
           >
             <X width={16} height={16} />
-          </button>
+          </PlainButton>
         </div>
         <a href={line.tel} className="wgi-record-call" data-ui-redact="patient-contact">
           <Phone width={15} height={15} />

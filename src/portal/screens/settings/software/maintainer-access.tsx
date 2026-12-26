@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { Button } from "@/design/ui/button";
+import { Button, PlainButton } from "@/design/ui/button";
+import { confirm } from "@/design/ui/confirm";
+import type { Question } from "@/design/ui/confirm";
 import { Field, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import type {
@@ -180,12 +182,12 @@ export function MaintainerAccess({
     });
   }
 
-  function confirmAndRun(
-    question: string,
+  async function confirmAndRun(
+    question: Question,
     action: () => Promise<MaintainerMutationResult>,
     onSuccess: string,
   ) {
-    if (window.confirm(question)) run(action, onSuccess);
+    if (await confirm(question)) run(action, onSuccess);
   }
 
   const view = getMaintainerViewState(model, isAdmin, Boolean(actions));
@@ -253,13 +255,18 @@ export function MaintainerAccess({
                 <div className="flex flex-wrap items-center gap-2">
                   <RolePill tone="maintainer">Maintainer</RolePill>
                   {canManage && actions && (
-                    <button
-                      type="button"
+                    <PlainButton
                       data-action="revoke-maintainer"
                       disabled={pending}
                       onClick={() => {
-                        confirmAndRun(
-                          `Remove ${maintainer.login}'s access? They will no longer be able to edit or publish the website. This takes effect immediately.`,
+                        void confirmAndRun(
+                          {
+                            title: `Remove ${maintainer.login}'s access?`,
+                            description:
+                              "They will no longer be able to edit or publish the website. This takes effect immediately.",
+                            keepLabel: "Keep access",
+                            confirmLabel: "Remove access",
+                          },
                           async () => actions.revokeMaintainer({ userId: maintainer.userId }),
                           `${maintainer.login} no longer has access.`,
                         );
@@ -267,7 +274,7 @@ export function MaintainerAccess({
                       className={ROW_ACTION_CLASS}
                     >
                       Remove access
-                    </button>
+                    </PlainButton>
                   )}
                 </div>
               </li>
@@ -288,13 +295,17 @@ export function MaintainerAccess({
                 <div className="flex flex-wrap items-center gap-2">
                   <RolePill tone="invited">Invitation sent</RolePill>
                   {canManage && actions && (
-                    <button
-                      type="button"
+                    <PlainButton
                       data-action="cancel-invitation"
                       disabled={pending}
                       onClick={() => {
-                        confirmAndRun(
-                          `Cancel the invitation for ${invitation.login}? Their invitation link will stop working.`,
+                        void confirmAndRun(
+                          {
+                            title: `Cancel the invitation for ${invitation.login}?`,
+                            description: "Their invitation link will stop working.",
+                            keepLabel: "Keep invitation",
+                            confirmLabel: "Cancel invitation",
+                          },
                           async () =>
                             actions.cancelMaintainerInvite({
                               invitationId: invitation.invitationId,
@@ -305,7 +316,7 @@ export function MaintainerAccess({
                       className={ROW_ACTION_CLASS}
                     >
                       Cancel invitation
-                    </button>
+                    </PlainButton>
                   )}
                 </div>
               </li>

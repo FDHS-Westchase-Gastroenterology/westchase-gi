@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { ChevronRight } from "@/design/icons";
-import { Button } from "@/design/ui/button";
+import { Button, PlainButton } from "@/design/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/design/ui/collapsible";
 import {
   formatReceived,
@@ -108,8 +108,7 @@ export function MessageQuote({ message }: Readonly<{ message: string }>) {
         {message}
       </p>
       {clipped || open ? (
-        <button
-          type="button"
+        <PlainButton
           className="wgi-sheet-more"
           aria-expanded={open}
           aria-controls="wgi-sheet-message-text"
@@ -118,7 +117,7 @@ export function MessageQuote({ message }: Readonly<{ message: string }>) {
           }}
         >
           {open ? "Show less" : "Show all"}
-        </button>
+        </PlainButton>
       ) : null}
     </blockquote>
   );

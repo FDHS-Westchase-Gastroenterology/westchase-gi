@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { ExternalLink, LogOut, Users } from "@/design/icons";
+import { ExternalLink, LogOut } from "@/design/icons";
+import { PlainButton } from "@/design/ui/button";
 import { SidebarMenuButton } from "@/design/ui/sidebar";
 import { logoutAction } from "@/domains/staff/sign-in-actions";
 import type { PortalSessionUser } from "@/platform/session/auth";
 
+import { AccountMenu } from "./navigation/account-menu";
 import {
   PortalAccountLinks,
   PortalNav,
@@ -98,10 +100,7 @@ export function PortalFrame({
             <span aria-hidden="true">W</span>
             <strong>Staff portal</strong>
           </Link>
-          <details className="portal-account-menu">
-            <summary role="button" aria-label="Open account menu">
-              <Users className="h-5 w-5" />
-            </summary>
+          <AccountMenu session={{ displayName: session.displayName, role: session.role }}>
             <div>
               <p>
                 <strong>{session.displayName}</strong>
@@ -112,10 +111,10 @@ export function PortalFrame({
                 View website
               </Link>
               <form action={logoutAction}>
-                <button type="submit">Sign out</button>
+                <PlainButton type="submit">Sign out</PlainButton>
               </form>
             </div>
-          </details>
+          </AccountMenu>
         </header>
 
         <PortalReleaseUtility />

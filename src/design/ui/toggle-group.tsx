@@ -118,4 +118,9 @@ function Toggle({ className, ...props }: ComponentProps<typeof TogglePrimitive>)
   );
 }
 
-export { Toggle, ToggleGroup };
+/** The ui-sdk Toggle with no recipe, for a control its own screen's stylesheet paints. */
+function PlainToggle(props: ComponentProps<typeof TogglePrimitive>) {
+  return <TogglePrimitive {...props} />;
+}
+
+export { PlainToggle, Toggle, ToggleGroup };

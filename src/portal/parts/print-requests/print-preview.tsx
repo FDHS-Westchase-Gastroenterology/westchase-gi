@@ -2,6 +2,7 @@
 
 import { startTransition, useEffect, useRef, useState } from "react";
 
+import { PlainButton } from "@/design/ui/button";
 import { readFullRecord } from "@/domains/requests/actions";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 import type { FullRecord } from "@/domains/requests/contract/record";
@@ -128,9 +129,9 @@ export function PrintPreview({
         {read?.kind === "unavailable" ? (
           <div className="wgi-print-paper-note" role="status">
             <p>The preview couldn&rsquo;t load.</p>
-            <button type="button" className="wgi-empty-clear" onClick={onRetry}>
+            <PlainButton className="wgi-empty-clear" onClick={onRetry}>
               Try again
-            </button>
+            </PlainButton>
           </div>
         ) : null}
         {read?.kind === "gone" ? (

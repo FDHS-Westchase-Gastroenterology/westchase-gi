@@ -160,7 +160,7 @@
     position: relative;
   }
 
-  .portal-account-menu > summary {
+  .portal-account-trigger {
     display: grid;
     width: 2.75rem;
     height: 2.75rem;
@@ -172,11 +172,12 @@
     color: var(--color-navy);
   }
 
-  .portal-account-menu > summary::-webkit-details-marker {
+  .portal-account-trigger::-webkit-details-marker {
     display: none;
   }
 
-  .portal-account-menu[open] > summary {
+  .portal-account-menu[open] > .portal-account-trigger,
+  .portal-account-trigger[data-open] {
     border-color: var(--color-teal-ink);
     background: var(--color-mint);
   }

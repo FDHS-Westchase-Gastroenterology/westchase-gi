@@ -5,8 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { ChevronDown, Search } from "@/design/icons";
-import { buttonVariants } from "@/design/ui/button-variants";
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/design/ui/collapsible";
+import {
+  Accordion,
+  AccordionHeader,
+  AccordionItem,
+  AccordionPanel,
+  AccordionTrigger,
+} from "@/design/ui/accordion";
+import { Button } from "@/design/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/design/ui/empty";
 import { Input } from "@/design/ui/input";
 import type { StaffRole } from "@/platform/session/roles";
@@ -44,29 +50,32 @@ function resolveTopicId(hash: string): string {
 
 function HelpTopicRow({
   topic,
-  open,
   onOpenChange,
-}: Readonly<{ topic: HelpTopic; open: boolean; onOpenChange: (open: boolean) => void }>) {
+}: Readonly<{ topic: HelpTopic; onOpenChange: (open: boolean) => void }>) {
   return (
-    <li id={topic.id} className="wgi-help-topic" data-testid="help-topic">
-      <Collapsible open={open} onOpenChange={onOpenChange}>
-        <h3 className="wgi-help-topic-heading">
-          <CollapsibleTrigger className="wgi-help-summary" data-help-trigger={topic.id}>
-            <span>{topic.title}</span>
-            <ChevronDown className="wgi-help-chevron" aria-hidden="true" />
-          </CollapsibleTrigger>
-        </h3>
-        <CollapsiblePanel>
-          <div className="wgi-help-detail" data-testid="help-topic-detail">
-            <HelpAnswer topic={topic} className="wgi-help-answer" />
-            <HelpSample sample={topic.sample} />
-            <Link href={topic.show.href} className="wgi-help-link">
-              {topic.show.label} ›
-            </Link>
-          </div>
-        </CollapsiblePanel>
-      </Collapsible>
-    </li>
+    <AccordionItem
+      value={topic.id}
+      onOpenChange={onOpenChange}
+      render={<li id={topic.id} />}
+      className="wgi-help-topic"
+      data-testid="help-topic"
+    >
+      <AccordionHeader className="wgi-help-topic-heading">
+        <AccordionTrigger className="wgi-help-summary" data-help-trigger={topic.id}>
+          <span>{topic.title}</span>
+          <ChevronDown className="wgi-help-chevron" aria-hidden="true" />
+        </AccordionTrigger>
+      </AccordionHeader>
+      <AccordionPanel>
+        <div className="wgi-help-detail" data-testid="help-topic-detail">
+          <HelpAnswer topic={topic} className="wgi-help-answer" />
+          <HelpSample sample={topic.sample} />
+          <Link href={topic.show.href} className="wgi-help-link">
+            {topic.show.label} ›
+          </Link>
+        </div>
+      </AccordionPanel>
+    </AccordionItem>
   );
 }
 
@@ -75,7 +84,7 @@ export function HelpContent({
   children,
 }: Readonly<{ role: StaffRole; children: ReactNode }>) {
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const [open, setOpen] = useState<string[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const visible = HELP_TOPICS.filter((topic) => helpTopicVisible(topic, role));
@@ -94,7 +103,7 @@ export function HelpContent({
       const topic = HELP_TOPICS.find((candidate) => candidate.id === id);
       if (topic === undefined || !helpTopicVisible(topic, role)) return;
       setQuery("");
-      setOpen((current) => new Set(current).add(id));
+      setOpen((current) => (current.includes(id) ? current : [...current, id]));
       requestAnimationFrame(() => {
         const row = document.getElementById(id);
         row?.scrollIntoView({ block: "start" });
@@ -110,13 +119,8 @@ export function HelpContent({
     };
   }, [role]);
 
-  function setTopicOpen(id: string, next: boolean) {
-    setOpen((current) => {
-      const updated = new Set(current);
-      if (next) updated.add(id);
-      else updated.delete(id);
-      return updated;
-    });
+  /* The address names the topic opened last, so it can be shared. */
+  function nameInAddress(id: string, next: boolean) {
     const url = new URL(window.location.href);
     if (next) url.hash = id;
     else if (resolveTopicId(url.hash) === id) url.hash = "";
@@ -166,8 +170,8 @@ export function HelpContent({
         {announcement}
       </p>
       <div className="wgi-help-layout">
-        <div className="wgi-help-topics">
-          {groups.length === 0 ? (
+        {groups.length === 0 ? (
+          <div className="wgi-help-topics">
             <Empty className="wgi-help-empty" data-testid="help-empty">
               <EmptyHeader>
                 <EmptyTitle>No topics match</EmptyTitle>
@@ -176,20 +180,28 @@ export function HelpContent({
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <button
-                  type="button"
-                  data-slot="button"
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => {
                     setQuery("");
+                    rootRef.current?.querySelector<HTMLElement>('input[type="search"]')?.focus();
                   }}
                 >
                   Clear search
-                </button>
+                </Button>
               </EmptyContent>
             </Empty>
-          ) : (
-            groups.map(({ group, topics }) => (
+          </div>
+        ) : (
+          <Accordion
+            className="wgi-help-topics"
+            multiple
+            hiddenUntilFound
+            value={open}
+            onValueChange={setOpen}
+          >
+            {groups.map(({ group, topics }) => (
               <section
                 key={group.id}
                 className="wgi-help-group"
@@ -204,17 +216,16 @@ export function HelpContent({
                     <HelpTopicRow
                       key={topic.id}
                       topic={topic}
-                      open={open.has(topic.id)}
                       onOpenChange={(next) => {
-                        setTopicOpen(topic.id, next);
+                        nameInAddress(topic.id, next);
                       }}
                     />
                   ))}
                 </ul>
               </section>
-            ))
-          )}
-        </div>
+            ))}
+          </Accordion>
+        )}
         <aside className="wgi-help-aside" aria-label="More help">
           {children}
         </aside>

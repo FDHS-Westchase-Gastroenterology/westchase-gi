@@ -479,8 +479,8 @@
        where a duration can never outrank the reset above. The property
        lists stay there; the durations live here. */
     .release-summary,
-    .release-summary[data-open="true"] {
-      transition-duration: var(--pm-reduced-duration, 120ms), 0s !important;
+    .release-summary[data-ending-style] {
+      transition-duration: var(--pm-reduced-duration, 120ms) !important;
     }
 
     .release-signal :where(.release-signal__list, .release-signal__row, .release-signal__check) {
@@ -1683,10 +1683,6 @@
      than a literal object or celebration. Re-entry stays crisp and
      utility-like. Expanded surfaces are anchored overlays, so the queue never
      jumps while the briefing opens. */
-  .portal-release-home {
-    z-index: var(--z-dropdown);
-  }
-
   .release-open-button,
   .release-quick-button,
   .release-icon-button {
@@ -1870,59 +1866,41 @@
   }
 
   .release-summary {
-    position: absolute;
-    inset-inline-end: 0;
-    top: calc(100% + 0.55rem);
-    z-index: var(--z-dropdown);
-    width: min(42rem, 100%);
-    max-height: min(70dvh, 38rem);
-    overflow-y: auto;
-    border-radius: var(--radius-lg);
-    background: white;
+    width: min(42rem, var(--anchor-width), calc(100vw - 2.5rem));
+    max-height: min(70dvh, 38rem, var(--available-height));
     padding: clamp(1.25rem, 3vw, 1.75rem);
     color: var(--color-body);
-    box-shadow: 0 28px 70px -30px oklch(0.22 0.05 248 / 0.68);
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transform: translate3d(0, -8px, 0) scaleY(0.96);
+    font: inherit;
     transform-origin: top right;
     transition:
-      opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
-      transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
-      visibility 0s linear 180ms;
-  }
-
-  .release-summary[data-open="true"] {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-    transform: none;
-    transition:
       opacity 180ms cubic-bezier(0.23, 1, 0.32, 1),
-      transform 240ms cubic-bezier(0.23, 1, 0.32, 1),
-      visibility 0s linear 0s;
+      transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
   }
 
-  .release-summary[data-animate="false"] {
-    transition: none;
+  .release-summary[data-starting-style],
+  .release-summary[data-ending-style] {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scaleY(0.96);
+  }
+
+  .release-summary[data-ending-style] {
+    transition-duration: 150ms, 180ms;
   }
 
   .release-summary__row {
-    opacity: 0;
-    transform: translate3d(0, -5px, 0);
     transition:
       opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
       transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
-  }
-
-  .release-summary[data-open="true"] .release-summary__row {
-    opacity: 1;
-    transform: none;
     transition-delay: calc(var(--release-row) * 35ms + 70ms);
   }
 
-  .release-summary[data-animate="false"] .release-summary__row {
+  .release-summary[data-starting-style] .release-summary__row {
+    opacity: 0;
+    transform: translate3d(0, -5px, 0);
+  }
+
+  .release-summary[data-instant],
+  .release-summary[data-instant] .release-summary__row {
     transition: none;
   }
 
@@ -1949,16 +1927,12 @@
     transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
   }
 
-  .release-quick-button[data-open="true"] .release-quick-chevron {
+  .release-quick-button[data-open] .release-quick-chevron {
     transform: rotate(180deg);
   }
 
   .release-quick-button[data-animate="false"] .release-quick-chevron {
     transition: none;
-  }
-
-  .portal-release-utility .release-summary {
-    width: min(42rem, calc(100vw - 2.5rem));
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -1985,23 +1959,21 @@
       justify-content: space-between;
     }
 
-    .portal-release-utility .release-summary {
-      inset-inline: 1.25rem;
-      width: auto;
+    .release-summary {
       transform-origin: top center;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .release-summary,
-    .release-summary[data-open="true"] {
+    .release-summary:is([data-starting-style], [data-ending-style]) {
       transform: none;
       /* Duration lives in the @layer base reduced-motion block. */
-      transition-property: opacity, visibility;
+      transition-property: opacity;
     }
 
     .release-summary__row,
-    .release-summary[data-open="true"] .release-summary__row {
+    .release-summary[data-starting-style] .release-summary__row {
       opacity: 1;
       transform: none;
       transition: none;

@@ -1201,31 +1201,28 @@ button.settings-closure {
 
 @media (hover: hover) and (pointer: fine) {
   a.settings-software-link:hover,
-  .settings-software-details > summary:hover .settings-software-link {
+  .settings-software-details > button:hover .settings-software-link {
     text-decoration: underline;
     text-underline-offset: 2px;
   }
 }
 
-/* Maintainer access is a disclosure whose summary is the row itself. */
-.settings-software-details > summary {
+/* Maintainer access is a disclosure whose trigger is the row itself. */
+.settings-software-details > button {
+  width: 100%;
   cursor: pointer;
-  list-style: none;
+  text-align: start;
   transition: background-color var(--motion-micro-duration) var(--motion-exit);
 }
 
-.settings-software-details > summary::-webkit-details-marker {
-  display: none;
-}
-
 @media (hover: hover) and (pointer: fine) {
-  .settings-software-details > summary:hover {
+  .settings-software-details > button:hover {
     background: var(--wgi-surface);
   }
 }
 
-.settings-software-details[open] .settings-software-when-closed,
-.settings-software-details:not([open]) .settings-software-when-open {
+.settings-software-details[data-open] .settings-software-when-closed,
+.settings-software-details:not([data-open]) .settings-software-when-open {
   display: none;
 }
 
@@ -1233,7 +1230,7 @@ button.settings-closure {
   transition: transform var(--motion-fast-duration) var(--motion-standard);
 }
 
-.settings-software-details[open] .settings-software-chevron {
+.settings-software-details[data-open] .settings-software-chevron {
   transform: rotate(90deg);
 }
 
@@ -1302,7 +1299,7 @@ button.settings-closure {
 button.settings-closure:active,
 .settings-location-map:active .settings-location-maps-chip,
 .settings-role-pill.is-menu:active,
-.settings-software-details > summary:active {
+.settings-software-details > button:active {
   background: var(--color-slate-100);
 }
 
@@ -1328,7 +1325,7 @@ a.settings-software-link:focus-visible {
 .settings-row-more:focus-visible,
 .settings-type-grip:focus-visible,
 .settings-location-map:focus-visible,
-.settings-software-details > summary:focus-visible {
+.settings-software-details > button:focus-visible {
   outline: 2px solid var(--color-teal-700);
   outline-offset: -2px;
 }

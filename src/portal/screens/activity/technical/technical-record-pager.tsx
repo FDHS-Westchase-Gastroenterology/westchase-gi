@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
-import { buttonVariants } from "@/design/ui/button-variants";
+import { Pagination, PaginationNext, PaginationPrevious } from "@/design/ui/pagination";
 import {
   TECHNICAL_RECORD_SUMMARY_ID,
   technicalRecordHref,
@@ -60,21 +60,20 @@ export function TechnicalRecordPager({
   const baseHref = `/admin/audit?${params.toString()}`;
 
   return (
-    <nav
+    <Pagination
       aria-label="Activity log pages"
-      className="flex items-center gap-3"
       data-testid="audit-pagination"
+      page={page}
+      pageCount={totalPages}
+      getHref={(target) => technicalRecordHref(baseHref, target)}
+      onPageChange={focusSummaryAfterNavigate}
     >
       {page > 1 ? (
-        <Link
-          href={technicalRecordHref(baseHref, page - 1)}
-          rel="prev"
-          data-slot="button"
-          className={buttonVariants({ variant: "outline" })}
-          onNavigate={focusSummaryAfterNavigate}
+        <PaginationPrevious
+          render={<Link rel="prev" href={technicalRecordHref(baseHref, page - 1)} />}
         >
           Previous
-        </Link>
+        </PaginationPrevious>
       ) : null}
       <span
         aria-live="polite"
@@ -84,16 +83,10 @@ export function TechnicalRecordPager({
         Page {page} of {totalPages}
       </span>
       {page < totalPages ? (
-        <Link
-          href={technicalRecordHref(baseHref, page + 1)}
-          rel="next"
-          data-slot="button"
-          className={buttonVariants({ variant: "outline" })}
-          onNavigate={focusSummaryAfterNavigate}
-        >
+        <PaginationNext render={<Link rel="next" href={technicalRecordHref(baseHref, page + 1)} />}>
           Next
-        </Link>
+        </PaginationNext>
       ) : null}
-    </nav>
+    </Pagination>
   );
 }

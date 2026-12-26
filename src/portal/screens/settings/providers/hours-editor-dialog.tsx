@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Plus, X } from "@/design/icons";
+import { PlainButton } from "@/design/ui/button";
 import { DayCalendar } from "@/design/ui/calendar-pickers";
 import { Checkbox } from "@/design/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
@@ -164,14 +165,13 @@ function BlockRow({
         />
       )}
       {onRemove === null ? null : (
-        <button
-          type="button"
+        <PlainButton
           className="settings-row-more"
           aria-label={`Remove ${day}'s later hours`}
           onClick={onRemove}
         >
           <X aria-hidden="true" className="size-3.5" />
-        </button>
+        </PlainButton>
       )}
     </div>
   );
@@ -294,8 +294,7 @@ function DayEditor({
           />
         ))}
         {later === null || blocks.length >= 3 ? null : (
-          <button
-            type="button"
+          <PlainButton
             className="settings-text-command self-start"
             onClick={() => {
               onChange([...blocks, later]);
@@ -303,7 +302,7 @@ function DayEditor({
           >
             <Plus aria-hidden="true" className="size-3.5" />
             Add hours later in the day
-          </button>
+          </PlainButton>
         )}
         {first === undefined ? null : (
           <label className="settings-hours-follow">

@@ -1,16 +1,18 @@
 "use client";
 
-import type { MouseEvent, ReactNode } from "react";
+import { Fragment } from "react";
+import type { ReactNode } from "react";
 
-import { Check, ChevronRight, Minus } from "@/design/icons";
+import { Check, ChevronRight } from "@/design/icons";
+import { PlainButton } from "@/design/ui/button";
+import { Checkbox, CheckboxGroup } from "@/design/ui/checkbox";
+import { PlainToggle } from "@/design/ui/toggle-group";
 import type { FilterKey, MultiSelectFilterParam } from "@/domains/requests/contract/filters";
 
 import "./request-filters.css";
 
 /* The editor's option rows: the checkable tick row ("Any …", Received
    presets, Custom range) and the multi-select checkbox rows. */
-
-const BOX_MARK = { width: 10, height: 10, strokeWidth: 3.2 };
 
 type SetParam = (key: FilterKey, raw: string | null) => void;
 
@@ -25,23 +27,22 @@ export function TickRow({
   checked: boolean;
   muted?: boolean;
   chevron?: boolean;
-  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  onClick: () => void;
 }>) {
   return (
     <div className="wgi-editor-opt">
-      <button
-        type="button"
+      <PlainToggle
         data-muted={muted ? "true" : undefined}
         className="wgi-editor-row"
-        aria-pressed={checked}
-        onClick={onClick}
+        pressed={checked}
+        onPressedChange={onClick}
       >
         <span aria-hidden="true" className="wgi-editor-tick">
           {checked ? <Check width={13} height={13} strokeWidth={2.6} /> : null}
         </span>
         {label}
         {chevron ? <ChevronRight data-chevron="true" width={14} height={14} /> : null}
-      </button>
+      </PlainToggle>
     </div>
   );
 }
@@ -64,51 +65,30 @@ export function MultiSelectRows({
   setParam: SetParam;
 }>) {
   const allValues = def.options.map((option) => option.value);
+  const familyOf = new Map(def.options.map((option) => [option.value, option.group]));
   const decoded = raw === null ? null : def.decode(raw);
   /* `selected` keeps option order; the Set answers membership in the rows. */
   const selected = decoded === null || decoded.length === allValues.length ? allValues : decoded;
   const selectedSet = new Set(selected);
   const allChecked = selected.length === allValues.length;
 
-  const commit = (next: readonly string[]) => {
+  const commit = (picked: readonly string[]) => {
+    const pickedSet = new Set(picked);
+    const next = allValues.filter((value) => pickedSet.has(value));
     setParam(
       def.key,
       next.length === 0 || next.length === allValues.length ? null : def.encode(next),
     );
   };
 
-  const row = (id: string, label: string, values: readonly string[], depth: 0 | 1): ReactNode => {
-    const own = new Set(values);
-    const checkedCount = values.filter((value) => selectedSet.has(value)).length;
-    const checked = checkedCount === values.length;
-    const mixed = !checked && checkedCount > 0;
+  /* `box` is the row's checkbox; pressing the label picks `values` alone. */
+  const row = (label: string, values: readonly string[], box: ReactNode, depth: 0 | 1 = 0) => {
+    const checked = values.every((value) => selectedSet.has(value));
     const sole = checked && selected.length === values.length;
     return (
-      <div key={id} className="wgi-editor-opt" data-multi="true" data-depth={depth || undefined}>
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={mixed ? "mixed" : checked}
-          aria-label={`${checked ? "Uncheck" : "Check"} ${label}`}
-          className="wgi-editor-check"
-          onClick={() => {
-            commit(
-              checked
-                ? selected.filter((value) => !own.has(value))
-                : allValues.filter((value) => selectedSet.has(value) || own.has(value)),
-            );
-          }}
-        >
-          <span
-            aria-hidden="true"
-            className="wgi-editor-box"
-            data-checked={checked || mixed || undefined}
-          >
-            {checked ? <Check {...BOX_MARK} /> : mixed ? <Minus {...BOX_MARK} /> : null}
-          </span>
-        </button>
-        <button
-          type="button"
+      <div className="wgi-editor-opt" data-multi="true" data-depth={depth || undefined}>
+        {box}
+        <PlainButton
           className="wgi-editor-row"
           aria-label={sole ? `${label}: Check all` : `${label}: Only`}
           onClick={() => {
@@ -116,7 +96,7 @@ export function MultiSelectRows({
           }}
         >
           {label}
-        </button>
+        </PlainButton>
         <span aria-hidden="true" className="wgi-editor-quick" data-target="check">
           {checked ? "Uncheck" : "Check"}
         </span>
@@ -127,7 +107,48 @@ export function MultiSelectRows({
     );
   };
 
+  const optionRow = (option: MultiSelectFilterParam["options"][number], depth: 0 | 1 = 0) => (
+    <Fragment key={option.value}>
+      {row(
+        option.label,
+        [option.value],
+        <Checkbox className="wgi-editor-box" value={option.value} aria-label={option.label} />,
+        depth,
+      )}
+    </Fragment>
+  );
+
   const matches = (label: string) => label.toLowerCase().includes(q);
+
+  /* A family is one group of its own: the parent's box answers for every
+     member, shown or searched away. A search for the parent keeps them all. */
+  const familyRows = (group: MultiSelectFilterParam["groups"][number]) => {
+    const members = def.options.filter((option) => option.group === group.value);
+    const values = members.map((member) => member.value);
+    const shown = matches(group.label)
+      ? members
+      : members.filter((member) => matches(member.label));
+    if (shown.length === 0) return null;
+    return (
+      <CheckboxGroup
+        key={group.value}
+        aria-label={group.label}
+        allValues={values}
+        value={values.filter((value) => selectedSet.has(value))}
+        onValueChange={(next) => {
+          const others = selected.filter((value) => familyOf.get(value) !== group.value);
+          commit([...others, ...next]);
+        }}
+      >
+        {row(
+          group.label,
+          values,
+          <Checkbox className="wgi-editor-box" parent aria-label={group.label} />,
+        )}
+        {shown.map((member) => optionRow(member, 1))}
+      </CheckboxGroup>
+    );
+  };
 
   return (
     <>
@@ -139,34 +160,13 @@ export function MultiSelectRows({
           commit(allValues);
         }}
       />
-      {def.options.flatMap((option, index) => {
-        const group =
-          option.group === undefined
-            ? undefined
-            : def.groups.find((candidate) => candidate.value === option.group);
-        if (group === undefined)
-          return matches(option.label) ? [row(option.value, option.label, [option.value], 0)] : [];
-        /* A search for the parent keeps its whole family in view. */
-        const members = def.options.filter((candidate) => candidate.group === group.value);
-        const familyShown = matches(group.label);
-        const child =
-          familyShown || matches(option.label)
-            ? [row(option.value, option.label, [option.value], 1)]
-            : [];
-        if (def.options[index - 1]?.group === group.value) return child;
-        const parentShown = familyShown || members.some((member) => matches(member.label));
-        const parent = parentShown
-          ? [
-              row(
-                group.value,
-                group.label,
-                members.map((member) => member.value),
-                0,
-              ),
-            ]
-          : [];
-        return [...parent, ...child];
-      })}
+      <CheckboxGroup aria-label={def.label} value={[...selected]} onValueChange={commit}>
+        {def.options.map((option, index) => {
+          const group = def.groups.find((candidate) => candidate.value === option.group);
+          if (group === undefined) return matches(option.label) ? optionRow(option) : null;
+          return def.options[index - 1]?.group === group.value ? null : familyRows(group);
+        })}
+      </CheckboxGroup>
     </>
   );
 }

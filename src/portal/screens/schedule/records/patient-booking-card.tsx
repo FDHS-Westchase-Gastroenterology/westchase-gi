@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 
 import { Phone, Plus, X } from "@/design/icons";
-import { Button } from "@/design/ui/button";
+import { Button, PlainButton } from "@/design/ui/button";
 import { Popover, PopoverContent } from "@/design/ui/popover";
 import type { SchedulePatientRecord } from "@/domains/patients/actions";
 import { practiceLocalDay } from "@/platform/time/week-calendar";
@@ -144,14 +144,13 @@ function PatientBookingCard({
             {patient.name}
           </p>
           <p className="wgi-record-pref">Another visit</p>
-          <button
-            type="button"
+          <PlainButton
             className="wgi-record-close"
             aria-label="Close booking card"
             onClick={onClose}
           >
             <X width={16} height={16} />
-          </button>
+          </PlainButton>
         </div>
         {phone.tel === null ? null : (
           <a href={phone.tel} className="wgi-record-call" data-ui-redact="patient-contact">

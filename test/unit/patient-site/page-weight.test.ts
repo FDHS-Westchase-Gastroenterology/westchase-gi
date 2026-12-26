@@ -93,9 +93,10 @@ void describe("patient page weight", () => {
   });
 
   void it("does not prefetch the patient site from the staff portal", () => {
-    const links =
-      source("src/portal/parts/shell/portal-frame.tsx").match(/<Link href="\/"[^>]*>/g) ?? [];
-    assert.equal(links.length, 2);
+    const links = ["portal-frame.tsx", "navigation/account-menu.tsx"].flatMap(
+      (file) => source(`src/portal/parts/shell/${file}`).match(/<Link href="\/"[^>]*>/g) ?? [],
+    );
+    assert.equal(links.length, 3);
     for (const link of links) assert.match(link, /prefetch=\{false\}/);
   });
 });

@@ -5,7 +5,7 @@ import type { RefObject } from "react";
 
 import { Activity, Calendar, ChevronDown, Search } from "@/design/icons";
 import { Avatar, AvatarFallback } from "@/design/ui/avatar";
-import { Button } from "@/design/ui/button";
+import { Button, PlainButton } from "@/design/ui/button";
 import {
   Empty,
   EmptyContent,
@@ -333,9 +333,9 @@ function ActivityDays({
           {log.moreFailed ? (
             <p className="wgi-activity-more-error" data-testid="activity-more-error">
               The next changes could not be loaded.{" "}
-              <button type="button" className="wgi-activity-clear" onClick={onMore}>
+              <PlainButton className="wgi-activity-clear" onClick={onMore}>
                 Try again
-              </button>
+              </PlainButton>
             </p>
           ) : (
             <Button
@@ -362,14 +362,13 @@ export function ActivityHiddenLine({
   return (
     <p className="wgi-activity-hidden" data-testid="activity-hidden">
       {hidden.toLocaleString("en-US")} hidden by these filters ·{" "}
-      <button
-        type="button"
+      <PlainButton
         className="wgi-activity-clear"
         data-testid="activity-clear-all"
         onClick={onClear}
       >
         Clear all
-      </button>
+      </PlainButton>
     </p>
   );
 }

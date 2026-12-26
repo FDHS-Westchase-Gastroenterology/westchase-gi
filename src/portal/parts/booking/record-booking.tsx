@@ -2,7 +2,7 @@
 
 import { Loader2Icon } from "lucide-react";
 
-import { Button } from "@/design/ui/button";
+import { Button, PlainButton } from "@/design/ui/button";
 import {
   Select,
   SelectContent,
@@ -202,8 +202,7 @@ export function BookButton({
 }: Readonly<{ booking: RecordBooking; locked: boolean }>) {
   const { book, command } = booking;
   return (
-    <button
-      type="button"
+    <PlainButton
       className="wgi-record-save"
       data-tour="home-card-booking"
       disabled={locked || command === null}
@@ -219,6 +218,6 @@ export function BookButton({
       ) : (
         "Book"
       )}
-    </button>
+    </PlainButton>
   );
 }
