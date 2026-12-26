@@ -41,6 +41,7 @@ function TourCard({ role }: Readonly<{ role: StaffRole }>) {
               aria-describedby={both ? `help-tour-${tour}` : undefined}
               variant={place === 0 ? "outline" : "ghost-light"}
               size="sm"
+              className="text-[0.98rem] leading-none"
             >
               {both ? `Start the ${TOUR_LABELS[tour].toLowerCase()}` : "Start the tour"}
             </Button>

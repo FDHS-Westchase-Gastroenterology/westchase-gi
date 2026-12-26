@@ -93,6 +93,11 @@ const publicCaptures = [
     afterReady: async (page) => {
       await page.getByRole("button", { name: "Menu", exact: true }).click();
       await page.getByRole("button", { name: "Close", exact: true }).waitFor();
+      /* With reduced motion the drawer fades in. */
+      await page.waitForFunction(() => {
+        const menu = document.querySelector('[data-slot="drawer-content"]');
+        return menu !== null && getComputedStyle(menu).opacity === "1";
+      });
     },
   }),
   publicCapture("mobile", "en-procedure-prep", "/en/procedure-prep", { locale: "en" }),

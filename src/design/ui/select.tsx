@@ -33,7 +33,7 @@ function Select<Value = string>({
 }
 
 const triggerVariants = cva(
-  "flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-sm border-[1.5px] border-input bg-background px-4 py-3 text-left text-base text-foreground outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive data-placeholder:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-sm border-[1.5px] border-line-2 bg-white px-4 py-3 text-left text-base text-foreground outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive data-placeholder:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       motion: {
