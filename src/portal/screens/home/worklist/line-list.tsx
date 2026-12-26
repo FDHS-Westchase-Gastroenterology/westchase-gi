@@ -60,7 +60,8 @@ interface LineListProps {
 
 /** The first and last row fully inside the viewport, below the sticky header, 1-based. */
 function visibleRange(viewport: HTMLElement, table: HTMLTableElement): readonly [number, number] {
-  const rows = table.querySelectorAll<HTMLTableRowElement>("tbody > tr");
+  /* The list's own rows: an open card's calendar is a table inside one of them. */
+  const rows = [...(table.tBodies.item(0)?.rows ?? [])];
   const bounds = viewport.getBoundingClientRect();
   const top = bounds.top + (table.tHead?.offsetHeight ?? 0) - 1;
   const bottom = bounds.bottom + 1;
