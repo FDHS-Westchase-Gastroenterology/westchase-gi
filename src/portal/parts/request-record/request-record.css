@@ -360,6 +360,15 @@
   grid-area: foot;
 }
 
+/* Where the card is taller than the space beside its row it scrolls, and
+   the footer, with Save in it, stays along the lower edge. */
+.wgi-record-card .wgi-record-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--wgi-surface);
+}
+
 /* The full record's toggle — Open, then Hide — as a link: command navy
    ink and a chevron, no fill until hover. Its open state wears the working
    row's deeper mint, so row, toggle and sheet share one tint. */
