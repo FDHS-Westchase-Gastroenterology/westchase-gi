@@ -1,8 +1,4 @@
-import type { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
-
 import type { ChangeDetails, PopoverOpenChangeReason } from "@/design/ui/controllers";
-
-type SheetChangeDetails = SheetPrimitive.Root.ChangeEventDetails;
 
 /* The surfaces that share the screen, and the rules for dismissing each.
    The full-record sheet is the record's inspector — undimmed and
@@ -14,19 +10,17 @@ type SheetChangeDetails = SheetPrimitive.Root.ChangeEventDetails;
    closes the sheet, the companion without a draft. Dismissing the card
    is never the side effect of a key pressed elsewhere. */
 
-/** The sheet's popup. */
-export const SHEET = '[data-slot="sheet-content"]';
+/** The sheet. */
+const SHEET = '[data-slot="drawer-content"].wgi-sheet';
 /** The commands along the foot of a Schedule record's sheet, which the card
     opened from them stands beside. */
 export const SHEET_FOOT = ".wgi-sheet-foot";
-/** The record card's popup. */
-export const CARD = '[data-slot="popover-content"].wgi-record-card';
-/** The card that is open: `data-open` keeps a card on its way out — another
-    row's card took over — from being measured or focused. */
-export const OPEN_CARD = `${CARD}[data-open]`;
+/** The record card. */
+const CARD = '[data-slot="popover-content"].wgi-record-card';
 /** The button inside the open card that toggles the sheet; focus returns
-    to it when the sheet closes while the card is still up. */
-export const CARD_BUTTON = `${OPEN_CARD} .wgi-record-full`;
+    to it when the sheet closes while the card is still up. `data-open`
+    leaves out a card on its way out, when another row's took over. */
+export const CARD_BUTTON = `${CARD}[data-open] .wgi-record-full`;
 
 /** The first-sign-in tour's tip (tour-runner.tsx, issue #358), which points
     at the card while it is open: Next, Skip and its own Escape are the
@@ -72,22 +66,9 @@ export function cardStaysOpen(
   return false;
 }
 
-/** The history's row popover (full-record-history.tsx). */
-export const HISTORY_POPOVER = ".wgi-history-popover";
-
-/** True when the sheet declines an Escape: a history popover is up, open
-    or on its way out, and the key is its. Both listen on the document, so
-    without this one press would close the popover and the sheet under it;
-    the popover goes first and the sheet takes the next Escape. */
-export function sheetStaysOpen(details: SheetChangeDetails): boolean {
-  return details.reason === "escape-key" && document.querySelector(HISTORY_POPOVER) !== null;
-}
-
-/* A close is keyboard-initiated on Escape, or when the close button was
-   pressed with Enter or Space (a click with no pointer behind it). */
-export function closedByKeyboard(details: SheetChangeDetails): boolean {
-  if (details.reason === "escape-key") return true;
-  if (details.reason !== "close-press") return false;
-  const { event } = details;
-  return event instanceof KeyboardEvent || (event instanceof MouseEvent && event.detail === 0);
+/** True when the Escape the card declined found focus in neither surface.
+    The card, opened over the page, is the only one that hears that key, so
+    its row passes it on; an Escape inside the sheet reaches the sheet. */
+export function escapeIsForSheet({ reason }: ChangeDetails<PopoverOpenChangeReason>): boolean {
+  return reason === "escape-key" && !focusWithin(`${SHEET}, ${CARD}, ${TOUR_TIP}`);
 }

@@ -1,11 +1,8 @@
 "use client";
 
+import { bindDrag } from "@ui-sdk/core";
 import { useEffect, useRef, useState } from "react";
-import type {
-  MouseEvent as ReactMouseEvent,
-  PointerEvent as ReactPointerEvent,
-  RefObject,
-} from "react";
+import type { PointerEvent as ReactPointerEvent, RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { CalendarX, CircleAlert } from "@/design/icons";
@@ -26,8 +23,9 @@ import "./schedule-day.css";
    before the drop, and a refused drop returns the item to where it came
    from.
 
-   - A press becomes a drag after 4px of travel, so a click still opens the
-     card; the click that ends a drag is swallowed.
+   - The ui-sdk's bindDrag follows the pointer. A press becomes a drag after
+     4px of travel, so a click still opens the card; the click that ends a
+     drag is swallowed.
    - Mouse and pen only. Touch scrolls the grid; Reschedule on the card is
      the keyboard's and touch's path to the same move.
    - The grid answers what it can see at once (the card's own time, a time
@@ -54,7 +52,6 @@ interface Lifted {
 
 interface Session {
   readonly cell: DayAppointmentCell;
-  readonly pointerId: number;
   readonly startX: number;
   readonly startY: number;
   readonly grabY: number;
@@ -70,7 +67,6 @@ interface Session {
   /** Released over a time the server has not answered for yet: the card waits there. */
   dropped: boolean;
   askTimer: number | null;
-  stop: () => void;
 }
 
 export interface DayDropHandler {
@@ -82,7 +78,6 @@ export interface DayDrag {
   readonly target: DropTarget | null;
   readonly cardRef: RefObject<HTMLDivElement | null>;
   readonly onPointerDown: (event: ReactPointerEvent<HTMLElement>, cell: DayAppointmentCell) => void;
-  readonly onClickCapture: (event: ReactMouseEvent<HTMLElement>) => void;
 }
 
 function verdictFromAnswer(answer: Awaited<ReturnType<typeof canPlaceAppointment>>): DropVerdict {
@@ -90,6 +85,11 @@ function verdictFromAnswer(answer: Awaited<ReturnType<typeof canPlaceAppointment
   return answer.placeable
     ? { kind: "open" }
     : { kind: "refused", refusal: answer.refusal, conflictId: answer.conflictId };
+}
+
+/** Forgets the question a resting card was about to ask. */
+function dropQuestion(live: Session | null): void {
+  if (live?.askTimer != null) window.clearTimeout(live.askTimer);
 }
 
 export function useDayDrag({
@@ -107,7 +107,7 @@ export function useDayDrag({
   const [target, setTarget] = useState<DropTarget | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const session = useRef<Session | null>(null);
-  const swallowClick = useRef(false);
+  const letGo = useRef<(() => void) | null>(null);
   const lifts = useRef(0);
   /* The listeners outlive a render; they read the latest day and handlers here. */
   const latest = useRef({ view, onLift, onDrop });
@@ -117,7 +117,8 @@ export function useDayDrag({
 
   useEffect(
     () => () => {
-      session.current?.stop();
+      letGo.current?.();
+      dropQuestion(session.current);
     },
     [],
   );
@@ -217,9 +218,7 @@ export function useDayDrag({
   }
 
   function end() {
-    const live = session.current;
-    if (live === null) return;
-    live.stop();
+    dropQuestion(session.current);
     session.current = null;
     setTarget(null);
   }
@@ -258,7 +257,7 @@ export function useDayDrag({
   function drop() {
     const live = session.current;
     if (live === null) return;
-    live.stop();
+    dropQuestion(live);
     live.dropped = true;
     if (live.target?.verdict.kind === "checking") {
       if (!live.asking) ask();
@@ -286,99 +285,59 @@ export function useDayDrag({
   }
 
   function onPointerDown(event: ReactPointerEvent<HTMLElement>, cell: DayAppointmentCell) {
-    swallowClick.current = false;
     if (!cell.movable || event.button !== 0 || event.pointerType === "touch") return;
     // A card still gliding home does not hold the next press: the new lift replaces it.
     if (session.current !== null) return;
     const handle = event.currentTarget;
     const block = handle.parentElement;
     if (block === null) return;
-    const { pointerId, clientX: startX, clientY: startY } = event;
-    const controller = new AbortController();
-    const { signal } = controller;
-    let dragging = false;
+    const { clientX: startX, clientY: startY } = event;
 
-    const move = (moved: PointerEvent) => {
-      if (moved.pointerId !== pointerId) return;
-      if (!dragging) {
-        if (Math.hypot(moved.clientX - startX, moved.clientY - startY) < DRAG_SLOP) return;
-        dragging = true;
-        begin();
-      }
-      moved.preventDefault();
-      follow(moved.clientX, moved.clientY);
-    };
-    const up = (released: PointerEvent) => {
-      if (released.pointerId !== pointerId) return;
-      if (!dragging) {
-        stop();
-        return;
-      }
-      swallowClick.current = true;
-      if (released.type === "pointercancel") sendHome();
-      else drop();
-    };
-    const key = (pressed: KeyboardEvent) => {
-      if (pressed.key !== "Escape" || !dragging) return;
-      pressed.preventDefault();
-      pressed.stopPropagation();
-      swallowClick.current = true;
-      sendHome();
-    };
-    function stop() {
-      controller.abort();
-      const live = session.current;
-      if (live?.askTimer != null) window.clearTimeout(live.askTimer);
-      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
-    }
-    function begin() {
-      const box = block!.getBoundingClientRect();
-      handle.setPointerCapture(pointerId);
-      session.current = {
-        cell,
-        pointerId,
-        startX,
-        startY,
-        grabY: startY - box.top,
-        block: block!,
-        read: readWeekAppointment(cell.id).catch((): WeekAppointmentOutcome => ({
-          ok: false,
-          code: "unavailable",
-        })),
-        answers: new Map(),
-        ineligible: new Set(),
-        target: null,
-        dx: 0,
-        dy: 0,
-        asking: false,
-        dropped: false,
-        askTimer: null,
-        stop,
-      };
-      latest.current.onLift();
-      lifts.current += 1;
-      setLifted({
-        cell,
-        rect: { left: box.left, top: box.top, width: box.width, height: box.height },
-        host: handle.ownerDocument.body,
-        lift: lifts.current,
-      });
-    }
-
-    window.addEventListener("pointermove", move, { signal });
-    window.addEventListener("pointerup", up, { signal });
-    window.addEventListener("pointercancel", up, { signal });
-    window.addEventListener("keydown", key, { capture: true, signal });
+    letGo.current = bindDrag(handle, event.nativeEvent, {
+      threshold: DRAG_SLOP,
+      cancelOnEscape: true,
+      onStart() {
+        const box = block.getBoundingClientRect();
+        session.current = {
+          cell,
+          startX,
+          startY,
+          grabY: startY - box.top,
+          block,
+          read: readWeekAppointment(cell.id).catch((): WeekAppointmentOutcome => ({
+            ok: false,
+            code: "unavailable",
+          })),
+          answers: new Map(),
+          ineligible: new Set(),
+          target: null,
+          dx: 0,
+          dy: 0,
+          asking: false,
+          dropped: false,
+          askTimer: null,
+        };
+        latest.current.onLift();
+        lifts.current += 1;
+        setLifted({
+          cell,
+          rect: { left: box.left, top: box.top, width: box.width, height: box.height },
+          host: handle.ownerDocument.body,
+          lift: lifts.current,
+        });
+      },
+      onMove({ x, y }) {
+        follow(x, y);
+      },
+      onEnd(_event, canceled) {
+        letGo.current = null;
+        if (canceled) sendHome();
+        else drop();
+      },
+    });
   }
 
-  function onClickCapture(event: ReactMouseEvent<HTMLElement>) {
-    if (!swallowClick.current) return;
-    swallowClick.current = false;
-    event.preventDefault();
-    event.stopPropagation();
-  }
-
-  return { lifted, target, cardRef, onPointerDown, onClickCapture };
+  return { lifted, target, cardRef, onPointerDown };
 }
 
 function toneOf(verdict: Readonly<DropVerdict>): "checking" | "open" | "booked" | "refused" {

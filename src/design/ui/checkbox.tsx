@@ -1,6 +1,10 @@
 "use client";
 
-import { CheckboxIndicator, Checkbox as CheckboxPrimitive } from "@ui-sdk/react/checkbox";
+import {
+  CheckboxGroup as CheckboxGroupPrimitive,
+  CheckboxIndicator,
+  Checkbox as CheckboxPrimitive,
+} from "@ui-sdk/react/checkbox";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
@@ -64,4 +68,9 @@ function Checkbox({
   );
 }
 
-export { Checkbox };
+/** Checkboxes sharing one list of values; the one marked `parent` checks them all. */
+function CheckboxGroup(props: ComponentProps<typeof CheckboxGroupPrimitive>) {
+  return <CheckboxGroupPrimitive {...props} />;
+}
+
+export { Checkbox, CheckboxGroup };

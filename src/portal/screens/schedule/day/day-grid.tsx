@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 
 import { Check } from "@/design/icons";
+import { PlainButton } from "@/design/ui/button";
 import type { PopoverController } from "@/design/ui/controllers";
 import { PopoverTrigger } from "@/design/ui/popover";
 import { practiceTime } from "@/platform/time/week-calendar";
@@ -334,7 +335,6 @@ function DayCellView({
         onPointerDown={(event) => {
           drag.onPointerDown(event, cell);
         }}
-        onClickCapture={drag.onClickCapture}
         payload={{ kind: "appointment", cell }}
         className="wgi-dayview-block-open"
         data-appointment={cell.id}
@@ -349,8 +349,7 @@ function DayCellView({
         {cell.tag === null ? null : <span className="wgi-dayview-block-tag">{cell.tag}</span>}
       </PopoverTrigger>
       {offer ? (
-        <button
-          type="button"
+        <PlainButton
           className="wgi-dayview-checkin"
           tabIndex={active ? 0 : -1}
           disabled={checking === cell.id}
@@ -362,7 +361,7 @@ function DayCellView({
         >
           <Check width={14} height={14} aria-hidden="true" />
           {checking === cell.id ? "Checking in…" : "Check in"}
-        </button>
+        </PlainButton>
       ) : null}
     </div>
   );

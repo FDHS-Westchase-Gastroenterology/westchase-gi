@@ -10,7 +10,7 @@ import type { HomeLine } from "@/domains/requests/contract/home-line";
 import type { LandedPhase } from "@/portal/parts/add-request/landed-request";
 import { LineStatusBadge } from "@/portal/parts/request-filters/badge";
 import { RecordCard } from "@/portal/parts/request-record/record-card";
-import { cardStaysOpen } from "@/portal/parts/request-record/sheet-coexistence";
+import { cardStaysOpen, escapeIsForSheet } from "@/portal/parts/request-record/sheet-coexistence";
 import { useTourStep } from "@/portal/parts/shell/onboarding/tour-runner";
 
 import "@/portal/screens/home/home.css";
@@ -162,6 +162,7 @@ export function LineRow({
                (sheet-coexistence.ts). */
             if (!next && cardStaysOpen(details, rowRef.current)) {
               details.cancel();
+              if (fullOpen && escapeIsForSheet(details)) onOpenFull(true);
               return;
             }
             /* The chevron is a way to open the card too: the side is chosen

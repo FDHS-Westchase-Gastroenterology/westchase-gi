@@ -73,7 +73,7 @@ export function PrintRequestsSheet({
         data-testid="print-requests-sheet"
         /* Keys work the moment the sheet opens: focus lands on the
            highlighted row's box, not on Add filter. */
-        initialFocus='[data-highlighted] [data-roving="control"]'
+        initialFocus="[data-highlighted] button"
       >
         <header className="wgi-glass-sheet-header">
           <DialogTitle>Print requests</DialogTitle>

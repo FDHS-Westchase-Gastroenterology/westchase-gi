@@ -6,7 +6,7 @@ import type { KeyboardEvent, RefObject } from "react";
 
 import { Button } from "@/design/ui/button";
 import { buttonVariants } from "@/design/ui/button-variants";
-import { Checkbox } from "@/design/ui/checkbox";
+import { Checkbox, CheckboxGroup } from "@/design/ui/checkbox";
 import { DialogClose } from "@/design/ui/dialog";
 import { Kbd, KbdGroup } from "@/design/ui/kbd";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/design/ui/table";
@@ -120,14 +120,14 @@ export function PrintSheetBody({
     });
   };
 
-  /* Mixed checks everything; all clears; none checks everything. */
-  const allChosen = rows.length > 0 && chosen.length === rows.length;
-  const toggleAll = () => {
+  /* The table's boxes, taken together: the head's box checks or clears them all. */
+  const include = (included: readonly string[]) => {
+    const kept = new Set(included);
     setExcluded((current) => {
       const next = new Set(current);
-      for (const line of rows) {
-        if (allChosen) next.add(line.id);
-        else next.delete(line.id);
+      for (const { id } of rows) {
+        if (kept.has(id)) next.delete(id);
+        else next.add(id);
       }
       return next;
     });
@@ -158,7 +158,7 @@ export function PrintSheetBody({
         break;
       case " ":
         /* A focused box toggles itself, and it is the highlighted row's. */
-        if (control || target.closest('[role="checkbox"]') !== null || highlighted === null) return;
+        if (control || highlighted === null) return;
         event.preventDefault();
         toggle(highlighted.id);
         break;
@@ -186,17 +186,22 @@ export function PrintSheetBody({
         <div className="wgi-print-list">
           {/* The column heads stay when nothing matches (P4): the table is
               still what will print, and the empty state says why it is empty. */}
-          <div className="wgi-print-scroll">
+          <CheckboxGroup
+            aria-label="Requests to print"
+            className="wgi-print-scroll"
+            allValues={rows.map(({ id }) => id)}
+            value={chosen.map(({ id }) => id)}
+            onValueChange={include}
+          >
             <Table className="wgi-print-table" data-testid="print-table">
               <TableHeader className="tracking-normal normal-case">
                 <TableRow>
                   <TableHead className="wgi-print-check">
                     <Checkbox
+                      parent
                       aria-label="Include every request"
                       data-testid="print-select-all"
                       disabled={rows.length === 0}
-                      checked={allChosen || (chosen.length > 0 && "indeterminate")}
-                      onCheckedChange={toggleAll}
                     />
                   </TableHead>
                   <TableHead>Patient</TableHead>
@@ -215,25 +220,17 @@ export function PrintSheetBody({
                   return (
                     <TableRovingRow
                       key={line.id}
-                      rowId={line.id}
+                      value={line.id}
+                      leaving={gone}
                       data-row-id={line.id}
                       data-left-out={(!gone && page === null) || undefined}
                       data-arriving={arriving.has(line.id) || undefined}
                       data-leaving={gone || undefined}
-                      inert={gone}
                       className="wgi-print-row"
                     >
                       <TableCell className="wgi-print-check">
                         <TableRovingControl
-                          render={
-                            <Checkbox
-                              aria-label={`Include ${line.name}`}
-                              checked={page !== null}
-                              onCheckedChange={() => {
-                                toggle(line.id);
-                              }}
-                            />
-                          }
+                          render={<Checkbox value={line.id} aria-label={`Include ${line.name}`} />}
                         />
                       </TableCell>
                       <TableCell className="wgi-print-name" data-ui-redact="patient-name">
@@ -264,7 +261,7 @@ export function PrintSheetBody({
               />
             ) : null}
             {closedTailCut(active, closedCapped) ? <ClosedTailNote /> : null}
-          </div>
+          </CheckboxGroup>
           {rows.length === 0 ? null : (
             <p className="wgi-print-hint">
               <KbdGroup aria-hidden="true">

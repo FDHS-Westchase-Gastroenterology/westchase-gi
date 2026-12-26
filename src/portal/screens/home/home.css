@@ -47,14 +47,27 @@
   --wgi-row-h: 2.9rem;
   --wgi-head-h: 2.25rem;
   --wgi-gutter: 2.4375rem;
-  /* The gap between companion surfaces: the record card and the floating
-     sheet beside it (issue #327, section 05, frame C). Read by
-     panel-lane.ts, because the two are portaled to body. */
-  --wgi-companion-gap: 1rem;
   --wgi-day-size: 2.25rem;
   --wgi-name-size: 1.156rem;
   --wgi-phone-size: 0.969rem;
   --wgi-label-size: 0.906rem;
+}
+
+/* The full-record sheet's width beside an open record card: the frame's
+   521px where the window has the room, less where it doesn't, so the sheet
+   opens clear of the card with a 1rem gap. What it subtracts is what lies
+   left of the sheet: the sidebar (4.5rem as the rail, 17rem as the column),
+   the page's 4vw padding, the card, and the gap. */
+@media (min-width: 60rem) {
+  .wgi-home {
+    --wgi-sheet-width: clamp(20rem, 96vw - 41.4375rem, 32.5625rem);
+  }
+}
+
+@media (min-width: 85.375rem) {
+  .wgi-home {
+    --wgi-sheet-width: clamp(20rem, 96vw - 53.9375rem, 32.5625rem);
+  }
 }
 
 /* The header loses its navy rule: the surface below closes the header now.

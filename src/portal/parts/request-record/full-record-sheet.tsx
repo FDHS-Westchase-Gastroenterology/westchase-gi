@@ -17,9 +17,9 @@ import { useRecordRead } from "./use-record-read";
 
 import "./request-record.css";
 
-/* Full record: a right sheet that runs beside the record card. The card is the popover that
-   detaches into the sheet's companion — it stays anchored to its row and
-   stays on top, and its footer is the sheet's toggle. The sheet is the
+/* Full record: a right sheet that runs beside the record card. The card
+   stays anchored to its row, and its footer is the sheet's toggle. The
+   sheet is the
    undimmed inspector of the selected request: no backdrop, because a
    dimmed page reads as modal and this surface is not one. Staff work the
    phone with both in view: the card records what happened, the sheet
@@ -30,30 +30,23 @@ import "./request-record.css";
    record through the request-record server function on open and shows an
    authored skeleton while it waits; the name, status, and phone come from
    the list's line first, so the header is never late, only its facts.
-   It slides in from the right edge and leaves the same way, faster (the
-   motion is authored in request-record.css); the content replays its short settle
+   It slides in from the right edge and leaves the same way, faster; the
+   content replays its short settle
    when the selection retargets, the cue that the record changed. Focus
    moves into the sheet on open and moves freely between list, card and
    sheet while it is open; on close it returns to the card's toggle while
    that card is still up, otherwise to the originating row's chevron.
    Escape closes the surface holding keyboard focus; with focus in
    neither, it closes the sheet (sheet-coexistence.ts). A keyboard-
-   initiated open or close is instant, as everywhere in the portal. A
-   left-edge grip drags the panel wider (pointer capture keeps the drag
-   alive off the strip; arrow keys do the same without a pointer). The
-   sidebar and the open card are the walls: the sheet's left edge stops at
-   the nearer of the two. Past the narrow end the sheet gives with rising
-   resistance and eases back on release, the way a scroll view says
-   "nothing more here". The width staff settle on is kept for the next
-   record they open; beside an open card it opens no wider than the room
-   that clears the card.
+   initiated open or close is instant, as everywhere in the portal. Its
+   width is the stylesheet's, narrower on Home's smaller windows so it
+   stands clear of the card.
 
-   This file is the composition: the read and the header. The frame, its
-   dismissal policy and its grip are in record-sheet-frame.tsx, shared
-   with the Schedule's records (issue #356). The sections are in full-record-sheet-body.tsx,
-   what they say in record-sections.ts, the panel's box in
-   full-record-sheet-geometry.ts, and the rules this sheet and the home
-   popovers share in sheet-coexistence.ts. */
+   This file is the composition: the read and the header. The frame and
+   its dismissal are in record-sheet-frame.tsx, shared with the Schedule's
+   records (issue #356). The sections are in full-record-sheet-body.tsx,
+   what they say in record-sections.ts, and the rules this sheet and the
+   record card share in sheet-coexistence.ts. */
 
 function Attempts({ count }: Readonly<{ count: number }>) {
   const label = attemptsLabel(count);
@@ -121,8 +114,8 @@ export function FullRecordSheet({
   onClosed: () => void;
 }>) {
   /* The line stays rendered while the sheet leaves: the dashboard drops it
-     the moment the sheet closes, and Base UI can only play the exit on a
-     popup that is still in the tree. The frame's exit lets go of it. */
+     the moment the sheet closes, and the exit can only play on a sheet
+     that is still in the tree. The frame's exit lets go of it. */
   const [shown, setShown] = useState(line);
   if (line !== null && line !== shown) setShown(line);
 

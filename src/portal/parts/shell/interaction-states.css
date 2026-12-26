@@ -74,15 +74,6 @@
   transform: scale(0.98);
 }
 
-/* ---------- Text selection ----------
-   Amber, the portal's own (portal-workbench.css). The sheet restates
-   it here so a phone number reads the same whether copied from the list or
-   the sheet. */
-.wgi-sheet ::selection {
-  background: var(--color-amber-soft);
-  color: var(--color-navy-2);
-}
-
 /* ---------- Loading: one opacity loop, shared by every skeleton ---------- */
 
 @keyframes wgi-skeleton {

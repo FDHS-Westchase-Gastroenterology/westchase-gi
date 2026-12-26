@@ -551,7 +551,6 @@
   padding-inline-end: 4rem;
 }
 
-/* A flex column, so a lifted row's z-index applies. */
 .settings-types-list {
   display: flex;
   flex-direction: column;
@@ -568,9 +567,15 @@
   box-shadow: inset 0 1px 0 var(--wgi-rule);
 }
 
-.settings-type-row.is-lifted {
+.settings-type-row[data-moving] {
+  z-index: 1;
   border-radius: 10px;
   box-shadow: var(--wgi-card-shadow);
+}
+
+/* The row stays under the pointer, up and down only. */
+.settings-type-row[data-dragging] {
+  translate: 0 var(--drag-y, 0);
 }
 
 .settings-type-grip-cell {
@@ -595,7 +600,7 @@
     background-color var(--motion-micro-duration) var(--motion-exit);
 }
 
-.settings-type-row.is-lifted .settings-type-grip {
+.settings-type-row[data-moving] .settings-type-grip {
   background: var(--wgi-band);
   color: var(--wgi-muted-ink);
   cursor: grabbing;
@@ -606,7 +611,7 @@
     background: var(--wgi-band);
   }
 
-  .settings-type-row.is-lifted {
+  .settings-type-row[data-moving] {
     background: #ffffff;
   }
 
@@ -619,7 +624,7 @@
   .settings-type-row:hover .settings-row-more,
   .settings-type-row:focus-within .settings-type-grip,
   .settings-type-row:focus-within .settings-row-more,
-  .settings-type-row.is-lifted .settings-type-grip,
+  .settings-type-row[data-moving] .settings-type-grip,
   .settings-type-row .settings-row-more[data-open] {
     opacity: 1;
   }

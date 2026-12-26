@@ -51,8 +51,8 @@ export function HomeDashboard({ lines, nowMs, closedCapped }: HomeDashboardProps
      arrival is already there, so it shows at once too. */
   const sheetId = useSearchParams().get("request");
   const [sheetInstant, setSheetInstant] = useState(true);
-  /* A toggle-close from the card's footer carries no Base UI change
-     details for the sheet to read, so the dashboard remembers whether the
+  /* A toggle-close from the card's footer brings the sheet no event to
+     read, so the dashboard remembers whether the
      key — not the pointer — asked for it; the exit is then instant. */
   const [closedByKey, setClosedByKey] = useState(false);
   /* The record being worked on: the row whose card is open, or whose full

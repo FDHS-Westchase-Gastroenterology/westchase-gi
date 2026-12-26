@@ -53,8 +53,8 @@ import "@/portal/parts/booking/booking.css";
    - Keyboard focus on a row opens it too, and it follows focus from row
      to row; the row keeps focus (the popover takes none), so the arrow
      keys and Tab stay the list's. Focus leaving the list closes it.
-   - A click pins it; an outside press or Escape closes it. Escape is the
-     popover's before the sheet's (sheet-coexistence.ts).
+   - A click pins it; an outside press or Escape closes it. The first
+     Escape is the popover's, the next the sheet's.
 
    One popover serves every row through a controller, so there is never more
    than one open (HIG Popovers). */
@@ -93,7 +93,7 @@ const ROW_REST_MS = 400;
    left holds it; narrower, it drops below its row. */
 const SIDE_ROOM = 332;
 
-const SHEET_SURFACE = ".wgi-sheet-surface";
+const SHEET = ".wgi-sheet";
 /* The popover's anchor: the sheet's left edge at the row's height, so the
    popover stands clear of the sheet with its arrow level with the row, or
    the row itself when the popover drops below it. Read on every
@@ -103,7 +103,7 @@ function anchorFor(controller: PopoverController<Opened>): VirtualAnchor {
     getBoundingClientRect: () => {
       const row = document.getElementById(controller.getPayload()?.triggerId ?? "");
       const rect = row?.getBoundingClientRect() ?? new DOMRect();
-      const sheet = row?.closest(SHEET_SURFACE)?.getBoundingClientRect();
+      const sheet = row?.closest(SHEET)?.getBoundingClientRect();
       return sheet !== undefined && sheet.left >= SIDE_ROOM
         ? new DOMRect(sheet.left, rect.top, 0, rect.height)
         : rect;
@@ -258,7 +258,7 @@ export function RecordHistory({
         onOpenChange={(open) => {
           warm.onOpenChange(open);
           if (!open) return;
-          const sheet = list.current?.closest(SHEET_SURFACE)?.getBoundingClientRect();
+          const sheet = list.current?.closest(SHEET)?.getBoundingClientRect();
           setBeside((sheet?.left ?? 0) >= SIDE_ROOM);
         }}
       >

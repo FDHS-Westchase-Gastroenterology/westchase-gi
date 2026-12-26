@@ -1,20 +1,13 @@
 "use client";
 
+import { useShortcut } from "@ui-sdk/react/shortcuts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  createContext,
-  use,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-  useTransition,
-} from "react";
+import { createContext, use, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { ChevronLeft, ChevronRight } from "@/design/icons";
+import { PlainButton } from "@/design/ui/button";
 import { createPopoverController } from "@/design/ui/controllers";
 import type { PopoverController } from "@/design/ui/controllers";
 import { Kbd, KbdGroup } from "@/design/ui/kbd";
@@ -107,54 +100,42 @@ export interface ShortcutTargets {
   readonly month: string | null;
 }
 
-const OWNS_KEYS =
-  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="combobox"], [role="dialog"], [role="menu"], [role="listbox"]';
+/* The page's keys rest while focus is in a popup: a booking card, the
+   patient search's list, a menu. Text fields and modals rest them already. */
+const onThePage = () => (document.activeElement?.closest("[popover]") ?? null) === null;
 
-const VIEW_KEYS: ReadonlyMap<string, ScheduleView> = new Map([
-  ["d", "day"],
-  ["w", "week"],
-  ["m", "month"],
-]);
+/** One letter moves the Schedule, at once. Held down, it keeps moving. */
+function useMoveKey(
+  key: string,
+  description: string,
+  href: string | null,
+  view: ScheduleView | null = null,
+): void {
+  const { navigate } = useScheduleNavigation();
+  useShortcut(
+    href === null ? null : key,
+    () => {
+      if (href !== null) navigate(href, { view, instant: true });
+    },
+    { description, when: onThePage, repeat: true },
+  );
+}
 
 export function useScheduleShortcuts(targets: Readonly<ShortcutTargets>, onHelp: () => void) {
-  const { navigate } = useScheduleNavigation();
-
-  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.target instanceof Element && event.target.closest(OWNS_KEYS) !== null) return;
-    if (event.key === "?") {
-      event.preventDefault();
-      onHelp();
-      return;
-    }
-    if (event.key === "/") {
-      const search = document.querySelector<HTMLInputElement>("[data-schedule-search] input");
-      if (search === null) return;
-      event.preventDefault();
-      search.focus();
-      return;
-    }
-    if (event.shiftKey) return;
-    const key = event.key.toLowerCase();
-    const href = {
-      t: targets.today,
-      j: targets.next,
-      k: targets.previous,
-      d: targets.day,
-      w: targets.week,
-      m: targets.month,
-    }[key];
-    if (href === undefined || href === null) return;
-    event.preventDefault();
-    navigate(href, { view: VIEW_KEYS.get(key) ?? null, instant: true });
-  });
-
-  useEffect(() => {
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, []);
+  useMoveKey("t", "Today", targets.today);
+  useMoveKey("j", "Next day, week or month", targets.next);
+  useMoveKey("k", "Previous day, week or month", targets.previous);
+  useMoveKey("d", "Day", targets.day, "day");
+  useMoveKey("w", "Week", targets.week, "week");
+  useMoveKey("m", "Month", targets.month, "month");
+  useShortcut("?", onHelp, { description: "Keyboard shortcuts", when: onThePage });
+  useShortcut(
+    "/",
+    () => {
+      document.querySelector<HTMLInputElement>("[data-schedule-search] input")?.focus();
+    },
+    { description: "Search patients", when: onThePage },
+  );
 }
 
 export function ShortcutsList({
@@ -224,9 +205,9 @@ function ScheduleArrow({
 }: Readonly<{ href: string | null; label: string; children: ReactNode }>) {
   if (href === null)
     return (
-      <button type="button" className="wgi-schedule-arrow" disabled aria-label={label}>
+      <PlainButton className="wgi-schedule-arrow" disabled aria-label={label}>
         {children}
-      </button>
+      </PlainButton>
     );
   return (
     <Link href={href} className="wgi-schedule-arrow" aria-label={label}>

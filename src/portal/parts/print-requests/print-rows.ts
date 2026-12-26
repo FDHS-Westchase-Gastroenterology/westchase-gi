@@ -27,7 +27,7 @@ interface Shown {
   readonly leaving: readonly Line[];
 }
 
-const LEAVE_MS = (fast.duration ?? 0) * 1000;
+const LEAVE_MS = fast.duration * 1000;
 
 interface ShownRows {
   /** Listed rows and leavers together, oldest first. */
