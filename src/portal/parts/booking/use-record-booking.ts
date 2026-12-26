@@ -1,9 +1,8 @@
+import { toast } from "@ui-sdk/react/toast";
 import { useRouter } from "next/navigation";
 import { useEffect, useReducer, useRef, useState, useTransition } from "react";
-import { toast } from "sonner";
 
 import { readWhileLive } from "@/design/live-read";
-import { followed, SETTLED_TOAST } from "@/design/toast-follow";
 import { bookFromCard, readCardMonth } from "@/domains/booking/actions";
 import type { CardBookOutcome } from "@/domains/booking/actions";
 import type { CardBookCommand, CardType } from "@/domains/booking/contract";
@@ -29,12 +28,6 @@ import type { BookingEvent, BookingSubject, BookRefusal, StripAction } from "./c
 export type CardMonthStatus = "loading" | "ready" | "failed";
 
 type CardBookingFailure = "taken" | "refused" | "failed";
-
-const BOOK_TOAST_TEST_ID = "home-book-toast";
-
-function booked(result: CardBookOutcome): result is { readonly ok: true } {
-  return result.ok;
-}
 
 function useCardMonth({
   month,
@@ -115,13 +108,15 @@ function useCardBooking(
     setFailure(null);
     setRefusal(null);
     const attempt = bookFromCard({ idempotencyKey, command });
-    toast.promise(followed(attempt, booked), {
-      id: `${BOOK_TOAST_TEST_ID}:${idempotencyKey}`,
-      testId: BOOK_TOAST_TEST_ID,
-      ...SETTLED_TOAST,
-      loading: "Booking…",
-      success: { message: `${name} is Scheduled.`, ...SETTLED_TOAST },
+    /* A refusal is said on the card, so the toast only leaves. */
+    const landed = attempt.then((outcome) => {
+      if (!outcome.ok) throw new Error("The booking was refused.");
     });
+    toast.promise(
+      landed,
+      { loading: "Booking…", success: `${name} is Scheduled.` },
+      { id: `home-book:${idempotencyKey}` },
+    );
 
     startTransition(async () => {
       let outcome: CardBookOutcome;

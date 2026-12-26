@@ -1,8 +1,8 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 
 import { showUndoToast } from "@/design/ui/undo-toast";
 import { applySettingsCommand } from "@/domains/scheduling/actions";
@@ -89,7 +89,7 @@ export function useSettingsCommand() {
   const router = useRouter();
   const [known] = useState(() => new Map<string, number>());
   const queue = useRef<Promise<unknown> | undefined>(undefined);
-  const [slots] = useState(() => new Map<string, string | number>());
+  const [slots] = useState(() => new Map<string, string>());
 
   async function run(command: SettingsCommand): Promise<SettingsCommandOutcome> {
     const next = (queue.current ?? Promise.resolve()).then(

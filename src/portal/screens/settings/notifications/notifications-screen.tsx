@@ -1,9 +1,9 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { cn } from "cn";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { Mail } from "@/design/icons";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/design/ui/empty";

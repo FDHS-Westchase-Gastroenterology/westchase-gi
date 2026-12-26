@@ -1,9 +1,9 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { cn } from "cn";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { ChevronDown, Mail } from "@/design/icons";
 import { Button } from "@/design/ui/button";

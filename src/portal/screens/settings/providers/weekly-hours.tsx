@@ -1,8 +1,8 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { useState } from "react";
 import type { CSSProperties } from "react";
-import { toast } from "sonner";
 
 import { Button } from "@/design/ui/button";
 import type {

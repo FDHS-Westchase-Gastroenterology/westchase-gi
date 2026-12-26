@@ -1,10 +1,10 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, startTransition, use, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
-import { toast } from "sonner";
 
 import { Calendar, ChevronDown, Clock, MapPin, Repeat } from "@/design/icons";
 import { Button, PlainButton } from "@/design/ui/button";

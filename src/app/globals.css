@@ -458,12 +458,11 @@
       animation-delay: 0ms !important;
     }
 
-    /* The save toast (ui/toaster.tsx, on Sonner) keeps the cross-fade and
-       gives up its rise: per-property against the recipe's
-       `transform, opacity, height` list. Sonner's own reduced-motion rule
-       is unlayered, which the cascade ranks below a layered !important. */
-    [data-sonner-toast] {
-      transition-duration: 0s, var(--pm-reduced-duration, 120ms), 0s !important;
+    /* The save toast (ui/toaster.tsx) keeps the cross-fade and gives up its
+       rise: per-property against the recipe's
+       `translate, scale, opacity, height` list. */
+    [data-slot="toast"] {
+      transition-duration: 0s, 0s, var(--pm-reduced-duration, 120ms), 0s !important;
     }
 
     .wgi-list-skeleton td > span,

@@ -43,7 +43,7 @@ function focusWithin(selector: string): boolean {
     sheet, where it is work on this record; the save toast (ui/toaster.tsx),
     part of the save it reports, so Try again and its close button keep the
     card open; and the tour's tip. */
-const CARD_COMPANIONS = `${SHEET}, [data-sonner-toaster], ${TOUR_TIP}`;
+const CARD_COMPANIONS = `${SHEET}, [data-slot="toast"], ${TOUR_TIP}`;
 
 /** True when the card declines a close: the press, the focus move, or the
     Escape belongs to a surface the card shares the screen with. A press on

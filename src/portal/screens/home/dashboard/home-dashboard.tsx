@@ -1,8 +1,8 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 
 import { applyFilters, closedTailCut, tourRowId } from "@/domains/requests/contract/home-line";
 import type { HomeLine } from "@/domains/requests/contract/home-line";

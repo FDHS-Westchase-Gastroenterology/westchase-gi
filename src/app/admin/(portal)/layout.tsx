@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { PortalOverlays, Toaster } from "@/design/ui/toaster";
+import { PortalOverlays } from "@/design/ui/toaster";
 import { isPortalReleaseEligible, PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract";
 import { getPortalReleaseState } from "@/domains/releases/server/release-briefing";
 import { getSessionUser } from "@/platform/session/auth";
@@ -40,7 +40,6 @@ export default async function PortalLayout({
       </TourProvider>
       {/* Save feedback lives with the shell, so a toast outlives the surface
           that earned it (the home record card closes on a confirmed save). */}
-      <Toaster />
       <PortalOverlays />
       <PortalQuestions />
     </PortalReleaseProvider>

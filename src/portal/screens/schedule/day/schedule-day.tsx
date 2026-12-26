@@ -1,9 +1,9 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { useRouter } from "next/navigation";
 import { startTransition, useId, useState } from "react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
 
 import { createPopoverController } from "@/design/ui/controllers";
 import type { PopoverController } from "@/design/ui/controllers";

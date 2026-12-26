@@ -1,13 +1,12 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { Loader2Icon } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { KeyboardEvent, Ref, RefObject, SubmitEvent } from "react";
-import { toast } from "sonner";
 
 import { CircleAlert } from "@/design/icons";
-import { followed } from "@/design/toast-follow";
 import { Button } from "@/design/ui/button";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { DialogClose } from "@/design/ui/dialog";
@@ -57,33 +56,25 @@ const ERROR_COPY = {
   },
 } as const satisfies Record<StaffRequestErrorCode, { title: string; body: string }>;
 
-function created(
-  result: Readonly<CreateStaffRequestResult>,
-): result is Extract<CreateStaffRequestResult, { ok: true }> {
-  return result.ok;
-}
-
-/** Follows one attempt with its own toast; `onLeave` fires once a confirmed toast leaves. */
+/** Follows one attempt with its own toast; `onLeave` fires once a confirmed
+    toast leaves. A refusal is said on the form, so its toast only leaves.
+    The toast can't be sent away before the answer, or no toast would be left
+    to clear the row it lands. */
 function followCreation(
   attempt: Promise<CreateStaffRequestResult>,
   onLeave?: (requestId: string) => void,
 ): void {
-  let requestId: string | null = null;
-  void attempt.then(
-    (result) => {
-      if (created(result)) requestId = result.requestId;
-    },
-    () => undefined,
-  );
-  const left = () => {
-    if (requestId !== null) onLeave?.(requestId);
-  };
-  toast.promise(followed(attempt, created), {
-    testId: "staff-request-toast",
-    loading: "Adding appointment request…",
-    success: (result) => `${result.name} is on the line under New.`,
-    onAutoClose: left,
-    onDismiss: left,
+  const landed = attempt.then((result) => {
+    if (!result.ok) throw new Error("The request was not added.");
+    return result;
+  });
+  toast.promise(landed, {
+    loading: { title: "Adding appointment request…", dismissible: false },
+    success: ({ name, requestId }) => ({
+      title: `${name} is on the line under New.`,
+      dismissible: true,
+      onDismiss: () => onLeave?.(requestId),
+    }),
   });
 }
 

@@ -1,8 +1,8 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
 
 import { Plus } from "@/design/icons";
 import { Button } from "@/design/ui/button";

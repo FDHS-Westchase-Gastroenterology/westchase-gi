@@ -1,9 +1,8 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { useActionState, useState } from "react";
-import { toast } from "sonner";
 
-import { followed } from "@/design/toast-follow";
 import { Button } from "@/design/ui/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
 import { Textarea } from "@/design/ui/textarea";
@@ -25,14 +24,6 @@ import "./patient-record.css";
    button on the base beat and leaves on the fast one. Opened from the
    keyboard it appears at once. */
 
-const NOTE_TOAST_TEST_ID = "request-note-toast";
-
-function noteAdded(
-  result: Readonly<AddRequestNoteResult>,
-): result is Extract<AddRequestNoteResult, { ok: true }> {
-  return result.ok;
-}
-
 export function RecordNoteComposer({
   requestId,
   onAdded,
@@ -43,12 +34,15 @@ export function RecordNoteComposer({
     async (previous: Readonly<AddRequestNoteResult> | null, formData: FormData) => {
       const attempt = addRequestNote(previous, formData);
       /* One toast per request: the next note updates it in place. */
-      toast.promise(followed(attempt, noteAdded), {
-        id: `${NOTE_TOAST_TEST_ID}:${requestId}`,
-        testId: NOTE_TOAST_TEST_ID,
-        loading: "Saving note…",
-        success: (result) => result.message,
+      const landed = attempt.then((result) => {
+        if (!result.ok) throw new Error("The note was not saved.");
+        return result.message;
       });
+      toast.promise(
+        landed,
+        { loading: "Saving note…", success: (message) => message },
+        { id: `request-note:${requestId}` },
+      );
       const result = await attempt;
       if (result.ok) {
         setOpen(false);

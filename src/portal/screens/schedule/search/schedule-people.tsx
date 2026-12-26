@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   createContext,
@@ -13,7 +14,6 @@ import {
   useState,
 } from "react";
 import type { ReactNode, RefObject } from "react";
-import { toast } from "sonner";
 
 import { readWhileLive } from "@/design/live-read";
 import { createDialogController } from "@/design/ui/controllers";

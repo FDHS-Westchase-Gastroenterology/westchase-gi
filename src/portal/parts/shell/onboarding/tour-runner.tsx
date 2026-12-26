@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@ui-sdk/react/toast";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   createContext,
@@ -13,7 +14,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { ComponentType, ReactNode } from "react";
-import { toast } from "sonner";
 
 import { Calendar, Check, ClipboardCheck, Clock, Home, Mail, Users, X } from "@/design/icons";
 import type { IconProps } from "@/design/icons/base";
