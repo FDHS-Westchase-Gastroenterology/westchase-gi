@@ -320,10 +320,12 @@ function SidebarMenuButton({
       "data-active": isActive ? "" : undefined,
       className,
     },
-    tooltip === undefined ? render : <TooltipTrigger render={render} />,
+    render,
   );
   if (tooltip === undefined) return element;
-  return <SidebarTooltip label={tooltip} trigger={element} />;
+  /* The element carries its own `type`: a trigger given `type="submit"` still
+     renders `type="button"`, and Sign out would never submit. */
+  return <SidebarTooltip label={tooltip} trigger={<TooltipTrigger render={element} />} />;
 }
 
 function SidebarGroup({ className, ...props }: ComponentProps<"div">) {
