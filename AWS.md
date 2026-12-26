@@ -1,45 +1,28 @@
 # AWS
 
-Single owner for AWS access, agent guardrails, HIPAA service eligibility, and INIT-1 migration status. Prior `docs/` files (including AWS, initiative, migration, and compliance records) remain in Git history.
+Reviewed 2026-12-26 UTC (2026-12-25 local). This is a point-in-time record of the exploratory AWS cleanup in member account 034440993574 (Whimsical Whiteboard), not an exhaustive inventory or proof of zero cost or compliance.
 
-## Account, BAA, and auth
+AWS remains the intended platform for future infrastructure. Migration and safeguards are deferred to the backlog; the exploratory Terraform setup was not a final architecture decision.
 
-- **Account:** AWS Organization (`FeatureSet: ALL`, advanced features on 2026-10-06). One member account (`wgi`, Paid plan) holds production, staging, and previews (2026-10-13 decision). Production uses its own Cognito pool, RDS server, and secrets; non-production holds fictional data only.
-- **BAA:** AWS Organizations BAA active (accepted 2026-10-06; effective 2026-10-07 00:53 UTC). Covers management + all member accounts and opts out of service-improvement use (HCLS addendum unaccepted). Probe: `aws artifact list-customer-agreements --region us-east-1 --profile wgi`.
-- **Regions:** `us-east-2` primary. SCP allows `us-east-1` and `us-east-2` in full, `us-west-2` for Bedrock only (unused), and denies all others. Probe: `aws ec2 describe-availability-zones --region us-east-1 --profile wgi`.
-- **Sign-in & recovery:** `aws login --region us-east-2 --profile wgi` (12 h creds, 90 d refresh); check with `aws sts get-caller-identity --profile wgi`. No IAM users or access keys. Management root uses password + passkey (`jason-root-passkey`). Placeholder `wgi-nonprod`/`wgi-prod-readonly`/`wgi-prod` SSO profiles in `~/.aws/config` are unused.
-- **Profiles & MCP:** `~/.claude/settings.json` and `~/.zshrc` set `AWS_PROFILE=wgi`. `aws-mcp` runs `uvx mcp-proxy-for-aws-cli@1.7.0 --profile wgi --metadata AWS_REGION=us-east-2` (`aws-mcp.us-east-1.api.aws`); reconnect `/mcp` after re-login. Global AWS skills live in `~/.claude/skills/` (`~/.agents/skills/`).
+## Current state
+- Ohio: the five interface endpoints, S3 gateway endpoint, NAT gateway, Elastic IP, exploratory wgi VPC and associated network resources were deleted. The Ohio ECR westchase-gi repository was also deleted.
+- The versioned Terraform state bucket westchase-gi-tfstate-use2 and audit bucket wgi-audit-034440993574-us-east-2-an were emptied and deleted, including their stored state and audit records.
+- The multi-region wgi-account-trail, Ohio CloudWatch audit log group, related alarms and SNS topic, and the reviewed EventBridge security-finding rules were deleted. GuardDuty was disabled in Ohio and N. Virginia; the two reviewed regional IAM Access Analyzers were deleted. Ohio customer-managed AWS Config recording was off.
+- The reviewed WGI GitHub OIDC provider, GitHub roles, security forwarding roles and 15 unused WGI customer-managed IAM policies were deleted. IAM Identity Center sign-in and the wgi-breakglass-production role were retained.
+- Six Ohio customer-managed KMS keys were pending deletion at review. Three (wgi-tfstate, wgi-audit-logs and wgi-alerts) were scheduled with a 30-day waiting period. Pending-deletion keys are disabled; their deletion is not immediate and cannot be reversed after it occurs.
+- Default VPCs remain in Ohio and N. Virginia. The general-purpose S3 bucket list showed zero buckets after cleanup. These observations and the regional scans were not an exhaustive inventory of every service or region.
+- Oregon: targeted read-only checks found no resources in the services checked while a temporary exception was in place. The original organization SCP was then restored and again denies Oregon actions for the member account. Oregon remains restricted for future use; the checks were not exhaustive.
 
-## Agent rules
+## Billing and follow-up
 
-- **IaC & naming:** Use Terraform (never CDK or CloudFormation) and avoid mutating CLI commands when Terraform owns the resource. Prefer `aws-mcp` (`--profile wgi`), falling back to `aws --profile wgi`. Use hyphens, not em dashes, in AWS resource names/descriptions.
-- **Production boundaries:** Production changes ship only via GitHub Actions OIDC after owner approval in the protected `aws-production` environment (required reviewer, no self-review, no admin bypass, deploys from `portal/appointment-workflow-experience`, then `main`). Never deploy/modify prod resources (`prod`/`production` tags, Cognito, RDS, secrets, hosting, prod Terraform state/var files) from a local shell. Never copy prod patient data outside prod's own resources (or before cut-over go/no-go).
-- **Secret safety:** No in-repo PreToolUse hook exists; agents enforce this directly. Never call `secretsmanager get-secret-value` or `batch-get-secret-value`, and never hit the Secrets Manager Agent daemon. Use `{{resolve:secretsmanager:secret-id:SecretString:json-key}}` with `asm-exec` (placing values into Secrets Manager without printing them is allowed).
+At the last check, the November invoice had $64.94 past due and December month-to-date charges were $93.77. These are separate amounts. AWS support case 179824207100326 is reviewing the credit request and whether collection or suspension can be paused; neither a credit nor a hold has been granted. A past-due balance may result in suspension.
 
-## HIPAA-eligible services
+1. Watch the support case for AWS's response and address the past-due balance.
+2. Recheck daily usage and Cost Explorer after 1–2 days, allowing for billing lag. Investigate any continuing charges; zero ongoing cost has not yet been verified.
+3. Check the six KMS keys' scheduled deletion dates and confirm their final deletion after the waiting period.
+4. Before configuring AWS later, review account status and the Oregon restriction. Complete the remaining regional and service inventory as needed.
 
-Checked against AWS's [HIPAA Eligible Services Reference](https://aws.amazon.com/compliance/hipaa-eligible-services-reference/) (Sep 3, 2026); [AWS HIPAA compliance](https://aws.amazon.com/compliance/hipaa-compliance/). All ePHI stays in `us-east-2` inside `wgi`. Update this section whenever adding an AWS service and review it during periodic evaluations.
+## Deferred work
 
-- **ePHI (eligible):** RDS (PostgreSQL), ECS/Fargate, ELB (ALB), WAF, VPC, S3 (audit/tfstate/exports; CMK-encrypted, public access blocked), CloudWatch Logs (CMK-encrypted; PHI-free by design).
-- **No ePHI (eligible):** KMS (CMKs), Cognito, Lambda (custom email sender → Resend), Secrets Manager, ECR, ACM, Route 53, CloudTrail, GuardDuty (`us-east-2`/`us-east-1`), EBS (default encryption), Config, CloudWatch, EventBridge, SNS, Organizations, IAM Identity Center.
-- **Not on list (no ePHI allowed):** IAM/Access Analyzer, STS, EventBridge Scheduler (created disabled), Artifact, Budgets.
+Migration from Vercel and Supabase, the future AWS architecture, and security and HIPAA safeguards are backlog work. The exploratory cleanup did not establish HIPAA compliance. The deleted trail, monitoring, alerts and audit records are not a production security baseline; design and implement the required controls before using AWS for production workloads.
 
-## Target architecture
-
-- **Compute & edge:** Next.js container on ECS Fargate behind ALB + WAF; Route 53 DNS; TLS + HSTS + strict security headers (full CSP pending).
-- **Database:** Single-AZ RDS PostgreSQL (private, CMK-encrypted, deletion-protected, PITR; Multi-AZ later). Drizzle ORM replaces `supabase-js`, keeping SQL functions and double-booking guard in custom migrations; separate migration-owner, app, and read-only DB roles.
-- **Auth & email:** Cognito with mandatory MFA (authenticator app or passkey), 8 h idle / 24 h absolute sessions, screen lock, lockout, and instant deactivation; dev sign-in exists only in non-prod behind `PORTAL_DEV_SIGN_IN=enabled` (never prod). Resend stays for **PHI-free** email only (no BAA; never add patient fields or request links); Cognito sends sign-in emails to Resend via Lambda trigger.
-- **Environments & CI/CD:** GitHub Actions uses OIDC (no long-lived keys), migrations halt on failure, and CloudWatch alarms notify via SNS. At most 2 PR previews share staging's ALB/RDS (throwaway DBs, destroyed on merge/close).
-
-## INIT-1 migration steps
-
-**Status (last updated 2026-10-13):** Step 1 mapping done (#402); Step 2 (AWS foundation) is next. No migration code merged yet—app still runs on Supabase and Vercel.
-
-1. **Strip & map** — `[x]` Dependency map, migration-order proof, file-date fix (#402); `[ ]` billing/Vercel analytics removal deferred (non-blocking).
-2. **AWS foundation** — `[ ]` Terraform, KMS CMKs, VPC, CloudTrail, GuardDuty, Route 53, OIDC, empty Secrets Manager containers.
-3. **DB, auth, data & email** — `[ ]` RDS + PITR, Drizzle, Cognito + MFA, access log, custom email sender Lambda → Resend.
-4. **Hosting & pipeline** — `[ ]` Fargate, ALB/WAF, CSP, GitHub Actions OIDC deploy, PR previews (≤2), CloudWatch/SNS alarms.
-5. **Cut-over** — `[ ]` Freeze writes, copy Supabase → RDS, verify row counts/checksums, swap DNS, hold old stack read-only.
-6. **Decommission & closeout** — `[ ]` Encrypted final export in AWS, delete Supabase/Vercel, update `README.md`/`ARCHITECTURE.md`.
-
-**Owner items pending:** FDHS BAA (gates cut-over and INIT-2), new cut-over window with Juliet, Porkbun zone export + NS swap, staff MFA notice, load Resend API key & prod Supabase DB URL into Secrets Manager, confirm SNS alarm email, post-cut-over sign-off, approve prod deploys. Done: Org, root passkey, AWS BAA, `us-east-1` SCP, one-account `wgi`, `aws-production` env (2026-10-13).
