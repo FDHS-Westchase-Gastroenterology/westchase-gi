@@ -355,21 +355,6 @@ test("a rerun in progress makes the earlier success stale", () => {
   assert.deepEqual(evaluateGate(newest, passingStatuses()).missing, ["quality=failure"]);
 });
 
-test("Supabase Preview gates only the heads it reports on", () => {
-  const checks = passingChecks(HEAD_CHECKS);
-  const withCheck = (result) =>
-    evaluateGate([...checks, { name: "Supabase Preview", ...result }], passingStatuses()).passed;
-  for (const conclusion of ["success", "skipped", "neutral"]) {
-    assert.equal(withCheck({ status: "completed", conclusion }), true, conclusion);
-  }
-  assert.equal(withCheck({ status: "completed", conclusion: "failure" }), false);
-  assert.equal(withCheck({ status: "in_progress" }), false);
-  const withStatus = (state) =>
-    evaluateGate(checks, [...passingStatuses(), { context: "Supabase Preview", state }]).passed;
-  assert.equal(withStatus("success"), true);
-  assert.equal(withStatus("pending"), false);
-});
-
 test("a required check counts only when GitHub Actions ran it", async (t) => {
   for (const name of HEAD_CHECKS) {
     const others = passingChecks(HEAD_CHECKS.filter((check) => check !== name));
@@ -773,6 +758,17 @@ test("the privileged controller runs only trusted main code", () => {
   }
 });
 
+test("React Doctor stays advisory and runs the version package-lock.json pins", () => {
+  const read = (...file) => fs.readFileSync(path.join(__dirname, "..", ...file), "utf8");
+  const workflow = read("workflows", "react-doctor.yml");
+  assert.match(workflow, /^ {10}blocking: none$/m);
+  assert.match(workflow, /^ {10}version: \$\{\{ steps\.locked\.outputs\.version \}\}$/m);
+  assert.match(workflow, /jq -er '\.packages\["node_modules\/react-doctor"\]\.version'/);
+  const lock = JSON.parse(read("..", "package-lock.json"));
+  assert.match(lock.packages["node_modules/react-doctor"].version, /^\d+\.\d+\.\d+$/);
+  assert.doesNotMatch(read("..", "scripts", "gates.mjs"), /react-doctor@/);
+});
+
 test("weekly updates arrive as two minor/patch groups, with only React majors grouped", () => {
   const config = fs.readFileSync(path.join(__dirname, "..", "dependabot.yml"), "utf8");
   assert.match(config, /^ {4}schedule:\n {6}interval: weekly$/m);
@@ -827,6 +823,7 @@ test("the retired Codex review leaves nothing behind", () => {
   const sources = [
     ...Object.values(workflows),
     fs.readFileSync(path.join(__dirname, "dependency-automation.cjs"), "utf8"),
+    fs.readFileSync(path.join(__dirname, "production-verification.cjs"), "utf8"),
     fs.readFileSync(path.join(root, "..", "CONTRIBUTING.md"), "utf8"),
   ].join("\n");
   assert.doesNotMatch(sources, /codex-review|\.github\/codex|codex-action|dependabot-sop/i);

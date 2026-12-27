@@ -1,326 +1,216 @@
 # Architecture: Westchase GI
 
-System design for developers: runtime topology, module interfaces, invariants that are easy
-to miss, external seams, and where changes belong. Process lives in
-[`CONTRIBUTING.md`](CONTRIBUTING.md), hard agent rules in [`AGENTS.md`](AGENTS.md), product
-truth in `PRODUCT.md`, design rules in `DESIGN.md`, and current custody in `README.md`.
+This document explains how the repository is put together, what runs during a request, and which
+files own each behavior. It is for maintainers who need a correct map before changing code.
 
-This file records intended design. Executable contracts show current behavior. If they
-disagree, treat it as a defect and fix both in the same change. Neither the prose nor the
-code is automatically right.
+For setup, verification, pull requests, and release procedure, use
+[`CONTRIBUTING.md`](CONTRIBUTING.md). Hard agent rules live in [`AGENTS.md`](AGENTS.md), and custody
+facts in [`README.md`](README.md).
 
-## System topology
+This file records intended design. Executable contracts show current behavior. If they disagree,
+treat the disagreement as a defect and fix both in the same change. Neither source is
+automatically right.
 
-One Next.js 16 App Router and Tailwind CSS 4 application carries two products in one
-deployment:
+**Paths in tables and diagrams are relative to `src/`** unless they start at another top-level
+folder such as `scripts/` or `docs/`.
 
-- **Patient site** (`/{en,es,vi,ko,ar}/**`): static-first, five locales, Arabic RTL, and
-  type-enforced dictionaries.
-- **Staff portal** (`/admin/**`): authenticated, English-only operations for the durable
-  appointment-request queue and practice administration.
+## System in one page
 
-| System                    | Role                                                                                                                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Supabase                  | Hosted Postgres queue and Auth. Development and Production are separate projects. Application tables are RLS-protected; privileged data access stays in server-only code. |
-| Email capability          | Provider-neutral, text-only application interface with a Resend adapter. Supabase Auth recovery uses a separate hosted SMTP path.                                         |
-| GitHub App (`wgi-portal`) | Server-only adapter for reading repository custody and inviting, cancelling, or revoking maintainers.                                                                     |
-| Vercel + DNS              | Vercel runs the application; `https://westchasegi.com` is canonical. The portal does not call or manage Vercel or DNS.                                                    |
+One Next.js 16 App Router application runs on Vercel. It is a public website and nothing else: it
+has no database, no sign-in, no email, no secrets, and no interface that accepts patient
+information.
+
+| Surface | Route | Runtime |
+| --- | --- | --- |
+| Patient website | `/{en,es,vi,ko,ar}/**` | Prerendered React Server Components, five typed locales, Arabic RTL |
+| Review hub | `/review` | Public, locale-less, stable target for the printed master QR |
+| Simulated forms | `/preview/forms/**` | Local and Preview builds only; `404` on Production |
+| Health check | `GET /api/health` | Answers `{"status":"ok"}` |
+| Retired staff portal | `/admin/**` | `410 Gone` from the proxy |
+
+A patient's request never passes through this application:
 
 ```text
-patient browser ──► Vercel: Next.js application
-                      ├─ src/proxy.ts          locale redirect · admin gate · query scrub
-                      ├─ src/app/[locale]/**   patient pages (RSC)
-                      ├─ intake handlers ─────► Postgres `requests` (durable queue)
-                      │                              └─► email interface ─► PHI-free new-request ping
-                      └─ telemetry handler ───► private aggregate counters
-
-staff browser ──────► /admin/** (Supabase Auth session)
-                      ├─ protected pages/actions ─► service-role data interface
-                      └─ Website surface ─────────► GitHub App ─► GitHub API
+patient browser
+  ├─ page ──────────────────► typed dictionaries and content modules (prerendered)
+  ├─ call or text ──────────► the clinic's phone and staffed text line
+  ├─ patient portal link ───► eClinicalWorks, the clinic's own system
+  └─ online form link ──────► Hushforms, under the clinic's own account and BAA
+                              (off until the clinic's forms are verified)
 ```
 
-Application deploys and database promotions are separate. Merging `main` deploys the
-application. A committed migration reaches Production only through a separate, explicit
-decision.
+## Source tree
 
-## Runtime and trust model
+A directory names the responsibility of the code inside it. Under `src/app` every folder is part of
+a URL, and nothing but the files Next.js gives a meaning to lives there.
 
-- **Proxy (`src/proxy.ts`):** Next.js 16 proxy convention; there is no `middleware.ts`. Its
-  matcher is explicit, so new protected paths must be added to it. It performs:
-  - `/` locale selection: `wgi-locale` cookie → `Accept-Language` → `en`, returned as a
-    non-cacheable `307` varying on language and cookie;
-  - a `301` scrub of legacy patient-bearing query parameters on appointment/contact paths
-    before a document or third-party resource can load; and
-  - Supabase session refresh plus an optimistic `/admin` gate. Public auth-entry paths are
-    `login`, `forgot-password`, `auth/confirm`, and `auth/callback`. The review-flyer asset
-    route passes the proxy gate only so its own server authorization can return the right
-    binary response. Other unauthenticated admin requests fail closed.
-- **Server rendering and authorization:** React Server Components are the default. Every
-  protected admin page, handler, and mutation reauthorizes with `requireRole`; proxy gating
-  never substitutes for server authorization. Portal pages are dynamic.
-- **External HTTP interfaces:** JSON and no-JS intake, aggregate telemetry, authenticated
-  CSV export and flyer assets, and the Auth callback/confirmation flow. Handlers validate
-  at their own interface rather than trusting the browser or proxy.
-- **Server actions:** portal actions are colocated with their routes and authenticate before
-  calling the portal library or a database RPC.
-- **SEO:** metadata, sitemap, robots, and legacy redirects share the apex canonical origin.
+```text
+westchase-gi/
+├── src/
+│   ├── app/                    web addresses only: page, layout, route
+│   │   ├── [locale]/           patient website, five languages
+│   │   ├── review/             public review hub, the target of the printed QR code
+│   │   ├── preview/forms/      simulated forms for the clinic's walkthrough
+│   │   ├── api/health/         liveness check
+│   │   └── globals.css · robots.ts · sitemap.ts
+│   ├── site/                   patient website
+│   │   ├── components/         navigation, appointment panel, locations, physicians, articles
+│   │   ├── content/            blog, education, prep articles, documents, services, metadata
+│   │   ├── localization/       dictionaries, 404 copy, locale fonts, remembered language
+│   │   ├── preview-forms/      the simulated forms' fields, validation, and screens
+│   │   └── review-hub/         the page behind the printed QR code
+│   ├── domains/practice/       facts about the practice: offices, hours, providers, form links
+│   ├── design/                 ui recipes, icons, fonts (one module per non-Latin script), motion
+│   └── proxy.ts                locale redirect, legacy-query scrubbing, retired addresses
+├── public/                     public static assets and patient PDFs
+├── private/review-flyers/      the approved review-flyer files, never served
+├── docs/hushforms-blueprint.md what the clinic builds and verifies in Hushmail
+├── test/unit/                  isolated tests
+├── scripts/                    verification commands
+└── ui-reference/               on-demand visual baseline catalog (PNGs gitignored)
+```
 
-Only the Supabase URL and publishable key are browser-visible. Service-role, email, and GitHub
-App credentials are server-only; GitHub App credentials are Production-only. Database,
-seed, Preview, and Production-operator credentials are tooling inputs with narrower scopes,
-not browser configuration. [`.env.example`](.env.example) is the exact variable inventory.
+### Which layer may import which
 
-## Architectural invariants
+Imports run one way. A module may import from its own layer or a later one, never an earlier one:
 
-- **Five locales move together.** `en.ts` defines the patient dictionary type, so a missing
-  key in ES/VI/KO/AR fails the build. Patient-facing copy changes land in all five locales;
-  localized content libraries enforce the same shape through `Bi`.
-- **Authorization is server-owned.** `staff_profiles`, read through the service client, is
-  the role and active-state source of truth. Never authorize from user-editable metadata or
-  expose a portal secret through `NEXT_PUBLIC_*`.
-- **RLS is closed to clients.** Every application table has RLS enabled. There are no
-  anonymous grants and no authenticated writes. Privileged writes originate in server-only
-  service-role code, and multi-record operations that must agree use atomic RPCs.
-- **Intake success means durable persistence.** The application never renders success before
-  the Postgres insert. Failure and unknown states remain distinct and show the staffed
-  call/text fallback.
-- **Patient data stays inside the queue.** Patient fields never enter notification emails,
-  URLs, server logs, audit metadata, analytics, or provider diagnostics. Browser, server, and
-  database caps all limit patient input.
-- **Staff work is accountable.** Every staff-initiated state change writes metadata-only
-  audit evidence. Patient text belongs in the request and its event stream, not `audit_log`.
+```text
+app ──► site ──► domains/practice
+          └────► design
+```
 
-## Data interface
+| Layer | May import | Notes |
+| --- | --- | --- |
+| `app` | Everything below it | A page validates its locale and renders |
+| `site` | `domains`, `design` | |
+| `domains` | None of these layers | Facts and pure functions; no `.tsx` file and no `"use client"` |
+| `design` | None of these layers | Colors, recipes, icons, and motion only; the one layer that imports `@ui-sdk/react/<component>` |
+| `proxy.ts` | `domains` | Reads the locale list and the form mode |
 
-### Stored data
+Imports use `./` inside a folder and `@/` everywhere else; `../` is a lint error. Import the
+module that defines a thing: there are no barrel files that re-export a directory.
 
-| Relation                         | Role                                                                                                                                                                                                      |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `public.requests`                | Appointment-request system of record. Owns lifecycle, closure outcome, receipt-token hash state, and legal-hold state.                                                                                    |
-| `public.request_events`          | Child event stream for notification outcomes, attributed appointment-request notes, call outcomes, and Undo evidence. Call outcomes carry versioned lifecycle snapshots; events cascade with the request. |
-| `public.notification_recipients` | Active/paused destinations for new-request pings.                                                                                                                                                         |
-| `public.staff_profiles`          | Authorization source of truth linked to `auth.users`.                                                                                                                                                     |
-| `public.portal_release_states`   | PHI-free, bounded per-staff engagement with application-owned release briefings.                                                                                                                          |
-| `public.audit_log`               | Metadata-only record of staff-visible operations and external-operation outcomes.                                                                                                                         |
-| `private.intake_rate_limits`     | Expiring HMAC throttle buckets; no raw or reversibly hashed client address.                                                                                                                               |
-| `private.analytics_daily`        | PHI-free daily counts by allowlisted event, route template, locale, and device class.                                                                                                                     |
+`app/globals.css` is the only stylesheet: brand tokens, motion, base elements, and the
+reduced-motion reset. Each root layout loads it. Popups and dialogs render in place, in the
+browser's top layer: they stack by the order they opened, never by `z-index`, and they inherit from
+the element that holds them.
 
-### Atomic operations
+## Assembly and request execution
 
-- Intake throttling and analytics increments are database-atomic so multiple application
-  instances share one limit and counter.
-- Saving a call outcome commits the outcome, appointment-request lifecycle, call-again
-  timing, and closure outcome together. Undo records a new event and restores the saved
-  snapshot only when no later mutation has made it stale; it never deletes history.
-- Staff, recipient, release-state, legal-hold, and deletion operations apply their data and
-  audit effects as one database operation where partial success would misrepresent state.
-- GitHub mutations cannot share a database transaction with the provider. They write a
-  `pending` audit row before the call, then finish it as `succeeded`, `failed`, or
-  `unconfirmed`, so an unclear GitHub result still leaves an audit trail.
-- Lifecycle preview, scheduled deletion, legal holds, and exceptional early deletion remain
-  distinct privileged interfaces.
+### Build-time assembly
 
-### Migrations
+- `next.config.ts` owns legacy redirects and the security headers sent on every response. Configured
+  redirects run before `src/proxy.ts`.
+- `app/[locale]/layout.tsx` fixes the patient route set through `generateStaticParams` and
+  `dynamicParams = false`. It installs the patient shell, metadata base, structured data, language
+  handling, notice, and Vercel's page analytics.
+- `site/localization/dictionaries/en.ts` defines the dictionary type. `site/localization/i18n.ts`
+  requires ES, VI, KO, and AR to satisfy the same shape, so missing patient copy fails the build.
+- `app/[locale]/layout.tsx`, `app/review/layout.tsx`, and `app/preview/forms/layout.tsx` are separate
+  root layouts. The review hub and the simulated forms carry no patient-site chrome or analytics.
 
-Migrations are forward-only and timestamped in `supabase/migrations/`. Every schema-changing
-migration has a rollback sibling in `supabase/rollbacks/`. Apply and verify Development
-first. Merging does not authorize Production promotion. When old and new application
-versions can overlap, change the schema first and keep the deployed interface backward
-compatible until the new application is live. Seed fixtures live in `supabase/seed.sql` and
-`scripts/seed-portal.mjs`. Commands and release procedure live in `CONTRIBUTING.md`.
+### Request dispatch
 
-## Critical flows
+`src/proxy.ts` is a narrow front door. Its explicit matcher covers four jobs:
 
-### Intake
+1. `/` chooses the `wgi-locale` cookie, then `Accept-Language`, then English. The `307` response is
+   non-cacheable and varies on language and cookie.
+2. The old site's form fields (`name`, `phone`, `email`, `location`, `time`, `message`) are stripped
+   from contact and appointment addresses with a `301`, before a page or third-party resource can
+   load them.
+3. `/admin` and everything under it answers `410` with `no-store` and `noindex`, and sets no cookie.
+4. `/preview/forms/**` answers `404` unless the simulated forms are in force. Otherwise it passes
+   through with `no-store`, `noindex`, and `no-referrer`.
 
-1. `AppointmentForm.tsx` posts JSON to `/api/requests`; without JavaScript the browser posts
-   natively to `/api/requests/form`.
-2. `requestInputSchema` validates server-side and database constraints enforce field caps
-   again.
-3. A filled honeypot is dropped with a success-shaped response and never enters the queue.
-4. The shared Postgres throttle uses a domain-separated HMAC key, never a raw address or a
-   reversible digest.
-5. The durable `requests` insert completes before any success state can render.
-6. Notification fan-out snapshots active recipients, sends a PHI-free new-request ping through the
-   email interface, and records one outcome event per recipient. Notification failure never
-   rolls back the queue record.
-7. The no-JS handler returns `303` to a localized receipt page with a 15-minute, one-time
-   opaque token bound to the stored request. Only its hash is stored, and that hash expires
-   after one hour. No patient value or unsigned success flag enters the URL.
+All other routing belongs to the App Router. React Server Components are the default. Client
+components own browser interaction only.
 
-### Patient-site telemetry
+### Localized patient reads
 
-`POST /api/telemetry` validates four allowlisted dimensions, uses a telemetry-specific HMAC
-domain in the shared throttle, and atomically increments `private.analytics_daily`. The
-payload contains no free text, raw URL, patient field, or client timestamp. Counts are
-directional aggregates, not a forensic event log; reads use
-`supabase/snippets/analytics-daily-rollup.sql` through a privileged operator context.
+A route under `app/[locale]/` validates its locale, loads the typed dictionary, and combines it with
+source-owned facts from `domains/practice/` or content from `site/content/`. Metadata helpers,
+sitemap generation, legacy redirects, and page links share the canonical apex origin from
+`domains/practice/site.ts`.
 
-### Staff authentication
+### Online form links
 
-Supabase Auth uses SSR cookies. The proxy refreshes sessions; `requireRole` authorizes every
-protected operation from `staff_profiles`. Public auth-entry routes stay generic and fail
-closed so an unknown or inactive address receives the same visible response as an active
-one. `/admin/set-password` is not public: it requires a verified active staff session plus a
-signed invite/recovery flow cookie.
+`externalForms` in `domains/practice/site.ts` holds one mode and the clinic's published addresses.
+`domains/practice/external-forms.ts` turns them into links, and the appointment panel, the contact
+and new-patients pages, the header, and the footer all ask it.
 
-Invite and recovery links are single-use and unavailable to deactivated staff. Recovery
-templates put `token_hash` and `type` in the URL fragment, keeping bearer values out of HTTP
-requests and referrer headers. The confirmation page parses and strips the fragment before
-rendering. Invitation links keep the Continue step; recovery links render the new-password
-form directly and are not consumed until **Set password and continue** validates the inputs.
-That action verifies the bearer, rechecks active/onboarded profile state, updates the
-password, records one `staff.password_reset` event, and signs in again with the new
-credential before redirecting to the portal. A signed, ten-minute user-bound flow marker
-allows a provider-rejected password to be corrected without a second email. A committed
-password change followed by audit or fresh-session failure is reported as partial success,
-never as an unchanged password.
+| Mode | Links lead to |
+| --- | --- |
+| `preview-poc` | The simulated forms. When `VERCEL_ENV` is `production` this mode counts as `disabled` |
+| `live` | Each verified `https://hushforms.com/...` address. A language left `null` or invalid is off |
+| `disabled` | Nowhere: call, text, the patient portal, and the front desk remain |
 
-The reset-request response remains identical for active, inactive, unknown, rate-limited,
-and provider-failed requests. The browser may echo its own submitted address, but never
-receives account or delivery state. Hosted Auth SMTP, custom recovery template, one-hour link
-expiry, 60-second resend cooldown, site URL, disabled public signup, and the exact
-`/admin/auth/confirm` redirect allowlist are project configuration, not migrations. Manage
-and verify Development and Production separately.
+Localized pages are prerendered, so they read `VERCEL_ENV` at build time. The proxy and the
+simulated forms read it at request time.
 
-### Email
+The simulated forms run entirely in the browser. Submitting one shows a sample of the message staff
+would receive; nothing is sent or stored.
+[`docs/hushforms-blueprint.md`](docs/hushforms-blueprint.md) carries the same questions to the clinic
+and lists what is verified before `live`.
 
-The application owns one provider-neutral, text-only email interface; replacing the Resend
-adapter changes `email-provider.ts` and configuration, not feature workflows. New-request
-pings, recipient confirmation, and staff setup use this interface. Password recovery remains
-owned by Supabase Auth hosted SMTP.
+## Trust boundaries
 
-Application-owned sends share an eight-second deadline, stable idempotency keys, normalized
-outcomes, and logs that exclude recipients, content, bearer links, provider errors, message
-IDs, and idempotency keys. Fan-out is parallel with one recorded outcome per recipient. The
-request path does not retry automatically because a timeout is ambiguous; a deliberate retry
-reuses the stable key within the provider's retention window. `accepted` means the provider
-returned a message ID, not that an inbox received the message. The Postgres queue remains
-authoritative.
+- **Five locales move together.** `en.ts` defines the patient dictionary type. Patient-facing
+  copy changes land in EN, ES, VI, KO, and AR; localized content uses the same paired shape.
+- **Patient information never reaches this application.** No page has a form that submits here, and
+  no route accepts one. `test/unit/patient-site/zero-phi-boundary.test.ts` checks the source.
+- **Old links are scrubbed first.** The proxy removes the old form's fields from an address before
+  the page loads.
+- **The simulated forms fail closed.** The link resolver, the proxy, and the forms' own layout each
+  refuse them on Production.
+- **There are no secrets.** The site builds and runs without environment variables
+  ([`.env.example`](.env.example)).
 
-### Protected review artifacts
+### Review artifacts
 
-Approved review-flyer binaries stay under `private/review-flyers/` and are served only through
-an authenticated route. `src/lib/review-targets.json` is the single destination, filename,
-and hash manifest. Do not move the artifacts to `public/` or regenerate an approved PDF as a
-routine edit.
+Approved review-flyer binaries stay under `private/review-flyers/` and no route serves them.
+`domains/practice/review-targets.json` is the destination, filename, and hash manifest that
+`scripts/verify-review-flyers.mjs` checks them against. Do not move the files to `public/` or
+regenerate an approved PDF as a routine edit.
 
-## Patient-request data lifecycle
+### Hosting and linked services
 
-The portal is a temporary intake and operations system, not FDHS's authoritative patient
-record. Names, contact details, patient-supplied reasons, and staff notes are handled as
-sensitive even though the form asks patients not to submit medical details.
+Vercel serves the apex canonical site and deploys the application from `main`. Registrar, account
+ownership, access, and handoff status belong in `README.md`.
 
-| Data                                          | Retention rule                                             |
-| --------------------------------------------- | ---------------------------------------------------------- |
-| Legitimately open request                     | No automatic deletion                                      |
-| Closed without an appointment (`unconverted`) | 180 days after classified closure                          |
-| Closed after booking (`converted`)            | 12 months after record handoff and classified closure      |
-| Request notes and notification/receipt events | Follow the parent request                                  |
-| Receipt-token hash                            | One hour; the receipt itself is valid for 15 minutes       |
-| Expired throttle buckets                      | Next hourly lifecycle run                                  |
-| Audit rows                                    | Six years unless a legal hold protects the related request |
+Hushforms, eClinicalWorks, and healow are external patient links, not application interfaces. Review
+destinations come from `review-targets.json`; map embeds send no referrer. Unverified patient-service
+URLs do not ship.
 
-- Closing requires an explicit front-desk closure outcome. Reopening clears the outcome
-  and its clock. Pre-policy closed rows remain unclassified and ineligible for automatic
-  deletion until staff classify them; migrations never guess.
-- Legal holds block scheduled and exceptional deletion. Exceptional early deletion requires
-  a non-PHI authorization reference from the privacy/records custodian, refuses held
-  requests, writes minimized audit evidence, and then deletes the request and child events.
-- Audit metadata may contain identifiers, staff identity, state changes, closure outcomes,
-  authorization references, and counts. It must not contain patient names, contact details,
-  intake text, or appointment-request notes.
-- The application keeps no duplicate patient-data archive. A downloaded CSV is a
-  clinic-controlled sensitive copy outside application retention.
-- Backups are recovery copies, not archives. The lifecycle migrations schedule nothing until
-  privacy, custody, security, test, preview, and approval gates are complete.
+## Proof map
 
-## External interfaces
+| Contract | Primary proof |
+| --- | --- |
+| Dictionary parity and static route assembly | Typecheck / `npm run build` |
+| Locale redirect, query scrubbing, retired and simulated addresses | `test/unit/patient-site/proxy.test.ts` |
+| Form modes, languages, and failing closed on Production | `test/unit/patient-site/external-forms.test.ts` |
+| No patient forms, stored answers, or retired services in the source | `test/unit/patient-site/zero-phi-boundary.test.ts` |
+| Dictionaries and content stay out of the browser bundle | `test/unit/patient-site/page-weight.test.ts` |
+| The container image serves the site without configuration | `.github/workflows/container-image.yml` |
+| The live site after a deploy | `.github/scripts/production-verification.cjs` |
+| Review-flyer destination and byte integrity | `scripts/verify-review-flyers.mjs` |
+| Markdown link and anchor integrity | `npm run docs:check` (`scripts/check-docs-links.mjs`) |
 
-### GitHub App
-
-The Website surface reads repository custody and maintainer state live from GitHub; do not
-reintroduce a database-backed software registry. The clinic-owned GitHub App has Repository
-Administration read/write and Metadata read, with no webhook. Server code mints short-lived
-installation tokens pinned to numeric owner and repository IDs and exposes only read,
-invite, cancel-invitation, and revoke operations.
-
-GitHub App credentials exist only in Vercel Production so mutable Preview code cannot inherit
-an Administration-capable key. Never substitute a personal access token, call GitHub from a
-client module, or log JWTs, tokens, or environment values. A code rollback is not a privilege
-rollback: a granted repository permission survives until the owner changes it.
-
-### Hosting, DNS, and linked services
-
-Vercel serves the apex canonical site and deploys from `main`; the portal displays hosting
-custody as a static fact and never calls Vercel. Registrar, account ownership, current access,
-and open handoff status live in `README.md`, not here.
-
-The Hushforms patient packet and healow patient portal are external links, not application
-interfaces. Review destinations come from `src/lib/review-targets.json`; map embeds send no
-referrer. Unverified patient-service URLs do not ship.
-
-## Test isolation and release model
-
-Credential-bearing E2E runs only against the allowlisted Development project or an explicit
-loopback disposable stack. `e2e/target-guard.ts` binds the project reference to the URL and
-rejects Production before the first database call; credentialed runs retain no trace, video,
-or HTML report. Database-adjacent PRs use a disposable Docker Supabase stack in CI with no
-hosted Supabase, Vercel, or repository secrets.
-
-`verify-schema.mjs --target prod` creates and deletes a temporary request. Treat that as
-authorized maintenance, not a read-only check. The complete check matrix, UI baseline
-procedure, CI policy, merge rules, and application/database release procedure live in
+The exact command set and change-type check matrix live in
 [`CONTRIBUTING.md`](CONTRIBUTING.md#verification).
 
-## Where logic lives
+## Common starting points
 
-This is the change-type → files map. The matching change-type → checks map is
-[`CONTRIBUTING.md`](CONTRIBUTING.md#by-change-type).
-
-- **Patient copy and facts:** dictionaries under `src/lib/dictionaries/`; shared office facts
-  and locale helpers in `site.ts`; page libraries in `services.ts`, `resources.ts`, and
-  `testimonials.ts`; rendering under `src/app/[locale]/` and `src/components/`.
-- **Providers:** `src/lib/providers.ts` is the credential source. Preserve the verbatim titles
-  documented in its header. Related targets, headshots, physician rendering, and metadata
-  live in `review-targets.json`, `public/images/staff/`, the physicians page, and all locale
-  dictionaries.
-- **Patient documents and long-form content:** `documents.ts` owns document availability;
-  `content/preps/`, `content/blog/`, and `content/education/` own on-site content. Their
-  indexes link document IDs; sitemap and `next.config.ts` own discovery and legacy redirects.
-- **JSON boundary decode:** `src/lib/json.ts` owns the `Json` value type and the Zod helpers
-  that decode untrusted payloads before portal or route code branches on them. Do not
-  reintroduce `unknown` parameters or `typeof` checks there.
-- **Intake contract and persistence:** `src/lib/portal/contracts.ts` →
-  `AppointmentForm.tsx` → both request handlers → `src/lib/portal/intake.ts` and
-  `intake-notification.ts` → migrations. Receipt rendering lives under
-  `[locale]/appointment/received`.
-- **Telemetry:** `src/lib/telemetry.ts` → `src/lib/portal/telemetry.ts` → the telemetry route
-  → analytics migration and read snippet.
-- **Portal route or mutation:** route under `src/app/admin/`, with `requireRole` at every
-  protected interface; route `actions.ts`; `portal-nav.tsx` for permanent navigation; proxy
-  matcher and public allowlist when access shape changes.
-- **Portal authorization and sessions:** `src/lib/portal/auth.ts`, client construction in
-  `server.ts`, session refresh in `src/proxy.ts`, contract types, auth-entry routes, and
-  `staff_profiles` migrations.
-- **Queue, staff, recipient, release, or audit behavior:** the matching module under
-  `src/lib/portal/`, its colocated route/action, contracts, and the atomic migration/RPC.
-- **Table, column, RLS policy, RPC, or fixture:** timestamped migration plus rollback sibling,
-  `scripts/verify-schema.mjs`, seed files when fixtures change, and every portal reader/writer
-  of the changed interface.
-- **Email:** `intake-notification.ts` for new-request pings, `management-email.ts` for
-  staff/recipient composition, `email.ts` for the interface, and `email-provider.ts` for the
-  adapter. Auth recovery SMTP, templates, and redirects are hosted project configuration.
-- **Website/GitHub:** `src/app/admin/(portal)/settings/software/`, `integrations.ts`, and the
-  maintainer modules. GitHub App only. Never a PAT, client-side call, or Vercel integration.
-- **Review flyers:** private artifacts, `review-targets.json`, `review-flyers.ts`, protected
-  asset route, and `scripts/verify-review-flyers.mjs`.
-- **SEO, canonical URLs, locale routing, and legacy scrubbing:** `metadata.ts`, `site.ts`,
-  `sitemap.ts`, `robots.ts`, `next.config.ts`, and `src/proxy.ts`.
-- **Design and shared UI:** `src/app/globals.css`, `fonts.ts`, route/component modules,
-  `DESIGN.md`, and the affected `ui-reference/` surfaces.
-- **CI and dependency automation:** `.github/workflows/` and
-  `.github/scripts/dependency-automation.cjs`; executable policy and its regression test
-  change together.
-- **Lint and format:** `.oxlintrc.json` and `.oxfmtrc.json`. The Oxc editor extension
-  reads both; `npm run lint` and `npm run fmt` / `npm run fmt:check` are the commands.
+| To change | Open first | Then |
+| --- | --- | --- |
+| Wording on a page | `site/localization/dictionaries/en.ts`; for the 404 page, `site/localization/not-found-copy.ts` | The other four languages; the build fails until they match |
+| Practice facts, office hours, phone numbers | `domains/practice/site.ts` | `domains/practice/providers.ts`; `services.ts`, `resources.ts`, and `testimonials.ts` in `site/content/` |
+| Online form links | `externalForms` in `domains/practice/site.ts` | `domains/practice/external-forms.ts`, `site/components/appointment/`, `site/components/navigation/FormChannelLink.tsx` |
+| The simulated forms | `site/preview-forms/fields.ts` | `docs/hushforms-blueprint.md`, which lists the same questions |
+| A page's layout | The route under `app/[locale]/` | `site/components/`, `site/components/patterns/` |
+| Articles, prep instructions, documents | `site/content/` | `site/content/documents.ts`, `app/sitemap.ts` |
+| Language detection or the chooser | `src/proxy.ts` | `site/localization/locale-preference.ts`, `site/components/navigation/LanguageChooser.tsx` |
+| SEO, canonical URLs, redirects | `site/content/metadata.ts` | `domains/practice/site.ts`, `app/sitemap.ts`, `app/robots.ts`, `next.config.ts` |
+| Design and shared UI | `app/globals.css`, `design/ui/` | `design/icons/`, `design/fonts/`, and the affected `ui-reference/` captures |
+| Component behavior | The pinned `@ui-sdk/core` and `@ui-sdk/react`, wrapped in `design/ui/` | [Adding a component from ui-sdk](CONTRIBUTING.md#adding-a-component-from-ui-sdk) |
+| CI and dependency automation | `.github/workflows/` | `.github/scripts/`; each executable policy and its regression test change together |
+| Lint and format | `.oxlintrc.json` and `.oxfmtrc.json` | |

@@ -1,11 +1,9 @@
-import { createServerClient } from "@supabase/ssr";
-import type { CookieOptions } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { z } from "zod";
 
-import { LOCALE_COOKIE, localeSet } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { effectiveExternalFormsMode } from "./domains/practice/external-forms";
+import { LOCALE_COOKIE, localeSet, locales, site } from "./domains/practice/site";
+import type { Locale } from "./domains/practice/site";
 
 // Legacy URL hygiene (Next 16 proxy convention — middleware.ts is
 // Deprecated): the old site's form fell back to GET on some paths, so
@@ -14,25 +12,17 @@ import type { Locale } from "@/lib/site";
 // BEFORE the document — and therefore any third-party resource it
 // References — can load with those values in the URL.
 
-const PATIENT_PARAMS = ["name", "phone", "email", "message", "location", "time"] as const;
+const LEGACY_FORM_PATH = new RegExp(`^/(?:${locales.join("|")})/(?:contact|appointment)/?$`);
 
-const LEGACY_FORM_PATH = /^\/(?:en|es|vi|ko|ar)\/(?:contact|appointment)\/?$/;
-
-interface PendingCookie {
-  readonly name: string;
-  readonly value: string;
-  readonly options: CookieOptions;
-}
-
-function portalSupabaseConfig(): { url: string; key: string } | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const publishable = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const keySource = publishable !== undefined && publishable !== "" ? publishable : anon;
-  const key = keySource?.trim();
-
-  return url !== undefined && url !== "" && key !== undefined && key !== "" ? { url, key } : null;
-}
+/** The old site's form fields. */
+export const LEGACY_PATIENT_QUERY_PARAMS = [
+  "name",
+  "phone",
+  "email",
+  "location",
+  "time",
+  "message",
+] as const;
 
 function isLocaleValue(value: string | undefined): value is Locale {
   return value !== undefined && localeSet.has(value);
@@ -84,117 +74,66 @@ function scrubLegacyPatientQuery(request: NextRequest): NextResponse | null {
   const { nextUrl } = request;
   if (!LEGACY_FORM_PATH.test(nextUrl.pathname)) return null;
 
-  const carriesPatientData = PATIENT_PARAMS.some((param) => nextUrl.searchParams.has(param));
+  const carriesPatientData = LEGACY_PATIENT_QUERY_PARAMS.some((param) =>
+    nextUrl.searchParams.has(param),
+  );
   if (!carriesPatientData) return null;
 
   const clean = nextUrl.clone();
-  for (const param of PATIENT_PARAMS) {
+  for (const param of LEGACY_PATIENT_QUERY_PARAMS) {
     clean.searchParams.delete(param);
   }
   return NextResponse.redirect(clean, 301);
 }
 
-function applySessionUpdates(
-  response: NextResponse,
-  cookies: readonly PendingCookie[],
-  headers: Readonly<Record<string, string>>,
-): NextResponse {
-  for (const { name, value, options } of cookies) {
-    response.cookies.set(name, value, options);
-  }
-  for (const [name, value] of Object.entries(headers)) {
-    response.headers.set(name, value);
-  }
-  response.headers.set("Cache-Control", "private, no-cache, no-store, must-revalidate, max-age=0");
-  response.headers.set("Referrer-Policy", "no-referrer");
-  return response;
-}
+/** For answers no cache may keep, no crawler may list and no next page may learn of. */
+const PRIVATE_HEADERS = {
+  "Cache-Control": "no-store",
+  "X-Robots-Tag": "noindex, nofollow",
+  "Referrer-Policy": "no-referrer",
+} as const;
 
-function unauthenticatedAdminResponse(request: NextRequest): NextResponse {
-  if (request.nextUrl.pathname === "/admin/settings/mutations") {
-    return NextResponse.json(
-      { ok: false, error: "Unauthenticated" },
-      { status: 401, headers: { "X-Content-Type-Options": "nosniff" } },
-    );
-  }
-  return NextResponse.redirect(new URL("/admin/login", request.url));
-}
-
-async function protectAdminRequest(request: NextRequest): Promise<NextResponse> {
-  const isPublicAuthPath = [
-    "/admin/login",
-    "/admin/forgot-password",
-    "/admin/auth/confirm",
-    "/admin/auth/callback",
-  ].includes(request.nextUrl.pathname);
-  const isReviewFlyerAssetPath = request.nextUrl.pathname.startsWith(
-    "/admin/review-flyers/assets/",
-  );
-  const config = portalSupabaseConfig();
-
-  if (!config) {
-    const response =
-      isPublicAuthPath || isReviewFlyerAssetPath
-        ? NextResponse.next({ request })
-        : unauthenticatedAdminResponse(request);
-    return applySessionUpdates(response, [], {});
-  }
-
-  const pendingCookies: PendingCookie[] = [];
-  const pendingHeaders: Record<string, string> = {};
-  const supabase = createServerClient(config.url, config.key, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet, headers) {
-        for (const cookie of cookiesToSet) {
-          request.cookies.set(cookie.name, cookie.value);
-          pendingCookies.push(cookie);
-        }
-        Object.assign(pendingHeaders, headers);
-      },
+function plainAnswer(request: NextRequest, status: 404 | 410, text: string): NextResponse {
+  return new NextResponse(request.method === "HEAD" ? null : text, {
+    status,
+    headers: {
+      ...PRIVATE_HEADERS,
+      "Content-Type": "text/plain; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
     },
   });
-
-  let authenticated = false;
-  try {
-    const { data, error } = await supabase.auth.getClaims();
-    authenticated = error === null && z.string().safeParse(data?.claims.sub).success;
-  } catch {
-    // Provider failures fail closed for protected portal routes.
-  }
-
-  const response =
-    !isPublicAuthPath && !isReviewFlyerAssetPath && !authenticated
-      ? unauthenticatedAdminResponse(request)
-      : NextResponse.next({ request });
-
-  return applySessionUpdates(response, pendingCookies, pendingHeaders);
 }
 
-export async function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname === "/") {
-    return localeRootRedirect(request);
+function isUnder(pathname: string, root: string): boolean {
+  return pathname === root || pathname.startsWith(`${root}/`);
+}
+
+/** The simulated forms answer only where the site links to them, never on Production. */
+function previewFormsResponse(request: NextRequest): NextResponse {
+  if (effectiveExternalFormsMode(site.externalForms, process.env.VERCEL_ENV) !== "preview-poc") {
+    return plainAnswer(request, 404, "Not found.");
   }
+  return NextResponse.next({ headers: PRIVATE_HEADERS });
+}
 
-  const scrubResponse = scrubLegacyPatientQuery(request);
-  if (scrubResponse) return scrubResponse;
-
-  if (request.nextUrl.pathname.startsWith("/admin")) {
-    return protectAdminRequest(request);
+export function proxy(request: NextRequest): NextResponse {
+  const { pathname } = request.nextUrl;
+  if (pathname === "/") return localeRootRedirect(request);
+  if (isUnder(pathname, "/admin")) {
+    return plainAnswer(request, 410, "This staff portal has been permanently retired.");
   }
-
-  return NextResponse.next();
+  if (isUnder(pathname, "/preview/forms")) return previewFormsResponse(request);
+  return scrubLegacyPatientQuery(request) ?? NextResponse.next();
 }
 
 export const config = {
-  // Keep legacy query scrubbing tight while adding only the portal subtree
-  // Needed for Supabase session refresh and optimistic route protection.
   matcher: [
     "/",
     "/:locale(en|es|vi|ko|ar)/contact",
     "/:locale(en|es|vi|ko|ar)/appointment",
+    "/admin",
     "/admin/:path*",
+    "/preview/forms",
+    "/preview/forms/:path*",
   ],
 };

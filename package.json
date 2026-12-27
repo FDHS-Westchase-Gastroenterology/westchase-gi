@@ -4,36 +4,34 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "dev:mission": "mkdir -p .logs; lsof -ti tcp:3100 | xargs -r kill -9; exec next dev -p 3100",
     "build": "next build",
     "start": "next start",
-    "doctor": "npx react-doctor --blocking none",
+    "doctor": "react-doctor --blocking none",
     "lint": "oxlint",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
+    "gates": "node scripts/solo.mjs node scripts/gates.mjs",
+    "solo": "node scripts/solo.mjs",
+    "docs:check": "node scripts/check-docs-links.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
     "local-only:check": "node scripts/check-local-only.mjs tracked",
     "local-only:verify": "node scripts/check-local-only.mjs verify-generated",
     "local-only:write": "node scripts/check-local-only.mjs write",
-    "test:e2e-guard": "node --test e2e/target-guard.test.mjs e2e/dictionary-availability.test.mjs",
-    "test:unit": "node --test scripts/check-local-only.test.mjs src/lib/portal/*.test.mjs tools/oxlint/anti-slop/plugin.test.mjs",
-    "ui:reference": "node scripts/capture-ui-reference.mjs",
-    "ui:reference:portal": "node --env-file-if-exists=.env.local scripts/capture-ui-reference.mjs --portal"
+    "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs --test \"test/unit/**/*.test.ts\"",
+    "ui:reference": "node scripts/capture-ui-reference.mjs"
   },
   "dependencies": {
-    "@supabase/ssr": "0.12.7",
-    "@supabase/supabase-js": "2.121.0",
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/react": "0.1.0-beta.26",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.2.6",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "react-zoom-pan-pinch": "^4.4.0",
-    "resend": "6.50.1",
-    "zod": "4.6.7"
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@oxlint/plugins": "1.99.0",
     "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^26",
@@ -47,6 +45,7 @@
     "pngjs": "^7.0.0",
     "react-doctor": "^0.9.23",
     "tailwindcss": "^4",
-    "typescript": "^6"
+    "typescript": "^6",
+    "zod": "4.6.7"
   }
 }
