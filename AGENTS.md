@@ -27,7 +27,6 @@ Hard rules, environment facts, and pointers to the single owner of each topic. T
 
 ## Database, branches, and PRs
 
-- **Supabase Preview DB:** Child branches inherit their integration branch's Preview database; do not provision a separate DB for a child PR. Coordinate migrations, fixture resets (`npm run demo:data`), and destructive runs so they never overlap on a shared Preview DB. Production promotion and scheduler activation require explicit owner approval.
 - **Branch protection:** Verify actual GitHub protection before merging (`quality`, `react-doctor`, `Vercel`, `supabase-integration`, plus `container-image` on the portal integration branch) and resolved conversations. A skipped integration check is not a pass; never bypass protection.
 - **GitHub Issues:** Use `gh` and the existing labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `backlog`, `wontfix`).
 - **Demo data:** Fictional patients (`@mock.com`, `555-01xx`) and real staff from `src/domains/practice/providers.ts`; enforced by `npm run demo:data -- check`. Migrations that add portal-visible tables/columns must update `scripts/demo-data/`.
