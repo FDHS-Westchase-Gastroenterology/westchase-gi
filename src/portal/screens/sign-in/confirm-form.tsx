@@ -13,7 +13,7 @@ import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 import { PasswordForm } from "./password-form";
 
 interface AuthLink {
-  tokenHash: string;
+  token: string;
   type: PasswordAuthFlow;
 }
 
@@ -38,10 +38,10 @@ export function ConfirmAuthForm() {
 
       parsedOnce.current = true;
       const params = new URLSearchParams(hash.slice(1));
-      const tokenHash = params.get("token_hash")?.trim() ?? "";
+      const token = params.get("token")?.trim() ?? "";
       const type = parsePasswordAuthFlow(params.get("type") ?? "");
       const parsedLink: AuthLink | "invalid" =
-        tokenHash.length >= 20 && type !== null ? { tokenHash, type } : "invalid";
+        token.length >= 20 && type !== null ? { token, type } : "invalid";
 
       // Remove the bearer token from the address bar before any navigation.
       window.history.replaceState(null, "", window.location.pathname);
@@ -84,13 +84,12 @@ export function ConfirmAuthForm() {
   }
 
   if (link.type === "recovery") {
-    return <PasswordForm mode="recovery" recoveryTokenHash={link.tokenHash} />;
+    return <PasswordForm mode="recovery" recoveryToken={link.token} />;
   }
 
   return (
     <form action={formAction} className="mt-7 space-y-5">
-      <input type="hidden" name="tokenHash" value={link.tokenHash} />
-      <input type="hidden" name="type" value={link.type} />
+      <input type="hidden" name="token" value={link.token} />
       {state !== null ? (
         <p
           role="alert"

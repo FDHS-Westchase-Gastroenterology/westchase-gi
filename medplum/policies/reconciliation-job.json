@@ -1,0 +1,11 @@
+{
+  "resourceType": "AccessPolicy",
+  "name": "reconciliation-job",
+  "resource": [
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision",
+      "interaction": ["read", "search"]
+    }
+  ]
+}

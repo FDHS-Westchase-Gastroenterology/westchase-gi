@@ -1,5 +1,5 @@
 /* What the app needs from its own key-value tables, small enough that the in-memory stand-in and
-   DynamoDB pass the same contract (test/unit/store/table-contract.ts). None of these tables holds
+   DynamoDB pass the same contract (test/support/table-contract.ts). None of these tables holds
    clinical data. */
 
 export type Item = Readonly<Partial<Record<string, number | string>>>;

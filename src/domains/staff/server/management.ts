@@ -1,31 +1,39 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
-
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
-import { recordAudit } from "@/domains/activity/server/audit";
 import type {
-  InviteStaffResult,
   ManagementFailure,
   ManagementFailureCode,
   MutationResult,
+  RoleResult,
+  SetupLinkResult,
 } from "@/domains/staff/contract/accounts";
-import { serviceClient } from "@/platform/database/service-client";
-import type { ServiceClient } from "@/platform/database/service-client";
-import { sendPortalEmail } from "@/platform/email/email-provider";
-import { portalUrl } from "@/platform/http/portal-url";
-import { jsonObjectSchema } from "@/platform/json";
 import type { Json } from "@/platform/json";
 import { assertAdmin } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
-import type { PasswordAuthFlow } from "@/platform/session/password-flow";
+import { accessStateOf, readMember, readMembers, toStaffAccess } from "@/platform/session/member";
+import type { Member } from "@/platform/session/member";
 import { STAFF_ROLES } from "@/platform/session/roles";
 import type { StaffRole } from "@/platform/session/roles";
 import { ADDRESS_PATTERN } from "@/platform/text/mailbox";
 
-const STAFF_BAN_DURATION = "876000h";
+import { issueSetupLink } from "./setup-links";
+import {
+  alreadySo,
+  changeStaff,
+  order,
+  readOpenIntent,
+  refuse,
+  saveAccess,
+  withdraw,
+} from "./staff-command";
+import type { Changed } from "./staff-command";
+
+/* What an administrator does to someone's account. Access that is taken away is gone when the
+   command is: the portal reads the access record on every request. Whatever Medplum's account
+   system has to do follows from the account worker, which holds the only credential for it. */
 
 const entityIdSchema = z.strictObject({
   id: z.uuid(),
@@ -35,16 +43,11 @@ const inviteStaffSchema = z.strictObject({
   email: z.string().trim().min(1).max(254).regex(ADDRESS_PATTERN),
   // The invite sheet asks only for an email; the person names themselves when they set up.
   displayName: z.string().trim().min(1).max(120).optional(),
-  // Admin-chosen staff role, written only after requireRole("admin") through
-  // The server-only service client. Browser clients have no write grant.
-  // react-doctor-disable-next-line react-doctor/supabase-client-owned-authz-field
   role: z.enum(STAFF_ROLES),
 });
 
 const staffRoleSchema = z.strictObject({
-  userId: z.uuid(),
-  // Same admin-owned role assignment as inviteStaffSchema; not a client write.
-  // react-doctor-disable-next-line react-doctor/supabase-client-owned-authz-field
+  id: z.uuid(),
   role: z.enum(STAFF_ROLES),
 });
 
@@ -52,546 +55,339 @@ function failure(code: ManagementFailureCode, error: string): ManagementFailure 
   return { ok: false, code, error };
 }
 
-function staffSetupUrl(confirmationUrl: string, tokenHash: string, type: PasswordAuthFlow): string {
-  const setupUrl = new URL(confirmationUrl);
-  setupUrl.hash = new URLSearchParams({
-    token_hash: tokenHash,
-    type,
-  }).toString();
-  return setupUrl.toString();
-}
+const EMAIL_TAKEN = "A staff account already uses that email.";
+const BUSY = "An earlier change to this account is still being carried out. Try again in a minute.";
+const NOT_CONFIRMED = "We couldn't confirm that change. Reload this page to see whether it saved.";
+const NOT_FOUND = "Staff account not found.";
 
-async function sendStaffSetupLink({
-  email,
-  confirmationUrl,
-  tokenHash,
-  type,
-  userId,
-}: Readonly<{
-  email: string;
-  confirmationUrl: string;
-  tokenHash: string;
-  type: PasswordAuthFlow;
-  userId: string;
-}>): Promise<Extract<InviteStaffResult, { ok: true }>> {
-  const setupUrl = staffSetupUrl(confirmationUrl, tokenHash, type);
-  const tokenDigest = createHash("sha256").update(tokenHash).digest("hex").slice(0, 32);
-  const outcome = await sendPortalEmail({
-    purpose: "staff_invite",
-    to: email,
-    subject: "Set up your Westchase GI portal access",
-    text: [
-      "You have been invited to the Westchase GI staff portal.",
-      "Use this one-time link to choose your password:",
-      setupUrl,
-      "If the link has expired, ask a portal administrator for a new invitation. If you did not expect this invitation, contact the Westchase GI office directly.",
-    ].join("\n\n"),
-    idempotencyKey: `staff-setup/${type}/${userId}/${tokenDigest}`,
-  });
-
-  return outcome.status === "accepted"
-    ? { ok: true, delivery: "accepted" }
-    : { ok: true, delivery: "failed", fallbackSetupUrl: setupUrl };
-}
-
-function normalizeEmail(email: string): string {
-  return email.toLowerCase();
-}
-
-async function generateSetupToken(
-  db: ServiceClient,
-  type: PasswordAuthFlow,
-  email: string,
-  userId: string,
-  confirmationUrl: string,
-): Promise<string | null> {
-  const { data, error } = await db.auth.admin.generateLink({
-    type,
-    email,
-    options: { redirectTo: confirmationUrl },
-  });
-  const tokenHash = data.properties?.hashed_token ?? null;
-  return error !== null || tokenHash === null || data.user.id !== userId ? null : tokenHash;
-}
-
-function authErrorCode(error: Readonly<{ code?: string }> | null): string {
-  return error?.code ?? "";
-}
-
-function emailTaken(code: string): boolean {
-  return code === "email_exists" || code === "user_already_exists";
-}
-
-function authCreateFailure(code: string): ManagementFailure {
-  if (emailTaken(code)) {
-    return failure("conflict", "A staff account already uses that email.");
+/** The sentence for a change that was refused, given what its own screen says when it can't tell. */
+function refused(
+  code: Extract<Changed, { ok: false }>["code"],
+  unavailable: string,
+  notFound = NOT_FOUND,
+): ManagementFailure {
+  if (code === "busy") return failure("conflict", BUSY);
+  if (code === "conflict") return failure("conflict", EMAIL_TAKEN);
+  if (code === "not_found") return failure("not_found", notFound);
+  if (code === "onboarded") {
+    return failure("invalid", "That staff member has already completed setup.");
   }
-  return failure("unavailable", "The staff account could not be created.");
+  if (code === "pending") return failure("pending", NOT_CONFIRMED);
+  return failure("unavailable", unavailable);
 }
 
-async function operationFailed(operation: () => PromiseLike<{ error: unknown }>): Promise<boolean> {
-  try {
-    const result = await operation();
-    return result.error !== null && result.error !== undefined;
-  } catch {
-    return true;
-  }
-}
+/** An invite nobody accepted that was cancelled: its address can be invited again. */
+const isCancelledInvite = (member: Member) =>
+  member.onboardedAt === null && member.access.active !== true;
 
-async function deleteProvisionedUser(db: ServiceClient, userId: string): Promise<boolean> {
-  // Ban first so a generated invite cannot be consumed if Auth deletion is
-  // Temporarily unavailable. Supabase APIs resolve with `{ error }`, so each
-  // Result must be inspected rather than relying on Promise rejection.
-  // react-doctor-disable-next-line react-doctor/async-parallel
-  const banFailed = await operationFailed(async () =>
-    db.auth.admin.updateUserById(userId, {
-      ban_duration: STAFF_BAN_DURATION,
-    }),
-  );
-  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-  const initialProfileDeleteFailed = await operationFailed(() =>
-    db.from("staff_profiles").delete().eq("user_id", userId),
-  );
-  const authDeleteFailed = await operationFailed(async () => db.auth.admin.deleteUser(userId));
-  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-  const finalProfileDeleteFailed = await operationFailed(() =>
-    db.from("staff_profiles").delete().eq("user_id", userId),
-  );
-
-  const safe = !authDeleteFailed && !finalProfileDeleteFailed;
-  if (!safe) {
-    // User IDs and boolean outcomes are operational metadata. Never include
-    // The invited email, token, setup URL, or raw Supabase error messages.
-    console.error("[portal-management] invite rollback incomplete", {
-      userId,
-      banFailed,
-      initialProfileDeleteFailed,
-      authDeleteFailed,
-      finalProfileDeleteFailed,
-    });
-  }
-  return safe;
-}
-
-/** Invite failure path: invalidate the token and finish cleanup before the
- * failure response. Any incomplete cleanup is recorded as a stable event. */
-async function rollbackInvite(
-  db: ServiceClient,
-  userId: string,
-  code: ManagementFailureCode,
-  message: string,
-): Promise<ManagementFailure> {
-  await deleteProvisionedUser(db, userId);
-  return failure(code, message);
-}
-
-export async function inviteAccount(
-  actor: Actor,
-  input: Json,
-  db: ServiceClient = serviceClient(),
-): Promise<InviteStaffResult> {
+export async function inviteAccount(actor: Actor, input: Json): Promise<MutationResult> {
   assertAdmin(actor);
   const parsed = inviteStaffSchema.safeParse(input);
   if (!parsed.success) {
     return failure("invalid", "Enter a complete email address and choose a role.");
   }
 
-  const email = normalizeEmail(parsed.data.email);
-  const confirmationUrl = portalUrl("/admin/auth/confirm");
-  if (confirmationUrl === null) {
-    return failure("unavailable", "The staff invitation could not be created.");
-  }
-
-  const provision = async () =>
-    db.auth.admin.createUser({
-      email,
-      email_confirm: false,
-      app_metadata: { role: parsed.data.role },
-    });
-  let { data: created, error: createError } = await provision();
-  if (emailTaken(authErrorCode(createError)) && (await clearCancelledInvite(db, email))) {
-    ({ data: created, error: createError } = await provision());
-  }
-  const user = created.user;
-  if (createError || !user) {
-    return authCreateFailure(authErrorCode(createError));
-  }
-
-  const tokenHash = await generateSetupToken(db, "invite", email, user.id, confirmationUrl);
-  if (tokenHash === null) {
-    return rollbackInvite(db, user.id, "unavailable", "The staff invitation could not be created.");
-  }
-  const { data: profile, error: profileError } = await db
-    .from("staff_profiles")
-    .insert({
-      user_id: user.id,
-      email,
-      display_name: parsed.data.displayName ?? email.slice(0, email.indexOf("@")),
-      role: parsed.data.role,
-      active: true,
-      onboarded_at: null,
-    })
-    .select("id")
-    .single()
-    .overrideTypes<Pick<StaffProfileRow, "id">, { merge: false }>();
-  if (profileError) {
-    return profileError.code === "23505"
-      ? rollbackInvite(db, user.id, "conflict", "A staff account already uses that email.")
-      : rollbackInvite(db, user.id, "unavailable", "The staff account could not be created.");
-  }
-
-  try {
-    await recordAudit(
-      {
-        actorEmail: actor.email,
-        action: AUDIT_ACTIONS.STAFF_INVITE,
-        entity: "staff_profiles",
-        entityId: profile.id,
-        detail: { role: parsed.data.role, active: true, onboarded: false },
-      },
-      db,
-    );
-  } catch {
-    return rollbackInvite(db, user.id, "unavailable", "The staff account could not be created.");
-  }
-
-  return sendStaffSetupLink({
-    email,
-    confirmationUrl,
-    tokenHash,
-    type: "invite",
-    userId: user.id,
-  });
+  const email = parsed.data.email.toLowerCase();
+  const displayName = parsed.data.displayName ?? email.slice(0, email.indexOf("@"));
+  const { role } = parsed.data;
+  const invited = await changeStaff(
+    actor,
+    AUDIT_ACTIONS.STAFF_INVITE,
+    { email, displayName, role },
+    async ({ reader, tx, now }) => {
+      const members = await readMembers(reader);
+      if (members.some((member) => member.email === email && !isCancelledInvite(member))) {
+        return refuse("conflict");
+      }
+      const memberId = tx.create({
+        resourceType: "Practitioner",
+        active: true,
+        name: [{ text: displayName }],
+        telecom: [{ system: "email", use: "work", value: email }],
+      });
+      const change = order(tx, memberId, { kind: "invite", requestedBy: actor.id, now, role });
+      const access = tx.create({
+        ...toStaffAccess(memberId, {
+          role,
+          active: true,
+          held: false,
+          onboardedAt: null,
+          signInsSince: null,
+          change,
+          setupEmail: null,
+        }),
+        period: { start: now.toISOString() },
+        id: undefined,
+      });
+      return {
+        applied: false,
+        audit: {
+          action: AUDIT_ACTIONS.STAFF_INVITE,
+          effect: "C",
+          about: [memberId, access],
+          details: { role, active: true, onboarded: false },
+        },
+      };
+    },
+  );
+  return invited.ok
+    ? { ok: true }
+    : refused(invited.code, "The staff account could not be created.");
 }
 
-export async function resendInvite(
-  actor: Actor,
-  input: Json,
-  db: ServiceClient = serviceClient(),
-): Promise<InviteStaffResult> {
+const PENDING_INVITE_GONE = "Pending staff invitation not found.";
+
+/** Sends the setup link of an invite again. The link sent before it stops working. */
+export async function resendInvite(actor: Actor, input: Json): Promise<MutationResult> {
   assertAdmin(actor);
   const parsed = entityIdSchema.safeParse(input);
   if (!parsed.success) {
     return failure("invalid", "Choose a valid pending staff invitation.");
   }
 
-  const { data: profile, error: profileError } = await db
-    .from("staff_profiles")
-    .select("id, user_id, email, role, active, onboarded_at")
-    .eq("user_id", parsed.data.id)
-    .maybeSingle()
-    .overrideTypes<
-      Pick<StaffProfileRow, "id" | "user_id" | "email" | "role" | "active" | "onboarded_at">,
-      { merge: false }
-    >();
-  if (profileError) {
-    return failure("unavailable", "The staff invitation could not be read.");
-  }
-  if (profile?.active !== true) {
-    return failure("not_found", "Pending staff invitation not found.");
-  }
-  if (profile.onboarded_at !== null) {
-    return failure("invalid", "That staff member has already completed setup.");
-  }
-
-  const { data: authData, error: authError } = await db.auth.admin.getUserById(profile.user_id);
-  const authUser = authData.user;
-  if (authUser === null) {
-    return failure("unavailable", "The staff invitation could not be renewed.");
-  }
-  const authEmail = authUser.email ?? "";
-  if (
-    authError !== null ||
-    authEmail === "" ||
-    normalizeEmail(authEmail) !== normalizeEmail(profile.email)
-  ) {
-    return failure("unavailable", "The staff invitation could not be renewed.");
-  }
-  const bannedUntil = authUser.banned_until ?? null;
-  if (bannedUntil !== null && Date.parse(bannedUntil) > Date.now()) {
-    return failure("unavailable", "The staff invitation could not be renewed.");
-  }
-
-  // Once an invite OTP has been verified, Supabase considers the email
-  // Confirmed. A recovery token is then the supported way to restore the
-  // Interrupted password-setup session; the app still treats the active,
-  // Not-onboarded profile as an invite and never accepts a role from input.
-  const type: PasswordAuthFlow =
-    (authUser.email_confirmed_at ?? null) !== null ? "recovery" : "invite";
-  const confirmationUrl = portalUrl("/admin/auth/confirm");
-  if (confirmationUrl === null) {
-    return failure("unavailable", "The staff invitation could not be renewed.");
-  }
-
-  const tokenHash = await generateSetupToken(
-    db,
-    type,
-    profile.email,
-    profile.user_id,
-    confirmationUrl,
-  );
-  if (tokenHash === null) {
-    return failure("unavailable", "The staff invitation could not be renewed.");
-  }
-  try {
-    await recordAudit(
-      {
-        actorEmail: actor.email,
+  const { id } = parsed.data;
+  const resent = await changeStaff(actor, "staff.resend", { id }, async ({ reader, tx, now }) => {
+    const member = await readMember(reader, id);
+    if (member?.access.active !== true) return refuse("not_found");
+    if (member.onboardedAt !== null) return refuse("onboarded");
+    if (member.change !== null) return refuse("busy");
+    const change = order(tx, id, { kind: "resend", requestedBy: actor.id, now });
+    saveAccess(tx, member, { ...accessStateOf(member), change, setupEmail: null });
+    return {
+      applied: false,
+      audit: {
         action: AUDIT_ACTIONS.STAFF_INVITE,
-        entity: "staff_profiles",
-        entityId: profile.id,
-        detail: {
-          role: profile.role,
-          active: true,
-          onboarded: false,
-          resend: true,
-          link_type: type,
-        },
+        effect: "U",
+        about: [`Practitioner/${id}`],
+        details: { role: member.role, active: true, onboarded: false, resend: true },
       },
-      db,
-    );
-  } catch {
-    return failure("unavailable", "The staff invitation could not be renewed.");
-  }
-
-  return sendStaffSetupLink({
-    email: profile.email,
-    confirmationUrl,
-    tokenHash,
-    type,
-    userId: profile.user_id,
+    };
   });
+  return resent.ok
+    ? { ok: true }
+    : refused(resent.code, "The staff invitation could not be renewed.", PENDING_INVITE_GONE);
 }
 
-/** Cancelling an invite nobody has accepted removes the account it
- * provisioned, so the link stops working and the address can be invited
- * again. The ban inside the cleanup lands before any deletion. */
-async function cancelPendingInvite(
-  db: ServiceClient,
-  actorEmail: string,
-  profile: Readonly<Pick<StaffProfileRow, "id" | "user_id">>,
-): Promise<MutationResult> {
-  try {
-    await recordAudit(
-      {
-        actorEmail,
-        action: AUDIT_ACTIONS.STAFF_DEACTIVATE,
-        entity: "staff_profiles",
-        entityId: profile.id,
-        detail: { from: true, to: false, onboarded: false, invite_cancelled: true },
-      },
-      db,
-    );
-  } catch {
-    return failure("unavailable", "The invite could not be cancelled.");
-  }
-  if (!(await deleteProvisionedUser(db, profile.user_id))) {
-    return failure("unavailable", "The invite could not be cancelled.");
-  }
-  return { ok: true };
-}
-
-/** An address whose earlier invite was cancelled before the cancel removed
- * accounts still holds an inactive, never-onboarded profile. Clearing it lets
- * the new invite through; anyone who finished setup stays a conflict. */
-async function clearCancelledInvite(db: ServiceClient, email: string): Promise<boolean> {
-  const { data: stale, error } = await db
-    .from("staff_profiles")
-    .select("user_id, active, onboarded_at")
-    .eq("email", email)
-    .maybeSingle()
-    .overrideTypes<
-      Pick<StaffProfileRow, "user_id" | "active" | "onboarded_at">,
-      { merge: false }
-    >();
-  if (error !== null || stale === null || stale.active || stale.onboarded_at !== null) {
-    return false;
-  }
-  return deleteProvisionedUser(db, stale.user_id);
-}
-
-export async function deactivateAccount(
-  actor: Actor,
-  input: Json,
-  db: ServiceClient = serviceClient(),
-): Promise<MutationResult> {
+/**
+ * Takes an account's access away, or cancels an invite nobody has accepted. It goes ahead of any
+ * other change to the account: nothing is a reason to leave the access in place meanwhile.
+ */
+export async function deactivateAccount(actor: Actor, input: Json): Promise<MutationResult> {
   assertAdmin(actor);
   const parsed = entityIdSchema.safeParse(input);
   if (!parsed.success) {
     return failure("invalid", "Choose a valid staff account.");
   }
-  if (parsed.data.id === actor.id) {
+  const { id } = parsed.data;
+  if (id === actor.id) {
     return failure("invalid", "You cannot deactivate your own account.");
   }
 
-  const { data: current, error: readError } = await db
-    .from("staff_profiles")
-    .select("id, user_id, active, onboarded_at")
-    .eq("user_id", parsed.data.id)
-    .maybeSingle()
-    .overrideTypes<
-      Pick<StaffProfileRow, "id" | "user_id" | "active" | "onboarded_at">,
-      {
-        merge: false;
-      }
-    >();
-  if (readError) {
-    return failure("unavailable", "The staff account could not be read.");
-  }
-  if (!current) {
-    return failure("not_found", "Staff account not found.");
-  }
-  if (!current.active) {
-    return { ok: true };
-  }
-  if (current.onboarded_at === null) {
-    return cancelPendingInvite(db, actor.email, current);
-  }
-
-  const { error: profileError } = await db
-    .from("staff_profiles")
-    .update({ active: false })
-    .eq("user_id", current.user_id);
-  if (profileError) {
-    return failure("unavailable", "The staff account could not be deactivated.");
-  }
-
-  // In @supabase/supabase-js 2.110.2, auth.admin.signOut requires the
-  // Target user's JWT rather than a user id. We do not hold target JWTs.
-  // The profile flag is the immediate app-layer lockout; a long-lived Auth
-  // Ban is the available admin-API backstop for future sign-ins/refreshes.
-  const { error: banError } = await db.auth.admin.updateUserById(current.user_id, {
-    ban_duration: STAFF_BAN_DURATION,
-  });
-  if (banError) {
-    await db.from("staff_profiles").update({ active: true }).eq("user_id", current.user_id);
-    return failure("unavailable", "The staff account could not be deactivated.");
-  }
-
-  try {
-    await recordAudit(
-      {
-        actorEmail: actor.email,
-        action: AUDIT_ACTIONS.STAFF_DEACTIVATE,
-        entity: "staff_profiles",
-        entityId: current.id,
-        detail: { from: true, to: false, auth_backstop: "banned" },
-      },
-      db,
-    );
-  } catch {
-    await Promise.allSettled([
-      db.auth.admin.updateUserById(current.user_id, {
-        ban_duration: "none",
-      }),
-      db.from("staff_profiles").update({ active: true }).eq("user_id", current.user_id),
-    ]);
-    return failure("unavailable", "The staff account could not be deactivated.");
-  }
-
-  return { ok: true };
+  const ended = await changeStaff(
+    actor,
+    AUDIT_ACTIONS.STAFF_DEACTIVATE,
+    { id },
+    async ({ reader, tx, now }) => {
+      const member = await readMember(reader, id);
+      if (member === null) return refuse("not_found");
+      if (member.access.active !== true) return alreadySo;
+      const open = await readOpenIntent(reader, member);
+      withdraw(tx, open);
+      const invite = member.onboardedAt === null;
+      const change = order(tx, id, {
+        kind: invite ? "cancel-invite" : "deactivate",
+        requestedBy: actor.id,
+        now,
+        after: open,
+      });
+      saveAccess(tx, member, {
+        ...accessStateOf(member),
+        active: false,
+        signInsSince: now.toISOString(),
+        change,
+        setupEmail: null,
+      });
+      return {
+        applied: true,
+        audit: {
+          action: AUDIT_ACTIONS.STAFF_DEACTIVATE,
+          effect: "U",
+          about: [`Practitioner/${id}`],
+          details: {
+            from: true,
+            to: false,
+            ...(invite ? { onboarded: false, invite_cancelled: true } : {}),
+          },
+        },
+      };
+    },
+  );
+  return ended.ok
+    ? { ok: true }
+    : refused(ended.code, "The staff account could not be deactivated.");
 }
 
-export async function changeRole(
-  actor: Actor,
-  input: Json,
-  db: ServiceClient = serviceClient(),
-): Promise<MutationResult> {
+/** The role a person has, or the one that is on its way to them. */
+export const givenRole = (member: Pick<Member, "change" | "role">): StaffRole =>
+  member.change?.role ?? member.role;
+
+/**
+ * Gives someone another role. What the new role may not do is gone at once, and the person signs
+ * in again; what only the new role may do waits until Medplum has given it to them.
+ */
+export async function changeRole(actor: Actor, input: Json): Promise<RoleResult> {
   assertAdmin(actor);
   const parsed = staffRoleSchema.safeParse(input);
   if (!parsed.success) {
     return failure("invalid", "Choose a valid staff account and role.");
   }
-  if (parsed.data.userId === actor.id && parsed.data.role !== "admin") {
+  const { id, role } = parsed.data;
+  if (id === actor.id && role !== "admin") {
     return failure("invalid", "You cannot remove your own admin role.");
   }
 
-  const { data: current, error: readError } = await db
-    .from("staff_profiles")
-    .select("id, user_id, role")
-    .eq("user_id", parsed.data.userId)
-    .maybeSingle()
-    .overrideTypes<
-      Pick<StaffProfileRow, "id" | "user_id" | "role">,
-      {
-        merge: false;
+  const changed = await changeStaff(
+    actor,
+    AUDIT_ACTIONS.STAFF_ROLE,
+    { id, role },
+    async ({ reader, tx, now }) => {
+      const member = await readMember(reader, id);
+      if (member?.access.active !== true) return refuse("not_found");
+      const from = givenRole(member);
+      if (from === role) return alreadySo;
+      const open = await readOpenIntent(reader, member);
+      if (open !== null && open.kind !== "role" && open.kind !== "password-reset") {
+        return refuse("busy");
       }
-    >();
-  if (readError) {
-    return failure("unavailable", "The staff account could not be read.");
-  }
-  if (!current) {
-    return failure("not_found", "Staff account not found.");
-  }
-  if (current.role === parsed.data.role) {
-    return { ok: true };
-  }
-
-  const previousRole = current.role;
-  const { data: authData, error: authReadError } = await db.auth.admin.getUserById(current.user_id);
-  const authUser = authData.user;
-  if (authReadError || !authUser) {
-    return failure("unavailable", "The staff role could not be changed.");
-  }
-
-  const parsedMetadata = jsonObjectSchema.safeParse(authUser.app_metadata);
-  const previousMetadata = parsedMetadata.success ? parsedMetadata.data : {};
-  const { error: metadataError } = await db.auth.admin.updateUserById(current.user_id, {
-    app_metadata: {
-      ...previousMetadata,
-      role: parsed.data.role,
+      withdraw(tx, open);
+      const state = accessStateOf(member);
+      // An Undo in time: the account system has not heard of the change that is taken back.
+      const untouched =
+        open?.kind === "role" && open.state === "pending" && open.roleBefore === role;
+      const lowered = role === "staff";
+      saveAccess(
+        tx,
+        member,
+        untouched
+          ? { ...state, role, held: false, change: null }
+          : {
+              ...state,
+              role: lowered ? role : state.role,
+              held: lowered || state.held,
+              signInsSince: lowered ? now.toISOString() : state.signInsSince,
+              change: order(tx, id, {
+                kind: "role",
+                requestedBy: actor.id,
+                now,
+                role,
+                roleBefore: open?.kind === "role" ? (open.roleBefore ?? from) : from,
+                after: open,
+              }),
+            },
+      );
+      return {
+        applied: untouched || lowered,
+        audit: {
+          action: AUDIT_ACTIONS.STAFF_ROLE,
+          effect: "U",
+          about: [`Practitioner/${id}`],
+          details: { from, to: role },
+        },
+      };
     },
-  });
-  if (metadataError) {
-    return failure("unavailable", "The staff role could not be changed.");
-  }
-
-  const { error: profileError } = await db
-    .from("staff_profiles")
-    .update({ role: parsed.data.role })
-    .eq("user_id", current.user_id);
-  if (profileError) {
-    await db.auth.admin.updateUserById(current.user_id, {
-      app_metadata: previousMetadata,
-    });
-    return failure("unavailable", "The staff role could not be changed.");
-  }
-
-  try {
-    await recordAudit(
-      {
-        actorEmail: actor.email,
-        action: AUDIT_ACTIONS.STAFF_ROLE,
-        entity: "staff_profiles",
-        entityId: current.id,
-        detail: { from: previousRole, to: parsed.data.role },
-      },
-      db,
-    );
-  } catch {
-    await Promise.allSettled([
-      db.from("staff_profiles").update({ role: previousRole }).eq("user_id", current.user_id),
-      db.auth.admin.updateUserById(current.user_id, {
-        app_metadata: previousMetadata,
-      }),
-    ]);
-    return failure("unavailable", "The staff role could not be changed.");
-  }
-
-  return { ok: true };
+  );
+  return changed.ok
+    ? { ok: true, applied: changed.applied }
+    : refused(changed.code, "The staff role could not be changed.");
 }
 
-/** Row shapes mirrored from supabase/migrations. Narrow queries pass Pick<>
- * so the claimed type never exceeds the columns actually selected. */
+/**
+ * For a lost or stolen authenticator: ends every sign-in, forgets the authenticator and the
+ * password, and emails the person a link to set both up again.
+ */
+export async function resetSignIn(actor: Actor, input: Json): Promise<MutationResult> {
+  assertAdmin(actor);
+  const parsed = entityIdSchema.safeParse(input);
+  if (!parsed.success) {
+    return failure("invalid", "Choose a valid staff account.");
+  }
+  const { id } = parsed.data;
+  if (id === actor.id) {
+    return failure("invalid", "Ask another administrator to reset your own sign-in.");
+  }
 
-interface StaffProfileRow {
-  id: string;
-  user_id: string;
-  email: string;
-  display_name: string;
-  role: StaffRole;
-  active: boolean;
-  onboarded_at: string | null;
-  created_at: string;
-  updated_at: string;
+  const reset = await changeStaff(
+    actor,
+    AUDIT_ACTIONS.STAFF_SIGN_IN_RESET,
+    { id },
+    async ({ reader, tx, now }) => {
+      const member = await readMember(reader, id);
+      if (member?.access.active !== true || member.onboardedAt === null) {
+        return refuse("not_found");
+      }
+      const open = await readOpenIntent(reader, member);
+      if (open !== null && open.kind !== "password-reset") return refuse("busy");
+      withdraw(tx, open);
+      const change = order(tx, id, {
+        kind: "reset-factor",
+        requestedBy: actor.id,
+        now,
+        after: open,
+      });
+      saveAccess(tx, member, {
+        ...accessStateOf(member),
+        held: true,
+        signInsSince: now.toISOString(),
+        change,
+        setupEmail: null,
+      });
+      return {
+        applied: true,
+        audit: {
+          action: AUDIT_ACTIONS.STAFF_SIGN_IN_RESET,
+          effect: "U",
+          about: [`Practitioner/${id}`],
+        },
+      };
+    },
+  );
+  return reset.ok ? { ok: true } : refused(reset.code, "Their sign-in could not be reset.");
+}
+
+const LINK_EXPIRED = "That setup link has expired. Resend it to make a new one.";
+
+/** A fresh setup link for someone whose email did not arrive, to hand over another way. */
+export async function copySetupLink(actor: Actor, input: Json): Promise<SetupLinkResult> {
+  assertAdmin(actor);
+  const parsed = entityIdSchema.safeParse(input);
+  if (!parsed.success) {
+    return failure("invalid", "Choose a valid staff account.");
+  }
+  const { id } = parsed.data;
+  const allowed = await changeStaff(
+    actor,
+    AUDIT_ACTIONS.STAFF_SETUP_LINK,
+    { id },
+    async ({ reader }) => {
+      const member = await readMember(reader, id);
+      if (member?.access.active !== true || member.setupEmail === null) return refuse("not_found");
+      if (member.change !== null) return refuse("busy");
+      return {
+        applied: true,
+        audit: {
+          action: AUDIT_ACTIONS.STAFF_SETUP_LINK,
+          effect: "E",
+          about: [`Practitioner/${id}`],
+        },
+      };
+    },
+  );
+  const UNAVAILABLE = "The setup link could not be made.";
+  if (!allowed.ok) return refused(allowed.code, UNAVAILABLE, LINK_EXPIRED);
+  try {
+    const url = await issueSetupLink(id);
+    return url === null ? failure("not_found", LINK_EXPIRED) : { ok: true, url };
+  } catch {
+    return failure("unavailable", UNAVAILABLE);
+  }
 }

@@ -1,14 +1,12 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { z } from "zod";
 
 import { LOCALE_COOKIE, localeSet, locales } from "./domains/practice/site";
 import type { Locale } from "./domains/practice/site";
 import { INTAKE_FIELDS } from "./domains/requests/contract/intake";
-import { AUTH_READ_DEADLINE_MS, boundedAuthFetch } from "./platform/http/bounded-reads";
-import { authGaveNoAnswer, createCookieBuffer } from "./platform/session/availability";
-import type { BufferedCookie } from "./platform/session/availability";
+import { PortalUnavailableError } from "./platform/session/availability";
+import { SESSION_COOKIE, sessionCookie } from "./platform/session/cookies";
+import { readSession } from "./platform/session/sessions";
 
 // Legacy URL hygiene (Next 16 proxy convention — middleware.ts is
 // Deprecated): the old site's form fell back to GET on some paths, so
@@ -21,16 +19,6 @@ const LEGACY_FORM_PATH = new RegExp(`^/(?:${locales.join("|")})/(?:contact|appoi
 
 /** A static page with no portal data (src/app/admin/unavailable/page.tsx). */
 const UNAVAILABLE_PATH = "/admin/unavailable";
-
-function portalSupabaseConfig(): { url: string; key: string } | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const publishable = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const keySource = publishable !== undefined && publishable !== "" ? publishable : anon;
-  const key = keySource?.trim();
-
-  return url !== undefined && url !== "" && key !== undefined && key !== "" ? { url, key } : null;
-}
 
 function isLocaleValue(value: string | undefined): value is Locale {
   return value !== undefined && localeSet.has(value);
@@ -92,24 +80,20 @@ function scrubLegacyPatientQuery(request: NextRequest): NextResponse | null {
   return NextResponse.redirect(clean, 301);
 }
 
-function applySessionUpdates(
-  response: NextResponse,
-  cookies: readonly BufferedCookie[],
-  headers: Readonly<Record<string, string>>,
-): NextResponse {
-  for (const { name, value, options } of cookies) {
-    response.cookies.set(name, value, options);
-  }
-  for (const [name, value] of Object.entries(headers)) {
-    response.headers.set(name, value);
-  }
+/** Screens anyone can open: they are how a person gets a session. */
+const PUBLIC_PATHS: ReadonlySet<string> = new Set([
+  "/admin/login",
+  "/admin/login/verify",
+  "/admin/forgot-password",
+  "/admin/auth/confirm",
+  "/admin/set-password",
+]);
+
+/** No answer about the portal is kept by a browser or a proxy, or names a page it came from. */
+function sealed(response: NextResponse): NextResponse {
   response.headers.set("Cache-Control", "private, no-cache, no-store, must-revalidate, max-age=0");
   response.headers.set("Referrer-Policy", "no-referrer");
   return response;
-}
-
-function unauthenticatedAdminResponse(request: NextRequest): NextResponse {
-  return NextResponse.redirect(new URL("/admin/login", request.url));
 }
 
 /** The session could not be checked: refuse the request without claiming staff are signed out. */
@@ -123,69 +107,45 @@ function unavailableAdminResponse(request: NextRequest): NextResponse {
   );
 }
 
-async function protectAdminRequest(request: NextRequest): Promise<NextResponse> {
-  const isPublicAuthPath = [
-    "/admin/login",
-    "/admin/forgot-password",
-    "/admin/auth/confirm",
-    "/admin/auth/callback",
-  ].includes(request.nextUrl.pathname);
-  // The flyer files and their .zip answer for themselves (401, not a redirect).
-  const isReviewFlyerAssetPath = ["/admin/review-flyers/assets/", "/admin/review-flyers/zip/"].some(
-    (prefix) => request.nextUrl.pathname.startsWith(prefix),
-  );
-  const config = portalSupabaseConfig();
+type SessionState = "ended" | "live" | "none" | "unknown";
 
-  if (!config) {
-    const response =
-      isPublicAuthPath || isReviewFlyerAssetPath
-        ? NextResponse.next({ request })
-        : unauthenticatedAdminResponse(request);
-    return applySessionUpdates(response, [], {});
-  }
-
-  const buffer = createCookieBuffer(request.cookies.getAll());
-  const supabase = createServerClient(config.url, config.key, {
-    cookies: buffer.cookies,
-    global: { fetch: boundedAuthFetch(AUTH_READ_DEADLINE_MS) },
-  });
-
-  let authenticated = false;
-  let unavailable = false;
+/** Whether the browser's session still runs. Asking also keeps it from running out, and replaces
+ * tokens that are about to. What its owner may do is for each page and action to check. */
+async function sessionState(request: NextRequest): Promise<SessionState> {
+  const handle = request.cookies.get(SESSION_COOKIE)?.value;
+  if (handle === undefined || handle === "") return "none";
   try {
-    const { data, error } = await supabase.auth.getClaims();
-    authenticated = error === null && z.string().safeParse(data?.claims.sub).success;
-    unavailable = authGaveNoAnswer(error);
-  } catch {
-    // Provider failures fail closed for protected portal routes.
-  }
-
-  /* Keep rotated session cookies when a refresh succeeded before a later outage (e.g., JWKS),
-     but discard pure session deletions so an outage never wipes staff cookies. */
-  const commitUpdates = !unavailable || buffer.hasSessionWrite();
-  if (commitUpdates) {
-    for (const { name, value } of buffer.pending) {
-      request.cookies.set(name, value);
+    return (await readSession(handle)) === null ? "ended" : "live";
+  } catch (error) {
+    if (!(error instanceof PortalUnavailableError)) {
+      console.error("[portal-auth] a session could not be read");
     }
+    return "unknown";
   }
+}
 
-  /* Next.js Server Actions expect an RSC payload, not raw JSON 503. Let them reach their own
-     requireRole / getVerifiedStaffAuthState check during an outage so forms keep typed drafts. */
-  const isServerAction = request.headers.has("next-action");
-  const response =
-    !isPublicAuthPath && !isReviewFlyerAssetPath && !authenticated
-      ? unavailable
-        ? isServerAction
-          ? NextResponse.next({ request })
-          : unavailableAdminResponse(request)
-        : unauthenticatedAdminResponse(request)
-      : NextResponse.next({ request });
-
-  return applySessionUpdates(
-    response,
-    commitUpdates ? buffer.pending : [],
-    commitUpdates ? buffer.pendingHeaders : {},
+async function protectAdminRequest(request: NextRequest): Promise<NextResponse> {
+  const { pathname } = request.nextUrl;
+  // The flyer files and their .zip answer for themselves (401, not a redirect).
+  const answersItself = ["/admin/review-flyers/assets/", "/admin/review-flyers/zip/"].some(
+    (prefix) => pathname.startsWith(prefix),
   );
+  if (PUBLIC_PATHS.has(pathname) || answersItself) return NextResponse.next({ request });
+
+  const state = await sessionState(request);
+  if (state === "live") return NextResponse.next({ request });
+  if (state === "unknown") {
+    /* A Server Action expects an RSC payload, not JSON. It reaches its own requireRole check and
+       its form keeps what was typed. */
+    return request.headers.has("next-action")
+      ? NextResponse.next({ request })
+      : unavailableAdminResponse(request);
+  }
+  const login = new URL("/admin/login", request.url);
+  if (state === "ended") login.searchParams.set("auth", "ended");
+  const response = NextResponse.redirect(login);
+  if (state === "ended") response.cookies.set(SESSION_COOKIE, "", sessionCookie(0));
+  return response;
 }
 
 export async function proxy(request: NextRequest) {
@@ -201,15 +161,15 @@ export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname === UNAVAILABLE_PATH) return NextResponse.next();
 
   if (request.nextUrl.pathname.startsWith("/admin")) {
-    return protectAdminRequest(request);
+    return sealed(await protectAdminRequest(request));
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  // Keep legacy query scrubbing tight while adding only the portal subtree
-  // Needed for Supabase session refresh and optimistic route protection.
+  // Keep legacy query scrubbing tight while adding only the portal subtree, whose sessions are
+  // Kept alive and checked here first.
   matcher: [
     "/",
     "/:locale(en|es|vi|ko|ar)/contact",

@@ -1,0 +1,35 @@
+{
+  "resourceType": "AccessPolicy",
+  "name": "account-worker",
+  "resource": [
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision",
+      "interaction": ["read", "search", "update"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|command-receipt",
+      "interaction": ["create", "read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "AuditEvent",
+      "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|business",
+      "interaction": ["create"]
+    },
+    {
+      "resourceType": "Practitioner",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "PractitionerRole",
+      "criteria": "PractitionerRole?role=https://westchasegi.com/fhir/staff-role|",
+      "interaction": ["read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|staff-intent",
+      "interaction": ["read", "vread", "update", "search", "history"]
+    }
+  ]
+}

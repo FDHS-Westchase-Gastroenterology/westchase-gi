@@ -1,0 +1,35 @@
+{
+  "resourceType": "AccessPolicy",
+  "name": "members",
+  "resource": [
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision",
+      "interaction": ["read", "search", "update"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|command-receipt",
+      "interaction": ["create", "read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "AuditEvent",
+      "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|business",
+      "interaction": ["create"]
+    },
+    {
+      "resourceType": "Practitioner",
+      "interaction": ["create", "read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "PractitionerRole",
+      "criteria": "PractitionerRole?role=https://westchasegi.com/fhir/staff-role|",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|member-state,https://westchasegi.com/fhir/record|staff-intent,https://westchasegi.com/fhir/record|release-engagement",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    }
+  ]
+}

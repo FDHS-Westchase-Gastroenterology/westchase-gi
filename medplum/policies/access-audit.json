@@ -1,0 +1,11 @@
+{
+  "resourceType": "AccessPolicy",
+  "name": "access-audit",
+  "resource": [
+    {
+      "resourceType": "AuditEvent",
+      "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|access",
+      "interaction": ["create"]
+    }
+  ]
+}

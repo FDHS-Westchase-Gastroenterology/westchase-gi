@@ -14,6 +14,7 @@ import type { RecordCode } from "./names";
    packages, and the small reads and writes of elements every mapping shares. */
 
 export type {
+  AccessPolicy,
   Account,
   Appointment,
   AppointmentParticipant,
@@ -37,6 +38,7 @@ export type {
   Person,
   Practitioner,
   PractitionerRole,
+  ProjectMembership,
   Provenance,
   QuestionnaireResponse,
   QuestionnaireResponseItem,

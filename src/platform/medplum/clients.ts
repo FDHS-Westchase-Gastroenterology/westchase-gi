@@ -88,7 +88,8 @@ async function signIn(identity: Identity): Promise<AccessToken> {
   };
 }
 
-async function tokenFor(identity: Identity): Promise<string> {
+/** An identity's access token, for the account worker's requests outside the FHIR API. */
+export async function tokenFor(identity: Identity): Promise<string> {
   const known = await tokens.get(identity);
   if (known !== undefined && known.staleAt > Date.now()) return known.value;
   const fresh = signIn(identity);

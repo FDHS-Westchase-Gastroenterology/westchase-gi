@@ -1,0 +1,85 @@
+{
+  "resourceType": "AccessPolicy",
+  "name": "staff",
+  "resource": [
+    {
+      "resourceType": "Account",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Appointment",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "ChargeItem",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Communication",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "DocumentReference",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "HealthcareService",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Location",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Patient",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Person",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Practitioner",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "PractitionerRole",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Provenance",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "QuestionnaireResponse",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Schedule",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Slot",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Task",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Organization",
+      "interaction": ["read", "search"],
+      "hiddenFields": ["contact"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision,https://westchasegi.com/fhir/record|practice-configuration,https://westchasegi.com/fhir/record|member-state,https://westchasegi.com/fhir/record|release-engagement,https://westchasegi.com/fhir/record|ledger-entry,https://westchasegi.com/fhir/record|clinical-signer,https://westchasegi.com/fhir/record|legal-hold,https://westchasegi.com/fhir/record|request-disposition",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "AuditEvent",
+      "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|business",
+      "interaction": ["read", "search"]
+    }
+  ]
+}

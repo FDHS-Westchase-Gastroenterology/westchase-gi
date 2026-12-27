@@ -17,6 +17,7 @@ export const SYSTEM = {
   record: wgi("record"),
   task: wgi("task"),
   requestState: wgi("request-state"),
+  closure: wgi("closure"),
   service: wgi("service"),
   staffRole: wgi("staff-role"),
   slotUse: wgi("slot-use"),

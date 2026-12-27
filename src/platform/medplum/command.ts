@@ -17,7 +17,7 @@ import type { Connect, Identity } from "./clients";
 import { matchesSignature, signIntent } from "./command-signature";
 import type { CommandIntent, CommandSignature } from "./command-signature";
 import type { MedplumConnection } from "./connection";
-import { logFailure, MedplumFailure, readFailure } from "./failure";
+import { isOutage, logFailure, MedplumFailure, readFailure } from "./failure";
 import { codeable, extString, refTo, withExtensions } from "./fhir";
 import type { AuditEventEntity, Basic, Stored } from "./fhir";
 import { extensionUrl, IDENTIFIER, SYSTEM } from "./names";
@@ -78,23 +78,26 @@ export type Decision<Answer> =
       readonly undoes?: string;
     };
 
-export interface Command<Answer extends z.ZodType> {
+export interface Command<Answer> {
+  /** Who writes, and who reads too unless `reads` names another. */
   readonly identity: Identity;
+  /** Who reads what the command decides from, for a writer that may not read. */
+  readonly reads?: Identity;
   /** The area a retry key belongs to. */
   readonly family: string;
   readonly actor: CommandActor;
   readonly key: string;
   readonly intent: CommandIntent;
   /** What the command answers; a recorded answer is read back through it. */
-  readonly reply: Answer;
+  readonly reply: z.ZodType<Answer>;
   /** Who may give it. A service command expects no member. */
   readonly allow: (member: Member | null) => boolean;
   readonly refusals: {
-    readonly forbidden: z.output<Answer>;
+    readonly forbidden: NoInfer<Answer>;
     /** The key was used before for something else. */
-    readonly conflict: z.output<Answer>;
+    readonly conflict: NoInfer<Answer>;
   };
-  readonly decide: (state: CommandState) => Promise<Decision<z.input<Answer>>>;
+  readonly decide: (state: CommandState) => Promise<Decision<NoInfer<Answer>>>;
 }
 
 export interface CommandServices {
@@ -195,7 +198,7 @@ function toAuditEvent(
   });
 }
 
-interface Attempt<Answer extends z.ZodType> {
+interface Attempt<Answer> {
   readonly command: Command<Answer>;
   readonly connection: MedplumConnection;
   readonly reader: FhirReader;
@@ -209,14 +212,14 @@ type Outcome<Answer> =
   | { readonly kind: "refused"; readonly answer: Answer; readonly revision: Stored<Basic> };
 
 /** One pass of the protocol: read under the revision, decide, and commit or refuse. */
-async function attempt<Answer extends z.ZodType>({
+async function attempt<Answer>({
   command,
   connection,
   reader,
   signature,
   handle,
   now,
-}: Attempt<Answer>): Promise<Outcome<z.output<Answer>>> {
+}: Attempt<Answer>): Promise<Outcome<Answer>> {
   const { actor, identity, intent, refusals, reply } = command;
   const revision = await readRevision(reader);
   const member = actor.kind === "staff" ? await readMember(reader, actor.id) : null;
@@ -273,21 +276,23 @@ async function attempt<Answer extends z.ZodType>({
  * Throws `CommandPending` when the outcome could not be proven in time, and `MedplumFailure` when
  * nothing was changed because the store could not be read.
  */
-export async function runCommand<Answer extends z.ZodType>(
+export async function runCommand<Answer>(
   command: Command<Answer>,
   {
     connect = connectAs,
     operations = operationLedger(),
     now = () => new Date(),
   }: CommandServices = {},
-): Promise<z.output<Answer>> {
+): Promise<Answer> {
   const signature = signIntent(command.intent);
   if (signature === null) throw new MedplumFailure("unavailable");
 
   const { actor, family, key } = command;
   const handle = receiptName({ family, actor: actorName(actor), key });
   const connection = await connect(command.identity);
-  const reader = new FhirReader(connection);
+  const reader = new FhirReader(
+    command.reads === undefined ? connection : await connect(command.reads),
+  );
   await operations.begin({ handle, family, member: actorName(actor) });
 
   const deadline = Date.now() + PATIENCE_MS;
@@ -327,6 +332,29 @@ export async function runCommand<Answer extends z.ZodType>(
       }
     }
     await wait(BACKOFF_MS * turn * (0.5 + Math.random()));
+  }
+}
+
+/** What a screen is told when a command has no answer of its own. */
+export interface Trouble<Answer> {
+  /** It may have been saved. Sending it again with its key finds out. */
+  readonly pending: Answer;
+  /** Nothing was saved. */
+  readonly unavailable: Answer;
+}
+
+/** Carries out a command and says in its own words when the outcome is open or nothing was done. */
+export async function answerCommand<Answer>(
+  command: Command<Answer>,
+  trouble: Trouble<NoInfer<Answer>>,
+  services?: CommandServices,
+): Promise<Answer> {
+  try {
+    return await runCommand(command, services);
+  } catch (error) {
+    if (error instanceof CommandPending) return trouble.pending;
+    if (error instanceof MedplumFailure || isOutage(error)) return trouble.unavailable;
+    throw error;
   }
 }
 

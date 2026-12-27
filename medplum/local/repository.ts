@@ -128,6 +128,13 @@ export class LocalRepository extends MemoryRepository {
     return policy;
   }
 
+  /** Takes out what the policy hides, from a copy that is on its way to the caller. */
+  #uncover<T extends Resource>(resource: T): T {
+    const entry = satisfiedAccessPolicy(resource, "read", this.#policy);
+    for (const field of entry?.hiddenFields ?? []) Reflect.deleteProperty(resource, field);
+    return resource;
+  }
+
   #mayFind(resource: Resource): boolean {
     return satisfiedAccessPolicy(resource, "search", this.#policy) !== undefined;
   }
@@ -201,7 +208,7 @@ export class LocalRepository extends MemoryRepository {
     if (satisfiedAccessPolicy(resource, "read", this.#policy) === undefined) {
       throw new OperationOutcomeError(notFound);
     }
-    return resource;
+    return this.#uncover(resource);
   }
 
   #versions(resourceType: string, id: string): readonly Resource[] {
@@ -267,6 +274,9 @@ export class LocalRepository extends MemoryRepository {
     );
     const page = matches.slice(offset, offset + count);
     const included = await this.#included(request, page);
+    for (const { resource } of [...page, ...included]) {
+      if (resource !== undefined) this.#uncover(resource);
+    }
     if (request.fields !== undefined) {
       for (const { resource } of page) subsetResource(resource, request.fields);
     }

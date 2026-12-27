@@ -22,6 +22,11 @@ export const AUDIT_ACTIONS = {
   STAFF_TOUR_COMPLETE: "staff.tour_complete",
   STAFF_DEACTIVATE: "staff.deactivate",
   STAFF_ROLE: "staff.role",
+  /** A lost authenticator: every sign-in, the authenticator and the password were ended. */
+  STAFF_SIGN_IN_RESET: "staff.sign_in_reset",
+  /** A setup link was shown to an administrator, to hand over when its email did not arrive. */
+  STAFF_SETUP_LINK: "staff.setup_link",
+  STAFF_PASSWORD_RESET_REQUEST: "staff.password_reset_request",
   MAINTAINERS_INVITE: "maintainers.invite",
   MAINTAINERS_CANCEL: "maintainers.cancel",
   MAINTAINERS_REVOKE: "maintainers.revoke",

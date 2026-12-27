@@ -9,13 +9,3 @@ const inProduction = () => process.env.APP_ENV === "production";
 export function localFixturesEnabled(): boolean {
   return !inProduction() && process.env.WGI_LOCAL_FIXTURES === "enabled";
 }
-
-/**
- * Whether the staff sign-in accepts the shared preview username and password
- * (PORTAL_PREVIEW_USERNAME / PORTAL_PREVIEW_PASSWORD) as the fictional admin. Only on local
- * fixtures: a deployed environment, staging included, signs staff in through Medplum with a
- * second factor and has no way around it.
- */
-export function devSignInEnabled(): boolean {
-  return localFixturesEnabled() && process.env.PORTAL_DEV_SIGN_IN === "enabled";
-}

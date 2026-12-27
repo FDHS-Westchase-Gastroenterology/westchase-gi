@@ -53,7 +53,7 @@ function makeTask(over: { key?: string; note?: string; actorId?: string } = {}) 
         audit: { action: "test.make", effect: "C", about: [task], details: { count: 1 } },
       };
     },
-  } satisfies Command<typeof replySchema>;
+  } satisfies Command<z.output<typeof replySchema>>;
 }
 
 const isCommit = (request: Request) =>

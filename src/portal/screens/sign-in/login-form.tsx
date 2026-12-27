@@ -23,18 +23,11 @@ function pressTick() {
   }
 }
 
-export function LoginForm({
-  allowPreviewAlias,
-}: Readonly<{
-  allowPreviewAlias: boolean;
-}>) {
+export function LoginForm() {
   const [mode, setMode] = useState<"sign-in" | "recovery">("sign-in");
   const [email, setEmail] = useState("");
   const [state, formAction, pending] = useActionState(loginAction, null);
   const hasError = state !== null;
-  const identifierField = allowPreviewAlias
-    ? ({ label: "Email or username", type: "text", inputMode: undefined } as const)
-    : ({ label: "Email", type: "email", inputMode: "email" } as const);
 
   if (mode === "recovery") {
     return (
@@ -53,10 +46,10 @@ export function LoginForm({
     <form action={formAction} className="mt-7">
       <FieldGroup>
         <Field name="email" invalid={hasError} disabled={pending}>
-          <FieldLabel>{identifierField.label}</FieldLabel>
+          <FieldLabel>Email</FieldLabel>
           <Input
-            type={identifierField.type}
-            inputMode={identifierField.inputMode}
+            type="email"
+            inputMode="email"
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}
@@ -106,11 +99,11 @@ export function LoginForm({
         >
           {pending ? (
             <span key="pending" className="portal-submit-label">
-              Signing in…
+              Checking…
             </span>
           ) : (
             <span key="idle" className="portal-submit-label">
-              Sign in
+              Continue
             </span>
           )}
         </Button>

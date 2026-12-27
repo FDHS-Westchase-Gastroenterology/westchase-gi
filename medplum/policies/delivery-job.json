@@ -1,0 +1,16 @@
+{
+  "resourceType": "AccessPolicy",
+  "name": "delivery-job",
+  "resource": [
+    {
+      "resourceType": "Communication",
+      "criteria": "Communication?category=https://westchasegi.com/fhir/delivery|new-request",
+      "interaction": ["read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Organization",
+      "criteria": "Organization?identifier=https://westchasegi.com/fhir/id/practice|westchase-gi",
+      "interaction": ["read", "search"]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { getStatus, isOperationOutcome, OperationOutcomeError } from "@medplum/core";
 
 import { PortalUnavailableError } from "@/platform/session/availability";
+import { StoreUnavailable } from "@/platform/store/table";
 
 /* What can go wrong between this server and Medplum, sorted by what the caller may conclude.
    Nothing here carries a response body, a diagnostic or an identifier: Medplum puts the values it
@@ -82,6 +83,7 @@ export function writeFailure(error: unknown): MedplumFailure {
 export const isOutage = (error: unknown): boolean =>
   (error instanceof MedplumFailure && error.kind === "unavailable") ||
   error instanceof PortalUnavailableError ||
+  error instanceof StoreUnavailable ||
   error instanceof MedplumNotConfigured;
 
 /** The one line a failure may leave in a log: its kind, its status, and where it happened. */

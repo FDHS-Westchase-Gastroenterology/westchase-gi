@@ -3,15 +3,21 @@
 import { toast } from "@ui-sdk/react/toast";
 import { cn } from "cn";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { ChevronDown, Mail } from "@/design/icons";
 import { Button, PlainButton } from "@/design/ui/button";
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/design/ui/menu";
 import { showUndoToast } from "@/design/ui/undo-toast";
-import { changeStaffRole, deactivateStaff, resendStaffInvite } from "@/domains/staff/actions";
+import {
+  changeStaffRole,
+  copyStaffSetupLink,
+  deactivateStaff,
+  resendStaffInvite,
+  resetStaffSignIn,
+} from "@/domains/staff/actions";
 import { ROLE_NAMES } from "@/domains/staff/contract/accounts";
-import type { InviteStaffResult, StaffMember } from "@/domains/staff/contract/accounts";
+import type { StaffMember } from "@/domains/staff/contract/accounts";
 import { STAFF_ROLES, parseStaffRole } from "@/platform/session/roles";
 import type { StaffRole } from "@/platform/session/roles";
 import { initialsOf } from "@/platform/text/names";
@@ -46,10 +52,15 @@ function invitedLabel(iso: string, nowIso: string): string {
 /* Settings › Staff access (issue #355, Figma St4): everyone who can sign in
    to the portal, their role, and when they last signed in. An admin invites
    from the header, changes a role from its pill (with Undo), resends a
-   pending invite from its row, and deactivates or cancels an invite from
-   the ••• menu after a confirm, because neither has an Undo. The front desk
-   reads the list. The server keeps at least one admin: nobody can demote or
-   deactivate themselves, so the signed-in row never offers either. */
+   pending invite from its row, and from the ••• menu, after a confirm,
+   because none has an Undo, deactivates, cancels an invite or resets a
+   sign-in whose phone was lost. The front desk reads the list. The server
+   keeps at least one admin: nobody can demote or deactivate themselves, so
+   the signed-in row never offers either.
+
+   Medplum's account system hears of a change within about a minute, from
+   the account worker. Until then the row says that it is on its way, and
+   the screen looks again by itself. */
 
 interface Fallback {
   readonly email: string;
@@ -57,9 +68,37 @@ interface Fallback {
   readonly copied: boolean;
 }
 
-type Confirming =
-  | { readonly kind: "deactivate"; readonly person: StaffMember }
-  | { readonly kind: "cancel-invite"; readonly person: StaffMember };
+interface Confirming {
+  readonly kind: "cancel-invite" | "deactivate" | "reset-sign-in";
+  readonly person: StaffMember;
+}
+
+const isPending = (person: StaffMember) => person.onboardedAt === null;
+const nameOf = (person: StaffMember) => (isPending(person) ? person.email : person.displayName);
+
+const LOOK_AGAIN_MS = 10_000;
+/** A worker that is down for longer is no reason to keep a screen, and its session, awake. */
+const LOOKS = 18;
+
+/** Reads the list again now and then while something on it is still being carried out. */
+function useSettling(settling: boolean) {
+  const router = useRouter();
+  const look = useEffectEvent(() => {
+    router.refresh();
+  });
+  useEffect(() => {
+    if (!settling) return undefined;
+    let looks = 0;
+    const timer = window.setInterval(() => {
+      looks += 1;
+      if (looks >= LOOKS) window.clearInterval(timer);
+      if (document.visibilityState === "visible") look();
+    }, LOOK_AGAIN_MS);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [settling]);
+}
 
 /* Least access first, the order the invite form offers them. */
 const ROLES = STAFF_ROLES.toReversed();
@@ -91,46 +130,55 @@ export function StaffScreen({
      cancelled invite doesn't come back. */
   const arriving = sent.filter((invite) => !known.has(invite.email.toLowerCase()));
   if (arriving.length !== sent.length) setSent(arriving);
+  useSettling(staff.some((person) => person.changing || person.setupEmail === "queued"));
 
-  function reportDelivery(
-    email: string,
-    result: Readonly<Exclude<InviteStaffResult, { ok: false }>>,
-    resent: boolean,
-  ) {
-    if (result.delivery === "accepted") {
-      setFallback(null);
-      toast.success(resent ? `Invite sent again to ${email}` : `Invite sent to ${email}`);
-      return;
-    }
-    setFallback({ email, url: result.fallbackSetupUrl, copied: false });
-  }
-
-  async function resend(person: Readonly<StaffMember>) {
-    const result = await resendStaffInvite({ id: person.user_id });
-    if (!result.ok) {
-      toast.error(result.error);
-      router.refresh();
-      return;
-    }
-    reportDelivery(person.email, result, true);
-  }
-
-  async function changeRole(person: Readonly<StaffMember>, role: StaffRole) {
-    if (role === person.role) return;
-    const result = await changeStaffRole({ userId: person.user_id, role });
+  async function resend(person: StaffMember) {
+    const result = await resendStaffInvite({ id: person.id });
     router.refresh();
     if (!result.ok) {
       toast.error(result.error);
       return;
     }
-    const name = person.onboarded_at === null ? person.email : person.display_name;
+    if (fallback?.email === person.email) setFallback(null);
+    toast.success(`Sending the invite to ${person.email} again`);
+  }
+
+  async function showSetupLink(person: StaffMember) {
+    const result = await copyStaffSetupLink({ id: person.id });
+    if (!result.ok) {
+      toast.error(result.error);
+      router.refresh();
+      return;
+    }
+    setFallback({ email: person.email, url: result.url, copied: false });
+  }
+
+  async function changeRole(person: Readonly<StaffMember>, role: StaffRole) {
+    if (role === person.role) return;
+    const result = await changeStaffRole({ userId: person.id, role });
+    router.refresh();
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    const name = nameOf(person);
     showUndoToast({
-      headline: `${name} is now ${ROLE_NAMES[role]}`,
-      detail: null,
+      headline: result.applied
+        ? `${name} is now ${ROLE_NAMES[role]}`
+        : `${name} will be ${ROLE_NAMES[role]} in about a minute`,
+      detail:
+        result.applied && role === "staff" && !isPending(person)
+          ? "They were signed out, and can sign in again in about a minute."
+          : null,
       undo: async () => {
-        const back = await changeStaffRole({ userId: person.user_id, role: person.role });
+        const back = await changeStaffRole({ userId: person.id, role: person.role });
         return back.ok
-          ? { ok: true, message: `${name} is ${ROLE_NAMES[person.role]} again` }
+          ? {
+              ok: true,
+              message: back.applied
+                ? `${name} is ${ROLE_NAMES[person.role]} again`
+                : `${name} will be ${ROLE_NAMES[person.role]} again in about a minute`,
+            }
           : { ok: false, message: back.error };
       },
       onSettled: () => {
@@ -169,10 +217,11 @@ export function StaffScreen({
           >
             <div role="status">
               <p id="invite-fallback-title" className="font-bold">
-                The invite email to <span data-ui-redact>{fallback.email}</span> didn&apos;t send
+                A new setup link for <span data-ui-redact>{fallback.email}</span>
               </p>
               <p className="mt-1">
-                Give them this setup link another way. It works once and isn&apos;t shown again.
+                Give it to them another way than email. It works once, for an hour at most, and
+                isn&apos;t shown again.
               </p>
             </div>
             <code
@@ -209,14 +258,15 @@ export function StaffScreen({
           <ul data-testid="staff-list" aria-label="Staff who can sign in" className="contents">
             {staff.map((person) => (
               <StaffRowView
-                key={person.user_id}
+                key={person.id}
                 person={person}
-                isSelf={person.user_id === selfUserId}
+                isSelf={person.id === selfUserId}
                 canEdit={canEdit}
                 signInReadFailed={signInReadFailed}
                 now={now}
                 onRole={async (role) => changeRole(person, role)}
                 onResend={async () => resend(person)}
+                onSetupLink={async () => showSetupLink(person)}
                 onConfirm={(kind) => {
                   setConfirming({ kind, person });
                 }}
@@ -232,7 +282,7 @@ export function StaffScreen({
                 <span>
                   <span className="settings-role-pill">{ROLE_NAMES[invite.role]}</span>
                 </span>
-                <span className="text-[0.8125rem] text-(--wgi-muted-ink)">Invite sent</span>
+                <span className="text-[0.8125rem] text-(--wgi-muted-ink)">Sending invite…</span>
                 <span />
               </li>
             ))}
@@ -245,7 +295,7 @@ export function StaffScreen({
             }}
             onSent={(invite) => {
               setSent((current) => [...current, invite]);
-              reportDelivery(invite.email, invite.result, false);
+              toast.success(`Inviting ${invite.email}. Their email goes out within a minute.`);
               leaveInvite();
               router.refresh();
             }}
@@ -308,6 +358,7 @@ function StaffRowView({
   now,
   onRole,
   onResend,
+  onSetupLink,
   onConfirm,
 }: Readonly<{
   person: StaffMember;
@@ -317,10 +368,11 @@ function StaffRowView({
   now: string;
   onRole: (role: StaffRole) => Promise<void>;
   onResend: () => Promise<void>;
+  onSetupLink: () => Promise<void>;
   onConfirm: (kind: Confirming["kind"]) => void;
 }>) {
-  const pending = person.onboarded_at === null;
-  const name = pending ? person.email : person.display_name;
+  const pending = isPending(person);
+  const name = nameOf(person);
   const signedIn = lastSignedIn(person, { isSelf, signInReadFailed, now });
 
   return (
@@ -332,16 +384,33 @@ function StaffRowView({
       <PersonCell
         pending={pending}
         name={name}
-        line={pending ? invitedLabel(person.created_at, now) : person.email}
+        line={pending ? invitedLabel(person.invitedAt ?? now, now) : person.email}
       />
       <RoleCell person={person} name={name} isSelf={isSelf} canEdit={canEdit} onRole={onRole} />
-      <SignInCell person={person} canEdit={canEdit} signedIn={signedIn} onResend={onResend} />
+      <SignInCell
+        person={person}
+        canEdit={canEdit}
+        signedIn={signedIn}
+        onResend={onResend}
+        onSetupLink={onSetupLink}
+      />
       <span className="flex items-center justify-center">
         {canEdit && !isSelf ? (
           <MoreMenu
             label={`More for ${name}`}
             widthClass="min-w-56"
             items={[
+              ...(pending
+                ? []
+                : [
+                    {
+                      label: "Reset sign-in",
+                      action: "reset-sign-in",
+                      onSelect: () => {
+                        onConfirm("reset-sign-in");
+                      },
+                    },
+                  ]),
               {
                 label: pending ? "Cancel invite" : "Deactivate",
                 action: "deactivate",
@@ -410,50 +479,67 @@ function RoleCell({
   );
 }
 
+/** Where a setup link has got to, or null when the person has none to use. */
+function setupLine({ changing, onboardedAt, setupEmail }: StaffMember): string | null {
+  const invite = onboardedAt === null;
+  if (setupEmail === "failed") return invite ? "Invite didn't send" : "Setup email didn't send";
+  if (setupEmail === "unconfirmed") return "Email not confirmed";
+  if (setupEmail === "queued") return invite ? "Sending invite…" : "Sending setup link…";
+  if (changing) return "Change on its way";
+  if (setupEmail === "sent") return invite ? "Invite sent" : "Setup link sent";
+  return invite ? "Invite sent" : null;
+}
+
 function SignInCell({
   person,
   canEdit,
   signedIn,
   onResend,
+  onSetupLink,
 }: Readonly<{
   person: StaffMember;
   canEdit: boolean;
   signedIn: string;
   onResend: () => Promise<void>;
+  onSetupLink: () => Promise<void>;
 }>) {
-  const [resending, setResending] = useState(false);
-  const pending = person.onboarded_at === null;
+  const [busy, setBusy] = useState(false);
+  const line = setupLine(person);
+  const undelivered = person.setupEmail === "failed" || person.setupEmail === "unconfirmed";
+  const command = undelivered
+    ? { action: "setup-link", label: "Get link", busy: "Getting link…", run: onSetupLink }
+    : isPending(person) && !person.changing
+      ? { action: "resend-invite", label: "Resend", busy: "Sending…", run: onResend }
+      : null;
   return (
     <span
       data-testid="staff-last-sign-in"
       className="truncate text-[0.8125rem] text-(--wgi-muted-ink)"
     >
-      {pending ? (
+      {line ?? signedIn}
+      {canEdit && command !== null ? (
         <>
-          Invite sent
-          {canEdit ? (
-            <>
-              {" · "}
-              <PlainButton
-                data-action="resend-invite"
-                disabled={resending}
-                aria-label={`Resend the invite to ${person.email}`}
-                className="settings-text-command"
-                onClick={() => {
-                  setResending(true);
-                  void onResend().finally(() => {
-                    setResending(false);
-                  });
-                }}
-              >
-                {resending ? "Sending…" : "Resend"}
-              </PlainButton>
-            </>
-          ) : null}
+          {" · "}
+          <PlainButton
+            data-action={command.action}
+            disabled={busy}
+            aria-label={
+              undelivered
+                ? `Get a setup link for ${person.email}`
+                : `Resend the invite to ${person.email}`
+            }
+            className="settings-text-command"
+            onClick={() => {
+              setBusy(true);
+              void command.run().finally(() => {
+                setBusy(false);
+              });
+            }}
+          >
+            {busy ? command.busy : command.label}
+          </PlainButton>
         </>
-      ) : (
-        signedIn
-      )}
+      ) : null}
     </span>
   );
 }
@@ -471,10 +557,38 @@ function lastSignedIn(
   return person.lastSignInAt === null ? "Not yet" : signedInLabel(person.lastSignInAt, now);
 }
 
-/* Deactivating and cancelling an invite have no Undo, so they ask first,
-   Cancel focused. */
+const CONFIRM = {
+  deactivate: {
+    title: "Deactivate",
+    keep: "Keep access",
+    confirm: "Deactivate",
+    explains:
+      "They lose access to the portal at once. Only the software maintainer can restore it.",
+    done: (name: string) => `${name} is deactivated`,
+    run: deactivateStaff,
+  },
+  "cancel-invite": {
+    title: "Cancel the invite to",
+    keep: "Keep invite",
+    confirm: "Cancel invite",
+    explains: "The link in their invite email stops working.",
+    done: (name: string) => `Invite to ${name} cancelled`,
+    run: deactivateStaff,
+  },
+  "reset-sign-in": {
+    title: "Reset the sign-in of",
+    keep: "Keep sign-in",
+    confirm: "Reset sign-in",
+    explains:
+      "For a lost or new phone. They're signed out at once, and get an email with a link to choose a new password and set up their authenticator again.",
+    done: (name: string) => `Sending ${name} a link to set up again`,
+    run: resetStaffSignIn,
+  },
+} as const satisfies Record<Confirming["kind"], object>;
+
+/* None of these has an Undo, so they ask first, Cancel focused. */
 function ConfirmStaffDialog({
-  confirming,
+  confirming: { kind, person },
   onClose,
   onDone,
 }: Readonly<{
@@ -482,14 +596,13 @@ function ConfirmStaffDialog({
   onClose: () => void;
   onDone: () => void;
 }>) {
-  const { person } = confirming;
-  const deactivating = confirming.kind === "deactivate";
-  const name = deactivating ? person.display_name : person.email;
+  const copy = CONFIRM[kind];
+  const name = nameOf(person);
 
   async function confirm() {
-    const result = await deactivateStaff({ id: person.user_id });
+    const result = await copy.run({ id: person.id });
     if (!result.ok) return result.error;
-    toast.success(deactivating ? `${name} is deactivated` : `Invite to ${name} cancelled`);
+    toast.success(copy.done(name));
     onDone();
     return null;
   }
@@ -499,19 +612,17 @@ function ConfirmStaffDialog({
       testId="confirm-staff-dialog"
       title={
         <>
-          {deactivating ? "Deactivate" : "Cancel the invite to"} <span data-ui-redact>{name}</span>?
+          {copy.title} <span data-ui-redact>{name}</span>?
         </>
       }
-      keepLabel={deactivating ? "Keep access" : "Keep invite"}
-      confirmLabel={deactivating ? "Deactivate" : "Cancel invite"}
+      keepLabel={copy.keep}
+      confirmLabel={copy.confirm}
       busyLabel="Working…"
       failure="That didn't go through. Try again."
       confirm={confirm}
       onClose={onClose}
     >
-      {deactivating
-        ? "They lose access to the portal at once. Only the software maintainer can restore it."
-        : "The link in their invite email stops working."}
+      {copy.explains}
     </ConfirmDialog>
   );
 }

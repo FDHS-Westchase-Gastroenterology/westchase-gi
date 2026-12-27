@@ -1,0 +1,39 @@
+{
+  "resourceType": "AccessPolicy",
+  "name": "intake-writer",
+  "resource": [
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision",
+      "interaction": ["update"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|command-receipt",
+      "interaction": ["create"]
+    },
+    {
+      "resourceType": "AuditEvent",
+      "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|business",
+      "interaction": ["create"]
+    },
+    {
+      "resourceType": "Task",
+      "criteria": "Task?code=https://westchasegi.com/fhir/task|appointment-request",
+      "interaction": ["create"]
+    },
+    {
+      "resourceType": "Person",
+      "interaction": ["create"]
+    },
+    {
+      "resourceType": "QuestionnaireResponse",
+      "interaction": ["create"]
+    },
+    {
+      "resourceType": "Communication",
+      "criteria": "Communication?category=https://westchasegi.com/fhir/delivery|new-request",
+      "interaction": ["create"]
+    }
+  ]
+}
