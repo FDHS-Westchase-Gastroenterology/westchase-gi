@@ -33,7 +33,7 @@
 Under HIPAA (45 CFR 160.103), Protected Health Information (PHI) is any individually identifiable information relating to past, present, or future health conditions **or the provision of healthcare to an individual**.
 
 - When a prospective patient submits their **name and phone number** on a gastroenterology clinic's website to request an appointment, that record directly links their identity to seeking GI medical care.
-- The current intake contract ([src/domains/requests/contract/intake.ts](src/domains/requests/contract/intake.ts)) collects `name`, `phone`, optional `email`, `location`, `time`, and an optional 2,000-character free-text `message` where patients routinely include medical details even when warned not to.
+- The current intake contract (`src/domains/requests/contract/intake.ts`, removed on Fork B) collects `name`, `phone`, optional `email`, `location`, `time`, and an optional 2,000-character free-text `message` where patients routinely include medical details even when warned not to.
 - The repository's historical risk register (`2157e981:docs/compliance/risk-analysis.md`) already classifies every appointment request as ePHI and flags the current hosting stack as open high-severity gaps (**R-01**: Vercel and Supabase handling ePHI without BAAs; **R-23**: no signed BAA between FDHS and the operator).
 
 **Bottom line:** Every vendor that **receives, transmits, or stores** an appointment request on the clinic's behalf must be covered by a signed Business Associate Agreement (BAA) and HIPAA safeguards. Continuing to accept requests through the current Vercel + Supabase stack is not an option.
@@ -97,6 +97,13 @@ Shutting down the custom `/admin` portal does **not** have to mean patients cann
 These can be combined cleanly on the `/appointment` and `/contact` pages without touching eCW APIs or Microsoft 365:
 
 #### 5A. Hushforms (Hushmail for Healthcare) — Primary Non-AWS Recommendation
+
+> **Update, December 27, 2026 (Fork B, PR #560).** This replaces the assumptions below about live packets and embedding:
+>
+> - Both New Patient Packet URLs listed here returned HTTP 404 ("No such form"), so the clinic has no confirmed working Hushforms today. Fork B removed them from the site.
+> - Fork B links to Hushforms and never embeds them in an iframe.
+> - The PR #560 Preview links to simulated forms that send and store nothing, so staff can see the patient flow and a sample inbox message. They cannot run on Production.
+> - Before real links go live, the clinic confirms its Hushmail for Healthcare account, signed BAA, and monitored inbox, builds and approves the forms, and verifies delivery with fictional data. [docs/hushforms-blueprint.md](docs/hushforms-blueprint.md) has the field lists and checklists. Without the account and BAA, neither online form runs on Production, and the site offers call, text, the eCW patient portal, and front-desk paperwork.
 
 Look at [src/domains/practice/site.ts](src/domains/practice/site.ts): the clinic **already pays for and uses Hushforms** for its New Patient Packets:
 - `https://hushforms.com/37276-new-pt-packet-form-english`
@@ -168,7 +175,7 @@ Fork B strips **100% of PHI collection, storage, authentication, and backend dat
 #### 2. What Gets Removed Completely
 - **Entire staff portal UI & routes:** `src/app/admin/**`, `src/portal/**`, and admin auth/session handling inside [src/proxy.ts](src/proxy.ts). *(Return `410 Gone` or redirect `/admin/**` cleanly if desired, or let `/admin` 404—no sign-in form, no cookies, no server reads.)*
 - **All intake & DB-backed API routes:** `src/app/api/requests/**`, `src/app/api/preview-environment/**`, `src/app/api/telemetry/**` (if Supabase-backed), and `src/app/[locale]/appointment/received/**`.
-- **Custom intake form component:** [src/site/components/appointment/AppointmentForm.tsx](src/site/components/appointment/AppointmentForm.tsx) (replaced with a zero-PHI action/embed component).
+- **Custom intake form component:** `src/site/components/appointment/AppointmentForm.tsx` (replaced with a zero-PHI action/embed component).
 - **PHI-bearing server domains & database/email plumbing:** `src/domains/{requests,patients,scheduling,booking,clinical,billing,staff,notifications,website,releases,activity,telemetry}/`, `src/platform/{database,session,email}/`, `supabase/`, and DB-dependent scripts/tests.
 - **Unused dependencies & env vars:** Remove `@supabase/ssr`, `@supabase/supabase-js`, `drizzle-orm`, `postgres`, `resend` from `package.json`; clear all Supabase/Resend/GitHub-App portal environment variables from Vercel.
 - **Review flyers handoff:** Since `/admin/review-flyers` goes away with the portal, deliver the approved review-flyer PDFs/QR zip directly to the clinic once (e.g., via their shared drive) so they always have printable copies without needing a login.
