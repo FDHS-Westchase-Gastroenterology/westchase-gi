@@ -1,0 +1,117 @@
+import "server-only";
+
+import { z } from "zod";
+
+import { boundedFetch } from "@/platform/http/bounded-reads";
+
+import { MedplumConnection } from "./connection";
+import { MedplumFailure, readFailure } from "./failure";
+import { medplumBaseUrl, requiredSetting } from "./settings";
+
+/* The app's own identities. Each has one job, its own credentials and its own access policy in
+   medplum/policies, so a mistake in one domain cannot write another's records. None of them can
+   manage accounts, policies or projects: that identity exists only in the account worker. */
+
+export const SERVICE_IDENTITIES = [
+  /** Request transitions, notes, staff intake and the print packet. */
+  "requests",
+  /** Visits, their reservations and the request each one is coordinated with. */
+  "scheduling",
+  /** Registration, demographics and request links. */
+  "patients",
+  /** Providers, offices, visit types, hours, recipients and the practice configuration. */
+  "settings",
+  "clinical",
+  "billing",
+  /** Tours, release engagement, preferences, onboarding and staff change intents. */
+  "members",
+  /** Creates the public intake graph and can read none of it back. */
+  "intake-writer",
+  /** Reads the revision, one submission's receipt and where notifications go. */
+  "intake-resolver",
+  /** Appends read, search and print evidence, and nothing else. */
+  "access-audit",
+] as const;
+/** Identities of the jobs that run outside the web process. */
+export const WORKER_IDENTITIES = ["delivery-job", "reconciliation-job", "account-worker"] as const;
+
+export type ServiceIdentity = (typeof SERVICE_IDENTITIES)[number];
+export type WorkerIdentity = (typeof WORKER_IDENTITIES)[number];
+export type Identity = ServiceIdentity | WorkerIdentity;
+
+const prefixOf = (identity: Identity) =>
+  `MEDPLUM_${identity.replaceAll("-", "_").toUpperCase()}` as const;
+
+/** The two settings that hold an identity's credentials. */
+export const credentialNames = (identity: Identity) => ({
+  clientId: `${prefixOf(identity)}_CLIENT_ID`,
+  clientSecret: `${prefixOf(identity)}_CLIENT_SECRET`,
+});
+
+const tokenSchema = z.object({
+  access_token: z.string().min(1),
+  expires_in: z.number().positive(),
+});
+
+interface AccessToken {
+  readonly value: string;
+  readonly staleAt: number;
+}
+
+/** One sign-in per identity and process, shared by the requests that wait for it. */
+const tokens = new Map<Identity, Promise<AccessToken>>();
+const EXPIRY_MARGIN_MS = 60_000;
+const TOKEN_DEADLINE_MS = 4000;
+
+async function signIn(identity: Identity): Promise<AccessToken> {
+  const names = credentialNames(identity);
+  const body = new URLSearchParams({
+    grant_type: "client_credentials",
+    client_id: requiredSetting(names.clientId),
+    client_secret: requiredSetting(names.clientSecret),
+  });
+  const send = boundedFetch(TOKEN_DEADLINE_MS, { writeDeadlineMs: TOKEN_DEADLINE_MS });
+  const response = await send(new URL("oauth2/token", medplumBaseUrl()), {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body,
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new MedplumFailure(response.status < 500 ? "refused" : "unavailable", response.status);
+  }
+  const token = tokenSchema.parse(await response.json());
+  return {
+    value: token.access_token,
+    staleAt: Date.now() + Math.max(0, token.expires_in * 1000 - EXPIRY_MARGIN_MS),
+  };
+}
+
+async function tokenFor(identity: Identity): Promise<string> {
+  const known = await tokens.get(identity);
+  if (known !== undefined && known.staleAt > Date.now()) return known.value;
+  const fresh = signIn(identity);
+  tokens.set(identity, fresh);
+  try {
+    return (await fresh).value;
+  } catch (error) {
+    // The next caller signs in again and does not inherit this failure.
+    tokens.delete(identity);
+    throw readFailure(error);
+  }
+}
+
+export type Connect = (identity: Identity) => Promise<MedplumConnection>;
+
+/** Connects as one of the app's own identities. */
+export const connectAs: Connect = async (identity) =>
+  new MedplumConnection({
+    baseUrl: medplumBaseUrl(),
+    accessToken: await tokenFor(identity),
+  });
+
+/** Forgets every sign-in, for a test that changes the server under the app. */
+export function forgetServiceTokens(): void {
+  tokens.clear();
+}

@@ -28,6 +28,10 @@
     "db:parity": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs scripts/verify-drizzle-parity.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1197.0",
+    "@aws-sdk/client-lambda": "3.1197.0",
+    "@aws-sdk/client-ses": "3.1197.0",
+    "@medplum/core": "5.3.1",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.121.0",
     "@ui-sdk/core": "0.1.0-beta.26",
@@ -46,6 +50,10 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@medplum/definitions": "5.3.1",
+    "@medplum/fhir-router": "5.3.1",
+    "@medplum/fhirtypes": "5.3.1",
+    "@medplum/mock": "5.3.1",
     "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^26",

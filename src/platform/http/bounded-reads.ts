@@ -1,14 +1,17 @@
-/* How long a Supabase read may take, and how often it is tried. The libraries set no deadline, and
-   postgrest-js retries a failed read after 1, 2 and 4 s; a page would hold staff for all of it. */
+/* How long a call to the private Medplum server may take, and how often it is tried. The SDK sets
+   no deadline and would repeat a failed call itself, writes included; every client is therefore
+   built with one of these two and no retries of its own. */
 
-/** The two reads that decide who is asking: the Auth user (or signing keys) and the staff profile. */
+/** The reads that decide who is asking: the session's membership, role and factor. */
 export const AUTH_READ_DEADLINE_MS = 4000;
-/** Page data, the same limit the RPC calls set for themselves. */
+/** Page data. */
 export const PAGE_READ_DEADLINE_MS = 10_000;
+/** One attempt to commit. A write cut short here has an unknown outcome. */
+export const WRITE_DEADLINE_MS = 10_000;
 
 const RETRY_WAIT_MS = 150;
-/** The statuses postgrest-js retries: the service, or Cloudflare in front of it, is unavailable. */
-const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([503, 520]);
+/** The service, or the load balancer in front of it, is unavailable. */
+const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
 
 /** Ends early on an abort; the caller then rejects with the signal's own reason. */
 async function pause(signal: AbortSignal): Promise<void> {
@@ -32,42 +35,45 @@ function combinedSignal(
   input: string | URL | Request,
   init: RequestInit | undefined,
   deadlineMs: number,
-) {
+): AbortSignal {
   const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : null);
   const deadline = AbortSignal.timeout(deadlineMs);
-  return {
-    callerSignal,
-    signal: callerSignal === null ? deadline : AbortSignal.any([callerSignal, deadline]),
-  };
+  return callerSignal === null ? deadline : AbortSignal.any([callerSignal, deadline]);
 }
 
-function isRefreshTokenRequest(input: string | URL | Request, method: string): boolean {
+/**
+ * Whether a request only reads. A FHIR search is sent as a POST so that a name or a phone number
+ * never enters a URL, and it changes nothing. Any other POST is a write.
+ */
+export function isReadRequest(input: string | URL | Request, init?: RequestInit): boolean {
+  const method = requestMethod(input, init);
+  if (method === "GET" || method === "HEAD") return true;
   if (method !== "POST") return false;
   try {
-    const url = new URL(input instanceof Request ? input.url : input);
-    return (
-      url.pathname.endsWith("/auth/v1/token") &&
-      url.searchParams.get("grant_type") === "refresh_token"
-    );
+    const { pathname } = new URL(input instanceof Request ? input.url : input);
+    return /\/fhir\/R4\/[A-Z][A-Za-z]+\/_search$/u.test(pathname);
   } catch {
     return false;
   }
 }
 
 /**
- * `fetch` for a Supabase client. A GET or HEAD is tried once more after 150 ms when it gets no
- * answer or 503, and both tries share one deadline. Any other method goes to `fetch` untouched:
- * a write that timed out has an unknown outcome, so it is never cut short or repeated here.
+ * `fetch` for a client that reads. A read is tried once more after 150 ms when it gets no answer
+ * or finds the service unavailable, and both tries share one deadline. A write is sent once: one
+ * that timed out has an unknown outcome, so only the command protocol may send it again.
  */
-export function boundedReadFetch(deadlineMs: number): typeof fetch {
+export function boundedFetch(
+  readDeadlineMs: number,
+  { writeDeadlineMs = WRITE_DEADLINE_MS, send = fetch }: BoundedFetchOptions = {},
+): typeof fetch {
   return async (input, init) => {
-    const method = requestMethod(input, init);
-    if (method !== "GET" && method !== "HEAD") return fetch(input, init);
+    if (!isReadRequest(input, init)) {
+      return send(input, { ...init, signal: combinedSignal(input, init, writeDeadlineMs) });
+    }
 
-    const { signal } = combinedSignal(input, init, deadlineMs);
-
+    const signal = combinedSignal(input, init, readDeadlineMs);
     try {
-      const response = await fetch(input, { ...init, signal });
+      const response = await send(input, { ...init, signal });
       if (!RETRYABLE_STATUSES.has(response.status)) return response;
       await response.body?.cancel();
     } catch (error) {
@@ -75,34 +81,12 @@ export function boundedReadFetch(deadlineMs: number): typeof fetch {
     }
     await pause(signal);
     signal.throwIfAborted();
-    return fetch(input, { ...init, signal });
+    return send(input, { ...init, signal });
   };
 }
 
-/**
- * `fetch` for a Supabase Auth client. GET/HEAD reads use `boundedReadFetch`. Refresh-token POSTs
- * share the same deadline and fail fast as 408 on 5xx, network drops, or timeout so auth-js exits
- * its 30 s retry loop without re-sending a rotating refresh token. Callers must discard session
- * cookie deletions whenever `authGaveNoAnswer` is true. Other writes pass through untouched.
- */
-export function boundedAuthFetch(deadlineMs: number): typeof fetch {
-  const read = boundedReadFetch(deadlineMs);
-  return async (input, init) => {
-    const method = requestMethod(input, init);
-    if (!isRefreshTokenRequest(input, method)) return read(input, init);
-
-    const { callerSignal, signal } = combinedSignal(input, init, deadlineMs);
-
-    try {
-      const response = await fetch(input, { ...init, signal });
-      if (response.status >= 500) {
-        await response.body?.cancel();
-        return Response.json({ message: "Unavailable" }, { status: 408 });
-      }
-      return response;
-    } catch (error) {
-      if (callerSignal?.aborted === true) throw error;
-      return Response.json({ message: "Unavailable" }, { status: 408 });
-    }
-  };
+interface BoundedFetchOptions {
+  readonly writeDeadlineMs?: number;
+  /** What sends the request; the platform's `fetch` outside tests. */
+  readonly send?: typeof fetch;
 }

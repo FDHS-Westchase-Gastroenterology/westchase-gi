@@ -1,17 +1,21 @@
+/** Production has no fixtures and no shared sign-in, whatever else its environment sets. */
+const inProduction = () => process.env.APP_ENV === "production";
+
+/**
+ * Whether this process runs on local fixtures: application tables in memory, and the fictional
+ * Medplum that `npm run dev` starts on this machine. It takes an explicit setting, so an
+ * environment that sets nothing talks to real services or to nothing.
+ */
+export function localFixturesEnabled(): boolean {
+  return !inProduction() && process.env.WGI_LOCAL_FIXTURES === "enabled";
+}
+
 /**
  * Whether the staff sign-in accepts the shared preview username and password
- * (PORTAL_PREVIEW_USERNAME / PORTAL_PREVIEW_PASSWORD) as the seeded admin.
- *
- * It fails closed. Vercel Preview and Development deployments get it from
- * VERCEL_ENV; anywhere else, such as local `next dev`, CI and a non-production
- * container, needs PORTAL_DEV_SIGN_IN=enabled. APP_ENV=production or
- * VERCEL_ENV=production turns it off whatever else is set, and an environment
- * that sets none of the three has it off.
+ * (PORTAL_PREVIEW_USERNAME / PORTAL_PREVIEW_PASSWORD) as the fictional admin. Only on local
+ * fixtures: a deployed environment, staging included, signs staff in through Medplum with a
+ * second factor and has no way around it.
  */
 export function devSignInEnabled(): boolean {
-  const appEnv = process.env.APP_ENV;
-  const vercelEnv = process.env.VERCEL_ENV;
-  if (appEnv === "production" || vercelEnv === "production") return false;
-  if (vercelEnv === "preview" || vercelEnv === "development") return true;
-  return process.env.PORTAL_DEV_SIGN_IN === "enabled";
+  return localFixturesEnabled() && process.env.PORTAL_DEV_SIGN_IN === "enabled";
 }
