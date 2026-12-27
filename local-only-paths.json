@@ -137,8 +137,9 @@
     },
     {
       "path": "docs/",
-      "gitignore": "/docs/",
-      "reason": "Deleted by owner decision (2026-12-24), including docs/initiatives/, docs/migration/ (supabase-platform-shim.sql moved to scripts/supabase-platform-shim.sql), and docs/compliance/ (prior versions remain in git history for six-year retention). Kept out of Git so the tree is not re-committed.",
+      "gitignore": "/docs/*",
+      "except": ["docs/medplum-port-map.md"],
+      "reason": "Keep local documentation out of Git except for the Medplum port map, tracked by owner request on 2026-12-26. The retired initiatives, migration and compliance documents were removed on 2026-12-24. Prior compliance records remain in Git history for six-year retention. The platform shim moved to scripts/supabase-platform-shim.sql.",
       "firstTracked": "73fd00b3 2026-07-13",
       "ignoreRuleAdded": "455fdc2b 2026-09-02",
       "whyItLeaked": "Tracked from the first week of the project; the ignore rule arrived seven weeks later and therefore never applied."
