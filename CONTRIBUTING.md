@@ -1,6 +1,6 @@
 # Contributing — Westchase GI
 
-System map: [ARCHITECTURE.md](ARCHITECTURE.md). Hard rules: [AGENTS.md](AGENTS.md).
+System map: [ARCHITECTURE.md](ARCHITECTURE.md). Custody & overview: [README.md](README.md).
 
 ## Setup
 

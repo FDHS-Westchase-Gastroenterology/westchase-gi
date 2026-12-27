@@ -699,7 +699,7 @@ Docker installation. Do not install Docker here.
   cancellation and duplicate notification attempts. Require one winner, recoverable state,
   durable audit evidence and no duplicate effects. Where writes cannot be atomic, prove
   retry and repair before extending the approach to other workflows.
-- [ ] Add Medplum and migration checks while keeping existing required checks working.
+- [ ] Replace legacy Supabase CI checks on PR #224 (`supabase-dependency-integration.yml`, `supabase/` removed from the PR tree while `main` and Git history remain untouched) with real-server Medplum and migration checks (`medplum-integration.yml`), while keeping `quality`, `react-doctor` and `container-image` passing. Swapping `main`'s GitHub branch protection stays human-gated at Phase 5.
 
 ## Phase 3 — AWS staging
 
@@ -864,10 +864,12 @@ This sequence is for authorized operators during an approved release. Merging co
 an image and accepting live traffic are separate events.
 
 1. **Before merge** — Run `npm run gates`, verify actual branch protection and passing
-   required checks on the exact head, resolve reviews and confirm rollback evidence. Keep
-   Vercel Preview and Supabase integration checks while required. Coordinate replacement
-   checks without bypassing protection. Prevent automatic Vercel promotion of the new
-   `main` commit. Confirm the previous release can serve maintenance mode. Obtain owner approval.
+   required checks on the exact head, resolve reviews and confirm rollback evidence. Coordinate
+   replacing legacy `Vercel` and `supabase-integration` required checks on `main` with
+   `medplum-integration` and `container-image` without bypassing protection. Prevent automatic
+   Vercel promotion of the new `main` commit before merging so Production is never deployed to
+   Vercel from the Medplum tree. Confirm the previous release can serve maintenance mode. Obtain
+   owner approval.
 2. **On merge** — Have the AWS workflow verify the merged tree against the tested image
    and configuration, or rebuild and revalidate the exact merge. Halt on mismatch. Deploy
    with live traffic and writes disabled. Keep DNS and destructive operations separate.
@@ -898,10 +900,9 @@ an image and accepting live traffic are separate events.
 
 ## Agent rules
 
-Follow [AGENTS.md](AGENTS.md). The account owner drives AWS configuration primarily through the
-**AWS Management Console**. Any authorized agent inspection or fallback CLI work uses the `wgi`
-profile (if the session has expired, the operator can renew it with
-`aws login --region us-east-2 --profile wgi`).
+The account owner drives AWS configuration primarily through the **AWS Management Console**. Any
+authorized agent inspection or fallback CLI work uses the `wgi` profile (if the session has
+expired, the operator can renew it with `aws login --region us-east-2 --profile wgi`).
 
 - Never target Production, use real patient or staff data, or record or submit the sign-in
   form. Use fictional data in all nonproduction environments.

@@ -1,10 +1,41 @@
 # Westchase GI → Medplum port map
 
-**Phase 2 developer engineering specification · 2026-12-27 · PR #224**
+**Phase 2 full-migration engineering specification · 2026-12-27 · PR #224**
 
-Baseline `8cb3275d` on `portal/appointment-workflow-experience`. Target [Medplum 5.3.1](https://github.com/medplum/medplum/tree/55f889bf) behind the existing Next.js server boundary.
+Baseline `5aad9eac` on `portal/appointment-workflow-experience` (Appendix A/C line counts were measured at `8cb3275d`; `src/` is unchanged between `8cb3275d` and `5aad9eac`). Target [Medplum 5.3.1](https://github.com/medplum/medplum/tree/55f889bf) behind the existing Next.js server boundary.
 
-**This is the developer guide for porting the codebase to Medplum.** AWS infrastructure configuration, Console setup, operating cost, billing, operator administration, HIPAA readiness, DNS and the launch runbook live exclusively in [AWS.md](../AWS.md). [ARCHITECTURE.md](../ARCHITECTURE.md) and the executable contracts describe the baseline. Put enforceable requirements in tracked tests and the relevant guides as the port lands.
+**This is the self-contained developer guide for the complete codebase migration to Medplum.** AWS infrastructure configuration, Console setup, operating cost, billing, operator administration, HIPAA readiness, DNS and the launch runbook live exclusively in [AWS.md](../AWS.md). [ARCHITECTURE.md](../ARCHITECTURE.md) and the executable contracts describe the baseline. Put enforceable requirements in tracked tests and the relevant guides as the port lands.
+
+## Task Mandate, Current Context & Scope Boundaries
+
+### Full-migration mandate (no narrowing of scope)
+
+Execute the **entire** Medplum SDK migration end-to-end on `portal/appointment-workflow-experience` (PR #224): all five engineering stages (§12.2), all 13 domains, all portal and public-site UI/copy changes, all five non-Next.js deliverables (§8.1), complete hard-cutover removal of Supabase, Drizzle, Postgres, Resend, Vercel runtime analytics/attestation, `supabase/`, and legacy Supabase CI checks (§9.1), plus all local and isolated CI verification artifacts.
+
+- **Stage order is execution order, never a stopping point.** Do not stop after Stage 1 or a single vertical slice, do not introduce a dual-backend feature flag, and do not defer workers, `medplum/` definitions, the importer, scripts, tests, CI workflows, or docs to follow-up PRs.
+- **Hard cutover on PR #224 — Production (`main`) stays 100% unaffected.** Production runs strictly from `main` (Vercel Production + Production Supabase, where automatic production database deployment is off). Removing Supabase, `supabase/` (the immutable baseline migration history remains preserved on `main` and in Git history, just like `docs/compliance/`), Drizzle, Postgres, Resend, and `supabase-dependency-integration.yml` on PR #224 does not affect Production. Swapping GitHub branch protection on `main` (from `supabase-integration` + `Vercel` to `medplum-integration` + `container-image`) and disabling automatic Vercel promotion on `main` stay strictly human-gated at Phase 5 ([AWS.md](../AWS.md#pr-224-as-the-proposed-release-trigger)), which also prevents accidental early merge to Production.
+
+### Two-fork workspace context & `$0` AWS hold
+
+- **Fork A (THIS TASK — PR #224, `portal/appointment-workflow-experience`):** Keep `/admin` and migrate the full application to self-hosted Medplum on AWS.
+- **Fork B (parallel fallback — PR #560, `site/zero-phi-retire-portal`):** Independently removes `/admin` and all PHI from Vercel ([CLINIC-OPTIONS.md](../CLINIC-OPTIONS.md)), executed in sibling worktree `../westchase-gi-fork-b` from untracked `Forked_Task.md` in the root checkout. **Do not edit, delete, or commit `Forked_Task.md`**, do not touch Fork B branches/worktrees, and never confuse Fork B's portal retirement with Fork A's scope.
+- **AWS is paused at `$0.00/mo`:** Per [AWS.md](../AWS.md), Phase 2 requires **zero AWS spend and zero AWS provisioning**. Do not create, modify, or destroy AWS resources, run Terraform, or incur charges.
+
+### What You Deliver vs. What Stays Human-Gated
+
+- **You deliver end-to-end on `portal/appointment-workflow-experience` (PR #224):** Full `src/` port (patient site, `/admin` portal, all 13 domains, `platform/medplum`, `platform/store`, `platform/session`, `platform/email`, `src/proxy.ts`), all five non-Next.js deliverables (§8.1), complete removal of Supabase/Drizzle/Postgres/Resend/Vercel runtime & `supabase/` (§9.1), Node 24 / `Dockerfile` / `.oxlintrc.json` / `next.config.ts` / `.env.example` / `local-only-paths.json` / `scripts/` / `test/` / CI updates (including `.github/workflows/medplum-integration.yml` and Trivy secret rules), updated docs (§11), and a clean local `npm run gates` pass.
+- **Stays human-gated (do NOT execute):** Merging PR #224, modifying GitHub branch protection, pushing or rewriting `main`, touching Production (`westchasegi.com`, Vercel Production, Production Supabase, Porkbun DNS), accessing real patient/staff data or live secrets, or crossing the paid AWS cost boundary (Phase 3+).
+
+### Repository & execution rules
+
+`AGENTS.md` was intentionally removed from this repository — **do not recreate it**. Follow these standing rules throughout the migration:
+
+1. **End-to-end ownership & honesty:** Finish server, Medplum/DynamoDB/SES adapters, workers, UI, tests, CI, docs, and verification together. Report anything you could not run (for example, GitHub Actions real-server runs prior to push); never imply an unrun check passed.
+2. **Shared machine (8 GB Mac) & no Docker:** Never install Docker on this machine. Run only one heavy command at a time (including from subagents); `npm run gates` self-serializes via `scripts/solo.mjs`, and wrap any other build, lint, typecheck, or full test run in `npm run solo -- <command>`.
+3. **Mandatory local gates (`npm run gates`):** Must pass every check cleanly — `oxlint --deny-warnings` (strict type-aware TypeScript, `capitalized-comments`, one-way layer imports, no default exports outside Next.js route/page/layout conventions, restricted imports in `.oxlintrc.json`), `oxfmt --check`, **`react-doctor` `100 / 100`** (prune all dead code and unused exports), `docs:check` (zero broken Markdown links/anchors), `local-only:check`, `local-only:verify`, `workflow-scripts`, `review-flyers`, `test:unit` (**zero skipped tests**), and `build` (with zero Supabase/Resend env vars).
+4. **Design system & `@ui-sdk`:** Reuse `src/design/ui/` and `src/site/components/patterns/`. Keep `@ui-sdk/core` and `@ui-sdk/react` pinned to one exact version, never import `@ui-sdk/core/web.css`, never import `@ui-sdk/react/<component>` outside `src/design/ui/` (except `toast`, `shortcuts`, `overlays`, `preferences`), never overwrite `src/app/globals.css` `@theme`, and read colors/motion from CSS tokens and `src/design/motion.ts`.
+5. **Single-source-of-truth `local-only-paths.json`:** `docs/` is gitignored except `docs/medplum-port-map.md`. When removing `supabase/` and adding `medplum/` (and any top-level worker/migration directory), update `local-only-paths.json` (`loadBearing`) and run `npm run local-only:write` so `.gitignore` stays in sync.
+6. **Security & fictional data:** Fictional data only (`@mock.com`, `555-01xx`); never target Production, retrieve secret values, or submit/record the sign-in form. Keep `private/review-flyers/` and `scripts/verify-review-flyers.mjs` intact.
 
 ## 0. Verdict
 
@@ -14,11 +45,13 @@ Keep the patient website and the staff portal. Replace the Supabase backend with
 
 ### 0.1 Scope and order
 
+All three milestones below are required parts of the single full-migration deliverable on PR #224, executed in order without stopping early:
+
 | Milestone | Exit condition |
 | --- | --- |
 | Local development and isolated CI (no AWS or registrar dependency) | Two simultaneous submissions with one key produce one request. Then prove the hardest booking race, rollback and recovery on a real pinned server before porting the remaining workflows. |
 | Parity across the product | Every current screen, reachable action, protected server contract, history view, refusal, retry and supported Undo has a passing equivalent. Preserve the five patient locales, RTL and no-JavaScript submission. |
-| Clean Medplum release candidate | The production build, runtime, email, jobs, assets, importer and reconciliation work with Supabase and Vercel removed. Pass the full evidence suite (§8.7) before handing off to [AWS.md](../AWS.md) staging and release gates. |
+| Clean Medplum release candidate | The production build, runtime, email, jobs, workers, `medplum/` definitions, assets, importer, reconciliation, scripts, tests and CI workflows work with Supabase, Resend and Vercel runtime removed (`supabase/` removed from PR #224; `main` untouched). Pass `npm run gates` locally and deliver the full evidence suite (§8.7) in isolated CI before handing off to [AWS.md](../AWS.md) staging and release gates. |
 
 ### 0.2 How to use the map
 
@@ -80,7 +113,7 @@ Serve Next.js and static assets behind the application HTTPS entry point ([AWS.m
 
 ### 1.3 One authority
 
-Select one backend per environment at build and deployment time. Use isolated fictional fixtures for differential tests. Never dual-write, route one workflow between stores, switch on a browser flag or fall back to Supabase after a Medplum timeout. Preserve the previous release as the pre-write recovery path. §12 defines the boundary.
+Production (`main`) stays on its existing Supabase path untouched until Phase 5 cutover, while PR #224 (`portal/appointment-workflow-experience`) is a clean, 100% Medplum codebase with zero Supabase runtime or dual-backend coexistence. Use isolated fictional fixtures for differential tests. Never dual-write, route one workflow between stores, add a runtime backend switch, switch on a browser flag or fall back to Supabase after a Medplum timeout. Preserve `main`'s previous release as the pre-write recovery path. §12 defines the boundary.
 
 ## 2. Medplum capabilities
 
@@ -201,7 +234,7 @@ A reconciliation job is a detector and a recovery aid. A duplicate, split bookin
 
 ### 5.1 Packages
 
-Upgrade Node first and run the existing checks. Pin SDK, types, mock, server digest and compatible service versions together in the lockfile and CI configuration. Keep `@medplum/core` server-only and the type and mock packages out of runtime browser assets. Preserve the current database checks until protected replacements are in force.
+Upgrade Node to a supported patched Node 24 release first across `.nvmrc`, `Dockerfile`, and `.github/workflows/*` (updating Node cache keys together), and verify existing checks pass. Pin SDK, types, mock, server digest and compatible service versions together in `package.json`, `package-lock.json` and CI configuration. Keep `@medplum/core` server-only and the type and mock packages out of runtime browser assets. Replace the legacy Supabase database checks (`supabase-dependency-integration.yml`, `test/db/`, `scripts/verify-schema.mjs`, `db:parity`) on PR #224 with the new real-server Medplum CI workflow and evidence suite; swapping `main`'s GitHub branch protection stays human-gated at Phase 5.
 
 ### 5.2 Server modules
 
@@ -235,7 +268,9 @@ Keep reviewed policy files, profiles, extensions, Questionnaires, terminology, r
 
 ### 5.5 Local development and tests
 
-Keep TypeScript domain tests and `@medplum/mock` fixtures local (with contract-tested in-memory DynamoDB store fakes). Run pinned Medplum, disposable PostgreSQL, Valkey and DynamoDB Local in isolated CI with outbound delivery replaced by a capture sink. Do not install Docker on this machine. Keep environments, projects, keys and synthetic datasets separate. No credentials or fixtures from Production. No AWS resources or registrar access needed.
+- **Local execution (no Docker, `$0` AWS):** Do not install Docker on this machine and do not provision AWS resources. Run all TypeScript unit, domain, contract, mapper, security-guard, and importer tests locally via `npm run gates` using `@medplum/mock`, contract-tested in-memory DynamoDB store fakes, an email capture sink, and local GitHub transport mocks.
+- **Local UI development & visual verification (`npm run dev` / `npm run ui:reference`):** Because this workstation has no Docker/Medplum server and Supabase is removed, provide a strictly non-production local fixture/mock runtime mode for `npm run dev` and UI screenshot verification that **fails closed** whenever `APP_ENV === "production"` (preserving `dev-sign-in.ts`'s fail-closed invariant so mock/fixture auth or stores can never activate in staging or production).
+- **Isolated real-server CI (authored in this PR):** Deliver `.github/workflows/medplum-integration.yml` (plus any supporting compose/service definition) booting pinned `medplum/medplum-server` 5.3.1 (pinned digest), disposable PostgreSQL, `valkey:8`, DynamoDB Local, and an outbound email capture sink on GitHub Actions runners to execute the full real-server evidence suite (§8.7: G1–G6, API denials, concurrency races, scheduling compatibility, and importer round-trips). Keep environments, projects, keys and synthetic datasets separate. No credentials or fixtures from Production. No AWS resources or registrar access needed.
 
 ### 5.6 Guardrails
 
@@ -449,18 +484,30 @@ Use existing ui-sdk patterns and required visual evidence for UI changes, with f
 
 ## 8. Server and verification
 
-### 8.1 Runtime contracts for the port
+### 8.1 Runtime contracts and non-Next.js deliverables
 
-AWS topology, Console setup, operating cost, budgets, rehearsals and operator administration are owned by [AWS.md](../AWS.md#target-architecture-and-operating-cost). Application code only needs to honor the following runtime contracts:
+AWS topology, Console setup, operating cost, budgets, rehearsals and operator administration are owned by [AWS.md](../AWS.md#target-architecture-and-operating-cost). Application code must honor the following runtime contracts aligned with [AWS.md Step 4](../AWS.md#step-4--empty-storage-registry-state-tables--compute-templates-0):
 
 | Contract | What the port must assume and enforce |
 | --- | --- |
-| Standalone Next.js container | Keep the standalone production server ([Dockerfile](../Dockerfile)) with a read-only root filesystem, non-root user and `/api/health` liveness plus dependency readiness checks. Honor trusted proxy headers (`Host` / `X-Forwarded-For` from the edge boundary) and keep `Cache-Control: private, no-store` on `/admin/**` and `/api/**`. |
-| Private Medplum, PostgreSQL and Valkey | Connect to Medplum only over the private base URL using internal TLS with a pinned private CA/cert (45 CFR 164.312(e)(1); never plaintext HTTP across VPC hops), and connect Medplum to RDS PostgreSQL with `rds.force_ssl=1` and TLS `verify-full` against the AWS RDS CA bundle. Never expose Medplum or direct DB credentials to the web runtime. Keep `medplum-server` connection pooling (`database.maxConnections`) and heap tunable via config for lean single-instance sizing, and keep Valkey dedicated to Medplum (`noeviction`). |
-| Isolated WGI application state | Store KMS/AES-256-GCM encrypted staff sessions, atomic public rate-limit counters, one-use confirmation hashes (with DynamoDB TTL) and PITR-backed PHI-free daily telemetry aggregates in dedicated DynamoDB tables outside Medplum’s clinical store and cache. |
+| Standalone Next.js container | Keep the standalone production server ([Dockerfile](../Dockerfile)) targeting Node 24 and `linux/arm64` with a read-only root filesystem, non-root user, `/api/health` process liveness (zero external calls) and a separate dependency readiness check (e.g. `/api/ready`). Honor trusted proxy headers (`Host` / `X-Forwarded-For` via `TRUSTED_PROXY_HOPS`) and keep `Cache-Control: private, no-store` on `/admin/**` and `/api/**`. |
+| Private Medplum, PostgreSQL and Valkey | Connect to Medplum only over the private base URL using internal TLS with a pinned private CA/cert (`NODE_EXTRA_CA_CERTS`, 45 CFR 164.312(e)(1); never plaintext HTTP across VPC hops), and connect Medplum to RDS PostgreSQL with `rds.force_ssl=1` and TLS `verify-full` against the AWS RDS CA bundle. Never expose Medplum or direct DB credentials to the web runtime. Keep `medplum-server` connection pooling (`database.maxConnections`) and heap tunable via config for lean single-instance sizing, and keep Valkey dedicated to Medplum (`noeviction`). |
+| Isolated WGI application state (DynamoDB) | Match [AWS.md Step 4.3](../AWS.md#step-4--empty-storage-registry-state-tables--compute-templates-0) table schemas outside Medplum's clinical store and cache: (1) `sessions` — PK `sessionId` (String), TTL `expiresAt`, KMS/AES-256-GCM encrypted session tokens; (2) `rate-limits` — PK `bucketKey` (String), TTL `expiresAt`, atomic counters; (3) `confirmations` — PK `tokenHash` (String), TTL `expiresAt`, atomic one-use consumption; (4) `telemetry` — PK `dayBucket` (String), SK `metricKey` (String), PITR-backed PHI-free daily aggregates. |
 | Event-driven job entry points | Expose notification delivery retry, reconciliation sweep and retention preview as bounded, idempotent, short-lived entry points invocable by an external scheduler (not an in-process timer inside Next.js). Keep the privileged `ProjectMembership.admin` account worker as a separate, independently invocable entry point with its own credentials (D13). |
-| External IPv4 boundary for GitHub custody | Keep the PHI-free GitHub App API call (`domains/website/server/integrations.ts`) behind a narrow transport adapter so private VPC runtimes can invoke a dedicated external-egress handler without requiring direct IPv4 internet egress from clinical compute. |
-| Runtime secrets and config | Read all secrets and environment endpoints from runtime environment configuration injected at launch. Never bake secrets or provider-specific URLs into the build image. |
+| External IPv4 boundary for GitHub custody | Keep the PHI-free GitHub App API call (`domains/website/server/integrations.ts`) behind a narrow transport adapter supporting both the non-VPC Lambda bridge (`@aws-sdk/client-lambda` when configured for private VPC runtimes) and direct/mock transport for local tests without requiring IPv4 internet egress from clinical compute. |
+| Runtime secrets and config | Read all secrets, endpoints and table names from runtime environment configuration injected at launch (matching the isolated SSM paths `/wgi/<env>/{app,medplum,worker-routine,account-admin,github-app}/*` in [AWS.md](../AWS.md)). Document every required variable in `.env.example`. Never bake secrets or provider-specific URLs into the build image. |
+
+#### Required non-Next.js deliverables in this repository
+
+All five components below are **in scope for PR #224** — build, typecheck, lint and test them in this repository (do not defer them to Phase 3 AWS provisioning):
+
+| Deliverable | Scope and verification |
+| --- | --- |
+| `medplum/` definitions-as-code & operator CLI | Reviewed `AccessPolicy` JSONs, profiles, extensions, `Questionnaires`, terminology, search parameters, feature settings, version manifest, fictional seed fixtures, plus idempotent operator deploy, drift-verification and canary rollback scripts (§5.4). |
+| Routine VPC worker Lambda entry point | Standalone bundleable/runnable handler for notification outbox retry, reconciliation sweep and retention preview (§8.5) with isolated credentials and unit + CI integration tests. |
+| Ephemeral D13 account admin VPC Lambda entry point | Standalone handler holding the isolated `ProjectMembership.admin` allowlist (invite, resend, deactivate, role change, MFA reset) executing only from verified pending intent records (§8.4). |
+| Non-VPC GitHub custody bridge Lambda entry point | Standalone PHI-free handler invoking `api.github.com` for Settings → Software maintainer management, paired with the `integrations.ts` transport adapter. |
+| Supabase → Medplum importer, reconciler & maintenance write-freeze | Repeatable, checkpointed, idempotent migration CLI with stable source IDs, crosswalk, audit/history continuity, minimized exception report (§12.4), plus documented/tested legacy maintenance write-freeze control (§12.3). |
 
 ### 8.2 Domain implementation order
 
@@ -516,7 +563,7 @@ Require explicit reviewed policies on every invite and client, deny-by-default p
 | Job | Protocol |
 | --- | --- |
 | Reconciliation | Run periodically and on worker restart. Resolve outstanding handles by receipt, detect duplicate keys, overlaps, stale links, missing evidence and inconsistent imports. Quarantine affected workflows and alert. Never invent an actor, infer an outcome from elapsed time, cancel a visit automatically or patch over a safety-test failure. |
-| Notification delivery | Claim the `Communication` by version and lease, record the attempt and send only a generic prompt to sign in. Reuse a stable, opaque provider key for each intended delivery. Record provider acknowledgement or failure. Keep the Home warning for failures and pending deliveries older than five minutes. Provider acceptance confirms handoff only. The durable queue remains authoritative. |
+| Notification delivery | Claim the `Communication` by version and lease, record the attempt and send only a generic prompt to sign in. Reuse a stable, opaque provider key for each intended delivery. Record provider acknowledgement or failure. Keep the Home warning for failures and pending deliveries older than five minutes. Provider acceptance confirms handoff only. The durable queue remains authoritative. `processIntake` may trigger immediate best-effort post-commit delivery via Next.js `after()` using this same versioned lease claim so staff get prompt pings, while the routine VPC worker Lambda handles retries, stalled leases and sweeps. |
 | External ambiguity | After a crash following dispatch, reconcile provider evidence before another send. Retry only under proven provider idempotency or proof of no delivery. Expired leases alone do not prove no effect. Keep unknown outcomes visible and escalate through the approved fallback. |
 | Retention preview | Produce a protected eligibility and hold report. Preserve current operations and identify any external scheduler before replacing it. Keep automatic disposal disabled until all existing governance and technical gates pass. |
 
@@ -528,7 +575,7 @@ A hold must prevent scheduled and exceptional deletion. Keep explicit early-disp
 
 **The public retry key is mandatory.** The JS and no-JS paths share one contract. The existing one-use confirmation token serves a separate purpose.
 
-1. At form issuance generate a server-signed, random, expiring submission identity for this form instance. Deliver it as a hidden field from an uncached private response. The JSON path uses the same envelope. Keep it through validation errors, double-clicks and a lost response. Never bake a shared value into a statically cached page. No patient data, raw key or intent digest in the URL.
+1. At form issuance generate a server-signed, random, expiring submission identity for this form instance. Deliver it as a hidden field from an uncached private response. Because `src/app/[locale]/appointment/page.tsx` and `src/app/[locale]/contact/page.tsx` are currently statically prerendered under `src/app/[locale]/layout.tsx`, convert those two form-bearing routes to dynamic uncached responses (`connection()` + `Cache-Control: private, no-store`) while keeping all other `/[locale]/**` content routes statically cached. The JSON path uses the same envelope. Keep it through validation errors, double-clicks and a lost response. Never bake a shared value into a statically cached page. No patient data, raw key or intent digest in the URL.
 2. `AppointmentForm.tsx`, `app/api/requests/form/route.ts` and `app/api/requests/route.ts` preserve current size limits, honeypot and decoy response, origin checks, validation, locale, rate controls and safe errors. Reject an invalid or expired key safely. An unresolved prior submission must be checked before inviting a fresh attempt.
 3. The internal resolver reads the practice revision first, then the scoped receipt and authorized recipient snapshot. The restricted writer sends the guarded intake Bundle with the submitted identity, intent binding, `Person`, `QuestionnaireResponse`, `Task`, intended `Communication` rows, receipt and business event. Key lookup alone never authorizes creation. Validate the reference graph and prove the narrow writer can commit it without gaining patient reads or disabling project-wide protections.
 4. On a race or lost response resolve the original receipt through the private resolver. Expose only a generic outcome bound to the submitting visitor. Replaying the same intent produces no new request or delivery. A changed intent conflicts. Preserve the first result even after a subsequent staff edit. An unavailable resolver leaves the outcome pending.
@@ -555,13 +602,25 @@ Run current domain and database fixtures as behavioral specifications. Add negat
 
 ## 9. Dependency changes
 
-### 9.1 Remove from the target
+### 9.1 Remove from the target (hard cutover on PR #224)
 
-- Supabase Auth, PostgREST, RPC and service-role runtime paths, direct Postgres access, Supabase callbacks and cookies, and unused `@supabase/*`, Drizzle and `postgres` packages. Keep baseline migrations and fixtures available as migration evidence under controlled retention.
-- Supabase build arguments and environment assertions in the Dockerfile, image checks, startup scripts and application configuration. Prove a clean build, boot, health check and workflow run with those variables absent.
-- Vercel hosting, promotion, platform-only cron and environment assumptions, Analytics and Speed Insights, project-specific redirects, preview links, webhooks and verification dependencies where present. Replace the frame-only CSP with a full strict CSP on `/admin/**` (Risk R-06), and inspect asset URLs, emails, callback origins, DNS targets and job delivery.
-- Resend email transport (`resend` package, `RESEND_API_KEY` and `RESEND_FROM` runtime assumptions), replaced by HIPAA-eligible AWS SES under clinic AWS custody behind `platform/email/email-provider.ts`.
-- Replace `.github/workflows/production-verification.yml` and the current container path with protected AWS delivery and checks for the actual candidate. Replace `app/api/preview-environment/route.ts` and its schema-specific attestation with an isolated environment and definitions check. Keep required legacy checks working until authorized protection changes take effect.
+PR #224 executes a clean, complete cutover with zero dual-backend coexistence while leaving Production (`main`) completely untouched:
+
+- **Supabase & Postgres:** Delete all Supabase Auth, PostgREST, RPC and service-role runtime paths, direct Postgres access, Supabase callbacks/cookies, `supabase/` from PR #224's tree (immutable baseline migrations remain permanently on `main` and in Git history as importer reference, just like `docs/compliance/`), and remove `@supabase/ssr`, `@supabase/supabase-js`, `drizzle-orm` and `postgres` from `package.json`.
+- **Build & container plumbing:** Remove Supabase build arguments and environment assertions from `Dockerfile` (upgrade base image to Node 24), `scripts/gates.mjs`, `scripts/gate-passes.mjs`, `.github/workflows/ci.yml`, `.github/workflows/container-image.yml` (switch to `linux/arm64` to match `t4g` Graviton), and application config. Prove a clean build, boot, health check and workflow run with those variables absent.
+- **Vercel & CSP:** Remove `@vercel/analytics` and `@vercel/speed-insights` from `package.json` and `src/app/[locale]/layout.tsx`, remove Vercel-only runtime/attestation assumptions (`src/app/api/preview-environment/route.ts`, replaced with an isolated environment and definitions readiness check), replace the frame-only CSP in `next.config.ts` with a full strict CSP on `/admin/**` (Risk R-06), and inspect asset URLs, emails, callback origins, DNS targets and job delivery.
+- **Resend:** Remove the `resend` package and `RESEND_API_KEY`/`RESEND_FROM` runtime assumptions, replaced by HIPAA-eligible AWS SES under clinic AWS custody behind `src/platform/email/email-provider.ts`.
+- **Legacy CI workflows & secret rules:** Delete `.github/workflows/supabase-dependency-integration.yml` and replace it with `.github/workflows/medplum-integration.yml`; update `.github/workflows/ci.yml`, `react-doctor.yml`, `container-image.yml` and `production-verification.yml` for Node 24 and the Medplum/AWS target; add Medplum and AWS secret key formats to `.github/trivy-secret.yaml` and `.github/scripts/check-trivy-secret-canary.cjs`. Swapping `main`'s GitHub branch protection and disabling Vercel Production auto-promotion stay human-gated at Phase 5.
+
+#### Disposition of non-Appendix-A surfaces (`src/app`, `src/site`, `scripts/`, `test/`, config)
+
+| Surface | Disposition on PR #224 |
+| --- | --- |
+| Public routes & site (`src/app/[locale]/{layout,appointment/page,contact/page,appointment/received/page}.tsx`, `src/app/api/*`, `AppointmentForm.tsx`, 5 locale dictionaries) | Remove Vercel Analytics/SpeedInsights from `layout.tsx`; switch `appointment/page.tsx` and `contact/page.tsx` to dynamic uncached rendering for signed submission tokens (§8.6); wire `received/page.tsx`, `/api/requests/**` and `/api/telemetry` to Medplum + DynamoDB; keep `/api/health` liveness and add `/api/ready` readiness; replace `/api/preview-environment`; update `AppointmentForm.tsx` and all 5 dictionaries (`en`, `es`, `vi`, `ko`, `ar` + RTL) for pending/retry states. |
+| Supabase-only `scripts/` (`branch-database.mjs`, `generate-db-schema.mjs`, `supabase-platform-shim.sql`, `target-guard.ts`, `verify-drizzle-parity.mjs`, `verify-migration-lineage.mjs`, `verify-schema.mjs`) | Delete from PR #224 (and remove obsolete npm scripts `test:db`, `db:generate`, `db:parity` from `package.json`). |
+| Seeding, dev & gate `scripts/` (`demo-data/`, `demo-data-cli.mjs`, `dev-patients*.mjs`, `dev-mission.mjs`, `fixtures/`, `seed-portal.mjs`, `capture-ui-reference.mjs`, `gates.mjs`, `gate-passes.mjs`) | Rewire/replace fictional seeding and dev fixtures for Medplum (preserving `@mock.com` / `555-01xx` fictional guarantees); remove Supabase placeholders from `gates.mjs` and add `MEDPLUM`/`WORKFLOW_COMMAND_HMAC_KEY` to `gate-passes.mjs`; keep `solo.mjs`, `build-scope.mjs`, `check-local-only.mjs`, `check-docs-links.mjs` and `verify-review-flyers.mjs`. |
+| `test/` (`test/db/`, `test/unit/db/`, `test/unit/scripts/`, `test/unit/portal/`, `test/unit/patient-site/`) | Delete Postgres/PostgREST/Drizzle-only tests and obsolete script tests while **preserving `command-signature-vectors.json` and `command-signature.test.ts`** and all behavioral invariants; replace with `test/unit/medplum/`, `test/unit/store/`, `test/unit/workers/`, and real-server CI suites covering §8.7 (G1–G6). Keep `page-weight.test.ts` and zero skipped unit tests. |
+| Root config (`.nvmrc`, `Dockerfile`, `next.config.ts`, `.oxlintrc.json`, `.env.example`, `local-only-paths.json`, `package.json`) | Bump `.nvmrc` and `Dockerfile` to Node 24; enforce strict `/admin/**` CSP in `next.config.ts`; update `.oxlintrc.json` `no-restricted-imports` for §5.6 (ban `@medplum/*` outside `src/platform/medplum/**`, `@aws-sdk/*` outside `src/platform/**` & workers, `@ui-sdk/*/agent` and `@ui-sdk/core/storage`, and retired `@supabase/*`/`drizzle-orm`/`postgres`/`resend`/`@vercel/analytics`/`@vercel/speed-insights`); rewrite `.env.example`; update `local-only-paths.json` (drop `supabase/`, add `medplum/` and worker dirs to `loadBearing`) and run `npm run local-only:write`. |
 
 ### 9.2 Preserve
 
@@ -585,13 +644,12 @@ Growth is outside #224. MFA, role enforcement, current clinical reads, replay, a
 
 ## 11. Repository rules
 
-Update each guide alongside the implementation change that affects it. Keep routine contributor instructions in the guides below.
+Update each guide alongside the implementation change that affects it. Keep routine contributor instructions in the guides below. (`AGENTS.md` was intentionally removed — do not recreate it.)
 
 | Owner | Change at implementation |
 | --- | --- |
-| [AGENTS.md](../AGENTS.md) | Preserve fictional-only, no-Production, no sign-in submission or recording, no secret retrieval, destructive-action approvals, UI rules and the shared-machine restrictions. Add Medplum policy, credential, test and privileged-operation rules. Preserve RLS until the old path is retired. |
 | [ARCHITECTURE.md](../ARCHITECTURE.md) | Update system map, imports, trust boundaries, execution paths, both cancellation outcomes, data classification, recovery, retention and control evidence. Keep the product semantics in §7. |
-| [CONTRIBUTING.md](../CONTRIBUTING.md) | Document Node, mock fixtures, isolated CI, definition checks, fictional seed validation, development, shipping and the actual required checks. Keep existing Preview rules while that provider remains in use. |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) | Document Node 24, local mock/fixture dev mode, `npm run gates`, isolated Medplum CI, definition checks, fictional seed validation, development, shipping and the new required checks. |
 | [README.md](../README.md) | Describe the real custody split, supported product behavior, service status and access procedures once verified. |
 | [AWS.md](../AWS.md) | Owns AWS configuration, Console setup, operating cost, account readiness, operator coverage, HIPAA deployment controls, DNS and the launch runbook. |
 
@@ -599,15 +657,15 @@ Update each guide alongside the implementation change that affects it. Keep rout
 
 ### 12.1 Branch and development workflow
 
-Keep `portal/appointment-workflow-experience` and [PR #224](https://github.com/FDHS-Westchase-Gastroenterology/westchase-gi/pull/224) as the integration branch. Land complete, tested vertical slices locally and in isolated real-server CI with no AWS provisioning or registrar dependency. Avoid an interim production backend switch. Account readiness, AWS Console provisioning, HIPAA readiness and launch orchestration are tracked in [AWS.md](../AWS.md).
+Keep `portal/appointment-workflow-experience` and [PR #224](https://github.com/FDHS-Westchase-Gastroenterology/westchase-gi/pull/224) as the integration branch. Execute all five stages below in sequence until the complete migration, removal of legacy vendors and isolated real-server CI workflow are finished—with zero AWS provisioning, zero registrar dependency and zero effect on Production (`main`). Account readiness, AWS Console provisioning, HIPAA readiness and launch orchestration are tracked in [AWS.md](../AWS.md).
 
 ### 12.2 Engineering sequence
 
-1. **Prove transaction behavior.** Pin versions. Prove restricted intake, simultaneous retries, audit rollback, direct API denials and the practice revision on an isolated server. Benchmark the largest real command shapes with fictional data.
+1. **Prove transaction behavior.** Pin versions (including Node 24). Prove restricted intake, simultaneous retries, audit rollback, direct API denials and the practice revision on an isolated server. Benchmark the largest real command shapes with fictional data.
 2. **Prove coordinated booking.** Port registration, booking, move, cancellation, effective hours and Undo as one vertical slice. Prove native Slot interoperability and G1–G5 before expanding.
-3. **Complete parity.** Finish sessions and MFA, worklists, history, patient reads, clinical and billing contracts, settings, staff, print, delivery, evidence and operational recovery. Require the full G6 matrix.
-4. **Build migration and cutover tooling.** Validate the importer against an authorized source-schema inventory. Build the clean container image (with Supabase variables removed), old-service maintenance write-freeze controls and tracked documentation. Keep existing required checks passing during transition.
-5. **Rehearse against fictional fixtures.** Run the exact candidate, importer, interruption recovery and reconciliation checks against production-shaped fictional fixtures before handing off to [AWS.md Phase 3–5](../AWS.md#phase-3--aws-staging).
+3. **Complete parity.** Finish sessions and MFA, worklists, history, patient reads, clinical and billing contracts, settings, staff, print, delivery, evidence, public site/5-locale updates, non-Next.js worker entry points and operational recovery. Require the full G6 matrix.
+4. **Complete cutover removal, migration tooling & CI.** Remove Supabase, `supabase/`, Drizzle, Postgres, Resend, Vercel runtime and `supabase-dependency-integration.yml` on PR #224 (§9.1). Build and validate the importer/reconciler against an authorized source-schema inventory, the clean Node 24 `linux/arm64` container image (with Supabase variables removed), legacy maintenance write-freeze controls, `.github/workflows/medplum-integration.yml`, updated scripts/tests/lint/CSP and tracked documentation. Keep `quality`, `react-doctor` (`100/100`) and `container-image` passing; swapping `main`'s branch protection stays human-gated at Phase 5.
+5. **Rehearse against fictional fixtures.** Run the exact candidate, importer, interruption recovery and reconciliation checks against production-shaped fictional fixtures locally (`npm run gates`) and via isolated CI before handing off to [AWS.md Phase 3–5](../AWS.md#phase-3--aws-staging).
 
 ### 12.3 Cutover data boundary and fix-forward invariants
 
@@ -802,7 +860,7 @@ The Calls column records baseline action imports. Retry and Undo notes identify 
 | `server/staff-list.ts` | 54 | Return the minimum authorized staff directory projection | Rewire |
 | `server/tours.ts` | 23 | Per-person state in a `Basic` resource | Rewire |
 | `sign-in-actions.ts` | 521 | Project login, MFA enrollment, challenge, recovery, logout and session revocation | Rebuild |
-| `tour-actions.ts` | 49 | Unchanged | Unchanged |
+| `tour-actions.ts` | 49 | Replace Postgres `sqlstate` error inspection with typed Medplum/store error handling | Rewire |
 
 **`domains/telemetry`** (2 files, 244 lines)
 
@@ -820,7 +878,7 @@ The Calls column records baseline action imports. Retry and Undo notes identify 
 | `contract/maintainer-view.ts` | 52 | Unchanged | Stays |
 | `contract/website-custody.ts` | 180 | Replace Vercel and Supabase custody labels and links with verified AWS and Medplum facts | Rewire |
 | `server/integrations.ts` | 378 | Route GitHub App API calls through the narrow transport adapter to the non-VPC Lambda bridge in private VPC runtimes (§8.1) | Rewire |
-| `server/maintainers.ts` | 263 | Unchanged | Stays |
+| `server/maintainers.ts` | 263 | Adapt external audit calls to the rebuilt `activity/server/audit.ts` contract | Rewire |
 
 ### A.2 `src/platform` and `src/proxy.ts`
 
@@ -1205,14 +1263,14 @@ Whole baseline files counted by primary change. New files are outside this tally
 
 | Area | Unchanged | Retype | Rewire | Rebuild | Deleted | Stays | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `src/domains` | 1,420 | 1,859 | 4,885 | 2,625 | 16 | 1,993 | 12,798 |
+| `src/domains` | 1,371 | 1,859 | 5,197 | 2,625 | 16 | 1,730 | 12,798 |
 | `src/platform` and `src/proxy.ts` | 533 | 0 | 1,118 | 128 | 1,156 | 0 | 2,935 |
 | `src/portal/parts` | 12,305 | 1,030 | 1,324 | 0 | 0 | 0 | 14,659 |
 | `src/portal/screens` | 17,376 | 3,641 | 6,149 | 0 | 0 | 0 | 27,166 |
 | `src/app/admin` | 696 | 0 | 269 | 0 | 60 | 0 | 1,025 |
 | `src/design` | 5,832 | 0 | 0 | 0 | 0 | 0 | 5,832 |
-| **All lines** | 38,162 | 6,530 | 13,745 | 2,753 | 1,232 | 1,993 | 64,415 |
-| **All files** | 226 | 26 | 84 | 14 | 15 | 10 | 375 |
+| **All lines** | 38,113 | 6,530 | 14,057 | 2,753 | 1,232 | 1,730 | 64,415 |
+| **All files** | 225 | 26 | 86 | 14 | 15 | 9 | 375 |
 
 ## Appendix B. Lookup
 

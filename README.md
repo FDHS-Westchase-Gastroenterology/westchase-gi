@@ -90,5 +90,4 @@ covered in `CONTRIBUTING.md`.
 | `README.md`                | Everyone         | This page: what the project is, who owns what, open practice questions         |
 | `ARCHITECTURE.md`          | Developers       | System design, module interfaces, external systems, where logic lives          |
 | `CONTRIBUTING.md`          | Developers       | Setup, verification, commit/PR/merge rules, shipping to production, operations |
-| `AGENTS.md` | AI coding agents | Hard rules and fast ramp-up for autonomous work |
 | `ui-reference/` | Developers | On-demand visual baseline catalog; PNGs are gitignored |

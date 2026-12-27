@@ -6,8 +6,7 @@ before changing code. Someone new to the repository should be able to start at a
 screen and follow it here to the database row it changes.
 
 For setup, verification, pull requests, and release procedure, use
-[`CONTRIBUTING.md`](CONTRIBUTING.md). Hard agent rules live in [`AGENTS.md`](AGENTS.md), and custody
-facts in [`README.md`](README.md).
+[`CONTRIBUTING.md`](CONTRIBUTING.md), and custody facts in [`README.md`](README.md).
 
 This file records intended design. Executable contracts show current behavior. If they disagree,
 treat the disagreement as a defect and fix both in the same change. Neither source is
