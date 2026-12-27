@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     # Warms the base-branch node_modules and .next/cache entries so child PRs
-    # (and restore-only supabase-integration) get warm cache hits on push #1.
+    # get warm cache hits on push #1.
     branches: ["main", "portal/appointment-workflow-experience"]
   workflow_dispatch:
 
@@ -120,8 +120,7 @@ jobs:
           start lint "Lint" npm run lint -- --deny-warnings
           start fmt "Check formatting" npm run fmt:check
           start flyers "Verify review flyers" node scripts/verify-review-flyers.mjs
-          # Unit tests need no credentials and none of them skips. Database
-          # tests (`npm run test:db`) run in supabase-integration.
+          # Unit tests need no credentials and none of them skips.
           start unit "Run unit tests" npm run test:unit
 
           failed=0
@@ -152,9 +151,4 @@ jobs:
 
       - name: Build
         if: steps.scope.outputs.should_run != 'false'
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-public-placeholder
-          SUPABASE_SERVICE_ROLE_KEY: ci-server-placeholder
-          PORTAL_BASE_URL: http://localhost:3100
         run: npm run build

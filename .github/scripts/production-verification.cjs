@@ -96,14 +96,37 @@ const PRODUCTION_ROUTES = [
     },
   },
   {
-    // Headers only: the sign-in form is never downloaded or submitted.
-    path: "/admin/login",
-    method: "HEAD",
-    failure: (response) => {
-      const cache = directives(response.headers.get("cache-control"), ",");
-      const missing = ["private", "no-store"].filter((item) => !cache.includes(item));
-      return missing.length > 0 && `Cache-Control lacks ${missing.join(" and ")}`;
+    // Patient details are only ever typed on the clinic's own forms, and the
+    // Simulated ones stay on Preview.
+    path: "/en/appointment",
+    failure: async (response) => {
+      const body = await response.text();
+      if (!/<h1\b[^>]*>\s*Request an Appointment\s*<\/h1>/.test(body)) {
+        return "English appointment heading missing";
+      }
+      if (body.includes("/api/requests")) return "page still posts to /api/requests";
+      return body.includes("/preview/forms") && "page links to a simulated form";
     },
+  },
+  {
+    // The staff portal is retired: no sign-in page and no session cookie.
+    path: "/admin",
+    method: "HEAD",
+    expectedStatus: 410,
+    failure: ({ headers }) => {
+      if (!directives(headers.get("cache-control"), ",").includes("no-store")) {
+        return "Cache-Control lacks no-store";
+      }
+      if (!directives(headers.get("x-robots-tag"), ",").includes("noindex")) {
+        return "X-Robots-Tag lacks noindex";
+      }
+      return headers.has("set-cookie") && "response sets a cookie";
+    },
+  },
+  {
+    path: "/preview/forms/appointment-request/en",
+    expectedStatus: 404,
+    failure: () => false,
   },
   {
     // The page's own language and heading. Spanish text elsewhere proves nothing:
@@ -117,7 +140,7 @@ const PRODUCTION_ROUTES = [
   },
 ];
 
-async function routeFailures({ path, method = "GET", failure }) {
+async function routeFailures({ path, method = "GET", expectedStatus = 200, failure }) {
   const url = `${CANONICAL_ORIGIN}${path}`;
   try {
     const response = await fetch(url, {
@@ -130,7 +153,7 @@ async function routeFailures({ path, method = "GET", failure }) {
     if (response.status >= 300 && response.status < 400) {
       return [`${path}: unexpected redirect (HTTP ${response.status})`];
     }
-    if (response.status !== 200) return [`${path}: HTTP ${response.status}`];
+    if (response.status !== expectedStatus) return [`${path}: HTTP ${response.status}`];
     return [await failure(response), ...securityHeaderFailures(response.headers)]
       .filter(Boolean)
       .map((reason) => `${path}: ${reason}`);

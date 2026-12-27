@@ -40,7 +40,6 @@ const BUILDS = [
   "src/app/api/health/route.ts",
   "src/app/globals.css",
   "public/images/brand/header-logo-fdhs.webp",
-  "private/review-flyers/any-flyer.pdf",
   ".github/workflows/container-image.yml",
   ".github/scripts/container-image-scope.cjs",
   ".github/scripts/pr-scope.cjs",
@@ -56,9 +55,9 @@ const SKIPS = [
   "AWS.md",
   "docs/src/example.ts",
   "docs/package.json",
-  "supabase/migrations/20260101000000_example.sql",
-  "scripts/verify-schema.mjs",
-  "test/unit/db/rpc.test.ts",
+  "private/review-flyers/any-flyer.pdf",
+  "scripts/gates.mjs",
+  "test/unit/patient-site/proxy.test.ts",
   "infra/Dockerfile",
   "ui-reference/README.md",
   ".github/workflows/ci.yml",
@@ -85,10 +84,8 @@ test("a file moved out of a build input still builds", () => {
   assert.equal(scopeForFiles(files, 1).shouldBuild, true);
 });
 
-test("files Next.js traces from outside src are build inputs", () => {
-  const traced = [...read("next.config.ts").matchAll(/\["\.\/([^"*]+)\*\*\/\*"\]/gu)];
-  assert.ok(traced.length > 0);
-  for (const [, directory] of traced) assert.equal(isBuildInput(`${directory}file`), true);
+test("Next.js traces no files from outside src into the image", () => {
+  assert.doesNotMatch(read("next.config.ts"), /outputFileTracingIncludes/u);
 });
 
 test("an empty, truncated, incomplete or malformed list builds", () => {

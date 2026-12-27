@@ -23,9 +23,6 @@ const BUILD_INPUTS = [
   /^postcss\.config\.[^/]+$/u,
   /^src\//u,
   /^public\//u,
-  // Next.config.ts traces these into the standalone server
-  // (outputFileTracingIncludes).
-  /^private\/review-flyers\//u,
   /^\.github\/workflows\/container-image\.yml$/u,
   /^\.github\/scripts\/container-image-scope\.cjs$/u,
   /^\.github\/scripts\/pr-scope\.cjs$/u,

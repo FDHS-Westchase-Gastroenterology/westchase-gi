@@ -7,7 +7,6 @@ on:
     workflows:
       - CI
       - React Doctor
-      - Supabase Branch Integration
     types: [completed]
     branches: ["dependabot/**"]
   # Recovery for results that arrive with no event, such as a Vercel status that

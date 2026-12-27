@@ -40,7 +40,7 @@ const SKIPS = [
   ".github/workflows/ci.yml",
   ".github/workflows/container-image.yml",
   ".github/trivy-secret.yaml",
-  "supabase/migrations/20260101000000_example.sql",
+  "docs/hushforms-blueprint.md",
   "Dockerfile",
   ".dockerignore",
   "ui-reference/README.md",

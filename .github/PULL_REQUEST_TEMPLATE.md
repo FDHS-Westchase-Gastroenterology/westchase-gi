@@ -12,17 +12,11 @@ No-credentials checks from CI `quality` and `react-doctor`:
 
 - [ ] `npm run gates`
 
-Preview database checks (when applicable; "Not run" is acceptable, never imply a pass):
-
-- Database owner / project reference / intended merge destination:
-- [ ] `supabase-integration` passed on the exact head
-- [ ] `Vercel` Preview uses the selected database project reference
-
 <!-- Paste command output, CI links, or manual checks that back the boxes above. -->
 
 ## UI screenshots
 
-<!-- Include before/after screenshot(s) — or a short clip for multi-step workflows — for meaningful visible UI changes (fictional identity only, never Production or the sign-in form). Local ui-reference/ PNGs are generated on demand and gitignored. N/A for non-UI work. -->
+<!-- Include before/after screenshot(s) — or a short clip for multi-step workflows — for meaningful visible UI changes (fictional identity only, never Production). Local ui-reference/ PNGs are generated on demand and gitignored. N/A for non-UI work. -->
 
 ## Medical / content provenance
 
@@ -34,4 +28,4 @@ Preview database checks (when applicable; "Not run" is acceptable, never imply a
 
 ## Deployment impact
 
-<!-- Does this merge to `main` trigger production? Any migration, env, DNS, or Vercel follow-up? -->
+<!-- Does this merge to `main` trigger production? Any env, DNS, or Vercel follow-up? -->

@@ -15,7 +15,6 @@ const ALLOWED_CHANGED_FILES = new Set(["package.json", "package-lock.json"]);
 const PR_CHECK_WORKFLOWS = {
   quality: "ci.yml",
   "react-doctor": "react-doctor.yml",
-  "supabase-integration": "supabase-dependency-integration.yml",
 };
 const PR_REQUIRED_CHECKS = Object.keys(PR_CHECK_WORKFLOWS);
 // Branch protection pins the required checks to this app. Commit statuses posted
@@ -23,9 +22,6 @@ const PR_REQUIRED_CHECKS = Object.keys(PR_CHECK_WORKFLOWS);
 // Status from a check that ran. The gate below can, and accepts only the check.
 const GITHUB_ACTIONS_APP_ID = 15368;
 const PRODUCTION_REQUIRED_CHECKS = ["quality", "react-doctor", "production"];
-// Supabase's preview-branch check only reports on pull requests that change
-// The database, so it is required where present rather than always required.
-const CONDITIONAL_SIGNALS = ["Supabase Preview"];
 // GitHub returns these when it declines one specific merge: an
 // Unmet required check, a moved head, a conflict. They are verdicts about that
 // Pull request, never controller faults, so they must not abort the queue.
@@ -167,18 +163,6 @@ function evaluateGate(checkRuns, statuses, { production = false } = {}) {
     "React Doctor",
     doctorState === "success" && !doctorReadsClean ? "failure" : doctorState,
   ]);
-
-  // A conditional signal that never reported on this head does not apply. Once
-  // It reports, a clean result is required before the merge.
-  for (const name of CONDITIONAL_SIGNALS) {
-    const check = latestCheck(checkRuns, name);
-    const status = latestStatus(statuses, name);
-    if (check) {
-      signals.push([name, checkState(check, ["success", "skipped", "neutral"])]);
-    } else if (status) {
-      signals.push([name, statusState(status)]);
-    }
-  }
 
   return {
     passed: signals.every(([, state]) => state === "success"),

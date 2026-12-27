@@ -29,10 +29,13 @@ const LIVE_SITE = {
     headers: { "content-type": "application/json", "cache-control": "no-store" },
     body: '{"status":"ok"}',
   },
-  "/admin/login": {
-    headers: { "cache-control": "private, no-cache, no-store, must-revalidate, max-age=0" },
+  "/en/appointment": { body: html("en", "Request an Appointment") },
+  "/admin": {
+    status: 410,
+    headers: { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" },
     body: null,
   },
+  "/preview/forms/appointment-request/en": { status: 404, body: "Not found." },
   "/es/contact": { body: html("es", "Contáctenos") },
 };
 
@@ -128,7 +131,14 @@ test("production verifies when every route meets its contract", async (t) => {
   assert.equal(error, null);
   assert.deepEqual(
     requests.map(({ method, route }) => `${method} ${route}`),
-    ["GET /en", "GET /api/health", "HEAD /admin/login", "GET /es/contact"],
+    [
+      "GET /en",
+      "GET /api/health",
+      "GET /en/appointment",
+      "HEAD /admin",
+      "GET /preview/forms/appointment-request/en",
+      "GET /es/contact",
+    ],
   );
   for (const request of requests) {
     assert.equal(request.redirect, "manual");
@@ -137,7 +147,7 @@ test("production verifies when every route meets its contract", async (t) => {
   assert.equal(summary[0], "Production verified");
   assert.equal(summary.at(-1), "written");
   assert.deepEqual(
-    summary.slice(-5, -1).map(([url]) => url),
+    summary.slice(-1 - Object.keys(LIVE_SITE).length, -1).map(([url]) => url),
     Object.keys(LIVE_SITE).map((route) => `${ORIGIN}${route}`),
   );
 });
@@ -188,23 +198,28 @@ test("each broken contract fails with its route and condition, and no summary", 
     ["/api/health", { body: `{"status":"${secret}"}` }, "health status is not ok"],
     ["/api/health", { body: "null" }, "health status is not ok"],
     ["/api/health", { headers: { "content-type": "text/html" } }, "response is not JSON"],
-    ["/admin/login", { status: 404 }, "HTTP 404"],
+    ["/en/appointment", { body: html("en", secret) }, "English appointment heading missing"],
     [
-      "/admin/login",
-      { status: 307, headers: { location: `/admin?token=${secret}` } },
+      "/en/appointment",
+      { body: `${html("en", "Request an Appointment")}<form action="/api/requests/form">` },
+      "page still posts to /api/requests",
+    ],
+    [
+      "/en/appointment",
+      { body: `${html("en", "Request an Appointment")}<a href="/preview/forms/new-patient/en">` },
+      "page links to a simulated form",
+    ],
+    ["/admin", { status: 200 }, "HTTP 200"],
+    ["/admin", { status: 404 }, "HTTP 404"],
+    [
+      "/admin",
+      { status: 307, headers: { location: `/admin/login?token=${secret}` } },
       "unexpected redirect (HTTP 307)",
     ],
-    [
-      "/admin/login",
-      { headers: { "cache-control": null, "set-cookie": secret } },
-      "Cache-Control lacks private and no-store",
-    ],
-    ["/admin/login", { headers: { "cache-control": "no-store" } }, "Cache-Control lacks private"],
-    [
-      "/admin/login",
-      { headers: { "cache-control": "private, no-cache" } },
-      "Cache-Control lacks no-store",
-    ],
+    ["/admin", { headers: { "cache-control": null } }, "Cache-Control lacks no-store"],
+    ["/admin", { headers: { "x-robots-tag": "nofollow" } }, "X-Robots-Tag lacks noindex"],
+    ["/admin", { headers: { "set-cookie": secret } }, "response sets a cookie"],
+    ["/preview/forms/appointment-request/en", { status: 200, body: secret }, "HTTP 200"],
     ["/es/contact", { body: html("en", "Contact Us") }, "document language is not Spanish"],
     ["/es/contact", { body: html("en", "Contáctenos") }, "document language is not Spanish"],
     ["/es/contact", { body: html("es", "Contact Us") }, "Spanish contact heading missing"],
@@ -327,5 +342,11 @@ test("the verifier's fixtures match what the application source sends", () => {
   assert.match(read(`${dictionaries}/es.ts`), /^ {2}contact: \{\n {4}title: "Contáctenos"/m);
   assert.match(read(`${dictionaries}/en.ts`), /^ {2}contact: \{\n {4}title: "Contact Us"/m);
   assert.match(read("src/app/api/health/route.ts"), /\{ status: "ok" \}/);
-  assert.ok(read("src/proxy.ts").includes(LIVE_SITE["/admin/login"].headers["cache-control"]));
+  assert.match(read(`${dictionaries}/en.ts`), /title: "Request an Appointment"/);
+  const proxy = read("src/proxy.ts").toLowerCase();
+  for (const [name, value] of Object.entries(LIVE_SITE["/admin"].headers)) {
+    assert.ok(proxy.includes(`"${name}": "${value}"`), name);
+  }
+  assert.match(proxy, /plainanswer\(request, 410,/);
+  assert.match(proxy, /plainanswer\(request, 404,/);
 });
