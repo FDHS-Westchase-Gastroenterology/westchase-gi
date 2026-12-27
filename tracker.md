@@ -3,7 +3,7 @@ tracker.md
 
 # Phase 1 — Account, design and $0 AWS Console setup
 
-This is your working checklist from [AWS.md](/Users/Jason/studio/tampa-clinics/westchase-gi/AWS.md:79), organized in the order you should work through the AWS Management Console.
+This is your working checklist from [AWS.md](AWS.md#phase-1--account-design-and-0-console-setup), organized in the order you should work through the AWS Management Console.
 
 **Your objective is to prepare the AWS environment as completely as possible without starting new recurring infrastructure charges.** You will finish with the network, permissions, resource configurations and deployment templates prepared for the Medplum migration.
 

@@ -1,5 +1,7 @@
 # AWS
 
+> See [CLINIC-OPTIONS.md](CLINIC-OPTIONS.md) for the clinic decision framework, zero-PHI fallback option and two-fork PR #224 strategy.
+
 **December 27, 2026** — This is the single owner for AWS account standing, **AWS Management
 Console setup and configuration**, operating cost, operator administration, HIPAA readiness,
 DNS and launch for moving Westchase GI from Vercel and Supabase to AWS and self-hosted Medplum.
