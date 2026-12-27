@@ -1,5 +1,7 @@
 # AWS
 
+> See [CLINIC-OPTIONS.md](CLINIC-OPTIONS.md) for the clinic decision framework, zero-PHI fallback option and two-fork PR #224 strategy.
+
 Single owner for AWS access, agent guardrails, HIPAA service eligibility, and INIT-1 migration status. Prior `docs/` files (including AWS, initiative, migration, and compliance records) remain in Git history.
 
 ## Account, BAA, and auth
