@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -132,7 +133,9 @@ export function Footer({ locale, dict }: Readonly<FooterProps>) {
                     rel="noopener noreferrer"
                     className="text-[0.95rem] transition-colors hover:text-[var(--color-on-dark)]"
                   >
-                    {loc.street}, {loc.city}, {loc.region} {loc.postal}
+                    <span className="bidi-ltr">
+                      {loc.street}, {loc.city}, {loc.region} {loc.postal}
+                    </span>
                   </a>
                 </div>
               </li>
@@ -154,15 +157,17 @@ export function Footer({ locale, dict }: Readonly<FooterProps>) {
                 className="inline-flex items-center gap-2 transition-colors hover:text-[var(--color-on-dark)]"
               >
                 <MessageSquare className="h-4 w-4 flex-none text-[var(--color-amber)]" />
-                <span className="whitespace-nowrap">
-                  {c.textLine}: <span className="bidi-ltr">{site.textLine.display}</span>
+                <span className="sm:whitespace-nowrap">
+                  {c.textLine}:{" "}
+                  <span className="bidi-ltr whitespace-nowrap">{site.textLine.display}</span>
                 </span>
               </a>
             </li>
             <li className="inline-flex items-center gap-2">
               <Printer className="h-4 w-4 flex-none text-[var(--color-amber)]" />
-              <span className="whitespace-nowrap">
-                {c.contactCard.fax}: <span className="bidi-ltr">{site.fax.display}</span>
+              <span className="sm:whitespace-nowrap">
+                {c.contactCard.fax}:{" "}
+                <span className="bidi-ltr whitespace-nowrap">{site.fax.display}</span>
               </span>
             </li>
             <li>
@@ -202,7 +207,10 @@ export function Footer({ locale, dict }: Readonly<FooterProps>) {
               target="_blank"
               rel="noopener noreferrer"
               data-slot="button"
-              className={buttonVariants({ variant: "amber", size: "sm" })}
+              className={cn(
+                buttonVariants({ variant: "amber", size: "sm" }),
+                "max-w-full whitespace-normal",
+              )}
             >
               <Star className="h-4 w-4" /> {c.footer.reviewGoogle}
             </a>
@@ -211,7 +219,10 @@ export function Footer({ locale, dict }: Readonly<FooterProps>) {
               target="_blank"
               rel="noopener noreferrer"
               data-slot="button"
-              className={buttonVariants({ variant: "ghost-light", size: "sm" })}
+              className={cn(
+                buttonVariants({ variant: "ghost-light", size: "sm" }),
+                "max-w-full whitespace-normal",
+              )}
             >
               <Facebook className="h-4 w-4" /> {c.footer.reviewFacebook}
             </a>
@@ -230,18 +241,9 @@ export function Footer({ locale, dict }: Readonly<FooterProps>) {
         <div className="container-x flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-5 text-[0.9rem]">
           <p>
             © {year} {c.footer.copyright}{" "}
-            <span className="whitespace-nowrap">{c.footer.networkLine}</span>
+            <span className="sm:whitespace-nowrap">{c.footer.networkLine}</span>
           </p>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            {/* Staff entry point (issue #18). English-only by the portal's scope
-                decision (ARCHITECTURE.md); the proxy still gates
-                /admin, so the link grants nothing. */}
-            <Link
-              href="/admin"
-              className="underline decoration-[var(--color-line-dark)] underline-offset-4 transition-colors hover:text-[var(--color-on-dark)] hover:decoration-[var(--color-amber)]"
-            >
-              Staff portal
-            </Link>
             {/* Outbound partner link (one-way rule: this direction is the allowed one). */}
             <a
               href={site.links.alphaOmega}

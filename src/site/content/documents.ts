@@ -23,10 +23,9 @@ function pendingDocument(id: string, category: DocCategory, label: Bi): Practice
 }
 
 export const documents: PracticeDocument[] = [
-  // New-patient forms (printable). The online hushforms packet is live and is
-  // The primary path; these mirror the old printable set. Registration and
-  // Privacy notices are covered by the online packet — only record-release
-  // Forms remain as printable slots until PDFs are supplied.
+  // New-patient forms (printable). These mirror the old printable set:
+  // Registration and privacy notices belong to the new-patient packet, so only
+  // Record-release forms are printable slots, until PDFs are supplied.
   pendingDocument("record-release-to-wcgi", "new-patient", {
     en: "Medical Record Release to WCGI",
     es: "Autorización para enviar expedientes médicos a WCGI",

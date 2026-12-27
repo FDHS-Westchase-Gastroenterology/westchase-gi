@@ -2,9 +2,12 @@ import { cn } from "cn";
 
 import { ExternalLink, FileText } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
+import { resolveNewPatientPacketLinks } from "@/domains/practice/external-forms";
 import { site } from "@/domains/practice/site";
+import { ContactChannels } from "@/site/components/appointment/ContactChannels";
 import { DocumentList } from "@/site/components/content/DocumentList";
 import { LocationMaps } from "@/site/components/locations/LocationMaps";
+import { FormChannelLink } from "@/site/components/navigation/FormChannelLink";
 import { PageHero } from "@/site/components/patterns/PageHero";
 import { Reveal } from "@/site/components/patterns/Reveal";
 import { TextBand } from "@/site/components/patterns/TextBand";
@@ -16,46 +19,59 @@ export const generateMetadata = metadataFor("/new-patients", "newPatients");
 export default async function NewPatientsPage({ params }: Readonly<PageProps>) {
   const { locale, dict } = await readPage(params);
   const t = dict.newPatients;
+  const { en, es } = resolveNewPatientPacketLinks(
+    locale,
+    site.externalForms,
+    process.env.VERCEL_ENV,
+  );
+  const packets = [en, es].filter((packet) => packet !== null);
 
   return (
     <>
       <PageHero title={t.title} lead={t.intro} />
 
-      {/* Forms: the live online packet leads; printable forms are honest
-          slots until the practice supplies current PDFs. */}
+      {/* Forms: the online packet leads when the clinic has one; without it,
+          the phone, the text line and the front desk do. Printable forms are
+          honest slots until the practice supplies current PDFs. */}
       <section className="section">
         <div className="container-x grid items-start gap-x-14 gap-y-12 lg:grid-cols-[1.15fr_1fr]">
           <div>
             <Reveal>
               <h2 className="h2 heading-tick">{t.formsHeading}</h2>
-              <p className="measure-sm mt-4">{t.formsIntro}</p>
+              {packets.length === 0 ? null : <p className="measure-sm mt-4">{t.formsIntro}</p>}
             </Reveal>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <a
-                href={site.links.newPatientFormsEn}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-slot="button"
-                className={cn(buttonVariants(), "justify-between")}
-              >
-                <span className="inline-flex items-center gap-2">
-                  <FileText className="h-4.5 w-4.5" /> {t.formsOnlineEn}
-                </span>
-                <ExternalLink className="h-4 w-4" />
-              </a>
-              <a
-                href={site.links.newPatientFormsEs}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-slot="button"
-                className={cn(buttonVariants(), "justify-between")}
-              >
-                <span className="inline-flex items-center gap-2">
-                  <FileText className="h-4.5 w-4.5" /> {t.formsOnlineEs}
-                </span>
-                <ExternalLink className="h-4 w-4" />
-              </a>
-            </div>
+            {packets.length === 0 ? (
+              <div className="card mt-6 p-6">
+                <p className="mb-5">{t.formsDisabled}</p>
+                <ContactChannels dict={dict} primary />
+              </div>
+            ) : (
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                {packets.map(({ href, formLocale, isExternal }) => (
+                  <FormChannelLink
+                    key={formLocale}
+                    href={href}
+                    isExternal={isExternal}
+                    data-slot="button"
+                    className={cn(
+                      buttonVariants(),
+                      "justify-between text-start leading-tight whitespace-normal",
+                    )}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <FileText className="h-4.5 w-4.5" />
+                      {formLocale === "es" ? t.formsOnlineEs : t.formsOnlineEn}
+                    </span>
+                    <ExternalLink className="h-4 w-4" />
+                  </FormChannelLink>
+                ))}
+              </div>
+            )}
+            {packets.some((packet) => packet.isPreviewPoc) ? (
+              <p className="mt-3 text-[0.88rem] text-[var(--color-muted-ink)]">
+                {t.formsPreviewNote}
+              </p>
+            ) : null}
             <h3 className="mt-10 text-base font-extrabold text-[var(--color-ink)]">
               {dict.common.docs.newPatientHeading}
             </h3>

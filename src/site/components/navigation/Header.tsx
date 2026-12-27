@@ -31,18 +31,28 @@ import {
 import { useMediaQuery } from "@/design/use-media-query";
 import { site, localePath, locales, localeNames, pathInLocale } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
+import { FormChannelLink } from "@/site/components/navigation/FormChannelLink";
 import type { Dictionary } from "@/site/localization/i18n";
 import { LANGUAGE_TRIGGER_ID, rememberLocale } from "@/site/localization/locale-preference";
+
+/** The online new-patient packet, resolved on the server (external-forms.ts). */
+interface NewPatientFormLink {
+  label: string;
+  href: string;
+  isExternal: boolean;
+}
 
 interface HeaderProps {
   locale: Locale;
   dict: Dictionary;
+  newPatientFormLink: NewPatientFormLink | null;
 }
 
 interface NavChild {
   label: string;
   href: string;
-  external?: boolean;
+  /** Set on an online form, which opens a new tab. */
+  isExternal?: boolean;
 }
 interface NavGroup {
   /** Names the group's panel; the label is translated and may hold spaces. */
@@ -52,7 +62,11 @@ interface NavGroup {
   children?: NavChild[];
 }
 
-function buildNav(locale: Locale, dict: Readonly<Dictionary>): NavGroup[] {
+function buildNav(
+  locale: Locale,
+  dict: Readonly<Dictionary>,
+  newPatientFormLink: Readonly<NewPatientFormLink> | null,
+): NavGroup[] {
   const n = dict.common.nav;
   const p = (path: string) => localePath(locale, path);
   return [
@@ -74,21 +88,17 @@ function buildNav(locale: Locale, dict: Readonly<Dictionary>): NavGroup[] {
       label: dict.common.footer.patientsHeading,
       children: [
         { label: n.newPatients, href: p("/new-patients") },
+        ...(newPatientFormLink === null ? [] : [newPatientFormLink]),
         { label: n.procedurePrep, href: p("/procedure-prep") },
         { label: n.patientEducation, href: p("/patient-education") },
         { label: n.resources, href: p("/resources") },
-        {
-          label: locale === "es" ? n.formsEs : n.formsEn,
-          href: locale === "es" ? site.links.newPatientFormsEs : site.links.newPatientFormsEn,
-          external: true,
-        },
       ],
     },
     { label: n.contact, href: p("/contact") },
   ];
 }
 
-/** A link inside a menu group; one that leaves the site opens a new tab and says so. */
+/** A link inside a menu group; an online form opens a new tab and says so. */
 function NavChildLink({
   child,
   className,
@@ -97,7 +107,7 @@ function NavChildLink({
 }: Readonly<
   Omit<ComponentProps<"a">, "children" | "href"> & { child: NavChild; iconClassName: string }
 >) {
-  if (child.external !== true) {
+  if (child.isExternal === undefined) {
     return (
       <Link {...props} href={child.href} className={cn("block", className)}>
         {child.label}
@@ -105,16 +115,15 @@ function NavChildLink({
     );
   }
   return (
-    <a
+    <FormChannelLink
       {...props}
       href={child.href}
-      target="_blank"
-      rel="noopener noreferrer"
+      isExternal={child.isExternal}
       className={cn("flex items-center justify-between gap-2", className)}
     >
       {child.label}
       <ExternalLink className={`${iconClassName} flex-none text-[var(--color-muted-ink)]`} />
-    </a>
+    </FormChannelLink>
   );
 }
 
@@ -167,9 +176,9 @@ function LanguageMenu({ locale, label }: Readonly<{ locale: Locale; label: strin
   );
 }
 
-export function Header({ locale, dict }: Readonly<HeaderProps>) {
+export function Header({ locale, dict, newPatientFormLink }: Readonly<HeaderProps>) {
   const pathname = usePathname() || `/${locale}`;
-  const nav = buildNav(locale, dict);
+  const nav = buildNav(locale, dict, newPatientFormLink);
   const [open, setOpen] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [drawerByKey, setDrawerByKey] = useState(false);

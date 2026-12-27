@@ -81,8 +81,8 @@ const legacyEducation: [string, string][] = [
  * serve HTTPS from its first day or this drops includeSubDomains first.
  * X-Frame-Options and the frame-ancestors directive both refuse framing, for
  * older and current browsers; nothing here frames its own pages. This is not
- * yet a full Content-Security-Policy. src/proxy.ts runs after these, so the
- * admin subtree keeps its stricter Referrer-Policy: no-referrer.
+ * yet a full Content-Security-Policy. src/proxy.ts runs after these, so
+ * its own answers keep their stricter Referrer-Policy: no-referrer.
  */
 const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
@@ -98,9 +98,8 @@ const nextConfig: NextConfig = {
   // /_next assets and Server Actions) via the Mac's local IP. Ignored in
   // Production builds.
   allowedDevOrigins: ["192.168.4.122", "192.168.4.*"],
-  // E2E build-dir isolation: a second dev server (broken-DB failure tests)
-  // Boots with NEXT_DIST_DIR=.next-e2e so concurrent instances never share
-  // A Turbopack build directory.
+  // Build-dir isolation: a second build, such as a Production-mode check, sets
+  // NEXT_DIST_DIR=.next-e2e so it never shares a Turbopack build directory.
   distDir:
     process.env.NEXT_DIST_DIR !== undefined && process.env.NEXT_DIST_DIR !== ""
       ? process.env.NEXT_DIST_DIR
@@ -118,13 +117,6 @@ const nextConfig: NextConfig = {
       : { cpus: Number(process.env.NEXT_BUILD_WORKERS) },
   headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
-  },
-  // The flyer files are read from disk at request time: the page checks
-  // Which exist, and the asset and zip routes stream them.
-  outputFileTracingIncludes: {
-    "/admin/review-flyers": ["./private/review-flyers/**/*"],
-    "/admin/review-flyers/assets/*": ["./private/review-flyers/**/*"],
-    "/admin/review-flyers/zip/*": ["./private/review-flyers/**/*"],
   },
   redirects() {
     return [

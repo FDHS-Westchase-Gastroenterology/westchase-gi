@@ -58,6 +58,38 @@ export const BANNER_KEY = "wgi-banner-dismissed";
  * proxy to send future visits to `/` to the right language. */
 export const LOCALE_COOKIE = "wgi-locale";
 
+export type ExternalFormsMode = "preview-poc" | "live" | "disabled";
+
+interface HushformsWorkflowUrls {
+  readonly en: string | null;
+  readonly es: string | null;
+}
+
+export interface ExternalFormsConfig {
+  /**
+   * - "preview-poc": links resolve to internal zero-network POC routes (/preview/forms/...)
+   *   in local/Preview builds only; automatically fails closed to "disabled" when
+   *   VERCEL_ENV === "production".
+   * - "live": link-only to verified https://hushforms.com/... URLs below (each workflow
+   *   and language independently enabled only when non-null and valid).
+   * - "disabled": all online Hushforms links off across the site (Call/Text/Portal/front desk only).
+   */
+  readonly mode: ExternalFormsMode;
+  readonly appointmentRequest: HushformsWorkflowUrls;
+  readonly newPatientPacket: HushformsWorkflowUrls;
+  /** Optional clinic-provided eCW / healow Open Access public booking URL (zero API integration). */
+  readonly healowOpenAccessUrl: string | null;
+}
+
+// The clinic's earlier Hushforms packets were gone when checked on 2026-12-27 (404, "No such
+// Form"). docs/hushforms-blueprint.md lists what the clinic verifies before `live`.
+const externalForms: ExternalFormsConfig = {
+  mode: "preview-poc",
+  appointmentRequest: { en: null, es: null },
+  newPatientPacket: { en: null, es: null },
+  healowOpenAccessUrl: null,
+};
+
 export const site = {
   name: "Westchase Gastroenterology",
   headerName: "FDHS Westchase Gastroenterology",
@@ -71,8 +103,8 @@ export const site = {
   // Contact page's 920-5800 was wrong; office-gallery page had it right).
   fax: { display: "(813) 920-8883" },
   // 2026-07-10 debrief: use the contact-page address as the canonical public address.
-  // Staff do not reliably monitor it, so appointment requests must not depend on this
-  // Inbox; the shipped intake system uses the durable database/admin queue instead.
+  // Staff do not reliably monitor it, so appointment requests never go to this inbox:
+  // Patients call, text, or use the clinic's own online form (externalForms below).
   email: "fdhswestchase@fdhs.com",
   // Confirmed by the practice 2026-07-05: these are the ONLY current procedure
   // Locations (the four facilities on the old site are outdated).
@@ -118,8 +150,6 @@ export const site = {
   links: {
     // All external URLs verified live 2026-07-04 (recon link audit).
     portal: "https://mycw140.ecwcloud.com/portal19634/jsp/100mp/login_otp.jsp",
-    newPatientFormsEn: "https://hushforms.com/37276-new-pt-packet-form-english",
-    newPatientFormsEs: "https://hushforms.com/37276-new-pt-packet-form-spanish",
     googleReview: reviewTargets.practice.destination,
     googleMapsListing: "https://maps.app.goo.gl/a2TfakxY1pG2d6tm8",
     // The practice's live Facebook page (verified 2026-07-08: renders logged-out;
@@ -134,6 +164,7 @@ export const site = {
       "https://www.healthgrades.com/group-directory/fl-florida/lutz/westchase-gastroenterology-pa-oy57dnr",
     alphaOmega: "https://www.alphaomegawellnessfl.com",
   },
+  externalForms,
 } as const;
 
 /** Keyless Google Maps iframe embed, localized. Verified live 2026-07-07:
@@ -144,11 +175,6 @@ export function mapEmbedUrl(query: string, locale: Locale): string {
 
 export function directionsUrl(query: string): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(query)}`;
-}
-
-/** The place itself in Google Maps (keyless), for staff checking an office's pin. */
-export function placeUrl(query: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
 export function localePath(locale: Locale, path: string): string {

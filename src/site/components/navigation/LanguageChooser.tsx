@@ -23,7 +23,6 @@ import {
   LANGUAGE_TRIGGER_ID,
   rememberLocale,
 } from "@/site/localization/locale-preference";
-import { routeTemplateFor, track } from "@/site/telemetry/telemetry-client";
 
 interface LanguageChooserProps {
   locale: Locale;
@@ -46,42 +45,16 @@ export function LanguageChooser({ locale, dict }: Readonly<LanguageChooserProps>
   const router = useRouter();
   const copy = dict.common.languageChooser;
 
-  function trackChooser(
-    event:
-      | "chooser_shown"
-      | "chooser_accepted_hint"
-      | "chooser_switched"
-      | "chooser_kept_current"
-      | "chooser_dismissed",
-  ) {
-    const template = routeTemplateFor(pathname);
-    if (template !== null && template !== "") track(event, template, locale);
-  }
-
   useEffect(() => {
     if (chooser.isOpen() || hasCompletedLanguageChoice()) return;
     const candidate = browserLocale();
     if (candidate === locale) return;
     void chooser.open({ payload: candidate });
-    trackChooser("chooser_shown");
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, [locale]);
+  }, [chooser, locale]);
 
   function finish(target: Locale) {
     rememberLocale(target);
-    trackChooser(
-      target === locale
-        ? "chooser_kept_current"
-        : target === chooser.getPayload()
-          ? "chooser_accepted_hint"
-          : "chooser_switched",
-    );
     if (target !== locale) router.push(pathInLocale(pathname, target));
-  }
-
-  function dismiss() {
-    dismissLanguageChoice();
-    trackChooser("chooser_dismissed");
   }
 
   return (
@@ -93,7 +66,7 @@ export function LanguageChooser({ locale, dict }: Readonly<LanguageChooserProps>
       onOpenChange={(open, { returnValue }) => {
         if (open) return;
         const chosen = locales.find((target) => target === returnValue);
-        if (chosen === undefined) dismiss();
+        if (chosen === undefined) dismissLanguageChoice();
         else finish(chosen);
       }}
     >

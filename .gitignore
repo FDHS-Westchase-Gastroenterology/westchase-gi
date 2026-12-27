@@ -67,7 +67,8 @@ next-env.d.ts
 /MEMORY.md
 /DESIGN.md
 /design-system/
-/docs/
+/docs/*
+!/docs/hushforms-blueprint.md
 /ui-reference/*
 !/ui-reference/README.md
 # END generated from local-only-paths.json

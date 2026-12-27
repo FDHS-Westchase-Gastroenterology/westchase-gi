@@ -33,7 +33,7 @@ export const ko: Dictionary = {
     newPatients: {
       title: "신규 환자",
       description:
-        "Westchase Gastroenterology 첫 방문에 필요한 모든 것: 온라인 신규 환자 서류, 보험 정보, 방문 전 안내.",
+        "Westchase Gastroenterology 첫 방문에 필요한 모든 것: 신규 환자 서류, 보험 정보, 방문 전 안내.",
     },
     procedurePrep: {
       title: "시술 준비 안내",
@@ -53,7 +53,7 @@ export const ko: Dictionary = {
     appointment: {
       title: "진료 예약 신청",
       description:
-        "플로리다주 탬파 또는 Lutz의 Westchase Gastroenterology에 진료 예약을 신청하십시오. 예약 담당자가 연락드려 예약을 확정해 드립니다.",
+        "플로리다주 탬파 또는 Lutz의 Westchase Gastroenterology에 전화, 문자 또는 병원의 보안 온라인 방법으로 진료 예약을 신청하십시오. 예약 담당자가 연락드려 예약을 확정해 드립니다.",
     },
     blog: {
       title: "블로그",
@@ -193,7 +193,7 @@ export const ko: Dictionary = {
     tiles: {
       heading: "오늘 어떤 도움이 필요하십니까?",
       prep: { title: "시술 준비 안내", sub: "시술 전 단계별 준비 안내" },
-      forms: { title: "신규 환자 서류", sub: "방문 전에 온라인으로 서류를 작성하십시오" },
+      forms: { title: "신규 환자 서류", sub: "첫 방문 전 환자 서류 및 안내" },
       physicians: { title: "의료진 소개", sub: "소화기내과 전문의" },
       directions: { title: "지도 및 길 안내", sub: "두 곳의 오피스: 탬파와 Lutz" },
     },
@@ -317,7 +317,7 @@ export const ko: Dictionary = {
     title: "신규 환자",
     subtitle: "첫 방문을 위한 환자 서류, 지도, 길 안내",
     intro:
-      "Westchase Gastroenterology 첫 방문을 준비하시는 분들을 위한 안내입니다. 이 페이지에서 오피스로 오시는 지도와 길 안내 등 방문에 필요한 정보를 확인하실 수 있습니다. 시간을 절약하실 수 있도록, 방문 전에 미리 작성하실 수 있는 신규 환자 서류도 함께 준비했습니다.",
+      "Westchase Gastroenterology 첫 방문을 준비하시는 분들을 위한 안내입니다. 이 페이지에서 오피스로 오시는 지도와 길 안내, 신규 환자 서류 작성 방법 등 방문에 필요한 정보를 확인하실 수 있습니다.",
     missionHeading: "저희의 사명",
     missionIntro:
       "저희 병원은 소화기내과 분야에서 타협 없는 최고 수준이라는 공동의 비전을 실현하기 위해 함께 노력하고 있습니다. 이 사명을 다하기 위해 저희는 다음을 약속합니다:",
@@ -329,16 +329,18 @@ export const ko: Dictionary = {
       "모든 영역에서 끊임없는 개선을 추구합니다.",
     ],
     formsHeading: "환자 서류",
-    // i5-waiver 2026-07-28 newPatients.formsIntro: the EN/ES clause binds to
-    // The external Hushforms packet only — no claim about the site's languages.
     formsIntro:
-      "가장 빠른 방법은 보안 온라인 서류 패킷이며, 패킷 자체는 영어와 스페인어로 제공됩니다. 첫 방문 전에 어느 기기에서든 작성하실 수 있습니다:",
+      "가장 빠른 방법은 새 탭에서 열리는 병원의 보안 온라인 서류 패킷입니다. 첫 방문 전에 어느 기기에서든 작성하실 수 있습니다:",
     // i5-waiver 2026-07-28 newPatients.formsOnlineEn: the external Hushforms
     // Packet really is English-only; the label says so honestly.
     formsOnlineEn: "온라인 신규 환자 서류 (영어)",
     // i5-waiver 2026-07-28 newPatients.formsOnlineEs: the external Hushforms
     // Packet really is Spanish-only; the label says so honestly.
     formsOnlineEs: "온라인 신규 환자 서류 (스페인어)",
+    formsDisabled:
+      "전화나 문자를 주시면 방문 전에 신규 환자 서류 준비를 도와드립니다. 도착하셔서 접수처에서 작성하셔도 됩니다.",
+    formsPreviewNote:
+      "미리보기 데모: 이 버튼은 모의 양식을 엽니다. 실제 환자 정보를 입력하지 마십시오.",
     formsPrintableIntro:
       "종이 서류를 선호하십니까? 인쇄용 서류는 현재 업데이트 중입니다. 문자를 보내 주시면 최신 버전을 보내 드리며, 도착하셔서 접수처에서 작성하셔도 됩니다.",
     insuranceHeading: "보험 및 비용 청구",
@@ -426,52 +428,42 @@ export const ko: Dictionary = {
   contact: {
     title: "문의하기",
     intro:
-      "두 곳의 오피스, 하나의 팀. 전화나 문자를 주시거나 예약 신청을 보내 주시면, 그다음은 저희가 맡겠습니다.",
-    formHeading: "예약 신청 보내기",
+      "두 곳의 오피스, 하나의 팀. 전화나 문자를 주시거나 아래에서 예약 신청 방법을 확인해 주시면, 그다음은 저희가 맡겠습니다.",
+    formHeading: "진료 예약 신청",
     locationsHeading: "저희 오피스",
   },
 
   appointment: {
     title: "진료 예약 신청",
     intro:
-      "예약 가능 여부를 문의하시려면 아래 양식을 작성해 주십시오. 예약 담당자가 연락드려 예약을 확정해 드리겠습니다.",
-    phiWarning: "보호 대상 건강 정보(PHI)는 제출하지 마시기 바랍니다.",
-    form: {
-      name: "성함",
-      phone: "전화번호",
-      email: "이메일 주소",
-      emailOptional: "(선택 사항)",
-      location: "희망 오피스",
-      locationAny: "어느 오피스든 가능",
-      time: "희망 시간대",
-      timeMorning: "오전",
-      timeAfternoon: "오후",
-      timeAny: "언제든 가능",
-      message: "이번 진료 예약을 요청하시는 이유 (간단히)",
-      messageHint:
-        "선택 사항입니다. 의료 관련 세부 내용은 적지 마시기 바랍니다. 해당 내용은 전화로 여쭙겠습니다.",
-      submit: "요청 보내기",
-      submitting: "전송 중…",
-      errName: "성함을 알려 주십시오.",
-      errPhone: "올바른 전화번호를 입력해 주십시오.",
-      errEmail: "올바른 이메일 주소를 입력해 주십시오.",
-      doneHeading: "요청이 접수되었습니다",
-      doneBody:
-        "감사합니다. 예약 담당자가 연락드려 예약을 확정해 드리겠습니다. 더 빨리 연락이 필요하시면 오피스로 전화하시거나 문자를 보내 주십시오.",
-      failHeading: "요청을 전송하지 못했습니다",
-      failBody:
-        "요청이 저장되지 않았습니다. 오피스로 전화하시거나 문자를 보내 주시면 직접 도와드리겠습니다.",
-      unknownHeading: "요청이 전송되었는지 확실하지 않습니다",
-      unknownBody: "다시 제출하시기 전에 전화나 문자로 확인해 주시기 바랍니다.",
+      "저희 팀에 전화나 문자를 주시거나 아래에 있는 병원의 보안 온라인 방법을 이용해 주십시오. 예약 담당자가 연락드려 예약을 확정해 드리겠습니다.",
+    panel: {
+      onlineHeading: "온라인으로 신청",
+      onlineBody:
+        "병원의 보안 Hushforms 페이지에서 간단한 신청서를 작성해 주십시오. 새 탭에서 열리며, 저희 팀이 전화드려 예약을 잡아 드립니다.",
+      onlineCta: "보안 신청서 열기",
+      // i5-waiver 2026-12-27 appointment.panel: these two notes name the external
+      // Form's own language, not the page's.
+      englishFormNote: "온라인 양식은 영어로 되어 있습니다.",
+      spanishFormNote: "온라인 양식은 스페인어로 되어 있습니다.",
+      previewNote:
+        "미리보기 데모: 모의 Hushforms 화면이 열립니다. 병원의 HIPAA 계약이 확인될 때까지 실제 사이트에서는 온라인 신청이 비활성화됩니다.",
+      bookingHeading: "직접 시간 예약",
+      bookingBody:
+        "병원의 healow 페이지에서 가능한 시간을 확인하고 예약하실 수 있습니다. 새 탭에서 열립니다.",
+      bookingCta: "가능한 시간 보기",
+      directHeading: "전화 또는 문자 문의",
+      directBody:
+        "원하시는 오피스와 연락받기 편한 시간을 알려 주시면 알맞은 예약을 찾아 드리겠습니다.",
+      callLabel: "오피스에 전화하기",
+      textLabel: "문자 보내기",
+      existingHeading: "기존 환자",
+      existingBody: "이미 저희 환자이십니까? 보안 환자 포털에 로그인하십시오.",
+      newHeading: "신규 환자",
+      newOnlineBody: "첫 방문 전에 온라인으로 신규 환자 서류를 작성하십시오.",
+      newOfflineBody:
+        "전화나 문자로 서류 준비를 도와드리며, 도착하셔서 접수처에서 작성하셔도 됩니다.",
+      newCta: "첫 방문 준비하기",
     },
-  },
-
-  requestReceipt: {
-    successHeading: "요청이 접수되었습니다",
-    successBody: "감사합니다. 예약 담당자가 연락드려 가능한 예약 시간을 확인해 드리겠습니다.",
-    failureHeading: "요청을 보내지 못했습니다",
-    failureBody:
-      "요청이 저장되지 않았습니다. 도움을 받으시려면 오피스로 전화하거나 문자를 보내 주십시오.",
-    contactLine: "전화 또는 문자 문의:",
   },
 };

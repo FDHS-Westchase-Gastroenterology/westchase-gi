@@ -33,7 +33,7 @@ export const en = {
     newPatients: {
       title: "New Patients",
       description:
-        "Everything you need for your first visit to Westchase Gastroenterology: online new-patient forms, insurance information, and what to expect.",
+        "Everything you need for your first visit to Westchase Gastroenterology: patient paperwork, insurance information, and what to expect.",
     },
     procedurePrep: {
       title: "Procedure Preparation",
@@ -53,7 +53,7 @@ export const en = {
     appointment: {
       title: "Request an Appointment",
       description:
-        "Request an appointment with Westchase Gastroenterology in Tampa or Lutz, FL. Our scheduling coordinator will contact you to confirm.",
+        "Request an appointment with Westchase Gastroenterology in Tampa or Lutz, FL: call, text, or use the clinic's secure online options. Our scheduling coordinator will contact you to confirm.",
     },
     blog: {
       title: "Blog",
@@ -193,7 +193,7 @@ export const en = {
     tiles: {
       heading: "How can we help today?",
       prep: { title: "Procedure Prep", sub: "Step-by-step instructions before your procedure" },
-      forms: { title: "New Patient Forms", sub: "Complete your packet online before your visit" },
+      forms: { title: "New Patient Forms", sub: "Patient forms and info before your first visit" },
       physicians: { title: "Meet Our Physicians", sub: "Board-certified gastroenterologists" },
       directions: { title: "Maps & Directions", sub: "Two offices: Tampa and Lutz" },
     },
@@ -315,7 +315,7 @@ export const en = {
     title: "New Patients",
     subtitle: "Patient forms, maps, and directions for your first visit",
     intro:
-      "Planning your first visit to Westchase Gastroenterology. On this page, you'll find the information you need to get started, such as a map and directions to our office. To save you time, we've also included our new patient forms, which you can complete before visiting our office.",
+      "Planning your first visit to Westchase Gastroenterology. On this page, you'll find the information you need to get started, such as a map and directions to our office, and how to take care of your new patient paperwork.",
     missionHeading: "Mission Statement",
     missionIntro:
       "Our practice is working together to realize a shared vision of uncompromising excellence in gastroenterology. To fulfill this mission, we are committed to:",
@@ -327,16 +327,18 @@ export const en = {
       "Strive for continuous improvement at all levels.",
     ],
     formsHeading: "Patient Forms",
-    // i5-waiver 2026-07-28 newPatients.formsIntro: the EN/ES clause binds to
-    // The external Hushforms packet only — no claim about the site's languages.
     formsIntro:
-      "The fastest option is our secure online packet — the packet itself is available in English and Spanish. Complete it from any device before your first visit:",
+      "The fastest option is the clinic's secure online packet, which opens in a new tab. Complete it from any device before your first visit:",
     // i5-waiver 2026-07-28 newPatients.formsOnlineEn: the external Hushforms
     // Packet really is English-only; the label says so honestly.
     formsOnlineEn: "Online New Patient Forms (English)",
     // i5-waiver 2026-07-28 newPatients.formsOnlineEs: the external Hushforms
     // Packet really is Spanish-only; the label says so honestly.
     formsOnlineEs: "Online New Patient Forms (Spanish)",
+    formsDisabled:
+      "Call or text us and we'll help you with your new patient paperwork before your visit, or complete it at the front desk when you arrive.",
+    formsPreviewNote:
+      "Preview demo: these buttons open a simulated form. Do not enter real patient information.",
     formsPrintableIntro:
       "Prefer paper? These printable forms are being updated; text us and we'll send you the current versions, or complete them at the front desk when you arrive.",
     insuranceHeading: "Insurance and Billing",
@@ -422,52 +424,42 @@ export const en = {
   contact: {
     title: "Contact Us",
     intro:
-      "Two offices, one team. Call, text, or send an appointment request; we'll take it from there.",
-    formHeading: "Send an appointment request",
+      "Two offices, one team. Call or text us, or see every way to request an appointment below; we'll take it from there.",
+    formHeading: "Request an appointment",
     locationsHeading: "Our offices",
   },
 
   appointment: {
     title: "Request an Appointment",
     intro:
-      "To request appointment availability, please fill out the form below. Our scheduling coordinator will contact you to confirm your appointment.",
-    phiWarning: "Please do not submit any Protected Health Information (PHI).",
-    form: {
-      name: "Full name",
-      phone: "Phone number",
-      email: "Email address",
-      emailOptional: "(optional)",
-      location: "Preferred office",
-      locationAny: "Either office",
-      time: "Preferred time",
-      timeMorning: "Morning",
-      timeAfternoon: "Afternoon",
-      timeAny: "Any time",
-      message: "Reason for requesting this appointment (brief)",
-      messageHint: "Optional. Please avoid medical details; we'll take those by phone.",
-      submit: "Send request",
-      submitting: "Sending…",
-      errName: "Please tell us your name.",
-      errPhone: "Enter a valid phone number.",
-      errEmail: "Enter a valid email address.",
-      doneHeading: "Request received",
-      doneBody:
-        "Thank you. Our scheduling coordinator will contact you to confirm your appointment. If you need us sooner, call or text the office.",
-      failHeading: "We could not send your request",
-      failBody:
-        "Your request was not saved. Please call or text our office instead — we're happy to help directly.",
-      unknownHeading: "We're not sure your request went through",
-      unknownBody: "Please call or text us to confirm before submitting again.",
+      "Call or text our team, or use the clinic's secure online options below. Our scheduling coordinator will contact you to confirm your appointment.",
+    panel: {
+      onlineHeading: "Request online",
+      onlineBody:
+        "Fill out a short request on the clinic's secure Hushforms page. It opens in a new tab, and our team will call you to schedule.",
+      onlineCta: "Open the secure request form",
+      // i5-waiver 2026-12-27 appointment.panel: these two notes name the external
+      // Form's own language, not the page's.
+      englishFormNote: "The online form is in English.",
+      spanishFormNote: "The online form is in Spanish.",
+      previewNote:
+        "Preview demo: opens a simulated Hushforms experience. Online requests stay off on the live site until the clinic's HIPAA agreement is verified.",
+      bookingHeading: "Book a time yourself",
+      bookingBody: "See open times and book on the clinic's healow page. It opens in a new tab.",
+      bookingCta: "See open times",
+      directHeading: "Call or text our team",
+      directBody:
+        "Tell us which office you prefer and the best time to reach you, and we'll find an appointment that works.",
+      callLabel: "Call the office",
+      textLabel: "Text our team",
+      existingHeading: "Existing patients",
+      existingBody: "Already a patient? Sign in to your secure patient portal.",
+      newHeading: "New patients",
+      newOnlineBody: "Complete your new patient packet online before your first visit.",
+      newOfflineBody:
+        "We can help with your paperwork by phone or text, or you can complete it at the front desk when you arrive.",
+      newCta: "Prepare for your first visit",
     },
-  },
-
-  requestReceipt: {
-    successHeading: "Request received",
-    successBody:
-      "Thank you. A scheduling coordinator will contact you to confirm appointment availability.",
-    failureHeading: "We could not send your request",
-    failureBody: "Your request was not saved. Please call or text our office so we can help.",
-    contactLine: "Call or text us:",
   },
 };
 

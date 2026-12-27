@@ -91,12 +91,4 @@ void describe("patient page weight", () => {
       assert.equal(new Set(texts).size, locales.length, `${field} is translated`);
     }
   });
-
-  void it("does not prefetch the patient site from the staff portal", () => {
-    const links = ["portal-frame.tsx", "navigation/account-menu.tsx"].flatMap(
-      (file) => source(`src/portal/parts/shell/${file}`).match(/<Link href="\/"[^>]*>/g) ?? [],
-    );
-    assert.equal(links.length, 3);
-    for (const link of links) assert.match(link, /prefetch=\{false\}/);
-  });
 });

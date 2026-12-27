@@ -36,7 +36,7 @@ export const es: Dictionary = {
     newPatients: {
       title: "Pacientes Nuevos",
       description:
-        "Todo lo que necesita para su primera visita a Westchase Gastroenterology: formularios en línea, información de seguros y qué esperar.",
+        "Todo lo que necesita para su primera visita a Westchase Gastroenterology: formularios para pacientes, información de seguros y qué esperar.",
     },
     procedurePrep: {
       title: "Preparación para Procedimientos",
@@ -56,7 +56,7 @@ export const es: Dictionary = {
     appointment: {
       title: "Solicitar una Cita",
       description:
-        "Solicite una cita con Westchase Gastroenterology en Tampa o Lutz, FL. Nuestra coordinadora de citas le contactará para confirmar.",
+        "Solicite una cita con Westchase Gastroenterology en Tampa o Lutz, FL: llame, envíe un texto o use las opciones seguras en línea de la clínica. Nuestra coordinadora de citas le contactará para confirmar.",
     },
     blog: {
       title: "Blog",
@@ -203,7 +203,7 @@ export const es: Dictionary = {
       },
       forms: {
         title: "Formularios para Pacientes Nuevos",
-        sub: "Complete su paquete en línea antes de su visita",
+        sub: "Formularios e información antes de su primera visita",
       },
       physicians: { title: "Conozca a Nuestros Médicos", sub: "Gastroenterólogos certificados" },
       directions: { title: "Mapas y Direcciones", sub: "Dos oficinas: Tampa y Lutz" },
@@ -331,7 +331,7 @@ export const es: Dictionary = {
     title: "Pacientes Nuevos",
     subtitle: "Formularios, mapas y direcciones para su primera visita",
     intro:
-      "Está planificando su primera visita a Westchase Gastroenterology. En esta página encontrará la información necesaria para comenzar, como el mapa y las direcciones a nuestra oficina. Para ahorrarle tiempo, también incluimos nuestros formularios para pacientes nuevos, que puede completar antes de su visita.",
+      "Está planificando su primera visita a Westchase Gastroenterology. En esta página encontrará la información necesaria para comenzar, como el mapa y las direcciones a nuestra oficina, y cómo completar sus formularios de paciente nuevo.",
     missionHeading: "Nuestra Misión",
     missionIntro:
       "Nuestra práctica trabaja unida para hacer realidad una visión compartida de excelencia sin concesiones en gastroenterología. Para cumplir esta misión, nos comprometemos a:",
@@ -343,16 +343,18 @@ export const es: Dictionary = {
       "Buscar la mejora continua en todos los niveles.",
     ],
     formsHeading: "Formularios para Pacientes",
-    // i5-waiver 2026-07-28 newPatients.formsIntro: the EN/ES clause binds to
-    // The external Hushforms packet only — no claim about the site's languages.
     formsIntro:
-      "La opción más rápida es nuestro paquete seguro en línea — el paquete está disponible en español e inglés. Complételo desde cualquier dispositivo antes de su primera visita:",
+      "La opción más rápida es el paquete seguro en línea de la clínica, que se abre en una pestaña nueva. Complételo desde cualquier dispositivo antes de su primera visita:",
     // i5-waiver 2026-07-28 newPatients.formsOnlineEn: the external Hushforms
     // Packet really is English-only; the label says so honestly.
     formsOnlineEn: "Formularios en línea para pacientes nuevos (inglés)",
     // i5-waiver 2026-07-28 newPatients.formsOnlineEs: the external Hushforms
     // Packet really is Spanish-only; the label says so honestly.
     formsOnlineEs: "Formularios en línea para pacientes nuevos (español)",
+    formsDisabled:
+      "Llámenos o envíenos un texto y le ayudaremos con sus formularios de paciente nuevo antes de su visita, o complételos en la recepción cuando llegue.",
+    formsPreviewNote:
+      "Demostración: estos botones abren un formulario simulado. No ingrese información real de pacientes.",
     formsPrintableIntro:
       "¿Prefiere papel? Estos formularios para imprimir se están actualizando; envíenos un texto y le mandaremos las versiones vigentes, o complételos en la recepción cuando llegue.",
     insuranceHeading: "Seguros y Facturación",
@@ -443,53 +445,42 @@ export const es: Dictionary = {
   contact: {
     title: "Contáctenos",
     intro:
-      "Dos oficinas, un solo equipo. Llame, envíe un texto o mande una solicitud de cita; nosotros nos encargamos del resto.",
-    formHeading: "Mande una solicitud de cita",
+      "Dos oficinas, un solo equipo. Llame, envíe un texto o vea abajo todas las formas de solicitar una cita; nosotros nos encargamos del resto.",
+    formHeading: "Solicite una cita",
     locationsHeading: "Nuestras oficinas",
   },
 
   appointment: {
     title: "Solicitar una Cita",
     intro:
-      "Para solicitar disponibilidad de citas, por favor complete el siguiente formulario. Nuestra coordinadora de citas le contactará para confirmar su cita.",
-    phiWarning: "Por favor no envíe ninguna Información Médica Protegida (PHI).",
-    form: {
-      name: "Nombre completo",
-      phone: "Número de teléfono",
-      email: "Correo electrónico",
-      emailOptional: "(opcional)",
-      location: "Oficina de preferencia",
-      locationAny: "Cualquiera de las dos",
-      time: "Horario de preferencia",
-      timeMorning: "Por la mañana",
-      timeAfternoon: "Por la tarde",
-      timeAny: "Cualquier horario",
-      message: "Motivo de esta solicitud de cita (breve)",
-      messageHint: "Opcional. Evite incluir detalles médicos; esos los tomaremos por teléfono.",
-      submit: "Enviar solicitud",
-      submitting: "Enviando…",
-      errName: "Por favor díganos su nombre.",
-      errPhone: "Ingrese un número de teléfono válido.",
-      errEmail: "Ingrese un correo electrónico válido.",
-      doneHeading: "Solicitud recibida",
-      doneBody:
-        "Gracias. Nuestra coordinadora de citas le contactará para confirmar su cita. Si nos necesita antes, llame o envíe un texto a la oficina.",
-      failHeading: "No pudimos enviar su solicitud",
-      failBody:
-        "Su solicitud no se guardó. Por favor llame o envíe un mensaje de texto a nuestra oficina; con gusto le ayudaremos directamente.",
-      unknownHeading: "No estamos seguros de que su solicitud se haya enviado",
-      unknownBody:
-        "Llámenos o envíenos un mensaje de texto para confirmar antes de enviarla de nuevo.",
+      "Llame o envíe un texto a nuestro equipo, o use las opciones seguras en línea de la clínica que aparecen abajo. Nuestra coordinadora de citas le contactará para confirmar su cita.",
+    panel: {
+      onlineHeading: "Solicite su cita en línea",
+      onlineBody:
+        "Complete una solicitud breve en la página segura de Hushforms de la clínica. Se abre en una pestaña nueva y nuestro equipo le llamará para programar su cita.",
+      onlineCta: "Abrir el formulario seguro",
+      // i5-waiver 2026-12-27 appointment.panel: these two notes name the external
+      // Form's own language, not the page's.
+      englishFormNote: "El formulario en línea está en inglés.",
+      spanishFormNote: "El formulario en línea está en español.",
+      previewNote:
+        "Demostración: abre una experiencia simulada de Hushforms. Las solicitudes en línea permanecen desactivadas en el sitio público hasta que se verifique el acuerdo HIPAA de la clínica.",
+      bookingHeading: "Reserve usted mismo su horario",
+      bookingBody:
+        "Vea los horarios disponibles y reserve en la página de healow de la clínica. Se abre en una pestaña nueva.",
+      bookingCta: "Ver horarios disponibles",
+      directHeading: "Llame o envíe un texto a nuestro equipo",
+      directBody:
+        "Díganos qué oficina prefiere y cuál es el mejor momento para comunicarnos con usted, y encontraremos una cita que le convenga.",
+      callLabel: "Llame a la oficina",
+      textLabel: "Envíenos un texto",
+      existingHeading: "Pacientes actuales",
+      existingBody: "¿Ya es paciente? Inicie sesión en su portal seguro del paciente.",
+      newHeading: "Pacientes nuevos",
+      newOnlineBody: "Complete en línea su paquete de paciente nuevo antes de su primera visita.",
+      newOfflineBody:
+        "Podemos ayudarle con sus formularios por teléfono o por texto, o puede completarlos en la recepción cuando llegue.",
+      newCta: "Prepárese para su primera visita",
     },
-  },
-
-  requestReceipt: {
-    successHeading: "Solicitud recibida",
-    successBody:
-      "Gracias. Una coordinadora de citas le contactará para confirmar la disponibilidad.",
-    failureHeading: "No pudimos enviar su solicitud",
-    failureBody:
-      "Su solicitud no se guardó. Llame o envíe un texto a nuestra oficina para que podamos ayudarle.",
-    contactLine: "Llámenos o envíenos un texto:",
   },
 };

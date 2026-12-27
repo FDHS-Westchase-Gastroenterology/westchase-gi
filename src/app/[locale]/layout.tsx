@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 
 import { fontVariables } from "@/design/fonts/fonts";
+import { resolveNewPatientPacketLinks } from "@/domains/practice/external-forms";
 import { site, localePath, localeDir, locales, BANNER_KEY } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 import { JsonLd } from "@/site/components/JsonLd";
@@ -15,7 +16,6 @@ import { readPage } from "@/site/content/localized-page";
 import type { PageProps } from "@/site/content/localized-page";
 import { getDictionary, isLocale } from "@/site/localization/i18n";
 import { LocaleFonts } from "@/site/localization/locale-fonts";
-import { TelemetryReporter } from "@/site/telemetry/telemetry-client";
 
 import "@/app/globals.css";
 
@@ -113,6 +113,20 @@ export default async function LocaleLayout({
   if (!isLocale(raw)) notFound();
   const locale: Locale = raw;
   const dict = getDictionary(locale);
+  const { preferredForNav } = resolveNewPatientPacketLinks(
+    locale,
+    site.externalForms,
+    process.env.VERCEL_ENV,
+  );
+  const { formsEn, formsEs } = dict.common.nav;
+  const newPatientFormLink =
+    preferredForNav === null
+      ? null
+      : {
+          href: preferredForNav.href,
+          label: preferredForNav.formLocale === "es" ? formsEs : formsEn,
+          isExternal: preferredForNav.isExternal,
+        };
 
   return (
     <html lang={locale} dir={localeDir(locale)} className={fontVariables} suppressHydrationWarning>
@@ -133,9 +147,8 @@ export default async function LocaleLayout({
         <a href="#main" className="skip-link">
           {dict.common.skipToContent}
         </a>
-        <Header locale={locale} dict={dict} />
+        <Header locale={locale} dict={dict} newPatientFormLink={newPatientFormLink} />
         <NoticeBanner
-          locale={locale}
           headline={dict.common.banner.headline}
           body={dict.common.banner.body}
           cta={dict.common.banner.cta}
@@ -144,9 +157,6 @@ export default async function LocaleLayout({
         />
         <main id="main">{children}</main>
         <Footer locale={locale} dict={dict} />
-        {/* First-party aggregate counters (I6): patient routes only — /admin
-            and /review live outside this layout and never report. */}
-        <TelemetryReporter locale={locale} />
         <Analytics />
         <SpeedInsights />
       </body>

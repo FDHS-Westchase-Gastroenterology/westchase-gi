@@ -1,3 +1,5 @@
+import { cn } from "cn";
+
 import { MessageSquare, Phone } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { site } from "@/domains/practice/site";
@@ -24,7 +26,10 @@ export function TextBand({ dict }: Readonly<TextBandProps>) {
           <a
             href={site.textLine.href}
             data-slot="button"
-            className={buttonVariants({ variant: "amber", size: "lg" })}
+            className={cn(
+              buttonVariants({ variant: "amber", size: "lg" }),
+              "max-w-full whitespace-normal",
+            )}
           >
             <MessageSquare className="h-4.5 w-4.5" /> {t.cta}
           </a>

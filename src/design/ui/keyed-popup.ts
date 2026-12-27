@@ -5,10 +5,8 @@ import { createContext, use, useState } from "react";
 
 /* What the popup wrappers share: whether the last move skips its motion.
    A popup the keyboard opened, moved or closed appears and leaves at once,
-   and so does one the app opened: for a shortcut key, or by pressing the
-   trigger focus arrived on (follow-focus.ts), a press with no pointer
-   behind it. Its content wears `data-instant`, which every recipe's `wgi`
-   motion answers. One the pointer opened animates. The ui-sdk reports who
+   and so does one the app opened with no pointer press behind it. Its content wears `data-instant`, which the site's
+   stylesheet answers. One the pointer opened animates. The ui-sdk reports who
    acted on each change (`details.source`) and leaves the mark to us. A
    controller call that passes the event behind it moves as that event did. */
 
@@ -40,7 +38,7 @@ interface PopupHandlers<OpenDetails extends PopupChange, PayloadDetails extends 
 }
 
 /** Follows a popup root's changes; `handlers` go on the root in place of the consumer's own.
-    A `dialog` is often opened by the app for a press elsewhere (a menu row, a `confirm()`), or
+    A `dialog` is often opened by the app for a press elsewhere, or
     mounted open, so with no event to go by it reads how it was asked for. */
 export function useKeyedPopup<OpenDetails extends PopupChange, PayloadDetails extends PopupChange>(
   {

@@ -3,10 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "PORTAL_DEV_SIGN_IN=${PORTAL_DEV_SIGN_IN:-enabled} next dev",
-    "demo:data": "node --import ./test/register.mjs scripts/demo-data-cli.mjs",
-    "dev:patients": "node --import ./test/register.mjs scripts/dev-patients-cli.mjs",
-    "dev:mission": "node scripts/dev-mission.mjs",
+    "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "doctor": "react-doctor --blocking none",
@@ -21,29 +18,18 @@
     "local-only:verify": "node scripts/check-local-only.mjs verify-generated",
     "local-only:write": "node scripts/check-local-only.mjs write",
     "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs --test \"test/unit/**/*.test.ts\"",
-    "test:db": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs --test \"test/db/**/*.test.ts\"",
-    "ui:reference": "node scripts/capture-ui-reference.mjs",
-    "ui:reference:portal": "node --env-file-if-exists=.env.local scripts/capture-ui-reference.mjs --portal",
-    "db:generate": "node scripts/generate-db-schema.mjs",
-    "db:parity": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs scripts/verify-drizzle-parity.mjs"
+    "ui:reference": "node scripts/capture-ui-reference.mjs"
   },
   "dependencies": {
-    "@supabase/ssr": "0.12.7",
-    "@supabase/supabase-js": "2.121.0",
     "@ui-sdk/core": "0.1.0-beta.26",
     "@ui-sdk/react": "0.1.0-beta.26",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.2.6",
-    "drizzle-orm": "0.45.4",
-    "lucide-react": "^1.37.0",
     "next": "16.5.3",
-    "postgres": "3.4.9",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "resend": "6.50.1",
-    "zod": "4.6.7"
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
@@ -59,6 +45,7 @@
     "pngjs": "^7.0.0",
     "react-doctor": "^0.9.23",
     "tailwindcss": "^4",
-    "typescript": "^6"
+    "typescript": "^6",
+    "zod": "4.6.7"
   }
 }

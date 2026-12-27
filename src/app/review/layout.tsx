@@ -16,6 +16,7 @@ export const metadata: Metadata = {
   description:
     "Scan-to-review hub for Westchase Gastroenterology: share your experience on Google or Facebook, or reach the office in one tap.",
   alternates: { canonical: "/review" },
+  icons: { icon: "/images/brand/favicon-fdhs-32.png" },
   robots: { index: true, follow: true },
 };
 

@@ -47,7 +47,9 @@ function PrintLetterhead({
       <p className="text-[16pt] font-bold">{site.name}</p>
       <p className="mt-1 text-[9pt]">
         {site.locations
-          .map((l) => `${l.name[locale]}: ${l.street}, ${l.city}, ${l.region} ${l.postal}`)
+          .map(
+            (l) => `${l.name[locale]}: \u2066${l.street}, ${l.city}, ${l.region} ${l.postal}\u2069`,
+          )
           .join("   ·   ")}
       </p>
       <p className="text-[9pt]">

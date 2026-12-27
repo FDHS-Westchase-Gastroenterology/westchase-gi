@@ -12,14 +12,10 @@ function Button({
   className,
   variant = "default",
   size = "default",
-  motion = "wgi",
   ...props
 }: ComponentProps<typeof ButtonPrimitive> & VariantProps<typeof buttonVariants>) {
   return (
-    <ButtonPrimitive
-      className={cn(buttonVariants({ motion, variant, size, className }))}
-      {...props}
-    />
+    <ButtonPrimitive className={cn(buttonVariants({ variant, size, className }))} {...props} />
   );
 }
 

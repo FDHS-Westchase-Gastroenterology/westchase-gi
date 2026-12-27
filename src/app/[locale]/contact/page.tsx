@@ -1,4 +1,4 @@
-import { AppointmentForm } from "@/site/components/appointment/AppointmentForm";
+import { AppointmentRequestPanel } from "@/site/components/appointment/AppointmentRequestPanel";
 import { HoursTable } from "@/site/components/locations/HoursTable";
 import { LocationCards } from "@/site/components/locations/LocationCards";
 import { LocationMaps } from "@/site/components/locations/LocationMaps";
@@ -33,7 +33,7 @@ export default async function ContactPage({ params }: Readonly<PageProps>) {
           <div>
             <h2 className="h2 heading-tick">{t.formHeading}</h2>
             <div className="mt-7">
-              <AppointmentForm locale={locale} dict={dict} />
+              <AppointmentRequestPanel locale={locale} dict={dict} heading="h3" />
             </div>
           </div>
         </div>

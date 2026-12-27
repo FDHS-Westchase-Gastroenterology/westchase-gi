@@ -1,19 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useCallback } from "react";
 
 import { X } from "@/design/icons";
 import { PlainButton } from "@/design/ui/button";
 import { BANNER_KEY } from "@/domains/practice/site";
-import type { Locale } from "@/domains/practice/site";
-import { routeTemplateFor, track } from "@/site/telemetry/telemetry-client";
 
 const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
 
 interface NoticeBannerProps {
-  locale: Locale;
   headline: string;
   body: string;
   cta: string;
@@ -30,26 +25,20 @@ interface NoticeBannerProps {
  * returning visitors never see a flash (see globals.css).
  */
 export function NoticeBanner({
-  locale,
   headline,
   body,
   cta,
   ctaHref,
   dismissLabel,
 }: Readonly<NoticeBannerProps>) {
-  const pathname = usePathname();
-  const dismiss = useCallback(() => {
+  const dismiss = () => {
     document.documentElement.classList.add("banner-dismissed");
     try {
       localStorage.setItem(BANNER_KEY, String(Date.now() + THIRTY_DAYS));
     } catch {
       // Private mode: the banner simply returns next visit.
     }
-    const template = pathname !== "" ? routeTemplateFor(pathname) : null;
-    if (template !== null && template !== "") {
-      track("banner_dismissed", template, locale);
-    }
-  }, [locale, pathname]);
+  };
 
   return (
     <aside
@@ -57,7 +46,7 @@ export function NoticeBanner({
       aria-label={headline}
     >
       <div className="container-x relative flex flex-wrap items-center gap-x-4 gap-y-1.5 py-2.5 pe-10 text-[0.95rem] leading-snug text-[var(--color-ink)] sm:pe-2">
-        <p className="min-w-0">
+        <p className="min-w-0 flex-1">
           <strong className="font-extrabold">{headline}</strong>{" "}
           <span className="text-[var(--color-body)]">{body}</span>{" "}
           <Link href={ctaHref} className="link-plain whitespace-nowrap">

@@ -33,7 +33,7 @@ export const vi: Dictionary = {
     newPatients: {
       title: "Bệnh nhân mới",
       description:
-        "Mọi thứ quý vị cần cho buổi thăm khám đầu tiên tại Westchase Gastroenterology: mẫu đơn trực tuyến cho bệnh nhân mới, thông tin bảo hiểm và những điều quý vị có thể mong đợi.",
+        "Mọi thứ quý vị cần cho buổi thăm khám đầu tiên tại Westchase Gastroenterology: giấy tờ cho bệnh nhân, thông tin bảo hiểm và những điều quý vị có thể mong đợi.",
     },
     procedurePrep: {
       title: "Chuẩn bị thủ thuật",
@@ -53,7 +53,7 @@ export const vi: Dictionary = {
     appointment: {
       title: "Yêu cầu đặt lịch hẹn",
       description:
-        "Yêu cầu đặt lịch hẹn với Westchase Gastroenterology tại Tampa hoặc Lutz, FL. Điều phối viên lịch hẹn của chúng tôi sẽ liên hệ với quý vị để xác nhận.",
+        "Yêu cầu đặt lịch hẹn với Westchase Gastroenterology tại Tampa hoặc Lutz, FL: gọi điện, nhắn tin hoặc dùng các lựa chọn trực tuyến bảo mật của phòng khám. Điều phối viên lịch hẹn sẽ liên hệ với quý vị để xác nhận.",
     },
     blog: {
       title: "Blog",
@@ -198,7 +198,7 @@ export const vi: Dictionary = {
       prep: { title: "Chuẩn bị thủ thuật", sub: "Hướng dẫn từng bước trước thủ thuật của quý vị" },
       forms: {
         title: "Mẫu đơn cho bệnh nhân mới",
-        sub: "Hoàn tất hồ sơ trực tuyến trước buổi thăm khám của quý vị",
+        sub: "Mẫu đơn và thông tin trước buổi thăm khám đầu tiên",
       },
       physicians: {
         title: "Gặp gỡ đội ngũ bác sĩ",
@@ -327,7 +327,7 @@ export const vi: Dictionary = {
     title: "Bệnh nhân mới",
     subtitle: "Mẫu đơn, bản đồ và chỉ đường cho buổi thăm khám đầu tiên của quý vị",
     intro:
-      "Quý vị đang chuẩn bị cho buổi thăm khám đầu tiên tại Westchase Gastroenterology. Trên trang này, quý vị sẽ tìm thấy những thông tin cần thiết để bắt đầu, chẳng hạn như bản đồ và chỉ đường đến phòng khám của chúng tôi. Để tiết kiệm thời gian cho quý vị, chúng tôi cũng đưa vào các mẫu đơn cho bệnh nhân mới mà quý vị có thể hoàn tất trước khi đến phòng khám.",
+      "Quý vị đang chuẩn bị cho buổi thăm khám đầu tiên tại Westchase Gastroenterology. Trên trang này, quý vị sẽ tìm thấy những thông tin cần thiết để bắt đầu, chẳng hạn như bản đồ và chỉ đường đến phòng khám của chúng tôi, cũng như cách hoàn tất giấy tờ cho bệnh nhân mới.",
     missionHeading: "Sứ mệnh của chúng tôi",
     missionIntro:
       "Phòng khám của chúng tôi cùng nhau nỗ lực hiện thực hóa một tầm nhìn chung về sự xuất sắc không thỏa hiệp trong chuyên khoa tiêu hóa. Để hoàn thành sứ mệnh này, chúng tôi cam kết:",
@@ -339,16 +339,18 @@ export const vi: Dictionary = {
       "Phấn đấu cải tiến liên tục ở mọi cấp độ.",
     ],
     formsHeading: "Mẫu đơn cho bệnh nhân",
-    // i5-waiver 2026-07-28 newPatients.formsIntro: the EN/ES clause binds to
-    // The external Hushforms packet only — no claim about the site's languages.
     formsIntro:
-      "Cách nhanh nhất là bộ hồ sơ trực tuyến bảo mật của chúng tôi — bộ hồ sơ có sẵn bằng tiếng Anh và tiếng Tây Ban Nha. Quý vị có thể hoàn tất từ bất kỳ thiết bị nào trước buổi thăm khám đầu tiên:",
+      "Cách nhanh nhất là bộ hồ sơ trực tuyến bảo mật của phòng khám, mở trong một thẻ mới. Quý vị có thể hoàn tất từ bất kỳ thiết bị nào trước buổi thăm khám đầu tiên:",
     // i5-waiver 2026-07-28 newPatients.formsOnlineEn: the external Hushforms
     // Packet really is English-only; the label says so honestly.
     formsOnlineEn: "Mẫu đơn trực tuyến cho bệnh nhân mới (tiếng Anh)",
     // i5-waiver 2026-07-28 newPatients.formsOnlineEs: the external Hushforms
     // Packet really is Spanish-only; the label says so honestly.
     formsOnlineEs: "Mẫu đơn trực tuyến cho bệnh nhân mới (tiếng Tây Ban Nha)",
+    formsDisabled:
+      "Hãy gọi điện hoặc nhắn tin cho chúng tôi, chúng tôi sẽ giúp quý vị chuẩn bị giấy tờ cho bệnh nhân mới trước buổi thăm khám. Quý vị cũng có thể điền tại quầy lễ tân khi đến.",
+    formsPreviewNote:
+      "Bản minh họa: các nút này mở một mẫu đơn mô phỏng. Vui lòng không nhập thông tin thật của bệnh nhân.",
     formsPrintableIntro:
       "Quý vị muốn dùng bản giấy? Các mẫu đơn để in này đang được cập nhật; hãy nhắn tin cho chúng tôi và chúng tôi sẽ gửi quý vị phiên bản hiện hành, hoặc quý vị có thể điền tại quầy lễ tân khi đến.",
     insuranceHeading: "Bảo hiểm và thanh toán",
@@ -437,53 +439,42 @@ export const vi: Dictionary = {
   contact: {
     title: "Liên hệ với chúng tôi",
     intro:
-      "Hai phòng khám, một đội ngũ. Hãy gọi điện, nhắn tin hoặc gửi yêu cầu đặt hẹn; chúng tôi sẽ lo phần còn lại.",
-    formHeading: "Gửi yêu cầu đặt hẹn",
+      "Hai phòng khám, một đội ngũ. Hãy gọi điện, nhắn tin hoặc xem mọi cách yêu cầu đặt hẹn bên dưới; chúng tôi sẽ lo phần còn lại.",
+    formHeading: "Yêu cầu đặt hẹn",
     locationsHeading: "Các phòng khám của chúng tôi",
   },
 
   appointment: {
     title: "Yêu cầu đặt lịch hẹn",
     intro:
-      "Để yêu cầu đặt lịch hẹn, vui lòng điền vào mẫu dưới đây. Điều phối viên lịch hẹn của chúng tôi sẽ liên hệ với quý vị để xác nhận cuộc hẹn.",
-    phiWarning: "Vui lòng không gửi bất kỳ Thông tin Sức khỏe được Bảo vệ (PHI) nào.",
-    form: {
-      name: "Họ và tên",
-      phone: "Số điện thoại",
-      email: "Địa chỉ email",
-      emailOptional: "(không bắt buộc)",
-      location: "Phòng khám mong muốn",
-      locationAny: "Phòng khám nào cũng được",
-      time: "Thời gian mong muốn",
-      timeMorning: "Buổi sáng",
-      timeAfternoon: "Buổi chiều",
-      timeAny: "Giờ nào cũng được",
-      message: "Lý do yêu cầu cuộc hẹn này (ngắn gọn)",
-      messageHint:
-        "Không bắt buộc. Vui lòng tránh nêu chi tiết y khoa; chúng tôi sẽ trao đổi những nội dung đó qua điện thoại.",
-      submit: "Gửi yêu cầu",
-      submitting: "Đang gửi…",
-      errName: "Vui lòng cho chúng tôi biết tên của quý vị.",
-      errPhone: "Vui lòng nhập số điện thoại hợp lệ.",
-      errEmail: "Vui lòng nhập địa chỉ email hợp lệ.",
-      doneHeading: "Đã nhận được yêu cầu",
-      doneBody:
-        "Cảm ơn quý vị. Điều phối viên lịch hẹn của chúng tôi sẽ liên hệ để xác nhận cuộc hẹn. Nếu quý vị cần chúng tôi sớm hơn, hãy gọi điện hoặc nhắn tin cho phòng khám.",
-      failHeading: "Chúng tôi không thể gửi yêu cầu của quý vị",
-      failBody:
-        "Yêu cầu của quý vị chưa được lưu. Vui lòng gọi điện hoặc nhắn tin cho phòng khám — chúng tôi sẵn lòng hỗ trợ trực tiếp.",
-      unknownHeading: "Chúng tôi chưa chắc yêu cầu của quý vị đã được gửi",
-      unknownBody: "Vui lòng gọi điện hoặc nhắn tin cho chúng tôi để xác nhận trước khi gửi lại.",
+      "Hãy gọi điện hoặc nhắn tin cho đội ngũ của chúng tôi, hoặc dùng các lựa chọn trực tuyến bảo mật của phòng khám bên dưới. Điều phối viên lịch hẹn sẽ liên hệ với quý vị để xác nhận cuộc hẹn.",
+    panel: {
+      onlineHeading: "Yêu cầu trực tuyến",
+      onlineBody:
+        "Điền một yêu cầu ngắn trên trang Hushforms bảo mật của phòng khám. Trang sẽ mở trong một thẻ mới và đội ngũ của chúng tôi sẽ gọi cho quý vị để sắp xếp lịch hẹn.",
+      onlineCta: "Mở mẫu yêu cầu bảo mật",
+      // i5-waiver 2026-12-27 appointment.panel: these two notes name the external
+      // Form's own language, not the page's.
+      englishFormNote: "Mẫu trực tuyến bằng tiếng Anh.",
+      spanishFormNote: "Mẫu trực tuyến bằng tiếng Tây Ban Nha.",
+      previewNote:
+        "Bản minh họa: mở trải nghiệm Hushforms mô phỏng. Yêu cầu trực tuyến vẫn tắt trên trang chính thức cho đến khi thỏa thuận HIPAA của phòng khám được xác minh.",
+      bookingHeading: "Tự chọn giờ hẹn",
+      bookingBody:
+        "Xem các giờ còn trống và đặt hẹn trên trang healow của phòng khám. Trang sẽ mở trong một thẻ mới.",
+      bookingCta: "Xem giờ còn trống",
+      directHeading: "Gọi điện hoặc nhắn tin cho chúng tôi",
+      directBody:
+        "Hãy cho chúng tôi biết quý vị muốn đến phòng khám nào và lúc nào tiện liên lạc nhất, chúng tôi sẽ tìm một buổi hẹn phù hợp.",
+      callLabel: "Gọi phòng khám",
+      textLabel: "Nhắn tin cho chúng tôi",
+      existingHeading: "Bệnh nhân hiện tại",
+      existingBody: "Quý vị đã là bệnh nhân? Hãy đăng nhập vào cổng thông tin bệnh nhân bảo mật.",
+      newHeading: "Bệnh nhân mới",
+      newOnlineBody: "Hoàn tất bộ hồ sơ bệnh nhân mới trực tuyến trước buổi thăm khám đầu tiên.",
+      newOfflineBody:
+        "Chúng tôi có thể giúp quý vị chuẩn bị giấy tờ qua điện thoại hoặc tin nhắn, hoặc quý vị có thể điền tại quầy lễ tân khi đến.",
+      newCta: "Chuẩn bị cho buổi khám đầu tiên",
     },
-  },
-
-  requestReceipt: {
-    successHeading: "Đã nhận được yêu cầu",
-    successBody:
-      "Cảm ơn quý vị. Điều phối viên lịch hẹn sẽ liên hệ để xác nhận thời gian còn trống.",
-    failureHeading: "Không thể gửi yêu cầu",
-    failureBody:
-      "Yêu cầu của quý vị chưa được lưu. Vui lòng gọi điện hoặc nhắn tin cho phòng khám để được hỗ trợ.",
-    contactLine: "Gọi điện hoặc nhắn tin cho chúng tôi:",
   },
 };

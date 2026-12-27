@@ -44,7 +44,9 @@ export function LocationMaps({ locale, dict }: Readonly<LocationMapsProps>) {
                   {loc.name[locale]}
                 </span>
                 <span className="block text-[0.95rem] text-[var(--color-muted-ink)]">
-                  {loc.street}, {loc.city}, {loc.region} {loc.postal}
+                  <span className="bidi-ltr">
+                    {loc.street}, {loc.city}, {loc.region} {loc.postal}
+                  </span>
                 </span>
               </span>
             </span>

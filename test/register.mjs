@@ -1,8 +1,7 @@
 /* Node loader for this repository's TypeScript modules.
 
-   Registered by `npm run demo:data` and `npm run dev:patients`
-   (`node --import ./test/register.mjs`), so a script can `import` a product
-   module exactly the way the app does:
+   Registered by `npm run test:unit` (`node --import ./test/register.mjs`), so a
+   test can `import` a product module exactly the way the app does:
    `@/` resolves to `src/`, extensionless relative imports resolve to `.ts`,
    an extensionless `next/*` import resolves to its `.js`, as `next` declares no
    package exports, the `server-only` / `client-only` markers become empty modules, and JSON
