@@ -14,9 +14,9 @@
 
 - **Why AWS is the target outcome:** Giving Westchase GI a fast, 5-language website paired with a genuinely HIPAA-compliant, custom staff portal at roughly **$52–$65/month** in infrastructure cost (vs. **$1,100+/month** to add HIPAA BAAs to the current Vercel + Supabase stack) delivers enterprise-grade clinic infrastructure at a fraction of normal healthcare SaaS pricing.
 - **Portfolio & partnership upside:** Successfully landing a clean, low-cost HIPAA deployment with this partner clinic creates a concrete, referenceable case study. Once word spreads inside FDHS and across neighboring practices that Westchase GI runs a compliant custom intake/workflow portal at unheard-of operating costs, it opens the door to scaling services and building repeatable clinic engagements.
-- **Why we are preparing both paths up front (the two-fork PR #224 strategy):** Writing and maintaining software is inexpensive relative to the stress of waiting on an uncertain billing decision or scrambling afterward. Instead of stalling on one path, we keep **PR #224** (`portal/appointment-workflow-experience`) as **Fork A** and cut **Fork B** (`site/zero-phi-retire-portal`, targeting `main`) directly off PR #224 so both branches are ready to ship:
-  1. **Fork A (Preferred — PR #224, `portal/appointment-workflow-experience`):** Continues directly on PR #224 to ship the HIPAA-covered AWS setup described in [AWS.md](AWS.md).
-  2. **Fork B (Fallback — `site/zero-phi-retire-portal` → `main`):** Completely removes PHI, `/admin`, `/api/requests`, Supabase, and Resend from the codebase and Vercel, replacing the custom intake form with the clinic's own HIPAA-covered **Hushforms** (Hushmail for Healthcare) and/or **eCW/healow** + **Call/Text** workflow.
+- **Why we are preparing both paths up front (the two-fork PR #224 strategy):** Writing and maintaining software is inexpensive relative to the stress of waiting on an uncertain billing decision or scrambling afterward. Instead of stalling on one path, we keep **[PR #224](https://github.com/FDHS-Westchase-Gastroenterology/westchase-gi/pull/224)** (`portal/appointment-workflow-experience`) as **Fork A** and cut **Fork B** (**[PR #560](https://github.com/FDHS-Westchase-Gastroenterology/westchase-gi/pull/560)**, `site/zero-phi-retire-portal` → `main`) directly off PR #224 so both branches are ready to ship:
+  1. **Fork A (Preferred — [PR #224](https://github.com/FDHS-Westchase-Gastroenterology/westchase-gi/pull/224), `portal/appointment-workflow-experience`):** Continues directly on PR #224 to ship the HIPAA-covered AWS setup described in [AWS.md](AWS.md).
+  2. **Fork B (Fallback — [PR #560](https://github.com/FDHS-Westchase-Gastroenterology/westchase-gi/pull/560), `site/zero-phi-retire-portal` → `main`):** Completely removes PHI, `/admin`, `/api/requests`, Supabase, and Resend from the codebase and Vercel, replacing the custom intake form with the clinic's own HIPAA-covered **Hushforms** (Hushmail for Healthcare) and/or **eCW/healow** + **Call/Text** workflow.
 - Whichever path the clinic chooses, the winning PR is already built and ready to execute immediately—and **neither path leaves the current non-compliant status quo running.**
 
 ### Hard Non-Goals (Out of Scope for Both Paths)
@@ -133,7 +133,7 @@ Even if the clinic doesn't want to set up a Hushform or wait on healow Open Acce
 
 ## 6. Two-Fork PR #224 Execution Strategy
 
-Rather than waiting passively for a clinic meeting before deciding what to engineer, we keep **PR #224** (`portal/appointment-workflow-experience`) as **Fork A** and branch **Fork B** (`site/zero-phi-retire-portal`) directly off PR #224 against `main` (so Fork B inherits all 5-language patient-site and design-system improvements without duplicating work):
+Rather than waiting passively for a clinic meeting before deciding what to engineer, we keep **[PR #224](https://github.com/FDHS-Westchase-Gastroenterology/westchase-gi/pull/224)** (`portal/appointment-workflow-experience`) as **Fork A** and branch **Fork B** (**[PR #560](https://github.com/FDHS-Westchase-Gastroenterology/westchase-gi/pull/560)**, `site/zero-phi-retire-portal`) directly off PR #224 against `main` (so Fork B inherits all 5-language patient-site and design-system improvements without duplicating work):
 
 ```text
 main (current production)
@@ -141,7 +141,7 @@ main (current production)
   │     └── Keeps /admin & 5-language intake, targets AWS stack (see AWS.md)
   │         Cost boundary stays $0 until clinic approves Option 1
   │
-  └── Fork B (Fallback): site/zero-phi-retire-portal (branched from PR #224 → main)
+  └── Fork B (Fallback): PR #560 (Draft) — site/zero-phi-retire-portal (branched from PR #224 → main)
         └── Removes /admin, /api/requests, Supabase & Resend completely
             Replaces intake form with Hushforms embed/link + healow slot + Call/Text
             Deploys cleanly as a static-first, zero-PHI Vercel site
@@ -154,7 +154,7 @@ main (current production)
 - Keeps all AWS provisioning strictly at **$0.00/mo** (Phase 1 `$0` Console checklist) until the clinic approves Option 1, billing standing is cleared, and BAA sign-off is on track.
 - Merges and cuts over only after staging verification, HIPAA readiness review, and clinic launch approval.
 
-### What Fork B Does (`site/zero-phi-retire-portal` → `main`)
+### What Fork B Does (PR #560 — `site/zero-phi-retire-portal` → `main`)
 
 Fork B strips **100% of PHI collection, storage, authentication, and backend database dependencies** out of the application so the entire site runs as a clean, static-first public website on Vercel + Porkbun.
 
@@ -228,7 +228,7 @@ Merging Fork B removes the portal from the web, **but existing records in Supaba
 
 Once the clinic answers, execute the matching fork:
 
-- [ ] **Clinic decision recorded:** `[ ] Option 1 (AWS Portal — Merge PR #224 / portal/appointment-workflow-experience)` · `[ ] Option 2 (Zero-PHI Site / Retire Portal — Merge site/zero-phi-retire-portal)`
+- [ ] **Clinic decision recorded:** `[ ] Option 1 (AWS Portal — Merge PR #224 / portal/appointment-workflow-experience)` · `[ ] Option 2 (Zero-PHI Site / Retire Portal — Merge PR #560 / site/zero-phi-retire-portal)`
 - [ ] **If Option 1 (Fork A):**
   - [ ] Clinic confirms recurring AWS budget (~$52–$65/mo baseline, up to ~$100/mo ceiling) and billing ownership.
   - [ ] Operator maintenance/retainer terms and FDHS BAA entity/sign-off confirmed.
