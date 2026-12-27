@@ -50,6 +50,10 @@ const ERROR_COPY = {
     title: "These details do not match the first save attempt.",
     body: "Check New requests for this patient before starting a fresh form.",
   },
+  pending: {
+    title: "Couldn’t confirm the request yet",
+    body: "It may already be saved. Everything you entered is still here, and trying again won’t add it twice.",
+  },
   unavailable: {
     title: "Couldn’t confirm the request",
     body: "The portal didn’t answer. Everything you entered is still here, and trying again won’t add it twice.",
@@ -301,7 +305,8 @@ export function StaffRequestForm({
   }, [pending, state]);
 
   const code = state === null || state.ok ? null : state.code;
-  const unavailable = code === "unavailable";
+  /* Either way the same details go out again under the same key, so none of them may change. */
+  const unavailable = code === "unavailable" || code === "pending";
   const conflicted = code === "conflict";
   const draftLocked = unavailable || conflicted;
   const readOnly = pending || draftLocked;

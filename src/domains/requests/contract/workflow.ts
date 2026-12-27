@@ -1,6 +1,6 @@
 // Appointment-request workflow vocabulary: states, commands, typed
 // Rejections and history lines. Which command a state allows is not here:
-// Postgres decides that under the row lock (portal_execute_request_command).
+// The server decides that (server/workflow-rules.ts).
 //
 // This module is pure and importable from client and server code alike.
 //
@@ -62,7 +62,7 @@ export const storedRequestStateSchema = z.string().transform((raw, ctx) => {
 // Selections and the CSV export address requests by status, in which the
 // Durable `booked` reads as `scheduled`. A status is never stored:
 // `presentationStatus` is the one translation out of a state, and
-// `VIEW_DB_STATUSES` the one translation back into stored values for a query.
+// `STATUS_STATES` the one translation back into the states of a query.
 // ---------------------------------------------------------------------------
 
 export const REQUEST_STATUSES = ["new", "contacted", "scheduled", "closed"] as const;
@@ -76,17 +76,13 @@ export function presentationStatus(state: RequestState): RequestStatus {
   return state === "booked" ? "scheduled" : state;
 }
 
-/**
- * The stored `status` values a staff-facing status selects. Scheduled also
- * reads any retained legacy `scheduled` row (spec §14), the query-side twin
- * of `normalizeRequestState`.
- */
-export const VIEW_DB_STATUSES = {
-  new: ["new"],
-  contacted: ["contacted"],
-  scheduled: ["booked", "scheduled"],
-  closed: ["closed"],
-} as const satisfies Record<RequestStatus, readonly string[]>;
+/** The durable state each staff-facing status selects. */
+export const STATUS_STATES = {
+  new: "new",
+  contacted: "contacted",
+  scheduled: "booked",
+  closed: "closed",
+} as const satisfies Record<RequestStatus, RequestState>;
 
 /** Contact-attempt outcomes (spec §5.1). */
 export const CONTACT_OUTCOMES = ["reached_follow_up", "voicemail", "no_answer"] as const;
@@ -108,7 +104,11 @@ export function parseContactCompletionResult(raw: string): ContactCompletionResu
 export const CONTACT_COMPLETION_REASON = "no_further_contact";
 
 /** Typed unbooked closure reasons (spec §5.3). */
-const CLOSURE_REASONS = ["not_actionable", "wont_schedule", CONTACT_COMPLETION_REASON] as const;
+export const CLOSURE_REASONS = [
+  "not_actionable",
+  "wont_schedule",
+  CONTACT_COMPLETION_REASON,
+] as const;
 export type ClosureReason = (typeof CLOSURE_REASONS)[number];
 
 export function parseClosureReason(raw: string): ClosureReason | null {
@@ -116,7 +116,7 @@ export function parseClosureReason(raw: string): ClosureReason | null {
 }
 
 /** Semantic staff lifecycle commands (spec §5). */
-const WORKFLOW_COMMAND_KINDS = [
+export const WORKFLOW_COMMAND_KINDS = [
   "record_contact_attempt",
   "record_contact_and_close",
   "confirm_booking_handoff",
@@ -126,7 +126,7 @@ const WORKFLOW_COMMAND_KINDS = [
   "undo_latest_transition",
   "classify_legacy_closure",
 ] as const;
-type WorkflowCommandKind = (typeof WORKFLOW_COMMAND_KINDS)[number];
+export type WorkflowCommandKind = (typeof WORKFLOW_COMMAND_KINDS)[number];
 
 export function parseWorkflowCommandKind(raw: string): WorkflowCommandKind | null {
   return included(WORKFLOW_COMMAND_KINDS, raw);
@@ -144,6 +144,8 @@ export const COMMAND_REJECTIONS = [
   "illegal_transition",
   "stale_version",
   "idempotency_conflict",
+  /* It may have been saved. Sending the same decision again with its key finds out. */
+  "pending",
   "unavailable",
 ] as const;
 export type CommandRejection = (typeof COMMAND_REJECTIONS)[number];
@@ -215,6 +217,7 @@ export type HistoryEntry =
       kind: "delivery";
       id: string;
       recipient: string;
-      accepted: boolean;
+      /** `unconfirmed` when nobody can say whether the email went out. */
+      outcome: "accepted" | "failed" | "unconfirmed";
       at: string;
     };

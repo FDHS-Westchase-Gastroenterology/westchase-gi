@@ -1,112 +1,159 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { randomUUID } from "node:crypto";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
-import { createClient } from "@supabase/supabase-js";
-import { z } from "zod";
+import type { RequestCommand } from "@/domains/requests/contract/command";
+import { executeRequestCommand } from "@/domains/requests/server/commands";
+import { readHomeLine } from "@/domains/requests/server/home-line-for";
+import { readHomeList } from "@/domains/requests/server/home-list";
+import { SYSTEM } from "@/platform/medplum/names";
+import type { FhirReader } from "@/platform/medplum/search";
 
-import { fetchAttentiveOpenRows } from "@/domains/requests/server/queue";
-import type { Actor } from "@/platform/session/auth";
+import { startMedplum } from "../../support/medplum";
+import type { TestMedplum, TestStaff } from "../../support/medplum";
+import { takeRequest } from "../../support/requests";
 
-const ACTOR: Actor = {
-  id: "00000000-0000-4000-8000-000000000001",
-  email: "staff@mock.com",
-  role: "staff",
+let medplum: TestMedplum;
+let robin: TestStaff;
+let reader: FhirReader;
+
+const LATER: RequestCommand = {
+  kind: "record_contact_attempt",
+  outcome: "no_answer",
+  callAgain: { kind: "tomorrow_morning" },
 };
-const NOW = new Date("2026-12-01T15:00:00Z");
-const bodySchema = z.object({ p_filter: z.object({ offset: z.number(), limit: z.number() }) });
+const CLOSE: RequestCommand = { kind: "close_request", reason: "not_actionable" };
 
-type Page = z.output<typeof bodySchema>["p_filter"];
+const decide = async (requestId: string, command: RequestCommand, now = new Date()) => {
+  const outcome = await executeRequestCommand(
+    robin,
+    { requestId, expectedVersion: "1", idempotencyKey: randomUUID(), command },
+    now,
+  );
+  assert.equal(outcome.ok, true);
+};
 
-const requestId = (index: number) => `00000000-0000-4000-9000-${String(index).padStart(12, "0")}`;
+const home = async (linked?: string, now = new Date()) =>
+  readHomeList(robin, { linked, now }, reader);
 
-/** A database holding `open` new requests that refuses a page over `maxLimit`, as the real one does. */
-function worklistDatabase(open: number, maxLimit: number, failAtCall = 0) {
-  const pages: Page[] = [];
-  const answer = (page: Page) => {
-    if (page.limit > maxLimit) return { ok: false, code: "invalid_query" };
-    const end = Math.min(page.offset + page.limit, open);
-    return {
-      ok: true,
-      total: open,
-      counts: { new: open, contacted: 0, scheduled: 0, closed: 0 },
-      items: Array.from({ length: Math.max(end - page.offset, 0) }, (_, index) => ({
-        id: requestId(page.offset + index),
-        name: "Fictional Patient",
-        phone: "8135550100",
-        location: "tampa",
-        preferred_time: "any",
-        locale: "en",
-        status: "new",
-        created_at: "2026-12-01T15:00:00+00:00",
-        follow_up_at: null,
-        legacy_review_required: false,
-        version: 1,
-        last_activity_at: null,
-        last_activity_by: null,
-        bucket: "new",
-        patient_id: null,
-      })),
-      nextOffset: end < open ? end : null,
-      neighbors: { prevId: null, nextId: null, position: null },
-    };
-  };
-  const db = createClient("https://database.example.test", "test-key", {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      fetch: async (_url, init) => {
-        const page = bodySchema.parse(JSON.parse(z.string().parse(init?.body))).p_filter;
-        pages.push(page);
-        const failed = pages.length === failAtCall;
-        return Promise.resolve(
-          Response.json(failed ? {} : answer(page), { status: failed ? 503 : 200 }),
-        );
-      },
-    },
-  });
-  return { db, pages };
+/** What the evidence says was looked at, and how much of it. */
+async function looks() {
+  const events = await medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|access` });
+  return events
+    .map((event) => {
+      const count = event.extension?.find(({ url }) => url.endsWith("/result-count"));
+      const about = event.entity?.at(0)?.what?.reference ?? "";
+      return `${event.subtype?.at(0)?.code} ${count?.valueInteger ?? about}`;
+    })
+    .toSorted((a, b) => a.localeCompare(b));
 }
 
-async function readIds(db: Parameters<typeof fetchAttentiveOpenRows>[2]): Promise<string[]> {
-  return (await fetchAttentiveOpenRows(ACTOR, NOW, db)).map((row) => row.id);
-}
+beforeEach(async () => {
+  medplum = await startMedplum();
+  [robin, reader] = await Promise.all([medplum.staff("staff"), medplum.readerAs("staff")]);
+  mock.method(console, "error", () => {});
+});
+afterEach(() => {
+  mock.restoreAll();
+});
 
-const expectedIds = (count: number) =>
-  Array.from({ length: count }, (_, index) => requestId(index));
+void describe("Home's list", () => {
+  void it("holds every open request in attention order, then the closed ones", async () => {
+    const [fresh, waiting, closed, overdue] = [
+      await takeRequest(robin, "Fresh Example"),
+      await takeRequest(robin, "Waiting Example"),
+      await takeRequest(robin, "Closed Example"),
+      await takeRequest(robin, "Overdue Example"),
+    ];
+    await decide(waiting, LATER);
+    await decide(closed, CLOSE);
+    // Its day was chosen a week ago, and has come and gone.
+    await decide(overdue, LATER, new Date(Date.now() - 7 * 86_400_000));
 
-void describe("Home's open set", () => {
-  void it("reads every open request in one call", async () => {
-    const { db, pages } = worklistDatabase(1234, 5000);
-    assert.deepEqual(await readIds(db), expectedIds(1234));
+    const { lines, closedCapped } = await home();
+    assert.ok(lines !== null);
     assert.deepEqual(
-      pages.map(({ offset, limit }) => [offset, limit]),
-      [[0, 5000]],
+      lines.map((line) => [line.id, line.bucket, line.name, line.version]),
+      [
+        [fresh, "new", "Fresh Example", "1"],
+        [overdue, "follow_up", "Overdue Example", "2"],
+        [waiting, "upcoming", "Waiting Example", "2"],
+        [closed, "closed", "Closed Example", "2"],
+      ],
+    );
+    assert.equal(closedCapped, false);
+    const late = lines[1];
+    assert.deepEqual(
+      [late.stamp, late.followUp, late.actorName, late.actorInitials],
+      ["Overdue", "overdue", "Robin Example", "RE"],
     );
   });
 
-  void it("keeps reading past one page, so no open request is left out", async () => {
-    const { db, pages } = worklistDatabase(5001, 5000);
-    assert.deepEqual(await readIds(db), expectedIds(5001));
-    assert.equal(pages.length, 2);
+  void it("shows nothing it has no evidence for, and keeps names out of the evidence", async () => {
+    await takeRequest(robin, "Fresh Example");
+    assert.equal((await home()).lines?.length, 1);
+    assert.deepEqual(await looks(), ["requests.list 1"]);
+    const evidence = await medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|access` });
+    assert.ok(!JSON.stringify(evidence).includes("Fresh Example"));
+
+    medplum.interfere(async (request, forward) =>
+      (await request.clone().text()).includes("requests.list")
+        ? Response.json({ resourceType: "OperationOutcome" }, { status: 500 })
+        : forward(),
+    );
+    assert.equal((await home()).lines, null);
   });
 
-  void it("falls back to 200-row pages while the database still refuses a larger one", async () => {
-    const { db, pages } = worklistDatabase(450, 200);
-    assert.deepEqual(await readIds(db), expectedIds(450));
+  void it("fails instead of showing part of the day", async () => {
+    await takeRequest(robin);
+    medplum.interfere(async (request, forward) =>
+      request.url.includes("/Person")
+        ? Response.json({ resourceType: "OperationOutcome" }, { status: 503 })
+        : forward(),
+    );
+    assert.deepEqual(await home(), { lines: null, closedCapped: false });
+  });
+
+  void it("keeps a request it cannot read whole from passing as a shorter day", async () => {
+    const id = await takeRequest(robin);
+    const [task] = await medplum.records.all("Task");
+    assert.equal(task.id, id);
+    const { extension: _facts, ...bare } = task;
+    await medplum.records.update(bare);
+    assert.equal((await home()).lines, null);
+  });
+
+  void it("still shows the open requests when only the closed ones cannot be read", async () => {
+    const [open, closed] = [await takeRequest(robin), await takeRequest(robin)];
+    await decide(closed, CLOSE);
+    medplum.interfere(async (request, forward) => {
+      const body = decodeURIComponent(await request.clone().text());
+      return request.url.includes("/Task") && body.includes("|closed")
+        ? Response.json({ resourceType: "OperationOutcome" }, { status: 503 })
+        : forward();
+    });
     assert.deepEqual(
-      pages.map(({ offset, limit }) => [offset, limit]),
+      (await home()).lines?.map(({ id }) => id),
+      [open],
+    );
+    // An address that names one brings it along.
+    assert.deepEqual(
+      (await home(closed)).lines?.map(({ id, bucket }) => [id, bucket]),
       [
-        [0, 5000],
-        [0, 200],
-        [200, 200],
-        [400, 200],
+        [open, "new"],
+        [closed, "closed"],
       ],
     );
   });
+});
 
-  void it("fails instead of returning a partial list", async () => {
-    await assert.rejects(readIds(worklistDatabase(10, 5000, 1).db), /unavailable/u);
-    await assert.rejects(readIds(worklistDatabase(5001, 5000, 2).db), /unavailable/u);
-    await assert.rejects(readIds(worklistDatabase(450, 200, 3).db), /unavailable/u);
-    await assert.rejects(readIds(worklistDatabase(10, 0).db), /invalid_query/u);
+void describe("one line of it", () => {
+  void it("reads as Home reads it, and says who looked", async () => {
+    const id = await takeRequest(robin, "Fresh Example");
+    const now = new Date();
+    const line = await readHomeLine(robin, id, now, reader);
+    assert.deepEqual(line, (await home(undefined, now)).lines?.at(0));
+    assert.deepEqual(await looks(), [`request.read Task/${id}`, "requests.list 1"]);
+    assert.equal(await readHomeLine(robin, randomUUID(), now, reader), null);
   });
 });

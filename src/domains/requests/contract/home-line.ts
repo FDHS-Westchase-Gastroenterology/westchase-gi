@@ -9,8 +9,8 @@ import type { AttentionBucket, RequestStatus } from "./workflow";
    fields beside them are what the client-side filter predicates chew on. */
 export interface HomeLine {
   readonly id: string;
-  /** Optimistic-concurrency token, so the outcome can be recorded on the line. */
-  readonly version: number;
+  /** The version of this read, so the outcome can be recorded on the line. Opaque. */
+  readonly version: string;
   /** The linked patient record; with one the card books, without one it hands off. */
   readonly patientId: string | null;
   readonly name: string;

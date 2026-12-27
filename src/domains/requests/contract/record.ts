@@ -12,8 +12,8 @@ import type { ClosureReason, HistoryEntry, RequestState } from "./workflow";
  */
 export interface FullRecord {
   id: string;
-  /** Optimistic-concurrency token as of this read. */
-  version: number;
+  /** The version of this read. Opaque: a command hands it back as it is. */
+  version: string;
   /** Durable state; the UI maps it with `presentationStatus`. */
   state: RequestState;
 

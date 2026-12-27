@@ -1,246 +1,299 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it, mock } from "node:test";
 
-import { z } from "zod";
+import { toDelivery } from "@/domains/notifications/server/deliveries";
+import { SUBMISSION_FIELD } from "@/domains/requests/contract/intake";
+import { consumeRequestReceipt, processIntake } from "@/domains/requests/server/intake";
+import { toAnswers, toRequester } from "@/domains/requests/server/request-intake";
+import { issueSubmission } from "@/domains/requests/server/submission";
+import { SYSTEM } from "@/platform/medplum/names";
 
-import { deliveryTroubleFilter } from "@/domains/notifications/server/intake-notification";
-import { processIntake } from "@/domains/requests/server/intake";
+import { openMailSink } from "../../support/mail-sink";
+import type { MailSink } from "../../support/mail-sink";
+import { startMedplum } from "../../support/medplum";
+import type { TestMedplum } from "../../support/medplum";
+import {
+  formWith,
+  heldWork,
+  listRecipients,
+  PATIENT,
+  storedRequests,
+  visitor,
+} from "../../support/requests";
+import { silence } from "../../support/tables";
 
-const DATA_API = "https://data.example.test";
-const DESK_EMAIL = "desk@mock.com";
-const PATIENT = {
-  name: "Maria Delgado",
-  phone: "813-555-0142",
-  email: "maria.delgado@mock.com",
-  location: "tampa",
-  time: "morning",
-  message: "Fictional reason for the visit",
-  locale: "en",
-  sourcePath: "/en/appointment",
-};
-const ENVIRONMENT = {
-  NEXT_PUBLIC_SUPABASE_URL: DATA_API,
-  SUPABASE_SERVICE_ROLE_KEY: "test-service-key",
-  PORTAL_BASE_URL: "https://portal.example.test",
-  RESEND_API_KEY: "re_test",
-};
+const DESK = "desk@mock.com";
 
-type Provider = "accepts" | "fails" | "unreachable";
-
-interface OutboxRow {
-  readonly id: string;
-  readonly requestId: string;
-  status: string;
-}
-
-const outboxUpdateSchema = z.object({ status: z.string() });
-
-/** The database and the email provider as `processIntake` reaches them, with every call in order. */
-function outsideWorld({
-  provider = "accepts",
-  commits = true,
-}: Readonly<{ provider?: Provider; commits?: boolean }> = {}) {
-  const steps: string[] = [];
-  const emailKeys: string[] = [];
-  const outbox: OutboxRow[] = [];
-
-  function email(headers: Headers): Response {
-    steps.push("email");
-    emailKeys.push(headers.get("idempotency-key") ?? "");
-    if (provider === "unreachable") throw new TypeError(`cannot reach ${PATIENT.email}`);
-    return provider === "accepts"
-      ? Response.json({ id: "message-1" })
-      : Response.json({ name: "internal_server_error", message: "no" }, { status: 500 });
-  }
-
-  function outboxAnswer(method: string, query: URLSearchParams, body: string): Response {
-    if (method === "PATCH") {
-      steps.push("outbox update");
-      const row = outbox.find((item) => query.get("id") === `eq.${item.id}`);
-      if (row !== undefined && query.get("status") === `eq.${row.status}`) {
-        row.status = outboxUpdateSchema.parse(JSON.parse(body)).status;
-      }
-      return new Response(null, { status: 204 });
-    }
-    steps.push("outbox read");
-    return Response.json(
-      outbox
-        .filter(
-          (row) =>
-            query.get("request_id") === `eq.${row.requestId}` &&
-            query.get("status") === `eq.${row.status}`,
-        )
-        .map(({ id }) => ({ id, notification_recipients: { id: "desk", email: DESK_EMAIL } })),
-    );
-  }
-
-  function answer(url: URL, method: string, headers: Headers, body: string): Response {
-    if (url.origin !== DATA_API) return email(headers);
-    switch (url.pathname) {
-      case "/rest/v1/rpc/portal_check_intake_rate_limit":
-        return Response.json(true);
-      case "/rest/v1/rpc/portal_create_request_with_outbox": {
-        steps.push("commit");
-        if (!commits) return Response.json({ code: "57014", message: "no" }, { status: 500 });
-        const requestId = randomUUID();
-        outbox.push({ id: randomUUID(), requestId, status: "pending" });
-        return Response.json(requestId);
-      }
-      case "/rest/v1/notification_outbox":
-        return outboxAnswer(method, url.searchParams, body);
-      case "/rest/v1/request_events": {
-        const receipt = body.includes('"receipt"');
-        steps.push(receipt ? "receipt" : "evidence");
-        return receipt
-          ? Response.json({ id: randomUUID() }, { status: 201 })
-          : new Response(null, { status: 201 });
-      }
-      default:
-        throw new Error(`Unexpected call to ${url.pathname}`);
-    }
-  }
-
-  mock.method(
-    globalThis,
-    "fetch",
-    async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
-      const url = new URL(input instanceof Request ? input.url : input);
-      const body = z.string().optional().parse(init?.body) ?? "";
-      return Promise.resolve().then(() =>
-        answer(url, init?.method ?? "GET", new Headers(init?.headers), body),
-      );
-    },
-  );
-
-  return { steps, emailKeys, outbox };
-}
-
-/** Holds deferred work the way `after()` does, until the test says the reply has gone out. */
-function heldWork() {
-  const tasks: (() => Promise<void>)[] = [];
-  return {
-    tasks,
-    defer: (task: () => Promise<void>) => {
-      tasks.push(task);
-    },
-    run: async () => {
-      await Promise.all(tasks.map(async (task) => task()));
-    },
-  };
-}
-
-const savedEnvironment = new Map<string, string | undefined>();
+let medplum: TestMedplum;
+let sink: MailSink;
 let logged: string[] = [];
 
-void describe("processIntake", () => {
-  beforeEach(() => {
-    for (const [name, value] of Object.entries(ENVIRONMENT)) {
-      savedEnvironment.set(name, process.env[name]);
-      process.env[name] = value;
-    }
-    logged = [];
-    mock.method(console, "error", (...parts: readonly unknown[]) => {
-      logged.push(JSON.stringify(parts));
-    });
-  });
+const isCommit = (request: Request) =>
+  request.method === "POST" && /^\/fhir\/R4\/?$/u.test(new URL(request.url).pathname);
 
-  afterEach(() => {
-    mock.restoreAll();
-    for (const [name, value] of savedEnvironment) {
-      if (value === undefined) Reflect.deleteProperty(process.env, name);
-      else process.env[name] = value;
-    }
-    for (const detail of [PATIENT.name, PATIENT.phone, PATIENT.email, PATIENT.message]) {
-      assert.ok(!logged.join("\n").includes(detail), "a log line carried a patient detail");
-    }
-  });
+async function deliveries() {
+  const messages = await medplum.records.all("Communication");
+  return messages.map((message) => toDelivery(message));
+}
 
+const send = async (form = formWith(), headers = visitor(), work = heldWork()) =>
+  processIntake(form, headers, false, work.defer);
+
+before(async () => {
+  sink = await openMailSink();
+});
+after(async () => sink.close());
+
+beforeEach(async () => {
+  medplum = await startMedplum();
+  await listRecipients(medplum, [{ email: DESK }, { email: "paused@mock.com", active: false }]);
+  sink.messages.length = 0;
+  sink.answers("accepts");
+  logged = [];
+  mock.method(console, "error", (...parts: readonly unknown[]) => {
+    logged.push(JSON.stringify(parts));
+  });
+});
+
+afterEach(() => {
+  mock.restoreAll();
+  for (const detail of [PATIENT.name, PATIENT.phone, PATIENT.email, PATIENT.message, DESK]) {
+    assert.ok(!logged.join("\n").includes(detail), "a log line carried a personal detail");
+  }
+});
+
+void describe("a form sent from the website", () => {
   void it("commits, issues the receipt, and replies before any email goes out", async () => {
-    const world = outsideWorld();
     const work = heldWork();
-
-    const result = await processIntake(PATIENT, new Headers(), true, work.defer);
+    const result = await processIntake(formWith(), visitor(), true, work.defer);
     assert.equal(result.status, 201);
-    assert.match(result.receiptToken ?? "", /^\S+\.\S+$/);
-    assert.deepEqual(world.steps, ["commit", "receipt"]);
-    assert.equal(world.outbox[0]?.status, "pending");
+    assert.deepEqual(result.response, { ok: true });
+    assert.match(result.receiptToken ?? "", /^[\w-]{43}$/u);
+    assert.equal(sink.tries(), 0);
+    assert.deepEqual(
+      (await deliveries()).map(({ state, destination }) => [state, destination]),
+      [["pending", DESK]],
+    );
 
     await work.run();
-    assert.deepEqual(world.steps.slice(2), ["outbox read", "email", "evidence", "outbox update"]);
-    assert.equal(world.outbox[0]?.status, "delivered");
+    assert.deepEqual(
+      sink.messages.map(({ to, purpose }) => [to, purpose]),
+      [[DESK, "appointment_notification"]],
+    );
+    assert.equal((await deliveries())[0].state, "delivered");
+  });
+
+  void it("keeps what was written apart from the work to do about it", async () => {
+    assert.equal((await send()).status, 201);
+    const [request] = await storedRequests(medplum);
+    const [people, forms, events] = await Promise.all([
+      medplum.records.all("Person"),
+      medplum.records.all("QuestionnaireResponse"),
+      medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|business` }),
+    ]);
+    assert.deepEqual(
+      people.map((person) => [person.id, toRequester(person)]),
+      [[request.requesterId, { name: PATIENT.name, phone: PATIENT.phone, email: PATIENT.email }]],
+    );
+    assert.deepEqual(
+      forms.map((form) => [form.id, toAnswers(form)]),
+      [[request.answersId, { message: PATIENT.message, sourcePath: PATIENT.sourcePath }]],
+    );
+    assert.equal(request.work.state, "new");
+    assert.equal(request.version, 1);
+    assert.equal(request.activity, null);
+    assert.equal(events.length, 1);
+    // The person's words are in their own records and in no other.
+    const others = JSON.stringify([
+      request.task,
+      events,
+      await medplum.records.all("Basic"),
+      await medplum.records.all("Communication"),
+    ]);
+    for (const word of [PATIENT.name, PATIENT.phone, PATIENT.email, PATIENT.message]) {
+      assert.ok(!others.includes(word), "a personal detail left its record");
+    }
   });
 
   void it("schedules nothing and reports no success when the commit fails", async () => {
-    outsideWorld({ commits: false });
+    medplum.interfere(async (request, forward) =>
+      isCommit(request)
+        ? Response.json({ resourceType: "OperationOutcome" }, { status: 400 })
+        : forward(),
+    );
     const work = heldWork();
-
-    const result = await processIntake(PATIENT, new Headers(), true, work.defer);
+    const result = await processIntake(formWith(), visitor(), true, work.defer);
     assert.deepEqual(result.response, { ok: false, code: "unavailable" });
     assert.equal(result.status, 503);
     assert.equal(result.receiptToken, undefined);
     assert.equal(work.tasks.length, 0);
+    medplum.interfere(null);
+    assert.deepEqual(await storedRequests(medplum), []);
   });
 
-  for (const provider of ["fails", "unreachable"] as const) {
-    void it(`records a failed send when the provider ${provider === "fails" ? "answers 500" : "cannot be reached"}`, async () => {
-      const world = outsideWorld({ provider });
-      const work = heldWork();
+  void it("finds out about a lost answer instead of saving the form twice", async () => {
+    let lost = 0;
+    medplum.interfere(async (request, forward) => {
+      const answer = await forward();
+      if (!isCommit(request) || lost > 0) return answer;
+      lost += 1;
+      throw new TypeError("fetch failed");
+    });
+    assert.equal((await send()).status, 201);
+    assert.equal(lost, 1);
+    assert.equal((await storedRequests(medplum)).length, 1);
+  });
 
-      assert.equal((await processIntake(PATIENT, new Headers(), false, work.defer)).status, 201);
+  void it("saves one request however often the same form is sent", async () => {
+    const form = formWith();
+    const answers = await Promise.all([send(form), send(form)]);
+    assert.deepEqual(
+      answers.map(({ status }) => status),
+      [201, 201],
+    );
+    assert.equal((await send(form)).status, 201);
+    assert.equal((await storedRequests(medplum)).length, 1);
+    assert.equal((await deliveries()).length, 1);
+
+    const changed = await send({ ...form, name: "Someone Else" });
+    assert.deepEqual([changed.status, changed.response], [409, { ok: false, code: "conflict" }]);
+    assert.equal((await storedRequests(medplum)).length, 1);
+  });
+
+  void it("takes no form that the server did not hand out, or that is a day old", async () => {
+    const genuine = issueSubmission() ?? "";
+    const old = issueSubmission(Date.now() - 25 * 60 * 60_000);
+    for (const identity of [null, "", `${genuine.slice(0, -2)}xx`, old]) {
+      // One address may only send a few, and each of these is refused before it is counted.
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      const result = await send(formWith({ [SUBMISSION_FIELD]: identity }));
+      assert.deepEqual([result.status, result.response], [409, { ok: false, code: "expired" }]);
+    }
+    const form = formWith();
+    process.env.INTAKE_SUBMISSION_KEY = "short";
+    assert.deepEqual((await send(form)).response, { ok: false, code: "unavailable" });
+    assert.deepEqual(await storedRequests(medplum), []);
+  });
+
+  void it("still takes a form handed out before its key was replaced", async () => {
+    const form = formWith();
+    process.env.INTAKE_SUBMISSION_RETIRED_KEYS = process.env.INTAKE_SUBMISSION_KEY;
+    process.env.INTAKE_SUBMISSION_KEY = "fictional-replacement-key-0123456789abcdef";
+    assert.equal((await send(form)).status, 201);
+    process.env.INTAKE_SUBMISSION_RETIRED_KEYS = "";
+  });
+
+  void it("answers a filled honeypot like a success, and saves nothing", async () => {
+    const result = await processIntake(
+      formWith({ company: "Fictional Bot Inc" }),
+      visitor(),
+      true,
+      heldWork().defer,
+    );
+    assert.deepEqual([result.status, result.response], [200, { ok: true }]);
+    assert.match(result.receiptToken ?? "", /^[\w-]{43}$/u);
+    assert.deepEqual(await storedRequests(medplum), []);
+  });
+
+  void it("names the fields it cannot take", async () => {
+    const result = await send(formWith({ name: " ", phone: "555-01" }));
+    assert.equal(result.status, 400);
+    assert.deepEqual(result.response, {
+      ok: false,
+      code: "validation",
+      fieldErrors: { name: "name_required", phone: "phone_invalid" },
+    });
+  });
+
+  void it("takes five forms from one address in ten minutes, and none it cannot count", async () => {
+    const address = visitor();
+    for (let form = 1; form <= 5; form += 1) {
+      // The limit counts in the order they arrive.
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      assert.equal((await send(formWith(), address)).status, 201);
+    }
+    assert.deepEqual((await send(formWith(), address)).response, {
+      ok: false,
+      code: "rate_limited",
+    });
+    assert.equal((await send(formWith(), visitor())).status, 201);
+    silence("rateLimits");
+    const uncounted = await send(formWith(), visitor());
+    assert.deepEqual(
+      [uncounted.status, uncounted.response],
+      [503, { ok: false, code: "unavailable" }],
+    );
+  });
+});
+
+void describe("the emails about a new request", () => {
+  const ends = [
+    ["rejects", "failed"],
+    ["breaks", "unconfirmed"],
+    ["hangs up", "unconfirmed"],
+    ["throttles", "retry_pending"],
+  ] as const;
+  for (const [how, state] of ends) {
+    void it(`are ${state.replace("_", " ")} when the provider ${how}`, async () => {
+      sink.answers(how);
+      const work = heldWork();
+      assert.equal((await processIntake(formWith(), visitor(), false, work.defer)).status, 201);
+      const before = sink.tries();
       await work.run();
-      assert.equal(world.outbox[0]?.status, "failed");
-      assert.ok(world.steps.includes("evidence"));
+      assert.equal((await deliveries())[0].state, state);
+      assert.equal(sink.tries(), before + 1);
       assert.ok(logged.length > 0);
     });
   }
 
-  void it("keeps an error in the deferred work out of the reply and out of Next's log", async () => {
-    outsideWorld();
+  void it("keep an error of theirs out of the reply and out of Next's log", async () => {
     const work = heldWork();
-    assert.equal((await processIntake(PATIENT, new Headers(), false, work.defer)).status, 201);
-
-    // Failed calls come back as values, so break the delivery timestamp to make the work throw.
-    mock.method(Date.prototype, "toISOString", () => {
+    assert.equal((await processIntake(formWith(), visitor(), false, work.defer)).status, 201);
+    medplum.interfere(async () => {
+      await Promise.resolve();
       throw new Error(PATIENT.name);
     });
     await assert.doesNotReject(work.run());
-    assert.match(logged.join("\n"), /notification fan-out failed/);
+    assert.match(logged.join("\n"), /notification fan-out failed/u);
   });
 
-  void it("still accepts the request when the work cannot be scheduled", async () => {
-    const world = outsideWorld();
-    const result = await processIntake(PATIENT, new Headers(), false, () => {
+  void it("wait for the worker when their sending cannot be scheduled", async () => {
+    const result = await processIntake(formWith(), visitor(), false, () => {
       throw new Error("outside a request scope");
     });
     assert.equal(result.status, 201);
-    assert.equal(world.outbox[0]?.status, "pending");
-    assert.match(logged.join("\n"), /notification scheduling failed/);
+    assert.equal((await deliveries())[0].state, "pending");
+    assert.match(logged.join("\n"), /notification scheduling failed/u);
   });
 
-  void it("sends one email per request however often its work runs", async () => {
-    const world = outsideWorld();
+  void it("go out once per request however often their work runs", async () => {
     const work = heldWork();
-    const [first, second] = await Promise.all([
-      processIntake(PATIENT, new Headers(), false, work.defer),
-      processIntake(PATIENT, new Headers(), false, work.defer),
+    const answers = await Promise.all([
+      processIntake(formWith(), visitor(), false, work.defer),
+      processIntake(formWith(), visitor(), false, work.defer),
     ]);
-    assert.equal(first.status, 201);
-    assert.equal(second.status, 201);
-
+    assert.deepEqual(
+      answers.map(({ status }) => status),
+      [201, 201],
+    );
     await work.run();
     await work.run();
-    assert.equal(world.emailKeys.length, 2);
-    assert.equal(new Set(world.emailKeys).size, 2);
+    assert.equal(sink.messages.length, 2);
+    assert.equal(new Set(sink.messages.map(({ key }) => key)).size, 2);
   });
 });
 
-void describe("deliveryTroubleFilter", () => {
-  void it("counts failed sends at once and pending ones after five minutes", () => {
-    assert.equal(
-      deliveryTroubleFilter(new Date("2026-12-24T15:05:00Z")),
-      "status.in.(failed,retry_pending,exhausted)," +
-        "and(status.eq.pending,created_at.lt.2026-12-24T15:00:00.000Z)",
-    );
+void describe("the confirmation page of a form sent without scripts", () => {
+  void it("opens once, in the language the form was in", async () => {
+    const work = heldWork();
+    const sent = async () => {
+      const { receiptToken } = await processIntake(formWith(), visitor(), true, work.defer);
+      return receiptToken ?? "";
+    };
+    const token = await sent();
+    assert.equal(await consumeRequestReceipt(token, "en"), true);
+    assert.equal(await consumeRequestReceipt(token, "en"), false);
+    assert.equal(await consumeRequestReceipt(await sent(), "es"), false);
+    assert.equal(await consumeRequestReceipt("not-a-token", "en"), false);
   });
 });

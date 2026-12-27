@@ -161,7 +161,7 @@ export interface CardFailure {
   readonly refresh: boolean;
 }
 export function failureFor(code: CommandRejection): CardFailure {
-  if (code === "unavailable") {
+  if (code === "unavailable" || code === "pending") {
     return {
       message:
         "The portal could not confirm whether that saved. Check Request history before repeating it; Try again will safely check the same attempt.",

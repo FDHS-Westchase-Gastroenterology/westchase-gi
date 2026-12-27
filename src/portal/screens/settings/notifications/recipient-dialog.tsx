@@ -15,6 +15,7 @@ import { FormDialog, TextField } from "@/portal/screens/settings/shared/settings
 const LABEL_FAILURE = {
   invalid: "A label can be up to 120 characters.",
   not_found: "That address isn't on the list anymore.",
+  pending: "We couldn't confirm that change. Reload this page to see whether it saved.",
   unavailable: "That change didn't save. Try again.",
 } as const;
 

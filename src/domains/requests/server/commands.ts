@@ -1,5 +1,7 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+
 import { z } from "zod";
 
 import type {
@@ -7,120 +9,179 @@ import type {
   RequestCommandInput,
   RequestCommandOutcome,
 } from "@/domains/requests/contract/command";
-import {
-  COMMAND_REJECTIONS,
-  CONTACT_COMPLETION_REASON,
-} from "@/domains/requests/contract/workflow";
-import { attempt, call } from "@/platform/database/call";
-import { signCommand, signText } from "@/platform/database/command-signature";
-import type { ServiceClient } from "@/platform/database/service-client";
-import type { JsonObject } from "@/platform/json";
+import { COMMAND_REJECTIONS } from "@/domains/requests/contract/workflow";
+import { answerCommand } from "@/platform/medplum/command";
+import type { CommandIntent } from "@/platform/medplum/command-signature";
+import type { FhirReader } from "@/platform/medplum/search";
+import type { Transaction } from "@/platform/medplum/transaction";
 import type { Actor } from "@/platform/session/auth";
 import { resolveFollowUpAt } from "@/platform/time/business-time";
+
+import { fromTask, toTask, withDecision, withNote } from "./request-task";
+import type { RequestRecord, StoredRequest } from "./request-task";
+import { workAfter } from "./workflow-rules";
+import type { RequestChange } from "./workflow-rules";
+
+/* The one area whose fallback key is derived from the old service key, not that key itself. */
+const REQUEST_SIGNING = { label: "request-command", derivesKey: true } as const;
+
+/** What a request command promises to be. The note is signed on its own, so its text never
+ * reaches the signed intent. */
+export const requestIntent = ({
+  requestId,
+  command,
+  note,
+}: Pick<RequestCommandInput, "command" | "note" | "requestId">): CommandIntent => ({
+  signing: REQUEST_SIGNING,
+  fields: (sign) => ({
+    requestId,
+    command,
+    noteHmac: note === undefined ? null : sign(note),
+  }),
+});
+
+/** One request as it is now, or null when there is none with this id. */
+export async function readRequest(
+  reader: FhirReader,
+  requestId: string,
+): Promise<StoredRequest | null> {
+  const task = await reader.read("Task", requestId);
+  return task === null ? null : fromTask(task);
+}
+
+export const saveRequest = (tx: Transaction, current: StoredRequest, next: RequestRecord) =>
+  tx.update(current.task, toTask(next, current.task));
+
+/**
+ * What a command would do. A day that can no longer be chosen resolves to null and is refused,
+ * after the saved receipt: a retry that arrives once its day has passed still answers with its
+ * first result.
+ */
+function changeOf(command: RequestCommand, now: Date): RequestChange {
+  switch (command.kind) {
+    case "record_contact_attempt":
+      return {
+        command: command.kind,
+        outcome: command.outcome,
+        callAgainAt: resolveFollowUpAt(command.callAgain, now),
+      };
+    case "record_contact_and_close":
+      return { command: command.kind, outcome: command.outcome };
+    case "close_request":
+    default:
+      return { command: command.kind, reason: command.reason };
+  }
+}
 
 const outcomeSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), callAgainAt: z.string().nullable() }),
   z.object({ ok: z.literal(false), code: z.enum(COMMAND_REJECTIONS) }),
 ]);
 
-/* The one area whose fallback key is derived from the service-role key, not that key itself. */
-const REQUEST_SIGNING = { label: "request-command", derivesKey: true } as const;
-
-/* What a request holds beyond its state. Every command clears all of it but what it sets. */
-const CLEARED = {
-  callAgainAt: null,
-  bookingConfirmedAt: null,
-  appointmentAt: null,
-  closedAt: null,
-  closureReason: null,
-  legacyReviewRequired: false,
-  reasonCode: null,
-} as const;
+const refuse = (code: (typeof COMMAND_REJECTIONS)[number]) => ({
+  refuse: { ok: false as const, code },
+});
 
 /**
- * What a command leaves the request holding, which Postgres checks against the row before it
- * writes. A day that can no longer be chosen resolves to null and is refused there, after the
- * saved receipt: a retry that arrives once its day has passed still answers with its first result.
- */
-function decisionOf(command: RequestCommand, now: Date): JsonObject {
-  const occurredAt = now.toISOString();
-  const decision = { ...CLEARED, command: command.kind, occurredAt };
-  switch (command.kind) {
-    case "record_contact_attempt":
-      return {
-        ...decision,
-        state: "contacted",
-        callAgainAt: resolveFollowUpAt(command.callAgain, now),
-        reasonCode: command.outcome,
-      };
-    case "record_contact_and_close":
-      return {
-        ...decision,
-        state: "closed",
-        closedAt: occurredAt,
-        closureReason: CONTACT_COMPLETION_REASON,
-        reasonCode: command.outcome,
-      };
-    case "close_request":
-    default:
-      return {
-        ...decision,
-        state: "closed",
-        closedAt: occurredAt,
-        closureReason: command.reason,
-        reasonCode: command.reason,
-      };
-  }
-}
-
-/**
- * Carries out one staff command on a request. Postgres decides it under the row lock: a key sent
- * twice answers with the first result, and a version staff did not see, or a request the command
- * does not fit, is refused with nothing written.
+ * Carries out one staff command on a request. A key sent twice answers with the first result, and
+ * a version staff did not see, or a request the command does not fit, is refused with nothing
+ * written.
  */
 export async function executeRequestCommand(
   actor: Actor,
   { requestId, expectedVersion, idempotencyKey, command, note }: RequestCommandInput,
-  now = new Date(),
-  db?: ServiceClient,
+  now?: Date,
 ): Promise<RequestCommandOutcome> {
-  // The note is signed on its own, so its text never reaches the signed intent.
-  const noteHmac = note === undefined ? null : signText(REQUEST_SIGNING, note);
-  const fingerprint = signCommand(REQUEST_SIGNING, { requestId, command, noteHmac });
-  if (fingerprint === null) return { ok: false, code: "unavailable" };
-  return call(
-    "portal_execute_request_command",
+  return answerCommand(
     {
-      p_actor_email: actor.email,
-      p_request_id: requestId,
-      p_expected_version: expectedVersion,
-      p_idempotency_key: idempotencyKey,
-      p_fingerprint: fingerprint,
-      p_decision: decisionOf(command, now),
-      p_note: note ?? null,
-      p_transition_id: null,
+      identity: "requests",
+      family: "request",
+      actor: { kind: "staff", id: actor.id },
+      key: `${requestId}:${idempotencyKey}`,
+      intent: requestIntent({ requestId, command, note }),
+      reply: outcomeSchema,
+      allow: (member) => member !== null,
+      refusals: {
+        forbidden: { ok: false, code: "unauthorized" },
+        conflict: { ok: false, code: "idempotency_conflict" },
+      },
+      decide: async ({ reader, tx, now: moment }) => {
+        const request = await readRequest(reader, requestId);
+        if (request === null) return refuse("not_found");
+        if (String(request.version) !== expectedVersion) return refuse("stale_version");
+        // A visit on the calendar holds this request where it is; the visit is what changes.
+        if (request.appointmentId !== null) return refuse("illegal_transition");
+
+        const at = moment.toISOString();
+        const applied = workAfter(request, changeOf(command, moment), at);
+        if ("refuse" in applied) return refuse("invalid_command");
+
+        const by = { id: actor.id };
+        const { work, reason } = applied;
+        const decided = withDecision(request, { work, reason, command: command.kind, by, at });
+        const next = note === undefined ? decided : withNote(decided, { text: note, by, at });
+        saveRequest(tx, request, next);
+        return {
+          answer: { ok: true, callAgainAt: work.callAgainAt },
+          audit: {
+            action: "request.workflow_command",
+            effect: "U",
+            about: [`Task/${request.id}`],
+            details: {
+              command: command.kind,
+              from: request.work.state,
+              to: work.state,
+              resulting_version: next.version,
+            },
+            patientId: request.patientId,
+          },
+        };
+      },
     },
-    outcomeSchema,
-    db,
+    { pending: { ok: false, code: "pending" }, unavailable: { ok: false, code: "unavailable" } },
+    now === undefined ? {} : { now: () => now },
   );
 }
 
-/** Adds a note to a request. False when the database did not confirm it was saved. */
+const noteSchema = z.object({ ok: z.boolean() });
+
+/** Adds a note to a request. False when the server did not confirm it was saved. */
 export async function addNote(
   actor: Actor,
-  input: Readonly<{ requestId: string; note: string }>,
-  db?: ServiceClient,
+  input: Readonly<{ requestId: string; note: string; idempotencyKey?: string }>,
 ): Promise<boolean> {
-  const saved = await attempt(
-    "portal_add_request_note",
+  const { requestId, note } = input;
+  const answer = await answerCommand(
     {
-      p_actor_email: actor.email,
-      p_request_id: input.requestId,
-      p_note: input.note,
-      p_note_length: input.note.length,
+      identity: "requests",
+      family: "request-note",
+      actor: { kind: "staff", id: actor.id },
+      key: `${requestId}:${input.idempotencyKey ?? randomUUID()}`,
+      intent: {
+        signing: { label: "request-note-command" },
+        fields: (sign) => ({ requestId, command: { kind: "add_note" }, noteHmac: sign(note) }),
+      },
+      reply: noteSchema,
+      allow: (member) => member !== null,
+      refusals: { forbidden: { ok: false }, conflict: { ok: false } },
+      decide: async ({ reader, tx, now }) => {
+        const request = await readRequest(reader, requestId);
+        if (request === null) return { refuse: { ok: false } };
+        const at = now.toISOString();
+        saveRequest(tx, request, withNote(request, { text: note, by: { id: actor.id }, at }));
+        return {
+          answer: { ok: true },
+          audit: {
+            action: "request.note",
+            effect: "U",
+            about: [`Task/${request.id}`],
+            details: { length: note.length },
+            patientId: request.patientId,
+          },
+        };
+      },
     },
-    z.unknown(),
-    db,
+    { pending: { ok: false }, unavailable: { ok: false } },
   );
-  return saved.ok;
+  return answer.ok;
 }

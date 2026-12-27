@@ -3,12 +3,16 @@ import "server-only";
 import { z } from "zod";
 
 import type { HomeLine } from "@/domains/requests/contract/home-line";
-import { fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
-import type { ServiceClient } from "@/platform/database/service-client";
+import { NO_STAFF, readStaffDirectory } from "@/domains/staff/server/staff-directory";
+import { recordAccess } from "@/platform/medplum/access-evidence";
+import { logFailure } from "@/platform/medplum/failure";
+import { consistently } from "@/platform/medplum/revision";
+import type { FhirReader } from "@/platform/medplum/search";
 import type { Actor } from "@/platform/session/auth";
+import { staffReader } from "@/platform/session/reader";
 
 import { lineFor } from "./home-line-for";
-import { fetchAttentiveOpenRows, fetchClosedRows, fetchWorkedRow } from "./queue";
+import { readClosedRows, readOpenRows, readWorkedRow } from "./queue";
 import type { QueueRow, WorkedQueueRow } from "./queue";
 
 /* Home's list: every open request in attention order, then the newest closed ones. Every
@@ -25,55 +29,65 @@ interface HomeList {
   readonly closedCapped: boolean;
 }
 
-function closedAsWorked(row: Readonly<QueueRow>): WorkedQueueRow {
-  return { ...row, bucket: "closed", lastActivityAt: null, lastActivityBy: null };
-}
-
-/* An address naming a request Home did not load, a closed one past the window that an
-   Activity row or an older link points at, still opens its record: that one request is read
-   and rides along. Null when it is already here, does not exist, or the read fails. */
-async function linkedRequest(
-  param: string | readonly string[] | undefined,
-  loaded: readonly Readonly<QueueRow>[],
-  now: Date,
-  db?: ServiceClient,
-): Promise<WorkedQueueRow | null> {
-  const id = z.uuid().safeParse(param);
-  if (!id.success || loaded.some((row) => row.id === id.data)) return null;
-  try {
-    const row = await fetchWorkedRow(id.data, now, db);
-    if (row === null) return null;
-    return row.status === "closed" ? closedAsWorked(row) : row;
-  } catch {
-    return null;
-  }
-}
+const closedAsWorked = (row: QueueRow): WorkedQueueRow => ({
+  ...row,
+  bucket: "closed",
+  lastActivityAt: null,
+  lastActivityBy: null,
+});
 
 /* The reads settle independently: a failed closed read narrows the list rather than blanking
-   it, and a failed name read shows staff emails instead of names. */
+   it, and a failed name read leaves out who last worked a request. */
+async function readRows(
+  reader: FhirReader,
+  linked: string | readonly string[] | undefined,
+  now: Date,
+) {
+  const staff = await readStaffDirectory(reader).catch((error: unknown) => {
+    logFailure("staff names", error);
+    return NO_STAFF;
+  });
+  const [open, closed] = await Promise.allSettled([
+    readOpenRows(reader, staff, now),
+    readClosedRows(reader, CLOSED_WINDOW),
+  ]);
+  if (open.status === "rejected") throw open.reason;
+  const closedRows = closed.status === "fulfilled" ? closed.value : [];
+  const loaded = [...open.value, ...closedRows];
+
+  /* An address naming a request Home did not load, a closed one past the window that an
+     Activity row or an older link points at, still opens its record: that one request is read
+     and rides along. Null when it is already here, does not exist, or the read fails. */
+  const id = z.uuid().safeParse(linked);
+  const extra =
+    !id.success || loaded.some((row) => row.id === id.data)
+      ? null
+      : await readWorkedRow(reader, id.data, staff, now).catch(() => null);
+  return {
+    names: staff.names,
+    closedCapped: closedRows.length === CLOSED_WINDOW,
+    rows: [
+      ...open.value,
+      ...closedRows.map((row) => closedAsWorked(row)),
+      ...(extra === null ? [] : [extra.status === "closed" ? closedAsWorked(extra) : extra]),
+    ],
+  };
+}
+
 export async function readHomeList(
   actor: Actor,
   { linked, now }: Readonly<{ linked: string | readonly string[] | undefined; now: Date }>,
-  db?: ServiceClient,
+  reader?: FhirReader,
 ): Promise<HomeList> {
-  const [openRead, closedRead, staffRead] = await Promise.allSettled([
-    fetchAttentiveOpenRows(actor, now, db),
-    fetchClosedRows(CLOSED_WINDOW, db),
-    fetchStaffNameMap(db),
-  ]);
-  const nameMap: ReadonlyMap<string, string> =
-    staffRead.status === "fulfilled" ? staffRead.value : new Map<string, string>();
-  const closedRows = closedRead.status === "fulfilled" ? closedRead.value : [];
-  const closedCapped = closedRows.length === CLOSED_WINDOW;
-  if (openRead.status === "rejected") return { lines: null, closedCapped };
-
-  const linkedRow = await linkedRequest(linked, [...openRead.value, ...closedRows], now, db);
-  return {
-    lines: [
-      ...openRead.value.map((row) => lineFor(row, now, nameMap)),
-      ...closedRows.map((row) => lineFor(closedAsWorked(row), now, nameMap)),
-      ...(linkedRow === null ? [] : [lineFor(linkedRow, now, nameMap)]),
-    ],
-    closedCapped,
-  };
+  try {
+    const fhir = reader ?? (await staffReader());
+    const { rows, names, closedCapped } = await consistently(fhir, async () =>
+      readRows(fhir, linked, now),
+    );
+    await recordAccess(actor.id, { action: "requests.list", count: rows.length });
+    return { lines: rows.map((row) => lineFor(row, now, names)), closedCapped };
+  } catch (error) {
+    logFailure("home list", error);
+    return { lines: null, closedCapped: false };
+  }
 }

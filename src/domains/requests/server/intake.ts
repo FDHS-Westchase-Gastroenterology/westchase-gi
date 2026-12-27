@@ -1,38 +1,47 @@
 import "server-only";
 
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 import { after } from "next/server";
 import { z } from "zod";
 
-import { createAppointmentNotificationEvents } from "@/domains/notifications/server/intake-notification";
-import type { NotificationEvent } from "@/domains/notifications/server/intake-notification";
+import { deliver, intendDelivery } from "@/domains/notifications/server/deliveries";
+import { readPractice, recipientsOf } from "@/domains/notifications/server/practice-recipients";
 import type { Locale } from "@/domains/practice/site";
 import {
   HONEYPOT_FIELD,
   INTAKE_RATE_LIMIT,
   requestInputSchema,
+  SUBMISSION_FIELD,
   zodFieldErrors,
 } from "@/domains/requests/contract/intake";
 import type { IntakeResponse } from "@/domains/requests/contract/intake";
-import { attempt } from "@/platform/database/call";
-import { gatePublicRateLimit } from "@/platform/database/rate-limit";
-import { retryingServiceClient, serviceClient } from "@/platform/database/service-client";
-import type { ServiceClient } from "@/platform/database/service-client";
 import { sendPortalEmail } from "@/platform/email/email-provider";
 import { portalUrl } from "@/platform/http/portal-url";
 import { asJsonObject, asJsonString } from "@/platform/json";
 import type { Json } from "@/platform/json";
+import { answerCommand } from "@/platform/medplum/command";
+import { issue, redeem } from "@/platform/store/confirmations";
+import { gatePublicRateLimit } from "@/platform/store/rate-limits";
+
+import { addRequest } from "./request-intake";
+import { verifySubmission } from "./submission";
 
 interface IntakeResult {
   response: IntakeResponse;
-  status: 200 | 201 | 400 | 429 | 503;
+  status: 200 | 201 | 400 | 409 | 429 | 503;
   receiptToken?: string;
 }
 
-const RECEIPT_TTL_MS = 15 * 60 * 1000;
-const RECEIPT_TOKEN_RE =
-  /^([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.([A-Za-z0-9_-]{43})$/;
+/** How long a sent form's confirmation page can be opened, once. */
+const CONFIRMATION = { purpose: "request-received", validSeconds: 15 * 60 } as const;
+
+const INTAKE_SIGNING = { label: "intake-command" } as const;
+
+const replySchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), requestId: z.string() }),
+  z.object({ ok: z.literal(false), code: z.enum(["conflict", "pending", "unavailable"]) }),
+]);
 
 function logOperationalFailure(
   event: string,
@@ -51,211 +60,110 @@ function honeypotIsFilled(value: Json | null): boolean {
   return honeypot !== null && honeypot.trim().length > 0;
 }
 
-function randomReceiptSecret(): string {
-  return randomBytes(32).toString("base64url");
-}
-
-function receiptTokenHash(secret: string): string {
-  return createHash("sha256").update(secret).digest("hex");
-}
-
-function decoyReceiptToken(): string {
-  return `${randomUUID()}.${randomReceiptSecret()}`;
-}
-
-async function issueRequestReceipt(
-  client: ServiceClient,
-  requestId: string,
-  locale: Locale,
-): Promise<string | undefined> {
-  const secret = randomReceiptSecret();
-
+/** The handle of the confirmation page. It names nothing, and works once. */
+async function issueReceipt(locale: Locale): Promise<string | undefined> {
   try {
-    const result = await client
-      .from("request_events")
-      .insert({
-        request_id: requestId,
-        type: "receipt",
-        status: "issued",
-        meta: {
-          locale,
-          token_hash: receiptTokenHash(secret),
-        },
-      })
-      .select("id")
-      .single();
-    const parsed = z.object({ id: z.string() }).safeParse(result.data);
-
-    if (result.error !== null || !parsed.success) {
-      logOperationalFailure("receipt issue failed", {
-        requestId,
-        code: result.error !== null ? result.error.code : "missing_row",
-      });
-      return undefined;
-    }
-
-    return `${parsed.data.id}.${secret}`;
+    return await issue(CONFIRMATION, locale);
   } catch {
-    logOperationalFailure("receipt issue failed", {
-      requestId,
-      code: "request_failed",
-    });
+    logOperationalFailure("receipt issue failed");
     return undefined;
   }
 }
 
 export async function consumeRequestReceipt(token: string, locale: Locale): Promise<boolean> {
-  const match = RECEIPT_TOKEN_RE.exec(token);
-  if (!match) return false;
-
-  const [, eventId, secret] = match;
-  let client: ServiceClient;
+  if (!/^[\w-]{43}$/u.test(token)) return false;
   try {
-    client = serviceClient();
+    return (await redeem(CONFIRMATION.purpose, token)) === locale;
   } catch {
-    logOperationalFailure("receipt consume unavailable");
-    return false;
-  }
-
-  try {
-    const { data, error } = await client
-      .from("request_events")
-      .update({ status: "consumed" })
-      .eq("id", eventId)
-      .eq("type", "receipt")
-      .eq("status", "issued")
-      .gt("created_at", new Date(Date.now() - RECEIPT_TTL_MS).toISOString())
-      .contains("meta", {
-        locale,
-        token_hash: receiptTokenHash(secret),
-      })
-      .select("id")
-      .maybeSingle();
-
-    if (error !== null) {
-      logOperationalFailure("receipt consume failed", {
-        code: error.code,
-      });
-      return false;
-    }
-
-    return data !== null;
-  } catch {
-    logOperationalFailure("receipt consume failed", {
-      code: "request_failed",
-    });
+    logOperationalFailure("receipt consume failed");
     return false;
   }
 }
 
-async function recordNotificationEvents(
-  client: ServiceClient,
-  requestId: string,
-  events: readonly NotificationEvent[],
-) {
-  if (events.length === 0) return;
+const refused = (
+  code: Exclude<IntakeResponse, { ok: true }>["code"],
+  status: IntakeResult["status"],
+): IntakeResult => ({ response: { ok: false, code }, status });
 
-  const { error } = await client.from("request_events").insert(events);
-  if (error !== null) {
-    logOperationalFailure("notification event write failed", {
-      requestId,
-      eventCount: events.length,
-      code: error.code,
-    });
-  }
-}
-
-const recipientSchema = z.object({ id: z.string(), email: z.string() });
-const outboxItemSchema = z.object({
-  id: z.string(),
-  notification_recipients: z.union([recipientSchema, z.array(recipientSchema)]).nullable(),
-});
-
-const OUTBOX_READ_DEADLINE_MS = 15_000;
-
-async function notifyActiveRecipients(client: ServiceClient, requestId: string) {
-  // The request is already saved and nothing else sends this email, so keep postgrest-js's
-  // Longer retry schedule on a dedicated client with one outer deadline (no double-retry).
-  const { data, error } = await retryingServiceClient()
-    .from("notification_outbox")
-    .select("id, delivery_key, recipient_id, notification_recipients(id,email)")
-    .eq("request_id", requestId)
-    .eq("status", "pending")
-    .abortSignal(AbortSignal.timeout(OUTBOX_READ_DEADLINE_MS));
-
-  if (error !== null) {
-    logOperationalFailure("recipient lookup failed", {
-      requestId,
-      code: error.code,
-    });
-    return;
-  }
-
-  const items = z.array(outboxItemSchema).safeParse(data);
-  if (!items.success || items.data.length === 0) return;
-
-  const recipients = items.data.flatMap((item) => {
-    const recipient = Array.isArray(item.notification_recipients)
-      ? item.notification_recipients.at(0)
-      : item.notification_recipients;
-    return recipient === undefined || recipient === null ? [] : [recipient];
-  });
-  if (recipients.length === 0) return;
-
-  const adminUrl = portalUrl("/admin");
-  if (adminUrl === null || adminUrl === "") {
-    logOperationalFailure("portal URL unavailable", { requestId });
-  }
-
-  const events = await createAppointmentNotificationEvents(
-    sendPortalEmail,
-    requestId,
-    recipients,
-    adminUrl,
-  );
-
-  await recordNotificationEvents(client, requestId, events);
-  await Promise.all(
-    items.data.map((item, index) => {
-      const event = events.at(index);
-      const accepted = event?.status === "accepted";
-      const failedReason =
-        event?.status === "failed" && "reason" in event.meta ? event.meta.reason : null;
-      return client
-        .from("notification_outbox")
-        .update({
-          status: accepted ? "delivered" : "failed",
-          attempts: 1,
-          normalized_outcome: accepted
-            ? "accepted"
-            : failedReason === "timed_out"
-              ? "timeout"
-              : (failedReason ?? "transport_failure"),
-          delivered_at: accepted ? new Date().toISOString() : null,
-        })
-        .eq("id", item.id)
-        .eq("status", "pending");
-    }),
+/** Saves what a form sent, once for each form, with the messages staff will get about it. */
+async function saveRequest(
+  submission: string,
+  input: z.output<typeof requestInputSchema>,
+): Promise<z.output<typeof replySchema>> {
+  return answerCommand(
+    {
+      identity: "intake-writer",
+      reads: "intake-resolver",
+      family: "intake",
+      actor: { kind: "service", name: "website" },
+      key: submission,
+      intent: {
+        signing: INTAKE_SIGNING,
+        // The words are signed one by one, so none of them reaches the signed intent.
+        fields: (sign) => ({
+          command: {
+            kind: "receive_request",
+            name: sign(input.name),
+            phone: sign(input.phone),
+            email: sign(input.email),
+            message: sign(input.message ?? ""),
+            location: input.location,
+            time: input.time,
+            locale: input.locale,
+            sourcePath: input.sourcePath,
+          },
+        }),
+      },
+      reply: replySchema,
+      allow: (member) => member === null,
+      refusals: {
+        forbidden: { ok: false, code: "unavailable" },
+        conflict: { ok: false, code: "conflict" },
+      },
+      decide: async ({ reader, tx, now }) => {
+        const practice = await readPractice(reader);
+        const recipients = recipientsOf(practice).filter((recipient) => recipient.active);
+        const task = addRequest(tx, { ...input, takenBy: null }, now);
+        for (const recipient of recipients) {
+          intendDelivery(tx, {
+            task,
+            practiceId: practice.id,
+            recipient,
+            at: now.toISOString(),
+          });
+        }
+        return {
+          answer: { ok: true, requestId: task },
+          audit: {
+            action: "request.receive",
+            effect: "C",
+            about: [task],
+            details: { origin: "website", notices: recipients.length },
+          },
+        };
+      },
+    },
+    { pending: { ok: false, code: "pending" }, unavailable: { ok: false, code: "unavailable" } },
   );
 }
 
 /**
  * Stores a patient's request and answers. The staff emails go out through `defer`, which runs
  * them once the reply has been sent, so the patient never waits for the email provider. A
- * server killed in between leaves the outbox rows `pending`; Home counts those as delivery
- * trouble (`deliveryTroubleFilter`). `after` throws outside a request, so tests pass their own.
+ * server killed in between leaves the deliveries waiting for the worker's next round, and Home
+ * counts the late ones. `after` throws outside a request, so tests pass their own.
  */
 export async function processIntake(
   rawInput: Json | null,
   headers: Headers,
-  issueReceipt = false,
+  withReceipt = false,
   defer: (task: () => Promise<void>) => void = after,
 ): Promise<IntakeResult> {
   if (honeypotIsFilled(rawInput)) {
     return {
-      response: { ok: true, id: randomUUID() },
+      response: { ok: true },
       status: 200,
-      receiptToken: issueReceipt ? decoyReceiptToken() : undefined,
+      receiptToken: withReceipt ? randomBytes(32).toString("base64url") : undefined,
     };
   }
 
@@ -271,47 +179,28 @@ export async function processIntake(
     };
   }
 
+  const submission = verifySubmission(asJsonObject(rawInput)?.[SUBMISSION_FIELD]);
+  if (!submission.ok) {
+    if (submission.code === "unavailable") logOperationalFailure("submission key unavailable");
+    return refused(submission.code, submission.code === "expired" ? 409 : 503);
+  }
+
   const gated = await gatePublicRateLimit(INTAKE_RATE_LIMIT, headers, logOperationalFailure);
   if (!gated.ok) {
-    return {
-      response: { ok: false, code: gated.status === 429 ? "rate_limited" : "unavailable" },
-      status: gated.status,
-    };
+    return refused(gated.status === 429 ? "rate_limited" : "unavailable", gated.status);
   }
-  const { client } = gated;
 
   const input = parsed.data;
-  const inserted = await attempt(
-    "portal_create_request_with_outbox",
-    {
-      p_request: {
-        name: input.name,
-        phone: input.phone,
-        email: input.email !== "" ? input.email : null,
-        location: input.location,
-        preferred_time: input.time,
-        message: input.message !== undefined && input.message !== "" ? input.message : null,
-        locale: input.locale,
-        source_path: input.sourcePath,
-      },
-    },
-    z.string(),
-    client,
-  );
-  if (!inserted.ok) {
-    logOperationalFailure("request insert failed", {
-      code: inserted.sqlstate === "" ? "missing_row" : inserted.sqlstate,
-    });
-    return {
-      response: { ok: false, code: "unavailable" },
-      status: 503,
-    };
+  const saved = await saveRequest(submission.id, input);
+  if (!saved.ok) {
+    if (saved.code !== "conflict") {
+      logOperationalFailure("request was not confirmed", { code: saved.code });
+    }
+    return refused(saved.code, saved.code === "conflict" ? 409 : 503);
   }
 
-  const requestId = inserted.value;
-  const receiptToken = issueReceipt
-    ? await issueRequestReceipt(client, requestId, input.locale)
-    : undefined;
+  const { requestId } = saved;
+  const receiptToken = withReceipt ? await issueReceipt(input.locale) : undefined;
 
   // The durable request is authoritative; notification failures never
   // Downgrade the accepted response. The task catches its own errors because
@@ -319,7 +208,9 @@ export async function processIntake(
   try {
     defer(async () => {
       try {
-        await notifyActiveRecipients(client, requestId);
+        const link = portalUrl("/admin");
+        if (link === null) logOperationalFailure("portal URL unavailable", { requestId });
+        await deliver({ sendEmail: sendPortalEmail, portalUrl: link }, { requestId });
       } catch {
         logOperationalFailure("notification fan-out failed", { requestId });
       }
@@ -328,9 +219,5 @@ export async function processIntake(
     logOperationalFailure("notification scheduling failed", { requestId });
   }
 
-  return {
-    response: { ok: true, id: requestId },
-    status: 201,
-    receiptToken,
-  };
+  return { response: { ok: true }, status: 201, receiptToken };
 }

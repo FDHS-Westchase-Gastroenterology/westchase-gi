@@ -1,7 +1,6 @@
 // The appointment request a patient sends. The patient form and the intake
 // Route both validate against this schema. Field names are the wire format
-// (camelCase); the server maps time -> preferred_time and sourcePath ->
-// Source_path when it writes the row.
+// (camelCase).
 
 import { z } from "zod";
 
@@ -25,7 +24,7 @@ export type RequestTime = (typeof REQUEST_TIMES)[number];
  * phone >= 10 digits once formatting is stripped, email optional but exactly
  * one practical mailbox when present (many patients 65+ have no email; phone
  * is the callback channel). Every free-text field has a shared
- * client/server/database cap. The honeypot field (HONEYPOT_FIELD) is
+ * client/server cap. The honeypot field (HONEYPOT_FIELD) is
  * deliberately NOT part of this schema —
  * the route inspects and discards it before validation.
  */
@@ -77,7 +76,8 @@ export type CreateStaffRequestResult =
   | { ok: true; requestId: string; name: string }
   | {
       ok: false;
-      code: "validation" | "conflict" | "unavailable";
+      /** `pending` may have been saved: sending it again with its key finds out. */
+      code: "validation" | "conflict" | "pending" | "unavailable";
       /** Submitted values survive validation and ambiguous failures. */
       values: StaffRequestDraft;
       /** Reuse on every retry so an ambiguous response cannot duplicate work. */
@@ -85,11 +85,21 @@ export type CreateStaffRequestResult =
       fieldErrors?: Partial<Record<IntakeField, string>>;
     };
 
-const INTAKE_FAILURE_CODES = ["validation", "rate_limited", "unavailable"] as const;
+const INTAKE_FAILURE_CODES = [
+  "validation",
+  "rate_limited",
+  "unavailable",
+  /** The form was open too long, or its identity is not one this server gave out. */
+  "expired",
+  /** This form already sent something else. */
+  "conflict",
+  /** It may have been saved. Sending the same form again finds out, and never saves it twice. */
+  "pending",
+] as const;
 
 /** The only response shapes POST /api/requests may produce. */
 export const intakeResponseSchema = z.union([
-  z.object({ ok: z.literal(true), id: z.string() }),
+  z.object({ ok: z.literal(true) }),
   z.object({
     ok: z.literal(false),
     code: z.enum(INTAKE_FAILURE_CODES),
@@ -123,7 +133,10 @@ export function receiptPath(locale: Locale): string {
 /** Honeypot input name — filled means bot; drop silently, persist nothing. */
 export const HONEYPOT_FIELD = "company";
 
-/** Shared Postgres-backed intake rate limit. */
+/** The hidden field that says which form this is, so that sending it twice saves it once. */
+export const SUBMISSION_FIELD = "submission";
+
+/** How often one address may send the form. */
 export const INTAKE_RATE_LIMIT = {
   domain: "wgi:intake-rate-limit:client:v1\0",
   limit: 5,

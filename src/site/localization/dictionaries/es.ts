@@ -479,7 +479,13 @@ export const es: Dictionary = {
         "Su solicitud no se guardó. Por favor llame o envíe un mensaje de texto a nuestra oficina; con gusto le ayudaremos directamente.",
       unknownHeading: "No estamos seguros de que su solicitud se haya enviado",
       unknownBody:
-        "Llámenos o envíenos un mensaje de texto para confirmar antes de enviarla de nuevo.",
+        "Envíe el formulario otra vez, sin cambiarlo, y lo comprobaremos. No se creará una segunda solicitud. También puede llamarnos o enviarnos un mensaje de texto.",
+      expiredHeading: "Esta página estuvo abierta mucho tiempo",
+      expiredBody:
+        "Su solicitud no se guardó. Por favor envíela de nuevo, o llámenos o envíenos un mensaje de texto.",
+      conflictHeading: "Este formulario ya se envió",
+      conflictBody:
+        "Tenemos su primera solicitud, así que estos cambios no se guardaron. Por favor llámenos o envíenos un mensaje de texto para cambiarla.",
     },
   },
 
@@ -490,6 +496,8 @@ export const es: Dictionary = {
     failureHeading: "No pudimos enviar su solicitud",
     failureBody:
       "Su solicitud no se guardó. Llame o envíe un texto a nuestra oficina para que podamos ayudarle.",
+    unknownBody:
+      "Llámenos o envíenos un mensaje de texto para confirmar antes de enviarla de nuevo.",
     contactLine: "Llámenos o envíenos un texto:",
   },
 };

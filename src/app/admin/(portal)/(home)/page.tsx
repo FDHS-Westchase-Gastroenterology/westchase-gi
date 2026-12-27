@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { countUndelivered } from "@/domains/notifications/server/intake-notification";
+import { countUndelivered } from "@/domains/notifications/server/deliveries";
 import { readHomeList } from "@/domains/requests/server/home-list";
 import { requireRole } from "@/platform/session/auth";
+import { staffReader } from "@/platform/session/reader";
 import { fullDay, practiceMinute } from "@/platform/time/week-calendar";
 import { PortalReleaseHomeAnnouncement } from "@/portal/parts/shell/releases/portal-release-briefing";
 import { HomeWorkbench } from "@/portal/screens/home/dashboard/home-workbench";
@@ -50,7 +51,7 @@ export default async function AdminHomePage({
      suppresses itself instead of blanking the work. */
   const [list, undelivered] = await Promise.all([
     readHomeList(session, { linked: request, now }),
-    countUndelivered(now),
+    staffReader().then(async (reader) => countUndelivered(reader, now)),
   ]);
 
   return (

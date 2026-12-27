@@ -18,7 +18,7 @@ export const RECIPIENT_CONFIRMATION_BODY = [
 
 export type UpdateRecipientLabelResult =
   | { ok: true }
-  | { ok: false; code: "invalid" | "not_found" | "unavailable" };
+  | { ok: false; code: "invalid" | "not_found" | "pending" | "unavailable" };
 
 export interface RecipientFailure {
   ok: false;
@@ -32,6 +32,8 @@ export type RecipientFailureCode =
   | "conflict"
   | "none_on"
   | "limit"
+  /** It may have been saved. The list says so once it can be read again. */
+  | "pending"
   | "unavailable";
 
 export type RecipientResult = { ok: true } | RecipientFailure;

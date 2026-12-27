@@ -31,6 +31,12 @@ export function RecordNoteComposer({
 }: Readonly<{ requestId: string; onAdded: () => void }>) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
+  /* The same words sent again, after an answer that never came, are the same note. */
+  const [key, setKey] = useState(() => crypto.randomUUID());
+  const rewrite = (words: string) => {
+    setDraft(words);
+    setKey(crypto.randomUUID());
+  };
   const [feedback, formAction, pending] = useActionState(
     async (previous: Readonly<AddRequestNoteResult> | null, formData: FormData) => {
       const attempt = addRequestNote(previous, formData);
@@ -47,7 +53,7 @@ export function RecordNoteComposer({
       const result = await attempt;
       if (result.ok) {
         setOpen(false);
-        setDraft("");
+        rewrite("");
         onAdded();
       }
       return result;
@@ -61,7 +67,7 @@ export function RecordNoteComposer({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) setDraft("");
+        if (!next) rewrite("");
       }}
     >
       <PopoverTrigger
@@ -73,6 +79,7 @@ export function RecordNoteComposer({
         <form action={formAction} className="flex flex-col gap-3 p-4">
           <PopoverTitle>Add a note</PopoverTitle>
           <input type="hidden" name="requestId" value={requestId} />
+          <input type="hidden" name="idempotencyKey" value={key} />
           <Field name="note" invalid={failure !== null} className="gap-3">
             <FieldLabel className="sr-only">Note</FieldLabel>
             <Textarea
@@ -83,7 +90,7 @@ export function RecordNoteComposer({
               readOnly={pending}
               placeholder="What should the next staff member know?"
               data-ui-redact="staff-note"
-              onValueChange={setDraft}
+              onValueChange={rewrite}
             />
             <FieldDescription className="wgi-note-guidance">
               Keep medical details in the clinical record.
@@ -100,7 +107,7 @@ export function RecordNoteComposer({
               disabled={pending}
               onClick={() => {
                 setOpen(false);
-                setDraft("");
+                rewrite("");
               }}
             >
               Cancel
