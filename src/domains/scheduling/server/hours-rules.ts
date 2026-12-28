@@ -28,6 +28,12 @@ export const windowOn = (
   { openMinute, closeMinute }: Pick<OfficeDay, "closeMinute" | "openMinute">,
 ): Span => ({ from: instantAt(date, openMinute), until: instantAt(date, closeMinute) });
 
+/** When a visit that starts at an instant takes place. */
+export const visitAt = (
+  startsAt: number,
+  { durationMinutes }: Pick<Timing, "durationMinutes">,
+): Span => ({ from: startsAt, until: startsAt + durationMinutes * MINUTE_MS });
+
 /** What a visit takes of its provider's time: itself, and what is kept clear around it. */
 export const reservationFor = (
   startsAt: number,

@@ -6,7 +6,7 @@ import { idFrom } from "@/platform/medplum/fhir";
 import { IDENTIFIER, PRACTICE, SYSTEM } from "@/platform/medplum/names";
 import { token } from "@/platform/medplum/search";
 import type { FhirReader, SearchParams } from "@/platform/medplum/search";
-import { dayEnd, dayStart, MINUTE_MS } from "@/platform/time/practice-clock";
+import { DAY_MS, dayEnd, dayStart, isoAt, MINUTE_MS } from "@/platform/time/practice-clock";
 
 import type { Hours } from "./model";
 import { fromClosureSlot, fromExceptionSlot } from "./records/calendar-slots";
@@ -78,6 +78,17 @@ export async function readPractice(reader: FhirReader): Promise<Practice> {
   return { configuration, offices, providers, types };
 }
 
+/** The office, provider or type a visit names, which is always there. */
+export const known = <T extends { readonly id: string }>(items: readonly T[], id: string): T => {
+  const found = items.find((item) => item.id === id);
+  if (found === undefined) throw new MedplumFailure("integrity");
+  return found;
+};
+
+/** The providers whose time can be booked, in the order staff gave them. */
+export const bookableProviders = ({ providers }: Pick<Practice, "providers">) =>
+  inOrder(providers.filter(({ active, bookable }) => active && bookable));
+
 const byName = (a: { readonly name: string }, b: { readonly name: string }) => {
   const [left, right] = [a.name.toLowerCase(), b.name.toLowerCase()];
   return left < right ? -1 : left > right ? 1 : 0;
@@ -130,12 +141,10 @@ export interface Range {
   readonly until?: number;
 }
 
-const iso = (instant: number) => new Date(instant).toISOString();
-
 /** Search parameters for what overlaps a range. */
 const overlapping = ({ from, until }: Range, start: string): SearchParams => ({
-  ...(until === undefined ? {} : { [start]: `lt${iso(until)}` }),
-  end: `gt${iso(from)}`,
+  ...(until === undefined ? {} : { [start]: `lt${isoAt(until)}` }),
+  end: `gt${isoAt(from)}`,
 });
 
 /** What single days change about the weekly hours. */
@@ -213,8 +222,6 @@ export async function readVisits(
     .map((appointment) => fromAppointment(appointment))
     .toSorted((a, b) => a.startsAt.localeCompare(b.startsAt) || byId(a, b));
 }
-
-const DAY_MS = 1440 * MINUTE_MS;
 
 /** What is on the calendar around some dates. */
 export interface Calendar extends Changes {

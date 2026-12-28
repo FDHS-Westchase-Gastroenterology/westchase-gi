@@ -10,6 +10,7 @@ import type { Office } from "@/domains/scheduling/server/records/office-record";
 import type { Provider } from "@/domains/scheduling/server/records/provider-record";
 import type { VisitType } from "@/domains/scheduling/server/records/visit-type-record";
 import type { FhirReader } from "@/platform/medplum/search";
+import { overlaps } from "@/platform/time/intervals";
 import { dayEnd, dayStart } from "@/platform/time/practice-clock";
 
 /** The dates a view covers, both included. */
@@ -25,7 +26,7 @@ export function isAt(
   calendar: Calendar,
   { first, last }: Dates,
 ): boolean {
-  const [from, until] = [dayStart(first), dayEnd(last)];
+  const span = { from: dayStart(first), until: dayEnd(last) };
   return (
     provider.hours.some(
       (row) =>
@@ -37,8 +38,7 @@ export function isAt(
       (exception) =>
         exception.kind === "available" &&
         exception.officeId === officeId &&
-        exception.from < until &&
-        exception.until > from,
+        overlaps(exception, span),
     )
   );
 }

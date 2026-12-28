@@ -11,7 +11,7 @@ import type {
 } from "@/domains/scheduling/contract/read-contracts";
 import { refused } from "@/domains/scheduling/server/calendar/grid-parts";
 import { heldBy } from "@/domains/scheduling/server/discovery";
-import { readPractice } from "@/domains/scheduling/server/practice";
+import { known, readPractice } from "@/domains/scheduling/server/practice";
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
 import { authorEmail, readStaffDirectory } from "@/domains/staff/server/staff-directory";
 import type { StaffDirectory } from "@/domains/staff/server/staff-directory";
@@ -118,16 +118,7 @@ async function assemble(reader: FhirReader, id: string): Promise<AppointmentRead
     readVisitChanges(reader, id),
     readStaffDirectory(reader),
   ]);
-  const provider = practice.providers.find(({ id: one }) => one === visit.providerId);
-  const office = practice.offices.find(({ id: one }) => one === visit.officeId);
-  const type = practice.types.find(({ id: one }) => one === visit.typeId);
-  if (
-    stored === null ||
-    provider === undefined ||
-    office === undefined ||
-    type === undefined ||
-    changes.at(0)?.version !== visit.version
-  ) {
+  if (stored === null || changes.at(0)?.version !== visit.version) {
     throw new MedplumFailure("integrity");
   }
   const patient = fromPatient(stored);
@@ -142,9 +133,9 @@ async function assemble(reader: FhirReader, id: string): Promise<AppointmentRead
       ...snapshot(visit),
       patientName: patient.name,
       patientPhone: patient.phone,
-      providerName: provider.name,
-      locationName: office.name,
-      appointmentTypeName: type.name,
+      providerName: known(practice.providers, visit.providerId).name,
+      locationName: known(practice.offices, visit.officeId).name,
+      appointmentTypeName: known(practice.types, visit.typeId).name,
     },
     request: managed === null ? null : requestAnswer(managed.id, managed),
     history: { items, total: changes.length },

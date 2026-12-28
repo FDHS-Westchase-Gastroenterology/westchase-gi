@@ -11,7 +11,7 @@ import type {
 } from "@/domains/patients/contract";
 import { fromTask, REQUEST_TASKS } from "@/domains/requests/server/request-task";
 import type { StoredRequest } from "@/domains/requests/server/request-task";
-import { readPractice } from "@/domains/scheduling/server/practice";
+import { known, readPractice } from "@/domains/scheduling/server/practice";
 import type { Practice } from "@/domains/scheduling/server/practice";
 import { fromAppointment, HELD_STATUSES } from "@/domains/scheduling/server/records/visit-record";
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
@@ -173,12 +173,9 @@ function linksPage(
 
 /** A visit with the names it is listed under. */
 export function named(visit: Visit, { providers, offices, types }: Practice): PatientVisit {
-  const provider = providers.find(({ id }) => id === visit.providerId);
-  const office = offices.find(({ id }) => id === visit.officeId);
-  const type = types.find(({ id }) => id === visit.typeId);
-  if (provider === undefined || office === undefined || type === undefined) {
-    throw new MedplumFailure("integrity");
-  }
+  const provider = known(providers, visit.providerId);
+  const office = known(offices, visit.officeId);
+  const type = known(types, visit.typeId);
   return {
     id: visit.id,
     startsAt: visit.startsAt,

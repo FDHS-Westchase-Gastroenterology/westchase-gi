@@ -4,7 +4,7 @@ import type { SettingsConflict } from "@/domains/scheduling/contract/settings-co
 import { heldBy } from "@/domains/scheduling/server/discovery";
 import { allows } from "@/domains/scheduling/server/hours-rules";
 import type { Hours, VisitStatus } from "@/domains/scheduling/server/model";
-import { listNameOf, readPatientNames } from "@/domains/scheduling/server/practice";
+import { known, listNameOf, readPatientNames } from "@/domains/scheduling/server/practice";
 import type { Practice } from "@/domains/scheduling/server/practice";
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
 import { MedplumFailure } from "@/platform/medplum/failure";
@@ -37,12 +37,6 @@ export const strandedBy = (
       !allows(after, visit.officeId, heldBy(visit)),
   );
 
-const named = <T extends { readonly id: string }>(items: readonly T[], id: string): T => {
-  const found = items.find((item) => item.id === id);
-  if (found === undefined) throw new MedplumFailure("integrity");
-  return found;
-};
-
 /** Visits as staff read them in a list, soonest first. */
 export async function describe(
   reader: FhirReader,
@@ -56,7 +50,7 @@ export async function describe(
     .map((visit) => {
       const patientName = names.get(visit.patientId);
       if (patientName === undefined) throw new MedplumFailure("integrity");
-      const type = named(types, visit.typeId);
+      const type = known(types, visit.typeId);
       return {
         id: visit.id,
         version: String(visit.version),
@@ -65,8 +59,8 @@ export async function describe(
         date: practiceDate(new Date(visit.startsAt)),
         appointmentType: type.name,
         appointmentTypeIcon: type.icon,
-        locationName: named(offices, visit.officeId).name,
-        providerName: named(providers, visit.providerId).name,
+        locationName: known(offices, visit.officeId).name,
+        providerName: known(providers, visit.providerId).name,
         patientName,
         patientListName: listNameOf(patientName),
         visit,

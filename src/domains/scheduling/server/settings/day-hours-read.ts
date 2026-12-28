@@ -9,10 +9,10 @@ import type {
 import { dayLayer, isValidOn, rowsOn } from "@/domains/scheduling/server/hours-rules";
 import type { Hours, HoursRow } from "@/domains/scheduling/server/model";
 import {
+  bookableProviders,
   closedDates,
   hoursOf,
   inNameOrder,
-  inOrder,
   listNameOf,
   readCalendar,
   readPatientNames,
@@ -128,9 +128,7 @@ async function assemble(reader: FhirReader, date: string): Promise<DayHoursOutco
   const now = new Date();
   const practice = await readPractice(reader);
   const calendar = await readCalendar(reader, practice, { first: date, last: date });
-  const providers = inOrder(
-    practice.providers.filter(({ active, bookable }) => active && bookable),
-  );
+  const providers = bookableProviders(practice);
   const visits = calendar.visits.filter(
     (visit) =>
       wallTime(Date.parse(visit.startsAt)).date === date &&

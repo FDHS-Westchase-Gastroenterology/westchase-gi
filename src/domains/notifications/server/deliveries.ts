@@ -26,6 +26,7 @@ import { IDENTIFIER, SYSTEM } from "@/platform/medplum/names";
 import { assertWritable, readRevision } from "@/platform/medplum/revision";
 import { FhirReader } from "@/platform/medplum/search";
 import { Transaction } from "@/platform/medplum/transaction";
+import { DAY_MS } from "@/platform/time/practice-clock";
 
 import { NOTIFICATION_SUBJECT, notificationText } from "./messages";
 import { readPractice, recipientsOf } from "./practice-recipients";
@@ -383,7 +384,6 @@ export async function deliver(
 /* A send settles within seconds of the request. One still waiting after this long lost its
    server before the send, or before the outcome was saved. */
 const PENDING_GRACE_MS = 5 * 60_000;
-const DAY_MS = 86_400_000;
 
 const isTrouble = ({ state, intendedAt, dueAt, settledAt }: Delivery, now: Date) => {
   // A record can be younger than what it tells of, once it was moved here from elsewhere.

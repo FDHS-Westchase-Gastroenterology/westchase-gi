@@ -2,7 +2,7 @@ import "server-only";
 
 import { fromPatient } from "@/domains/patients/server/patient-record";
 import { heldBy } from "@/domains/scheduling/server/discovery";
-import { allows, reservationFor } from "@/domains/scheduling/server/hours-rules";
+import { allows, reservationFor, visitAt } from "@/domains/scheduling/server/hours-rules";
 import type { Timing } from "@/domains/scheduling/server/model";
 import {
   closedDates,
@@ -155,14 +155,9 @@ export async function reserve(
     return refuse("time_unavailable");
   }
 
-  const visit = reservationFor(startsAt, {
-    ...timing,
-    bufferBeforeMinutes: 0,
-    bufferAfterMinutes: 0,
-  });
   const clashes = await readClashes(reader, provider, {
     reservation,
-    visit,
+    visit: visitAt(startsAt, timing),
     patientId: target.patientId,
     movedId,
   });

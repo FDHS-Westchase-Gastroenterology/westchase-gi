@@ -14,7 +14,7 @@ import {
 } from "@/platform/time/practice-clock";
 import { addDays } from "@/platform/time/week-calendar";
 
-import { reservationFor, takenAt, windowOn, rowsOn } from "./hours-rules";
+import { reservationFor, rowsOn, takenAt, visitAt, windowOn } from "./hours-rules";
 import type { Hours, Timing } from "./model";
 import { marksOn, startsAt } from "./openings";
 import type { Office } from "./records/office-record";
@@ -135,7 +135,7 @@ function expected(
     .flatMap((date) => marksOn(date, bookingInterval))
     .filter((mark) => {
       const reservation = reservationFor(mark, type);
-      const visit = { from: mark, until: mark + type.durationMinutes * MINUTE_MS };
+      const visit = visitAt(mark, type);
       return (
         open.some((window) => holds(window, reservation)) &&
         !taken.some((span) => overlaps(span, reservation)) &&

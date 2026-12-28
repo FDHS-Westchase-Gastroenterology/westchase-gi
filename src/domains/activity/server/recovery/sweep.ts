@@ -13,7 +13,7 @@ import { token } from "@/platform/medplum/search";
 import { checkpoints } from "@/platform/store/checkpoints";
 import { operationLedger } from "@/platform/store/operations";
 import type { Operation } from "@/platform/store/operations";
-import { HOUR_MS, MINUTE_MS } from "@/platform/time/practice-clock";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "@/platform/time/practice-clock";
 
 import { checkCalendar } from "./calendar-checks";
 import { checkEvidence } from "./evidence-checks";
@@ -30,7 +30,6 @@ import type { Finding, StoredCase } from "./recovery-case";
 
 const FAMILY = "reconciliation";
 const CHECKPOINT = "reconciliation";
-const DAY_MS = 24 * HOUR_MS;
 /** Past the time any command may still be saved, by clocks that may be a minute apart. */
 const ABANDONED_MS = COMMIT_WINDOW_MS + MINUTE_MS;
 /** How far a sweep looks behind the one before it, for clocks that disagree. */

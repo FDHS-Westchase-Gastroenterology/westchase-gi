@@ -2,6 +2,7 @@ import "server-only";
 
 import { SYSTEM } from "@/platform/medplum/names";
 import type { FhirReader } from "@/platform/medplum/search";
+import { DAY_MS } from "@/platform/time/practice-clock";
 
 import { fromTask, REQUEST_TASKS } from "./request-task";
 import type { StoredRequest } from "./request-task";
@@ -10,7 +11,6 @@ import type { StoredRequest } from "./request-task";
    names; nothing here or in any job removes a record. A request that is open, held, unclassified
    or missing one of its times is protected, and so stays out of the eligible ones. */
 
-const DAY_MS = 86_400_000;
 const UNCONVERTED_DAYS = 180;
 
 export interface RetentionPreview {

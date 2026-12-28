@@ -10,6 +10,7 @@ import { asJsonArray, asJsonObject } from "@/platform/json";
 import type { Json, JsonObject } from "@/platform/json";
 import { refuse } from "@/platform/medplum/command";
 import type { CommandState } from "@/platform/medplum/command";
+import { isoAt } from "@/platform/time/practice-clock";
 
 /* What every change to the settings has in common: what it is decided from, and what it leaves for
    its answer, its receipt and the activity log. */
@@ -96,14 +97,12 @@ export const preview = (
   refuse: { ok: true, dryRun: true, entity, id, version: String(version), ...found },
 });
 
-const iso = (instant: number) => new Date(instant).toISOString();
-
 const exceptionFacts = ({ id, officeId, kind, from, until, reason }: Exception): JsonObject => ({
   id,
   locationId: officeId,
   kind,
-  startsAt: iso(from),
-  endsAt: iso(until),
+  startsAt: isoAt(from),
+  endsAt: isoAt(until),
   reason,
 });
 

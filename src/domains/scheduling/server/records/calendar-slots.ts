@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { TIME_OFF_REASONS } from "@/domains/scheduling/contract/settings-contracts";
-import { reservationFor } from "@/domains/scheduling/server/hours-rules";
+import { reservationFor, visitAt } from "@/domains/scheduling/server/hours-rules";
 import type { Closure, Exception, Timing } from "@/domains/scheduling/server/model";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import {
@@ -59,11 +59,7 @@ export function reservationSlots(
   timing: Timing,
 ): readonly Slot[] {
   const held = reservationFor(startsAt, timing);
-  const visit = reservationFor(startsAt, {
-    ...timing,
-    bufferBeforeMinutes: 0,
-    bufferAfterMinutes: 0,
-  });
+  const visit = visitAt(startsAt, timing);
   const preparation = (span: Span, comment: string) =>
     span.from === span.until
       ? []

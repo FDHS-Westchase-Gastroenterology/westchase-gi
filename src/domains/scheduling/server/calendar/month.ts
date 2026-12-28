@@ -14,13 +14,13 @@ import type {
   monthSummaryOutcomeSchema,
 } from "@/domains/scheduling/contract/read-contracts";
 import { openTimes } from "@/domains/scheduling/server/discovery";
-import { givenAt, workingAt } from "@/domains/scheduling/server/hours-rules";
+import { givenAt, visitAt, workingAt } from "@/domains/scheduling/server/hours-rules";
 import { inTurn } from "@/domains/scheduling/server/openings";
 import {
+  bookableProviders,
   closedDates,
   hoursOf,
   inNameOrder,
-  inOrder,
   readCalendar,
   readPractice,
   readVisits,
@@ -35,19 +35,11 @@ import type { FhirReader } from "@/platform/medplum/search";
 import { readerOf } from "@/platform/session/answer-read";
 import { joined, overlaps } from "@/platform/time/intervals";
 import type { Span } from "@/platform/time/intervals";
-import { datesBetween, dayEnd, dayStart, isoAt, MINUTE_MS } from "@/platform/time/practice-clock";
+import { datesBetween, dayEnd, dayStart, isoAt } from "@/platform/time/practice-clock";
+import { PRACTICE_TIME_ZONE } from "@/platform/time/time";
 import { addDays, practiceDate } from "@/platform/time/week-calendar";
 
-import {
-  clock,
-  dateOf,
-  PRACTICE_ZONE,
-  refused,
-  summaryOf,
-  visitDate,
-  wasSeen,
-  workedOn,
-} from "./grid-parts";
+import { clock, dateOf, refused, summaryOf, visitDate, wasSeen, workedOn } from "./grid-parts";
 import { isAt, queryFor, readOpenings } from "./openings-read";
 import type { Dates, Openings } from "./openings-read";
 
@@ -132,9 +124,7 @@ async function assembleSummary(reader: FhirReader, month: string): Promise<Summa
   if (reference === null) return refused("type_unavailable");
   const dates = datesOf(month);
   const calendar = await readCalendar(reader, practice, dates);
-  const providers = inOrder(
-    practice.providers.filter(({ active, bookable }) => active && bookable),
-  );
+  const providers = bookableProviders(practice);
   const openings = await readOpenings(reader, practice, calendar, {
     providers,
     dates,
@@ -145,7 +135,7 @@ async function assembleSummary(reader: FhirReader, month: string): Promise<Summa
     observedAt: now.toISOString(),
     today,
     month,
-    timeZone: PRACTICE_ZONE,
+    timeZone: PRACTICE_TIME_ZONE,
     referenceType: timed(reference),
     days: datesBetween(dates.first, dates.last).map((date) =>
       summarize(practice, calendar, { date, today, providers, openings }),
@@ -264,14 +254,10 @@ async function assembleAvailability(
   if (offices.length === 0) return refused("location_unavailable");
 
   const calendar = await readCalendar(reader, practice, dates);
-  const chosen = inOrder(
-    practice.providers.filter(
-      (provider) =>
-        provider.active &&
-        provider.bookable &&
-        provider.typeIds.includes(type.id) &&
-        offices.some(({ office }) => isAt(provider, office, calendar, dates)),
-    ),
+  const chosen = bookableProviders(practice).filter(
+    (provider) =>
+      provider.typeIds.includes(type.id) &&
+      offices.some(({ office }) => isAt(provider, office, calendar, dates)),
   );
   const queries = chosen.flatMap((provider) =>
     offices
@@ -284,10 +270,8 @@ async function assembleAvailability(
     bookingInterval,
     now: now.getTime(),
   });
-  const isFree = (startsAt: number) => {
-    const visit = { from: startsAt, until: startsAt + type.durationMinutes * MINUTE_MS };
-    return !held.some((span) => overlaps(span, visit));
-  };
+  const isFree = (startsAt: number) =>
+    !held.some((span) => overlaps(span, visitAt(startsAt, type)));
   const choice: Choice = {
     practice,
     calendar,
@@ -323,7 +307,7 @@ async function assembleAvailability(
     observedAt: now.toISOString(),
     today,
     month,
-    timeZone: PRACTICE_ZONE,
+    timeZone: PRACTICE_TIME_ZONE,
     appointmentType: timed(type),
     locations: offices.map(({ office: { id, name }, requestLocation }) => ({
       id,
