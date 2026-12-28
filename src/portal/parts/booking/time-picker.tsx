@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import { Clock } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
-import { TimeInput } from "@/design/ui/time-input";
+import { TimeInput } from "@/design/ui/segment-inputs";
 import { clockLabel, timeWithinDay } from "@/platform/time/record-card-time";
 
 import "./booking.css";

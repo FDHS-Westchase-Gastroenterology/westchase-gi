@@ -120,7 +120,7 @@ function ProviderMenu({
     <Menu>
       <MenuTrigger className="wgi-activity-pick" data-testid="activity-provider-trigger">
         {provider === undefined ? null : (
-          <Avatar size="sm" aria-hidden="true">
+          <Avatar aria-hidden="true">
             <AvatarFallback>{provider.initials}</AvatarFallback>
           </Avatar>
         )}
@@ -142,7 +142,7 @@ function ProviderMenu({
           {providers.length > 0 ? <MenuSeparator /> : null}
           {providers.map((candidate) => (
             <MenuRadioItem key={candidate.id} value={candidate.id} closeOnSelect>
-              <Avatar size="sm" aria-hidden="true">
+              <Avatar aria-hidden="true">
                 <AvatarFallback>{candidate.initials}</AvatarFallback>
               </Avatar>
               <span className="truncate">{candidate.name}</span>
@@ -259,7 +259,7 @@ function ActivityNotice({
   return (
     <Empty className={cn("wgi-activity-empty", className)} data-testid={testId}>
       <EmptyHeader>
-        <EmptyMedia variant="icon" className="wgi-activity-empty-disc" aria-hidden="true">
+        <EmptyMedia className="wgi-activity-empty-disc" aria-hidden="true">
           <Icon width={22} height={22} />
         </EmptyMedia>
         <EmptyTitle className="wgi-activity-empty-title">{title}</EmptyTitle>

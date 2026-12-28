@@ -756,7 +756,6 @@ function WindowBar({
   };
   return (
     <Slider
-      tone="hours"
       className="wgi-hours-slider"
       style={barStyle(span, min, max)}
       min={min}

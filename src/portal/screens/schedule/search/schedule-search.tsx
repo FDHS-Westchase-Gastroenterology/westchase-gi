@@ -2,7 +2,6 @@
 
 import { startTransition, useId, useRef, useState } from "react";
 
-import { useAsyncOptions } from "@/design/async-options";
 import { Plus, Search, User } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import {
@@ -13,6 +12,7 @@ import {
   ComboboxList,
   ComboboxStatus,
 } from "@/design/ui/combobox";
+import { useAsyncOptions } from "@/design/ui/controllers";
 import { findSchedulePeople } from "@/domains/patients/actions";
 import type { SchedulePeopleOutcome } from "@/domains/patients/actions";
 import type { FoundPerson } from "@/domains/patients/contract";

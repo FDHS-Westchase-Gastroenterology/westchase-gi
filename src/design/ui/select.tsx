@@ -11,8 +11,9 @@ import {
   SelectValue as SelectValuePrimitive,
 } from "@ui-sdk/react/select";
 import { cn } from "cn";
-import { Check, ChevronDown } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+
+import { Check, ChevronDown } from "@/design/icons";
 
 import { classed } from "./classed";
 

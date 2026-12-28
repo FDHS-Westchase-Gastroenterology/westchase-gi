@@ -22,7 +22,7 @@ export function DayEmpty({ admin }: Readonly<{ admin: boolean }>) {
   return (
     <Empty className="wgi-dayview-empty" data-tour="day-empty">
       <EmptyHeader className="wgi-dayview-empty-header">
-        <EmptyMedia variant="icon" className="wgi-dayview-empty-disc" aria-hidden="true">
+        <EmptyMedia className="wgi-dayview-empty-disc" aria-hidden="true">
           <Users className="size-[22px]" />
         </EmptyMedia>
         <EmptyTitle className="wgi-dayview-empty-title">No providers yet</EmptyTitle>

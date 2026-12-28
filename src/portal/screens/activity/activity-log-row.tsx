@@ -134,7 +134,7 @@ export function ActivityLogRow({ row, now }: Readonly<{ row: ActivityRow; now: D
               </dl>
             )}
             <p className="wgi-activity-meta">
-              <Avatar size="sm" aria-hidden="true">
+              <Avatar aria-hidden="true">
                 <AvatarFallback>{activityInitials(actor)}</AvatarFallback>
               </Avatar>
               {activityMeta(row)}

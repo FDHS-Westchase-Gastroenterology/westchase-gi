@@ -9,8 +9,8 @@ import {
   CalendarHeader,
   CalendarWeekdays,
   CalendarWeeks,
+  isBeyondBounds,
 } from "@/design/ui/calendar";
-import { isBeyondBounds } from "@/design/ui/calendar-bounds";
 import { Popover, PopoverTrigger } from "@/design/ui/popover";
 import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
 

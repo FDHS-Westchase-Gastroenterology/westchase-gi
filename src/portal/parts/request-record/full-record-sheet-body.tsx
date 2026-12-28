@@ -156,7 +156,7 @@ function RequestDetails({ record }: Readonly<{ record: FullRecord }>) {
           </span>
         </span>
       </CollapsibleTrigger>
-      <CollapsiblePanel motion="none" className="wgi-disclosure-panel">
+      <CollapsiblePanel>
         <dl className="wgi-sheet-dl">
           <dt>Office</dt>
           <dd>{LOCATION_LABELS[record.location]}</dd>

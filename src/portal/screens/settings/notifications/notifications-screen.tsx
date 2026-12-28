@@ -202,7 +202,7 @@ function RecipientList({
     return (
       <Empty className="settings-empty" data-tour="recipients">
         <EmptyHeader>
-          <EmptyMedia variant="icon" aria-hidden="true">
+          <EmptyMedia aria-hidden="true">
             <Mail />
           </EmptyMedia>
           <EmptyTitle>No addresses yet</EmptyTitle>

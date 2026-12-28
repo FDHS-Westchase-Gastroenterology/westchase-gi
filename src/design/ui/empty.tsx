@@ -1,19 +1,6 @@
-import { cva } from "class-variance-authority";
-import type { VariantProps } from "class-variance-authority";
-import { cn } from "cn";
-import type { ComponentProps } from "react";
-
 import { classedTag } from "./classed";
 
-/*
- * An empty state: what a surface shows before it has anything to show,
- * and how that changes — the Schedule's day before the practice has a
- * provider (issue #351).
- *
- * The title is an `h2`, so the state is reachable by heading navigation. A
- * surface drawn to its own frame (the day's card) restates gap, padding and
- * type in its route CSS. No motion.
- */
+/* An empty state: what a surface shows before it has anything to show. */
 
 const Empty = classedTag(
   "div",
@@ -23,35 +10,12 @@ const Empty = classedTag(
 
 const EmptyHeader = classedTag("div", "empty-header", "flex max-w-sm flex-col items-center gap-2");
 
-const emptyMediaVariants = cva(
-  "mb-2 flex shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg]:shrink-0",
-  {
-    variants: {
-      variant: {
-        default: "bg-transparent",
-        icon: "flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground [&_svg:not([class*='size-'])]:size-4",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-    },
-  },
+const EmptyMedia = classedTag(
+  "div",
+  "empty-icon",
+  "mb-2 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  { "data-variant": "icon" },
 );
-
-function EmptyMedia({
-  className,
-  variant = "default",
-  ...props
-}: ComponentProps<"div"> & VariantProps<typeof emptyMediaVariants>) {
-  return (
-    <div
-      data-slot="empty-icon"
-      data-variant={variant}
-      className={cn(emptyMediaVariants({ variant }), className)}
-      {...props}
-    />
-  );
-}
 
 const EmptyTitle = classedTag(
   "h2",

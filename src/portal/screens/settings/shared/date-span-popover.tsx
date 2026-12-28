@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 import { Plus } from "@/design/icons";
 import { Button } from "@/design/ui/button";
-import { CALENDAR_DAY_FOCUS } from "@/design/ui/calendar-bounds";
+import { CALENDAR_DAY_FOCUS } from "@/design/ui/calendar";
 import { SpanCalendar } from "@/design/ui/calendar-pickers";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
 import type { SettingsCommand } from "@/domains/scheduling/contract/settings-contracts";

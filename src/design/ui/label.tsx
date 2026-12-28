@@ -3,7 +3,7 @@
 import { Label as LabelPrimitive } from "@ui-sdk/react/label";
 
 import { classed } from "./classed";
-import { labelRecipe } from "./label-recipe";
+import { labelRecipe } from "./field";
 
 /*
  * The ui-sdk Label in the portal's type, for a label that wraps its own

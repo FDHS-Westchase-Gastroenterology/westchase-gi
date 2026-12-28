@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, CircleAlert } from "@/design/icons";
 import { readWhileLive } from "@/design/live-read";
 import { Button } from "@/design/ui/button";
-import { CALENDAR_DAY_FOCUS } from "@/design/ui/calendar-bounds";
+import { CALENDAR_DAY_FOCUS } from "@/design/ui/calendar";
 import { DayCalendar } from "@/design/ui/calendar-pickers";
 import { Label } from "@/design/ui/label";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";

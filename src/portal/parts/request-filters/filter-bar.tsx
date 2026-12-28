@@ -8,10 +8,10 @@ import { PlainButton } from "@/design/ui/button";
 import { RangeCalendar } from "@/design/ui/calendar-pickers";
 import { createPopoverController } from "@/design/ui/controllers";
 import type { PopoverController } from "@/design/ui/controllers";
-import { DateInput } from "@/design/ui/date-input";
 import { Field, FieldLabel } from "@/design/ui/field";
 import { PlainInput } from "@/design/ui/input";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
+import { DateInput } from "@/design/ui/segment-inputs";
 import { Toolbar, ToolbarButton } from "@/design/ui/toolbar";
 import {
   datePresets,

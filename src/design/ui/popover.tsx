@@ -14,36 +14,10 @@ import { cn } from "cn";
 import type { ComponentProps } from "react";
 
 import { classed } from "./classed";
-import { useInstant } from "./keyed-popup";
-import { keyedRoot } from "./keyed-root";
+import { POPUP_MOTION, keyedRoot, useInstant } from "./keyed-popup";
 
-/*
- * A popover: a panel read or used beside the control that opened it — the
- * Schedule's keyboard shortcuts list (issue #351), the staff home's filter
- * editors and record card, the booking month's day, the month's day
- * preview and the week's appointment card (issue #360). The ui-sdk Popover
- * in the portal's paint. It renders where it is written, in the top layer,
- * so it stands above a dialog it was opened from; it flips and then shifts
- * to stay in the viewport. One popover served by many triggers takes a
- * controller from controllers.ts. A list of commands is a menu, and a
- * label is a tooltip.
- *
- * Paint is an axis:
- * - `paper` (default): white on a 1px line edge, 16px corners and the
- *   popover shadow, in body ink.
- * - `card`: the staff home's card (Figma 76:1005): 8px corners, a hairline
- *   in the list rule, the list surface and its lift, each read through the
- *   surface's --wgi-* paint when one is in scope. A consumer's own class
- *   restates width, corners, inset or shadow where its frame differs.
- * Width and inset belong to the consumer, which knows its content.
- *
- * Motion is its own axis. `wgi` (default): the popover temperament — grows from the
- * trigger at scale(0.95) with opacity on the staff home's base beat and
- * leaves on the fast one, both on --motion-standard; `data-instant` (the
- * keyboard acted, keyed-popup) skips it. `none` is for a popover opened by
- * a shortcut key or by focus, which appears and leaves at once. Reduced
- * motion: no travel, and the cross-fade registered in globals.css.
- */
+/* Top-layer popover with `paper` / `card` paint and `wgi` / `none` motion axes. */
+
 const popoverVariants = cva(["overflow-visible outline-none"], {
   variants: {
     paint: {
@@ -55,19 +29,7 @@ const popoverVariants = cva(["overflow-visible outline-none"], {
       ],
     },
     motion: {
-      wgi: [
-        /* The transform property, not Tailwind's `scale`: a surface that
-           restates its transition (the record card yielding to the sheet)
-           names transform. */
-        "origin-(--transform-origin) transition-[transform,opacity]",
-        "duration-(--motion-base-duration) ease-(--motion-standard)",
-        "data-starting-style:[transform:scale(0.95)] data-starting-style:opacity-0",
-        "data-ending-style:[transform:scale(0.95)] data-ending-style:opacity-0",
-        "data-ending-style:duration-(--motion-fast-duration)",
-        "motion-reduce:data-starting-style:[transform:none]",
-        "motion-reduce:data-ending-style:[transform:none]",
-        "data-instant:duration-0",
-      ],
+      wgi: POPUP_MOTION,
       none: "",
     },
   },
@@ -79,7 +41,6 @@ const popoverVariants = cva(["overflow-visible outline-none"], {
 
 const Popover = keyedRoot(PopoverPrimitive);
 
-/** `children` may read the payload of the trigger that opened a shared popover. */
 function PopoverContent<Payload = unknown>({
   className,
   paint = "paper",
@@ -88,7 +49,6 @@ function PopoverContent<Payload = unknown>({
   collisionPadding = 12,
   ...props
 }: ComponentProps<typeof PopoverContentPrimitive<Payload>> & VariantProps<typeof popoverVariants>) {
-  const instant = useInstant();
   return (
     <PopoverContentPrimitive<Payload>
       data-paint={paint}
@@ -96,15 +56,12 @@ function PopoverContent<Payload = unknown>({
       sideOffset={sideOffset}
       collisionPadding={collisionPadding}
       className={cn(popoverVariants({ paint, motion }), className)}
-      {...instant}
+      {...useInstant()}
       {...props}
     />
   );
 }
 
-/* The arrow points at the source: a square on its point in the popup's own
-   fill and hairline, its inner half covering the popup's edge so the two
-   read as one. A frame that draws it larger sets --arrow-size. */
 const PopoverArrow = classed(PopoverArrowPrimitive, [
   "size-(--arrow-size) rotate-45 border border-inherit bg-inherit",
   "[--arrow-out:calc(-0.5*var(--arrow-size)-1px)] [--arrow-size:10px]",

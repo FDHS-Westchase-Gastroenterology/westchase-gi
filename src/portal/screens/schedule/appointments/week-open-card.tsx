@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useState } from "react";
 
-import { useAsyncOptions } from "@/design/async-options";
 import { Clock, MapPin, Search, User } from "@/design/icons";
 import { readWhileLive } from "@/design/live-read";
 import { Button } from "@/design/ui/button";
@@ -13,6 +12,7 @@ import {
   CommandList,
   CommandStatus,
 } from "@/design/ui/command";
+import { useAsyncOptions } from "@/design/ui/controllers";
 import { Field, FieldLabel } from "@/design/ui/field";
 import { PopoverTitle } from "@/design/ui/popover";
 import {

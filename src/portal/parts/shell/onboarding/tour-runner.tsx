@@ -16,7 +16,7 @@ import {
 import type { ComponentType, ReactNode } from "react";
 
 import { Calendar, Check, ClipboardCheck, Clock, Home, Mail, Users, X } from "@/design/icons";
-import type { IconProps } from "@/design/icons/base";
+import type { IconProps } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { Popover, PopoverArrow, PopoverContent, PopoverTitle } from "@/design/ui/popover";
 import { TOUR_LABELS, TOUR_STEPS, tourStepMatches } from "@/domains/staff/contract/tours";

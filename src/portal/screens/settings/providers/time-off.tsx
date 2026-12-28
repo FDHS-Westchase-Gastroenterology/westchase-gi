@@ -1,8 +1,6 @@
 "use client";
 
-import { CalendarOffIcon } from "lucide-react";
-
-import { ChevronDown } from "@/design/icons";
+import { CalendarOff, ChevronDown } from "@/design/icons";
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/design/ui/menu";
 import { Switch } from "@/design/ui/switch";
 import { TIME_OFF_REASONS } from "@/domains/scheduling/contract/settings-contracts";
@@ -231,7 +229,7 @@ export function TimeOff({
             const { first, last } = timeOffDays(entry);
             return (
               <li key={entry.id} className="settings-time-off-row">
-                <CalendarOffIcon
+                <CalendarOff
                   aria-hidden="true"
                   className="size-4 shrink-0 text-(--wgi-muted-ink)"
                 />
