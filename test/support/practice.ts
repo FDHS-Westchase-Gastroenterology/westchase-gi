@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mock } from "node:test";
 
+import type { CardBooking } from "@/domains/booking/server/book";
 import { executePatientCommand } from "@/domains/patients/server/commands";
 import type { AppointmentCommandInput } from "@/domains/scheduling/contract/commands";
 import type { SettingsCommand } from "@/domains/scheduling/contract/settings-contracts";
@@ -108,6 +109,41 @@ export async function addProvider(
   return id;
 }
 
+/** All a booking needs besides who and when: a visit type, and a provider in Tampa who offers it. */
+export async function addPlace(practice: Pick<TestPractice, "change" | "tampaId">) {
+  return {
+    locationId: practice.tampaId,
+    appointmentTypeId: await addType(practice),
+    providerId: await addProvider(practice, practice.tampaId),
+  };
+}
+
+/** What a request's record card sends to book its visit, for nine o'clock on Wednesday. */
+export async function cardBooking(
+  { read }: Pick<TestPractice, "read">,
+  place: Awaited<ReturnType<typeof addPlace>>,
+  requestId: string,
+): Promise<CardBooking> {
+  const { types } = await read();
+  return {
+    idempotencyKey: randomUUID(),
+    command: {
+      ...place,
+      patientId: null,
+      expectedTypeVersion: String(types[0].version),
+      start: { date: "2027-01-06", time: "09:00" },
+      sourceRequestId: requestId,
+      requestVersion: "1",
+    },
+  };
+}
+
+/** Lets visits start every so many minutes. */
+export const bookEvery = async (
+  { change, configurationId: id }: Pick<TestPractice, "change" | "configurationId">,
+  minutes: number,
+) => change({ kind: "set_booking_interval", id, expectedVersion: "1", minutes });
+
 /** Registers a patient and returns their id. */
 export async function addPatient(
   { admin }: Pick<TestPractice, "admin">,
@@ -157,6 +193,10 @@ export async function bookVisit(practice: TestPractice, wanted: Wanted): Promise
   if (!saved.ok) throw new Error(`The visit was not booked: ${saved.code}`);
   return saved.id;
 }
+
+/** Cancels a visit nobody has changed since it was booked. */
+export const cancelVisit = async (practice: Pick<TestPractice, "admin">, id: string) =>
+  visitCommand(practice, { kind: "cancel", id, expectedVersion: "1", reason: "No longer needed" });
 
 /** A visit as it is stored. */
 export async function visitWith({ reader }: Pick<TestPractice, "reader">, id: string) {

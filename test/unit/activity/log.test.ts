@@ -11,7 +11,7 @@ import { readTechnicalRecord } from "@/domains/activity/server/technical-record"
 import { addRecipient } from "@/domains/notifications/server/recipients";
 import type { PatientCommandInput } from "@/domains/patients/contract";
 import { executePatientCommand } from "@/domains/patients/server/commands";
-import { addNote, executeRequestCommand } from "@/domains/requests/server/commands";
+import { addNote } from "@/domains/requests/server/commands";
 import type { SettingsCommand } from "@/domains/scheduling/contract/settings-contracts";
 import {
   executeDayHoursCommand,
@@ -39,7 +39,7 @@ import {
   visitCommand,
 } from "../../support/practice";
 import type { AppointmentCommand, TestPractice } from "../../support/practice";
-import { takeRequest } from "../../support/requests";
+import { decideRequest, NOT_ACTIONABLE, takeRequest } from "../../support/requests";
 
 /* One busy morning at a fictional practice, and what everybody on its staff can then read of it.
    Nothing here changes the morning, so every test reads the same log. */
@@ -213,13 +213,7 @@ void describe("the activity log", () => {
       note: "Fictional words nobody may find in the log",
     });
     next();
-    const closed = await executeRequestCommand(robin, {
-      requestId: request,
-      expectedVersion: "1",
-      idempotencyKey: randomUUID(),
-      command: { kind: "close_request", reason: "not_actionable" },
-    });
-    assert.ok(closed.ok, JSON.stringify(closed));
+    await decideRequest(robin, request, NOT_ACTIONABLE);
     await patientCommand({
       kind: "link_request",
       patientId: nunez,

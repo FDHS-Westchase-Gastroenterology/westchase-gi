@@ -14,6 +14,7 @@ import {
   addPatient,
   addProvider,
   addType,
+  bookEvery,
   bookingOf,
   startPractice,
   visitCommand,
@@ -53,12 +54,7 @@ void describe("a month that is booked out", () => {
 
   before(async () => {
     practice = await startPractice();
-    await practice.change({
-      kind: "set_booking_interval",
-      id: practice.configurationId,
-      expectedVersion: "1",
-      minutes: 30,
-    });
+    await bookEvery(practice, 30);
     typeId = await addType(practice);
     providerIds = [];
     for (const name of ["Morgan Sample", "Riley Sample", "Jamie Sample"]) {

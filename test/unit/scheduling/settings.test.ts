@@ -11,6 +11,7 @@ import {
   addPatient,
   addProvider,
   addType,
+  bookEvery,
   bookVisit,
   startPractice,
   visitWith,
@@ -350,12 +351,7 @@ void describe("scheduling settings", () => {
   });
 
   void it("saves a booking interval for every type at once", async () => {
-    await practice.change({
-      kind: "set_booking_interval",
-      id: practice.configurationId,
-      expectedVersion: "1",
-      minutes: 30,
-    });
+    await bookEvery(practice, 30);
     assert.equal((await read()).practice.bookingIntervalMinutes, 30);
     await visit("09:30");
   });

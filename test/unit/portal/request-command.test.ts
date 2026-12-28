@@ -16,15 +16,14 @@ import {
 } from "@/portal/parts/request-record/record-card-model";
 import type { CardAnswer, FollowUp } from "@/portal/parts/request-record/record-card-model";
 
-import { startMedplum } from "../../support/medplum";
+import { isCommit, startMedplum } from "../../support/medplum";
 import type { TestMedplum, TestStaff } from "../../support/medplum";
-import { requestWith, takeRequest } from "../../support/requests";
+import { NOT_ACTIONABLE, requestWith, takeRequest } from "../../support/requests";
 
 // Tuesday, 10:00 in the practice.
 const NOW = new Date("2026-12-01T15:00:00Z");
 const TODAY = "2026-12-01";
 const KEY = "00000000-0000-4000-8000-000000000002";
-const NOT_ACTIONABLE = { kind: "close_request", reason: "not_actionable" } as const;
 const NO_ANSWER = {
   kind: "record_contact_attempt",
   outcome: "no_answer",
@@ -202,8 +201,6 @@ void describe("what the card records", () => {
   });
 
   void it("finds out about a lost answer, and says pending while it cannot", async () => {
-    const isCommit = (sent: Request) =>
-      sent.method === "POST" && /^\/fhir\/R4\/?$/u.test(new URL(sent.url).pathname);
     let silent = false;
     medplum.interfere(async (sent, forward) => {
       if (silent) throw new TypeError("fetch failed");

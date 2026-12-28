@@ -4,7 +4,7 @@ import { before, describe, it } from "node:test";
 import { MAX_UPDATES } from "@/platform/medplum/transaction";
 
 import { workweek } from "../../../medplum/seeds/practice";
-import { addProvider, addType, startPractice } from "../../support/practice";
+import { addProvider, addType, bookEvery, startPractice } from "../../support/practice";
 import type { TestPractice } from "../../support/practice";
 
 /* One save changes at most fifty stored records, and one setting can reach every provider and
@@ -76,14 +76,7 @@ void describe("a practice of twelve providers and twelve visit types", () => {
   });
 
   void it("changes the booking interval", async () => {
-    await fits(async () =>
-      practice.change({
-        kind: "set_booking_interval",
-        id: practice.configurationId,
-        expectedVersion: "1",
-        minutes: 30,
-      }),
-    );
+    await fits(async () => bookEvery(practice, 30));
   });
 
   void it("moves everyone who follows an office's hours", async () => {

@@ -3,15 +3,14 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
 import type { RequestCommand } from "@/domains/requests/contract/command";
-import { executeRequestCommand } from "@/domains/requests/server/commands";
 import { readHomeLine } from "@/domains/requests/server/home-line-for";
 import { readHomeList } from "@/domains/requests/server/home-list";
 import { SYSTEM } from "@/platform/medplum/names";
 import type { FhirReader } from "@/platform/medplum/search";
 
-import { startMedplum } from "../../support/medplum";
+import { failing, startMedplum } from "../../support/medplum";
 import type { TestMedplum, TestStaff } from "../../support/medplum";
-import { takeRequest } from "../../support/requests";
+import { decideRequest, NOT_ACTIONABLE, takeRequest } from "../../support/requests";
 
 let medplum: TestMedplum;
 let robin: TestStaff;
@@ -21,16 +20,6 @@ const LATER: RequestCommand = {
   kind: "record_contact_attempt",
   outcome: "no_answer",
   callAgain: { kind: "tomorrow_morning" },
-};
-const CLOSE: RequestCommand = { kind: "close_request", reason: "not_actionable" };
-
-const decide = async (requestId: string, command: RequestCommand, now = new Date()) => {
-  const outcome = await executeRequestCommand(
-    robin,
-    { requestId, expectedVersion: "1", idempotencyKey: randomUUID(), command },
-    now,
-  );
-  assert.equal(outcome.ok, true);
 };
 
 const home = async (linked?: string, now = new Date()) =>
@@ -65,10 +54,10 @@ void describe("Home's list", () => {
       await takeRequest(robin, "Closed Example"),
       await takeRequest(robin, "Overdue Example"),
     ];
-    await decide(waiting, LATER);
-    await decide(closed, CLOSE);
+    await decideRequest(robin, waiting, LATER);
+    await decideRequest(robin, closed, NOT_ACTIONABLE);
     // Its day was chosen a week ago, and has come and gone.
-    await decide(overdue, LATER, new Date(Date.now() - 7 * 86_400_000));
+    await decideRequest(robin, overdue, LATER, { now: new Date(Date.now() - 7 * 86_400_000) });
 
     const { lines, closedCapped } = await home();
     assert.ok(lines !== null);
@@ -96,21 +85,15 @@ void describe("Home's list", () => {
     const evidence = await medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|access` });
     assert.ok(!JSON.stringify(evidence).includes("Fresh Example"));
 
-    medplum.interfere(async (request, forward) =>
-      (await request.clone().text()).includes("requests.list")
-        ? Response.json({ resourceType: "OperationOutcome" }, { status: 500 })
-        : forward(),
+    medplum.interfere(
+      failing(async (request) => (await request.clone().text()).includes("requests.list"), 500),
     );
     assert.equal((await home()).lines, null);
   });
 
   void it("fails instead of showing part of the day", async () => {
     await takeRequest(robin);
-    medplum.interfere(async (request, forward) =>
-      request.url.includes("/Person")
-        ? Response.json({ resourceType: "OperationOutcome" }, { status: 503 })
-        : forward(),
-    );
+    medplum.interfere(failing(({ url }) => url.includes("/Person")));
     assert.deepEqual(await home(), { lines: null, closedCapped: false });
   });
 
@@ -125,13 +108,13 @@ void describe("Home's list", () => {
 
   void it("still shows the open requests when only the closed ones cannot be read", async () => {
     const [open, closed] = [await takeRequest(robin), await takeRequest(robin)];
-    await decide(closed, CLOSE);
-    medplum.interfere(async (request, forward) => {
-      const body = decodeURIComponent(await request.clone().text());
-      return request.url.includes("/Task") && body.includes("|closed")
-        ? Response.json({ resourceType: "OperationOutcome" }, { status: 503 })
-        : forward();
-    });
+    await decideRequest(robin, closed, NOT_ACTIONABLE);
+    medplum.interfere(
+      failing(async (request) => {
+        const body = decodeURIComponent(await request.clone().text());
+        return request.url.includes("/Task") && body.includes("|closed");
+      }),
+    );
     assert.deepEqual(
       (await home()).lines?.map(({ id }) => id),
       [open],

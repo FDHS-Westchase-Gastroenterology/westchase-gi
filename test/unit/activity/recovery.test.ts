@@ -19,11 +19,12 @@ import type { FhirReader } from "@/platform/medplum/search";
 import type { Actor } from "@/platform/session/auth";
 import { operationLedger } from "@/platform/store/operations";
 
+import { isCommit } from "../../support/medplum";
 import {
   addPatient,
-  addProvider,
-  addType,
+  addPlace,
   bookVisit,
+  cardBooking,
   setClock,
   startPractice,
   visitCommand,
@@ -40,22 +41,12 @@ const NOW = Date.parse("2027-01-04T15:00:00Z");
 void describe("the reconciliation job", () => {
   let practice: TestPractice;
   let asAdmin: FhirReader;
-  let wanted: {
-    patientId: string;
-    providerId: string;
-    locationId: string;
-    appointmentTypeId: string;
-  };
+  let wanted: Awaited<ReturnType<typeof addPlace>> & { readonly patientId: string };
 
   beforeEach(async () => {
     practice = await startPractice();
     asAdmin = await practice.medplum.readerAs("portal-administrator");
-    wanted = {
-      locationId: practice.tampaId,
-      appointmentTypeId: await addType(practice),
-      providerId: await addProvider(practice, practice.tampaId),
-      patientId: await addPatient(practice),
-    };
+    wanted = { ...(await addPlace(practice)), patientId: await addPatient(practice) };
   });
 
   const actor = (): Actor => practice.admin;
@@ -139,8 +130,7 @@ void describe("the reconciliation job", () => {
     });
     let isHeld = false;
     practice.medplum.interfere(async (request, forward) => {
-      const isCommit = request.method === "POST" && new URL(request.url).pathname === "/fhir/R4";
-      if (!isCommit || isHeld) return forward();
+      if (!isCommit(request) || isHeld) return forward();
       isHeld = true;
       reachedServer();
       await reported;
@@ -210,23 +200,8 @@ void describe("the reconciliation job", () => {
 
   void it("reports a request that says something else than its visit", async () => {
     const requestId = await takeRequest(practice.admin);
-    const { types } = await practice.read();
-    const booked = await bookCard(
-      practice.admin,
-      {
-        idempotencyKey: randomUUID(),
-        command: {
-          ...wanted,
-          patientId: null,
-          expectedTypeVersion: String(types[0].version),
-          start: { date: "2027-01-06", time: "09:00" },
-          sourceRequestId: requestId,
-          requestVersion: "1",
-        },
-      },
-      practice.reader,
-    );
-    assert.deepEqual(booked, { ok: true });
+    const booking = await cardBooking(practice, wanted, requestId);
+    assert.deepEqual(await bookCard(practice.admin, booking, practice.reader), { ok: true });
     await reconcile();
     assert.deepEqual(await openKinds(), []);
     const [task] = await practice.medplum.records.all("Task");

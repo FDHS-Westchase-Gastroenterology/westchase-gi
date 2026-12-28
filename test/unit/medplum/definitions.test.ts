@@ -220,6 +220,16 @@ type Kept =
   | Slot
   | Task;
 
+const clinicalRecord = (docStatus: DocumentReference["docStatus"]): DocumentReference => ({
+  resourceType: "DocumentReference",
+  status: "current",
+  docStatus,
+  type: codeable(SYSTEM.clinicalKind, "note"),
+  subject: PATIENT,
+  content: [{ attachment: { contentType: "text/plain" } }],
+  extension: [...extInteger("record-version", 1)],
+});
+
 /** For each rule a record that breaks it, and nothing else. */
 const BROKEN: Readonly<Record<string, Kept>> = {
   "wgi-practice-record-1": { resourceType: "Basic", code: codeable(SYSTEM.record, "note") },
@@ -301,33 +311,9 @@ const BROKEN: Readonly<Record<string, Kept>> = {
     subject: PATIENT,
     extension: [...extCode("delivery-state", "pending")],
   },
-  "wgi-clinical-record-1": {
-    resourceType: "DocumentReference",
-    status: "current",
-    docStatus: "amended",
-    type: codeable(SYSTEM.clinicalKind, "note"),
-    subject: PATIENT,
-    content: [{ attachment: { contentType: "text/plain" } }],
-    extension: [...extInteger("record-version", 1)],
-  },
-  "wgi-clinical-record-2": {
-    resourceType: "DocumentReference",
-    status: "current",
-    docStatus: "final",
-    type: codeable(SYSTEM.clinicalKind, "note"),
-    subject: PATIENT,
-    content: [{ attachment: { contentType: "text/plain" } }],
-    extension: [...extInteger("record-version", 1)],
-  },
-  "wgi-clinical-record-3": {
-    resourceType: "DocumentReference",
-    status: "current",
-    docStatus: "entered-in-error",
-    type: codeable(SYSTEM.clinicalKind, "note"),
-    subject: PATIENT,
-    content: [{ attachment: { contentType: "text/plain" } }],
-    extension: [...extInteger("record-version", 1)],
-  },
+  "wgi-clinical-record-1": clinicalRecord("amended"),
+  "wgi-clinical-record-2": clinicalRecord("final"),
+  "wgi-clinical-record-3": clinicalRecord("entered-in-error"),
   "wgi-charge-1": {
     resourceType: "ChargeItem",
     status: "billed",

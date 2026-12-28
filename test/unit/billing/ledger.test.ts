@@ -11,7 +11,7 @@ import { FhirReader } from "@/platform/medplum/search";
 import { Transaction } from "@/platform/medplum/transaction";
 
 import type { TestStaff } from "../../support/medplum";
-import { addPatient, addProvider, addType, bookVisit, startPractice } from "../../support/practice";
+import { addPatient, addPlace, bookVisit, startPractice } from "../../support/practice";
 import type { TestPractice } from "../../support/practice";
 
 type Command = BillingCommandInput["command"];
@@ -151,15 +151,8 @@ void describe("a patient's account", () => {
   });
 
   void it("keeps an entry with its own patient's visit and account", async () => {
-    const type = await addType(practice);
-    const providerId = await addProvider(practice, practice.tampaId);
-    const appointmentId = await bookVisit(practice, {
-      patientId,
-      providerId,
-      locationId: practice.tampaId,
-      appointmentTypeId: type,
-      time: "09:00",
-    });
+    const place = await addPlace(practice);
+    const appointmentId = await bookVisit(practice, { ...place, patientId, time: "09:00" });
     const other = await addPatient(practice, "Sam Example");
     const wrong = "appointment_patient_mismatch";
     assert.equal(await code({ ...charge("0"), patientId: other, appointmentId }), wrong);

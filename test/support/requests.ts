@@ -1,6 +1,10 @@
+import { randomUUID } from "node:crypto";
+
 import type { StoredRecipient } from "@/domains/notifications/server/practice-recipients";
 import { withRecipients } from "@/domains/notifications/server/practice-recipients";
+import type { RequestCommand } from "@/domains/requests/contract/command";
 import { SUBMISSION_FIELD } from "@/domains/requests/contract/intake";
+import { executeRequestCommand } from "@/domains/requests/server/commands";
 import { processIntake } from "@/domains/requests/server/intake";
 import { fromTask } from "@/domains/requests/server/request-task";
 import type { StoredRequest } from "@/domains/requests/server/request-task";
@@ -98,9 +102,23 @@ export async function receiveRequest(medplum: TestMedplum, over: JsonObject = {}
 export async function takeRequest(actor: TestStaff, name: string = PATIENT.name): Promise<string> {
   const { phone, email, location, time, message } = PATIENT;
   const saved = await createRequest(actor, {
-    idempotencyKey: crypto.randomUUID(),
+    idempotencyKey: randomUUID(),
     request: { name, phone, email, location, time, message },
   });
   if (!saved.ok) throw new Error(`The request was not saved: ${saved.code}`);
   return saved.requestId;
+}
+
+export const NOT_ACTIONABLE = { kind: "close_request", reason: "not_actionable" } as const;
+
+/** Decides something about a request that has to work. */
+export async function decideRequest(
+  actor: TestStaff,
+  requestId: string,
+  command: RequestCommand,
+  { expectedVersion = "1", now }: { readonly expectedVersion?: string; readonly now?: Date } = {},
+): Promise<void> {
+  const input = { requestId, expectedVersion, idempotencyKey: randomUUID(), command };
+  const saved = await executeRequestCommand(actor, input, now);
+  if (!saved.ok) throw new Error(`${command.kind} was refused: ${saved.code}`);
 }

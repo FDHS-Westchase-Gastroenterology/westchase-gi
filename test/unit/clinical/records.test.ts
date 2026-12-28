@@ -15,7 +15,7 @@ import { FhirReader } from "@/platform/medplum/search";
 import { Transaction } from "@/platform/medplum/transaction";
 
 import type { TestStaff } from "../../support/medplum";
-import { addPatient, addProvider, addType, bookVisit, startPractice } from "../../support/practice";
+import { addPatient, addPlace, bookVisit, startPractice } from "../../support/practice";
 import type { TestPractice } from "../../support/practice";
 
 type Command = ClinicalCommandInput["command"];
@@ -111,15 +111,8 @@ void describe("clinical records", () => {
   });
 
   void it("belongs to a patient, and to a visit only of theirs", async () => {
-    const type = await addType(practice);
-    const providerId = await addProvider(practice, practice.tampaId);
-    const visit = await bookVisit(practice, {
-      patientId,
-      providerId,
-      locationId: practice.tampaId,
-      appointmentTypeId: type,
-      time: "09:00",
-    });
+    const place = await addPlace(practice);
+    const visit = await bookVisit(practice, { ...place, patientId, time: "09:00" });
     const make = { kind: "create", patientId, content: NOTE } as const;
     assert.equal(await code({ ...make, patientId: randomUUID() }), "patient_not_found");
     assert.equal(
