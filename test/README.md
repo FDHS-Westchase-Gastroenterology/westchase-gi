@@ -1,41 +1,65 @@
 # Tests: what runs where, and how to add one
 
-The automated tests live under `test/unit/` and `test/db/` and run with Node's built-in test runner.
+The automated tests live under `test/unit/` and `test/integration/` and run with Node's built-in
+test runner.
 
 | Suite | Where | Needs | Runs in | Command |
 | --- | --- | --- | --- | --- |
 | Unit | `test/unit/` | Nothing | CI `quality`, `npm run gates` | `npm run test:unit` |
-| Database | `test/db/` | `POSTGRES_URL` for the Preview Branch or a loopback cluster | CI `supabase-integration` | `npm run test:db` |
-| Drizzle parity | `scripts/verify-drizzle-parity.mjs` | The Supabase Preview Branch, `POSTGRES_URL` and keys | CI `supabase-integration` | `npm run db:parity` |
+| Unit, on the real server | the same files | The pinned Medplum server | CI `medplum-integration` | `npm run test:unit` with `MEDPLUM_TEST_*` set |
+| Integration | `test/integration/` | That server, PostgreSQL, DynamoDB Local, and a Chromium | CI `medplum-integration` | `npm run test:integration` |
 
-Nothing ever runs against Production. `scripts/target-guard.ts` binds the project
-reference to the URL, requires the Preview Branch marker, and rejects the Production reference
-before the first database call.
+Nothing ever runs against staging or Production, and nothing needs a real credential. Every person
+in a test is fictional: `@mock.com`, `555-01xx`, and names CI searches the servers' logs for
+afterwards.
 
 ## Unit tier
 
 - `node:test` on Node's own type stripping, loaded through `test/register.mjs`, so a test
   imports product modules by their `@/` paths. Files are `test/unit/**/*.test.ts`.
-- A unit test never needs a database, a credential, or a skip; `npm run gates` fails on one.
-  A test that queries a database belongs in `test/db/`.
-- `test/unit/scripts/verify-schema.test.ts` runs the real `scripts/verify-schema.mjs` for both
-  targets with every way out of the process replaced (`verify-schema/outbound.mjs`), and proves the
-  Production run only reads. When a schema change adds a check to the verifier, add the rows it
-  expects to `verify-schema/catalog.mjs`.
+- A unit test never needs a server, a credential, or a skip; `npm run gates` fails on one.
+- Tests of commands and reads run on Medplum's own FHIR code in this process (`medplum/local/`),
+  with the project deployed from `medplum/` and every access policy in force.
+  `test/support/practice.ts`, `requests.ts`, and `staff.ts` open a practice; a test signs in as
+  somebody and calls the same function the portal calls.
+- `test/support/` can also lose an answer, delay it, or refuse it, which is how the recovery of an
+  interrupted command is tested.
+- The same files run on the real server when `MEDPLUM_TEST_BASE_URL`, `MEDPLUM_TEST_ADMIN_EMAIL`,
+  and `MEDPLUM_TEST_ADMIN_PASSWORD` name one. Each file makes projects of its own there. A test that
+  passes on one and fails on the other has found a difference in the local server: fix
+  `medplum/local/`, not the test.
 
-## Database tier
+## Integration tier
 
-- Files are `test/db/**/*.test.ts`. Each suite takes its database from `test/db/target.ts`, which
-  accepts only a loopback cluster or the Preview Branch `scripts/target-guard.ts` allows, and
-  throws before connecting when `POSTGRES_URL` is missing or names anything else.
-- The suites only read; the one write is the scrub test's temporary table, which lives in its own
-  session and is dropped when its transaction rolls back. A local cluster is built from the
-  migrations, the way `npm run db:generate` builds one.
-- Two suites skip by target: the one that holds a lock runs only against a loopback database, and
-  the TLS suite only against the Supavisor pooler. The tests that read as a staff member skip
-  when the database has none; the Preview Branch is seeded with them.
-- `test/db/sentinel-probe.ts` is not a suite. `failure.test.ts` runs it in a child process so it
-  can read every byte the process writes.
-- `npm run db:parity` (`scripts/verify-drizzle-parity.mjs`) calls the same functions through
-  PostgREST and through the Drizzle `rpc()` helper and requires equal results and errors. It
-  refuses any target but the allowlisted Preview Branch, through `scripts/target-guard.ts`.
+One file at a time, because `timing.test.ts` measures the server they share.
+
+| File | What only it can show |
+| --- | --- |
+| `operator.test.ts` | The pinned server is the reviewed version, configured as `medplum/settings.json` asks; a day of the operator's tool |
+| `atomicity.test.ts` | A failed transaction leaves nothing, and where the server's limits are |
+| `processes.test.ts` | Several servers of the portal at once, and one that is killed halfway |
+| `native-scheduling.test.ts` | Medplum's own booking operations and ours leave the same calendar |
+| `timing.test.ts` | Every calendar page of a month that is booked out stays within its deadline |
+| `dynamo-table.test.ts` | DynamoDB does what the in-memory table does |
+| `move.test.ts` | The former portal's database, built from its migrations, moved with the operator's commands |
+| `content-policy.test.ts` | A real browser cannot send patient data out of a portal page |
+
+`test/integration/medplum.config.json` is the server's configuration in CI. The workflow starts the
+images `medplum-integration.yml` pins by digest and sets these:
+
+| Setting | What it names |
+| --- | --- |
+| `MEDPLUM_TEST_BASE_URL`, `MEDPLUM_TEST_ADMIN_EMAIL`, `MEDPLUM_TEST_ADMIN_PASSWORD` | The Medplum server and its first administrator |
+| `WGI_DYNAMODB_ENDPOINT` | DynamoDB Local |
+| `WGI_FORMER_DATABASE_SERVER` | A PostgreSQL server where `move.test.ts` may create a database |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` | A Chromium browser |
+
+A test that finds its server missing fails; it never skips. Give it servers made for the run and
+thrown away after it: the tests leave their projects and tables behind.
+
+## Adding one
+
+- A rule of the practice: a unit test beside the others of its domain, through the domain's public
+  function. Refusals count as much as successes.
+- Something an identity or a role must not get: `test/unit/medplum/denial.test.ts`.
+- Something only the real server, a second process, or a browser can show: `test/integration/`.
