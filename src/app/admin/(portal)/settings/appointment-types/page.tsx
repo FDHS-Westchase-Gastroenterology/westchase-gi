@@ -1,4 +1,4 @@
-import { readSchedulingSettings } from "@/domains/scheduling/server/service";
+import { readSchedulingSettings } from "@/domains/scheduling/server/settings/settings-read";
 import { requireRole } from "@/platform/session/auth";
 import { AppointmentTypesScreen } from "@/portal/screens/settings/appointment-types/appointment-types-screen";
 

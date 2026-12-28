@@ -2,8 +2,10 @@ import { z } from "zod";
 
 import { REQUEST_STATES } from "@/domains/requests/contract/workflow";
 import { appointmentStartSchema } from "@/platform/time/time";
+import { versionSchema } from "@/platform/version";
 
-export const schedulingVersionSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+/** The version of a visit, a request or a part of the settings: compared, never counted. */
+export const schedulingVersionSchema = versionSchema;
 export const schedulingTimestampSchema = z.iso.datetime({ offset: true });
 export const schedulingEntitySchema = z.enum(["provider", "location", "appointment_type"]);
 export const countSchema = z.number().int().nonnegative();
@@ -149,6 +151,8 @@ const SCHEDULING_FAILURE_CODES = [
   "forbidden",
   "not_found",
   "unavailable",
+  // Sent, with no confirmed outcome yet: sending the same command again answers with it.
+  "pending",
   "stale_version",
   "idempotency_conflict",
   "schedule_in_use",

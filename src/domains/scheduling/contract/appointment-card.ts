@@ -26,7 +26,7 @@ export type WeekAppointmentStatus = z.output<typeof appointmentStatusSchema>;
 export interface WeekAppointmentDetail {
   readonly observedAt: string;
   readonly id: string;
-  readonly version: number;
+  readonly version: string;
   readonly patientId: string;
   readonly providerId: string;
   readonly locationId: string;
@@ -43,7 +43,7 @@ export interface WeekAppointmentDetail {
   readonly patientPhone: string | null;
   /** Set while the request workflow manages the appointment: a reschedule
      or cancel then moves the request with it. */
-  readonly requestVersion: number | null;
+  readonly requestVersion: string | null;
 }
 
 export interface WeekPatient {
@@ -57,7 +57,7 @@ export interface OpenTimeType {
   readonly id: string;
   readonly name: string;
   readonly durationMinutes: number;
-  readonly version: number;
+  readonly version: string;
 }
 
 export interface WeekRescheduleTimes {

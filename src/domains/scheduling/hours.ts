@@ -11,6 +11,8 @@ import type { SettingsLocation, TimeOffReason } from "./contract/settings-contra
 /* ---- Failures ---- */
 
 const FAILURE_COPY = new Map<SchedulingFailureCode, string>([
+  ["pending", "That may already be saved. The page has the latest; check it first."],
+  ["unavailable", "Settings couldn't be reached, so nothing changed. Try again."],
   ["stale_version", "Someone else just changed this. The page has the latest; try again."],
   ["schedule_in_use", "Booked appointments are in the way."],
   ["outside_office_hours", "Those hours run past the office's hours for that day."],

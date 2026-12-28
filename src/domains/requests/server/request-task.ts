@@ -79,6 +79,8 @@ export interface RequestRecord {
   readonly answersId: string;
   /** The patient record staff linked it to. */
   readonly patientId: string | null;
+  /** When they did, and who. */
+  readonly link: { readonly at: string; readonly by: Author } | null;
   /** The calendar visit it was booked into. */
   readonly appointmentId: string | null;
   /** When it was last worked, and by whom. */
@@ -117,6 +119,7 @@ const OWN = [
   "preferred-office",
   "preferred-time",
   "requester",
+  "patient-link",
   "last-activity",
   "retention-hold-at",
   "decision",
@@ -220,7 +223,7 @@ const noEarlier = (at: string, floor: string) => (Date.parse(at) < Date.parse(fl
 
 /** The Task that holds a request, keeping whatever else its last version carried. */
 export function toTask(request: RequestRecord, current?: Task): Task {
-  const { work, activity, patientId, requesterId, appointmentId } = request;
+  const { work, activity, patientId, link, requesterId, appointmentId } = request;
   const { statusReason: _reason, output: _output, note: _note, ...kept } = current ?? {};
   return {
     ...kept,
@@ -282,6 +285,14 @@ export function toTask(request: RequestRecord, current?: Task): Task {
                 : [{ url: extensionUrl("by"), valueReference: authorRef(activity.by) }]),
             ]),
           ]),
+      ...(link === null
+        ? []
+        : [
+            extGroup("patient-link", [
+              ...extInstant("at", link.at),
+              { url: extensionUrl("by"), valueReference: authorRef(link.by) },
+            ]),
+          ]),
       ...request.decisions.map((decision) => decisionExtension(decision)),
     ],
   };
@@ -314,6 +325,9 @@ export function fromTask(task: Stored<Task>): StoredRequest {
   if (!parsed.success) throw new MedplumFailure("integrity");
   const activity = extensionOf(task, "last-activity");
   const activityAt = instantIn(activity, "at");
+  const link = extensionOf(task, "patient-link");
+  const linkedAt = instantIn(link, "at");
+  const linkedBy = authorIn(extensionOf(link, "by")?.valueReference);
   return {
     ...parsed.data,
     id: task.id,
@@ -326,6 +340,7 @@ export function fromTask(task: Stored<Task>): StoredRequest {
         : [{ id, by, at: written, text }];
     }),
     patientId: idFrom(task.for, "Patient"),
+    link: linkedAt === null || linkedBy === null ? null : { at: linkedAt, by: linkedBy },
     appointmentId: idFrom(task.output?.at(0)?.valueReference, "Appointment"),
     activity:
       activityAt === null

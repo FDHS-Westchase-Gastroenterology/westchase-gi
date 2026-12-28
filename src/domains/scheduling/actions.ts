@@ -24,25 +24,26 @@ import type {
   SchedulingSettingsCommandInput,
   SettingsCommandOutcome,
 } from "./contract/settings-contracts";
+import { saveWeekProvider } from "./server/calendar/week-provider";
+import { executeSchedulingSettingsCommand } from "./server/settings/command";
+import { executeDayHoursCommand, undoDayHoursChange } from "./server/settings/day-hours";
+import { readDayHours } from "./server/settings/day-hours-read";
+import { readSchedulingSettings } from "./server/settings/settings-read";
 import {
   canPlaceAppointment as checkPlacement,
-  executeAppointmentCommand,
-  executeDayHoursCommand,
-  executeSchedulingSettingsCommand,
-  readAppointment,
   readAvailability,
-  readDayHours,
-  readSchedulingSettings,
-  saveWeekProvider,
-  undoDayHoursChange,
-} from "./server/service";
+} from "./server/visits/availability";
+import { executeAppointmentCommand } from "./server/visits/command";
+import { readAppointment } from "./server/visits/visit-read";
 
 /* The Schedule's server side: the remembered provider, the appointment
    card's read and commands, the open-time card's booking, Reschedule's day
    of starts (issue #345), one day's hours, and the scheduling settings
    (issue #352). Each returns an outcome rather than throwing, so a throw on
    the client is only ever the transport. Every one goes through the
-   scheduling service, which checks the actor and re-checks every start. */
+   scheduling service, which checks the actor and re-checks every start. A command
+   whose answer was lost comes back as `pending`: sending it again under the same key is safe and
+   answers what became of it. */
 
 interface Failure {
   readonly ok: false;
@@ -104,7 +105,7 @@ export async function readWeekAppointment(id: string): Promise<WeekAppointmentOu
    cancel toast says, and its new version, which that command's Undo sends. */
 export interface WeekCommandRequest {
   readonly state: string;
-  readonly version: number;
+  readonly version: string;
   readonly callAgainAt: string | null;
 }
 
@@ -114,7 +115,7 @@ export type WeekCommandOutcome =
   | {
       readonly ok: true;
       readonly id: string;
-      readonly version: number;
+      readonly version: string;
       readonly request: WeekCommandRequest | null;
     }
   | Failure;
@@ -202,7 +203,7 @@ export type OpenTimeFitOutcome =
       readonly ok: true;
       readonly fits: boolean;
       readonly endsAt: string | null;
-      readonly expectedTypeVersion: number;
+      readonly expectedTypeVersion: string;
       readonly next: { readonly startsAt: string; readonly time: string } | null;
     }
   | Failure;
@@ -257,8 +258,8 @@ export async function undoAppointmentChange(
   input: Readonly<{
     idempotencyKey: string;
     id: string;
-    expectedVersion: number;
-    requestVersion?: number | null;
+    expectedVersion: string;
+    requestVersion?: string | null;
   }>,
 ): Promise<WeekCommandOutcome> {
   return runAppointmentCommand(input.idempotencyKey, {
@@ -300,9 +301,9 @@ export async function canPlaceAppointment(
 }
 
 /* The Settings window's Schedule group (issue #352) applies each change as it is made. One
-   action carries every granular command: the scheduling service validates and signs it, and the
-   database applies the admin gate, the version check and the conflict scan. A staff member who
-   reaches this endpoint is refused here and again by the database. */
+   action carries every granular command: the settings command validates and signs it, and applies
+   the admin gate, the version check and the conflict scan as it saves. A staff member who reaches
+   this endpoint is refused here and again there. */
 
 function settingsChanged() {
   revalidatePath("/admin/settings", "layout");

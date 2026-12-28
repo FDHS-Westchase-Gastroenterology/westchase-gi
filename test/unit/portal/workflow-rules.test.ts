@@ -83,6 +83,7 @@ const RECORD: RequestRecord = {
   appointmentId: null,
   activity: null,
   heldAt: null,
+  link: null,
 };
 const BY = { id: randomUUID() };
 

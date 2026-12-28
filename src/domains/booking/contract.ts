@@ -1,3 +1,5 @@
+import type { SchedulingFailureCode } from "@/domains/scheduling/contract/commands";
+
 export interface CardType {
   readonly id: string;
   readonly name: string;
@@ -17,9 +19,14 @@ export interface CardBookCommand {
   readonly providerId: string;
   readonly locationId: string;
   readonly appointmentTypeId: string;
-  readonly expectedTypeVersion: number;
+  readonly expectedTypeVersion: string;
   readonly start: { readonly date: string; readonly time: string };
   /** Null books a patient another visit, with no request behind it. */
   readonly sourceRequestId: string | null;
-  readonly requestVersion: number | null;
+  readonly requestVersion: string | null;
 }
+
+/** `pending` means that it may have been booked: sending it again under the same key finds out. */
+export type CardBookOutcome =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly code: SchedulingFailureCode };

@@ -5,7 +5,7 @@ import {
 } from "@/domains/activity/contract/activity-contracts";
 import type { ActivityUrlFilters } from "@/domains/activity/contract/activity-contracts";
 import { readActivity } from "@/domains/activity/server/activity";
-import { readProviderCatalog } from "@/domains/scheduling/server/service";
+import { readProviderChoices } from "@/domains/scheduling/server/practice-lists";
 import { requireRole } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
 import { initialsOf } from "@/platform/text/names";
@@ -20,9 +20,9 @@ import { TechnicalRecord } from "@/portal/screens/activity/technical/technical-r
    Technical record: the stored audit rows, 100 a page, at `?page=`. */
 
 async function readProviders(actor: Actor): Promise<ActivityProvider[]> {
-  const catalog = await readProviderCatalog(actor);
-  if (!catalog.ok) return [];
-  return catalog.items.map((provider) => ({
+  const choices = await readProviderChoices(actor);
+  if (!choices.ok) return [];
+  return choices.items.map((provider) => ({
     id: provider.id,
     name: provider.name,
     initials: initialsOf(provider.name),

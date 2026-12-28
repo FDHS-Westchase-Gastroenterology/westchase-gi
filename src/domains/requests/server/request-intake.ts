@@ -94,6 +94,7 @@ export function addRequest(tx: Transaction, answers: Answers, now: Date): string
       requesterId: requester,
       answersId: response,
       patientId: null,
+      link: null,
       appointmentId: null,
       activity: answers.takenBy === null ? null : { at: receivedAt, by: { id: answers.takenBy } },
       heldAt: null,

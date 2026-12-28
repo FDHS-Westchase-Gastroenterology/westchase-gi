@@ -16,7 +16,8 @@ import type {
   PatientSummary,
   PatientVisit,
 } from "./contract";
-import { findPeople, readPatient, searchPatients } from "./server/reads";
+import { findPeople } from "./server/find-people";
+import { readPatient, searchPatients } from "./server/reads";
 
 type WeekPatientSearchOutcome =
   | { readonly ok: true; readonly patients: readonly WeekPatient[] }
@@ -132,7 +133,8 @@ export async function readSchedulePatient(patientId: string): Promise<SchedulePa
       (best, link) => (best === null || link.receivedAt > best.receivedAt ? link : best),
       null,
     );
-    const requestLine = latest === null ? null : await readHomeLine(latest.requestId, new Date());
+    const requestLine =
+      latest === null ? null : await readHomeLine(session, latest.requestId, new Date());
     return {
       ok: true,
       record: {

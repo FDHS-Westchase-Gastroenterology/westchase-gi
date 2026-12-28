@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
 
-import {
-  readDay,
-  readMonthSummary,
-  readProviderCatalog,
-  readWeek,
-  readWeekProvider,
-} from "@/domains/scheduling/server/service";
+import { readDay, readWeek } from "@/domains/scheduling/server/calendar/grid";
+import { readMonthSummary } from "@/domains/scheduling/server/calendar/month";
+import { readWeekProvider } from "@/domains/scheduling/server/calendar/week-provider";
+import { readProviderChoices } from "@/domains/scheduling/server/practice-lists";
 import { requireRole } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
 import {
@@ -69,12 +66,12 @@ async function WeekPage({
   actor: Actor;
   params: Readonly<Record<string, string | readonly string[] | undefined>>;
 }>) {
-  const [catalog, remembered] = await Promise.all([
-    readProviderCatalog(actor),
+  const [choices, remembered] = await Promise.all([
+    readProviderChoices(actor),
     readWeekProvider(actor),
   ]);
-  if (!catalog.ok) throw new Error("The schedule could not be read.");
-  const active = catalog.items.map((provider) => providerChoice(provider));
+  if (!choices.ok) throw new Error("The schedule could not be read.");
+  const active = choices.items.map((provider) => providerChoice(provider));
   if (active.length === 0) return <ScheduleEmpty />;
 
   const providerIds = weekProviderIds({
