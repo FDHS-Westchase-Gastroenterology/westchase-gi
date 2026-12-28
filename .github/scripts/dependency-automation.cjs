@@ -9,13 +9,13 @@ const LABEL_PREFIX = "dependencies:";
 const BRANCH_PREFIX = "dependabot/npm_and_yarn/";
 const ALLOWED_CHANGED_FILES = new Set(["package.json", "package-lock.json"]);
 // The deterministic Actions gates every pull request into main must clear,
-// With the workflow that reports each one. `container-image` is not required
-// On main yet; add it here when #224 ships to main. The controller only ever
-// Reads these results: it never starts, posts, or restates one on a PR.
+// With the workflow that reports each one. The controller only ever reads these
+// Results: it never starts, posts, or restates one on a PR.
 const PR_CHECK_WORKFLOWS = {
   quality: "ci.yml",
   "react-doctor": "react-doctor.yml",
-  "supabase-integration": "supabase-dependency-integration.yml",
+  "container-image": "container-image.yml",
+  "medplum-integration": "medplum-integration.yml",
 };
 const PR_REQUIRED_CHECKS = Object.keys(PR_CHECK_WORKFLOWS);
 // Branch protection pins the required checks to this app. Commit statuses posted
@@ -23,9 +23,6 @@ const PR_REQUIRED_CHECKS = Object.keys(PR_CHECK_WORKFLOWS);
 // Status from a check that ran. The gate below can, and accepts only the check.
 const GITHUB_ACTIONS_APP_ID = 15368;
 const PRODUCTION_REQUIRED_CHECKS = ["quality", "react-doctor", "production"];
-// Supabase's preview-branch check only reports on pull requests that change
-// The database, so it is required where present rather than always required.
-const CONDITIONAL_SIGNALS = ["Supabase Preview"];
 // GitHub returns these when it declines one specific merge: an
 // Unmet required check, a moved head, a conflict. They are verdicts about that
 // Pull request, never controller faults, so they must not abort the queue.
@@ -132,9 +129,9 @@ function latestCheck(checkRuns, checkName) {
   );
 }
 
-function checkState(check, accepted = ["success"]) {
+function checkState(check) {
   if (!check || check.status !== "completed") return "pending";
-  return accepted.includes(check.conclusion) ? "success" : "failure";
+  return check.conclusion === "success" ? "success" : "failure";
 }
 
 function statusState(status) {
@@ -155,8 +152,6 @@ function evaluateGate(checkRuns, statuses, { production = false } = {}) {
     if (latestStatus(statuses, name)) signals.push([`${name} posted as a status`, "failure"]);
   }
 
-  signals.push(["Vercel", statusState(latestStatus(statuses, "Vercel"))]);
-
   const doctor = latestStatus(statuses, "React Doctor");
   const doctorReadsClean =
     production ||
@@ -167,18 +162,6 @@ function evaluateGate(checkRuns, statuses, { production = false } = {}) {
     "React Doctor",
     doctorState === "success" && !doctorReadsClean ? "failure" : doctorState,
   ]);
-
-  // A conditional signal that never reported on this head does not apply. Once
-  // It reports, a clean result is required before the merge.
-  for (const name of CONDITIONAL_SIGNALS) {
-    const check = latestCheck(checkRuns, name);
-    const status = latestStatus(statuses, name);
-    if (check) {
-      signals.push([name, checkState(check, ["success", "skipped", "neutral"])]);
-    } else if (status) {
-      signals.push([name, statusState(status)]);
-    }
-  }
 
   return {
     passed: signals.every(([, state]) => state === "success"),
@@ -372,7 +355,7 @@ async function mergeCandidate(run, verified) {
       merge_method: "squash",
       commit_title: `build(deps): merge Dependabot update #${pull.number}`,
       commit_message:
-        "Automated after exact-SHA policy, CI, Vercel preview, and branch-protection gates.",
+        "Automated after exact-SHA policy, required checks, and branch-protection gates.",
     });
     if (data.merged) return data.sha;
     core.warning(`GitHub did not merge PR #${pull.number}: ${sanitizeText(data.message, 300)}`);
@@ -409,7 +392,7 @@ async function startPostMergeWork({ github, owner, repo, clock }, pull, mergedSh
     issue_number: pull.number,
     body: [
       `Merged exact verified commit \`${pull.head.sha.slice(0, 12)}\` as \`${mergedSha.slice(0, 12)}\`.`,
-      "The dependency queue is paused until post-merge CI, React Doctor, Vercel Production, and the live-site smoke all succeed.",
+      "The dependency queue is paused until post-merge CI, React Doctor, and the check of the live site all succeed.",
       errors.length ? `Post-merge dispatch warning: ${errors.join("; ")}` : "",
     ]
       .filter(Boolean)

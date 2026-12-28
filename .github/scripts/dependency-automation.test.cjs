@@ -4,9 +4,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
 const {
@@ -39,7 +37,6 @@ const passingChecks = (names) =>
   names.map((name) => ({ name, status: "completed", conclusion: "success", app: ACTIONS }));
 
 const passingStatuses = () => [
-  { context: "Vercel", state: "success" },
   { context: "React Doctor", state: "success", description: "Skipped — no React files changed" },
 ];
 
@@ -315,29 +312,26 @@ test("only a completed success satisfies a required check", async (t) => {
   }
 });
 
-test("Vercel and React Doctor statuses are required and must be clean", () => {
+test("the React Doctor status is required and must be clean", () => {
   const checks = passingChecks(HEAD_CHECKS);
-  const gate = (context, replacement) =>
-    evaluateGate(checks, [
-      ...passingStatuses().filter((status) => status.context !== context),
-      ...(replacement ? [{ context, ...replacement }] : []),
-    ]);
+  const gate = (replacement) =>
+    evaluateGate(checks, replacement ? [{ context: "React Doctor", ...replacement }] : []);
   assert.equal(evaluateGate(checks, passingStatuses()).passed, true);
-  for (const context of ["Vercel", "React Doctor"]) {
-    assert.deepEqual(
-      [gate(context).passed, gate(context).failed],
-      [false, false],
-      `${context} absent`,
-    );
-    assert.equal(gate(context, { state: "pending" }).passed, false);
-    assert.equal(gate(context, { state: "failure" }).failed, true);
-    assert.equal(gate(context, { state: "error" }).failed, true);
-  }
-  const doctor = (description) => gate("React Doctor", { state: "success", description }).passed;
+  assert.deepEqual([gate().passed, gate().failed], [false, false], "absent");
+  assert.equal(gate({ state: "pending" }).passed, false);
+  assert.equal(gate({ state: "failure" }).failed, true);
+  assert.equal(gate({ state: "error" }).failed, true);
+  const doctor = (description) => gate({ state: "success", description }).passed;
   assert.equal(doctor("Score: 92/100 · 0 errors · 1 warning"), true);
   assert.equal(doctor("Score: 65/100 · 2 errors · 4 warnings"), false);
   assert.equal(doctor("Score: 65/100 · 10 errors"), false);
   assert.equal(doctor(undefined), false);
+});
+
+test("a status of the retired host or database decides nothing", () => {
+  const checks = passingChecks(HEAD_CHECKS);
+  const retired = ["Vercel", "Supabase Preview"].map((context) => ({ context, state: "failure" }));
+  assert.equal(evaluateGate(checks, [...passingStatuses(), ...retired]).passed, true);
 });
 
 test("a rerun in progress makes the earlier success stale", () => {
@@ -355,21 +349,6 @@ test("a rerun in progress makes the earlier success stale", () => {
     { ...passingChecks(["quality"])[0], conclusion: "failure", completed_at: "2026-01-02" },
   ];
   assert.deepEqual(evaluateGate(newest, passingStatuses()).missing, ["quality=failure"]);
-});
-
-test("Supabase Preview gates only the heads it reports on", () => {
-  const checks = passingChecks(HEAD_CHECKS);
-  const withCheck = (result) =>
-    evaluateGate([...checks, { name: "Supabase Preview", ...result }], passingStatuses()).passed;
-  for (const conclusion of ["success", "skipped", "neutral"]) {
-    assert.equal(withCheck({ status: "completed", conclusion }), true, conclusion);
-  }
-  assert.equal(withCheck({ status: "completed", conclusion: "failure" }), false);
-  assert.equal(withCheck({ status: "in_progress" }), false);
-  const withStatus = (state) =>
-    evaluateGate(checks, [...passingStatuses(), { context: "Supabase Preview", state }]).passed;
-  assert.equal(withStatus("success"), true);
-  assert.equal(withStatus("pending"), false);
 });
 
 test("a required check counts only when GitHub Actions ran it", async (t) => {
@@ -502,7 +481,7 @@ test("mergeability GitHub is still computing is waited for briefly", async () =>
 });
 
 test("a failing older update does not hold a green sibling", async () => {
-  const failing = update(1, { statuses: [{ context: "Vercel", state: "failure" }] });
+  const failing = update(1, { statuses: [{ context: "React Doctor", state: "failure" }] });
   const world = fakeGitHub({ pulls: [failing, update(2), update(3)] });
   await world.run();
   assert.deepEqual(
@@ -773,189 +752,6 @@ test("the privileged controller runs only trusted main code", () => {
     // GitHub refuses this trigger on public repositories by default.
     assert.doesNotMatch(source, /pull_request_target/, file);
   }
-});
-
-// --- Shared Preview database lock --------------------------------------------
-
-const integrationWorkflow = workflows[PR_CHECK_WORKFLOWS["supabase-integration"]];
-const integrationJobs = Object.fromEntries(
-  integrationWorkflow
-    .slice(integrationWorkflow.indexOf("\njobs:\n") + "\njobs:\n".length)
-    .split(/^(?= {2}[\w-]+:$)/m)
-    .map((source) => [source.match(/^ {2}([\w-]+):$/m)[1], source]),
-);
-const DATABASE_LOCK =
-  /^ {4}concurrency:\n {6}group: supabase-database-\$\{\{ needs\.database\.outputs\.branch \}\}\n {6}cancel-in-progress: false$/m;
-
-// The shell of one named step, as GitHub would run it.
-function stepScript(job, name) {
-  const step = integrationJobs[job].split(/^(?= {6}- )/m).find((part) => part.includes(name));
-  return step.match(/^ {8}run: \|\n((?:(?: {10}.*)?\n)+)/m)[1].replaceAll(/^ {10}/gm, "");
-}
-
-// Runs a step with `gh` and `supabase` replaced by stubs that print fixed text.
-function runStep(t, script, { stubs = {}, env = {} }) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "integration-step-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  for (const [name, output] of Object.entries(stubs)) {
-    fs.writeFileSync(path.join(dir, `${name}.out`), output);
-    fs.writeFileSync(path.join(dir, name), `#!/bin/sh\ncat "${dir}/${name}.out"\n`, {
-      mode: 0o755,
-    });
-  }
-  const files = { GITHUB_ENV: path.join(dir, "env"), GITHUB_OUTPUT: path.join(dir, "output") };
-  const result = spawnSync("bash", ["-e", "-c", script], {
-    encoding: "utf8",
-    env: { PATH: `${dir}:${process.env.PATH}`, RUNNER_TEMP: dir, ...files, ...env },
-  });
-  const written = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
-  return {
-    status: result.status,
-    log: result.stdout + result.stderr,
-    env: written(files.GITHUB_ENV),
-    output: written(files.GITHUB_OUTPUT),
-  };
-}
-
-const PARENT_REF = "p".repeat(20);
-const BRANCH_REF = "b".repeat(20);
-const branchEnv = (ref) =>
-  [
-    `SUPABASE_URL="https://${ref}.supabase.co"`,
-    'SUPABASE_ANON_KEY="public-key"',
-    'SUPABASE_SERVICE_ROLE_KEY="service-secret"',
-    'POSTGRES_URL="postgres://pooled-secret"',
-    'POSTGRES_URL_NON_POOLING="postgres://direct-secret"',
-    "",
-  ].join("\n");
-const loadEnv = {
-  SUPABASE_ACCESS_TOKEN: "token",
-  SUPABASE_PARENT_PROJECT_REF: PARENT_REF,
-  DB_BRANCH: "portal/example",
-};
-
-test("readiness polling finishes before the shared database lock is requested", () => {
-  const { database, readiness, integration } = integrationJobs;
-  assert.deepEqual(Object.keys(integrationJobs), ["database", "readiness", "integration"]);
-  assert.match(readiness, /^ {4}needs: database$/m);
-  assert.match(integration, /^ {4}needs: \[database, readiness\]$/m);
-  for (const marker of ["Supabase Preview", "/api/preview-environment", "sleep 10"]) {
-    assert.ok(readiness.includes(marker), marker);
-  }
-  for (const marker of ['"Supabase Preview"', "/api/preview-environment", "sleep "]) {
-    assert.ok(!integration.includes(marker), marker);
-  }
-  assert.doesNotMatch(database + readiness, /^ {4}concurrency:/m);
-  assert.doesNotMatch(database + readiness, /scripts\/|npm run/);
-  assert.equal(integrationWorkflow.split("group: supabase-database-").length, 2);
-  assert.match(integration, DATABASE_LOCK);
-});
-
-test("the integration check keeps its name and reports on every ready pull request", (t) => {
-  const { readiness, integration } = integrationJobs;
-  assert.match(integration, /^ {4}name: supabase-integration$/m);
-  const condition = (job) => job.match(/^ {4}if: \$\{\{ (.+) \}\}$/m)[1];
-  const runs = (job, eventName, draft, cancelled = false) =>
-    vm.runInNewContext(condition(job), {
-      cancelled: () => cancelled,
-      github: { event_name: eventName, event: { pull_request: { draft } } },
-    });
-  for (const job of [readiness, integration]) {
-    assert.equal(runs(job, "pull_request", true), false);
-    assert.equal(runs(job, "pull_request", false), true);
-    assert.equal(runs(job, "workflow_dispatch"), true);
-  }
-  // Without a status function GitHub skips a job whose dependency failed.
-  assert.match(condition(integration), /^!cancelled\(\) && /);
-
-  assert.match(integration, /^ {4}steps:\n {6}- name: Require a resolved database/m);
-  const script = stepScript("integration", "Require a resolved database");
-  const status = (DATABASE_RESULT, READINESS_RESULT) =>
-    runStep(t, script, { env: { DATABASE_RESULT, READINESS_RESULT } }).status;
-  assert.equal(status("success", "success"), 0);
-  assert.equal(status("success", "failure"), 1);
-  assert.equal(status("success", "cancelled"), 1);
-  assert.equal(status("failure", "skipped"), 1);
-});
-
-test("job outputs carry identifiers, never credentials", (t) => {
-  const outputs = Object.values(integrationJobs).flatMap((job) =>
-    [...(job.match(/^ {4}outputs:\n((?: {6}.+\n)+)/m)?.[1] ?? "").matchAll(/^ {6}(.+)$/gm)].map(
-      ([, line]) => line,
-    ),
-  );
-  assert.deepEqual(outputs, [
-    "branch: ${{ steps.owner.outputs.branch }}",
-    "role: ${{ steps.owner.outputs.role }}",
-    "branch_ref: ${{ steps.branch.outputs.branch_ref }}",
-    "preview_conclusion: ${{ steps.preview.outputs.conclusion }}",
-  ]);
-
-  const script = stepScript("readiness", "Resolve the Preview Branch project reference");
-  const resolve = (text) => runStep(t, script, { stubs: { supabase: text }, env: loadEnv });
-  const resolved = resolve(branchEnv(BRANCH_REF));
-  assert.equal(resolved.status, 0, resolved.log);
-  assert.equal(resolved.output, `branch_ref=${BRANCH_REF}\n`);
-  assert.equal(resolved.env, "");
-  assert.doesNotMatch(resolved.log, /secret/);
-  for (const text of [branchEnv(PARENT_REF), branchEnv("short"), ""]) {
-    const refused = resolve(text);
-    assert.notEqual(refused.status, 0);
-    assert.equal(refused.output, "");
-  }
-});
-
-test("the locked job loads only the Preview Branch that readiness checked", (t) => {
-  const script = stepScript("integration", "Load the matching Preview Branch credentials");
-  const load = (ref, READY_BRANCH_REF) =>
-    runStep(t, script, {
-      stubs: { supabase: branchEnv(ref) },
-      env: { ...loadEnv, READY_BRANCH_REF },
-    });
-  const loaded = load(BRANCH_REF, BRANCH_REF);
-  assert.equal(loaded.status, 0, loaded.log);
-  assert.match(loaded.env, new RegExp(`^SUPABASE_BRANCH_PROJECT_REF=${BRANCH_REF}$`, "m"));
-  for (const line of loaded.log.split("\n").filter((text) => text.includes("secret"))) {
-    assert.match(line, /^::add-mask::/);
-  }
-  for (const [ref, ready] of [
-    ["c".repeat(20), BRANCH_REF],
-    [BRANCH_REF, ""],
-    [PARENT_REF, PARENT_REF],
-    ["short", "short"],
-  ]) {
-    const refused = load(ref, ready);
-    assert.equal(refused.status, 1, `${ref} against ${ready}`);
-    assert.equal(refused.env, "");
-  }
-});
-
-test("a superseded commit is refused before the first database write", (t) => {
-  const { integration } = integrationJobs;
-  const order = [
-    "Load the matching Preview Branch credentials",
-    "scripts/verify-migration-lineage.mjs",
-    "Confirm this commit is still the pull request head",
-    "scripts/seed-portal.mjs --target branch",
-    "scripts/verify-schema.mjs --target branch",
-    "npm run test:db",
-    "npm run db:parity",
-  ].map((marker) => integration.indexOf(marker));
-  assert.ok(!order.includes(-1));
-  assert.deepEqual(
-    order,
-    order.toSorted((a, b) => a - b),
-  );
-
-  const script = stepScript("integration", "Confirm this commit is still the pull request head");
-  const status = (gh) =>
-    runStep(t, script, {
-      stubs: { gh },
-      env: { REPOSITORY, PR_NUMBER: "7", HEAD_SHA: "head-7" },
-    }).status;
-  assert.equal(status("head-7\n"), 0);
-  assert.equal(status("head-8\n"), 1);
-  assert.equal(status(""), 1);
 });
 
 test("React Doctor stays advisory and runs the version package-lock.json pins", () => {

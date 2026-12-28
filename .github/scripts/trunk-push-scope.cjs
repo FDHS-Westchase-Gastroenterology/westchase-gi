@@ -8,8 +8,9 @@
 
 const { reportScope } = require("./pr-scope.cjs");
 
-// Branches whose every push runs both `ci.yml` and `container-image.yml`, and
-// Which also ship through a pull request, so each commit would run twice.
+// Branches whose every push runs `ci.yml`, `container-image.yml` and
+// `medplum-integration.yml`, and which also ship through a pull request, so each
+// Commit would run twice.
 const PUSH_BUILT_BRANCHES = ["portal/appointment-workflow-experience"];
 
 /**

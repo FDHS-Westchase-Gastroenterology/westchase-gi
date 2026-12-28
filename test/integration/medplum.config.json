@@ -1,0 +1,27 @@
+{
+  "port": 8103,
+  "baseUrl": "http://127.0.0.1:8103/",
+  "appBaseUrl": "http://127.0.0.1:3000/",
+  "binaryStorage": "file:/tmp/binary/",
+  "storageBaseUrl": "http://127.0.0.1:8103/storage/",
+  "supportEmail": "\"Fictional support\" <support@mock.com>",
+  "allowedOrigins": "",
+  "introspectionEnabled": false,
+  "registerEnabled": false,
+  "saveAuditEvents": true,
+  "logAuditEvents": false,
+  "vmContextBotsEnabled": false,
+  "rateLimitsEnabled": false,
+  "defaultSuperAdminEmail": "operator@mock.com",
+  "defaultSuperAdminPassword": "fictional-operator-password-1",
+  "database": {
+    "host": "127.0.0.1",
+    "port": 5432,
+    "dbname": "medplum",
+    "username": "postgres",
+    "password": "fictional-database-password",
+    "maxConnections": 20
+  },
+  "redis": { "host": "127.0.0.1", "port": 6379 },
+  "bullmq": { "removeOnFail": { "count": 1 }, "removeOnComplete": { "count": 1 } }
+}

@@ -1,0 +1,154 @@
+name: Medplum Integration
+
+# Runs the app's own code against the servers production uses, each pinned to
+# one release: Medplum, PostgreSQL, Valkey and DynamoDB. The unit suite runs
+# again with the real Medplum server in place of the one inside its process, and
+# test/integration/ adds what only running servers, several processes and a
+# browser can show, up to the whole move from the former portal.
+#
+# Everything lives on the runner and is gone with it. The job receives no
+# secrets and reaches no account: its passwords are the fictional ones in
+# test/integration/medplum.config.json, and email goes to the tests' own sink.
+#
+# Like container-image.yml, the choice to skip is made inside the job, so the
+# required check always reports.
+
+on:
+  pull_request:
+  push:
+    branches: ["main", "portal/appointment-workflow-experience"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: medplum-integration-${{ github.event.pull_request.number || github.ref }}
+  # A newer merge does not cancel a trunk run that has already started.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  medplum-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # AWS.md runs the same releases. A new one is a reviewed change to this list.
+      MEDPLUM_IMAGE: medplum/medplum-server:5.3.1@sha256:2aa70400d6d9ff7631539a3ac920ea24a764b9b1cf189ce0878c8d508b0b941e
+      POSTGRES_IMAGE: postgres:17.12-trixie@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+      VALKEY_IMAGE: valkey/valkey:8.1.13@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0
+      DYNAMODB_IMAGE: amazon/dynamodb-local:3.3.2@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          persist-credentials: false
+
+      # Anything but an explicit `false`, including a file list it cannot read in
+      # full, runs the whole job.
+      - name: Decide whether this change needs the suites
+        id: scope
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { run } = require("./.github/scripts/medplum-integration-scope.cjs");
+            await run({ github, context, core });
+
+      # Started first, because Medplum builds its database while npm installs.
+      - name: Start the pinned servers
+        if: steps.scope.outputs.should_test != 'false'
+        run: |
+          set -euo pipefail
+          config=test/integration/medplum.config.json
+          docker run --detach --name postgres --publish 127.0.0.1:5432:5432 \
+            --env POSTGRES_DB="$(jq -er .database.dbname "$config")" \
+            --env POSTGRES_PASSWORD="$(jq -er .database.password "$config")" \
+            "$POSTGRES_IMAGE"
+          docker run --detach --name valkey --publish 127.0.0.1:6379:6379 "$VALKEY_IMAGE"
+          docker run --detach --name dynamodb --publish 127.0.0.1:8000:8000 "$DYNAMODB_IMAGE"
+          # The image's own first start listens on a socket only, so this waits for the real one.
+          for _ in $(seq 1 60); do
+            docker exec postgres pg_isready --quiet --host 127.0.0.1 && break
+            sleep 1
+          done
+          docker run --detach --name medplum --network host \
+            --volume "$PWD/$config:/config/medplum.config.json:ro" \
+            "$MEDPLUM_IMAGE" file:/config/medplum.config.json
+
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        if: steps.scope.outputs.should_test != 'false'
+        with:
+          node-version-file: .nvmrc
+
+      # The same entry as in ci.yml.
+      - name: Cache locked node_modules
+        id: node_modules
+        if: steps.scope.outputs.should_test != 'false'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install locked dependencies
+        if: steps.scope.outputs.should_test != 'false' && steps.node_modules.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
+
+      # The last commit that had the former portal's database. The rehearsal of
+      # the move builds that database once more from its files.
+      - name: Fetch the former portal
+        if: steps.scope.outputs.should_test != 'false'
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          ref: 5aad9eac6f527112df24c7f0f1d2edbcb14aadb1
+          path: .former-portal
+          persist-credentials: false
+
+      - name: Wait for Medplum
+        if: steps.scope.outputs.should_test != 'false'
+        run: |
+          for _ in $(seq 1 300); do
+            curl --silent --fail http://127.0.0.1:8103/healthcheck && exit 0
+            sleep 1
+          done
+          echo "::error::Medplum did not start within five minutes"
+          docker logs --tail 100 medplum
+          exit 1
+
+      - name: Run the unit suite on the real Medplum server
+        if: steps.scope.outputs.should_test != 'false'
+        env:
+          MEDPLUM_TEST_BASE_URL: http://127.0.0.1:8103/
+          MEDPLUM_TEST_ADMIN_EMAIL: operator@mock.com
+          MEDPLUM_TEST_ADMIN_PASSWORD: fictional-operator-password-1
+        run: npm run test:unit
+
+      # One file at a time (package.json), because timing.test.ts measures the server they share.
+      - name: Run the integration suite
+        if: ${{ !cancelled() && steps.scope.outputs.should_test != 'false' }}
+        env:
+          MEDPLUM_TEST_BASE_URL: http://127.0.0.1:8103/
+          MEDPLUM_TEST_ADMIN_EMAIL: operator@mock.com
+          MEDPLUM_TEST_ADMIN_PASSWORD: fictional-operator-password-1
+          WGI_DYNAMODB_ENDPOINT: http://127.0.0.1:8000
+          WGI_FORMER_DATABASE_SERVER: postgres://postgres:fictional-database-password@127.0.0.1:5432
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ github.workspace }}/.former-portal/.git/objects
+          PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: /usr/bin/google-chrome
+        run: npm run test:integration
+
+      # The suites write fictional patients whose names and numbers all match one
+      # of these. Neither server may repeat them, and Medplum's audit records
+      # belong in its database only. Staff addresses do appear at sign-in.
+      - name: Check that no server logged a patient
+        if: ${{ !cancelled() && steps.scope.outputs.should_test != 'false' }}
+        run: |
+          set -euo pipefail
+          marks='Example|Sample|Ejemplo|Muestra|555-?01|"resourceType":"AuditEvent"'
+          failed=0
+          for server in medplum postgres; do
+            log="$RUNNER_TEMP/$server.log"
+            docker logs "$server" > "$log" 2>&1
+            [[ -s "$log" ]] || { echo "::error::$server logged nothing, so this proves nothing"; failed=1; }
+            found=$(grep --count --extended-regexp "$marks" "$log" || true)
+            echo "$server: $(wc --lines < "$log") lines, $found that name a patient or hold an audit record"
+            [[ "$found" == 0 ]] || { echo "::error::$server logged a fictional patient"; failed=1; }
+          done
+          exit "$failed"

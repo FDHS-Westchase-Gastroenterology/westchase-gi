@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 
 import { runCommandLine } from "../../medplum/operator/commands";
-import { probeServer } from "../../medplum/operator/drift";
+import { checkConfiguration, probeServer } from "../../medplum/operator/drift";
 import { startEmptyServer } from "../support/medplum";
 
 /* A whole life of a project through the command line an operator uses, and what only a running
@@ -52,6 +52,11 @@ after(() => {
 void describe("the pinned server", () => {
   void it("is the reviewed version, closed to strangers, and searches what the app relies on", async () => {
     assert.deepEqual(await probeServer(url), []);
+  });
+
+  void it("is started in CI with the settings medplum/ asks for", () => {
+    const file = new URL("medplum.config.json", import.meta.url);
+    assert.deepEqual(checkConfiguration(JSON.parse(readFileSync(file, "utf8"))), []);
   });
 
   void it("says so when a search would lack its index", async () => {
