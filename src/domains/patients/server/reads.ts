@@ -15,7 +15,7 @@ import { readPractice } from "@/domains/scheduling/server/practice";
 import type { Practice } from "@/domains/scheduling/server/practice";
 import { fromAppointment, HELD_STATUSES } from "@/domains/scheduling/server/records/visit-record";
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
-import { authorEmail, readStaffDirectory } from "@/domains/staff/server/staff-directory";
+import { personIn, readStaffDirectory } from "@/domains/staff/server/staff-directory";
 import type { StaffDirectory } from "@/domains/staff/server/staff-directory";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import { stringIn } from "@/platform/medplum/fhir";
@@ -127,7 +127,7 @@ function toRevision(
     before: before === undefined ? null : toSummary(before),
     after: toSummary(after),
     requestId,
-    actor: { id: "id" in by ? by.id : null, email: authorEmail(staff, by) },
+    actor: personIn(staff, by),
     occurredAt: at,
   };
 }

@@ -158,7 +158,8 @@ export class LocalRepository extends MemoryRepository {
   #constrained(policy: AccessPolicyResource, before: Resource | undefined, after: Resource): void {
     const variables = {
       "%after": toTypedValue(after),
-      ...(before === undefined ? {} : { "%before": toTypedValue(before) }),
+      // A new record has a `before` too, as on the server: one without any elements.
+      "%before": { type: before?.resourceType ?? "undefined", value: before },
     };
     const holds = (policy.writeConstraint ?? []).every(({ expression }) =>
       toJsBoolean(evalFhirPathTyped(expression ?? "false", [toTypedValue(after)], variables)),
@@ -190,9 +191,11 @@ export class LocalRepository extends MemoryRepository {
       // Only a server administrator may choose the id of a new record.
       if (before === undefined) throw new OperationOutcomeError(notFound);
       this.#allowing("update", before);
-      this.#constrained(this.#allowing("update", resource), before, resource);
+      const policy = this.#allowing("update", resource);
       const current = options?.ifMatch === undefined || options.ifMatch === before.meta?.versionId;
+      // One that comes too late is told so before it is told that it may not.
       if (current) {
+        this.#constrained(policy, before, resource);
         validateResource(resource);
         // An update that changes nothing makes no new version.
         if (deepEquals(before, { ...resource, meta: { ...before.meta, ...resource.meta } })) {

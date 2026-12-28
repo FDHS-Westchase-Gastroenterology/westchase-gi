@@ -40,6 +40,12 @@ export function authorEmail({ emails }: StaffDirectory, author: Author | null): 
     : (emails.get(author.id) ?? UNKNOWN_AUTHOR);
 }
 
+/** Whoever did something, as a record's history names them: an id only for someone on the staff. */
+export const personIn = (directory: StaffDirectory, author: Author) => ({
+  id: "id" in author ? author.id : null,
+  email: authorEmail(directory, author),
+});
+
 /** The display name behind an address, or the address when nobody here is known by it. */
 export function displayNameOrEmail(names: ReadonlyMap<string, string>, email: string): string {
   const name = names.get(email.trim().toLowerCase());

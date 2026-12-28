@@ -97,6 +97,11 @@ export interface Command<Answer> {
     /** The key was used before for something else. */
     readonly conflict: NoInfer<Answer>;
   };
+  /** Why an earlier answer may no longer be repeated to this person, for a command that needs more
+   * than `allow` asks; null when it may. */
+  readonly recheck?: (
+    state: Pick<CommandState, "member" | "reader">,
+  ) => Promise<NoInfer<Answer> | null>;
   readonly decide: (state: CommandState) => Promise<Decision<NoInfer<Answer>>>;
 }
 
@@ -265,6 +270,8 @@ async function attempt<Answer>({
     if (!matchesSignature(intent, prior.signature)) {
       return { kind: "answered", answer: refusals.conflict };
     }
+    const lost = await command.recheck?.({ reader, member });
+    if (lost !== undefined && lost !== null) return { kind: "refused", answer: lost, revision };
     const answer = recordedAnswer(prior, await versionsFrom(reader, prior));
     return { kind: "answered", answer: reply.parse(answer) };
   }

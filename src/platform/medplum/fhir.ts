@@ -167,6 +167,9 @@ export const dateIn = (element: Extended | undefined, name: string): string | nu
 export const integerIn = (element: Extended | undefined, name: string): number | null =>
   extensionOf(element, name)?.valueInteger ?? null;
 
+export const decimalIn = (element: Extended | undefined, name: string): number | null =>
+  extensionOf(element, name)?.valueDecimal ?? null;
+
 export const booleanIn = (element: Extended | undefined, name: string): boolean | null =>
   extensionOf(element, name)?.valueBoolean ?? null;
 
@@ -192,6 +195,9 @@ export const extDate = (name: string, value: string | null) =>
   valued(name, value === null ? null : { valueDate: value });
 export const extInteger = (name: string, value: number | null) =>
   valued(name, value === null ? null : { valueInteger: value });
+/** For whole numbers beyond FHIR's 32-bit `integer`, such as an amount in cents. */
+export const extDecimal = (name: string, value: number | null) =>
+  valued(name, value === null ? null : { valueDecimal: value });
 export const extBoolean = (name: string, value: boolean | null) =>
   valued(name, value === null ? null : { valueBoolean: value });
 export const extReference = (name: string, resourceType: ResourceType, id: string | null) =>
