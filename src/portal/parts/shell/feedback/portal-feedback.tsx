@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 type PortalFeedbackTone = "status" | "alert";
@@ -14,7 +14,6 @@ interface PortalFeedback {
 interface PortalFeedbackContextValue {
   readonly feedback: PortalFeedback | null;
   readonly publish: (feedback: Readonly<PortalFeedback>) => void;
-  readonly dismiss: (source: string) => void;
 }
 
 const PortalFeedbackContext = createContext<PortalFeedbackContextValue | null>(null);
@@ -24,14 +23,7 @@ const PortalFeedbackContext = createContext<PortalFeedbackContextValue | null>(n
 // Without moving focus away from the control staff used.
 export function PortalFeedbackProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [feedback, setFeedback] = useState<PortalFeedback | null>(null);
-
-  const publish = useCallback((next: Readonly<PortalFeedback>) => {
-    setFeedback(next);
-  }, []);
-  const dismiss = useCallback((source: string) => {
-    setFeedback((current) => (current?.source === source ? null : current));
-  }, []);
-  const value = useMemo(() => ({ feedback, publish, dismiss }), [dismiss, feedback, publish]);
+  const value = useMemo(() => ({ feedback, publish: setFeedback }), [feedback]);
   return <PortalFeedbackContext value={value}>{children}</PortalFeedbackContext>;
 }
 
