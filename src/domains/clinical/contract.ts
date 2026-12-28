@@ -1,12 +1,20 @@
 import { z } from "zod";
 
 import { STAFF_ROLES } from "@/platform/session/roles";
+import { versionSchema } from "@/platform/version";
 
-const version = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
-const recordVersion = version.refine((value) => value > 0);
+const count = z.number().int().nonnegative();
 const timestamp = z.iso.datetime({ offset: true });
 const recordKind = z.enum(["note", "document_reference"]);
-const recordStatus = z.enum(["draft", "signed", "entered_in_error"]);
+export const clinicalStatusSchema = z.enum(["draft", "signed", "entered_in_error"]);
+/** The commands that make a new version of a record. */
+export const CLINICAL_CHANGES = [
+  "create",
+  "update_draft",
+  "sign",
+  "amend",
+  "enter_in_error",
+] as const;
 const contentFields = {
   title: z.string().trim().min(1).max(120),
   serviceDate: z.iso
@@ -29,7 +37,7 @@ export const clinicalContentSchema = z.discriminatedUnion("kind", [
       .default(null),
   }),
 ]);
-const existingRecord = { recordId: z.uuid(), expectedVersion: recordVersion };
+const existingRecord = { recordId: z.uuid(), expectedVersion: versionSchema };
 export const clinicalCommandSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("create"),
@@ -52,7 +60,8 @@ export const clinicalCommandSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("set_signer"),
     userId: z.uuid(),
-    expectedVersion: version,
+    /** The version a signer list gave, which is `0` for a person who was never asked about. */
+    expectedVersion: versionSchema,
     enabled: z.boolean(),
   }),
 ]);
@@ -65,7 +74,7 @@ export type ClinicalCommandInput = z.input<typeof clinicalCommandInputSchema>;
 export const clinicalListInputSchema = z.strictObject({
   patientId: z.uuid(),
   query: z.string().trim().max(120).default(""),
-  status: recordStatus.nullable().default(null),
+  status: clinicalStatusSchema.nullable().default(null),
   kind: recordKind.nullable().default(null),
   limit: z.number().int().min(1).max(100).default(50),
   after: z.strictObject({ createdAt: timestamp, id: z.uuid() }).nullable().default(null),
@@ -73,7 +82,7 @@ export const clinicalListInputSchema = z.strictObject({
 
 export const clinicalReadInputSchema = z.strictObject({
   recordId: z.uuid(),
-  beforeVersion: recordVersion.nullable().default(null),
+  beforeVersion: versionSchema.nullable().default(null),
 });
 
 export const clinicalSignersInputSchema = z.strictObject({
@@ -101,11 +110,12 @@ export const CLINICAL_FAILURE_CODES = [
   "amendment_source_changed",
   "empty_note",
   "already_entered_in_error",
+  "pending",
 ] as const;
 export const clinicalFailureSchema = z.object({
   ok: z.literal(false),
   code: z.enum(CLINICAL_FAILURE_CODES),
-  currentVersion: version.optional(),
+  currentVersion: versionSchema.optional(),
 });
 export const clinicalCommandOutcomeSchema = z.union([
   z.object({
@@ -113,16 +123,18 @@ export const clinicalCommandOutcomeSchema = z.union([
     entity: z.literal("record"),
     id: z.uuid(),
     patientId: z.uuid(),
-    version: recordVersion,
+    version: versionSchema,
   }),
   z.object({
     ok: z.literal(true),
     entity: z.literal("signer"),
     id: z.uuid(),
-    version: recordVersion,
+    version: versionSchema,
   }),
   clinicalFailureSchema,
 ]);
+/** Who did something. Work from before the move to Medplum may name someone without an account. */
+const person = z.object({ id: z.uuid().nullable(), email: z.string() });
 export const clinicalSummarySchema = z.object({
   id: z.uuid(),
   patientId: z.uuid(),
@@ -130,15 +142,15 @@ export const clinicalSummarySchema = z.object({
   kind: recordKind,
   title: z.string(),
   serviceDate: z.iso.date().nullable(),
-  status: recordStatus,
+  status: clinicalStatusSchema,
   amendsId: z.uuid().nullable(),
-  amendsVersion: recordVersion.nullable(),
-  version: recordVersion,
-  author: z.object({ id: z.uuid(), email: z.string() }),
-  signature: z.object({ id: z.uuid(), email: z.string(), at: timestamp }).nullable(),
+  amendsVersion: versionSchema.nullable(),
+  version: versionSchema,
+  author: person,
+  signature: person.extend({ at: timestamp }).nullable(),
   createdAt: timestamp,
   updatedAt: timestamp,
-  updatedBy: z.uuid(),
+  updatedBy: z.uuid().nullable(),
 });
 const correction = { errorReason: z.string().nullable() };
 export const clinicalRecordSchema = z.discriminatedUnion("kind", [
@@ -162,24 +174,24 @@ export const clinicalRecordSchema = z.discriminatedUnion("kind", [
 export const clinicalRevisionSchema = z.object({
   id: z.uuid(),
   recordId: z.uuid(),
-  version: recordVersion,
-  command: z.enum(["create", "update_draft", "sign", "amend", "enter_in_error"]),
+  version: versionSchema,
+  command: z.enum(CLINICAL_CHANGES),
   before: clinicalRecordSchema.nullable(),
   after: clinicalRecordSchema,
-  actor: z.object({ id: z.uuid(), email: z.string() }),
+  actor: person,
   occurredAt: timestamp,
 });
 export const clinicalHistorySchema = z.object({
   items: z.array(clinicalRevisionSchema),
-  total: version,
-  nextVersion: recordVersion.nullable(),
+  total: count,
+  nextVersion: versionSchema.nullable(),
 });
 export const clinicalListOutcomeSchema = z.union([
   z.object({
     ok: z.literal(true),
     patientId: z.uuid(),
     canSign: z.boolean(),
-    total: version,
+    total: count,
     records: z.array(clinicalSummarySchema),
     next: z.object({ createdAt: timestamp, id: z.uuid() }).nullable(),
   }),
@@ -202,18 +214,22 @@ export const clinicalSignerSchema = z.object({
   active: z.boolean(),
   onboardedAt: timestamp.nullable(),
   enabled: z.boolean(),
-  version,
+  version: versionSchema,
   configuredBy: z.uuid().nullable(),
   configuredAt: timestamp.nullable(),
 });
 export const clinicalSignersOutcomeSchema = z.union([
   z.object({
     ok: z.literal(true),
-    total: version,
+    total: count,
     signers: z.array(clinicalSignerSchema),
     nextUserId: z.uuid().nullable(),
   }),
   clinicalFailureSchema,
 ]);
+export type ClinicalContent = z.output<typeof clinicalContentSchema>;
+export type ClinicalSummary = z.output<typeof clinicalSummarySchema>;
 export type ClinicalCommandOutcome = z.output<typeof clinicalCommandOutcomeSchema>;
 export type ClinicalListOutcome = z.output<typeof clinicalListOutcomeSchema>;
+export type ClinicalReadOutcome = z.output<typeof clinicalReadOutcomeSchema>;
+export type ClinicalSignersOutcome = z.output<typeof clinicalSignersOutcomeSchema>;

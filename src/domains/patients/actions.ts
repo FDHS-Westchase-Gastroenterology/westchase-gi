@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 import type { ClinicalListOutcome } from "@/domains/clinical/contract";
-import { listClinicalRecords } from "@/domains/clinical/server/service";
+import { listClinicalRecords } from "@/domains/clinical/server/reads";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 import { readHomeLine } from "@/domains/requests/server/home-line-for";
 import type { WeekPatient } from "@/domains/scheduling/contract/appointment-card";
