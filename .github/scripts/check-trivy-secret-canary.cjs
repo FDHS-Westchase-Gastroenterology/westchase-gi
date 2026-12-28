@@ -27,6 +27,14 @@ const pem = (type) =>
     `-----END ${type}PRIVATE KEY-----`,
     "",
   ].join("\n");
+// The settings whose values are random, so that only the name tells what they are.
+const PORTAL_KEYS = [
+  "SESSION_ENCRYPTION_KEY",
+  "SETUP_ENCRYPTION_RETIRED_KEYS",
+  "INTAKE_SUBMISSION_KEY",
+  "RATE_LIMIT_HMAC_KEY",
+  "WORKFLOW_COMMAND_HMAC_LEGACY_KEY",
+];
 const slug = (type) => type.trim().toLowerCase() || "generic";
 const base64url = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
@@ -46,6 +54,7 @@ function plantedFixtures() {
     ["resend-current", "resend-api-key", `re_${"D".repeat(8)}_${"E".repeat(24)}`],
     ["resend-legacy", "resend-api-key", `re_${"D".repeat(16)}`],
     ["aws-builtin", "aws-access-key-id", awsKeyId("AKIA")],
+    ["aws-session", "aws-session-token", `${btoa("!\n\torigin")}${"K".repeat(200)}==`],
     ["github-classic", "github-pat", `ghp_${"H".repeat(36)}`],
     ["github-oauth", "github-oauth", `gho_${"H".repeat(36)}`],
     ["github-user", "github-app-token", `ghu_${"H".repeat(36)}`],
@@ -68,8 +77,25 @@ function plantedFixtures() {
     content: `PLANTED_KEY=${key}\n`,
   }));
 
+  // These rules read the name before the value.
+  const medplumSecret = "0a".repeat(32);
+  const portalKey = `${"L".repeat(43)}=`;
+  const named = [
+    ["medplum-setting", "medplum-client-secret", `MEDPLUM_REQUESTS_CLIENT_SECRET=${medplumSecret}`],
+    ["medplum-form", "medplum-client-secret", `client_secret=${medplumSecret}&scope=openid`],
+    ["medplum-json", "medplum-client-secret", `{ "clientSecret": "${medplumSecret}" }`],
+    ...PORTAL_KEYS.map((name) => [
+      `portal-${name.toLowerCase().replaceAll("_", "-")}`,
+      "portal-key",
+      `${name}=${portalKey}`,
+    ]),
+    // Trivy's own rule.
+    ["aws-secret", "aws-secret-access-key", `AWS_SECRET_ACCESS_KEY=${"M".repeat(40)}`],
+  ].map(([name, rule, line]) => ({ file: `src/${name}.txt`, rule, content: `${line}\n` }));
+
   return [
     ...keys,
+    ...named,
     // Followed by code, where Trivy's own rule wants whitespace.
     ...AWS_KEY_ID_PREFIXES.map((prefix) => ({
       file: `src/aws-${prefix.toLowerCase()}.js`,
@@ -90,8 +116,8 @@ function plantedFixtures() {
       "src/locales/planted.js",
     ].map((file) => ({
       file,
-      rule: "supabase-secret-key",
-      content: `PLANTED_KEY=${supabaseSecretKey}\n`,
+      rule: "medplum-client-secret",
+      content: `MEDPLUM_REQUESTS_CLIENT_SECRET=${medplumSecret}\n`,
     })),
   ];
 }
@@ -105,11 +131,18 @@ function cleanFixtures() {
         'const PREFIXES = ["sb_secret_", "sbp_", "re_", "AKIA", "ghp_", "github_pat_"];',
         'const isSecretKey = (key) => key.startsWith("sb_secret_");',
         "const re_render_component_state = () => {};",
+        'const clientSecret = requiredSetting("MEDPLUM_REQUESTS_CLIENT_SECRET");',
+        `const SESSION_ENCRYPTION_KEY = randomBytes(32).toString("base64");`,
+        `const digest = "${"0a".repeat(32)}";`,
         "const pre_re_abcdefghijklmnopqrstuvwxyz = 1;",
         "",
       ].join("\n"),
     },
-    { file: ".env.example", content: "RESEND_API_KEY=YOUR_RESEND_API_KEY\n" },
+    {
+      file: ".env.example",
+      content:
+        "MEDPLUM_REQUESTS_CLIENT_SECRET=\nSESSION_ENCRYPTION_KEY=32-random-bytes-in-base64\n",
+    },
   ];
 }
 
