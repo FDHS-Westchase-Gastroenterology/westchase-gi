@@ -1,9 +1,12 @@
+import { randomBytes } from "node:crypto";
+
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 import { LOCALE_COOKIE, localeSet, locales } from "./domains/practice/site";
 import type { Locale } from "./domains/practice/site";
 import { INTAKE_FIELDS } from "./domains/requests/contract/intake";
+import { NONCE_HEADER, portalPolicy } from "./platform/http/portal-policy";
 import { PortalUnavailableError } from "./platform/session/availability";
 import { SESSION_COOKIE, sessionCookie } from "./platform/session/cookies";
 import { readSession } from "./platform/session/sessions";
@@ -89,17 +92,35 @@ const PUBLIC_PATHS: ReadonlySet<string> = new Set([
   "/admin/set-password",
 ]);
 
+/** What a page of the portal is rendered with, and the policy its answer then carries. */
+interface Passage {
+  readonly request: { readonly headers: Headers };
+  readonly policy: string;
+}
+
+/** Next.js takes the nonce for its own scripts from the policy among the request's headers. */
+function openPassage(request: NextRequest): Passage {
+  const nonce = randomBytes(16).toString("base64");
+  const policy = portalPolicy(nonce);
+  const headers = new Headers(request.headers);
+  headers.set(NONCE_HEADER, nonce);
+  headers.set("Content-Security-Policy", policy);
+  return { request: { headers }, policy };
+}
+
 /** No answer about the portal is kept by a browser or a proxy, or names a page it came from. */
-function sealed(response: NextResponse): NextResponse {
+function sealed(response: NextResponse, policy: string): NextResponse {
+  response.headers.set("Content-Security-Policy", policy);
   response.headers.set("Cache-Control", "private, no-cache, no-store, must-revalidate, max-age=0");
   response.headers.set("Referrer-Policy", "no-referrer");
   return response;
 }
 
 /** The session could not be checked: refuse the request without claiming staff are signed out. */
-function unavailableAdminResponse(request: NextRequest): NextResponse {
+function unavailableAdminResponse(request: NextRequest, passage: Passage): NextResponse {
   if (request.method === "GET" || request.method === "HEAD") {
-    return NextResponse.rewrite(new URL(UNAVAILABLE_PATH, request.url));
+    const { request: rendered } = passage;
+    return NextResponse.rewrite(new URL(UNAVAILABLE_PATH, request.url), { request: rendered });
   }
   return NextResponse.json(
     { ok: false, error: "Unavailable" },
@@ -124,22 +145,21 @@ async function sessionState(request: NextRequest): Promise<SessionState> {
   }
 }
 
-async function protectAdminRequest(request: NextRequest): Promise<NextResponse> {
+async function protectAdminRequest(request: NextRequest, passage: Passage): Promise<NextResponse> {
+  const pass = () => NextResponse.next({ request: passage.request });
   const { pathname } = request.nextUrl;
   // The flyer files and their .zip answer for themselves (401, not a redirect).
   const answersItself = ["/admin/review-flyers/assets/", "/admin/review-flyers/zip/"].some(
     (prefix) => pathname.startsWith(prefix),
   );
-  if (PUBLIC_PATHS.has(pathname) || answersItself) return NextResponse.next({ request });
+  if (PUBLIC_PATHS.has(pathname) || answersItself) return pass();
 
   const state = await sessionState(request);
-  if (state === "live") return NextResponse.next({ request });
+  if (state === "live") return pass();
   if (state === "unknown") {
     /* A Server Action expects an RSC payload, not JSON. It reaches its own requireRole check and
        its form keeps what was typed. */
-    return request.headers.has("next-action")
-      ? NextResponse.next({ request })
-      : unavailableAdminResponse(request);
+    return request.headers.has("next-action") ? pass() : unavailableAdminResponse(request, passage);
   }
   const login = new URL("/admin/login", request.url);
   if (state === "ended") login.searchParams.set("auth", "ended");
@@ -156,12 +176,15 @@ export async function proxy(request: NextRequest) {
   const scrubResponse = scrubLegacyPatientQuery(request);
   if (scrubResponse) return scrubResponse;
 
-  /* Never checked: Next.js can fetch a rewrite's target through this proxy again, and checking the
-     session there would answer with the same rewrite without end. */
-  if (request.nextUrl.pathname === UNAVAILABLE_PATH) return NextResponse.next();
-
   if (request.nextUrl.pathname.startsWith("/admin")) {
-    return sealed(await protectAdminRequest(request));
+    const passage = openPassage(request);
+    /* The unavailable page is never checked: Next.js can fetch a rewrite's target through this
+       proxy again, and checking the session there would answer with the same rewrite without end. */
+    const response =
+      request.nextUrl.pathname === UNAVAILABLE_PATH
+        ? NextResponse.next({ request: passage.request })
+        : await protectAdminRequest(request, passage);
+    return sealed(response, passage.policy);
   }
 
   return NextResponse.next();

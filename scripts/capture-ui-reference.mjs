@@ -271,8 +271,14 @@ async function assertNoHorizontalOverflow(page, label) {
 }
 
 async function redactPortalData(page) {
-  await page.addStyleTag({
-    content: `
+  // The portal's policy blocks an added style element, but not a style sheet a script makes.
+  await page.evaluate(
+    (rules) => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(rules);
+      document.adoptedStyleSheets.push(sheet);
+    },
+    `
       /* A list laid out with display: contents draws no box to filter, so its rows blur too. */
       [data-testid="recipient-list"],
       [data-testid="recipient-list"] > *,
@@ -294,7 +300,7 @@ async function redactPortalData(page) {
         user-select: none;
       }
     `,
-  });
+  );
   await page.evaluate(() => {
     const syntheticPatientText = {
       "patient-name": "Sample Patient",
@@ -371,6 +377,10 @@ async function capturePortalReferences(browser, session) {
     ]);
     const page = await context.newPage();
     page.setDefaultTimeout(15_000);
+    const blocked = [];
+    page.on("console", (message) => {
+      if (message.text().includes("Content Security Policy")) blocked.push(message.text());
+    });
     for (const capture of portalCaptures) {
       await page.setViewportSize(capture.viewport);
       await page.goto(new URL(capture.path, origin).toString(), {
@@ -404,10 +414,15 @@ async function capturePortalReferences(browser, session) {
           );
         });
       }
+      if (blocked.length > 0) {
+        throw new Error(`${capture.name} asks for what the portal's policy blocks: ${blocked[0]}`);
+      }
       await redactPortalData(page);
       await settle(page);
       await assertNoHorizontalOverflow(page, capture.name);
       await saveScreenshot(page, capture.name);
+      // Playwright's own style element, which hides the text cursor in the picture, is blocked too.
+      blocked.length = 0;
       if (capture.name.startsWith("mobile-")) {
         await page.setViewportSize({ width: 320, height: capture.viewport.height });
         await settle(page);

@@ -198,6 +198,21 @@ void describe("the proxy", () => {
     assert.equal(passedOn(post), false);
   });
 
+  void it("gives every page a nonce of its own, in its policy and to what renders it", async () => {
+    const live = [await ask("/admin"), await ask("/admin", "GET", { "x-nonce": "from-outside" })];
+    silence("sessions");
+    const pages = [...live, await ask("/admin/schedule"), await ask("/admin/unavailable")];
+    const nonces = pages.map((page) => {
+      const policy = page.headers.get("content-security-policy") ?? "";
+      const nonce = page.headers.get("x-middleware-request-x-nonce") ?? "";
+      assert.ok(policy.includes(`script-src 'nonce-${nonce}' 'strict-dynamic';`));
+      assert.equal(page.headers.get("x-middleware-request-content-security-policy"), policy);
+      return nonce;
+    });
+    assert.equal(new Set(nonces).size, pages.length);
+    assert.ok(nonces.every((nonce) => Buffer.from(nonce, "base64").length === 16));
+  });
+
   void it("passes a Server Action through then, to its own check", async () => {
     silence("sessions");
     const action = await ask("/admin/schedule", "POST", { "next-action": "act_123" });
