@@ -18,7 +18,7 @@ import type { Bundle } from "./fhir";
    a cached answer could decide a booking, a repeated write could make two, and a logged request
    could name a patient. */
 
-export interface ConnectionOptions {
+interface ConnectionOptions {
   readonly baseUrl: string;
   readonly accessToken: string;
   readonly readDeadlineMs?: number;

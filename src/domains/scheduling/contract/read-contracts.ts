@@ -70,7 +70,7 @@ const appointmentChangeSchema = z.object({
     })
     .nullable(),
 });
-export const appointmentReadOutcomeSchema = outcome(schedulingFailureSchema, {
+const appointmentReadOutcomeSchema = outcome(schedulingFailureSchema, {
   observedAt: timestampSchema,
   appointment: appointmentSchema.extend({
     patientName: z.string(),

@@ -51,7 +51,7 @@ export interface Applied {
   readonly moved?: readonly Moved[];
 }
 
-export interface Refusal {
+interface Refusal {
   readonly refuse: SettingsCommandOutcome;
 }
 

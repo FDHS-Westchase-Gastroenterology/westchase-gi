@@ -24,7 +24,7 @@ import type { StaffRole } from "@/platform/session/roles";
    what should happen, together with the access it takes away at once. Only the account worker can
    carry it out, and it writes here how that ended. */
 
-export const INTENT_STATES = [
+const INTENT_STATES = [
   "pending",
   "processing",
   "completed",
@@ -35,7 +35,7 @@ export const INTENT_STATES = [
 ] as const;
 export type IntentState = (typeof INTENT_STATES)[number];
 
-export interface StaffIntent {
+interface StaffIntent {
   readonly kind: AccountChangeKind;
   /** The Practitioner it is about. */
   readonly memberId: string;

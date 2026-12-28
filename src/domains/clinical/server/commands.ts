@@ -37,7 +37,7 @@ type State = CommandState & { readonly member: Member };
 export const clinicalIntent = (actor: Pick<Actor, "id">, command: Command) =>
   intentOf({ label: "clinical-command" }, actor, command);
 
-export async function readRecord(
+async function readRecord(
   reader: FhirReader,
   recordId: string,
 ): Promise<StoredClinicalRecord | null> {

@@ -47,9 +47,9 @@ export const OPERATOR_IDENTITIES = [
   "importer",
 ] as const;
 
-export type ServiceIdentity = (typeof SERVICE_IDENTITIES)[number];
-export type WorkerIdentity = (typeof WORKER_IDENTITIES)[number];
-export type OperatorIdentity = (typeof OPERATOR_IDENTITIES)[number];
+type ServiceIdentity = (typeof SERVICE_IDENTITIES)[number];
+type WorkerIdentity = (typeof WORKER_IDENTITIES)[number];
+type OperatorIdentity = (typeof OPERATOR_IDENTITIES)[number];
 export type Identity = OperatorIdentity | ServiceIdentity | WorkerIdentity;
 
 /** The identities whose membership administers the project, because Medplum shows nobody else its

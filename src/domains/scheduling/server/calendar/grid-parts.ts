@@ -46,7 +46,7 @@ export const summaryOf = (type: VisitType): DaySchedule["referenceType"] => ({
   version: String(type.version),
 });
 
-export interface Worked extends Span {
+interface Worked extends Span {
   readonly officeId: string;
 }
 

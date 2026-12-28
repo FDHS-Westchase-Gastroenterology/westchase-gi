@@ -13,8 +13,8 @@ type IntentOf<Kind extends VisitIntent["kind"]> = Extract<VisitIntent, { kind: K
 
 type Starting<Intent> = Omit<Intent, "start"> & { readonly startsAt: string };
 export type Booking = Starting<IntentOf<"book">>;
-export type Move = Starting<IntentOf<"reschedule">>;
-export type Cancellation = Omit<IntentOf<"cancel">, "callAgainOn"> & {
+type Move = Starting<IntentOf<"reschedule">>;
+type Cancellation = Omit<IntentOf<"cancel">, "callAgainOn"> & {
   readonly callAgainAt: string | null;
 };
 export type VisitCommand =

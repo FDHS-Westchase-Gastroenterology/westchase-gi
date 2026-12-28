@@ -262,7 +262,7 @@ async function conditionFor(
 
 const NOTHING = "00000000-0000-0000-0000-000000000000";
 
-export interface WordSearch {
+interface WordSearch {
   readonly conditions: readonly string[];
   /** Whether some word was too common to look up, so only the rows can tell. */
   readonly isPartial: boolean;

@@ -29,7 +29,7 @@ export const patientIntent = (actor: Pick<Actor, "id">, command: Command) =>
   intentOf({ label: "patient-command" }, actor, command);
 
 /** The patient as they are now, or null when there is none with this id. */
-export async function readPatientRecord(
+async function readPatientRecord(
   reader: FhirReader,
   patientId: string,
 ): Promise<StoredPatient | null> {

@@ -50,9 +50,6 @@ export function asJsonArray(value: Json | undefined): readonly Json[] | null {
   return parsed.success ? parsed.data : null;
 }
 
-/** Text `Date.parse` can read. */
-export const jsonTimestampSchema = z.string().refine((text) => Number.isFinite(Date.parse(text)));
-
 /** Decodes a Request JSON body through jsonSchema, or null when missing/malformed. */
 export async function readJsonBody(request: Request): Promise<Json | null> {
   try {

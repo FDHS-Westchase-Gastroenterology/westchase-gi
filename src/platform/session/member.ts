@@ -61,7 +61,7 @@ export const ACCOUNT_CHANGES = [
 export type AccountChangeKind = (typeof ACCOUNT_CHANGES)[number];
 
 /** An account change on its way. There is never a second one for the same person beside it. */
-export interface AccountChange {
+interface AccountChange {
   readonly kind: AccountChangeKind;
   /** The `staff-intent` record that says what was asked, by whom and how far it has come. */
   readonly intent: string;
@@ -70,8 +70,8 @@ export interface AccountChange {
 }
 
 /** `sending` is written before the email goes out, so an end nobody saw leaves it there. */
-export const SETUP_EMAIL_STATES = ["sending", "accepted", "failed"] as const;
-export interface SetupEmail {
+const SETUP_EMAIL_STATES = ["sending", "accepted", "failed"] as const;
+interface SetupEmail {
   readonly state: (typeof SETUP_EMAIL_STATES)[number];
   readonly at: string;
 }
@@ -112,9 +112,6 @@ export function authorIn(reference: Reference | undefined): Author | null {
   return reference?.display === undefined ? null : { email: reference.display };
 }
 
-export const isStaffAccess = (access: PractitionerRole) =>
-  codeAmong(access.code, SYSTEM.staffRole) !== null;
-
 export const displayNameOf = (person: Practitioner): string => {
   const name = person.name?.at(0);
   return (name?.text ?? [...(name?.given ?? []), name?.family].filter(Boolean).join(" ")).trim();
@@ -143,10 +140,7 @@ function setupEmailIn(access: PractitionerRole): SetupEmail | null {
   return state === undefined || at === null ? null : { state, at };
 }
 
-export function toMember(
-  person: Stored<Practitioner>,
-  access: Stored<PractitionerRole>,
-): Member | null {
+function toMember(person: Stored<Practitioner>, access: Stored<PractitionerRole>): Member | null {
   const role = codeAmong(access.code, SYSTEM.staffRole);
   if (!isStaffRole(role) || idFrom(access.practitioner, "Practitioner") !== person.id) return null;
   return {

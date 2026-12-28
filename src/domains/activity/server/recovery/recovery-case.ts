@@ -55,7 +55,7 @@ const caseSchema = z.object({
   /** What it is about, for finding it again. */
   finding: z.string().min(1),
 });
-export type RecoveryCase = Readonly<z.output<typeof caseSchema>>;
+type RecoveryCase = Readonly<z.output<typeof caseSchema>>;
 export type StoredCase = RecoveryCase & { readonly id: string; readonly record: Stored<Basic> };
 
 /** The same trouble always has the same name, however often it is found. */

@@ -53,14 +53,14 @@ const project = () => `admin/projects/${encodeURIComponent(requiredSetting("MEDP
 const memberPath = (membership: Stored<ProjectMembership>) =>
   `${project()}/members/${encodeURIComponent(membership.id)}`;
 
-export interface Account {
+interface Account {
   readonly memberId: string;
   readonly email: string;
   readonly displayName: string;
 }
 
 /** The person's membership in the project, or null when Medplum has no account for them. */
-export const readMembership = async (
+const readMembership = async (
   reader: FhirReader,
   memberId: string,
 ): Promise<Stored<ProjectMembership> | null> =>

@@ -32,7 +32,7 @@ import { order, saveAccess } from "./staff-command";
    takes the id that Medplum vouched for. */
 
 const outcomeSchema = z.enum(["done", "refused", "unavailable"]);
-export type OwnOutcome = z.output<typeof outcomeSchema>;
+type OwnOutcome = z.output<typeof outcomeSchema>;
 
 type Made = "already" | "refused" | "write";
 

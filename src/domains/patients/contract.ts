@@ -15,7 +15,7 @@ import {
 } from "@/platform/contract";
 import { isMailbox } from "@/platform/text/mailbox";
 
-export const patientFieldsSchema = z.strictObject({
+const patientFieldsSchema = z.strictObject({
   name: z.string().trim().min(1).max(REQUEST_FIELD_LIMITS.name),
   dateOfBirth: dateSchema.nullable().default(null),
   phone: z
@@ -37,7 +37,7 @@ export const patientFieldsSchema = z.strictObject({
 
 const existingPatient = { patientId: z.uuid(), expectedVersion: versionSchema };
 
-export const patientCommandSchema = z.discriminatedUnion("kind", [
+const patientCommandSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("create"),
     patient: patientFieldsSchema,
@@ -52,7 +52,7 @@ export const patientCommandSchema = z.discriminatedUnion("kind", [
 export const patientCommandInputSchema = commandInput(patientCommandSchema);
 export type PatientCommandInput = z.input<typeof patientCommandInputSchema>;
 
-export const PATIENT_FAILURE_CODES = [
+const PATIENT_FAILURE_CODES = [
   "invalid_command",
   "unauthorized",
   "forbidden",
@@ -68,7 +68,7 @@ export const PATIENT_FAILURE_CODES = [
   "unavailable",
 ] as const;
 
-export const patientFailureSchema = failureSchema(PATIENT_FAILURE_CODES);
+const patientFailureSchema = failureSchema(PATIENT_FAILURE_CODES);
 
 export const patientCommandOutcomeSchema = outcome(patientFailureSchema, {
   patientId: z.uuid(),
@@ -94,7 +94,7 @@ export const patientRevisionCommandSchema = z.enum([
   "unlink_request",
 ]);
 
-export const patientSummarySchema = z.object({
+const patientSummarySchema = z.object({
   id: z.uuid(),
   name: z.string(),
   dateOfBirth: z.iso.date().nullable(),
@@ -107,7 +107,7 @@ export const patientSummarySchema = z.object({
 });
 export type PatientSummary = z.infer<typeof patientSummarySchema>;
 
-export const patientSearchOutcomeSchema = outcome(patientFailureSchema, {
+const patientSearchOutcomeSchema = outcome(patientFailureSchema, {
   total: countSchema,
   patients: z.array(patientSummarySchema),
   next: z.object({ name: z.string(), id: z.uuid() }).nullable(),
@@ -126,7 +126,7 @@ export const patientRevisionSchema = z.object({
   occurredAt: timestampSchema,
 });
 
-export const patientLinkedRequestSchema = z.object({
+const patientLinkedRequestSchema = z.object({
   requestId: z.uuid(),
   linkedAt: timestampSchema,
   linkedBy: z.uuid().nullable(),
@@ -142,7 +142,7 @@ export const patientReadInputSchema = z.strictObject({
 });
 
 /** An appointment of the patient's, as the record's Visits tab lists it. Cancelled ones are left out. */
-export const patientVisitSchema = z.object({
+const patientVisitSchema = z.object({
   id: z.uuid(),
   startsAt: timestampSchema,
   endsAt: timestampSchema,
@@ -158,12 +158,12 @@ export const patientVisitSchema = z.object({
 });
 export type PatientVisit = z.infer<typeof patientVisitSchema>;
 
-export const patientHistorySchema = z.object({
+const patientHistorySchema = z.object({
   items: z.array(patientRevisionSchema),
   total: countSchema,
   next: z.string().nullable(),
 });
-export const patientRequestsSchema = z.object({
+const patientRequestsSchema = z.object({
   items: z.array(patientLinkedRequestSchema),
   total: countSchema,
   nextRequestId: z.uuid().nullable(),
@@ -193,7 +193,7 @@ const requestStandingSchema = z.object({
   appointmentAt: timestampSchema.nullable(),
 });
 
-export const personStandingSchema = z.discriminatedUnion("kind", [
+const personStandingSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("appointment"),
     when: z.enum(["today", "next"]),
@@ -208,7 +208,7 @@ export const personStandingSchema = z.discriminatedUnion("kind", [
 ]);
 export type PersonStanding = z.infer<typeof personStandingSchema>;
 
-export const foundPersonSchema = z.object({
+const foundPersonSchema = z.object({
   kind: z.enum(["patient", "request"]),
   id: z.uuid(),
   name: z.string(),
@@ -217,7 +217,7 @@ export const foundPersonSchema = z.object({
 });
 export type FoundPerson = z.infer<typeof foundPersonSchema>;
 
-export const findPeopleOutcomeSchema = outcome(patientFailureSchema, {
+const findPeopleOutcomeSchema = outcome(patientFailureSchema, {
   /** False when the portal has no patient and no open request at all: its first day. */
   anyone: z.boolean(),
   total: countSchema,

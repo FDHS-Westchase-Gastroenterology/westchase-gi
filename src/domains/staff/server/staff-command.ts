@@ -98,7 +98,7 @@ export function saveAccess(
   tx.update(member.access, toStaffAccess(member.id, state, member.access));
 }
 
-export interface AccountOrder {
+interface AccountOrder {
   readonly kind: AccountChangeKind;
   readonly requestedBy: string | null;
   readonly now: Date;

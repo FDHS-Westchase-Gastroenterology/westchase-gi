@@ -60,7 +60,7 @@ async function claimTry(
 
 export const mayAskForReset = async (email: string) => claimTry(RESET_LIMITS, email);
 
-export type PasswordStep = "factor" | "refused" | "throttled";
+type PasswordStep = "factor" | "refused" | "throttled";
 
 /** Files what the password led to. Nobody goes on without a second factor. */
 async function toFactor(step: SignInStep, verifier: string): Promise<PasswordStep> {
@@ -89,7 +89,7 @@ export async function checkPassword(email: string, password: string): Promise<Pa
   return trySignIn(email, password);
 }
 
-export type FactorOutcome =
+type FactorOutcome =
   | { readonly kind: "expired" | "refused" | "throttled" | "wrong_code" }
   | { readonly kind: "signed_in"; readonly pendingTour: StaffTour | null };
 
@@ -136,7 +136,7 @@ export async function mayChoosePassword({
     : null;
 }
 
-export type NewPasswordOutcome =
+type NewPasswordOutcome =
   /** The link's account can no longer use it. */
   | "invalid_link"
   /** Medplum did not take that password; another one may do. */

@@ -40,7 +40,7 @@ function offsetAt(instant: number): number {
 /** An instant as records and answers carry it. */
 export const isoAt = (instant: number) => new Date(instant).toISOString();
 
-export interface WallTime {
+interface WallTime {
   readonly date: string;
   /** Minutes since the clock showed midnight. */
   readonly minute: number;

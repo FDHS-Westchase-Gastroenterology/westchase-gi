@@ -149,7 +149,7 @@ const dayHoursProviderSchema = row({
   bookings: z.array(dayHoursBookingSchema).readonly(),
 });
 
-export const dayHoursOutcomeSchema = outcome(schedulingFailureSchema.readonly(), {
+const dayHoursOutcomeSchema = outcome(schedulingFailureSchema.readonly(), {
   observedAt: timestampSchema,
   today: dateSchema,
   date: dateSchema,

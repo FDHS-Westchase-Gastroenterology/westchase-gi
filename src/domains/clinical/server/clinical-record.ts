@@ -36,7 +36,7 @@ import type { Author } from "@/platform/session/member";
    it has there and the digest that came with it. Every version says which command made it, by whom
    and when, so the server's own history is the record's history. */
 
-export interface ClinicalChange {
+interface ClinicalChange {
   readonly command: (typeof CLINICAL_CHANGES)[number];
   readonly by: Author;
   readonly at: string;

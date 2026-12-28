@@ -100,7 +100,7 @@ export function isWhole(work: RequestWork): boolean {
 }
 
 type Refusal = "invalid_command" | "undo_unavailable";
-export type Applied =
+type Applied =
   | { readonly refuse: Refusal }
   | { readonly work: RequestWork; readonly reason: string | null };
 
@@ -115,7 +115,7 @@ const CLOSURES: Readonly<Record<RequestState, readonly StaffClosure[]>> = {
   closed: [],
 };
 
-export interface Standing {
+interface Standing {
   readonly work: RequestWork;
   readonly version: number;
   readonly decisions: readonly RequestDecision[];

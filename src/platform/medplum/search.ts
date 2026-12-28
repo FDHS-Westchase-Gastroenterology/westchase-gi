@@ -14,17 +14,17 @@ const PAGE_SIZE = 1000;
 /** A read that would need more pages than this is a bug or a runaway import, not a page of work. */
 const MAX_PAGES = 50;
 
-export type SearchValue = string | readonly string[];
+type SearchValue = string | readonly string[];
 /** Search parameters. An array repeats the parameter, which FHIR reads as "and". */
 export type SearchParams = Readonly<Record<string, SearchValue>>;
 
-export interface Found<Type extends ResourceType> {
+interface Found<Type extends ResourceType> {
   readonly matches: readonly Stored<ResourceOf<Type>>[];
   /** What `_include` and `_revinclude` added, once each. */
   readonly included: readonly Stored<ResourceOf<ResourceType>>[];
 }
 
-export interface OpenStartsQuery {
+interface OpenStartsQuery {
   readonly serviceId: string;
   readonly scheduleIds: readonly string[];
   readonly from: number;

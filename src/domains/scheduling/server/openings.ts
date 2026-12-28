@@ -37,7 +37,7 @@ export function marksOn(date: string, step: number): readonly number[] {
 }
 
 /** One provider's time at one office. */
-export interface Place {
+interface Place {
   readonly hours: Hours;
   readonly officeId: string;
   /** The dates the office is closed. */

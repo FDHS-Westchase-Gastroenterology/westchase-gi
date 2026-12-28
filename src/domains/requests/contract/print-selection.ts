@@ -42,9 +42,7 @@ export function parsePrintStatusSelection(
  * absent, empty, names more than PRINT_ID_LIMIT requests, or holds anything
  * that is not a request id, so a bad list never prints part of itself.
  */
-export function parsePrintIdSelection(
-  raw: string | readonly string[] | undefined,
-): string[] | null {
+function parsePrintIdSelection(raw: string | readonly string[] | undefined): string[] | null {
   if (raw === undefined) return null;
   const ids: string[] = [];
   const seen = new Set<string>();
@@ -65,14 +63,14 @@ export function printPacketIdsHref(ids: readonly string[], auto = true): string 
   return `${NEW_PRINT_PACKET_HREF}?${params.toString().replaceAll("%2C", ",")}`;
 }
 
-export function isNewOnlyPrintSelection(selection: PrintStatusSelection): boolean {
+function isNewOnlyPrintSelection(selection: PrintStatusSelection): boolean {
   return (
     selection === "default" ||
     (Array.isArray(selection) && selection.length === 1 && selection[0] === "new")
   );
 }
 
-export function printPacketHref(statuses: readonly RequestStatus[], auto = true): string {
+function printPacketHref(statuses: readonly RequestStatus[], auto = true): string {
   const params = new URLSearchParams();
   if (!(statuses.length === 1 && statuses[0] === "new")) {
     params.set("status", statuses.join(","));

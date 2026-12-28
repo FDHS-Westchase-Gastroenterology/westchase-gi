@@ -4,7 +4,7 @@ import { table } from "./stores";
 import type { ItemTable } from "./table";
 
 /** One countable event: fixed words only, never anything a visitor typed or anything about them. */
-export interface CountedEvent {
+interface CountedEvent {
   readonly event: string;
   readonly routeTemplate: string;
   readonly locale: string;

@@ -24,7 +24,7 @@ const SETTINGS = [
   "WORKFLOW_COMMAND_HMAC_KEY",
 ] as const;
 
-export interface Readiness {
+interface Readiness {
   /** Every check below holds. */
   readonly ready: boolean;
   /** Every setting is there. */

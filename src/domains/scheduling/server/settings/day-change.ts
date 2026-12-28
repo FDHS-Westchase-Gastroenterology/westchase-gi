@@ -10,7 +10,7 @@ import { endedBefore } from "./weekly-hours";
 
 /* What setting one day's hours does to the weekly windows and to the one-off hours around it. */
 
-export type DayHoursCommand = DayHoursCommandInput["command"];
+type DayHoursCommand = DayHoursCommandInput["command"];
 
 export interface DayChange<Known extends Exception = Exception> {
   readonly rows: readonly HoursRow[];

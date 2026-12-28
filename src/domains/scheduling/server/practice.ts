@@ -136,7 +136,7 @@ export function offeredBy({ types }: Practice, typeIds: readonly string[]): read
 }
 
 /** Part of the calendar, in epoch milliseconds; without an end it is everything from then on. */
-export interface Range {
+interface Range {
   readonly from: number;
   readonly until?: number;
 }

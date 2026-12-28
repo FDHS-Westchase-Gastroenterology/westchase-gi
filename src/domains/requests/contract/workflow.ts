@@ -10,8 +10,6 @@
 // This module carries the vocabulary, its parsers, and the two
 // Translations between durable state and staff-facing status.
 
-import { z } from "zod";
-
 /** Durable request states. `SCHEDULED` is not a state (spec §4.1). */
 export const REQUEST_STATES = ["new", "contacted", "booked", "closed"] as const;
 export type RequestState = (typeof REQUEST_STATES)[number];
@@ -43,19 +41,6 @@ export function normalizeRequestState(raw: string): RequestState | null {
   if (raw === "scheduled") return "booked";
   return included(REQUEST_STATES, raw);
 }
-
-/**
- * A stored `status` column parsed into the durable state. Every row reader
- * decodes through this, so no reader spells the legacy alias itself.
- */
-export const storedRequestStateSchema = z.string().transform((raw, ctx) => {
-  const state = normalizeRequestState(raw);
-  if (state === null) {
-    ctx.addIssue({ code: "custom", message: `Unknown request state: ${raw}` });
-    return z.NEVER;
-  }
-  return state;
-});
 
 // ---------------------------------------------------------------------------
 // Staff-facing status (spec §2–§3). Staff views, URL filters, print
@@ -127,10 +112,6 @@ export const WORKFLOW_COMMAND_KINDS = [
   "classify_legacy_closure",
 ] as const;
 export type WorkflowCommandKind = (typeof WORKFLOW_COMMAND_KINDS)[number];
-
-export function parseWorkflowCommandKind(raw: string): WorkflowCommandKind | null {
-  return included(WORKFLOW_COMMAND_KINDS, raw);
-}
 
 /**
  * Typed command rejections (spec §7.1). `unavailable` is the shell's

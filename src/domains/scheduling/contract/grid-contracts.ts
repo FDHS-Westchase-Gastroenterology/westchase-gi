@@ -83,7 +83,7 @@ export type WeekDay = z.output<typeof weekDaySchema>;
 type WeekScheduleOutcome = z.output<typeof weekScheduleOutcomeSchema>;
 export type WeekSchedule = Extract<WeekScheduleOutcome, { ok: true }>;
 
-export const weekProviderOutcomeSchema = outcome(schedulingFailureSchema, {
+const weekProviderOutcomeSchema = outcome(schedulingFailureSchema, {
   providerId: z.uuid().nullable(),
   remembered: z.boolean(),
 });

@@ -41,7 +41,7 @@ export const clinicalContentSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 const existingRecord = { recordId: z.uuid(), expectedVersion: versionSchema };
-export const clinicalCommandSchema = z.discriminatedUnion("kind", [
+const clinicalCommandSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("create"),
     patientId: z.uuid(),
@@ -90,7 +90,7 @@ export const clinicalSignersInputSchema = z.strictObject({
   limit: z.number().int().min(1).max(100).default(100),
 });
 
-export const CLINICAL_FAILURE_CODES = [
+const CLINICAL_FAILURE_CODES = [
   "invalid_command",
   "invalid_query",
   "unauthorized",
@@ -112,7 +112,7 @@ export const CLINICAL_FAILURE_CODES = [
   "already_entered_in_error",
   "pending",
 ] as const;
-export const clinicalFailureSchema = failureSchema(CLINICAL_FAILURE_CODES);
+const clinicalFailureSchema = failureSchema(CLINICAL_FAILURE_CODES);
 export const clinicalCommandOutcomeSchema = z.union([
   z.object({
     ok: z.literal(true),
@@ -130,7 +130,7 @@ export const clinicalCommandOutcomeSchema = z.union([
   clinicalFailureSchema,
 ]);
 /** Who did something. Work from before the move to Medplum may name someone without an account. */
-export const clinicalSummarySchema = z.object({
+const clinicalSummarySchema = z.object({
   id: z.uuid(),
   patientId: z.uuid(),
   appointmentId: z.uuid().nullable(),
@@ -176,24 +176,24 @@ export const clinicalRevisionSchema = z.object({
   actor: personSchema,
   occurredAt: timestampSchema,
 });
-export const clinicalHistorySchema = z.object({
+const clinicalHistorySchema = z.object({
   items: z.array(clinicalRevisionSchema),
   total: countSchema,
   nextVersion: versionSchema.nullable(),
 });
-export const clinicalListOutcomeSchema = outcome(clinicalFailureSchema, {
+const clinicalListOutcomeSchema = outcome(clinicalFailureSchema, {
   patientId: z.uuid(),
   canSign: z.boolean(),
   total: countSchema,
   records: z.array(clinicalSummarySchema),
   next: z.object({ createdAt: timestampSchema, id: z.uuid() }).nullable(),
 });
-export const clinicalReadOutcomeSchema = outcome(clinicalFailureSchema, {
+const clinicalReadOutcomeSchema = outcome(clinicalFailureSchema, {
   record: clinicalRecordSchema,
   canSign: z.boolean(),
   history: clinicalHistorySchema,
 });
-export const clinicalSignerSchema = z.object({
+const clinicalSignerSchema = z.object({
   userId: z.uuid(),
   email: z.string(),
   displayName: z.string().nullable(),
@@ -205,7 +205,7 @@ export const clinicalSignerSchema = z.object({
   configuredBy: z.uuid().nullable(),
   configuredAt: timestampSchema.nullable(),
 });
-export const clinicalSignersOutcomeSchema = outcome(clinicalFailureSchema, {
+const clinicalSignersOutcomeSchema = outcome(clinicalFailureSchema, {
   total: countSchema,
   signers: z.array(clinicalSignerSchema),
   nextUserId: z.uuid().nullable(),

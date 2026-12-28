@@ -45,7 +45,7 @@ export interface OpenTimesQuery {
   readonly last: string;
 }
 
-export interface OpenTimesOptions {
+interface OpenTimesOptions {
   /** How far apart the starts offered are. */
   readonly step: number;
   /** How far apart the practice books, which is the grid Medplum searches. */

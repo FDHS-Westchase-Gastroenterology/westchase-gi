@@ -142,7 +142,7 @@ export type ActivityFailureCode = (typeof ACTIVITY_FAILURE_CODES)[number];
  * `hidden` is how many rows the viewer may see that the current filters leave out (0 when
  * nothing is filtered); later pages carry null.
  */
-export const activityPageSchema = z.union([
+const activityPageSchema = z.union([
   z.object({
     ok: z.literal(true),
     rows: z.array(activityRowSchema).readonly(),

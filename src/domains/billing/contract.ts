@@ -37,7 +37,7 @@ const optionalAssociation = {
   externalReference: referenceSchema,
 };
 
-export const billingCommandSchema = z.discriminatedUnion("kind", [
+const billingCommandSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("charge"),
     ...existingAccount,
@@ -76,7 +76,7 @@ export const billingReadInputSchema = z.strictObject({
   beforeVersion: versionSchema.nullable().default(null),
 });
 
-export const BILLING_FAILURE_CODES = [
+const BILLING_FAILURE_CODES = [
   "invalid_command",
   "unauthorized",
   "forbidden",
@@ -92,7 +92,7 @@ export const BILLING_FAILURE_CODES = [
   "unavailable",
   "pending",
 ] as const;
-export const billingFailureSchema = failureSchema(BILLING_FAILURE_CODES);
+const billingFailureSchema = failureSchema(BILLING_FAILURE_CODES);
 
 export const billingCommandOutcomeSchema = outcome(billingFailureSchema, {
   patientId: z.uuid(),
@@ -120,12 +120,12 @@ export const billingEntrySchema = z.object({
   occurredAt: timestampSchema,
 });
 
-export const billingEntriesSchema = z.object({
+const billingEntriesSchema = z.object({
   items: z.array(billingEntrySchema),
   total: countSchema,
   nextVersion: versionSchema.nullable(),
 });
-export const billingReadOutcomeSchema = outcome(billingFailureSchema, {
+const billingReadOutcomeSchema = outcome(billingFailureSchema, {
   patientId: z.uuid(),
   currency: z.literal("USD"),
   balanceCents: centsSchema,

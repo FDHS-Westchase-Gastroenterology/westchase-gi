@@ -48,7 +48,7 @@ type ServiceFields = z.output<typeof typeSchema>;
 
 const OWN = ["record-version", "created-at", "archived"] as const;
 
-export type ServiceRecord = Omit<VisitTypeRecord, "icon" | "position"> & {
+type ServiceRecord = Omit<VisitTypeRecord, "icon" | "position"> & {
   readonly bookingInterval: number;
 };
 

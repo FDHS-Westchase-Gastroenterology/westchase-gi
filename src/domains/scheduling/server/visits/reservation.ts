@@ -67,7 +67,7 @@ async function patientRefusal(
 }
 
 /** The visits a reservation cannot be held beside. */
-export interface Clashes {
+interface Clashes {
   /** Another of the provider's visits, at any office, the earliest first. */
   readonly provider: Visit | null;
   /** Another visit of the same patient, with any provider at any office. */

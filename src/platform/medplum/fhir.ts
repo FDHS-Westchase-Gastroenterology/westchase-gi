@@ -122,8 +122,6 @@ export function identifierIn(
 
 /* References. */
 
-export type LocalReference = `${ResourceType}/${string}`;
-
 export const refTo = <Type extends ResourceType>(
   resourceType: Type,
   id: string,

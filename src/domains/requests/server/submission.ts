@@ -37,7 +37,7 @@ export function issueSubmission(now = Date.now()): string | null {
   return `${body}.${seal(key, body).toString("base64url")}`;
 }
 
-export type SubmissionCheck =
+type SubmissionCheck =
   | { readonly ok: true; readonly id: string }
   /** `expired` covers a missing, altered or outdated identity alike: each needs a fresh page. */
   | { readonly ok: false; readonly code: "expired" | "unavailable" };

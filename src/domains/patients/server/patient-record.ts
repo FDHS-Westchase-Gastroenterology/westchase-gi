@@ -27,14 +27,14 @@ import type { Author } from "@/platform/session/member";
 /* A patient as a `Patient`. The record holds what staff wrote; every version of it says which
    command made it, by whom and when, so the server's own history is the record's history. */
 
-export interface PatientFields {
+interface PatientFields {
   readonly name: string;
   readonly dateOfBirth: string | null;
   readonly phone: string | null;
   readonly email: string | null;
 }
 
-export interface PatientChange {
+interface PatientChange {
   readonly command: z.output<typeof patientRevisionCommandSchema>;
   /** The appointment request it linked or unlinked. */
   readonly requestId: string | null;

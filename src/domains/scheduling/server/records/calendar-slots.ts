@@ -25,7 +25,7 @@ import { atOffice } from "./scheduling-parameters";
 /* Everything on a calendar is a `Slot`: what a visit holds, and what single days add to or take
    from the weekly hours. Medplum reads the status; `serviceCategory` says what each one is. */
 
-export type SlotUse = "blocked" | "closure" | "extra" | "office" | "preparation" | "visit";
+type SlotUse = "blocked" | "closure" | "extra" | "office" | "preparation" | "visit";
 
 const slotOn = (
   schedule: Pick<Schedule, "id"> | string,
@@ -41,7 +41,7 @@ const slotOn = (
   end: new Date(until).toISOString(),
 });
 
-export const slotUse = (slot: Slot) => codeAmong(slot.serviceCategory, SYSTEM.slotUse);
+const slotUse = (slot: Slot) => codeAmong(slot.serviceCategory, SYSTEM.slotUse);
 
 export const spanOf = ({ start, end }: Slot): Span => ({
   from: Date.parse(start),

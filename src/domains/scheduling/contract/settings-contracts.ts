@@ -332,7 +332,7 @@ const settingsLocationSchema = row({
   closures: rows({ id: z.uuid(), closedOn: dateSchema, note: z.string().nullable() }),
   providerIds: z.array(z.uuid()).readonly(),
 });
-export const schedulingSettingsOutcomeSchema = outcome(schedulingFailureSchema, {
+const schedulingSettingsOutcomeSchema = outcome(schedulingFailureSchema, {
   ...readAt,
   canEdit: z.boolean(),
   practice: row({

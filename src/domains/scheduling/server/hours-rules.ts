@@ -76,7 +76,7 @@ export function allows(hours: Hours, officeId: string, reservation: Span): boole
 }
 
 /** One stretch of a day at an office, in minutes from its midnight. */
-export interface DayWindow {
+interface DayWindow {
   readonly officeId: string;
   readonly openMinute: number;
   readonly closeMinute: number;

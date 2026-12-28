@@ -62,7 +62,7 @@ export interface Provider extends ProviderRecord {
   readonly periods: readonly Stored<Schedule>[];
 }
 
-export type ScheduleUse = "calendar" | "extras" | "hours" | "office";
+type ScheduleUse = "calendar" | "extras" | "hours" | "office";
 
 const OWN = [
   "bookable",
@@ -121,7 +121,7 @@ const windowIn = (group: Extension) => ({
   followsOffice: booleanIn(group, "follows-office") === true,
 });
 
-export function toPractitioner(
+function toPractitioner(
   { name, credentials, active }: Pick<ProviderRecord, "active" | "credentials" | "name">,
   { providerKey, current }: { readonly providerKey: string; readonly current?: Practitioner },
 ): Practitioner {
@@ -145,7 +145,7 @@ const usedFor = (use: ScheduleUse) => ({ serviceCategory: [codeable(SYSTEM.sched
 const withoutParameters = (schedule: Schedule | undefined, own: readonly string[]) =>
   otherExtensions(schedule, own).filter(({ url }) => url !== MEDPLUM.schedulingParameters);
 
-export function toCalendar(
+function toCalendar(
   provider: ProviderRecord,
   { providerId, services }: { readonly providerId: string; readonly services: readonly Service[] },
   current?: Schedule,
@@ -177,7 +177,7 @@ export function toCalendar(
   };
 }
 
-export const toExtras = (providerId: string): Schedule => ({
+const toExtras = (providerId: string): Schedule => ({
   resourceType: "Schedule",
   active: true,
   ...usedFor("extras"),
@@ -238,7 +238,7 @@ interface Offer {
 }
 
 /** Brings the schedules of a provider's weekly hours in line, touching only those that differ. */
-export function savePeriods(
+function savePeriods(
   tx: Transaction,
   { providerId, periods }: { readonly providerId: string; readonly periods: Provider["periods"] },
   rows: readonly HoursRow[],

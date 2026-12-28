@@ -7,7 +7,7 @@ export const AUTH_READ_DEADLINE_MS = 4000;
 /** Page data. */
 export const PAGE_READ_DEADLINE_MS = 10_000;
 /** One attempt to commit. A write cut short here has an unknown outcome. */
-export const WRITE_DEADLINE_MS = 10_000;
+const WRITE_DEADLINE_MS = 10_000;
 
 const RETRY_WAIT_MS = 150;
 /** The service, or the load balancer in front of it, is unavailable. */

@@ -13,7 +13,7 @@ import type { StoredRequest } from "./request-task";
 
 const UNCONVERTED_DAYS = 180;
 
-export interface RetentionPreview {
+interface RetentionPreview {
   /** Closed without an appointment, 180 days ago or longer. */
   readonly unconverted: readonly string[];
   /** Booked, with both the confirmation and the visit a year ago or longer. */

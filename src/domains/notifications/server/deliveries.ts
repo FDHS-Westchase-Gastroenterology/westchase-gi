@@ -37,7 +37,7 @@ import { readPractice, recipientsOf } from "./practice-recipients";
    message twice. A send whose end nobody saw is left `unconfirmed` for a person to judge: the
    provider cannot be asked what became of it, so sending again could only guess. */
 
-export const DELIVERY_STATES = [
+const DELIVERY_STATES = [
   "pending",
   "processing",
   "delivered",
@@ -47,7 +47,7 @@ export const DELIVERY_STATES = [
   "unconfirmed",
   "cancelled",
 ] as const;
-export type DeliveryState = (typeof DELIVERY_STATES)[number];
+type DeliveryState = (typeof DELIVERY_STATES)[number];
 
 const STATUS: Readonly<Record<DeliveryState, Communication["status"]>> = {
   pending: "preparation",
@@ -283,7 +283,7 @@ function ended(outcome: PortalEmailOutcome, attempts: number, now: Date): Delive
   }
 }
 
-export interface DeliveryServices {
+interface DeliveryServices {
   readonly sendEmail: SendPortalEmail;
   /** The portal's address, which is all a message says besides that a request waits. */
   readonly portalUrl: string | null;

@@ -111,7 +111,7 @@ export interface Effect {
   readonly priorVersion: string | null;
 }
 
-export interface ReceiptDraft {
+interface ReceiptDraft {
   readonly scope: CommandScope;
   /** The Practitioner who gave the command; null for the public form and for jobs. */
   readonly author: string | null;

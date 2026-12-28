@@ -11,7 +11,7 @@ import type { ItemTable } from "./table";
 
 const RETAINED_SECONDS = 60 * 60;
 
-export interface OneUse {
+interface OneUse {
   /** What the secret is for. A secret made for one purpose opens nothing else. */
   readonly purpose: "password-reset" | "request-received" | "staff-invitation";
   readonly validSeconds: number;

@@ -107,7 +107,7 @@ export interface Command<Answer> {
   readonly decide: (state: CommandState) => Promise<Decision<NoInfer<Answer>>>;
 }
 
-export interface CommandServices {
+interface CommandServices {
   readonly connect?: Connect;
   readonly operations?: OperationLedger;
   readonly now?: () => Date;
@@ -404,7 +404,7 @@ export async function runCommand<Answer>(
 }
 
 /** What a screen is told when a command has no answer of its own. */
-export interface Trouble<Answer> {
+interface Trouble<Answer> {
   /** It may have been saved. Sending it again with its key finds out. */
   readonly pending: Answer;
   /** Nothing was saved. */
@@ -428,7 +428,7 @@ export async function answerCommand<Answer>(
 }
 
 /** What a command answers when it did nothing: why, and the version of a record that moved on. */
-export interface Failed<Code extends string> {
+interface Failed<Code extends string> {
   readonly ok: false;
   readonly code: Code;
   readonly currentVersion?: string;
@@ -446,10 +446,7 @@ export const refuse = <Code extends string>(code: Code, currentVersion?: number)
 });
 
 /** A command that says why it did nothing with a code; its refusals name only that. */
-export interface CodedCommand<Answer, Code extends string> extends Omit<
-  Command<Answer>,
-  "refusals"
-> {
+interface CodedCommand<Answer, Code extends string> extends Omit<Command<Answer>, "refusals"> {
   readonly refusals: Readonly<Record<keyof Command<Answer>["refusals"], Code>>;
 }
 
@@ -475,7 +472,7 @@ async function forget(operations: OperationLedger, handle: string): Promise<void
   });
 }
 
-export type OperationStatus = "committed" | "not-found" | "pending";
+type OperationStatus = "committed" | "not-found" | "pending";
 
 /** What became of a command, for the person who sent it: whether its receipt is there. */
 export async function operationStatus(

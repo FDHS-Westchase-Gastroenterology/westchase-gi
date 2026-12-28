@@ -12,7 +12,7 @@ import { setting } from "./settings";
    must keep producing the same bytes, which test/unit/medplum/command-signature.test.ts holds
    them to. */
 
-export interface CommandSigning {
+interface CommandSigning {
   /** Keeps one area's signatures from matching another's: `wgi:<label>:v1`. */
   readonly label: `${string}-command`;
   /** Fields of `command` that are signed only when they hold a value. They joined the contract

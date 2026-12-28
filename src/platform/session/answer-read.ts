@@ -24,7 +24,7 @@ type Shown = Pick<Access, "about" | "count"> | null;
 
 const isFound = <Answer extends Outcome>(answer: Answer): answer is Found<Answer> => answer.ok;
 
-export interface StaffRead<Answer> {
+interface StaffRead<Answer> {
   /** What is looked at, such as `schedule.week`. */
   readonly action: string;
   readonly assemble: (reader: FhirReader) => Promise<Answer>;

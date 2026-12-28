@@ -48,7 +48,7 @@ const sweptSchema = z.object({
   /** Whether there was more than fits into one sweep. */
   isPartial: z.boolean(),
 });
-export type Swept = Readonly<z.output<typeof sweptSchema>>;
+type Swept = Readonly<z.output<typeof sweptSchema>>;
 
 /** The changes among these that left their proof, by handle. */
 async function savedAmong(
