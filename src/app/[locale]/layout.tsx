@@ -1,5 +1,3 @@
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 
@@ -147,8 +145,6 @@ export default async function LocaleLayout({
         {/* First-party aggregate counters (I6): patient routes only — /admin
             and /review live outside this layout and never report. */}
         <TelemetryReporter locale={locale} />
-        <Analytics />
-        <SpeedInsights />
       </body>
     </html>
   );

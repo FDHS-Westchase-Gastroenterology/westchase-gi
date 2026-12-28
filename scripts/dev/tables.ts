@@ -1,5 +1,3 @@
-import type { AttributeValue } from "@aws-sdk/client-dynamodb";
-
 import { toAttributes, toItem } from "@/platform/store/dynamo-table";
 import type { Attributes } from "@/platform/store/dynamo-table";
 import { memoryTable } from "@/platform/store/memory-table";
@@ -38,14 +36,14 @@ const refused = () => reply({ __type: REFUSED, message: "The conditional request
 const keyFrom = (item: Item, names: readonly string[]): Key =>
   Object.fromEntries(names.map((name) => [name, String(item[name])]));
 
-const numberIn = (value: AttributeValue | undefined) => Number(value?.N);
+const numberIn = (value: Attributes[string] | undefined) => Number(value?.N);
 
 /** The values an update gives an item that does not exist yet, by the names they are for. */
 function initialIn({ ExpressionAttributeNames = {}, ExpressionAttributeValues = {} }: Call): Item {
   const values = Object.entries(ExpressionAttributeValues).filter(([alias]) =>
     /^:v\d+$/u.test(alias),
   );
-  const named = values.map(([alias, value]): readonly [string, AttributeValue] => [
+  const named = values.map(([alias, value]): readonly [string, Attributes[string]] => [
     ExpressionAttributeNames[`#n${alias.slice(2)}`],
     value,
   ]);

@@ -24,32 +24,22 @@
     "local-only:verify": "node scripts/check-local-only.mjs verify-generated",
     "local-only:write": "node scripts/check-local-only.mjs write",
     "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs --test \"test/unit/**/*.test.ts\"",
-    "test:db": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs --test \"test/db/**/*.test.ts\"",
     "ui:reference": "node scripts/capture-ui-reference.mjs",
-    "ui:reference:portal": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs scripts/capture-ui-reference.mjs --portal",
-    "db:generate": "node scripts/generate-db-schema.mjs",
-    "db:parity": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs scripts/verify-drizzle-parity.mjs"
+    "ui:reference:portal": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs scripts/capture-ui-reference.mjs --portal"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "3.1197.0",
     "@aws-sdk/client-lambda": "3.1197.0",
     "@aws-sdk/client-ses": "3.1197.0",
     "@medplum/core": "5.3.1",
-    "@supabase/ssr": "0.12.7",
-    "@supabase/supabase-js": "2.121.0",
     "@ui-sdk/core": "0.1.0-beta.26",
     "@ui-sdk/react": "0.1.0-beta.26",
-    "@vercel/analytics": "^2.0.1",
-    "@vercel/speed-insights": "^2.1.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.2.6",
-    "drizzle-orm": "0.45.4",
     "lucide-react": "^1.37.0",
     "next": "16.5.3",
-    "postgres": "3.4.9",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "resend": "6.50.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
