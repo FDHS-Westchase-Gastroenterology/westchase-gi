@@ -1,36 +1,22 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ArrowRight } from "@/design/icons";
-import { localePath, locales, site } from "@/domains/practice/site";
+import { localePath, site } from "@/domains/practice/site";
+import type { BlogPost } from "@/domains/practice/types";
 import { ArticleBody } from "@/site/components/content/ArticleBody";
 import { JsonLd } from "@/site/components/JsonLd";
 import { Reveal } from "@/site/components/patterns/Reveal";
 import { TextBand } from "@/site/components/patterns/TextBand";
 import { blogPosts, formatPosted, getPost } from "@/site/content/blog";
-import { readPage } from "@/site/content/localized-page";
-import { pageMetadata } from "@/site/content/metadata";
+import { entryMetadataFor, readPage, staticParamsFor } from "@/site/content/localized-page";
+import type { EntryPageProps } from "@/site/content/localized-page";
 
-interface PageProps {
-  params: Promise<{ locale: string; slug: string }>;
-}
-
-export function generateStaticParams() {
-  return locales.flatMap((locale) => blogPosts.map((post) => ({ locale, slug: post.slug })));
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale, slug } = await readPage(params);
-  const post = getPost(slug);
-  if (!post) return {};
-  return pageMetadata(locale, `/blog/${post.slug}`, post.title[locale], post.teaser[locale]);
-}
+export const generateStaticParams = staticParamsFor(blogPosts);
+export const generateMetadata = entryMetadataFor("/blog", getPost, (post) => post.teaser);
 
 /** BlogPosting entity so the article carries its publication date in search. */
-function PostSchema({ slug }: Readonly<{ slug: string }>) {
-  const post = getPost(slug);
-  if (!post) return null;
+function PostSchema({ post }: Readonly<{ post: BlogPost }>) {
   const json = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
@@ -44,7 +30,7 @@ function PostSchema({ slug }: Readonly<{ slug: string }>) {
   return <JsonLd data={json} />;
 }
 
-export default async function BlogPostPage({ params }: Readonly<PageProps>) {
+export default async function BlogPostPage({ params }: Readonly<EntryPageProps>) {
   const { locale, slug, dict } = await readPage(params);
   const t = dict.blog;
   const post = getPost(slug);
@@ -54,7 +40,7 @@ export default async function BlogPostPage({ params }: Readonly<PageProps>) {
 
   return (
     <>
-      <PostSchema slug={post.slug} />
+      <PostSchema post={post} />
 
       <section className="border-b border-[var(--color-line)] bg-[var(--color-mint)]">
         <div className="container-tight section-sm">

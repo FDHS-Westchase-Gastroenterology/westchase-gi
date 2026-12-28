@@ -11,7 +11,7 @@ import { TextBand } from "@/site/components/patterns/TextBand";
 import { ProfileCardViewer } from "@/site/components/physicians/ProfileCardViewer";
 import { metadataFor, readPage } from "@/site/content/localized-page";
 import type { PageProps } from "@/site/content/localized-page";
-import type { Dictionary } from "@/site/localization/dictionaries/en";
+import type { Dictionary, LocaleProps } from "@/site/localization/i18n";
 
 export const generateMetadata = metadataFor("/physicians", "physicians");
 
@@ -101,12 +101,12 @@ function ProfileAside({
   facts,
   locale,
   dict,
-}: Readonly<{
-  person: Pick<Physician, "name" | "credentials" | "headshot" | "alt" | "card">;
-  facts: readonly { label: string; value: string }[];
-  locale: Locale;
-  dict: Dictionary;
-}>) {
+}: Readonly<
+  LocaleProps & {
+    person: Pick<Physician, "name" | "credentials" | "headshot" | "alt" | "card">;
+    facts: readonly { label: string; value: string }[];
+  }
+>) {
   return (
     <>
       <Image
@@ -142,19 +142,12 @@ function PhysicianProfile({
   locale,
   dict,
   flip,
-  mint,
-}: Readonly<{
-  doc: Physician;
-  locale: Locale;
-  dict: Dictionary;
-  flip: boolean;
-  mint: boolean;
-}>) {
+}: Readonly<LocaleProps & { doc: Physician; flip: boolean }>) {
   const t = dict.physicians;
   return (
     <section
       id={doc.id}
-      className={`scroll-mt-20 ${mint ? "border-y border-[var(--color-line)] bg-[var(--color-mint)]" : ""}`}
+      className={`scroll-mt-20 ${flip ? "border-y border-[var(--color-line)] bg-[var(--color-mint)]" : ""}`}
     >
       <div
         className={`container-x section grid items-start gap-x-14 gap-y-10 ${
@@ -219,14 +212,7 @@ export default async function PhysiciansPage({ params }: Readonly<PageProps>) {
           practice's published card graphics stay on the page, byte-exact,
           in a same-page lightbox (no new tab). */}
       {physicians.map((doc, i) => (
-        <PhysicianProfile
-          key={doc.id}
-          doc={doc}
-          locale={locale}
-          dict={dict}
-          flip={i % 2 === 1}
-          mint={i % 2 === 1}
-        />
+        <PhysicianProfile key={doc.id} doc={doc} locale={locale} dict={dict} flip={i % 2 === 1} />
       ))}
 
       {/* Nurse practitioners: each provider gets her own profile row — the

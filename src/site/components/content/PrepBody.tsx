@@ -160,19 +160,9 @@ function sectionKeyBase(section: PrepSection): string {
   return first.kind;
 }
 
-function sectionKeys(sections: readonly PrepSection[]): string[] {
-  const seen = new Map<string, number>();
-  return sections.map((section) => {
-    const base = sectionKeyBase(section);
-    const n = (seen.get(base) ?? 0) + 1;
-    seen.set(base, n);
-    return n > 1 ? `${base}#${n}` : base;
-  });
-}
-
 /** Renders one locale's section tree of a prep handout. */
 export function PrepBody({ sections }: Readonly<{ sections: PrepSection[] }>) {
-  const keys = sectionKeys(sections);
+  const keys = contentKeys(sections.map(sectionKeyBase), Infinity);
   return (
     <div className="grid gap-10">
       {sections.map((section, i) => (

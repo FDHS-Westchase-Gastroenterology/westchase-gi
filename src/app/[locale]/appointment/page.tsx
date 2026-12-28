@@ -1,11 +1,9 @@
 import { connection } from "next/server";
 
-import { MessageSquare, Phone } from "@/design/icons";
-import { buttonVariants } from "@/design/ui/button-variants";
-import { site } from "@/domains/practice/site";
 import { issueSubmission } from "@/domains/requests/server/submission";
 import { AppointmentForm } from "@/site/components/appointment/AppointmentForm";
 import { HoursTable } from "@/site/components/locations/HoursTable";
+import { ContactButton } from "@/site/components/patterns/ContactButton";
 import { PageHero } from "@/site/components/patterns/PageHero";
 import { metadataFor, readPage } from "@/site/content/localized-page";
 import type { PageProps } from "@/site/content/localized-page";
@@ -32,20 +30,8 @@ export default async function AppointmentPage({ params }: Readonly<PageProps>) {
               <h2 className="h3 text-[var(--color-on-dark)]">{dict.common.textBand.heading}</h2>
               <p className="mt-3 text-[var(--color-on-dark-muted)]">{dict.common.textBand.body}</p>
               <div className="mt-5 flex flex-wrap gap-3">
-                <a
-                  href={site.textLine.href}
-                  data-slot="button"
-                  className={buttonVariants({ variant: "amber" })}
-                >
-                  <MessageSquare className="h-4 w-4" /> {dict.common.textUs}
-                </a>
-                <a
-                  href={site.phone.href}
-                  data-slot="button"
-                  className={buttonVariants({ variant: "ghost-light" })}
-                >
-                  <Phone className="h-4 w-4" /> {dict.common.callUs}
-                </a>
+                <ContactButton channel="text" label={dict.common.textUs} variant="amber" />
+                <ContactButton channel="call" label={dict.common.callUs} variant="ghost-light" />
               </div>
             </div>
             <HoursTable locale={locale} dict={dict} />

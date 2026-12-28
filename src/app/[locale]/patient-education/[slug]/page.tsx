@@ -1,38 +1,25 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ArrowRight, Download, FileText, MessageSquare } from "@/design/icons";
+import { ArrowRight, Download, FileText } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
-import { localePath, locales, site } from "@/domains/practice/site";
+import { localePath } from "@/domains/practice/site";
 import { ArticleBody } from "@/site/components/content/ArticleBody";
+import { ContactButton } from "@/site/components/patterns/ContactButton";
 import { TextBand } from "@/site/components/patterns/TextBand";
 import { documents } from "@/site/content/documents";
 import { educationTopics, getTopic } from "@/site/content/education";
-import { readPage } from "@/site/content/localized-page";
-import { pageMetadata } from "@/site/content/metadata";
+import { entryMetadataFor, readPage, staticParamsFor } from "@/site/content/localized-page";
+import type { EntryPageProps } from "@/site/content/localized-page";
 
-interface PageProps {
-  params: Promise<{ locale: string; slug: string }>;
-}
+export const generateStaticParams = staticParamsFor(educationTopics);
+export const generateMetadata = entryMetadataFor(
+  "/patient-education",
+  getTopic,
+  (topic) => topic.summary,
+);
 
-export function generateStaticParams() {
-  return locales.flatMap((locale) => educationTopics.map((t) => ({ locale, slug: t.slug })));
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale, slug } = await readPage(params);
-  const topic = getTopic(slug);
-  if (!topic) return {};
-  return pageMetadata(
-    locale,
-    `/patient-education/${topic.slug}`,
-    topic.title[locale],
-    topic.summary[locale],
-  );
-}
-
-export default async function EducationTopicPage({ params }: Readonly<PageProps>) {
+export default async function EducationTopicPage({ params }: Readonly<EntryPageProps>) {
   const { locale, slug, dict } = await readPage(params);
   const t = dict.education;
   const topic = getTopic(slug);
@@ -88,13 +75,7 @@ export default async function EducationTopicPage({ params }: Readonly<PageProps>
                   <Download className="h-4 w-4" /> {dict.common.docs.download}
                 </a>
               ) : (
-                <a
-                  href={site.textLine.href}
-                  data-slot="button"
-                  className={buttonVariants({ variant: "outline" })}
-                >
-                  <MessageSquare className="h-4 w-4" /> {dict.common.textUs}
-                </a>
+                <ContactButton channel="text" label={dict.common.textUs} variant="outline" />
               )}
             </div>
           ) : null}

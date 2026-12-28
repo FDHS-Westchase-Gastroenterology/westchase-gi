@@ -31,30 +31,24 @@ export default async function NewPatientsPage({ params }: Readonly<PageProps>) {
               <p className="measure-sm mt-4">{t.formsIntro}</p>
             </Reveal>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <a
-                href={site.links.newPatientFormsEn}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-slot="button"
-                className={cn(buttonVariants(), "justify-between")}
-              >
-                <span className="inline-flex items-center gap-2">
-                  <FileText className="h-4.5 w-4.5" /> {t.formsOnlineEn}
-                </span>
-                <ExternalLink className="h-4 w-4" />
-              </a>
-              <a
-                href={site.links.newPatientFormsEs}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-slot="button"
-                className={cn(buttonVariants(), "justify-between")}
-              >
-                <span className="inline-flex items-center gap-2">
-                  <FileText className="h-4.5 w-4.5" /> {t.formsOnlineEs}
-                </span>
-                <ExternalLink className="h-4 w-4" />
-              </a>
+              {[
+                { href: site.links.newPatientFormsEn, label: t.formsOnlineEn },
+                { href: site.links.newPatientFormsEs, label: t.formsOnlineEs },
+              ].map(({ href, label }) => (
+                <a
+                  key={href}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-slot="button"
+                  className={cn(buttonVariants(), "justify-between")}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <FileText className="h-4.5 w-4.5" /> {label}
+                  </span>
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              ))}
             </div>
             <h3 className="mt-10 text-base font-extrabold text-[var(--color-ink)]">
               {dict.common.docs.newPatientHeading}
@@ -102,13 +96,7 @@ export default async function NewPatientsPage({ params }: Readonly<PageProps>) {
           delivered this with a Leaflet embed; here both offices get one). */}
       <section className="section">
         <div className="container-x">
-          <Reveal>
-            <h2 className="h2 heading-tick">{dict.common.maps.heading}</h2>
-            <p className="lead measure-sm mt-3 text-[var(--color-body)]">{dict.common.maps.lead}</p>
-          </Reveal>
-          <div className="mt-9">
-            <LocationMaps locale={locale} dict={dict} />
-          </div>
+          <LocationMaps locale={locale} dict={dict} />
         </div>
       </section>
 

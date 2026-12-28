@@ -3,16 +3,10 @@ import { cn } from "cn";
 import { Clock, Mail, MapPin, MessageSquare, Phone, Printer } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { site, directionsUrl, formatOfficeHours } from "@/domains/practice/site";
-import type { Locale } from "@/domains/practice/site";
-import type { Dictionary } from "@/site/localization/i18n";
-
-interface LocationCardsProps {
-  locale: Locale;
-  dict: Dictionary;
-}
+import type { LocaleProps } from "@/site/localization/i18n";
 
 /** Both offices with full NAP each (keep-list requirement). */
-export function LocationCards({ locale, dict }: Readonly<LocationCardsProps>) {
+export function LocationCards({ locale, dict }: LocaleProps) {
   const c = dict.common;
   return (
     <div className="grid gap-6 md:grid-cols-2">

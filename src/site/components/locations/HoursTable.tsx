@@ -1,14 +1,8 @@
 import { formatOfficeHours, site } from "@/domains/practice/site";
-import type { Locale } from "@/domains/practice/site";
-import type { Dictionary } from "@/site/localization/i18n";
-
-interface HoursTableProps {
-  locale: Locale;
-  dict: Dictionary;
-}
+import type { LocaleProps } from "@/site/localization/i18n";
 
 /** Full weekly schedule, with the confirmed hours for each office. */
-export function HoursTable({ locale, dict }: Readonly<HoursTableProps>) {
+export function HoursTable({ locale, dict }: LocaleProps) {
   const c = dict.common;
   return (
     <div className="card-lined overflow-hidden">

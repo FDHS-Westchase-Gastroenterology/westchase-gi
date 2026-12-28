@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 
 import { fontVariables } from "@/design/fonts/fonts";
-import { site, localePath, localeDir, locales, BANNER_KEY } from "@/domains/practice/site";
+import { site, localeDir, locales, BANNER_KEY } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 import { JsonLd } from "@/site/components/JsonLd";
 import { Footer } from "@/site/components/navigation/Footer";
@@ -132,14 +132,7 @@ export default async function LocaleLayout({
           {dict.common.skipToContent}
         </a>
         <Header locale={locale} dict={dict} />
-        <NoticeBanner
-          locale={locale}
-          headline={dict.common.banner.headline}
-          body={dict.common.banner.body}
-          cta={dict.common.banner.cta}
-          ctaHref={localePath(locale, "/appointment")}
-          dismissLabel={dict.common.banner.dismiss}
-        />
+        <NoticeBanner locale={locale} t={dict.common.banner} />
         <main id="main">{children}</main>
         <Footer locale={locale} dict={dict} />
         {/* First-party aggregate counters (I6): patient routes only — /admin

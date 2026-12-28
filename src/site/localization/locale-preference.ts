@@ -56,17 +56,12 @@ export function hasCompletedLanguageChoice(): boolean {
 
 /** Store an explicit choice. Session state is the fallback when cookies fail. */
 export function rememberLocale(locale: Locale) {
-  completedInThisSession = true;
   try {
     document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; SameSite=Lax`;
   } catch {
     // A blocked cookie may make the chooser return in a later browser session.
   }
-  try {
-    sessionStorage.setItem(SESSION_KEY, "1");
-  } catch {
-    // Module state still covers this client session.
-  }
+  dismissLanguageChoice();
 }
 
 /** A dismissal asserts no preference: suppress the dialog for this session

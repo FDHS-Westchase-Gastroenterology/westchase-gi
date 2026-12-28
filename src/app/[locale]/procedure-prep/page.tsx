@@ -1,9 +1,9 @@
 import Link from "next/link";
 
-import { ArrowRight, MessageSquare } from "@/design/icons";
-import { buttonVariants } from "@/design/ui/button-variants";
-import { site, localePath } from "@/domains/practice/site";
+import { ArrowRight } from "@/design/icons";
+import { localePath } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
+import { ContactButton } from "@/site/components/patterns/ContactButton";
 import { PageHero } from "@/site/components/patterns/PageHero";
 import { Reveal } from "@/site/components/patterns/Reveal";
 import { revealDelay } from "@/site/components/patterns/reveal-delay";
@@ -75,9 +75,7 @@ export default async function ProcedurePrepPage({ params }: Readonly<PageProps>)
             <h2 className="text-base font-extrabold text-[var(--color-ink)]">{t.unsure}</h2>
             <p className="measure mt-1 text-[0.95rem] text-[var(--color-body)]">{t.unsureBody}</p>
           </div>
-          <a href={site.textLine.href} data-slot="button" className={buttonVariants()}>
-            <MessageSquare className="h-4.5 w-4.5" /> {dict.common.textUs}
-          </a>
+          <ContactButton channel="text" label={dict.common.textUs} iconClassName="h-4.5 w-4.5" />
         </div>
       </PageHero>
 

@@ -3,9 +3,8 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { Check, MessageSquare, Phone } from "@/design/icons";
+import { Check } from "@/design/icons";
 import { Button } from "@/design/ui/button";
-import { buttonVariants } from "@/design/ui/button-variants";
 import { Field, FieldControl, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import { Textarea } from "@/design/ui/textarea";
@@ -17,16 +16,16 @@ import {
   REQUEST_FIELD_LIMITS,
   SUBMISSION_FIELD,
 } from "@/domains/requests/contract/intake";
+import type { AnalyticsEvent } from "@/domains/telemetry/contract";
 import { isMailbox } from "@/platform/text/mailbox";
-import type { Dictionary } from "@/site/localization/i18n";
-import { trackFormEvent, useFormViewTelemetry } from "@/site/telemetry/telemetry-client";
+import { ContactButton } from "@/site/components/patterns/ContactButton";
+import type { Dictionary, LocaleProps } from "@/site/localization/i18n";
+import { trackOn, useFormViewTelemetry } from "@/site/telemetry/telemetry-client";
 
 import { sendRequest } from "./send-request";
 import type { SendOutcome } from "./send-request";
 
-interface AppointmentFormProps {
-  locale: Locale;
-  dict: Dictionary;
+interface AppointmentFormProps extends LocaleProps {
   /** Which form this is. The server made it for this visit, and saves it once. */
   submission: string | null;
 }
@@ -53,7 +52,7 @@ const PROBLEMS = {
   unknown: ["unknown", "form_unknown"],
 } as const satisfies Record<
   Exclude<SendOutcome["kind"], "invalid" | "saved">,
-  readonly [Problem, Parameters<typeof trackFormEvent>[0]]
+  readonly [Problem, Extract<AnalyticsEvent, `form_${string}`>]
 >;
 
 /* The native element in ui/input's paint: the form posts without
@@ -69,16 +68,8 @@ const SELECT = [
 function ContactActions({ dict }: Readonly<{ dict: Dictionary }>) {
   return (
     <>
-      <a href={site.phone.href} data-slot="button" className={buttonVariants()}>
-        <Phone className="h-4 w-4" /> {dict.common.callUs}
-      </a>
-      <a
-        href={site.textLine.href}
-        data-slot="button"
-        className={buttonVariants({ variant: "outline" })}
-      >
-        <MessageSquare className="h-4 w-4" /> {dict.common.textUs}
-      </a>
+      <ContactButton channel="call" label={dict.common.callUs} />
+      <ContactButton channel="text" label={dict.common.textUs} variant="outline" />
     </>
   );
 }
@@ -277,21 +268,16 @@ function AppointmentFields({
   );
 }
 
-function payloadOf(data: FormData, locale: Locale, pathname: string) {
-  const chosen = (name: string) => {
-    const value = formText(data, name);
-    return value !== "" ? value : "any";
-  };
-  const message = formText(data, "message").trim();
+function payloadOf(data: FormData, locale: Locale, sourcePath: string) {
   return {
     name: formText(data, "name").trim(),
     phone: formText(data, "phone").trim(),
     email: formText(data, "email").trim(),
-    location: chosen("location"),
-    time: chosen("time"),
-    message: message !== "" ? message : undefined,
+    location: formText(data, "location") || "any",
+    time: formText(data, "time") || "any",
+    message: formText(data, "message").trim() || undefined,
     locale,
-    sourcePath: pathname !== "" ? pathname : `/${locale}/appointment`,
+    sourcePath,
     [HONEYPOT_FIELD]: formText(data, HONEYPOT_FIELD),
     [SUBMISSION_FIELD]: formText(data, SUBMISSION_FIELD),
   };
@@ -300,6 +286,7 @@ function payloadOf(data: FormData, locale: Locale, pathname: string) {
 export function AppointmentForm({ locale, dict, submission }: Readonly<AppointmentFormProps>) {
   const f = dict.appointment.form;
   const pathname = usePathname();
+  const sourcePath = pathname || `/${locale}/appointment`;
   const router = useRouter();
   const [errors, setErrors] = useState<FieldErrors>({});
   const [status, setStatus] = useState<Status>("idle");
@@ -342,7 +329,7 @@ export function AppointmentForm({ locale, dict, submission }: Readonly<Appointme
   function settle(outcome: SendOutcome) {
     submittingRef.current = false;
     if (outcome.kind === "saved") {
-      trackFormEvent("form_success", pathname, locale);
+      trackOn("form_success", pathname, locale);
       setStatus("success");
       return;
     }
@@ -352,7 +339,7 @@ export function AppointmentForm({ locale, dict, submission }: Readonly<Appointme
       return;
     }
     const [problem, event] = PROBLEMS[outcome.kind];
-    trackFormEvent(event, pathname, locale);
+    trackOn(event, pathname, locale);
     if (problem === "unknown") unresolvedRef.current = true;
     if (problem === "expired" && unresolvedRef.current) {
       setStatus("unclear");
@@ -374,8 +361,8 @@ export function AppointmentForm({ locale, dict, submission }: Readonly<Appointme
 
     submittingRef.current = true;
     setStatus("submitting");
-    trackFormEvent("form_submit", pathname, locale);
-    settle(await sendRequest(payloadOf(data, locale, pathname)));
+    trackOn("form_submit", pathname, locale);
+    settle(await sendRequest(payloadOf(data, locale, sourcePath)));
   }
 
   if (status === "success") {
@@ -401,11 +388,7 @@ export function AppointmentForm({ locale, dict, submission }: Readonly<Appointme
           into the document so the native POST works before (or without) hydration. */}
       <input type="hidden" name={SUBMISSION_FIELD} value={submission ?? ""} />
       <input type="hidden" name="locale" value={locale} />
-      <input
-        type="hidden"
-        name="sourcePath"
-        value={pathname !== "" ? pathname : `/${locale}/appointment`}
-      />
+      <input type="hidden" name="sourcePath" value={sourcePath} />
       {/* Honeypot: humans never see or fill this; bots that do are dropped
           server-side with a success-shaped reply. Not display:none — some
           crawlers skip fully hidden fields. */}

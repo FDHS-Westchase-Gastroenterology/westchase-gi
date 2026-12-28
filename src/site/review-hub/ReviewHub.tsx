@@ -7,7 +7,7 @@ import { useState, useSyncExternalStore } from "react";
 import { ExternalLink, Facebook, Globe, MessageSquare, Phone, Star } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { ChoicePills } from "@/design/ui/segmented-control";
-import { localeNames, locales, localeSet, site } from "@/domains/practice/site";
+import { localeNames, locales, site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 
 // The hub speaks every language the practice serves, on one URL, without a
@@ -111,11 +111,6 @@ const STRINGS = {
 
 const LANGUAGES = locales.map((code) => ({ value: code, label: localeNames[code], lang: code }));
 
-/** Deep-link into the main site only for locales it actually serves. */
-function siteHref(lang: Locale): string {
-  return localeSet.has(lang) ? `/${lang}` : "/en";
-}
-
 function isLocale(value: string): value is Locale {
   return Object.hasOwn(STRINGS, value);
 }
@@ -215,7 +210,7 @@ export function ReviewHub() {
 
       <div className="mt-3 grid gap-3">
         <a
-          href={siteHref(lang)}
+          href={`/${lang}`}
           data-slot="button"
           className={cn(buttonVariants({ variant: "outline" }), "w-full bg-white")}
         >
@@ -223,28 +218,23 @@ export function ReviewHub() {
           {t.website}
           <ExternalLink className="h-3.5 w-3.5 text-[var(--color-muted-ink)]" />
         </a>
-        <a
-          href={site.phone.href}
-          data-slot="button"
-          className={cn(buttonVariants({ variant: "outline" }), "w-full bg-white")}
-        >
-          <Phone className="h-4.5 w-4.5 text-[var(--color-teal-ink)]" />
-          {t.call}
-          <span dir="ltr" className="font-normal whitespace-nowrap text-[var(--color-muted-ink)]">
-            {site.phone.display}
-          </span>
-        </a>
-        <a
-          href={site.textLine.href}
-          data-slot="button"
-          className={cn(buttonVariants({ variant: "outline" }), "w-full bg-white")}
-        >
-          <MessageSquare className="h-4.5 w-4.5 text-[var(--color-teal-ink)]" />
-          {t.text}
-          <span dir="ltr" className="font-normal whitespace-nowrap text-[var(--color-muted-ink)]">
-            {site.textLine.display}
-          </span>
-        </a>
+        {[
+          { line: site.phone, Icon: Phone, label: t.call },
+          { line: site.textLine, Icon: MessageSquare, label: t.text },
+        ].map(({ line, Icon, label }) => (
+          <a
+            key={line.href}
+            href={line.href}
+            data-slot="button"
+            className={cn(buttonVariants({ variant: "outline" }), "w-full bg-white")}
+          >
+            <Icon className="h-4.5 w-4.5 text-[var(--color-teal-ink)]" />
+            {label}
+            <span dir="ltr" className="font-normal whitespace-nowrap text-[var(--color-muted-ink)]">
+              {line.display}
+            </span>
+          </a>
+        ))}
       </div>
 
       <footer className="mt-auto pt-10 text-center text-[0.85rem] text-[var(--color-muted-ink)]">

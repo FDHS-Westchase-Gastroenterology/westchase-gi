@@ -18,4 +18,10 @@ export function isLocale(value: string): value is Locale {
   return localeSet.has(value);
 }
 
+/** The language a component speaks, and its words. */
+export interface LocaleProps {
+  readonly locale: Locale;
+  readonly dict: Dictionary;
+}
+
 export type { Dictionary };

@@ -15,7 +15,7 @@ import {
 } from "@/design/ui/dialog";
 import { localeNames, locales, pathInLocale } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
-import type { Dictionary } from "@/site/localization/i18n";
+import type { LocaleProps } from "@/site/localization/i18n";
 import {
   browserLocale,
   dismissLanguageChoice,
@@ -23,12 +23,7 @@ import {
   LANGUAGE_TRIGGER_ID,
   rememberLocale,
 } from "@/site/localization/locale-preference";
-import { routeTemplateFor, track } from "@/site/telemetry/telemetry-client";
-
-interface LanguageChooserProps {
-  locale: Locale;
-  dict: Dictionary;
-}
+import { trackOn } from "@/site/telemetry/telemetry-client";
 
 /**
  * Evidence-gated first-visit chooser (I4). The dialog auto-opens only on
@@ -39,49 +34,39 @@ interface LanguageChooserProps {
  * switch. The evidence is computed client-side (navigator.languages) so it
  * never depends on a response-cache-friendly transport.
  */
-export function LanguageChooser({ locale, dict }: Readonly<LanguageChooserProps>) {
+export function LanguageChooser({ locale, dict }: LocaleProps) {
   /* Opened with the language to suggest. */
   const [chooser] = useState(() => createDialogController<Locale>());
   const pathname = usePathname() || `/${locale}`;
   const router = useRouter();
   const copy = dict.common.languageChooser;
 
-  function trackChooser(
-    event:
-      | "chooser_shown"
-      | "chooser_accepted_hint"
-      | "chooser_switched"
-      | "chooser_kept_current"
-      | "chooser_dismissed",
-  ) {
-    const template = routeTemplateFor(pathname);
-    if (template !== null && template !== "") track(event, template, locale);
-  }
-
   useEffect(() => {
     if (chooser.isOpen() || hasCompletedLanguageChoice()) return;
     const candidate = browserLocale();
     if (candidate === locale) return;
     void chooser.open({ payload: candidate });
-    trackChooser("chooser_shown");
+    trackOn("chooser_shown", pathname, locale);
     // oxlint-disable-next-line react/exhaustive-deps
   }, [locale]);
 
   function finish(target: Locale) {
     rememberLocale(target);
-    trackChooser(
+    trackOn(
       target === locale
         ? "chooser_kept_current"
         : target === chooser.getPayload()
           ? "chooser_accepted_hint"
           : "chooser_switched",
+      pathname,
+      locale,
     );
     if (target !== locale) router.push(pathInLocale(pathname, target));
   }
 
   function dismiss() {
     dismissLanguageChoice();
-    trackChooser("chooser_dismissed");
+    trackOn("chooser_dismissed", pathname, locale);
   }
 
   return (
