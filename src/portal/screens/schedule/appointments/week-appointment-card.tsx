@@ -50,8 +50,7 @@ interface CardHandlers {
 export function AppointmentCard({
   cell,
   face,
-  onDone,
-  onOpenRecord,
+  ...handlers
 }: Readonly<CardHandlers & { cell: Pick<AppointmentCell, "id" | "name">; face?: "reschedule" }>) {
   const titleId = useId();
   const [read, setRead] = useState<WeekAppointmentOutcome | null>(null);
@@ -68,13 +67,7 @@ export function AppointmentCard({
   return (
     <section className="wgi-week-card-body" aria-labelledby={titleId}>
       {read?.ok === true ? (
-        <AppointmentDetails
-          detail={read.detail}
-          titleId={titleId}
-          opening={face}
-          onDone={onDone}
-          onOpenRecord={onOpenRecord}
-        />
+        <AppointmentDetails detail={read.detail} titleId={titleId} opening={face} {...handlers} />
       ) : (
         <>
           <PopoverTitle id={titleId} className="wgi-week-card-name" data-ui-redact="patient-name">
@@ -120,10 +113,11 @@ function AppointmentDetails({
 }: Readonly<
   CardHandlers & { detail: WeekAppointmentDetail; titleId: string; opening?: "reschedule" }
 >) {
+  const actions = cardActions(detail);
   /* The Hours sheet (#353) opens a stranded visit's card on its Reschedule
      face, when the visit can still move. */
-  const [face, setFace] = useState<Face>(() =>
-    opening === "reschedule" && cardActions(detail).reschedule ? "reschedule" : "details",
+  const [face, setFace] = useState<Face>(
+    opening === "reschedule" && actions.reschedule ? "reschedule" : "details",
   );
   const command = useCommand(onDone);
   const badge = statusBadge(detail.status);
@@ -136,20 +130,32 @@ function AppointmentDetails({
   function send(
     next: Readonly<WeekAppointmentCommand>,
     rest: string,
-    line: Said["detail"] = next.kind === "reschedule"
-      ? null
-      : `${appointmentAt(detail.startsAt)} · ${detail.providerName}, ${detail.locationName}`,
-    after?: Said["detailAfter"],
+    line: Said["detail"] = `${appointmentAt(detail.startsAt)} · ${detail.providerName}, ${detail.locationName}`,
   ) {
     command.run(
       async (idempotencyKey) => weekAppointmentCommand({ idempotencyKey, command: next }),
-      { headline: `${detail.patientName}${rest}`, detail: line, detailAfter: after },
+      { headline: `${detail.patientName}${rest}`, detail: line },
     );
   }
 
   function turnTo(next: Face) {
     command.clear();
     setFace(next);
+  }
+
+  function run(kind: LeadCommand | MoreCommand) {
+    if (kind === "cancel") turnTo("cancel");
+    else if (kind === "check_in")
+      send(
+        { kind, ...existing },
+        " is checked in",
+        checkedInDetail(new Date(), detail.startsAt, detail.providerName),
+      );
+    else
+      send(
+        { kind, ...existing },
+        kind === "no_show" ? " is marked no-show" : "'s visit is complete",
+      );
   }
 
   /* Figma Ap4: the cancel form is its own card, titled for what it does. */
@@ -163,19 +169,11 @@ function AppointmentDetails({
         onKeep={() => {
           turnTo("details");
         }}
-        onCancel={(reason, afterwards) => {
+        onCancel={(choice) => {
           send(
-            {
-              kind: "cancel",
-              ...existing,
-              reason,
-              requestVersion: detail.requestVersion,
-              callAgainOn: afterwards?.outcome === "call_again" ? afterwards.callAgainOn : null,
-              requestOutcome: afterwards?.outcome ?? null,
-            },
+            { kind: "cancel", ...existing, ...choice },
             "'s appointment is cancelled",
-            null,
-            (request) => cancelledDetail(detail, request),
+            ({ request }) => cancelledDetail(detail, request),
           );
         }}
       />
@@ -196,19 +194,34 @@ function AppointmentDetails({
         <>
           <DetailsFace
             detail={detail}
+            actions={actions}
             pending={command.pending}
             error={command.error}
-            send={send}
-            onTurn={turnTo}
+            onRun={run}
+            onReschedule={() => {
+              turnTo("reschedule");
+            }}
           />
-          <RecordFoot
-            patient={{ id: detail.patientId, name: detail.patientName, phone: detail.patientPhone }}
-            appointmentId={detail.id}
-            onOpenRecord={onOpenRecord}
-          />
+          <div className="wgi-week-card-foot">
+            <Button
+              variant="link"
+              size="sm"
+              motion="none"
+              className="wgi-week-card-record"
+              onClick={(event) => {
+                onOpenRecord(
+                  { id: detail.patientId, name: detail.patientName, phone: detail.patientPhone },
+                  detail.id,
+                  event.detail === 0,
+                );
+              }}
+            >
+              Open full record
+              <ChevronRight data-icon="inline-end" />
+            </Button>
+          </div>
         </>
-      ) : null}
-      {face === "reschedule" ? (
+      ) : (
         <RescheduleFace
           detail={detail}
           pending={command.pending}
@@ -227,10 +240,11 @@ function AppointmentDetails({
                 requestVersion: detail.requestVersion,
               },
               " is moved",
+              null,
             );
           }}
         />
-      ) : null}
+      )}
     </>
   );
 }
@@ -239,33 +253,20 @@ function AppointmentDetails({
 
 function DetailsFace({
   detail,
+  actions,
   pending,
   error,
-  send,
-  onTurn,
+  onRun,
+  onReschedule,
 }: Readonly<{
   detail: WeekAppointmentDetail;
+  actions: ReturnType<typeof cardActions>;
   pending: boolean;
   error: string | null;
-  send: (next: Readonly<WeekAppointmentCommand>, rest: string, line?: Said["detail"]) => void;
-  onTurn: (face: Face) => void;
+  onRun: (kind: LeadCommand | MoreCommand) => void;
+  onReschedule: () => void;
 }>) {
-  const actions = cardActions(detail);
   const { lead } = actions;
-  const existing = { id: detail.id, expectedVersion: detail.version };
-
-  function run(kind: LeadCommand | MoreCommand) {
-    if (kind === "cancel") onTurn("cancel");
-    else if (kind === "check_in")
-      send(
-        { kind: "check_in", ...existing },
-        " is checked in",
-        checkedInDetail(new Date(), detail.startsAt, detail.providerName),
-      );
-    else if (kind === "no_show") send({ kind: "no_show", ...existing }, " is marked no-show");
-    else send({ kind: "complete", ...existing }, "'s visit is complete");
-  }
-
   return (
     <>
       <ul className="wgi-week-card-facts">
@@ -301,7 +302,7 @@ function DetailsFace({
               className="wgi-week-card-go"
               disabled={pending}
               onClick={() => {
-                run(lead);
+                onRun(lead);
               }}
             >
               {lead === "check_in" ? <Check data-icon="inline-start" /> : null}
@@ -309,14 +310,7 @@ function DetailsFace({
             </Button>
           )}
           {actions.reschedule ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={pending}
-              onClick={() => {
-                onTurn("reschedule");
-              }}
-            >
+            <Button variant="outline" size="sm" disabled={pending} onClick={onReschedule}>
               Reschedule
             </Button>
           ) : null}
@@ -335,7 +329,7 @@ function DetailsFace({
                     <MenuItem
                       key={kind}
                       onSelect={() => {
-                        run(kind);
+                        onRun(kind);
                       }}
                     >
                       {MORE_LABEL[kind]}
@@ -348,34 +342,5 @@ function DetailsFace({
         </div>
       )}
     </>
-  );
-}
-
-/* ---- The full record: the patient's, opened in the Schedule's sheet ---- */
-
-function RecordFoot({
-  patient,
-  appointmentId,
-  onOpenRecord,
-}: Readonly<{
-  patient: RecordHint;
-  appointmentId: string;
-  onOpenRecord: CardHandlers["onOpenRecord"];
-}>) {
-  return (
-    <div className="wgi-week-card-foot">
-      <Button
-        variant="link"
-        size="sm"
-        motion="none"
-        className="wgi-week-card-record"
-        onClick={(event) => {
-          onOpenRecord(patient, appointmentId, event.detail === 0);
-        }}
-      >
-        Open full record
-        <ChevronRight data-icon="inline-end" />
-      </Button>
-    </div>
   );
 }

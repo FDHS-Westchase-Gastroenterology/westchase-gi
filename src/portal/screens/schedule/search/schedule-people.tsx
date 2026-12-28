@@ -234,9 +234,7 @@ export function SchedulePeople({
       startRequest(typed, event) {
         void addDialog.open({ payload: requestPrefill(typed), event });
       },
-      openRecord(patient, appointmentId, keyed) {
-        openPatient(patient, appointmentId, keyed);
-      },
+      openRecord: openPatient,
     };
   }, [addDialog]);
 

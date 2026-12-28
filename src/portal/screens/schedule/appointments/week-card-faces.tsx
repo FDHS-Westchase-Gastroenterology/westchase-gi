@@ -13,6 +13,7 @@ import { RadioGroup, Radio } from "@/design/ui/radio-group";
 import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import { readRescheduleTimes } from "@/domains/scheduling/actions";
 import type {
+  WeekAppointmentCommand,
   WeekAppointmentDetail,
   WeekRescheduleTimes,
 } from "@/domains/scheduling/contract/appointment-card";
@@ -123,11 +124,12 @@ export function RescheduleFace({
 
 /* ---- Cancel: why, and what happens to the request ---- */
 
-/** What a cancel tells the server about the request it managed: a day to
-   call the patient again, or that the request closes. */
-type CancelAfterwards =
-  | { readonly outcome: "call_again"; readonly callAgainOn: string }
-  | { readonly outcome: "close" };
+/** Why, and for a request-managed visit, a day to call the patient again or
+   that the request closes. */
+type CancelChoice = Omit<
+  Extract<WeekAppointmentCommand, { kind: "cancel" }>,
+  "kind" | "id" | "expectedVersion"
+>;
 
 /* Figma Ap4: the card turns into the cancel form at 380 wide. A coral well
    says what the cancel frees and asks why; a request-managed visit then
@@ -147,12 +149,12 @@ export function CancelFace({
   pending: boolean;
   error: string | null;
   onKeep: () => void;
-  onCancel: (reason: CancelReason, afterwards: CancelAfterwards | null) => void;
+  onCancel: (choice: Readonly<CancelChoice>) => void;
 }>) {
   const today = practiceDate(new Date(detail.observedAt));
   const managed = detail.requestVersion !== null;
   const [reason, setReason] = useState<CancelReason>(CANCEL_REASONS[0]);
-  const [after, setAfter] = useState<CancelAfterwards["outcome"]>("call_again");
+  const [after, setAfter] = useState<"call_again" | "close">("call_again");
   const [callAgain, setCallAgain] = useState(() => nextCallAgainDay(today));
   const reasonId = useId();
   const afterId = useId();
@@ -246,14 +248,12 @@ export function CancelFace({
           className="wgi-week-card-stop"
           disabled={pending}
           onClick={() => {
-            onCancel(
+            onCancel({
               reason,
-              managed
-                ? after === "close"
-                  ? { outcome: "close" }
-                  : { outcome: "call_again", callAgainOn: callAgain }
-                : null,
-            );
+              requestVersion: detail.requestVersion,
+              callAgainOn: managed && after === "call_again" ? callAgain : null,
+              requestOutcome: managed ? after : null,
+            });
           }}
         >
           Cancel appointment

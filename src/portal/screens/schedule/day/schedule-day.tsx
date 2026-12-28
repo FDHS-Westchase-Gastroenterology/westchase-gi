@@ -3,7 +3,6 @@
 import { toast } from "@ui-sdk/react/toast";
 import { useRouter } from "next/navigation";
 import { startTransition, useId, useState } from "react";
-import type { ReactNode } from "react";
 
 import { createPopoverController } from "@/design/ui/controllers";
 import type { PopoverController } from "@/design/ui/controllers";
@@ -11,6 +10,7 @@ import { Kbd, KbdGroup } from "@/design/ui/kbd";
 import { PopoverTrigger } from "@/design/ui/popover";
 import { weekAppointmentCommand } from "@/domains/scheduling/actions";
 import type { WeekAppointmentOutcome } from "@/domains/scheduling/actions";
+import type { WeekAppointmentCommand } from "@/domains/scheduling/contract/appointment-card";
 import { practiceTime } from "@/platform/time/week-calendar";
 import { confirmSave } from "@/portal/parts/shell/feedback/confirm-save";
 import {
@@ -19,6 +19,7 @@ import {
   movedFromDetail,
 } from "@/portal/screens/schedule/appointments/week-card-model";
 import { useUndoLanded } from "@/portal/screens/schedule/appointments/week-card-parts";
+import type { Said } from "@/portal/screens/schedule/appointments/week-card-parts";
 import { WeekCardPopover } from "@/portal/screens/schedule/appointments/week-cards";
 import type { WeekCardPayload } from "@/portal/screens/schedule/appointments/week-cards";
 import {
@@ -75,29 +76,32 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
   /* The Hours sheet's "Reschedule James" opens his card on its Reschedule face. */
   const [opening, setOpening] = useState<string | null>(null);
 
+  /* Sends one change and says how it landed. A refusal says why, and the
+     day is read again. */
+  async function send(command: WeekAppointmentCommand, said: Said) {
+    const outcome = await confirmSave(async (idempotencyKey) =>
+      weekAppointmentCommand({ idempotencyKey, command }),
+    );
+    if (outcome.ok) landed(outcome, said);
+    else {
+      toast.error(failureMessage(outcome.code));
+      router.refresh();
+    }
+    return outcome.ok;
+  }
+
   function checkIn(cell: Readonly<DayAppointmentCell>) {
     if (checking !== null) return;
     setChecking(cell.id);
     startTransition(async () => {
       try {
-        const outcome = await confirmSave(async (idempotencyKey) =>
-          weekAppointmentCommand({
-            idempotencyKey,
-            command: { kind: "check_in", id: cell.id, expectedVersion: cell.version },
-          }),
-        );
-        if (outcome.ok)
-          landed({
-            id: outcome.id,
-            version: outcome.version,
+        await send(
+          { kind: "check_in", id: cell.id, expectedVersion: cell.version },
+          {
             headline: `${cell.name} is checked in`,
-            detail: checkedInDetail(new Date(), cell.startsAt, cell.providerName),
-            request: outcome.request,
-          });
-        else {
-          toast.error(failureMessage(outcome.code));
-          router.refresh();
-        }
+            detail: () => checkedInDetail(new Date(), cell.startsAt, cell.providerName),
+          },
+        );
       } finally {
         setChecking(null);
       }
@@ -119,33 +123,22 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
     startTransition(async () => {
       try {
         const current = await read;
-        const outcome = await confirmSave(async (idempotencyKey) =>
-          weekAppointmentCommand({
-            idempotencyKey,
-            command: {
-              kind: "reschedule",
-              id: cell.id,
-              expectedVersion: current.ok ? current.detail.version : cell.version,
-              providerId: target.providerId,
-              locationId,
-              start: { date: target.date, time: target.time },
-              requestVersion: current.ok ? current.detail.requestVersion : null,
-            },
-          }),
-        );
-        if (outcome.ok) {
-          landed({
-            id: outcome.id,
-            version: outcome.version,
+        const moved = await send(
+          {
+            kind: "reschedule",
+            id: cell.id,
+            expectedVersion: current.ok ? current.detail.version : cell.version,
+            providerId: target.providerId,
+            locationId,
+            start: { date: target.date, time: target.time },
+            requestVersion: current.ok ? current.detail.requestVersion : null,
+          },
+          {
             headline: `${cell.name} moved to ${practiceTime(target.startsAt)} with ${target.providerName}`,
             detail: movedFromDetail(cell.startsAt, cell.providerName),
-            request: outcome.request,
-          });
-          return;
-        }
-        setMove(null);
-        toast.error(failureMessage(outcome.code));
-        router.refresh();
+          },
+        );
+        if (!moved) setMove(null);
       } catch {
         setMove(null);
         toast.error("The schedule couldn't be reached. Try again.");
@@ -157,11 +150,15 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
   const nobody = view.activeProviderCount === 0;
   return (
     <section className="wgi-schedule wgi-dayview" aria-labelledby={titleId} {...pendingSection}>
-      <DayHeader
-        view={view}
-        titleId={titleId}
-        hours={
-          admin && view.date >= view.today ? (
+      <header className="wgi-schedule-head">
+        <div className="wgi-schedule-nav">
+          <h1 id={titleId} className="wgi-schedule-title">
+            {view.title}
+          </h1>
+          <ScheduleDateNav targets={view.targets} unit="day" />
+        </div>
+        <ScheduleTools value="day" targets={view.targets}>
+          {admin && view.date >= view.today ? (
             <HoursButton
               date={view.date}
               onReschedule={(id) => {
@@ -176,9 +173,9 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
                 void card.open({ payload: { kind: "appointment", cell }, anchor: block });
               }}
             />
-          ) : null
-        }
-      />
+          ) : null}
+        </ScheduleTools>
+      </header>
       <DayGrid
         view={shown}
         baseId={baseId}
@@ -209,28 +206,6 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
         }}
       />
     </section>
-  );
-}
-
-/* ---- The header: the date, a day back or ahead, and the view switch ---- */
-
-function DayHeader({
-  view,
-  titleId,
-  hours,
-}: Readonly<{ view: ScheduleDay; titleId: string; hours: ReactNode }>) {
-  return (
-    <header className="wgi-schedule-head">
-      <div className="wgi-schedule-nav">
-        <h1 id={titleId} className="wgi-schedule-title">
-          {view.title}
-        </h1>
-        <ScheduleDateNav targets={view.targets} unit="day" />
-      </div>
-      <ScheduleTools value="day" targets={view.targets}>
-        {hours}
-      </ScheduleTools>
-    </header>
   );
 }
 
