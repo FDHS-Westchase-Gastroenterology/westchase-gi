@@ -16,7 +16,7 @@ import type { Engagement } from "@/domains/releases/server/release-engagement";
 import { extInteger } from "@/platform/medplum/fhir";
 import type { FhirReader } from "@/platform/medplum/search";
 
-import { startMedplum } from "../../support/medplum";
+import { failing, startMedplum } from "../../support/medplum";
 import type { TestMedplum, TestStaff } from "../../support/medplum";
 
 const RELEASE = PORTAL_RELEASE_BRIEFING.id;
@@ -182,11 +182,7 @@ void describe("a release briefing", () => {
   void it("records nothing for someone who is not on the staff, or while the store is down", async () => {
     const stranger = { ...robin, id: "11111111-1111-4111-8111-111111111111" };
     assert.equal(await take("open", stranger), false);
-    medplum.interfere(async (sent, forward) =>
-      sent.url.includes("/Basic")
-        ? Response.json({ resourceType: "OperationOutcome" }, { status: 503 })
-        : forward(),
-    );
+    medplum.interfere(failing(({ url }) => url.includes("/Basic")));
     assert.deepEqual(await state(), { status: "unavailable" });
     assert.deepEqual(await getPortalReleaseEngagement(RELEASE, reader), { status: "unavailable" });
   });

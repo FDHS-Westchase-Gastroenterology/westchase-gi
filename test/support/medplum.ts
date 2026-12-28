@@ -48,6 +48,18 @@ const LOCAL_URL = "http://127.0.0.1:1/";
 /** Decides what becomes of one request: `forward` lets it through. */
 export type Fault = (request: Request, forward: () => Promise<Response>) => Promise<Response>;
 
+/** Whether this request commits a command: its transaction is all that is posted to the root. */
+export const isCommit = (request: Request): boolean =>
+  request.method === "POST" && /^\/fhir\/R4\/?$/u.test(new URL(request.url).pathname);
+
+/** Answers the requests this picks with an error, and lets the others through. */
+export const failing =
+  (picks: (request: Request) => boolean | Promise<boolean>, status = 503): Fault =>
+  async (request, forward) =>
+    (await picks(request))
+      ? Response.json({ resourceType: "OperationOutcome" }, { status })
+      : forward();
+
 /** The stored records, as an administrator who may see and change everything. */
 export interface Records {
   readonly create: Create;

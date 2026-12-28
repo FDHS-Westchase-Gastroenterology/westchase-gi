@@ -9,7 +9,7 @@ import { MedplumFailure } from "@/platform/medplum/failure";
 import { SYSTEM } from "@/platform/medplum/names";
 import { versionOf } from "@/platform/medplum/receipt";
 
-import { startMedplum } from "../../support/medplum";
+import { isCommit, startMedplum } from "../../support/medplum";
 import type { TestMedplum } from "../../support/medplum";
 
 const replySchema = z.discriminatedUnion("ok", [
@@ -48,9 +48,6 @@ function addPerson(over: { key?: string; note?: string; actorId?: string } = {})
     },
   } satisfies Command<z.output<typeof replySchema>>;
 }
-
-const isCommit = (request: Request) =>
-  request.method === "POST" && /^\/fhir\/R4\/?$/u.test(new URL(request.url).pathname);
 
 async function stored() {
   const [people, basics, events] = await Promise.all([

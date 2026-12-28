@@ -14,7 +14,7 @@ import { SYSTEM } from "@/platform/medplum/names";
 
 import { openMailSink } from "../../support/mail-sink";
 import type { MailSink } from "../../support/mail-sink";
-import { startMedplum } from "../../support/medplum";
+import { failing, startMedplum } from "../../support/medplum";
 import type { TestMedplum, TestStaff } from "../../support/medplum";
 import { silence } from "../../support/tables";
 
@@ -174,10 +174,11 @@ void describe("a test email", () => {
     const restore = silence("rateLimits");
     assert.equal(codeOf(await sendTest(admin)), "unavailable");
     restore();
-    medplum.interfere(async (request, forward) =>
-      (await request.clone().text()).includes("recipients.test_send")
-        ? Response.json({ resourceType: "OperationOutcome" }, { status: 400 })
-        : forward(),
+    medplum.interfere(
+      failing(
+        async (request) => (await request.clone().text()).includes("recipients.test_send"),
+        400,
+      ),
     );
     assert.equal(codeOf(await sendTest(admin)), "unavailable");
     assert.deepEqual(sink.messages, []);

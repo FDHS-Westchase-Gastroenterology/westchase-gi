@@ -8,7 +8,7 @@ import type { WorklistQuery } from "@/domains/requests/server/worklist";
 import { SYSTEM } from "@/platform/medplum/names";
 import type { FhirReader } from "@/platform/medplum/search";
 
-import { startMedplum } from "../../support/medplum";
+import { failing, startMedplum } from "../../support/medplum";
 import type { TestMedplum, TestStaff } from "../../support/medplum";
 import { receiveRequest, takeRequest } from "../../support/requests";
 
@@ -266,10 +266,8 @@ void describe("searching the worklist", () => {
     await page();
     const events = await medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|access` });
     assert.equal(events.at(0)?.subtype?.at(0)?.code, "requests.list");
-    medplum.interfere(async (request, forward) =>
-      (await request.clone().text()).includes("requests.list")
-        ? Response.json({ resourceType: "OperationOutcome" }, { status: 500 })
-        : forward(),
+    medplum.interfere(
+      failing(async (request) => (await request.clone().text()).includes("requests.list"), 500),
     );
     assert.deepEqual(await readRequestWorklist(robin, {}, new Date(), reader), {
       ok: false,

@@ -4,6 +4,7 @@ import { beforeEach, describe, it } from "node:test";
 
 import { instantAt } from "@/platform/time/practice-clock";
 
+import { isCommit } from "../../support/medplum";
 import {
   addPatient,
   addProvider,
@@ -191,9 +192,7 @@ void describe("visits", () => {
     let lost = 0;
     practice.medplum.interfere(async (request, forward) => {
       const response = await forward();
-      if (lost > 0 || request.method !== "POST" || !request.url.endsWith("/fhir/R4")) {
-        return response;
-      }
+      if (!isCommit(request) || lost > 0) return response;
       lost += 1;
       throw new TypeError("fetch failed");
     });

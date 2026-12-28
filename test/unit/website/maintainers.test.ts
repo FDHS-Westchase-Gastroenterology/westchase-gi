@@ -17,7 +17,7 @@ import type { Actor } from "@/platform/session/auth";
 import { seedScheduling } from "../../../medplum/seeds/practice";
 import { openGitHub, PATHS } from "../../support/github";
 import type { FakeGitHub } from "../../support/github";
-import { startMedplum } from "../../support/medplum";
+import { isCommit, startMedplum } from "../../support/medplum";
 import type { TestMedplum, TestStaff } from "../../support/medplum";
 
 /* Changes to who can change the website, from the button to GitHub's own list. GitHub is outside
@@ -27,9 +27,6 @@ import type { TestMedplum, TestStaff } from "../../support/medplum";
 const ANN = { userId: 7 };
 const BOB = { invitationId: 80 };
 const CLEO = { username: "cleo" };
-
-const isCommit = (sent: Request) =>
-  sent.method === "POST" && /^\/fhir\/R4\/?$/u.test(new URL(sent.url).pathname);
 
 void describe("who can change the website", () => {
   let medplum: TestMedplum;

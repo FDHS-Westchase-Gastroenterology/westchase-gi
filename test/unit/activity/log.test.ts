@@ -27,6 +27,7 @@ import {
   phraseActivityRow,
 } from "@/portal/screens/activity/activity-model";
 
+import { failing } from "../../support/medplum";
 import type { TestStaff } from "../../support/medplum";
 import {
   addPatient,
@@ -535,11 +536,7 @@ void describe("the activity log", () => {
     assert.deepEqual(await asked({ limit: 0 }), invalid);
     assert.deepEqual(await asked({ filters: { from: "2027-01-05", to: "2027-01-04" } }), invalid);
     assert.deepEqual(await asked({ filters: { query: "a b c d e f g h i" } }), invalid);
-    practice.medplum.interfere(async (sent, forward) =>
-      sent.url.includes("/AuditEvent")
-        ? Response.json({ resourceType: "OperationOutcome" }, { status: 503 })
-        : forward(),
-    );
+    practice.medplum.interfere(failing(({ url }) => url.includes("/AuditEvent")));
     try {
       const unavailable = { ok: false, code: "unavailable" };
       assert.deepEqual(await asked({}), unavailable);
