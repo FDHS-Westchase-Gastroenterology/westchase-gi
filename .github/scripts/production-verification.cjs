@@ -13,33 +13,6 @@ const systemClock = {
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
 
-function latestStatus(statuses, contextName) {
-  return statuses
-    .filter((status) => status.context === contextName)
-    .sort(
-      (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime(),
-    )[0];
-}
-
-async function productionDeploymentState(github, owner, repo, sha) {
-  const deployments = await github.rest.repos.listDeployments({
-    owner,
-    repo,
-    sha,
-    environment: "Production",
-    per_page: 20,
-  });
-  if (!deployments.data.length) return "pending";
-
-  const statuses = await github.rest.repos.listDeploymentStatuses({
-    owner,
-    repo,
-    deployment_id: deployments.data[0].id,
-    per_page: 100,
-  });
-  return statuses.data[0]?.state || "pending";
-}
-
 const directives = (value, separator) =>
   (value || "")
     .toLowerCase()
@@ -72,28 +45,56 @@ function securityHeaderFailures(headers) {
   ].filter(Boolean);
 }
 
-// Each `failure` returns a fixed description, never response content: JSON.parse
-// Errors, for one, quote the body.
+/** The JSON a response holds, or undefined when it holds none. */
+async function jsonOf(response) {
+  if (!/^application\/json\s*(;|$)/i.test(response.headers.get("content-type") || "")) {
+    return undefined;
+  }
+  try {
+    return JSON.parse(await response.text());
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether the staff portal's own policy is there: next.config.ts alone sends one without a nonce. */
+function portalPolicyFailure(headers) {
+  const policy = new Map(
+    directives(headers.get("content-security-policy"), ";").map((directive) => {
+      const [name, ...sources] = directive.split(/\s+/);
+      return [name, sources];
+    }),
+  );
+  const scripts = policy.get("script-src") || [];
+  if (!scripts.some((source) => source.startsWith("'nonce-"))) return "scripts need no nonce";
+  if (scripts.includes("'unsafe-inline'")) return "inline scripts run";
+  return policy.get("connect-src")?.join(" ") !== "'self'" && "pages may reach another server";
+}
+
+// Each `failure` returns a fixed description, never response content.
 const PRODUCTION_ROUTES = [
   {
+    // The build marks its pages with the commit it was made from. Until the new
+    // Release has replaced the old one, another commit answers here.
     path: "/en",
-    failure: async (response) =>
-      !(await response.text()).includes("Digestive health, in caring hands") &&
-      "English homepage heading missing",
+    failure: async (response, expectedSha) => {
+      const body = await response.text();
+      if (!body.includes(`data-dpl-id="${expectedSha}"`)) return "another commit is served";
+      return (
+        !body.includes("Digestive health, in caring hands") && "English homepage heading missing"
+      );
+    },
   },
   {
     path: "/api/health",
-    failure: async (response) => {
-      if (!/^application\/json\s*(;|$)/i.test(response.headers.get("content-type") || "")) {
-        return "response is not JSON";
-      }
-      const body = await response.text();
-      try {
-        return JSON.parse(body)?.status !== "ok" && "health status is not ok";
-      } catch {
-        return "malformed JSON";
-      }
-    },
+    failure: async (response) =>
+      (await jsonOf(response))?.status !== "ok" && "health status is not ok",
+  },
+  {
+    // The release reaches Medplum and its tables, and the project there has the
+    // Definitions it was built with.
+    path: "/api/ready",
+    failure: async (response) => (await jsonOf(response))?.ready !== true && "it is not ready",
   },
   {
     // Headers only: the sign-in form is never downloaded or submitted.
@@ -102,7 +103,8 @@ const PRODUCTION_ROUTES = [
     failure: (response) => {
       const cache = directives(response.headers.get("cache-control"), ",");
       const missing = ["private", "no-store"].filter((item) => !cache.includes(item));
-      return missing.length > 0 && `Cache-Control lacks ${missing.join(" and ")}`;
+      if (missing.length > 0) return `Cache-Control lacks ${missing.join(" and ")}`;
+      return portalPolicyFailure(response.headers);
     },
   },
   {
@@ -117,7 +119,7 @@ const PRODUCTION_ROUTES = [
   },
 ];
 
-async function routeFailures({ path, method = "GET", failure }) {
+async function routeFailures({ path, method = "GET", failure }, expectedSha) {
   const url = `${CANONICAL_ORIGIN}${path}`;
   try {
     const response = await fetch(url, {
@@ -131,7 +133,7 @@ async function routeFailures({ path, method = "GET", failure }) {
       return [`${path}: unexpected redirect (HTTP ${response.status})`];
     }
     if (response.status !== 200) return [`${path}: HTTP ${response.status}`];
-    return [await failure(response), ...securityHeaderFailures(response.headers)]
+    return [await failure(response, expectedSha), ...securityHeaderFailures(response.headers)]
       .filter(Boolean)
       .map((reason) => `${path}: ${reason}`);
   } catch (error) {
@@ -157,40 +159,23 @@ async function verifyProduction({ github, context, core, clock = systemClock }) 
   const attempts = 20;
   let lastState = "pending";
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    const deploymentState = await productionDeploymentState(github, owner, repo, expectedSha);
-    lastState = `deployment ${deploymentState}`;
-    if (["error", "failure"].includes(deploymentState)) {
-      throw new Error(`Vercel Production deployment ended in ${deploymentState}`);
+    const routes = PRODUCTION_ROUTES.map((route) => routeFailures(route, expectedSha));
+    const failures = (await Promise.all(routes)).flat();
+    if (!failures.length) {
+      await core.summary
+        .addHeading("Production verified")
+        .addTable([
+          [
+            { data: "Check", header: true },
+            { data: "Result", header: true },
+          ],
+          ["Commit", expectedSha],
+          ...PRODUCTION_ROUTES.map(({ path }) => [`${CANONICAL_ORIGIN}${path}`, "verified"]),
+        ])
+        .write();
+      return;
     }
-
-    const statusResponse = await github.rest.repos.getCombinedStatusForRef({
-      owner,
-      repo,
-      ref: expectedSha,
-      per_page: 100,
-    });
-    const vercel = latestStatus(statusResponse.data.statuses, "Vercel");
-    if (deploymentState === "success" && vercel?.state !== "success") {
-      lastState = `Vercel status ${vercel?.state || "missing"}`;
-    } else if (deploymentState === "success") {
-      const failures = (await Promise.all(PRODUCTION_ROUTES.map(routeFailures))).flat();
-      if (!failures.length) {
-        await core.summary
-          .addHeading("Production verified")
-          .addTable([
-            [
-              { data: "Check", header: true },
-              { data: "Result", header: true },
-            ],
-            ["Commit", expectedSha],
-            ["Vercel Production", deploymentState],
-            ...PRODUCTION_ROUTES.map(({ path }) => [`${CANONICAL_ORIGIN}${path}`, "verified"]),
-          ])
-          .write();
-        return;
-      }
-      lastState = failures.join("; ");
-    }
+    lastState = failures.join("; ");
 
     if (attempt === attempts || clock.now() + POLL_MS >= deadline) break;
     await clock.sleep(POLL_MS);

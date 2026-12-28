@@ -21,34 +21,35 @@ const SECURITY_HEADERS = {
   "x-frame-options": "DENY",
   "content-security-policy": "frame-ancestors 'none'",
 };
-const html = (lang, heading) =>
-  `<!DOCTYPE html><html lang="${lang}" dir="ltr"><body><button lang="es">Español</button><h1 class="h1">${heading}</h1></body></html>`;
+const PORTAL_POLICY =
+  "default-src 'self'; script-src 'self' 'nonce-Zmlyc3Q='; connect-src 'self'; frame-ancestors 'none'";
+const html = (lang, heading, commit = "main-1") =>
+  `<!DOCTYPE html><html lang="${lang}" data-dpl-id="${commit}" dir="ltr"><body><button lang="es">Español</button><h1 class="h1">${heading}</h1></body></html>`;
 const LIVE_SITE = {
   "/en": { body: html("en", "Digestive health, in caring hands") },
   "/api/health": {
     headers: { "content-type": "application/json", "cache-control": "no-store" },
     body: '{"status":"ok"}',
   },
+  "/api/ready": {
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+    body: '{"ready":true,"held":false}',
+  },
   "/admin/login": {
-    headers: { "cache-control": "private, no-cache, no-store, must-revalidate, max-age=0" },
+    headers: {
+      "cache-control": "private, no-cache, no-store, must-revalidate, max-age=0",
+      "content-security-policy": PORTAL_POLICY,
+    },
     body: null,
   },
   "/es/contact": { body: html("es", "Contáctenos") },
 };
 
 // Runs the verifier against an in-memory GitHub and site. `routes` overrides parts
-// Of a route's response; its `onRequest` gets the request number and may throw.
+// Of a route's response; its `onRequest` gets the request number, and may throw or
+// Answer more to override.
 // A `null` header is removed. Nothing here can reach the network.
-async function runVerifier(
-  t,
-  {
-    routes = {},
-    deployment = "success",
-    vercel = "success",
-    expectedSha = "main-1",
-    fetchMs = 0,
-  } = {},
-) {
+async function runVerifier(t, { routes = {}, expectedSha = "main-1", fetchMs = 0 } = {}) {
   const requests = [];
   const summary = [];
   let elapsed = 0;
@@ -64,11 +65,12 @@ async function runVerifier(
     requests.push({ route, ...init });
     if (route === "/en") elapsed += fetchMs;
     const { onRequest, ...override } = routes[route] || {};
-    onRequest?.(requests.filter((request) => request.route === route).length);
+    const changed = onRequest?.(requests.filter((request) => request.route === route).length);
     const page = {
       status: 200,
       ...LIVE_SITE[route],
       ...override,
+      ...changed,
       headers: {
         "content-type": "text/html; charset=utf-8",
         ...SECURITY_HEADERS,
@@ -96,14 +98,6 @@ async function runVerifier(
         rest: {
           repos: {
             getBranch: async () => ({ data: { commit: { sha: "main-1" } } }),
-            listDeployments: async ({ sha, environment }) => ({
-              data:
-                sha === "main-1" && environment === "Production" && deployment ? [{ id: 7 }] : [],
-            }),
-            listDeploymentStatuses: async () => ({ data: [{ state: deployment }] }),
-            getCombinedStatusForRef: async () => ({
-              data: { statuses: [{ context: "Vercel", state: vercel }] },
-            }),
           },
         },
       },
@@ -128,7 +122,7 @@ test("production verifies when every route meets its contract", async (t) => {
   assert.equal(error, null);
   assert.deepEqual(
     requests.map(({ method, route }) => `${method} ${route}`),
-    ["GET /en", "GET /api/health", "HEAD /admin/login", "GET /es/contact"],
+    ["GET /en", "GET /api/health", "GET /api/ready", "HEAD /admin/login", "GET /es/contact"],
   );
   for (const request of requests) {
     assert.equal(request.redirect, "manual");
@@ -137,7 +131,7 @@ test("production verifies when every route meets its contract", async (t) => {
   assert.equal(summary[0], "Production verified");
   assert.equal(summary.at(-1), "written");
   assert.deepEqual(
-    summary.slice(-5, -1).map(([url]) => url),
+    summary.slice(-1 - Object.keys(LIVE_SITE).length, -1).map(([url]) => url),
     Object.keys(LIVE_SITE).map((route) => `${ORIGIN}${route}`),
   );
 });
@@ -158,23 +152,21 @@ test("equivalent header spellings still verify", async (t) => {
   assert.equal(error, null);
 });
 
-test("a wrong commit or an unsuccessful deployment never reaches the site", async (t) => {
-  const cases = [
-    ["commit", { expectedSha: "other" }, /expected other, but main is main-1/],
-    ["failed", { deployment: "failure" }, /deployment ended in failure/],
-    ["errored", { deployment: "error" }, /deployment ended in error/],
-    ["pending", { deployment: "pending" }, /\(deployment pending\)/],
-    ["absent", { deployment: null }, /\(deployment pending\)/],
-    ["status", { vercel: "failure" }, /\(Vercel status failure\)/],
-  ];
-  for (const [name, options, expected] of cases) {
-    await t.test(name, async (sub) => {
-      const { error, requests, summary } = await runVerifier(sub, options);
-      assert.match(error.message, expected);
-      assert.deepEqual(requests, []);
-      assert.deepEqual(summary, []);
-    });
-  }
+test("a commit that is not main never reaches the site", async (t) => {
+  const { error, requests, summary } = await runVerifier(t, { expectedSha: "other" });
+  assert.match(error.message, /expected other, but main is main-1/);
+  assert.deepEqual(requests, []);
+  assert.deepEqual(summary, []);
+});
+
+test("the site is asked again until the new release has replaced the old one", async (t) => {
+  const old = { body: html("en", "Digestive health, in caring hands", "main-0") };
+  const { error, elapsed, summary } = await runVerifier(t, {
+    routes: { "/en": { onRequest: (count) => (count < 4 ? old : {}) } },
+  });
+  assert.equal(error, null);
+  assert.equal(elapsed, 90_000);
+  assert.equal(summary.at(-1), "written");
 });
 
 test("each broken contract fails with its route and condition, and no summary", async (t) => {
@@ -182,12 +174,42 @@ test("each broken contract fails with its route and condition, and no summary", 
   const cases = [
     ["/en", { body: html("en", secret) }, "English homepage heading missing"],
     ["/en", { status: 500, body: secret }, "HTTP 500"],
+    [
+      "/en",
+      { body: html("en", "Digestive health, in caring hands", secret) },
+      "another commit is served",
+    ],
     ["/api/health", { status: 503, body: secret }, "HTTP 503"],
     ["/api/health", { status: 204, body: null }, "HTTP 204"],
-    ["/api/health", { body: `{"status":"ok" ${secret}` }, "malformed JSON"],
+    ["/api/health", { body: `{"status":"ok" ${secret}` }, "health status is not ok"],
     ["/api/health", { body: `{"status":"${secret}"}` }, "health status is not ok"],
     ["/api/health", { body: "null" }, "health status is not ok"],
-    ["/api/health", { headers: { "content-type": "text/html" } }, "response is not JSON"],
+    ["/api/health", { headers: { "content-type": "text/html" } }, "health status is not ok"],
+    ["/api/ready", { status: 503, body: secret }, "HTTP 503"],
+    ["/api/ready", { body: `{"ready":"${secret}"}` }, "it is not ready"],
+    ["/api/ready", { body: secret }, "it is not ready"],
+    [
+      "/admin/login",
+      { headers: { "content-security-policy": PORTAL_POLICY.replace(" 'nonce-Zmlyc3Q='", "") } },
+      "scripts need no nonce",
+    ],
+    [
+      "/admin/login",
+      {
+        headers: {
+          "content-security-policy": PORTAL_POLICY.replace(
+            "script-src",
+            "script-src 'unsafe-inline'",
+          ),
+        },
+      },
+      "inline scripts run",
+    ],
+    [
+      "/admin/login",
+      { headers: { "content-security-policy": `${PORTAL_POLICY.replace("connect", "other")}` } },
+      "pages may reach another server",
+    ],
     ["/admin/login", { status: 404 }, "HTTP 404"],
     [
       "/admin/login",
@@ -228,16 +250,19 @@ test("each broken contract fails with its route and condition, and no summary", 
     ["x-content-type-options", "sniff", "X-Content-Type-Options is not nosniff"],
     ["x-frame-options", null, "X-Frame-Options is not DENY"],
     ["x-frame-options", "SAMEORIGIN", "X-Frame-Options is not DENY"],
-    ["content-security-policy", null, "Content-Security-Policy does not refuse framing"],
-    [
-      "content-security-policy",
-      "frame-ancestors 'self'",
-      "Content-Security-Policy does not refuse framing",
-    ],
   ];
   for (const route of Object.keys(LIVE_SITE)) {
     for (const [name, value, reason] of badHeaders) {
       cases.push([route, { headers: { [name]: value } }, reason]);
+    }
+    const policy =
+      LIVE_SITE[route].headers?.["content-security-policy"] ?? "frame-ancestors 'none'";
+    for (const value of [
+      policy.replace(/(?:; )?frame-ancestors 'none'/, "") || null,
+      policy.replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
+    ]) {
+      const headers = { "content-security-policy": value };
+      cases.push([route, { headers }, "Content-Security-Policy does not refuse framing"]);
     }
   }
   for (const [route, override, reason] of cases) {
@@ -305,10 +330,7 @@ test("the workflow runs the standalone read-only verifier", () => {
   const workflow = fs.readFileSync(WORKFLOW_PATH, "utf8");
   assert.match(workflow, /\.\/\.github\/scripts\/production-verification\.cjs/);
   assert.doesNotMatch(workflow, /dependency-automation\.cjs/);
-  assert.match(
-    workflow,
-    /^permissions:\n  contents: read\n  deployments: read\n  statuses: read$/m,
-  );
+  assert.match(workflow, /^permissions:\n {2}contents: read\n\n/m);
   const source = fs.readFileSync(path.join(__dirname, "production-verification.cjs"), "utf8");
   assert.doesNotMatch(
     source,
@@ -327,5 +349,6 @@ test("the verifier's fixtures match what the application source sends", () => {
   assert.match(read(`${dictionaries}/es.ts`), /^ {2}contact: \{\n {4}title: "Contáctenos"/m);
   assert.match(read(`${dictionaries}/en.ts`), /^ {2}contact: \{\n {4}title: "Contact Us"/m);
   assert.match(read("src/app/api/health/route.ts"), /\{ status: "ok" \}/);
+  assert.match(read("src/platform/readiness.ts"), /^ {2}readonly ready: boolean;$/m);
   assert.ok(read("src/proxy.ts").includes(LIVE_SITE["/admin/login"].headers["cache-control"]));
 });
