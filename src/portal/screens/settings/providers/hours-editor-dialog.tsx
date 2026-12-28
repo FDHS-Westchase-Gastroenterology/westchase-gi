@@ -24,11 +24,7 @@ import {
 import { addDays, shortDate } from "@/platform/time/week-calendar";
 import { HoursSelects } from "@/portal/screens/settings/shared/hours-selects";
 import { ConflictList } from "@/portal/screens/settings/shared/needs-new-time";
-import {
-  SettingsError,
-  SettingsSheet,
-  SheetActions,
-} from "@/portal/screens/settings/shared/settings-dialog";
+import { EditorSheet, SettingsError } from "@/portal/screens/settings/shared/settings-dialog";
 import { QUARTERS, appointmentCount } from "@/portal/screens/settings/shared/settings-model";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
@@ -325,7 +321,6 @@ export function HoursEditorDialog({
   const [draft, setDraft] = useState<WeekDraft>(() => draftOf(week));
   const [conflicts, setConflicts] = useState<readonly SettingsConflict[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const next = weekOfDraft(draft);
   const problems = new Map(
     WEEK_ORDER.flatMap((weekday) => {
@@ -336,9 +331,8 @@ export function HoursEditorDialog({
   const before = weekOn(provider.hours, startsOn);
   const canSave = problems.size === 0 && !sameWeek(next, before);
 
-  async function save(keepBooked: boolean) {
+  async function save() {
     if (!canSave) return;
-    setPending(true);
     setError(null);
     const command = {
       kind: "set_provider_weekly_hours",
@@ -347,60 +341,46 @@ export function HoursEditorDialog({
       startsOn,
       dryRun: false,
     } as const;
-    const kept = keepBooked && conflicts !== null ? conflicts.length : 0;
-    try {
-      const outcome = await send(
-        { ...command, hours: next, keepBooked },
-        {
-          quiet: true,
-          undo: {
-            headline:
-              startsOn === today
-                ? `${provider.name}'s hours changed`
-                : `${provider.name}'s hours change on ${shortDate(startsOn)}`,
-            detail:
-              kept === 0
-                ? null
-                : `${appointmentCount(kept)} need${kept === 1 ? "s" : ""} a new time.`,
-            inverse: { ...command, hours: before, keepBooked: true },
-            slot: `hours:${provider.id}`,
-          },
+    const kept = conflicts?.length ?? 0;
+    const outcome = await send(
+      { ...command, hours: next, keepBooked: conflicts !== null },
+      {
+        quiet: true,
+        undo: {
+          headline:
+            startsOn === today
+              ? `${provider.name}'s hours changed`
+              : `${provider.name}'s hours change on ${shortDate(startsOn)}`,
+          detail:
+            kept === 0
+              ? null
+              : `${appointmentCount(kept)} need${kept === 1 ? "s" : ""} a new time.`,
+          inverse: { ...command, hours: before, keepBooked: true },
+          slot: `hours:${provider.id}`,
         },
-      );
-      if (outcome.ok) onClose();
-      else if (outcome.code === "schedule_in_use" && outcome.conflicts !== undefined)
-        setConflicts(outcome.conflicts);
-      else setError(settingsFailureMessage(outcome.code));
-    } finally {
-      setPending(false);
-    }
+      },
+    );
+    if (outcome.ok) onClose();
+    else if (outcome.code === "schedule_in_use" && outcome.conflicts !== undefined)
+      setConflicts(outcome.conflicts);
+    else setError(settingsFailureMessage(outcome.code));
   }
 
   return (
-    <SettingsSheet
+    <EditorSheet
       title={`${provider.name}'s hours`}
       testId="hours-editor-dialog"
       className="settings-hours-editor"
-      busy={pending}
+      valid={conflicts !== null || canSave}
+      submitLabel={conflicts === null ? "Save hours" : "Save and keep them booked"}
       onClose={onClose}
-      onSubmit={() => {
-        void save(conflicts !== null);
-      }}
-      footer={
-        <SheetActions
-          busy={pending}
-          valid={conflicts !== null || canSave}
-          submitLabel={
-            pending ? "Saving…" : conflicts === null ? "Save hours" : "Save and keep them booked"
-          }
-          onBack={
-            conflicts === null
-              ? undefined
-              : () => {
-                  setConflicts(null);
-                }
-          }
-        />
+      onSubmit={save}
+      onBack={
+        conflicts === null
+          ? undefined
+          : () => {
+              setConflicts(null);
+            }
       }
     >
       {conflicts === null ? (
@@ -446,6 +426,6 @@ export function HoursEditorDialog({
           </p>
         </div>
       )}
-    </SettingsSheet>
+    </EditorSheet>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { ComponentProps } from "react";
 
 import { FieldGroup, FieldLegend, FieldSet } from "@/design/ui/field";
 import { Switch } from "@/design/ui/switch";
@@ -19,9 +20,8 @@ import {
 import { HoursSelects } from "@/portal/screens/settings/shared/hours-selects";
 import { ConflictList } from "@/portal/screens/settings/shared/needs-new-time";
 import {
+  EditorSheet,
   SettingsError,
-  SettingsSheet,
-  SheetActions,
   TextField,
 } from "@/portal/screens/settings/shared/settings-dialog";
 import { useLeaveAddress } from "@/portal/screens/settings/shared/settings-hooks";
@@ -75,63 +75,39 @@ interface Address {
   readonly postal: string;
 }
 
-function textField(
-  label: string,
-  value: string,
-  maxLength: number,
-  onChange: (value: string) => void,
-  extra: Readonly<{ initialFocus?: boolean; invalid?: boolean; numeric?: boolean }> = {},
-) {
-  return (
-    <TextField
-      label={label}
-      data-initial-focus={extra.initialFocus === true || undefined}
-      required
-      maxLength={maxLength}
-      autoComplete="off"
-      inputMode={extra.numeric === true ? "numeric" : undefined}
-      invalid={extra.invalid === true}
-      value={value}
-      onChange={onChange}
-    />
-  );
-}
-
 function AddressFields({
   address,
   onChange,
 }: Readonly<{ address: Address; onChange: (address: Address) => void }>) {
-  const postalInvalid = address.postal !== "" && !POSTAL.test(address.postal.trim());
+  const field = (
+    part: keyof Address,
+    label: string,
+    maxLength: number,
+    extra: Partial<ComponentProps<typeof TextField>> & { "data-initial-focus"?: true } = {},
+  ) => (
+    <TextField
+      label={label}
+      required
+      maxLength={maxLength}
+      autoComplete="off"
+      value={address[part]}
+      onChange={(value) => {
+        onChange({ ...address, [part]: value });
+      }}
+      {...extra}
+    />
+  );
   return (
     <>
-      {textField(
-        "Name",
-        address.name,
-        120,
-        (name) => {
-          onChange({ ...address, name });
-        },
-        { initialFocus: true },
-      )}
-      {textField("Street", address.street, 200, (street) => {
-        onChange({ ...address, street });
-      })}
+      {field("name", "Name", 120, { "data-initial-focus": true })}
+      {field("street", "Street", 200)}
       <div className="settings-location-address">
-        {textField("City", address.city, 120, (city) => {
-          onChange({ ...address, city });
+        {field("city", "City", 120)}
+        {field("region", "State", 60)}
+        {field("postal", "ZIP", 10, {
+          inputMode: "numeric",
+          invalid: address.postal !== "" && !POSTAL.test(address.postal.trim()),
         })}
-        {textField("State", address.region, 60, (region) => {
-          onChange({ ...address, region });
-        })}
-        {textField(
-          "ZIP",
-          address.postal,
-          10,
-          (postal) => {
-            onChange({ ...address, postal });
-          },
-          { invalid: postalInvalid, numeric: true },
-        )}
       </div>
     </>
   );
@@ -274,7 +250,6 @@ export function LocationEditorDialog({
   const [hours, setHours] = useState(() => startingHours(location));
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const openDays = officeDays(hours);
   const hoursChanged = !sameHours(openDays, location.hours);
   const valid =
@@ -369,45 +344,27 @@ export function LocationEditorDialog({
   }
 
   async function submit() {
-    if (!valid) return;
-    setPending(true);
     setError(null);
-    try {
-      if (review !== null) await save(review.conflicts.length > 0);
-      else if (hoursChanged) await preview();
-      else await save(false);
-    } finally {
-      setPending(false);
-    }
+    if (review !== null) await save(review.conflicts.length > 0);
+    else if (hoursChanged) await preview();
+    else await save(false);
   }
 
   return (
-    <SettingsSheet
+    <EditorSheet
       title={`Edit ${location.name}`}
       testId="location-editor-dialog"
       className="settings-location-editor"
-      busy={pending}
-      onClose={() => {
-        leave();
-      }}
-      onSubmit={() => {
-        void submit();
-      }}
-      footer={
-        <SheetActions
-          busy={pending}
-          valid={valid}
-          submitLabel={
-            pending ? "Saving…" : review === null ? "Save" : "Save and update their hours"
-          }
-          onBack={
-            review === null
-              ? undefined
-              : () => {
-                  setReview(null);
-                }
-          }
-        />
+      valid={valid}
+      submitLabel={review === null ? "Save" : "Save and update their hours"}
+      onClose={leave}
+      onSubmit={submit}
+      onBack={
+        review === null
+          ? undefined
+          : () => {
+              setReview(null);
+            }
       }
     >
       <div
@@ -432,6 +389,6 @@ export function LocationEditorDialog({
         )}
         <SettingsError message={error} />
       </div>
-    </SettingsSheet>
+    </EditorSheet>
   );
 }

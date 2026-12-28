@@ -14,11 +14,7 @@ import type {
   SettingsType,
 } from "@/domains/scheduling/contract/settings-contracts";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
-import {
-  SettingsSheet,
-  SheetActions,
-  TextField,
-} from "@/portal/screens/settings/shared/settings-dialog";
+import { EditorSheet, TextField } from "@/portal/screens/settings/shared/settings-dialog";
 import { useLeaveAddress } from "@/portal/screens/settings/shared/settings-hooks";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
@@ -71,8 +67,6 @@ export function TypeEditorDialog({
       type?.providerIds ??
       providers.flatMap((provider) => (provider.bookable ? [provider.id] : [])),
   );
-  const [pending, setPending] = useState(false);
-  const valid = name.trim() !== "";
 
   function minutesField(
     label: string,
@@ -98,8 +92,6 @@ export function TypeEditorDialog({
   }
 
   async function save() {
-    if (!valid) return;
-    setPending(true);
     const values = {
       name: name.trim(),
       durationMinutes: length,
@@ -109,61 +101,47 @@ export function TypeEditorDialog({
       description: description.trim() === "" ? null : description.trim(),
       providerIds,
     };
-    try {
-      const outcome = await send(
-        {
-          kind: "save_appointment_type",
-          id: type?.id ?? null,
-          expectedVersion: type?.version ?? null,
-          ...values,
-        },
-        type === null
-          ? undefined
-          : {
-              undo: {
-                headline: `${values.name} saved`,
-                detail: null,
-                inverse: {
-                  kind: "save_appointment_type",
-                  id: type.id,
-                  expectedVersion: type.version,
-                  name: type.name,
-                  durationMinutes: type.durationMinutes,
-                  bufferBeforeMinutes: type.bufferBeforeMinutes,
-                  bufferAfterMinutes: type.bufferAfterMinutes,
-                  icon: type.icon,
-                  description: type.description,
-                  providerIds: type.providerIds,
-                },
-                slot: `type:${type.id}`,
+    const outcome = await send(
+      {
+        kind: "save_appointment_type",
+        id: type?.id ?? null,
+        expectedVersion: type?.version ?? null,
+        ...values,
+      },
+      type === null
+        ? undefined
+        : {
+            undo: {
+              headline: `${values.name} saved`,
+              detail: null,
+              inverse: {
+                kind: "save_appointment_type",
+                id: type.id,
+                expectedVersion: type.version,
+                name: type.name,
+                durationMinutes: type.durationMinutes,
+                bufferBeforeMinutes: type.bufferBeforeMinutes,
+                bufferAfterMinutes: type.bufferAfterMinutes,
+                icon: type.icon,
+                description: type.description,
+                providerIds: type.providerIds,
               },
+              slot: `type:${type.id}`,
             },
-      );
-      if (outcome.ok) leave();
-    } finally {
-      setPending(false);
-    }
+          },
+    );
+    if (outcome.ok) leave();
   }
 
   return (
-    <SettingsSheet
+    <EditorSheet
       title={type === null ? "Add type" : `Edit ${type.name}`}
       testId="type-editor-dialog"
       className="settings-type-editor"
-      busy={pending}
-      onClose={() => {
-        leave();
-      }}
-      onSubmit={() => {
-        void save();
-      }}
-      footer={
-        <SheetActions
-          busy={pending}
-          valid={valid}
-          submitLabel={pending ? "Saving…" : type === null ? "Add type" : "Save"}
-        />
-      }
+      valid={name.trim() !== ""}
+      submitLabel={type === null ? "Add type" : "Save"}
+      onClose={leave}
+      onSubmit={save}
     >
       <FieldGroup>
         <TextField
@@ -236,6 +214,6 @@ export function TypeEditorDialog({
           </ToggleGroup>
         </Field>
       </FieldGroup>
-    </SettingsSheet>
+    </EditorSheet>
   );
 }
