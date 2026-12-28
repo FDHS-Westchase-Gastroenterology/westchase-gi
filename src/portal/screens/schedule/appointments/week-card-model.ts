@@ -1,7 +1,4 @@
-import type {
-  WeekAppointmentDetail,
-  WeekAppointmentStatus,
-} from "@/domains/scheduling/contract/appointment-card";
+import type { WeekAppointmentDetail } from "@/domains/scheduling/contract/appointment-card";
 import type { SchedulingFailureCode } from "@/domains/scheduling/contract/commands";
 import {
   addDays,
@@ -72,33 +69,6 @@ export const MORE_LABEL = {
   no_show: "Mark no-show",
   complete: "Mark complete",
 } as const satisfies Record<MoreCommand, string>;
-
-export interface StatusBadge {
-  readonly label: string;
-  readonly variant: "attention" | "current" | "settled" | "quiet";
-}
-
-/* Scheduled wears Home's scheduled paint (the .wgi-badge paints in
-   request-filters.css), so a booking looks the same on both; a patient who is here is
-   current, and a visit that is over recedes. */
-const STATUS_BADGE = {
-  scheduled: { label: "Scheduled", variant: "settled" },
-  checked_in: { label: "Checked in", variant: "current" },
-  completed: { label: "Done", variant: "quiet" },
-  no_show: { label: "No-show", variant: "attention" },
-  cancelled: { label: "Cancelled", variant: "quiet" },
-} as const satisfies Record<WeekAppointmentStatus, StatusBadge>;
-
-export function statusBadge(status: WeekAppointmentStatus): StatusBadge {
-  return STATUS_BADGE[status];
-}
-
-export const BADGE_PAINT = {
-  settled: "wgi-badge-scheduled",
-  current: "wgi-badge-contacted",
-  attention: "wgi-badge-new",
-  quiet: "wgi-badge-closed",
-} as const satisfies Record<StatusBadge["variant"], string>;
 
 /* ---- Cancel ---- */
 

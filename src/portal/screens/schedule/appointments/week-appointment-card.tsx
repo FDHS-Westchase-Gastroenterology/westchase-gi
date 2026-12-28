@@ -1,11 +1,9 @@
 "use client";
 
-import { cn } from "cn";
 import { useEffect, useId, useState } from "react";
 
 import { Check, ChevronRight, Clock, Ellipsis, MapPin, Phone, User } from "@/design/icons";
 import { readWhileLive } from "@/design/live-read";
-import { Badge } from "@/design/ui/badge";
 import { Button } from "@/design/ui/button";
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
 import { PopoverTitle } from "@/design/ui/popover";
@@ -19,23 +17,21 @@ import type {
 import { appointmentAt, appointmentWhen } from "@/platform/time/week-calendar";
 import type { AppointmentCell } from "@/portal/screens/schedule/grid/schedule-week-model";
 
+import { VisitBadge } from "./visit-badge";
 import { CancelFace, RescheduleFace } from "./week-card-faces";
 import {
-  BADGE_PAINT,
   cancelledDetail,
   cardActions,
   checkedInDetail,
   failureMessage,
   LEAD_LABEL,
   MORE_LABEL,
-  statusBadge,
 } from "./week-card-model";
 import type { LeadCommand, MoreCommand } from "./week-card-model";
 import { CardError, useCommand } from "./week-card-parts";
 import type { DoneHandler, RecordHint, Said } from "./week-card-parts";
 
 import "@/portal/screens/schedule/week/schedule-week.css";
-import "@/portal/parts/request-filters/request-filters.css";
 
 /* ---- The appointment card ---- */
 
@@ -120,7 +116,6 @@ function AppointmentDetails({
     opening === "reschedule" && actions.reschedule ? "reschedule" : "details",
   );
   const command = useCommand(onDone);
-  const badge = statusBadge(detail.status);
   const existing = { id: detail.id, expectedVersion: detail.version };
 
   /* The toast names the patient, then what happened; under it, when and
@@ -185,9 +180,7 @@ function AppointmentDetails({
         {detail.patientName}
       </PopoverTitle>
       <p className="wgi-week-card-kind">
-        <Badge variant={badge.variant} className={cn("wgi-badge", BADGE_PAINT[badge.variant])}>
-          {badge.label}
-        </Badge>
+        <VisitBadge status={detail.status} />
         <span>{detail.appointmentTypeName}</span>
       </p>
       {face === "details" ? (

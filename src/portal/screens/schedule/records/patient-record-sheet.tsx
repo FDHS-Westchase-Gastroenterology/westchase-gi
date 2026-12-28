@@ -1,12 +1,10 @@
 "use client";
 
-import { cn } from "cn";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { Calendar, ChevronRight } from "@/design/icons";
 import { readWhileLive } from "@/design/live-read";
-import { Badge } from "@/design/ui/badge";
 import { Button } from "@/design/ui/button";
 import { Tabs, TabsPanel, TabsList, TabsTab } from "@/design/ui/tabs";
 import { readSchedulePatient } from "@/domains/patients/actions";
@@ -17,6 +15,7 @@ import type {
 } from "@/domains/patients/actions";
 import type { PatientVisit } from "@/domains/patients/contract";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
+import { cardDay } from "@/platform/time/week-calendar";
 import { LineStatusBadge } from "@/portal/parts/request-filters/badge";
 import {
   LatestNoteBlock,
@@ -30,7 +29,7 @@ import {
 } from "@/portal/parts/request-record/record-sheet-frame";
 import { useRecordRead } from "@/portal/parts/request-record/use-record-read";
 import { dayHref } from "@/portal/parts/shell/schedule-links";
-import { BADGE_PAINT } from "@/portal/screens/schedule/appointments/week-card-model";
+import { VisitBadge } from "@/portal/screens/schedule/appointments/visit-badge";
 import type { RecordHint } from "@/portal/screens/schedule/appointments/week-card-parts";
 
 import { PatientRecordFoot } from "./patient-booking-card";
@@ -38,7 +37,7 @@ import {
   birthLabel,
   dateLabel,
   isToday,
-  patientStanding,
+  nextVisit,
   sinceLabel,
   visitDate,
   visitGroups,
@@ -51,7 +50,6 @@ import { RequestOrigin, RequestUnread } from "./request-read";
 
 import "@/portal/parts/request-record/request-record.css";
 import "./patient-record.css";
-import "@/portal/parts/request-filters/request-filters.css";
 
 /* The Schedule's patient record (issue #356; Figma Ypf9ohpRcGWF5C9T9bSvWW,
    section 13, P2): Home's right sheet, undimmed and non-modal, so the
@@ -302,22 +300,16 @@ function Standing({
   groups,
   line,
 }: Readonly<{ groups: VisitGroups; line: Readonly<HomeLine> | null }>) {
-  const standing = patientStanding(groups, line !== null);
-  if (standing.kind === "visit") {
-    const { badge } = standing;
+  const next = groups.upcoming.at(0);
+  if (next !== undefined) {
     return (
       <p className="wgi-record-queue wgi-sheet-queue">
-        <Badge
-          variant={badge.variant}
-          className={cn("wgi-badge wgi-record-badge", BADGE_PAINT[badge.variant])}
-        >
-          {badge.label}
-        </Badge>
-        <span>{standing.text}</span>
+        <VisitBadge status={next.status} className="wgi-record-badge" />
+        <span>{nextVisit(next)}</span>
       </p>
     );
   }
-  if (standing.kind === "request" && line !== null) {
+  if (line !== null) {
     return (
       <p className="wgi-record-queue wgi-sheet-queue">
         <LineStatusBadge status={line.status} className="wgi-record-badge" />
@@ -325,8 +317,11 @@ function Standing({
       </p>
     );
   }
+  const last = groups.earlier.at(0);
   return (
-    <p className="wgi-sheet-pref">{standing.kind === "quiet" ? standing.text : "No visits yet"}</p>
+    <p className="wgi-sheet-pref">
+      {last === undefined ? "No visits yet" : `Last visit · ${cardDay(last.startsAt)}`}
+    </p>
   );
 }
 
