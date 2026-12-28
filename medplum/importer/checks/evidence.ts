@@ -5,6 +5,7 @@ import { identifierIn, stringIn } from "@/platform/medplum/fhir";
 import type { Identifier } from "@/platform/medplum/fhir";
 import { IDENTIFIER, RECORD, SYSTEM } from "@/platform/medplum/names";
 import { fromReceipt } from "@/platform/medplum/receipt";
+import { WRITABLE } from "@/platform/medplum/transaction";
 
 import { compare, inOneOrder, none } from "../compare";
 import type { Finding } from "../compare";
@@ -154,29 +155,6 @@ async function compareReceipts(move: Move): Promise<readonly Finding[]> {
   ];
 }
 
-/** Every type of record an import writes, or finds in the project it fills. */
-const TYPES = [
-  "Account",
-  "Appointment",
-  "AuditEvent",
-  "Basic",
-  "ChargeItem",
-  "Communication",
-  "DocumentReference",
-  "HealthcareService",
-  "Location",
-  "Organization",
-  "Patient",
-  "Person",
-  "Practitioner",
-  "PractitionerRole",
-  "Provenance",
-  "QuestionnaireResponse",
-  "Schedule",
-  "Slot",
-  "Task",
-] as const;
-
 /** Every reference in a record, wherever it stands. */
 function referencesIn(value: unknown): readonly string[] {
   if (Array.isArray(value)) return value.flatMap((item: unknown) => referencesIn(item));
@@ -191,8 +169,8 @@ const isKey = ({ system }: Identifier) => system !== IDENTIFIER.visitType;
 
 async function compareWhole({ reader }: Move): Promise<readonly Finding[]> {
   const found = await Promise.all(
-    // The server keeps events of its own beside the portal's.
-    TYPES.map(async (type) => reader.all(type, type === "AuditEvent" ? BUSINESS : {})),
+    // An import writes nothing else. The server keeps events of its own beside the portal's.
+    WRITABLE.map(async (type) => reader.all(type, type === "AuditEvent" ? BUSINESS : {})),
   );
   const records = found.flatMap(({ matches }) => [...matches]);
   const known = new Set(records.map(({ resourceType, id }) => `${resourceType}/${id}`));

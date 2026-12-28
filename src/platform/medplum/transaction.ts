@@ -20,7 +20,7 @@ export const MAX_UPDATES = 50;
 export const MAX_ENTRIES = 250;
 
 /** What a guarded command may write. Everything else is refused before it is sent. */
-const WRITABLE = [
+export const WRITABLE = [
   "Account",
   "Appointment",
   "AuditEvent",
