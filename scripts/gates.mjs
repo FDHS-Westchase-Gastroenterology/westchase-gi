@@ -15,7 +15,7 @@
  * Neither is checked here.
  */
 import { spawn } from "node:child_process";
-import { existsSync, globSync } from "node:fs";
+import { globSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,24 +25,10 @@ import { openPasses } from "./gate-passes.mjs";
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
- * The placeholders CI `quality` builds with: a checkout with no .env.local builds against these.
- * Variables already in the environment win.
- */
-const NO_CREDENTIALS_ENV = {
-  NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "ci-public-placeholder",
-  SUPABASE_SERVICE_ROLE_KEY: "ci-server-placeholder",
-  PORTAL_BASE_URL: "http://localhost:3100",
-};
-
-/**
  * Next starts a worker for every core but one. Two prerender this site as fast on an 8-core machine
  * for two thirds of the CPU, because each worker loads the whole server first. next.config.ts reads this.
  */
-function buildEnv() {
-  const env = { NEXT_BUILD_WORKERS: "2", ...process.env };
-  return existsSync(join(repoRoot, ".env.local")) ? env : { ...NO_CREDENTIALS_ENV, ...env };
-}
+const buildEnv = () => ({ NEXT_BUILD_WORKERS: "2", ...process.env });
 
 /** React Doctor passes at a score of 100; its exit status alone does not say so. */
 function doctorProblem(output) {
@@ -71,7 +57,7 @@ const isMarkdown = (file) => file.endsWith(".md");
 
 /**
  * The tests of `scripts/` start most of the processes and load no interface code: only `scripts/`,
- * `test/`, `supabase/`, `src/platform/` and `src/domains/`. So they are a gate of their own, which an
+ * `test/`, `medplum/`, `src/platform/` and `src/domains/`. So they are a gate of their own, which an
  * interface change leaves alone. Every file `npm run test:unit` matches is in one gate or the other.
  */
 const isScriptTest = (file) => file.startsWith("test/unit/scripts/");

@@ -26,7 +26,8 @@ concurrency:
 
 jobs:
   container-image:
-    runs-on: ubuntu-latest
+    # Production runs on Graviton, so the image is built and run on arm64.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     env:
       IMAGE: westchase-gi:${{ github.sha }}
@@ -49,10 +50,9 @@ jobs:
       # nested docker-container builder. Without a layer cache (dropped in
       # #511), the nested builder only added container startup, an OCI tarball
       # round-trip into Docker, and post-job teardown (~33-40 s per build).
-      # The Supabase build arguments keep the Dockerfile's no-credentials
-      # placeholders. The deployment ID is the commit SHA. Without provenance
-      # and SBOM attestations the result is a single image manifest, not an
-      # index, so the digest a later push records is the image itself.
+      # The deployment ID, the commit SHA, is the only build argument. Without
+      # provenance and SBOM attestations the result is a single image manifest,
+      # not an index, so the digest a later push records is the image itself.
       - name: Build the image
         id: build
         if: steps.scope.outputs.should_build != 'false'
@@ -60,7 +60,7 @@ jobs:
           set -euo pipefail
           docker buildx build \
             --builder default \
-            --platform linux/amd64 \
+            --platform linux/arm64 \
             --tag "$IMAGE" \
             --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
@@ -125,17 +125,14 @@ jobs:
           }
 
           # Runs the image the way ECS will: as its own user, on a read-only
-          # root filesystem, configured only by environment. The placeholders
-          # point Supabase at an address with no server, so pages that need the
-          # database are not exercised here. Then stops the container the way
-          # ECS does.
+          # root filesystem, configured only by environment. It gets no setting
+          # of Medplum, DynamoDB or SES, so the public site has to work without
+          # them and /api/ready has to refuse. medplum-integration.yml covers the
+          # rest. Then stops the container the way ECS does.
           route_checks() {
             set -euo pipefail
             docker run --detach --name app --publish 3000:3000 --read-only \
-              --env NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 \
-              --env NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-public-placeholder \
-              --env SUPABASE_SERVICE_ROLE_KEY=ci-server-placeholder \
-              --env PORTAL_BASE_URL=http://localhost:3000 \
+              --env APP_ENV=staging \
               "$IMAGE"
             # The container's output goes to this job's log, which is public.
             # Pass placeholder values only, never a real secret.
@@ -159,12 +156,15 @@ jobs:
 
             expect /api/health 200 application/json
             [[ "$(curl --silent "$base/api/health")" == '{"status":"ok"}' ]]
+            expect /api/ready 503 application/json
+            [[ "$(curl --silent "$base/api/ready")" == '{"ready":false,'* ]]
             expect / 307
             expect /en 200 text/html
             expect /es/contact 200 text/html
             expect /admin 307
             expect /admin/login 200 text/html
             grep --quiet 'Staff sign in' <<< "$(curl --silent "$base/admin/login")"
+            grep --quiet --ignore-case "^content-security-policy: .*script-src 'self' 'nonce-" <<< "$(curl --silent --head "$base/admin/login")"
             expect /images/brand/header-logo-fdhs.webp 200 image/webp
             home=$(curl --silent "$base/en")
             stylesheets=$(grep --only-matching '/_next/static/[^"]*\.css' <<< "$home")

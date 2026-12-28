@@ -51,7 +51,7 @@
     "@medplum/mock": "5.3.1",
     "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^26",
+    "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "esbuild": "0.28.2",

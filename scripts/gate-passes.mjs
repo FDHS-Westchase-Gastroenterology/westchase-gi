@@ -34,7 +34,7 @@ const IGNORED_INPUTS = [
 
 /** The variables a check can depend on. Others differ between terminals and change no result. */
 const INPUT_VARIABLE =
-  /^(?:CI|TZ|LANG|LC_\w+|(?:NEXT|NODE|SUPABASE|PORTAL|POSTGRES|DB|RESEND|AWS|VERCEL|REACT_DOCTOR|OXLINT|OXFMT|TURBOPACK|BROWSERSLIST)_?\w*)$/u;
+  /^(?:CI|TZ|LANG|LC_\w+|(?:NEXT|NODE|APP|MEDPLUM|WGI|PORTAL|SESSION|SETUP|INTAKE|WORKFLOW|RATE_LIMIT|TRUSTED_PROXY|SES|AWS|REACT_DOCTOR|OXLINT|OXFMT|TURBOPACK|BROWSERSLIST)_?\w*)$/u;
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 

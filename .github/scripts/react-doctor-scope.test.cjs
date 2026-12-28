@@ -35,12 +35,11 @@ const SCANS = [
 
 const SKIPS = [
   "README.md",
-  "AGENTS.md",
   "AWS.md",
   ".github/workflows/ci.yml",
   ".github/workflows/container-image.yml",
   ".github/trivy-secret.yaml",
-  "supabase/migrations/20260101000000_example.sql",
+  "medplum/importer/legacy/export.sql",
   "Dockerfile",
   ".dockerignore",
   "ui-reference/README.md",
