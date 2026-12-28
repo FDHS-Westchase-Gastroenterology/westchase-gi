@@ -10,7 +10,8 @@ import type { TooltipContentState } from "@ui-sdk/react/tooltip";
 import { cn } from "cn";
 import type { ComponentProps, ReactNode } from "react";
 
-import { KeyedPopup, useInstant, useKeyedPopup } from "./keyed-popup";
+import { useInstant } from "./keyed-popup";
+import { KeyedRoot } from "./keyed-root";
 
 /*
  * A tooltip: a short label for a control that cannot say it itself, such
@@ -50,22 +51,8 @@ const arrowVariants = [
   "data-[side=left]:-right-1 data-[side=right]:-left-1",
 ];
 
-function Tooltip({
-  onOpenChange,
-  onOpenChangeComplete,
-  onPayloadChange,
-  ...props
-}: ComponentProps<typeof TooltipPrimitive>) {
-  const { keyed, handlers } = useKeyedPopup({
-    onOpenChange,
-    onOpenChangeComplete,
-    onPayloadChange,
-  });
-  return (
-    <KeyedPopup value={keyed}>
-      <TooltipPrimitive {...props} {...handlers} />
-    </KeyedPopup>
-  );
+function Tooltip(props: ComponentProps<typeof TooltipPrimitive>) {
+  return <KeyedRoot root={TooltipPrimitive} props={props} />;
 }
 
 function TooltipTrigger(props: ComponentProps<typeof TooltipTriggerPrimitive>) {

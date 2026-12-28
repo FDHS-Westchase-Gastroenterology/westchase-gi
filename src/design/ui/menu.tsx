@@ -20,7 +20,8 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { Check } from "@/design/icons";
 
-import { KeyedPopup, useInstant, useKeyedPopup } from "./keyed-popup";
+import { useInstant } from "./keyed-popup";
+import { KeyedRoot } from "./keyed-root";
 
 /*
  * A pull-down menu: a short list of choices opened from a button, such as
@@ -71,22 +72,8 @@ const itemClasses = [
   "[&_svg]:pointer-events-none [&_svg]:shrink-0",
 ];
 
-function Menu({
-  onOpenChange,
-  onOpenChangeComplete,
-  onPayloadChange,
-  ...props
-}: ComponentProps<typeof MenuPrimitive>) {
-  const { keyed, handlers } = useKeyedPopup({
-    onOpenChange,
-    onOpenChangeComplete,
-    onPayloadChange,
-  });
-  return (
-    <KeyedPopup value={keyed}>
-      <MenuPrimitive {...props} {...handlers} />
-    </KeyedPopup>
-  );
+function Menu(props: ComponentProps<typeof MenuPrimitive>) {
+  return <KeyedRoot root={MenuPrimitive} props={props} />;
 }
 
 function MenuTrigger(props: ComponentProps<typeof MenuTriggerPrimitive>) {

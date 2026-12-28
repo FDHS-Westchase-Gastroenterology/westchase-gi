@@ -13,7 +13,8 @@ import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
-import { KeyedPopup, useInstant, useKeyedPopup } from "./keyed-popup";
+import { useInstant } from "./keyed-popup";
+import { KeyedRoot } from "./keyed-root";
 
 /*
  * A popover: a panel read or used beside the control that opened it — the
@@ -75,22 +76,8 @@ const popoverVariants = cva(["overflow-visible outline-none"], {
   },
 });
 
-function Popover({
-  onOpenChange,
-  onOpenChangeComplete,
-  onPayloadChange,
-  ...props
-}: ComponentProps<typeof PopoverPrimitive>) {
-  const { keyed, handlers } = useKeyedPopup({
-    onOpenChange,
-    onOpenChangeComplete,
-    onPayloadChange,
-  });
-  return (
-    <KeyedPopup value={keyed}>
-      <PopoverPrimitive {...props} {...handlers} />
-    </KeyedPopup>
-  );
+function Popover(props: ComponentProps<typeof PopoverPrimitive>) {
+  return <KeyedRoot root={PopoverPrimitive} props={props} />;
 }
 
 function PopoverTrigger(props: ComponentProps<typeof PopoverTriggerPrimitive>) {
