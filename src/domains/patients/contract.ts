@@ -1,18 +1,16 @@
 import { z } from "zod";
 
 import { REQUEST_FIELD_LIMITS } from "@/domains/requests/contract/intake";
-import { REQUEST_STATES } from "@/domains/requests/contract/workflow";
-import { appointmentStatusSchema } from "@/domains/scheduling/contract/commands";
+import type { RequestState } from "@/domains/requests/contract/workflow";
+import type { AppointmentStatus } from "@/domains/scheduling/contract/commands";
 import {
   commandInput,
-  countSchema,
   dateSchema,
   failureSchema,
   outcome,
-  personSchema,
-  timestampSchema,
   versionSchema,
 } from "@/platform/contract";
+import type { Person, ReadOutcome } from "@/platform/contract";
 import { isMailbox } from "@/platform/text/mailbox";
 
 const patientFieldsSchema = z.strictObject({
@@ -86,6 +84,9 @@ export const patientSearchInputSchema = z.strictObject({
     .default(null),
 });
 
+type PatientFailureCode = (typeof PATIENT_FAILURE_CODES)[number];
+type PatientOutcome<Ok extends object> = ReadOutcome<Ok, PatientFailureCode>;
+
 export const patientRevisionCommandSchema = z.enum([
   "create",
   "update",
@@ -94,133 +95,113 @@ export const patientRevisionCommandSchema = z.enum([
   "unlink_request",
 ]);
 
-const patientSummarySchema = z.object({
-  id: z.uuid(),
-  name: z.string(),
-  dateOfBirth: z.iso.date().nullable(),
-  phone: z.string().nullable(),
-  email: z.string().nullable(),
-  archivedAt: timestampSchema.nullable(),
-  version: versionSchema,
-  createdAt: timestampSchema,
-  updatedAt: timestampSchema,
-});
-export type PatientSummary = z.infer<typeof patientSummarySchema>;
+export interface PatientSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly dateOfBirth: string | null;
+  readonly phone: string | null;
+  readonly email: string | null;
+  readonly archivedAt: string | null;
+  readonly version: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
 
-const patientSearchOutcomeSchema = outcome(patientFailureSchema, {
-  total: countSchema,
-  patients: z.array(patientSummarySchema),
-  next: z.object({ name: z.string(), id: z.uuid() }).nullable(),
-});
-export type PatientSearchOutcome = z.output<typeof patientSearchOutcomeSchema>;
+export type PatientSearchOutcome = PatientOutcome<{
+  readonly total: number;
+  readonly patients: readonly PatientSummary[];
+  readonly next: { readonly name: string; readonly id: string } | null;
+}>;
 
-export const patientRevisionSchema = z.object({
-  id: z.uuid(),
-  version: versionSchema,
-  command: patientRevisionCommandSchema,
-  before: patientSummarySchema.nullable(),
-  after: patientSummarySchema,
-  requestId: z.uuid().nullable(),
-  /** Someone who left before the move to Medplum has an address here and no id. */
-  actor: personSchema,
-  occurredAt: timestampSchema,
-});
+export interface PatientRevision {
+  readonly id: string;
+  readonly version: string;
+  readonly command: z.output<typeof patientRevisionCommandSchema>;
+  readonly before: PatientSummary | null;
+  readonly after: PatientSummary;
+  readonly requestId: string | null;
+  readonly actor: Person;
+  readonly occurredAt: string;
+}
 
-const patientLinkedRequestSchema = z.object({
-  requestId: z.uuid(),
-  linkedAt: timestampSchema,
-  linkedBy: z.uuid().nullable(),
-  receivedAt: timestampSchema,
-  state: z.enum(REQUEST_STATES),
-});
+interface PatientLinkedRequest {
+  readonly requestId: string;
+  readonly linkedAt: string;
+  readonly linkedBy: string | null;
+  readonly receivedAt: string;
+  readonly state: RequestState;
+}
 
 export const patientReadInputSchema = z.strictObject({
   patientId: z.uuid(),
-  /** Where the next page of history starts, as the last one gave it. */
   historyBefore: z.string().min(1).max(64).nullable().default(null),
   linksAfter: z.uuid().nullable().default(null),
 });
 
-/** An appointment of the patient's, as the record's Visits tab lists it. Cancelled ones are left out. */
-const patientVisitSchema = z.object({
-  id: z.uuid(),
-  startsAt: timestampSchema,
-  endsAt: timestampSchema,
-  status: appointmentStatusSchema,
-  version: versionSchema,
-  sourceRequestId: z.uuid().nullable(),
-  providerId: z.uuid(),
-  providerName: z.string(),
-  locationId: z.uuid(),
-  locationName: z.string(),
-  appointmentTypeId: z.uuid(),
-  appointmentTypeName: z.string(),
-});
-export type PatientVisit = z.infer<typeof patientVisitSchema>;
+export interface PatientVisit {
+  readonly id: string;
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly status: AppointmentStatus;
+  readonly version: string;
+  readonly sourceRequestId: string | null;
+  readonly providerId: string;
+  readonly providerName: string;
+  readonly locationId: string;
+  readonly locationName: string;
+  readonly appointmentTypeId: string;
+  readonly appointmentTypeName: string;
+}
 
-const patientHistorySchema = z.object({
-  items: z.array(patientRevisionSchema),
-  total: countSchema,
-  next: z.string().nullable(),
-});
-const patientRequestsSchema = z.object({
-  items: z.array(patientLinkedRequestSchema),
-  total: countSchema,
-  nextRequestId: z.uuid().nullable(),
-});
-export const patientReadOutcomeSchema = outcome(patientFailureSchema, {
-  patient: patientSummarySchema,
-  history: patientHistorySchema,
-  requests: patientRequestsSchema,
-  appointments: z.object({
-    items: z.array(patientVisitSchema),
-    total: countSchema,
-  }),
-});
+export type PatientReadOutcome = PatientOutcome<{
+  readonly patient: PatientSummary;
+  readonly history: {
+    readonly items: readonly PatientRevision[];
+    readonly total: number;
+    readonly next: string | null;
+  };
+  readonly requests: {
+    readonly items: readonly PatientLinkedRequest[];
+    readonly total: number;
+    readonly nextRequestId: string | null;
+  };
+  readonly appointments: { readonly items: readonly PatientVisit[]; readonly total: number };
+}>;
 
-/* Finding a person from the schedule's search (issue #356): registry patients and the open
-   requests no patient is linked to yet, each with where they stand right now. */
 export const findPeopleInputSchema = z.strictObject({
   query: z.string().max(254),
   limit: z.number().int().min(1).max(50).default(20),
 });
 
-const requestStandingSchema = z.object({
-  kind: z.literal("request"),
-  requestId: z.uuid(),
-  requestStatus: z.enum(REQUEST_STATES),
-  followUpAt: timestampSchema.nullable(),
-  appointmentAt: timestampSchema.nullable(),
-});
+export type PersonStanding =
+  | {
+      readonly kind: "appointment";
+      readonly when: "today" | "next";
+      readonly appointmentId: string;
+      readonly startsAt: string;
+      readonly status: AppointmentStatus;
+      readonly providerName: string;
+      readonly locationName: string;
+    }
+  | {
+      readonly kind: "request";
+      readonly requestId: string;
+      readonly requestStatus: RequestState;
+      readonly followUpAt: string | null;
+      readonly appointmentAt: string | null;
+    }
+  | { readonly kind: "none"; readonly lastVisitAt: string | null };
 
-const personStandingSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("appointment"),
-    when: z.enum(["today", "next"]),
-    appointmentId: z.uuid(),
-    startsAt: timestampSchema,
-    status: appointmentStatusSchema,
-    providerName: z.string(),
-    locationName: z.string(),
-  }),
-  requestStandingSchema,
-  z.object({ kind: z.literal("none"), lastVisitAt: timestampSchema.nullable() }),
-]);
-export type PersonStanding = z.infer<typeof personStandingSchema>;
+export interface FoundPerson {
+  readonly kind: "patient" | "request";
+  readonly id: string;
+  readonly name: string;
+  readonly phone: string | null;
+  readonly status: PersonStanding;
+}
 
-const foundPersonSchema = z.object({
-  kind: z.enum(["patient", "request"]),
-  id: z.uuid(),
-  name: z.string(),
-  phone: z.string().nullable(),
-  status: personStandingSchema,
-});
-export type FoundPerson = z.infer<typeof foundPersonSchema>;
-
-const findPeopleOutcomeSchema = outcome(patientFailureSchema, {
-  /** False when the portal has no patient and no open request at all: its first day. */
-  anyone: z.boolean(),
-  total: countSchema,
-  people: z.array(foundPersonSchema),
-});
-export type FindPeopleOutcome = z.output<typeof findPeopleOutcomeSchema>;
+export type FindPeopleOutcome = PatientOutcome<{
+  readonly anyone: boolean;
+  readonly total: number;
+  readonly people: readonly FoundPerson[];
+}>;

@@ -40,7 +40,7 @@ export interface Field<Value> {
 
 type Table = Readonly<Record<string, Field<unknown>>>;
 
-export interface Fields<Facts extends Table> {
+interface Fields<Facts extends Table> {
   readonly names: readonly string[];
   readonly schema: z.ZodObject<{ -readonly [Fact in keyof Facts]: Facts[Fact]["schema"] }>;
   /** The extensions of a record, after whatever else its last version carried. */

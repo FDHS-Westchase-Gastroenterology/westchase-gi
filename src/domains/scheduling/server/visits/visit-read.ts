@@ -1,12 +1,10 @@
 import "server-only";
 
-import type { z } from "zod";
-
 import { fromPatient } from "@/domains/patients/server/patient-record";
 import { readRequest } from "@/domains/requests/server/commands";
 import type { StoredRequest } from "@/domains/requests/server/request-task";
 import type {
-  appointmentSchema,
+  Appointment,
   AppointmentReadOutcome,
 } from "@/domains/scheduling/contract/read-contracts";
 import { refused } from "@/domains/scheduling/server/calendar/grid-parts";
@@ -33,7 +31,7 @@ type Change = Answer["history"]["items"][number];
 /** The newest changes a card reads. A visit with more is rare, and the total says so. */
 const HISTORY_LENGTH = 50;
 
-function snapshot(visit: Visit): z.output<typeof appointmentSchema> {
+function snapshot(visit: Visit): Appointment {
   const { from, until } = heldBy(visit);
   return {
     id: visit.id,

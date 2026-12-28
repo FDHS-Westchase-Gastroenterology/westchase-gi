@@ -3,7 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import type {
-  rememberWeekProviderOutcomeSchema,
+  RememberWeekProviderOutcome,
   WeekProviderOutcome,
 } from "@/domains/scheduling/contract/grid-contracts";
 import { bookableProviders, readPractice } from "@/domains/scheduling/server/practice";
@@ -29,7 +29,7 @@ import { refused } from "./grid-parts";
 /* Whose week the Schedule opens on. It is each person's own habit and not the practice's business,
    so it has its own record, moves nothing else on and leaves no history anyone reads. */
 
-type SaveOutcome = z.output<typeof rememberWeekProviderOutcomeSchema>;
+type SaveOutcome = RememberWeekProviderOutcome;
 
 /** Read as the app and only ever for the person who asks: staff cannot look up each other's. */
 const readPreference = async (

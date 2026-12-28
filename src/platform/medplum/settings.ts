@@ -21,6 +21,10 @@ export function requiredSetting(name: string, env: Environment = process.env): s
 export const isDevelopment = (env: Environment = process.env) =>
   (setting("APP_ENV", env) ?? "development") === "development";
 
+/** Whether this process keeps its application tables in memory and sends no email, as tests do. */
+export const localFixturesEnabled = (): boolean =>
+  isDevelopment() && process.env.WGI_LOCAL_FIXTURES === "enabled";
+
 /** Where something on this computer stands in for an AWS service. A deployed environment has no
  * such place, whatever its settings say. */
 export const standInFor = (name: string, env: Environment = process.env): string | null =>

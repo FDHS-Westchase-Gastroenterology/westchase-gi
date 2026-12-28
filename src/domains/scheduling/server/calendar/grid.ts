@@ -7,10 +7,10 @@ import {
   weekScheduleInputSchema,
 } from "@/domains/scheduling/contract/grid-contracts";
 import type {
-  dayScheduleOutcomeSchema,
   DayProvider,
+  DayScheduleOutcome,
   WeekDay,
-  weekScheduleOutcomeSchema,
+  WeekScheduleOutcome,
 } from "@/domains/scheduling/contract/grid-contracts";
 import {
   bookableProviders,
@@ -33,8 +33,8 @@ import { readOpenings } from "./openings-read";
 
 /* The Schedule's day and week: who works, who comes, and what is still open. */
 
-type WeekOutcome = z.output<typeof weekScheduleOutcomeSchema>;
-type DayOutcome = z.output<typeof dayScheduleOutcomeSchema>;
+type WeekOutcome = WeekScheduleOutcome;
+type DayOutcome = DayScheduleOutcome;
 
 async function assembleWeek(
   reader: FhirReader,

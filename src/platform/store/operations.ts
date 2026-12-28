@@ -87,3 +87,22 @@ export function operationLedger(
     },
   };
 }
+
+const CHECKPOINT_RETAINED_SECONDS = 90 * 24 * 60 * 60;
+const checkpointKey = (job: string) => ({ sessionId: `checkpoint#${job}` });
+
+/** How far a background job had looked when it last finished. */
+export const checkpoints = (items: () => ItemTable = () => table("sessions")) => ({
+  async read(job: string): Promise<number | null> {
+    const item = await items().get(checkpointKey(job));
+    return typeof item?.reached === "number" ? item.reached : null;
+  },
+  async write(job: string, at: number): Promise<void> {
+    const key = checkpointKey(job);
+    const values = { reached: at, expiresAt: secondsAt(at) + CHECKPOINT_RETAINED_SECONDS };
+    const current = await items().get(key);
+    const version = Number(current?.version ?? 0);
+    if (current === null) await items().create(key, { ...values, version: 1 });
+    else await items().replace(key, { ...values, version: version + 1 }, version);
+  },
+});

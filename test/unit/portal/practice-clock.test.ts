@@ -3,9 +3,13 @@ import { describe, it } from "node:test";
 
 import { nyEndOfDayMs, nyStartOfDayMs } from "@/domains/requests/contract/filters";
 import { previousBusinessMorningBoundary, resolveFollowUpAt } from "@/platform/time/business-time";
-import { clockLabel, timeWithinDay } from "@/platform/time/record-card-time";
 import { resolveAppointmentStart } from "@/platform/time/time";
-import { practiceDate, practiceMinute } from "@/platform/time/week-calendar";
+import {
+  clockLabel,
+  practiceDate,
+  practiceMinute,
+  timeWithinDay,
+} from "@/platform/time/week-calendar";
 
 /* The practice keeps America/New_York time. In 2026 its clocks skip 2:00 to 3:00 AM on Sunday,
    March 8, and repeat 1:00 to 2:00 AM on Sunday, November 1. */

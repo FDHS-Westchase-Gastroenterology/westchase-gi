@@ -2,10 +2,11 @@ import "server-only";
 
 import { z } from "zod";
 
-import { boundedFetch } from "@/platform/http/bounded-reads";
+import { boundedFetch, PAGE_READ_DEADLINE_MS } from "@/platform/http/bounded-reads";
 
 import { MedplumConnection } from "./connection";
 import { MedplumFailure, readFailure } from "./failure";
+import { FhirReader } from "./search";
 import { medplumBaseUrl, requiredSetting } from "./settings";
 
 /* The app's own identities. Each has one job, its own credentials and its own access policy in
@@ -131,6 +132,10 @@ export const connectAs: Connect = async (identity) =>
     baseUrl: medplumBaseUrl(),
     accessToken: await tokenFor(identity),
   });
+
+/** Reads as the signed-in staff member, whose own access policy decides what comes back. */
+export const readerFor = (accessToken: string, readDeadlineMs = PAGE_READ_DEADLINE_MS) =>
+  new FhirReader(new MedplumConnection({ baseUrl: medplumBaseUrl(), accessToken, readDeadlineMs }));
 
 /** Forgets every sign-in, for a test that changes the server under the app. */
 export function forgetServiceTokens(): void {

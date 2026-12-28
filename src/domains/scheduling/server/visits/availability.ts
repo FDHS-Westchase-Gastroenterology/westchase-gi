@@ -4,9 +4,9 @@ import type { z } from "zod";
 
 import { fromPatient } from "@/domains/patients/server/patient-record";
 import { canPlaceInputSchema } from "@/domains/scheduling/contract/grid-contracts";
-import type { canPlaceOutcomeSchema } from "@/domains/scheduling/contract/grid-contracts";
+import type { CanPlaceOutcome } from "@/domains/scheduling/contract/grid-contracts";
 import { appointmentAvailabilityInputSchema } from "@/domains/scheduling/contract/read-contracts";
-import type { appointmentAvailabilityOutcomeSchema } from "@/domains/scheduling/contract/read-contracts";
+import type { AppointmentAvailabilityOutcome } from "@/domains/scheduling/contract/read-contracts";
 import { clock, refused } from "@/domains/scheduling/server/calendar/grid-parts";
 import { queryFor } from "@/domains/scheduling/server/calendar/openings-read";
 import { openTimes } from "@/domains/scheduling/server/discovery";
@@ -32,8 +32,8 @@ import { readVisit } from "./visit-history";
 /* When a visit could be, asked before anything is chosen. Neither answer holds the time: the
    command checks everything again when it saves. */
 
-type AvailabilityOutcome = z.output<typeof appointmentAvailabilityOutcomeSchema>;
-type PlacementOutcome = z.output<typeof canPlaceOutcomeSchema>;
+type AvailabilityOutcome = AppointmentAvailabilityOutcome;
+type PlacementOutcome = CanPlaceOutcome;
 
 async function assembleAvailability(
   reader: FhirReader,

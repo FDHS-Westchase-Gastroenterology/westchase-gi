@@ -3,26 +3,12 @@
    the day on, and its undo. All three are admin-only; the database refuses anyone else. */
 import { z } from "zod";
 
-import {
-  commandInput,
-  countSchema,
-  dateSchema,
-  outcome,
-  row,
-  rows,
-  timestampSchema,
-  versionSchema,
-} from "@/platform/contract";
+import { commandInput, countSchema, dateSchema, row, versionSchema } from "@/platform/contract";
 
-import {
-  appointmentStatusSchema,
-  closeMinuteSchema,
-  minuteSchema,
-  openMinuteSchema,
-  schedulingFailureSchema,
-  weekdaySchema,
-} from "./commands";
+import { closeMinuteSchema, openMinuteSchema, schedulingFailureSchema } from "./commands";
+import type { AppointmentStatus, SchedulingFailure } from "./commands";
 import { settingsConflictSchema } from "./settings-contracts";
+import type { SettingsConflict } from "./settings-contracts";
 
 const dayWindowSchema = z
   .strictObject({
@@ -34,8 +20,6 @@ const dayWindowSchema = z
   .readonly();
 type DayWindow = z.output<typeof dayWindowSchema>;
 
-/* A provider is in one place at a time, and two windows that touch at one office are one
-   window, so the database refuses both; the shape is checked here first. */
 function windowsClash(windows: readonly DayWindow[]) {
   return windows.some((a, i) =>
     windows.some(
@@ -82,8 +66,6 @@ const scheduleInUseSchema = row({
   conflicts: z.array(settingsConflictSchema).readonly(),
 });
 
-/* A change that would strand a booking is refused with the bookings it would strand, so the
-   sheet can name them; every other refusal is a plain code. */
 export const dayHoursCommandOutcomeSchema = z.union([
   row({
     ok: z.literal(true),
@@ -111,55 +93,55 @@ export const dayHoursUndoOutcomeSchema = z.union([
 ]);
 export type DayHoursUndoOutcome = z.output<typeof dayHoursUndoOutcomeSchema>;
 
-const readWindowSchema = row({
-  locationId: z.uuid(),
-  openMinute: minuteSchema,
-  closeMinute: minuteSchema,
-});
+interface DayHoursWindow {
+  readonly locationId: string;
+  readonly openMinute: number;
+  readonly closeMinute: number;
+}
 
-const dayHoursLocationSchema = row({
-  id: z.uuid(),
-  name: z.string(),
-  // Null when the office keeps no hours that weekday.
-  openMinute: minuteSchema.nullable(),
-  closeMinute: minuteSchema.nullable(),
-  closed: z.boolean(),
-});
+export interface DayHoursLocation {
+  readonly id: string;
+  readonly name: string;
+  readonly openMinute: number | null;
+  readonly closeMinute: number | null;
+  readonly closed: boolean;
+}
 
-const dayHoursBookingSchema = row({
-  id: z.uuid(),
-  locationId: z.uuid(),
-  startsAt: timestampSchema,
-  endsAt: timestampSchema,
-  status: appointmentStatusSchema,
-  patientName: z.string(),
-  patientListName: z.string().nullable(),
-});
+export interface DayHoursBooking {
+  readonly id: string;
+  readonly locationId: string;
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly status: AppointmentStatus;
+  readonly patientName: string;
+  readonly patientListName: string | null;
+}
 
-const dayHoursProviderSchema = row({
-  id: z.uuid(),
-  name: z.string(),
-  version: versionSchema,
-  windows: z.array(readWindowSchema).readonly(),
-  weekly: z.array(readWindowSchema).readonly(),
-  // The office their weekly hours use most; null for a provider with no weekly hours.
-  homeLocationId: z.uuid().nullable(),
-  usualWeekdays: z.array(weekdaySchema).readonly(),
-  timeOff: rows({ reason: z.string(), startMinute: minuteSchema, endMinute: minuteSchema }),
-  bookings: z.array(dayHoursBookingSchema).readonly(),
-});
+export interface DayHoursProvider {
+  readonly id: string;
+  readonly name: string;
+  readonly version: string;
+  readonly windows: readonly DayHoursWindow[];
+  readonly weekly: readonly DayHoursWindow[];
+  readonly homeLocationId: string | null;
+  readonly usualWeekdays: readonly number[];
+  readonly timeOff: readonly {
+    readonly reason: string;
+    readonly startMinute: number;
+    readonly endMinute: number;
+  }[];
+  readonly bookings: readonly DayHoursBooking[];
+}
 
-const dayHoursOutcomeSchema = outcome(schedulingFailureSchema, {
-  observedAt: timestampSchema,
-  today: dateSchema,
-  date: dateSchema,
-  weekday: weekdaySchema,
-  locations: z.array(dayHoursLocationSchema).readonly(),
-  providers: z.array(dayHoursProviderSchema).readonly(),
-});
-export type DayHoursOutcome = z.output<typeof dayHoursOutcomeSchema>;
-export type DayHours = Extract<DayHoursOutcome, { ok: true }>;
-export type DayHoursProvider = z.output<typeof dayHoursProviderSchema>;
-export type DayHoursLocation = z.output<typeof dayHoursLocationSchema>;
-export type DayHoursBooking = z.output<typeof dayHoursBookingSchema>;
-export type DayHoursConflict = z.output<typeof settingsConflictSchema>;
+export interface DayHours {
+  readonly ok: true;
+  readonly observedAt: string;
+  readonly today: string;
+  readonly date: string;
+  readonly weekday: number;
+  readonly locations: readonly DayHoursLocation[];
+  readonly providers: readonly DayHoursProvider[];
+}
+
+export type DayHoursOutcome = DayHours | SchedulingFailure;
+export type DayHoursConflict = SettingsConflict;

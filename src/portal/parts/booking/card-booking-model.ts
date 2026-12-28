@@ -5,8 +5,13 @@ import type {
   MonthAvailabilityDay,
   MonthAvailabilityReason,
 } from "@/domains/scheduling/contract/read-contracts";
-import { clockLabel, timeWithinDay } from "@/platform/time/record-card-time";
-import { calendarFormat, fullDate, shortDate } from "@/platform/time/week-calendar";
+import {
+  calendarFormat,
+  clockLabel,
+  fullDate,
+  shortDate,
+  timeWithinDay,
+} from "@/platform/time/week-calendar";
 
 /* Booking from the record card (issue #344; Figma Ypf9ohpRcGWF5C9T9bSvWW,
    sections 09d–09f): month days, open blocks, closed reasons, nearest-slot

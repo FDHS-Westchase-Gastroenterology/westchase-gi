@@ -10,8 +10,7 @@ import { COMMIT_WINDOW_MS, runCommand } from "@/platform/medplum/command";
 import type { CommandState, Decision } from "@/platform/medplum/command";
 import { IDENTIFIER } from "@/platform/medplum/names";
 import { token } from "@/platform/medplum/search";
-import { checkpoints } from "@/platform/store/checkpoints";
-import { operationLedger } from "@/platform/store/operations";
+import { checkpoints, operationLedger } from "@/platform/store/operations";
 import type { Operation } from "@/platform/store/operations";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "@/platform/time/practice-clock";
 

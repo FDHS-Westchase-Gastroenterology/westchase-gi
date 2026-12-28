@@ -9,9 +9,9 @@ import {
 } from "@/domains/clinical/contract";
 import type {
   ClinicalListOutcome,
-  clinicalRecordSchema,
   ClinicalReadOutcome,
-  clinicalRevisionSchema,
+  ClinicalRecord,
+  ClinicalRevision,
   ClinicalSignersOutcome,
   ClinicalSummary,
 } from "@/domains/clinical/contract";
@@ -31,7 +31,7 @@ import { maySign, readSignerGrants } from "./signers";
 import type { SignerGrant } from "./signers";
 
 type Reader = Pick<Actor, "id">;
-type RecordView = z.output<typeof clinicalRecordSchema>;
+type RecordView = ClinicalRecord;
 
 const HISTORY_PAGE = 20;
 
@@ -152,7 +152,7 @@ function toRevision(
   after: StoredClinicalRecord,
   before: StoredClinicalRecord | undefined,
   staff: StaffDirectory,
-): z.output<typeof clinicalRevisionSchema> {
+): ClinicalRevision {
   const { command, by, at } = after.change;
   const id = stringIn(after.resource, "change");
   if (id === null) throw new MedplumFailure("integrity");

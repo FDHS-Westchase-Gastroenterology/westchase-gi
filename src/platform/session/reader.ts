@@ -2,8 +2,8 @@ import "server-only";
 
 import { cache } from "react";
 
+import { readerFor } from "@/platform/medplum/clients";
 import type { FhirReader } from "@/platform/medplum/search";
-import { readerFor } from "@/platform/medplum/user-client";
 
 import { sessionAccessToken } from "./auth";
 

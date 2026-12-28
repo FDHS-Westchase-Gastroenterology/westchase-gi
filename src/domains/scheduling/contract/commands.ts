@@ -3,37 +3,46 @@ import { z } from "zod";
 import { REQUEST_STATES } from "@/domains/requests/contract/workflow";
 import {
   commandInput,
-  countSchema,
   dateSchema,
   failureSchema,
   outcome,
-  row,
   timestampSchema,
   versionSchema,
 } from "@/platform/contract";
-import { appointmentStartSchema, PRACTICE_TIME_ZONE } from "@/platform/time/time";
+import type { Failure, ReadOutcome } from "@/platform/contract";
+import { appointmentStartSchema } from "@/platform/time/time";
+import type { PRACTICE_TIME_ZONE } from "@/platform/time/time";
 
 export const schedulingEntitySchema = z.enum(["provider", "location", "appointment_type"]);
 export const weekdaySchema = z.number().int().min(0).max(6);
-export const minuteSchema = z.number().int().min(0).max(1440);
 export const quarterMinuteSchema = z
   .number()
   .int()
   .refine((minute) => minute % 15 === 0);
 export const openMinuteSchema = quarterMinuteSchema.pipe(z.number().min(0).max(1425));
 export const closeMinuteSchema = quarterMinuteSchema.pipe(z.number().min(15).max(1440));
-export const namedSchema = row({ id: z.uuid(), name: z.string() });
+
+export interface Named {
+  readonly id: string;
+  readonly name: string;
+}
+
 /** When a read of the calendar was made, by the practice's clock. */
-export const readAt = {
-  observedAt: timestampSchema,
-  today: dateSchema,
-  timeZone: z.literal(PRACTICE_TIME_ZONE),
-};
-export const visitTimingFields = {
-  durationMinutes: z.number().int().positive(),
-  bufferBeforeMinutes: countSchema,
-  bufferAfterMinutes: countSchema,
-};
+export interface ReadAt {
+  readonly observedAt: string;
+  readonly today: string;
+  readonly timeZone: typeof PRACTICE_TIME_ZONE;
+}
+
+export interface VisitTiming {
+  readonly durationMinutes: number;
+  readonly bufferBeforeMinutes: number;
+  readonly bufferAfterMinutes: number;
+}
+
+export type SchedulingReadOutcome<Ok extends object> = ReadOutcome<Ok, SchedulingFailureCode>;
+export type SchedulingFailure = Failure<SchedulingFailureCode>;
+
 export const appointmentStatusSchema = z.enum([
   "scheduled",
   "checked_in",
@@ -41,6 +50,7 @@ export const appointmentStatusSchema = z.enum([
   "no_show",
   "cancelled",
 ]);
+export type AppointmentStatus = z.output<typeof appointmentStatusSchema>;
 const reasonSchema = z.string().trim().min(1).max(500);
 /* The Lucide icons an appointment type can wear on the schedule's blocks. Icons, not colors:
    a block's color means its status. */

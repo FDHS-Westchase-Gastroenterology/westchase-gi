@@ -9,8 +9,7 @@ import type { VirtualAnchor } from "@/design/ui/controllers";
 import { PopoverArrow, PopoverContent, PopoverTitle } from "@/design/ui/popover";
 import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import type { MonthAvailabilityDay } from "@/domains/scheduling/contract/read-contracts";
-import { clockLabel } from "@/platform/time/record-card-time";
-import { fullDate } from "@/platform/time/week-calendar";
+import { clockLabel, fullDate } from "@/platform/time/week-calendar";
 
 import {
   closedReasons,

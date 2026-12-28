@@ -7,6 +7,7 @@ import {
   credentialNames,
   forgetServiceTokens,
   OPERATOR_IDENTITIES,
+  readerFor,
   SERVICE_IDENTITIES,
   WORKER_IDENTITIES,
 } from "@/platform/medplum/clients";
@@ -21,7 +22,6 @@ import type {
 } from "@/platform/medplum/fhir";
 import { forgetRevision } from "@/platform/medplum/revision";
 import type { FhirReader } from "@/platform/medplum/search";
-import { readerFor } from "@/platform/medplum/user-client";
 import { toStaffAccess } from "@/platform/session/member";
 import type { StaffRole } from "@/platform/session/roles";
 

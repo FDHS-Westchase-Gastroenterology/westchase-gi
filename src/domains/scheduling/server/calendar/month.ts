@@ -8,10 +8,10 @@ import {
   monthSchema,
 } from "@/domains/scheduling/contract/read-contracts";
 import type {
-  monthAvailabilityOutcomeSchema,
   MonthAvailabilityDay,
+  MonthAvailabilityOutcome,
   MonthSummaryDay,
-  monthSummaryOutcomeSchema,
+  MonthSummaryOutcome,
 } from "@/domains/scheduling/contract/read-contracts";
 import { openTimes } from "@/domains/scheduling/server/discovery";
 import { givenAt, visitAt, workingAt } from "@/domains/scheduling/server/hours-rules";
@@ -45,8 +45,8 @@ import type { Dates, Openings } from "./openings-read";
 
 /* A month at a glance: how full each day is, and where a chosen type of visit could go. */
 
-type SummaryOutcome = z.output<typeof monthSummaryOutcomeSchema>;
-type AvailabilityOutcome = z.output<typeof monthAvailabilityOutcomeSchema>;
+type SummaryOutcome = MonthSummaryOutcome;
+type AvailabilityOutcome = MonthAvailabilityOutcome;
 
 function datesOf(month: string): Dates {
   const [year = 0, number = 0] = month.split("-").map(Number);

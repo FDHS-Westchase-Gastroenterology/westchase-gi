@@ -4,8 +4,8 @@ import type { z } from "zod";
 
 import { patientReadInputSchema, patientSearchInputSchema } from "@/domains/patients/contract";
 import type {
-  patientReadOutcomeSchema,
-  patientRevisionSchema,
+  PatientReadOutcome,
+  PatientRevision,
   PatientSearchOutcome,
   PatientVisit,
 } from "@/domains/patients/contract";
@@ -28,7 +28,7 @@ import { fromPatient, toSummary } from "./patient-record";
 import type { StoredPatient } from "./patient-record";
 
 type SearchInput = z.output<typeof patientSearchInputSchema>;
-type ReadOutcome = z.output<typeof patientReadOutcomeSchema>;
+type ReadOutcome = PatientReadOutcome;
 type PatientAnswer = Extract<ReadOutcome, { ok: true }>;
 
 /** How many versions, linked requests and visits one read of a record carries. */
@@ -113,7 +113,7 @@ function toRevision(
   after: StoredPatient,
   before: StoredPatient | undefined,
   staff: StaffDirectory,
-): z.output<typeof patientRevisionSchema> {
+): PatientRevision {
   const { command, requestId, by, at } = after.change;
   const id = stringIn(after.resource, "change");
   if (id === null) throw new MedplumFailure("integrity");

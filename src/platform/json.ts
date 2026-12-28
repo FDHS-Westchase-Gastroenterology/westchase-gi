@@ -24,31 +24,22 @@ export const jsonSchema: z.ZodType<Json> = z.lazy(() =>
 
 export const jsonObjectSchema: z.ZodType<JsonObject> = z.record(z.string(), jsonSchema);
 
-export function asJsonObject(value: Json | undefined): JsonObject | null {
-  if (value === undefined || value === null || Array.isArray(value)) return null;
-  const parsed = jsonObjectSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
-}
+const isJsonArray = (value: Json | undefined): value is readonly Json[] => Array.isArray(value);
 
-export function asJsonString(value: Json | undefined): string | null {
-  const parsed = z.string().safeParse(value);
-  return parsed.success ? parsed.data : null;
-}
+export const asJsonObject = (value: Json | undefined): JsonObject | null =>
+  typeof value === "object" && value !== null && !isJsonArray(value) ? value : null;
 
-export function asJsonNumber(value: Json | undefined): number | null {
-  const parsed = z.number().safeParse(value);
-  return parsed.success ? parsed.data : null;
-}
+export const asJsonString = (value: Json | undefined): string | null =>
+  typeof value === "string" ? value : null;
 
-export function asJsonBoolean(value: Json | undefined): boolean | null {
-  const parsed = z.boolean().safeParse(value);
-  return parsed.success ? parsed.data : null;
-}
+export const asJsonNumber = (value: Json | undefined): number | null =>
+  typeof value === "number" ? value : null;
 
-export function asJsonArray(value: Json | undefined): readonly Json[] | null {
-  const parsed = z.array(jsonSchema).safeParse(value);
-  return parsed.success ? parsed.data : null;
-}
+export const asJsonBoolean = (value: Json | undefined): boolean | null =>
+  typeof value === "boolean" ? value : null;
+
+export const asJsonArray = (value: Json | undefined): readonly Json[] | null =>
+  isJsonArray(value) ? value : null;
 
 /** Decodes a Request JSON body through jsonSchema, or null when missing/malformed. */
 export async function readJsonBody(request: Request): Promise<Json | null> {

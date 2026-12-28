@@ -2,13 +2,14 @@ import "server-only";
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
+import type { z } from "zod";
+
 import { requiredSetting, setting } from "@/platform/medplum/settings";
 
 /* What must be kept but not readable in a table is stored under AES-256-GCM. The keys exist only
    in the server's environment. The item's own id is authenticated with the text, so a sealed value
    moved to another item does not open, and a retired key still opens what it sealed. */
 
-/** Which keys: sign-ins have their own, apart from the ones the account worker seals with. */
 type Keyring = "SESSION_ENCRYPTION" | "SETUP_ENCRYPTION";
 
 const VERSION = "v1";
@@ -60,3 +61,20 @@ export function open(
     return null;
   }
 }
+
+/** Opens a sealed JSON value and validates it with `schema`, or null when absent/tampered. */
+export function openJson<Value>(
+  sealed: unknown,
+  owner: string,
+  schema: z.ZodType<Value>,
+  keyring: Keyring = "SESSION_ENCRYPTION",
+): Value | null {
+  const text = typeof sealed === "string" ? open(sealed, owner, keyring) : null;
+  if (text === null) return null;
+  const parsed: unknown = JSON.parse(text);
+  return schema.parse(parsed);
+}
+
+/** Prefixed SHA-256 digest of a bearer handle for table keys. */
+export const hashHandle = (prefix: string, handle: string) =>
+  `${prefix}${createHash("sha256").update(handle).digest("hex")}`;

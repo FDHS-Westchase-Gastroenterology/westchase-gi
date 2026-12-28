@@ -1,11 +1,11 @@
 import "server-only";
 
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 import { cookies } from "next/headers";
 import { z } from "zod";
 
-import { open, seal } from "@/platform/store/sealed";
+import { hashHandle, openJson, seal } from "@/platform/store/sealed";
 import { table } from "@/platform/store/stores";
 import { isLive, secondsAt, StoreUnavailable } from "@/platform/store/table";
 
@@ -38,9 +38,7 @@ type Progress = z.output<typeof progressSchema>;
 export type FactorProgress = Extract<Progress, { kind: "factor" }>;
 export type PasswordProgress = Extract<Progress, { kind: "password" }>;
 
-const keyOf = (handle: string) => ({
-  sessionId: `${PREFIX}${createHash("sha256").update(handle).digest("hex")}`,
-});
+const keyOf = (handle: string) => ({ sessionId: hashHandle(PREFIX, handle) });
 
 /** Remembers how far the person has come, in place of whatever they had started before. */
 export async function keepProgress(progress: Progress): Promise<void> {
@@ -63,11 +61,8 @@ export async function readProgress(): Promise<Progress | null> {
   const key = keyOf(handle);
   try {
     const item = await table("sessions").get(key);
-    if (!isLive(item, secondsAt(Date.now())) || typeof item.progress !== "string") return null;
-    const text = open(item.progress, key.sessionId);
-    if (text === null) return null;
-    const parsed: unknown = JSON.parse(text);
-    return progressSchema.parse(parsed);
+    if (!isLive(item, secondsAt(Date.now()))) return null;
+    return openJson(item.progress, key.sessionId, progressSchema);
   } catch (error) {
     if (error instanceof StoreUnavailable) throw new PortalUnavailableError();
     throw error;

@@ -4,8 +4,8 @@
 
 import { z } from "zod";
 
-import { countSchema, timestampSchema } from "@/platform/contract";
-import { jsonObjectSchema, jsonSchema } from "@/platform/json";
+import { timestampSchema } from "@/platform/contract";
+import type { Json, JsonObject } from "@/platform/json";
 
 /** What a row is about, as the log's chips name it. The server decides it and filters on it. */
 export const ACTIVITY_CATEGORIES = [
@@ -84,74 +84,50 @@ export const activityCursorSchema = z
   .nullable();
 export type ActivityCursor = z.output<typeof activityCursorSchema>;
 
-const ACTIVITY_SOURCES = ["audit", "scheduling", "patient"] as const;
+export interface ActivityRow {
+  readonly source: "audit" | "scheduling" | "patient";
+  readonly id: string;
+  readonly occurredAt: string;
+  readonly category: ActivityCategory;
+  readonly action: string;
+  readonly appointmentAction: AppointmentAction | null;
+  readonly via: "undo" | "system" | null;
+  readonly actorEmail: string;
+  readonly actorName: string | null;
+  readonly patientId: string | null;
+  readonly patientName: string | null;
+  readonly requestId: string | null;
+  readonly requestName: string | null;
+  readonly appointmentId: string | null;
+  readonly providerId: string | null;
+  readonly providerName: string | null;
+  readonly priorProviderId: string | null;
+  readonly priorProviderName: string | null;
+  readonly locationId: string | null;
+  readonly locationName: string | null;
+  readonly appointmentTypeId: string | null;
+  readonly appointmentTypeName: string | null;
+  readonly appointmentStart: string | null;
+  readonly priorAppointmentStart: string | null;
+  readonly subjectStaffName: string | null;
+  readonly recipientEmail: string | null;
+  readonly entity: string;
+  readonly entityId: string | null;
+  readonly detail: JsonObject | null;
+  readonly before: Json | null;
+  readonly after: Json | null;
+}
 
-/**
- * One row of the log, with everything needed to phrase and expand it.
- *
- * - `action` is the raw audit action, scheduling command or patient command.
- * - `via` is "undo" when the row undid an earlier change, "system" when no person made it
- *   (the retention job), and null otherwise. Whether an appointment changed from the Schedule
- *   or from its card is not recorded, so it is never claimed.
- * - `appointmentStart` is the appointment's start after the change; `priorAppointmentStart`
- *   is set only when the change moved it. `priorProviderId` likewise only when the provider changed.
- * - `detail` is the audit row's detail (null for the other sources); `before` and `after` are
- *   the scheduling or patient record either side of the change.
- */
-const activityRowSchema = z.object({
-  source: z.enum(ACTIVITY_SOURCES),
-  /** The change's own id, or one derived from it where a change makes several rows. */
-  id: z.string(),
-  occurredAt: timestampSchema,
-  category: z.enum(ACTIVITY_CATEGORIES),
-  action: z.string(),
-  appointmentAction: z.enum(APPOINTMENT_ACTIONS).nullable(),
-  via: z.enum(["undo", "system"]).nullable(),
-  actorEmail: z.string(),
-  actorName: z.string().nullable(),
-  patientId: z.uuid().nullable(),
-  patientName: z.string().nullable(),
-  requestId: z.uuid().nullable(),
-  requestName: z.string().nullable(),
-  appointmentId: z.uuid().nullable(),
-  providerId: z.uuid().nullable(),
-  providerName: z.string().nullable(),
-  priorProviderId: z.uuid().nullable(),
-  priorProviderName: z.string().nullable(),
-  locationId: z.uuid().nullable(),
-  locationName: z.string().nullable(),
-  appointmentTypeId: z.uuid().nullable(),
-  appointmentTypeName: z.string().nullable(),
-  appointmentStart: timestampSchema.nullable(),
-  priorAppointmentStart: timestampSchema.nullable(),
-  subjectStaffName: z.string().nullable(),
-  recipientEmail: z.string().nullable(),
-  entity: z.string(),
-  entityId: z.string().nullable(),
-  detail: jsonObjectSchema.nullable(),
-  before: jsonSchema.nullable(),
-  after: jsonSchema.nullable(),
-});
-export type ActivityRow = z.output<typeof activityRowSchema>;
+export type ActivityFailureCode = "unauthorized" | "invalid_command" | "unavailable";
 
-const ACTIVITY_FAILURE_CODES = ["unauthorized", "invalid_command", "unavailable"] as const;
-export type ActivityFailureCode = (typeof ACTIVITY_FAILURE_CODES)[number];
-
-/**
- * One page. `nextCursor` is null on the last page. `counts` comes with the first page only:
- * `hidden` is how many rows the viewer may see that the current filters leave out (0 when
- * nothing is filtered); later pages carry null.
- */
-const activityPageSchema = z.union([
-  z.object({
-    ok: z.literal(true),
-    rows: z.array(activityRowSchema).readonly(),
-    nextCursor: activityCursorSchema,
-    counts: z.object({ hidden: countSchema }).nullable(),
-  }),
-  z.object({ ok: z.literal(false), code: z.enum(ACTIVITY_FAILURE_CODES) }),
-]);
-export type ActivityPage = z.output<typeof activityPageSchema>;
+export type ActivityPage =
+  | {
+      readonly ok: true;
+      readonly rows: readonly ActivityRow[];
+      readonly nextCursor: ActivityCursor;
+      readonly counts: { readonly hidden: number } | null;
+    }
+  | { readonly ok: false; readonly code: ActivityFailureCode };
 
 // ---- The address ----
 //
@@ -162,13 +138,8 @@ export type ActivityUrlFilters = Readonly<Omit<ActivityFilters, "query">>;
 
 type SearchParamValue = string | readonly string[] | undefined;
 
-const searchParamSchema = z.union([z.string(), z.array(z.string()).readonly()]);
-
-function firstParam(value: SearchParamValue): string {
-  const parsed = searchParamSchema.safeParse(value);
-  if (!parsed.success) return "";
-  return z.string().safeParse(parsed.data).data ?? parsed.data.at(0) ?? "";
-}
+const firstParam = (value: SearchParamValue) =>
+  typeof value === "string" ? value : (value?.[0] ?? "");
 
 function listParam<T extends string>(value: SearchParamValue, allowed: readonly T[]): T[] {
   const words = new Set(firstParam(value).split(","));

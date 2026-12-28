@@ -3,7 +3,7 @@ import "server-only";
 import type { z } from "zod";
 
 import { billingReadInputSchema } from "@/domains/billing/contract";
-import type { billingEntrySchema, BillingReadOutcome } from "@/domains/billing/contract";
+import type { BillingEntry, BillingReadOutcome } from "@/domains/billing/contract";
 import { personIn, readStaffDirectory } from "@/domains/staff/server/staff-directory";
 import type { StaffDirectory } from "@/domains/staff/server/staff-directory";
 import type { FhirReader } from "@/platform/medplum/search";
@@ -18,7 +18,7 @@ const toEntry = (
   { by, at, balanceCents, version, ...entry }: StoredEntry,
   reversals: ReadonlyMap<string | null, string>,
   staff: StaffDirectory,
-): z.output<typeof billingEntrySchema> => ({
+): BillingEntry => ({
   ...entry,
   resultingBalanceCents: balanceCents,
   version: String(version),

@@ -2,15 +2,13 @@ import { z } from "zod";
 
 import {
   commandInput,
-  countSchema,
   dateSchema,
   failureSchema,
-  outcome,
-  personSchema,
   timestampSchema,
   versionSchema,
 } from "@/platform/contract";
-import { STAFF_ROLES } from "@/platform/session/roles";
+import type { Person, ReadOutcome } from "@/platform/contract";
+import type { StaffRole } from "@/platform/session/roles";
 
 const recordKind = z.enum(["note", "document_reference"]);
 export const clinicalStatusSchema = z.enum(["draft", "signed", "entered_in_error"]);
@@ -129,90 +127,91 @@ export const clinicalCommandOutcomeSchema = z.union([
   }),
   clinicalFailureSchema,
 ]);
-/** Who did something. Work from before the move to Medplum may name someone without an account. */
-const clinicalSummarySchema = z.object({
-  id: z.uuid(),
-  patientId: z.uuid(),
-  appointmentId: z.uuid().nullable(),
-  kind: recordKind,
-  title: z.string(),
-  serviceDate: z.iso.date().nullable(),
-  status: clinicalStatusSchema,
-  amendsId: z.uuid().nullable(),
-  amendsVersion: versionSchema.nullable(),
-  version: versionSchema,
-  author: personSchema,
-  signature: personSchema.extend({ at: timestampSchema }).nullable(),
-  createdAt: timestampSchema,
-  updatedAt: timestampSchema,
-  updatedBy: z.uuid().nullable(),
-});
-const correction = { errorReason: z.string().nullable() };
-export const clinicalRecordSchema = z.discriminatedUnion("kind", [
-  clinicalSummarySchema.extend({
-    kind: z.literal("note"),
-    noteText: z.string(),
-    document: z.null(),
-    ...correction,
-  }),
-  clinicalSummarySchema.extend({
-    kind: z.literal("document_reference"),
-    noteText: z.null(),
-    document: z.object({
-      source: z.string(),
-      reference: z.string(),
-      sha256: z.string().nullable(),
-    }),
-    ...correction,
-  }),
-]);
-export const clinicalRevisionSchema = z.object({
-  id: z.uuid(),
-  recordId: z.uuid(),
-  version: versionSchema,
-  command: z.enum(CLINICAL_CHANGES),
-  before: clinicalRecordSchema.nullable(),
-  after: clinicalRecordSchema,
-  actor: personSchema,
-  occurredAt: timestampSchema,
-});
-const clinicalHistorySchema = z.object({
-  items: z.array(clinicalRevisionSchema),
-  total: countSchema,
-  nextVersion: versionSchema.nullable(),
-});
-const clinicalListOutcomeSchema = outcome(clinicalFailureSchema, {
-  patientId: z.uuid(),
-  canSign: z.boolean(),
-  total: countSchema,
-  records: z.array(clinicalSummarySchema),
-  next: z.object({ createdAt: timestampSchema, id: z.uuid() }).nullable(),
-});
-const clinicalReadOutcomeSchema = outcome(clinicalFailureSchema, {
-  record: clinicalRecordSchema,
-  canSign: z.boolean(),
-  history: clinicalHistorySchema,
-});
-const clinicalSignerSchema = z.object({
-  userId: z.uuid(),
-  email: z.string(),
-  displayName: z.string().nullable(),
-  role: z.enum(STAFF_ROLES),
-  active: z.boolean(),
-  onboardedAt: timestampSchema.nullable(),
-  enabled: z.boolean(),
-  version: versionSchema,
-  configuredBy: z.uuid().nullable(),
-  configuredAt: timestampSchema.nullable(),
-});
-const clinicalSignersOutcomeSchema = outcome(clinicalFailureSchema, {
-  total: countSchema,
-  signers: z.array(clinicalSignerSchema),
-  nextUserId: z.uuid().nullable(),
-});
+type ClinicalFailureCode = (typeof CLINICAL_FAILURE_CODES)[number];
+type ClinicalOutcome<Ok extends object> = ReadOutcome<Ok, ClinicalFailureCode>;
+type ClinicalStatus = z.output<typeof clinicalStatusSchema>;
+type ClinicalChange = (typeof CLINICAL_CHANGES)[number];
+
+export interface ClinicalSummary {
+  readonly id: string;
+  readonly patientId: string;
+  readonly appointmentId: string | null;
+  readonly kind: "note" | "document_reference";
+  readonly title: string;
+  readonly serviceDate: string | null;
+  readonly status: ClinicalStatus;
+  readonly amendsId: string | null;
+  readonly amendsVersion: string | null;
+  readonly version: string;
+  readonly author: Person;
+  readonly signature: (Person & { readonly at: string }) | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly updatedBy: string | null;
+}
+
+export type ClinicalRecord =
+  | (ClinicalSummary & {
+      readonly kind: "note";
+      readonly noteText: string;
+      readonly document: null;
+      readonly errorReason: string | null;
+    })
+  | (ClinicalSummary & {
+      readonly kind: "document_reference";
+      readonly noteText: null;
+      readonly document: {
+        readonly source: string;
+        readonly reference: string;
+        readonly sha256: string | null;
+      };
+      readonly errorReason: string | null;
+    });
+
+export interface ClinicalRevision {
+  readonly id: string;
+  readonly recordId: string;
+  readonly version: string;
+  readonly command: ClinicalChange;
+  readonly before: ClinicalRecord | null;
+  readonly after: ClinicalRecord;
+  readonly actor: Person;
+  readonly occurredAt: string;
+}
+
+interface ClinicalSigner {
+  readonly userId: string;
+  readonly email: string;
+  readonly displayName: string | null;
+  readonly role: StaffRole;
+  readonly active: boolean;
+  readonly onboardedAt: string | null;
+  readonly enabled: boolean;
+  readonly version: string;
+  readonly configuredBy: string | null;
+  readonly configuredAt: string | null;
+}
+
 export type ClinicalContent = z.output<typeof clinicalContentSchema>;
-export type ClinicalSummary = z.output<typeof clinicalSummarySchema>;
 export type ClinicalCommandOutcome = z.output<typeof clinicalCommandOutcomeSchema>;
-export type ClinicalListOutcome = z.output<typeof clinicalListOutcomeSchema>;
-export type ClinicalReadOutcome = z.output<typeof clinicalReadOutcomeSchema>;
-export type ClinicalSignersOutcome = z.output<typeof clinicalSignersOutcomeSchema>;
+export type ClinicalListOutcome = ClinicalOutcome<{
+  readonly patientId: string;
+  readonly canSign: boolean;
+  readonly total: number;
+  readonly records: readonly ClinicalSummary[];
+  readonly next: { readonly createdAt: string; readonly id: string } | null;
+}>;
+export type ClinicalReadOutcome = ClinicalOutcome<{
+  readonly record: ClinicalRecord;
+  readonly canSign: boolean;
+  readonly history: {
+    readonly items: readonly ClinicalRevision[];
+    readonly total: number;
+    readonly nextVersion: string | null;
+  };
+}>;
+export type ClinicalSignersOutcome = ClinicalOutcome<{
+  readonly total: number;
+  readonly signers: readonly ClinicalSigner[];
+  readonly nextUserId: string | null;
+}>;

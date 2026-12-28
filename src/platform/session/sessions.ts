@@ -1,11 +1,11 @@
 import "server-only";
 
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 
 import { z } from "zod";
 
-import { open, seal } from "@/platform/store/sealed";
+import { hashHandle, openJson, seal } from "@/platform/store/sealed";
 import { table } from "@/platform/store/stores";
 import { isLive, secondsAt, StoreUnavailable } from "@/platform/store/table";
 import type { Item, ItemTable } from "@/platform/store/table";
@@ -55,9 +55,7 @@ export interface PortalSession {
 const tokensSchema = z.object({ access: z.string().min(1), refresh: z.string().min(1) });
 type SealedTokens = z.output<typeof tokensSchema>;
 
-const keyOf = (handle: string) => ({
-  sessionId: `${PREFIX}${createHash("sha256").update(handle).digest("hex")}`,
-});
+const keyOf = (handle: string) => ({ sessionId: hashHandle(PREFIX, handle) });
 
 /** An item's end: idle from now, and never past the longest a session lasts. */
 const endOf = (openedAt: number, seenAt: number) =>
@@ -68,12 +66,8 @@ const sealTokens = (owner: string, tokens: Readonly<TokenPair>): Item => ({
   accessExpiresAt: tokens.accessExpiresAt,
 });
 
-function openTokens(item: Item, owner: string): SealedTokens | null {
-  const text = typeof item.tokens === "string" ? open(item.tokens, owner) : null;
-  if (text === null) return null;
-  const parsed: unknown = JSON.parse(text);
-  return tokensSchema.parse(parsed);
-}
+const openTokens = (item: Item, owner: string): SealedTokens | null =>
+  openJson(item.tokens, owner, tokensSchema);
 
 interface Options {
   readonly items?: ItemTable;

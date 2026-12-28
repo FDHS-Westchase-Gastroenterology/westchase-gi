@@ -1,5 +1,4 @@
 import { PRACTICE_TIME_ZONE } from "./time";
-import { addDays, noon } from "./week-calendar";
 
 /* The practice's wall clock as plain arithmetic, for work that reads it thousands of times: laying
    weekly hours on dates and stepping through a day's possible starts. */
@@ -8,6 +7,11 @@ export const MINUTE_MS = 60_000;
 export const DAY_MINUTES = 1440;
 export const HOUR_MS = 60 * MINUTE_MS;
 export const DAY_MS = 24 * HOUR_MS;
+
+export const noon = (date: string): Date => new Date(`${date}T12:00:00Z`);
+
+export const addDays = (date: string, days: number): string =>
+  new Date(noon(date).getTime() + days * DAY_MS).toISOString().slice(0, 10);
 
 const wall = new Intl.DateTimeFormat("en-US", {
   timeZone: PRACTICE_TIME_ZONE,

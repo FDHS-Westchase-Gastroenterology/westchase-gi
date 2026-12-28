@@ -8,8 +8,7 @@ import {
   SERVICE_IDENTITIES,
   WORKER_IDENTITIES,
 } from "@/platform/medplum/clients";
-import { medplumBaseUrl, standInFor } from "@/platform/medplum/settings";
-import { localFixturesEnabled } from "@/platform/session/dev-sign-in";
+import { localFixturesEnabled, medplumBaseUrl, standInFor } from "@/platform/medplum/settings";
 
 import { portalEnvironment, takeLocalSettings } from "../../../scripts/dev/settings";
 import { workRound } from "../../../scripts/dev/workers";
