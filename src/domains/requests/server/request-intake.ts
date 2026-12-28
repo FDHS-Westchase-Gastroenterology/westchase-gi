@@ -8,7 +8,7 @@ import type {
   staffRequestInputSchema,
 } from "@/domains/requests/contract/intake";
 import { MedplumFailure } from "@/platform/medplum/failure";
-import { extCode, refTo } from "@/platform/medplum/fhir";
+import { extCode } from "@/platform/medplum/fhir";
 import type {
   Person,
   QuestionnaireResponse,
@@ -19,9 +19,11 @@ import { wgi } from "@/platform/medplum/names";
 import type { FhirReader } from "@/platform/medplum/search";
 import { nameForms, phoneForms, shown } from "@/platform/medplum/search-form";
 import type { Transaction } from "@/platform/medplum/transaction";
+import { authorRef } from "@/platform/session/member";
+import type { Author } from "@/platform/session/member";
 
 import { toTask } from "./request-task";
-import type { StoredRequest } from "./request-task";
+import type { RequestRecord, StoredRequest } from "./request-task";
 import { NEW_WORK } from "./workflow-rules";
 
 /* What a new request leaves behind: who asked (a `Person`), what they wrote, kept exactly as sent
@@ -30,13 +32,13 @@ import { NEW_WORK } from "./workflow-rules";
 
 export const REQUEST_FORM = wgi("Questionnaire/appointment-request");
 
-type Answers =
+export type Answers =
   | (z.output<typeof requestInputSchema> & { readonly takenBy: null })
   | (z.output<typeof staffRequestInputSchema> & {
       readonly locale: Locale;
       readonly sourcePath: string;
       /** The staff member who took it by phone or in person. */
-      readonly takenBy: string;
+      readonly takenBy: Author;
     });
 
 const written = (linkId: string, value: string): QuestionnaireResponseItem => ({
@@ -48,30 +50,35 @@ const chosen = (linkId: string, code: string): QuestionnaireResponseItem => ({
   answer: [{ valueCoding: { code } }],
 });
 
+const originOf = ({ takenBy }: Answers) => (takenBy === null ? "website" : "staff");
+
 const messageOf = ({ message }: Answers): string | null =>
   message === undefined || message === "" ? null : message;
 
-/** Adds a new request to a command and returns the reference of its Task. */
-export function addRequest(tx: Transaction, answers: Answers, now: Date): string {
-  const receivedAt = now.toISOString();
-  const origin = answers.takenBy === null ? "website" : "staff";
-  const requester = tx.create({
-    resourceType: "Person",
-    active: true,
-    name: nameForms(answers.name),
-    telecom: [
-      ...phoneForms(answers.phone),
-      ...(answers.email === "" ? [] : [{ system: "email" as const, value: answers.email }]),
-    ],
-  });
+/** The person who asked, as they described themselves. */
+const toPerson = ({ name, phone, email }: Answers): Person => ({
+  resourceType: "Person",
+  active: true,
+  name: nameForms(name),
+  telecom: [
+    ...phoneForms(phone),
+    ...(email === "" ? [] : [{ system: "email" as const, value: email }]),
+  ],
+});
+
+/** What was sent, exactly as it was. */
+function toResponse(
+  answers: Answers,
+  { requester, receivedAt }: { readonly requester: string; readonly receivedAt: string },
+): QuestionnaireResponse {
   const message = messageOf(answers);
-  const response = tx.create({
+  return {
     resourceType: "QuestionnaireResponse",
     questionnaire: REQUEST_FORM,
     status: "completed",
     subject: { reference: requester },
     authored: receivedAt,
-    ...(answers.takenBy === null ? {} : { author: refTo("Practitioner", answers.takenBy) }),
+    ...(answers.takenBy === null ? {} : { author: authorRef(answers.takenBy) }),
     item: [
       chosen("office", answers.location),
       chosen("time-of-day", answers.time),
@@ -79,25 +86,44 @@ export function addRequest(tx: Transaction, answers: Answers, now: Date): string
       chosen("locale", answers.locale),
       written("source-path", answers.sourcePath),
     ],
-    extension: [...extCode("request-origin", origin)],
-  });
+    extension: [...extCode("request-origin", originOf(answers))],
+  };
+}
+
+/** Adds who asked and what they wrote, which nobody edits afterwards. */
+export function addAnswers(
+  tx: Transaction,
+  answers: Answers,
+  receivedAt: string,
+): Pick<RequestRecord, "answersId" | "origin" | "requesterId"> {
+  const requesterId = tx.create({ ...toPerson(answers), id: undefined });
+  const response = toResponse(answers, { requester: requesterId, receivedAt });
+  return {
+    requesterId,
+    answersId: tx.create({ ...response, id: undefined }),
+    origin: originOf(answers),
+  };
+}
+
+/** Adds a new request to a command and returns the reference of its Task. */
+export function addRequest(tx: Transaction, answers: Answers, now: Date): string {
+  const receivedAt = now.toISOString();
   return tx.create({
     ...toTask({
       version: 1,
       work: NEW_WORK,
       decisions: [],
+      earlierCalls: [],
       notes: [],
       receivedAt,
-      origin,
+      ...addAnswers(tx, answers, receivedAt),
       locale: answers.locale,
       location: answers.location,
       preferredTime: answers.time,
-      requesterId: requester,
-      answersId: response,
       patientId: null,
       link: null,
       appointmentId: null,
-      activity: answers.takenBy === null ? null : { at: receivedAt, by: { id: answers.takenBy } },
+      activity: answers.takenBy === null ? null : { at: receivedAt, by: answers.takenBy },
       heldAt: null,
     }),
     id: undefined,

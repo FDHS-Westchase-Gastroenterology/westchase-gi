@@ -45,7 +45,7 @@ import {
 
 loadDefinitions();
 
-const SOURCES = ["src/", "workers/", "medplum/operator/"].flatMap((folder) =>
+const SOURCES = ["src/", "workers/", "medplum/operator/", "medplum/importer/"].flatMap((folder) =>
   readdirSync(folder, { recursive: true, encoding: "utf8" })
     .filter((file) => /\.tsx?$/u.test(file))
     .map((file) => readFileSync(`${folder}${file}`, "utf8")),
@@ -169,7 +169,7 @@ void describe("the access policies", () => {
     }
   });
 
-  void it("let every command move the revision on by the same rule, and the check only close it", () => {
+  void it("let every command move the revision on by the same rule, the check only close it, and the importer never open it", () => {
     const rules = [...policies].flatMap(([name, { resource = [] }]) =>
       resource
         .filter(
@@ -178,11 +178,17 @@ void describe("the access policies", () => {
         )
         .map(({ writeConstraint }) => ({ name, rule: JSON.stringify(writeConstraint) })),
     );
-    const ofCommands = rules.filter(({ name }) => name !== "definitions-check");
+    const isCommand = (name: string) => !["definitions-check", "importer"].includes(name);
+    const ofCommands = rules.filter(({ name }) => isCommand(name));
     assert.equal(new Set(ofCommands.map(({ rule }) => rule)).size, 1);
     assert.match(ofCommands[0].rule, /%after.+writes-held-at'\)\.empty\(\).+definitions-digest/u);
     const ofCheck = rules.find(({ name }) => name === "definitions-check");
     assert.match(ofCheck?.rule ?? "", /^[^&]+%after.+writes-held-at'\)\.exists\(\) and /u);
+    const ofImporter = rules.find(({ name }) => name === "importer");
+    assert.match(
+      ofImporter?.rule ?? "",
+      /%before.+writes-held-at'\)\.exists\(\) and %before.+writes-held-at'\)\.value = %after/u,
+    );
   });
 
   void it("are written in rules the server can read", () => {

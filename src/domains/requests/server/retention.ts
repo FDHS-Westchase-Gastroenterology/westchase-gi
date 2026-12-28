@@ -18,9 +18,12 @@ import {
   recordCode,
   refTo,
 } from "@/platform/medplum/fhir";
+import type { Basic } from "@/platform/medplum/fhir";
 import { extensionUrl, RECORD, SYSTEM } from "@/platform/medplum/names";
 import { token } from "@/platform/medplum/search";
 import type { FhirReader } from "@/platform/medplum/search";
+import { authorRef } from "@/platform/session/member";
+import type { Author } from "@/platform/session/member";
 
 import { readRequest, saveRequest } from "./commands";
 import { DISPOSED_REQUEST } from "./request-task";
@@ -86,12 +89,24 @@ const custodianCommand = async (
   );
 
 /** One side of a hold: who placed or released it, when and why. */
-const holdStep = (name: "hold-placed" | "hold-released", by: string, at: string, reason: string) =>
+const holdStep = (name: "hold-placed" | "hold-released", by: Author, at: string, reason: string) =>
   extGroup(name, [
     ...extInstant("at", at),
-    { url: extensionUrl("by"), valueReference: refTo("Practitioner", by) },
+    { url: extensionUrl("by"), valueReference: authorRef(by) },
     ...extString("reason", reason),
   ]);
+
+/** The record of why a request is kept: who asked for it, when and for what reason. */
+export const toHold = (
+  requestId: string,
+  { by, at, reason }: { readonly by: Author; readonly at: string; readonly reason: string },
+): Basic => ({
+  resourceType: "Basic",
+  code: recordCode(RECORD.hold),
+  subject: refTo("Task", requestId),
+  ...("id" in by ? { author: refTo("Practitioner", by.id) } : {}),
+  extension: [holdStep("hold-placed", by, at, reason)],
+});
 
 /** The holds a request ever had, as records that say why. */
 const readHolds = async (reader: FhirReader, requestId: string) =>
@@ -122,17 +137,12 @@ export async function setLegalHold(
     if (request === null) return { refuse: failed("not_found") };
     if ((request.heldAt !== null) === held) return { refuse: UNCHANGED };
     const at = now.toISOString();
+    const by = { id: administratorId };
     saveRequest(tx, request, { ...request, heldAt: held ? at : null });
     if (held) {
-      tx.create({
-        resourceType: "Basic",
-        code: recordCode(RECORD.hold),
-        subject: refTo("Task", requestId),
-        author: refTo("Practitioner", administratorId),
-        extension: [holdStep("hold-placed", administratorId, at, reason)],
-      });
+      tx.create({ ...toHold(requestId, { by, at, reason }), id: undefined });
     } else {
-      const released = holdStep("hold-released", administratorId, at, reason);
+      const released = holdStep("hold-released", by, at, reason);
       for (const hold of await readHolds(reader, requestId)) {
         if (extensionsOf(hold, "hold-released").length === 0) {
           tx.update(hold, { ...hold, extension: [...(hold.extension ?? []), released] });

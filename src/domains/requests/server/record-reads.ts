@@ -94,6 +94,14 @@ function historyOf(
       actor: authorEmail(staff, by),
       at,
     })),
+    ...request.earlierCalls.map(({ id, outcome, callAgainAt, by, at }) => ({
+      kind: "contact_attempt" as const,
+      id,
+      outcome,
+      callAgainAt,
+      actor: authorEmail(staff, by),
+      at,
+    })),
     ...deliveries.flatMap((delivery) => deliveryEntry(delivery)),
   ].toSorted((a, b) => b.at.localeCompare(a.at));
 }

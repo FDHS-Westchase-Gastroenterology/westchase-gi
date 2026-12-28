@@ -40,6 +40,8 @@ export const OPERATOR_IDENTITIES = [
   "records-custodian",
   /** Compares the project with medplum/ and holds writes when the two differ. */
   "definitions-check",
+  /** Fills an empty project from the former portal's records, while writes are held. */
+  "importer",
 ] as const;
 
 export type ServiceIdentity = (typeof SERVICE_IDENTITIES)[number];

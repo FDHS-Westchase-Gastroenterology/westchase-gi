@@ -71,6 +71,7 @@ const RECORD: RequestRecord = {
   version: 1,
   work: NEW_WORK,
   decisions: [],
+  earlierCalls: [],
   notes: [],
   receivedAt: "2027-03-01T14:00:00.000Z",
   origin: "website",

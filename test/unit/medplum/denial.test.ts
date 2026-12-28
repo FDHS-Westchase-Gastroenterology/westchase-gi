@@ -256,6 +256,16 @@ void describe("an identity of the server", () => {
     clinical: ["DocumentReference", "Basic clinical-signer"],
     members: ["PractitionerRole"],
     "intake-writer": ["Task"],
+    // It fills an empty project with everything at once, and only while writes are held.
+    importer: [
+      "Task",
+      "Appointment",
+      "Slot",
+      "Patient",
+      "DocumentReference",
+      "Basic clinical-signer",
+      "PractitionerRole",
+    ],
   };
   const nameOf = (body: Resource) =>
     body.resourceType === "Basic"
@@ -312,6 +322,20 @@ void describe("an identity of the server", () => {
         isDenied(await deleting(token, revision), `${identity}: the revision`);
       }),
     );
+  });
+
+  void it("tells of a change in the former portal only as the importer", async () => {
+    const former = { ...accessEvent("business"), extension: [...extString("legacy-id", memberId)] };
+    // The former portal's events have no receipt here.
+    const { entity: _entity, ...body } = former;
+    const admitted = await Promise.all(
+      ALL.map(async (identity) => {
+        const status = await creating(await tokenFor(identity), body);
+        assert.ok(status === 201 || status === 403, `${identity}: ${status}`);
+        return status === 201 ? [identity] : [];
+      }),
+    );
+    assert.deepEqual(admitted.flat(), ["importer"]);
   });
 
   void it("sees accounts and policies only as an administrator that never runs in the web process", async () => {

@@ -398,6 +398,18 @@
     "means": "The checksum supplied with a document kept elsewhere."
   },
   {
+    "name": "earlier-call",
+    "on": ["Task"],
+    "parts": {
+      "id": "string",
+      "outcome": "code",
+      "call-again-at": "instant",
+      "at": "instant",
+      "by": "Reference"
+    },
+    "means": "A call from before calls moved a request on, brought over from the former portal."
+  },
+  {
     "name": "effect",
     "on": ["Basic"],
     "parts": {
@@ -487,6 +499,18 @@
     "means": "The version of a provider's weekly hours."
   },
   {
+    "name": "import-source",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "The digest of the former portal's export this project is being filled from. An import of another one is refused. It goes when writes are opened."
+  },
+  {
+    "name": "import-verified-at",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When every imported record was last compared with that export and agreed. Writes stay held until then."
+  },
+  {
     "name": "intent-digest",
     "on": ["Basic"],
     "value": "string",
@@ -536,6 +560,12 @@
     "on": ["Basic"],
     "value": "instant",
     "means": "When the person last saw it."
+  },
+  {
+    "name": "legacy-id",
+    "on": ["AuditEvent"],
+    "value": "string",
+    "means": "The entry of the former portal's log this event was brought over from."
   },
   {
     "name": "legacy-review",

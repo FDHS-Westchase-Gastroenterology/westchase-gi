@@ -33,7 +33,7 @@ import type { Receipt } from "./receipt";
 import { assertWritable, readRevision } from "./revision";
 import { FhirReader, token } from "./search";
 import { Transaction, TransactionTooLarge } from "./transaction";
-import type { Committed } from "./transaction";
+import type { Committed, Draft } from "./transaction";
 
 /* The one way this app changes clinical data (docs/medplum-port-map.md, section 6.1).
 
@@ -178,58 +178,56 @@ async function versionsFrom(
   return new Map(versions);
 }
 
-function toAuditEvent(
-  tx: Transaction,
-  {
-    audit,
-    actor,
-    identity,
-    receipt,
-    at,
-  }: {
-    readonly audit: AuditDraft;
-    readonly actor: CommandActor;
-    readonly identity: Identity;
-    readonly receipt: string;
-    readonly at: string;
-  },
-) {
-  const about = audit.about.map((reference): AuditEventEntity => ({ what: { reference } }));
-  tx.create({
-    resourceType: "AuditEvent",
-    type: { system: SYSTEM.audit, code: "business" },
-    // What was done comes first; the log reads it from there.
-    subtype: [audit.action, ...(audit.undid === undefined ? [] : [audit.undid])].map((code) => ({
-      system: SYSTEM.action,
-      code,
-    })),
-    action: audit.effect,
-    recorded: at,
-    outcome: "0",
-    agent: [
-      actor.kind === "staff"
-        ? { who: refTo("Practitioner", actor.id), requestor: true }
-        : { who: { identifier: { system: SYSTEM.executor, value: actor.name } }, requestor: true },
-      { who: { identifier: { system: SYSTEM.executor, value: identity } }, requestor: false },
-    ],
-    source: { observer: { identifier: { system: SYSTEM.executor, value: "portal" } } },
-    entity: [
-      ...about,
-      { what: { reference: receipt }, role: codeable(SYSTEM.audit, "receipt").coding?.[0] },
-      ...(audit.patientId === undefined || audit.patientId === null
-        ? []
-        : [
-            {
-              what: refTo("Patient", audit.patientId),
-              role: codeable(SYSTEM.audit, "patient").coding?.[0],
-            },
-          ]),
-    ],
-    ...withExtensions(
-      audit.details === undefined ? [] : extString("details", JSON.stringify(audit.details)),
-    ),
-  });
-}
+/** The event a change leaves for the activity log and for whoever asks who did what. */
+export const toAuditEvent = ({
+  audit,
+  actor,
+  identity,
+  receipt,
+  at,
+}: {
+  readonly audit: AuditDraft;
+  readonly actor: CommandActor;
+  readonly identity: string;
+  /** The receipt of the command; null for what was done before commands left any here. */
+  readonly receipt: string | null;
+  readonly at: string;
+}): Draft<"AuditEvent"> => ({
+  resourceType: "AuditEvent",
+  type: { system: SYSTEM.audit, code: "business" },
+  // What was done comes first; the log reads it from there.
+  subtype: [audit.action, ...(audit.undid === undefined ? [] : [audit.undid])].map((code) => ({
+    system: SYSTEM.action,
+    code,
+  })),
+  action: audit.effect,
+  recorded: at,
+  outcome: "0",
+  agent: [
+    actor.kind === "staff"
+      ? { who: refTo("Practitioner", actor.id), requestor: true }
+      : { who: { identifier: { system: SYSTEM.executor, value: actor.name } }, requestor: true },
+    { who: { identifier: { system: SYSTEM.executor, value: identity } }, requestor: false },
+  ],
+  source: { observer: { identifier: { system: SYSTEM.executor, value: "portal" } } },
+  entity: [
+    ...audit.about.map((reference): AuditEventEntity => ({ what: { reference } })),
+    ...(receipt === null
+      ? []
+      : [{ what: { reference: receipt }, role: codeable(SYSTEM.audit, "receipt").coding?.[0] }]),
+    ...(audit.patientId === undefined || audit.patientId === null
+      ? []
+      : [
+          {
+            what: refTo("Patient", audit.patientId),
+            role: codeable(SYSTEM.audit, "patient").coding?.[0],
+          },
+        ]),
+  ],
+  ...withExtensions(
+    audit.details === undefined ? [] : extString("details", JSON.stringify(audit.details)),
+  ),
+});
 
 interface Attempt<Answer> {
   readonly command: Command<Answer>;
@@ -315,7 +313,7 @@ async function attempt<Answer>({
       at,
     }),
   );
-  toAuditEvent(tx, { audit: decision.audit, actor, identity, receipt, at });
+  tx.create(toAuditEvent({ audit: decision.audit, actor, identity, receipt, at }));
   tx.update(revision, {
     ...revision,
     extension: [

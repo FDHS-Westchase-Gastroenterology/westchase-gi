@@ -57,7 +57,12 @@ export async function createRequest(
       decide: async ({ tx, now }) => {
         const task = addRequest(
           tx,
-          { ...request, locale: "en", sourcePath: "/admin/requests/new", takenBy: actor.id },
+          {
+            ...request,
+            locale: "en",
+            sourcePath: "/admin/requests/new",
+            takenBy: { id: actor.id },
+          },
           now,
         );
         return Promise.resolve({

@@ -11,9 +11,11 @@ import type { RequestTime } from "@/domains/requests/contract/intake";
 import {
   CLOSURE_REASONS,
   CONTACT_COMPLETION_REASON,
+  CONTACT_OUTCOMES,
   REQUEST_STATES,
   WORKFLOW_COMMAND_KINDS,
 } from "@/domains/requests/contract/workflow";
+import type { ContactOutcome } from "@/domains/requests/contract/workflow";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import {
   booleanIn,
@@ -60,6 +62,15 @@ export interface RequestNote {
   readonly text: string;
 }
 
+/** A call that was written down before calls moved a request on. No new one is ever added. */
+export interface EarlierCall {
+  readonly id: string;
+  readonly outcome: ContactOutcome;
+  readonly callAgainAt: string | null;
+  readonly by: Author;
+  readonly at: string;
+}
+
 export interface RequestRecord {
   /** Moves on with every decision. A note or a link leaves it alone, so neither makes a
    * colleague's open card out of date. */
@@ -68,6 +79,7 @@ export interface RequestRecord {
   /** Oldest first. */
   readonly decisions: readonly Decision[];
   readonly notes: readonly RequestNote[];
+  readonly earlierCalls: readonly EarlierCall[];
   readonly receivedAt: string;
   readonly origin: "staff" | "website";
   readonly locale: string;
@@ -127,6 +139,7 @@ const OWN = [
   "last-activity",
   "retention-hold-at",
   "decision",
+  "earlier-call",
 ] as const;
 
 const time = z.iso.datetime().nullable();
@@ -142,6 +155,8 @@ const workSchema = z.strictObject({
   legacyReviewRequired: z.boolean(),
 });
 
+const author = z.union([z.object({ id: z.string() }), z.object({ email: z.string() })]);
+
 const decisionSchema = z.object({
   id: z.uuid(),
   command: z.enum(WORKFLOW_COMMAND_KINDS),
@@ -155,13 +170,22 @@ const decisionSchema = z.object({
   version: z.int().positive(),
   prior: workSchema,
   at: z.iso.datetime(),
-  by: z.union([z.object({ id: z.string() }), z.object({ email: z.string() })]),
+  by: author,
+});
+
+const callSchema = z.object({
+  id: z.uuid(),
+  outcome: z.enum(CONTACT_OUTCOMES),
+  callAgainAt: time,
+  by: author,
+  at: z.iso.datetime(),
 });
 
 const recordSchema = z.object({
   version: z.int().positive(),
   work: workSchema,
   decisions: z.array(decisionSchema),
+  earlierCalls: z.array(callSchema),
   origin: z.enum(["staff", "website"]),
   locale: z.string(),
   receivedAt: z.iso.datetime(),
@@ -200,6 +224,23 @@ const decisionIn = (group: Extension) => ({
   provenance: codeOf(group, "provenance"),
   version: integerIn(group, "request-version"),
   prior: jsonOf(stringIn(group, "prior")),
+  at: instantIn(group, "at"),
+  by: authorIn(extensionOf(group, "by")?.valueReference),
+});
+
+const callExtension = (call: EarlierCall): Extension =>
+  extGroup("earlier-call", [
+    ...extString("id", call.id),
+    ...extCode("outcome", call.outcome),
+    ...extInstant("call-again-at", call.callAgainAt),
+    ...extInstant("at", call.at),
+    { url: extensionUrl("by"), valueReference: authorRef(call.by) },
+  ]);
+
+const callIn = (group: Extension) => ({
+  id: stringIn(group, "id"),
+  outcome: codeOf(group, "outcome"),
+  callAgainAt: instantIn(group, "call-again-at"),
   at: instantIn(group, "at"),
   by: authorIn(extensionOf(group, "by")?.valueReference),
 });
@@ -298,6 +339,7 @@ export function toTask(request: RequestRecord, current?: Task): Task {
             ]),
           ]),
       ...request.decisions.map((decision) => decisionExtension(decision)),
+      ...request.earlierCalls.map((call) => callExtension(call)),
     ],
   };
 }
@@ -318,6 +360,7 @@ export function fromTask(task: Stored<Task>): StoredRequest {
       legacyReviewRequired: booleanIn(task, WORK_FIELDS.legacyReview) === true,
     },
     decisions: extensionsOf(task, "decision").map((group) => decisionIn(group)),
+    earlierCalls: extensionsOf(task, "earlier-call").map((group) => callIn(group)),
     origin: codeOf(task, "request-origin"),
     locale: codeOf(task, "form-locale"),
     receivedAt: isoOf(task.authoredOn),

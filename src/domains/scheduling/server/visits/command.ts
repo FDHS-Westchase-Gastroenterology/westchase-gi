@@ -116,7 +116,7 @@ const factsOf = (visit: Omit<VisitRecord, "change">): JsonObject => ({
 });
 
 /** A visit as the log tells of it: when, where, with whom and how it stands. */
-const loggedVisit = (visit: Omit<VisitRecord, "change">): JsonObject => ({
+export const loggedVisit = (visit: Omit<VisitRecord, "change">): JsonObject => ({
   starts_at: visit.startsAt,
   status: visit.status,
   provider_id: visit.providerId,

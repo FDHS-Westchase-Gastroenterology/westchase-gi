@@ -94,31 +94,45 @@ export interface Delivery {
   readonly key: string;
 }
 
+/** A message to one address about a new request, before anything became of it. */
+interface Intended {
+  readonly task: string;
+  readonly practiceId: string;
+  /** The id is null once the address was taken off the list for good. */
+  readonly recipient: { readonly id: string | null; readonly email: string };
+  readonly key: string;
+  readonly at: string;
+}
+
+/** The record of a message and how far it got. */
+export const toCommunication = (
+  { task, practiceId, recipient, key, at }: Intended,
+  step: DeliveryStep,
+): Communication =>
+  after(
+    {
+      resourceType: "Communication",
+      identifier: [{ system: IDENTIFIER.delivery, value: key }],
+      status: STATUS[step.state],
+      category: [codeable(SYSTEM.delivery, "new-request")],
+      basedOn: [{ reference: task }],
+      recipient: [refTo("Organization", practiceId)],
+      extension: [
+        ...extString("delivery-recipient", recipient.id),
+        ...extString("delivery-destination", recipient.email),
+        ...extInstant("delivery-intended-at", at),
+      ],
+    },
+    step,
+  );
+
 /** Adds the message one address will get about a new request, to be sent once it is saved. */
-export function intendDelivery(
-  tx: Transaction,
-  delivery: {
-    readonly task: string;
-    readonly practiceId: string;
-    readonly recipient: { readonly id: string; readonly email: string };
-    readonly at: string;
-  },
-): void {
-  tx.create({
-    resourceType: "Communication",
-    identifier: [{ system: IDENTIFIER.delivery, value: randomUUID() }],
-    status: STATUS.pending,
-    category: [codeable(SYSTEM.delivery, "new-request")],
-    basedOn: [{ reference: delivery.task }],
-    recipient: [refTo("Organization", delivery.practiceId)],
-    extension: [
-      ...extString("delivery-recipient", delivery.recipient.id),
-      ...extString("delivery-destination", delivery.recipient.email),
-      ...extInstant("delivery-intended-at", delivery.at),
-      ...extCode("delivery-state", "pending"),
-      ...extInteger("delivery-attempts", 0),
-    ],
-  });
+export function intendDelivery(tx: Transaction, message: Omit<Intended, "key">): void {
+  const record = toCommunication(
+    { ...message, key: randomUUID() },
+    { state: "pending", attempts: 0 },
+  );
+  tx.create({ ...record, id: undefined });
 }
 
 const isState = (code: string | null): code is DeliveryState =>
@@ -149,7 +163,8 @@ export function toDelivery(record: Stored<Communication>): Delivery {
   };
 }
 
-interface Step {
+/** How far a delivery got, and how it ended. */
+export interface DeliveryStep {
   readonly state: DeliveryState;
   readonly attempts: number;
   readonly leaseUntil?: string;
@@ -160,7 +175,7 @@ interface Step {
   readonly providerMessage?: string;
 }
 
-function after(record: Communication, step: Step): Communication {
+function after(record: Communication, step: DeliveryStep): Communication {
   const { sent: _sent, ...rest } = record;
   return {
     ...rest,
@@ -188,7 +203,7 @@ type Written = Stored<Communication> | "overtaken";
 async function move(
   connection: Awaited<ReturnType<Connect>>,
   record: Stored<Communication>,
-  step: Step,
+  step: DeliveryStep,
 ): Promise<Written> {
   const tx = new Transaction();
   const next = after(record, step);
@@ -218,7 +233,7 @@ async function move(
 async function settle(
   connection: Awaited<ReturnType<Connect>>,
   claimed: Stored<Communication>,
-  step: Step,
+  step: DeliveryStep,
 ): Promise<void> {
   for (let turn = 1; ; turn += 1) {
     try {
@@ -233,7 +248,7 @@ async function settle(
 }
 
 /** What an outcome makes of a delivery. Only a message known not to have gone is tried again. */
-function ended(outcome: PortalEmailOutcome, attempts: number, now: Date): Step {
+function ended(outcome: PortalEmailOutcome, attempts: number, now: Date): DeliveryStep {
   const at = now.toISOString();
   if (outcome.status === "accepted") {
     return {
@@ -370,7 +385,9 @@ export async function deliver(
 const PENDING_GRACE_MS = 5 * 60_000;
 const DAY_MS = 86_400_000;
 
-const isTrouble = ({ state, intendedAt }: Delivery, now: Date) => {
+const isTrouble = ({ state, intendedAt, dueAt, settledAt }: Delivery, now: Date) => {
+  // A record can be younger than what it tells of, once it was moved here from elsewhere.
+  if (now.getTime() - Date.parse(settledAt ?? dueAt ?? intendedAt) > DAY_MS) return false;
   if (state === "pending" || state === "processing") {
     return now.getTime() - Date.parse(intendedAt) > PENDING_GRACE_MS;
   }

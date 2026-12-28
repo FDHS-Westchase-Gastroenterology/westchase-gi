@@ -79,10 +79,10 @@ const kindCoding = (kind: LedgerEntry["kind"]) => ({ system: SYSTEM.ledgerKind, 
 /** What an entry stands in: its account, and the earlier entry it gives or takes back. */
 interface Standing {
   readonly account: string;
-  readonly source: StoredEntry | null;
+  readonly source: Pick<StoredEntry, "id" | "kind"> | null;
 }
 
-const extensionsFor = (entry: LedgerEntry, source: StoredEntry | null) => [
+const extensionsFor = (entry: LedgerEntry, source: Standing["source"]) => [
   ...extDecimal("amount-cents", entry.amountCents),
   ...extDecimal("balance-cents", entry.balanceCents),
   ...extInteger("record-version", entry.version),
@@ -95,7 +95,7 @@ const extensionsFor = (entry: LedgerEntry, source: StoredEntry | null) => [
 ];
 
 /** The record that holds an entry. */
-function toRecord(
+export function toEntryRecord(
   entry: LedgerEntry,
   { account, source }: Standing,
 ): Draft<"Basic"> | Draft<"ChargeItem"> {
@@ -206,24 +206,33 @@ export async function readLedger(reader: FhirReader, patientId: string): Promise
   return { entries, balanceCents, version, account };
 }
 
+/** A patient's account as an entry leaves it. */
+export const toAccount = (
+  entry: Pick<LedgerEntry, "balanceCents" | "patientId" | "version">,
+  current: Account | null,
+): Account => ({
+  ...current,
+  resourceType: "Account",
+  status: "active",
+  identifier: [{ system: IDENTIFIER.account, value: entry.patientId }],
+  subject: [refTo("Patient", entry.patientId)],
+  extension: [
+    ...extDecimal("balance-cents", entry.balanceCents),
+    ...extInteger("record-version", entry.version),
+  ],
+});
+
 /** Adds an entry and moves the account to the balance it leaves. */
 export function post(
   tx: Transaction,
   { account }: Ledger,
   { entry, source }: { readonly entry: LedgerEntry; readonly source: StoredEntry | null },
 ): { readonly entry: string; readonly account: string } {
-  const next: Account = {
-    ...account,
-    resourceType: "Account",
-    status: "active",
-    identifier: [{ system: IDENTIFIER.account, value: entry.patientId }],
-    subject: [refTo("Patient", entry.patientId)],
-    extension: [
-      ...extDecimal("balance-cents", entry.balanceCents),
-      ...extInteger("record-version", entry.version),
-    ],
-  };
+  const next = toAccount(entry, account);
   const reference =
     account === null ? tx.create({ ...next, id: undefined }) : tx.update(account, next);
-  return { entry: tx.create(toRecord(entry, { account: reference, source })), account: reference };
+  return {
+    entry: tx.create(toEntryRecord(entry, { account: reference, source })),
+    account: reference,
+  };
 }

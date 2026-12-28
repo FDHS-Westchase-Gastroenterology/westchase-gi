@@ -111,8 +111,8 @@
       },
       {
         "key": "wgi-evidence-2",
-        "rule": "A change is tied to the receipt of its command.",
-        "expression": "(type.system = 'https://westchasegi.com/fhir/audit' and type.code = 'business' and subtype.where(code = 'requests.print_new').empty()) implies entity.where(role.code = 'receipt').count() = 1"
+        "rule": "A change is tied to the receipt of its command, or to the entry of the former log it was brought over from.",
+        "expression": "(type.system = 'https://westchasegi.com/fhir/audit' and type.code = 'business' and subtype.where(code = 'requests.print_new').empty()) implies (entity.where(role.code = 'receipt').count() + extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/legacy-id').count()) = 1"
       }
     ]
   },

@@ -26,7 +26,14 @@
     {
       "resourceType": "AuditEvent",
       "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|business",
-      "interaction": ["create"]
+      "interaction": ["create"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "Only the importer brings entries over from the former log.",
+          "expression": "%after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/legacy-id').empty()"
+        }
+      ]
     },
     {
       "resourceType": "AuditEvent",

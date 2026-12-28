@@ -254,6 +254,8 @@ const fieldsOf = ({ name, dateOfBirth, phone, email }: StoredPatient): JsonObjec
   email,
 });
 
+const changeOf = (patientId: string, changeId: string) => `${patientId} ${changeId}`;
+
 /**
  * What each correction of a patient's details changed, by its event. The details are only in the
  * patient's own history, where the version a command saved carries the command's mark.
@@ -278,14 +280,17 @@ export async function readPatientChanges(
           before: fieldsOf(fromPatient(before)),
           after: fieldsOf(fromPatient(version)),
         };
-        return [[changeId, sides] as const];
+        // One step of an import can carry changes to several patients under one change id.
+        return [[changeOf(version.id, changeId), sides] as const];
       }),
     ),
   );
   return new Map(
-    updates.flatMap(({ id, changeId }) => {
-      const sides = changeId === null ? undefined : changes.get(changeId);
-      return sides === undefined ? [] : [[id, sides] as const];
+    updates.flatMap((event) => {
+      const patientId = patientOf(event);
+      if (event.changeId === null || patientId === null) return [];
+      const sides = changes.get(changeOf(patientId, event.changeId));
+      return sides === undefined ? [] : [[event.id, sides] as const];
     }),
   );
 }

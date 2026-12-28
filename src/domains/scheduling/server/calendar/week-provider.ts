@@ -42,7 +42,8 @@ const readPreference = async (
 const rememberedIn = (preference: Basic | null) =>
   referenceIn(preference ?? undefined, "week-provider", "Practitioner");
 
-const toPreference = (staffId: string, providerId: string, current?: Basic): Basic => ({
+/** The record that remembers whose week a staff member opened. */
+export const toPreference = (staffId: string, providerId: string, current?: Basic): Basic => ({
   ...current,
   resourceType: "Basic",
   code: recordCode(RECORD.preference),
