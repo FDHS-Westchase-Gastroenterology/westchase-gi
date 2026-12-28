@@ -279,7 +279,7 @@ export function bookingReducer(
 
 export interface BookingSubject {
   readonly patientId: string | null;
-  readonly request: { readonly id: string; readonly version: number } | null;
+  readonly request: { readonly id: string; readonly version: string } | null;
 }
 
 export function bookCommandFor(
@@ -326,6 +326,7 @@ function refusal(value: string, detail: string, reload = true): BookRefusal {
 }
 
 const REFUSALS = new Map<SchedulingFailureCode, BookRefusal>([
+  ["pending", refusal("Not confirmed", "It may already be booked. Reload to see.")],
   ["request_stale_version", refusal("Request changed", "Someone else just changed this request.")],
   ["request_version_required", refusal("Request changed", "Reload the request to book it.")],
   ["request_already_booked", refusal("Already booked", "Someone else just booked this request.")],

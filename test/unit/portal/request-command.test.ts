@@ -243,13 +243,16 @@ void describe("what the card records", () => {
     assert.ok(!JSON.stringify(others).includes(note));
   });
 
-  void it("calls a save uncertain unless the server said how it ended", () => {
-    for (const code of ["pending", "unavailable"] as const) {
-      assert.equal(failureFor(code).uncertain, true);
+  void it("says that nothing was saved only when the server said so", () => {
+    const unknown = failureFor("pending");
+    assert.match(unknown.message, /may already be saved/u);
+    assert.equal(unknown.refresh, true);
+    for (const code of ["unavailable", "invalid_command", "unauthorized"] as const) {
+      const failure = failureFor(code);
+      assert.match(failure.message, /Nothing was recorded/u);
+      assert.equal(failure.refresh, false);
     }
-    for (const code of ["stale_version", "invalid_command", "unauthorized"] as const) {
-      assert.equal(failureFor(code).uncertain, false);
-    }
+    assert.equal(failureFor("stale_version").refresh, true);
   });
 
   void it("has no command for an unfinished answer or a booking", () => {

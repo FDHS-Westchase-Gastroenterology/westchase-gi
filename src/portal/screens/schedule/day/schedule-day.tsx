@@ -12,6 +12,7 @@ import { PopoverTrigger } from "@/design/ui/popover";
 import { weekAppointmentCommand } from "@/domains/scheduling/actions";
 import type { WeekAppointmentOutcome } from "@/domains/scheduling/actions";
 import { practiceTime } from "@/platform/time/week-calendar";
+import { confirmSave } from "@/portal/parts/shell/feedback/confirm-save";
 import {
   checkedInDetail,
   failureMessage,
@@ -88,10 +89,12 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
     setChecking(cell.id);
     startTransition(async () => {
       try {
-        const outcome = await weekAppointmentCommand({
-          idempotencyKey: crypto.randomUUID(),
-          command: { kind: "check_in", id: cell.id, expectedVersion: cell.version },
-        });
+        const outcome = await confirmSave(async (idempotencyKey) =>
+          weekAppointmentCommand({
+            idempotencyKey,
+            command: { kind: "check_in", id: cell.id, expectedVersion: cell.version },
+          }),
+        );
         if (outcome.ok)
           landed({
             id: outcome.id,
@@ -104,16 +107,16 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
           toast.error(failureMessage(outcome.code));
           router.refresh();
         }
-      } catch {
-        toast.error("The schedule couldn't be reached. Try again.");
       } finally {
         setChecking(null);
       }
     });
   }
 
-  /* Figma Ap3: an accepted drop lands before the server answers, then the
-     undo toast says where it went and where it was. */
+  /* Figma Ap3: an accepted drop lands before the server answers and stays
+     there until it is known how it ended (confirm-save.ts), with nothing
+     else to drag meanwhile; then the undo toast says where it went and
+     where it was. */
   function moveTo(
     cell: Readonly<DayAppointmentCell>,
     target: Readonly<DropTarget>,
@@ -125,18 +128,20 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
     startTransition(async () => {
       try {
         const current = await read;
-        const outcome = await weekAppointmentCommand({
-          idempotencyKey: crypto.randomUUID(),
-          command: {
-            kind: "reschedule",
-            id: cell.id,
-            expectedVersion: current.ok ? current.detail.version : cell.version,
-            providerId: target.providerId,
-            locationId,
-            start: { date: target.date, time: target.time },
-            requestVersion: current.ok ? current.detail.requestVersion : null,
-          },
-        });
+        const outcome = await confirmSave(async (idempotencyKey) =>
+          weekAppointmentCommand({
+            idempotencyKey,
+            command: {
+              kind: "reschedule",
+              id: cell.id,
+              expectedVersion: current.ok ? current.detail.version : cell.version,
+              providerId: target.providerId,
+              locationId,
+              start: { date: target.date, time: target.time },
+              requestVersion: current.ok ? current.detail.requestVersion : null,
+            },
+          }),
+        );
         if (outcome.ok) {
           landed({
             id: outcome.id,

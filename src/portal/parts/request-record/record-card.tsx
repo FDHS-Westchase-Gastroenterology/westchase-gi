@@ -294,7 +294,7 @@ export function RecordCard({
 
   const note = cardNoteFor(line.status);
   const mode = note !== null ? "note" : booking ? "book" : "save";
-  const locked = commit.pending || commit.failure?.uncertain === true || plan.book.pending;
+  const locked = commit.pending || plan.book.pending;
   const command = commandFor(draft, today);
 
   const outcomeId = useId();
@@ -339,7 +339,6 @@ export function RecordCard({
               answer={answer}
               locked={locked}
               onPick={(picked) => {
-                commit.clearFailure();
                 dispatch({ type: "answer", answer: picked, today });
               }}
             />

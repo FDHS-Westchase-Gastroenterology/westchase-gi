@@ -4,10 +4,10 @@ import { useEffect, useReducer, useRef, useState, useTransition } from "react";
 
 import { readWhileLive } from "@/design/live-read";
 import { bookFromCard, readCardMonth } from "@/domains/booking/actions";
-import type { CardBookOutcome } from "@/domains/booking/actions";
 import type { CardBookCommand, CardType } from "@/domains/booking/contract";
 import type { RequestLocation } from "@/domains/practice/request-locations";
 import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
+import { confirmSave } from "@/portal/parts/shell/feedback/confirm-save";
 
 import { useDayPopover } from "./booking-day-popover";
 import {
@@ -91,23 +91,24 @@ function useCardBooking(
   const [pending, startTransition] = useTransition();
   const [failure, setFailure] = useState<CardBookingFailure | null>(null);
   const [refusal, setRefusal] = useState<BookRefusal | null>(null);
-  const keyRef = useRef<string | null>(null);
   const lastCommand = useRef<CardBookCommand | null>(null);
 
   function reset() {
-    keyRef.current = null;
     setFailure(null);
     setRefusal(null);
   }
 
   function book(command: Readonly<CardBookCommand>) {
     if (pending) return;
-    keyRef.current ??= crypto.randomUUID();
-    const idempotencyKey = keyRef.current;
+    const toastId = `home-book:${crypto.randomUUID()}`;
     lastCommand.current = command;
     setFailure(null);
     setRefusal(null);
-    const attempt = bookFromCard({ idempotencyKey, command });
+    /* A lost answer is asked about before the card says anything (confirm-save.ts). */
+    const attempt = confirmSave(
+      async (idempotencyKey) => bookFromCard({ idempotencyKey, command }),
+      toastId,
+    );
     /* A refusal is said on the card, so the toast only leaves. */
     const landed = attempt.then((outcome) => {
       if (!outcome.ok) throw new Error("The booking was refused.");
@@ -115,27 +116,19 @@ function useCardBooking(
     toast.promise(
       landed,
       { loading: "Booking…", success: `${name} is Scheduled.` },
-      { id: `home-book:${idempotencyKey}` },
+      { id: toastId },
     );
 
     startTransition(async () => {
-      let outcome: CardBookOutcome;
-      try {
-        outcome = await attempt;
-      } catch {
-        setFailure("failed");
-        return;
-      }
+      const outcome = await attempt;
       if (!outcome.ok) {
         if (startWasTaken(outcome.code)) {
-          keyRef.current = null;
           setFailure("taken");
           handlers.onTaken();
           return;
         }
         const refused = bookRefusal(outcome.code);
         if (refused !== null) {
-          keyRef.current = null;
           setRefusal(refused);
           setFailure("refused");
           return;
@@ -143,7 +136,6 @@ function useCardBooking(
         setFailure("failed");
         return;
       }
-      keyRef.current = null;
       handlers.onBooked();
       router.refresh();
     });

@@ -155,31 +155,28 @@ export function savedMessage(
 
 export interface CardFailure {
   readonly message: string;
-  /** The portal could not confirm the outcome: keep the idempotency key and offer Try again. */
-  readonly uncertain: boolean;
-  /** Someone else moved the request: nothing saved, the line refreshes. */
+  /** The request may have moved: the line is read again. */
   readonly refresh: boolean;
 }
+
+/** What the card says when a save did not land. `pending` is a save that was asked about
+    (confirm-save.ts) until the person closed the question. */
 export function failureFor(code: CommandRejection): CardFailure {
-  if (code === "unavailable" || code === "pending") {
+  if (code === "pending") {
     return {
-      message:
-        "The portal could not confirm whether that saved. Check Request history before repeating it; Try again will safely check the same attempt.",
-      uncertain: true,
-      refresh: false,
+      message: "That may already be saved. Check Request history before doing it again.",
+      refresh: true,
     };
   }
   if (code === "stale_version" || code === "illegal_transition") {
     return {
       message:
         "Someone else worked this request just now. Nothing was saved; the line is updating.",
-      uncertain: false,
       refresh: true,
     };
   }
   return {
     message: "That did not save. Nothing was recorded, so it is safe to try again.",
-    uncertain: false,
     refresh: false,
   };
 }
