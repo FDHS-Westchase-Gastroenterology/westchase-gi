@@ -22,8 +22,7 @@ import {
 } from "@/domains/scheduling/server/practice";
 import type { Practice } from "@/domains/scheduling/server/practice";
 import type { FhirReader } from "@/platform/medplum/search";
-import { answerRead } from "@/platform/session/answer-read";
-import type { Actor } from "@/platform/session/auth";
+import { readerOf } from "@/platform/session/answer-read";
 import { joined } from "@/platform/time/intervals";
 import { datesBetween, isoAt } from "@/platform/time/practice-clock";
 import { addDays, practiceDate } from "@/platform/time/week-calendar";
@@ -106,27 +105,17 @@ async function assembleWeek(
 }
 
 /** One provider's week, or up to three side by side. */
-export async function readWeek(
-  actor: Pick<Actor, "id">,
-  input: z.input<typeof weekScheduleInputSchema>,
-  reader?: FhirReader,
-): Promise<WeekOutcome> {
-  const parsed = weekScheduleInputSchema.safeParse(input);
-  if (!parsed.success) return refused("invalid_command");
-  return answerRead<WeekOutcome>(actor, {
-    action: "schedule.week",
-    reader,
-    assemble: async (fhir) => assembleWeek(fhir, parsed.data),
-    shows: (answer) =>
-      answer.ok
-        ? {
-            count: answer.providers
-              .flatMap(({ days }) => days)
-              .reduce((sum, { appointments }) => sum + appointments.length, 0),
-          }
-        : null,
-  });
-}
+export const readWeek = readerOf({
+  action: "schedule.week",
+  input: weekScheduleInputSchema,
+  invalid: refused("invalid_command"),
+  assemble: assembleWeek,
+  shows: ({ providers }) => ({
+    count: providers
+      .flatMap(({ days }) => days)
+      .reduce((sum, { appointments }) => sum + appointments.length, 0),
+  }),
+});
 
 async function assembleDay(reader: FhirReader, date: string): Promise<DayOutcome> {
   const now = new Date();
@@ -186,21 +175,12 @@ async function assembleDay(reader: FhirReader, date: string): Promise<DayOutcome
 }
 
 /** Every provider working one date. */
-export async function readDay(
-  actor: Pick<Actor, "id">,
-  date: string,
-  reader?: FhirReader,
-): Promise<DayOutcome> {
-  if (!dayScheduleDateSchema.safeParse(date).success) return refused("invalid_command");
-  return answerRead<DayOutcome>(actor, {
-    action: "schedule.day",
-    reader,
-    assemble: async (fhir) => assembleDay(fhir, date),
-    shows: (answer) =>
-      answer.ok
-        ? {
-            count: answer.providers.reduce((sum, { appointments }) => sum + appointments.length, 0),
-          }
-        : null,
-  });
-}
+export const readDay = readerOf({
+  action: "schedule.day",
+  input: dayScheduleDateSchema,
+  invalid: refused("invalid_command"),
+  assemble: assembleDay,
+  shows: ({ providers }) => ({
+    count: providers.reduce((sum, { appointments }) => sum + appointments.length, 0),
+  }),
+});

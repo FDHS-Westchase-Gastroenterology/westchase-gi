@@ -171,9 +171,8 @@ export async function readDayHours(
     action: "schedule.day_hours",
     reader,
     assemble: async (fhir) => assemble(fhir, date),
-    shows: (answer) =>
-      answer.ok
-        ? { count: answer.providers.reduce((sum, { bookings }) => sum + bookings.length, 0) }
-        : null,
+    shows: ({ providers }) => ({
+      count: providers.reduce((sum, { bookings }) => sum + bookings.length, 0),
+    }),
   });
 }

@@ -21,8 +21,7 @@ import {
   visitsWith,
 } from "@/domains/scheduling/server/practice";
 import type { FhirReader } from "@/platform/medplum/search";
-import { answerRead } from "@/platform/session/answer-read";
-import type { Actor } from "@/platform/session/auth";
+import { readerOf } from "@/platform/session/answer-read";
 import { overlaps } from "@/platform/time/intervals";
 import { dayEnd, dayStart, isoAt, MINUTE_MS, wallTime } from "@/platform/time/practice-clock";
 
@@ -116,23 +115,15 @@ async function assembleAvailability(
 }
 
 /** One day's open starts at a provider and office. */
-export async function readAvailability(
-  actor: Pick<Actor, "id">,
-  input: z.input<typeof appointmentAvailabilityInputSchema>,
-  reader?: FhirReader,
-): Promise<AvailabilityOutcome> {
-  const parsed = appointmentAvailabilityInputSchema.safeParse(input);
-  if (!parsed.success) return refused("invalid_command");
-  const { appointmentId } = parsed.data;
-  return answerRead<AvailabilityOutcome>(actor, {
-    action: "schedule.open_times",
-    reader,
-    assemble: async (fhir) => assembleAvailability(fhir, parsed.data),
-    // Which times suit the visit says when its patient is somewhere else.
-    shows: (answer) =>
-      answer.ok && appointmentId !== null ? { about: `Appointment/${appointmentId}` } : null,
-  });
-}
+export const readAvailability = readerOf({
+  action: "schedule.open_times",
+  input: appointmentAvailabilityInputSchema,
+  invalid: refused("invalid_command"),
+  assemble: assembleAvailability,
+  // Which times suit the visit says when its patient is somewhere else.
+  shows: (_answer, { appointmentId }) =>
+    appointmentId === null ? null : { about: `Appointment/${appointmentId}` },
+});
 
 const [FIRST_YEAR, LAST_YEAR] = [
   Date.parse("2000-01-01T00:00:00Z"),
@@ -197,18 +188,11 @@ async function assemblePlacement(
 }
 
 /** Whether an appointment can land on one provider, office and start. */
-export async function canPlaceAppointment(
-  actor: Pick<Actor, "id">,
-  input: z.input<typeof canPlaceInputSchema>,
-  reader?: FhirReader,
-): Promise<PlacementOutcome> {
-  const parsed = canPlaceInputSchema.safeParse(input);
-  if (!parsed.success) return refused("invalid_command");
-  return answerRead<PlacementOutcome>(actor, {
-    action: "schedule.placement",
-    reader,
-    assemble: async (fhir) => assemblePlacement(fhir, parsed.data),
-    // It answers yes or no about a time, and names nobody.
-    shows: () => null,
-  });
-}
+export const canPlaceAppointment = readerOf({
+  action: "schedule.placement",
+  input: canPlaceInputSchema,
+  invalid: refused("invalid_command"),
+  assemble: assemblePlacement,
+  // It answers yes or no about a time, and names nobody.
+  shows: () => null,
+});

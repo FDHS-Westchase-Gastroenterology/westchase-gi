@@ -609,7 +609,8 @@ practice of 12 providers with two periods each and 12 visit types fits
 
 ### How a screen reads
 
-`answerRead` in `platform/session/answer-read.ts` is how the portal's screens read. It reads with
+`answerRead` in `platform/session/answer-read.ts` is how the portal's screens read. A read that is
+asked something is declared with `readerOf`, which checks the question first. `answerRead` reads with
 the token of the person who asks, so their own access policy has a say. When the revision moved
 between its first read and its last, it reads again, so a page never pairs a visit from before a
 command with its request from after it. Before anything about a patient is shown, it stores who saw

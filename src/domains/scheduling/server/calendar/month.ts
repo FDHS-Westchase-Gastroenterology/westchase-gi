@@ -32,8 +32,7 @@ import type { Provider } from "@/domains/scheduling/server/records/provider-reco
 import type { VisitType } from "@/domains/scheduling/server/records/visit-type-record";
 import { visitSpan } from "@/domains/scheduling/server/visits/reservation";
 import type { FhirReader } from "@/platform/medplum/search";
-import { answerRead } from "@/platform/session/answer-read";
-import type { Actor } from "@/platform/session/auth";
+import { readerOf } from "@/platform/session/answer-read";
 import { joined, overlaps } from "@/platform/time/intervals";
 import type { Span } from "@/platform/time/intervals";
 import { datesBetween, dayEnd, dayStart, isoAt, MINUTE_MS } from "@/platform/time/practice-clock";
@@ -155,20 +154,14 @@ async function assembleSummary(reader: FhirReader, month: string): Promise<Summa
 }
 
 /** The month view: how many visits each practice day still has open. */
-export async function readMonthSummary(
-  actor: Pick<Actor, "id">,
-  month: string,
-  reader?: FhirReader,
-): Promise<SummaryOutcome> {
-  if (!monthSchema.safeParse(month).success) return refused("invalid_command");
-  return answerRead<SummaryOutcome>(actor, {
-    action: "schedule.month",
-    reader,
-    assemble: async (fhir) => assembleSummary(fhir, month),
-    // Counts alone show nobody.
-    shows: () => null,
-  });
-}
+export const readMonthSummary = readerOf({
+  action: "schedule.month",
+  input: monthSchema,
+  invalid: refused("invalid_command"),
+  assemble: assembleSummary,
+  // Counts alone show nobody.
+  shows: () => null,
+});
 
 /* Where a visit could go. */
 
@@ -351,21 +344,12 @@ async function assembleAvailability(
 }
 
 /** The month a patient can be booked into: one type's open starts, per provider and day. */
-export async function readMonthAvailability(
-  actor: Pick<Actor, "id">,
-  input: z.input<typeof monthAvailabilityInputSchema>,
-  reader?: FhirReader,
-): Promise<AvailabilityOutcome> {
-  const parsed = monthAvailabilityInputSchema.safeParse(input);
-  if (!parsed.success) return refused("invalid_command");
-  return answerRead<AvailabilityOutcome>(actor, {
-    action: "schedule.availability",
-    reader,
-    assemble: async (fhir) => assembleAvailability(fhir, parsed.data),
-    // Which times suit a patient says when they are somewhere else.
-    shows: (answer) =>
-      answer.ok && parsed.data.patientId !== null
-        ? { about: `Patient/${parsed.data.patientId}` }
-        : null,
-  });
-}
+export const readMonthAvailability = readerOf({
+  action: "schedule.availability",
+  input: monthAvailabilityInputSchema,
+  invalid: refused("invalid_command"),
+  assemble: assembleAvailability,
+  // Which times suit a patient says when they are somewhere else.
+  shows: (_answer, { patientId }) =>
+    patientId === null ? null : { about: `Patient/${patientId}` },
+});

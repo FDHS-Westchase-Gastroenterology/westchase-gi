@@ -164,10 +164,8 @@ export async function readActivity(
         counts: cursor === null && !isPartial ? { hidden: Math.max(0, visible - matching) } : null,
       };
     },
-    shows: (answer) => {
-      const count = answer.ok
-        ? answer.rows.filter((row) => row.patientId !== null || row.requestId !== null).length
-        : 0;
+    shows: ({ rows }) => {
+      const count = rows.filter((row) => row.patientId !== null || row.requestId !== null).length;
       return count === 0 ? null : { count };
     },
   });

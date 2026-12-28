@@ -162,6 +162,6 @@ export async function readAppointment(
     action: "appointment.read",
     reader,
     assemble: async (fhir) => assemble(fhir, appointmentId),
-    shows: (answer) => (answer.ok ? { about: `Appointment/${appointmentId}` } : null),
+    shows: () => ({ about: `Appointment/${appointmentId}` }),
   });
 }

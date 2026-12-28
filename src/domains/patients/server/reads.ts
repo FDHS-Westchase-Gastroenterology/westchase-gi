@@ -21,8 +21,7 @@ import { MedplumFailure } from "@/platform/medplum/failure";
 import { stringIn } from "@/platform/medplum/fhir";
 import { literal } from "@/platform/medplum/search";
 import type { FhirReader } from "@/platform/medplum/search";
-import { answerRead } from "@/platform/session/answer-read";
-import type { Actor } from "@/platform/session/auth";
+import { readerOf } from "@/platform/session/answer-read";
 import { digitsOf } from "@/platform/text/search-key";
 
 import { fromPatient, toSummary } from "./patient-record";
@@ -79,37 +78,34 @@ async function candidates(
   return [...patients.values()].map((patient) => fromPatient(patient));
 }
 
-/** Patients by any part of a name, an address or a number, a page at a time. */
-export async function searchPatients(
-  actor: Pick<Actor, "id">,
-  input: z.input<typeof patientSearchInputSchema>,
-  reader?: FhirReader,
+async function assembleSearch(
+  reader: FhirReader,
+  { query, archived, limit, after }: SearchInput,
 ): Promise<PatientSearchOutcome> {
-  const parsed = patientSearchInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
-  const { query, limit, after } = parsed.data;
-  return answerRead<PatientSearchOutcome>(actor, {
-    action: "patients.search",
-    reader,
-    assemble: async (fhir) => {
-      const words = query.toLowerCase();
-      const matching = (await candidates(fhir, parsed.data))
-        .filter((patient) => holds(patient, words))
-        .toSorted(inListOrder);
-      const rest =
-        after === null ? matching : matching.filter((patient) => inListOrder(patient, after) > 0);
-      const page = rest.slice(0, limit);
-      const last = page.at(-1);
-      return {
-        ok: true,
-        total: matching.length,
-        patients: page.map((patient) => toSummary(patient)),
-        next: last === undefined || rest.length <= limit ? null : { name: last.name, id: last.id },
-      };
-    },
-    shows: (answer) => (answer.ok ? { count: answer.patients.length } : null),
-  });
+  const words = query.toLowerCase();
+  const matching = (await candidates(reader, { query, archived }))
+    .filter((patient) => holds(patient, words))
+    .toSorted(inListOrder);
+  const rest =
+    after === null ? matching : matching.filter((patient) => inListOrder(patient, after) > 0);
+  const page = rest.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    ok: true,
+    total: matching.length,
+    patients: page.map((patient) => toSummary(patient)),
+    next: last === undefined || rest.length <= limit ? null : { name: last.name, id: last.id },
+  };
 }
+
+/** Patients by any part of a name, an address or a number, a page at a time. */
+export const searchPatients = readerOf({
+  action: "patients.search",
+  input: patientSearchInputSchema,
+  invalid: { ok: false, code: "invalid_command" },
+  assemble: assembleSearch,
+  shows: ({ patients }) => ({ count: patients.length }),
+});
 
 /* One patient's record. */
 
@@ -239,17 +235,10 @@ async function assembleRecord(
 }
 
 /** One patient: who they are, what changed, their requests, and their visits latest first. */
-export async function readPatient(
-  actor: Pick<Actor, "id">,
-  input: z.input<typeof patientReadInputSchema>,
-  reader?: FhirReader,
-): Promise<ReadOutcome> {
-  const parsed = patientReadInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
-  return answerRead<ReadOutcome>(actor, {
-    action: "patient.read",
-    reader,
-    assemble: async (fhir) => assembleRecord(fhir, parsed.data),
-    shows: (answer) => (answer.ok ? { about: `Patient/${parsed.data.patientId}` } : null),
-  });
-}
+export const readPatient = readerOf({
+  action: "patient.read",
+  input: patientReadInputSchema,
+  invalid: { ok: false, code: "invalid_command" },
+  assemble: assembleRecord,
+  shows: (_answer, { patientId }) => ({ about: `Patient/${patientId}` }),
+});

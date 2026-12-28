@@ -254,6 +254,5 @@ export const readSchedulingSettings = async (
     action: "schedule.settings",
     reader,
     assemble: async (fhir) => assemble(fhir, actor),
-    shows: (answer) =>
-      answer.ok && answer.needsNewTime.length > 0 ? { count: answer.needsNewTime.length } : null,
+    shows: ({ needsNewTime }) => (needsNewTime.length > 0 ? { count: needsNewTime.length } : null),
   });
