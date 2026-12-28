@@ -85,10 +85,7 @@
    and the command keeps its stroke beneath the ring. */
 .wgi-cmd:focus-visible {
   --tw-ring-shadow: 0 0 #0000;
-  box-shadow:
-    var(--wgi-cmd-edge),
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+  box-shadow: var(--wgi-cmd-edge), var(--portal-focus-ring);
 }
 
 /* ---------- Reduced motion: gentler, never zero comprehension ---------- */

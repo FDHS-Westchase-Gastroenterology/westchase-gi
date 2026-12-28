@@ -179,10 +179,6 @@
     transform var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-dayview-block:has(.wgi-dayview-block-open:active) {
-  transform: scale(0.98);
-}
-
 /* The whole block opens its card; Check in rides on top of it. */
 .wgi-dayview-block-open {
   position: absolute;
@@ -319,10 +315,7 @@
 
 /* The focused block wears the portal ring on its own corners. */
 .wgi-dayview-block:has(:focus-visible) {
-  box-shadow:
-    var(--wgi-card-shadow),
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+  box-shadow: var(--wgi-card-shadow), var(--portal-focus-ring);
 }
 
 /* Check in: a pill on the block's right, from an hour before the visit
@@ -560,15 +553,9 @@
     transform var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-dayview-open:active {
-  transform: scale(0.98);
-}
-
 .wgi-dayview-open:focus-visible {
   outline: none;
-  box-shadow:
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+  box-shadow: var(--portal-focus-ring);
 }
 
 .wgi-dayview-open-disc {
@@ -737,15 +724,9 @@
     transform var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-dayview-hint-button:active {
-  transform: scale(0.98);
-}
-
 .wgi-dayview-hint-button:focus-visible {
   outline: none;
-  box-shadow:
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+  box-shadow: var(--portal-focus-ring);
 }
 
 .wgi-dayview-off {
@@ -800,10 +781,6 @@
   transition:
     background-color var(--motion-fast-duration) var(--motion-standard),
     transform var(--motion-fast-duration) var(--motion-standard);
-}
-
-.wgi-shortcuts-close:active {
-  transform: scale(0.98);
 }
 
 .wgi-shortcuts-close:focus-visible {

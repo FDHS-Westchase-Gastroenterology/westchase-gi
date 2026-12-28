@@ -115,10 +115,6 @@
   }
 }
 
-.wgi-visit:active {
-  transform: scale(0.98);
-}
-
 .wgi-visit-icon {
   width: 1.125rem;
   height: 1.125rem;
@@ -261,13 +257,5 @@
   .wgi-visit,
   .wgi-visit[data-today] {
     border-color: CanvasText;
-  }
-}
-
-/* ---------- Reduced motion ---------- */
-
-@media (prefers-reduced-motion: reduce) {
-  .wgi-visit:active {
-    transform: none;
   }
 }

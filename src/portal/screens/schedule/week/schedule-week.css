@@ -84,10 +84,6 @@
   background-color: var(--wgi-hover);
 }
 
-.wgi-week-trigger:active {
-  transform: scale(0.98);
-}
-
 .wgi-week-trigger-chevron {
   flex: none;
   color: var(--wgi-muted-ink);
@@ -257,9 +253,7 @@
 
 .wgi-week-day-date:focus-visible {
   outline: none;
-  box-shadow:
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+  box-shadow: var(--portal-focus-ring);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -400,11 +394,6 @@
     background-color var(--motion-fast-duration) var(--motion-standard),
     border-color var(--motion-fast-duration) var(--motion-standard),
     transform var(--motion-fast-duration) var(--motion-standard);
-}
-
-.wgi-week-cell:active,
-.wgi-week-open:active {
-  transform: scale(0.98);
 }
 
 .wgi-week-grid[data-compare] :is(.wgi-week-cell, .wgi-week-open) {
@@ -567,23 +556,19 @@
 /* The portal's focus ring, on the cell's own corners. */
 .wgi-schedule :is(.wgi-week-cell, .wgi-week-open, .wgi-week-trigger):focus-visible {
   outline: none;
-  box-shadow:
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+  box-shadow: var(--portal-focus-ring);
 }
 
 .wgi-week-cell:is([data-state="upcoming"], [data-state="here"]):focus-visible {
   box-shadow:
     inset 3px 0 var(--color-navy-600),
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+    var(--portal-focus-ring);
 }
 
 .wgi-week-cell[data-state="here"]:focus-visible {
   box-shadow:
     inset 3px 0 var(--color-teal-600),
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+    var(--portal-focus-ring);
 }
 
 /* Open times: a dashed mint edge and a plus disc; pointed at, the edge
@@ -886,10 +871,6 @@
   background: var(--color-slate-100);
 }
 
-.wgi-week-card-more:active {
-  transform: scale(0.98);
-}
-
 /* Open full record sits under a hairline that runs edge to edge: 16 below
    the commands, 11 above its words and 13 below them. */
 .wgi-week-card-foot {
@@ -1140,11 +1121,6 @@
   min-height: 2.25rem;
   font-size: 0.8125rem;
   font-weight: 600;
-}
-
-.wgi-week-card-time:active,
-.wgi-week-card-patient:active {
-  transform: scale(0.98);
 }
 
 /* The patient the arrows or the pointer rest on (ui/combobox). Focus

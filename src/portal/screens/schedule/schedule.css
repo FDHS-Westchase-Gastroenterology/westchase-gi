@@ -55,10 +55,6 @@
     transform var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-schedule-arrow:not(:disabled):active {
-  transform: scale(0.98);
-}
-
 .wgi-schedule-arrow:disabled {
   color: var(--wgi-chip-stroke);
   background: none;
@@ -79,10 +75,6 @@
   transition:
     background-color var(--motion-fast-duration) var(--motion-standard),
     transform var(--motion-fast-duration) var(--motion-standard);
-}
-
-.wgi-schedule-today:active {
-  transform: scale(0.98);
 }
 
 /* The patient search (issue #356, schedule-search.tsx): shared pill chrome in
@@ -466,9 +458,7 @@
 }
 
 .wgi-day:focus-visible {
-  box-shadow:
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+  box-shadow: var(--portal-focus-ring);
 }
 
 /* ---------- Legend ---------- */

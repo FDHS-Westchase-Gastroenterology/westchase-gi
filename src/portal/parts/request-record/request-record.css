@@ -446,10 +446,7 @@
   /* A keyboard open focuses the sheet: the ring stacks on the lift rather
      than replacing it. */
   .wgi-sheet:focus-visible {
-    box-shadow:
-      0 0 0 2px var(--portal-surface, #fff),
-      0 0 0 4px var(--color-teal),
-      var(--wgi-sheet-shadow);
+    box-shadow: var(--portal-focus-ring), var(--wgi-sheet-shadow);
   }
 }
 

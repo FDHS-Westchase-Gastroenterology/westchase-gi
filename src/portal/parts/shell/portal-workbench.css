@@ -1659,10 +1659,7 @@
 
 .wgi-glass-sheet [data-glass]:focus-visible {
   outline: none;
-  box-shadow:
-    var(--wgi-glass-button-edge),
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+  box-shadow: var(--wgi-glass-button-edge), var(--portal-focus-ring);
 }
 
 .wgi-glass-sheet [data-glass="secondary"] {

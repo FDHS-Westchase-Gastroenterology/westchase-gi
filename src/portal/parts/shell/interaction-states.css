@@ -40,9 +40,7 @@
   ):focus-visible,
 .wgi-sheet:focus-visible {
   outline: none;
-  box-shadow:
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+  box-shadow: var(--portal-focus-ring);
 }
 
 /* ---------- Press: one shared small-button feedback ----------
@@ -64,13 +62,36 @@
 .wgi-empty-clear:active,
 .wgi-sheet-close:active,
 .wgi-sheet-call:active,
+.wgi-visit:active {
+  transform: scale(0.98);
+
+  /* Gentler, never zero comprehension: the press keeps its tint and loses the scale. */
+  @media (prefers-reduced-motion: reduce) {
+    transform: none;
+  }
+}
+
 .wgi-booking-cal
   [data-slot="calendar-day"]:active:not([data-disabled])
   > [data-slot="calendar-day-face"],
 .wgi-booking-action:active:enabled,
 .wgi-day-time:active:not([data-disabled]),
 .wgi-day-use:active,
-.wgi-day-enter:active {
+.wgi-day-enter:active,
+.wgi-schedule-arrow:not(:disabled):active,
+.wgi-schedule-today:active,
+.wgi-week-trigger:active,
+.wgi-week-cell:active,
+.wgi-week-open:active,
+.wgi-week-card-more:active,
+.wgi-week-card-time:active,
+.wgi-week-card-patient:active,
+.wgi-dayview-block:has(.wgi-dayview-block-open:active),
+.wgi-dayview-open:active,
+.wgi-dayview-hint-button:active,
+.wgi-shortcuts-close:active,
+.wgi-activity-chip:active,
+.wgi-activity-pick:active {
   transform: scale(0.98);
 }
 
@@ -84,27 +105,5 @@
 
   50% {
     opacity: 0.55;
-  }
-}
-
-/* ---------- Reduced motion: gentler, never zero comprehension ---------- */
-
-@media (prefers-reduced-motion: reduce) {
-  /* The shared small-button press keeps its tint and loses the scale. */
-  .wgi-add-filter:active,
-  .wgi-sug:active,
-  .wgi-pill-remove:active,
-  .appt-line-trigger:active,
-  .wgi-editor-dim:active,
-  .wgi-editor-apply:active:enabled,
-  .wgi-record-save:active:enabled,
-  .wgi-time-trigger:active:enabled,
-  .wgi-record-follow > [data-slot="toggle"]:active:not([data-disabled]),
-  .wgi-record-call:active,
-  .wgi-record-close:active,
-  .wgi-empty-clear:active,
-  .wgi-sheet-close:active,
-  .wgi-sheet-call:active {
-    transform: none;
   }
 }
