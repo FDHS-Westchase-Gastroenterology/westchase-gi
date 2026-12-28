@@ -302,7 +302,6 @@
   top: 0;
   z-index: 1;
   height: var(--wgi-head-h);
-  border: 0;
   border-bottom: 1px solid var(--wgi-rule);
   background: var(--wgi-surface);
   padding: 0 1rem;
@@ -494,10 +493,7 @@ a.appt-phone {
   height: 2rem;
   align-items: center;
   justify-content: center;
-  border: 0;
   border-radius: var(--radius-sm);
-  background: transparent;
-  padding: 0;
   color: var(--color-line-3);
   cursor: pointer;
   outline: none;
@@ -545,7 +541,6 @@ a.appt-phone {
   height: auto;
   border-radius: 6px;
   background: var(--wgi-track);
-  padding: 0;
   transition: opacity var(--motion-base-duration) var(--motion-standard);
 }
 

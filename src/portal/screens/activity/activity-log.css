@@ -48,7 +48,6 @@
   display: inline-flex;
   height: 2.125rem;
   min-width: 0;
-  box-sizing: border-box;
   align-items: center;
   gap: 0.375rem;
   padding: 0 0.875rem;
@@ -56,7 +55,6 @@
   border-radius: 999px;
   background: #fff;
   color: var(--wgi-name-ink);
-  font-family: inherit;
   font-size: 0.9375rem;
   font-weight: 500;
   white-space: nowrap;
@@ -102,17 +100,12 @@
 }
 
 .wgi-activity-hidden {
-  margin: 0;
   color: var(--wgi-muted-ink);
   font-size: 0.875rem;
 }
 
 .wgi-activity-clear {
-  padding: 0;
-  border: 0;
-  background: none;
   color: var(--color-navy-800);
-  font: inherit;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -138,7 +131,6 @@
 }
 
 .wgi-activity-band {
-  margin: 0;
   padding: 0.6875rem 1.25rem;
   border-bottom: 1px solid var(--wgi-rule);
   background: var(--wgi-band);
@@ -149,12 +141,6 @@
   letter-spacing: 0.66px;
   line-height: 1.2;
   text-transform: uppercase;
-}
-
-.wgi-activity-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .wgi-activity-row + .wgi-activity-row {
@@ -169,15 +155,11 @@
   display: grid;
   width: 100%;
   min-height: 3.75rem;
-  box-sizing: border-box;
   align-items: center;
   grid-template-columns: 2rem minmax(0, 1fr) auto 0.875rem;
   gap: 1rem;
   padding: 0.75rem 1.25rem;
-  border: 0;
-  background: none;
   color: var(--wgi-name-ink);
-  font: inherit;
   text-align: start;
   cursor: pointer;
   transition: background-color var(--motion-fast-duration) var(--motion-standard);
@@ -244,7 +226,6 @@
 
 .wgi-activity-change {
   width: min(35rem, 100%);
-  margin: 0;
   border: 1px solid var(--wgi-rule);
   border-radius: 12px;
   background: #fff;
@@ -290,7 +271,6 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin: 0;
   color: var(--wgi-muted-ink);
   font-size: 0.8125rem;
 }
@@ -316,15 +296,10 @@
 .wgi-activity-end {
   display: flex;
   justify-content: center;
-  margin: 0;
   padding: 1rem 1.25rem 1.25rem;
   border-top: 1px solid var(--wgi-rule);
   color: var(--wgi-muted-ink);
   font-size: 0.875rem;
-}
-
-.wgi-activity-more-error {
-  margin: 0;
 }
 
 .wgi-activity-empty {
@@ -367,7 +342,6 @@
 
 .wgi-activity-dates {
   width: min(30.6875rem, calc(100vw - 1.5rem));
-  padding: 0;
   overflow: hidden;
   border: 1px solid var(--wgi-rule);
   border-radius: 16px;
@@ -397,16 +371,12 @@
   display: flex;
   width: 10rem;
   height: 2.125rem;
-  box-sizing: border-box;
   align-items: center;
   justify-content: space-between;
-  margin: 0;
   padding: 0 0.625rem 0 0.75rem;
-  border: 0;
   border-radius: 8px;
   background: none;
   color: var(--wgi-name-ink);
-  font-family: inherit;
   font-size: 0.875rem;
   font-weight: 400;
   text-align: start;

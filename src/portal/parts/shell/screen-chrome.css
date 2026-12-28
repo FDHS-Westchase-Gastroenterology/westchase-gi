@@ -36,7 +36,6 @@
 .wgi-activity-title,
 .wgi-flyers-title,
 .wgi-help-title {
-  margin: 0;
   color: var(--wgi-name-ink);
   font-family: var(--font-body), Arial, sans-serif;
   font-size: 2.25rem;
@@ -50,7 +49,6 @@
 .wgi-help-search {
   display: flex;
   height: 2.625rem;
-  box-sizing: border-box;
   align-items: center;
   gap: 0.5rem;
   padding: 0 0.875rem;

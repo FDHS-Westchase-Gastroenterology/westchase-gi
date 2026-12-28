@@ -26,7 +26,6 @@
   width: 33.5rem;
   max-height: var(--available-height, 40rem);
   overflow: auto;
-  padding: 0;
   grid-template-columns: 13.5rem minmax(0, 1fr);
   grid-template-rows: minmax(max-content, 1fr) auto;
   grid-template-areas:
@@ -103,10 +102,7 @@
   height: 2rem;
   align-items: center;
   justify-content: center;
-  border: 0;
   border-radius: var(--btn-radius);
-  background: none;
-  padding: 0;
   color: var(--wgi-muted-ink);
   cursor: pointer;
   transition:
@@ -128,7 +124,6 @@
 }
 
 .wgi-record-name {
-  margin: 0;
   padding-right: 1.75rem;
   color: var(--wgi-name-ink);
   font-size: var(--wgi-card-name-size);
@@ -145,7 +140,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  margin: 0;
   color: var(--wgi-name-ink);
   font-size: var(--pt-xs);
   font-weight: 600;
@@ -164,7 +158,6 @@
 }
 
 .wgi-record-pref {
-  margin: 0;
   color: var(--wgi-muted-ink);
   font-size: var(--pt-xs);
 }
@@ -232,7 +225,6 @@
   align-items: center;
   gap: 0.625rem;
   min-height: 2.479rem;
-  border: 0;
   border-radius: var(--radius-sm);
   padding: 0 0.4375rem;
   background: none;
@@ -285,7 +277,6 @@
 .wgi-answer [data-slot="radio"] {
   width: 1rem;
   height: 1rem;
-  border: 0;
   background: var(--wgi-surface);
   box-shadow: inset 0 0 0 1px var(--wgi-muted-ink);
 }
@@ -377,12 +368,9 @@
   align-items: center;
   gap: 0.25rem;
   margin-left: -0.375rem;
-  border: 0;
   border-radius: var(--radius-sm);
-  background: none;
   padding: 0.375rem;
   color: var(--wgi-cmd-primary);
-  font-family: inherit;
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
@@ -434,7 +422,6 @@
    is a full-height edge sheet: flush to the viewport's right edge, a
    hairline and a spill. */
 .wgi-sheet {
-  box-sizing: border-box;
   /* 542px wide on the list surface (node 72:627), and never the whole
      viewport when there is no sidebar column to stop at. */
   width: min(33.875rem, 94vw);
@@ -528,7 +515,6 @@
 
 /* The small uppercase label every section's heading carries. */
 .wgi-sheet-label {
-  margin: 0;
   color: var(--wgi-label-ink);
   font-size: 0.6875rem;
   font-weight: 700;
@@ -544,9 +530,7 @@
   margin: -0.375rem -0.5rem -0.375rem 0;
   align-items: center;
   justify-content: center;
-  border: 0;
   border-radius: var(--wgi-cmd-radius);
-  background: none;
   color: var(--wgi-muted-ink);
   cursor: pointer;
   transition:
@@ -562,7 +546,6 @@
 }
 
 .wgi-sheet-name {
-  margin: 0;
   color: var(--wgi-name-ink);
   font-family: var(--font-body);
   font-size: 1.375rem;
@@ -653,7 +636,6 @@
 
 .wgi-sheet-section {
   flex: none;
-  margin: 0;
 }
 
 .wgi-sheet-section > .wgi-sheet-label,
@@ -662,7 +644,6 @@
 }
 
 .wgi-sheet-empty {
-  margin: 0;
   color: var(--wgi-muted-ink);
   font-size: var(--pt-sm);
   line-height: 1.25rem;
@@ -671,14 +652,12 @@
 /* The patient's own words behind a quote rule, line breaks kept, two
    lines until "Show all" opens them in place. */
 .wgi-sheet-message {
-  margin: 0;
   border-left: 2px solid var(--wgi-chip-stroke);
   padding-left: 0.875rem;
 }
 
 .wgi-sheet-message > p {
   display: -webkit-box;
-  margin: 0;
   overflow: hidden;
   color: var(--wgi-name-ink);
   font-size: 0.9375rem;
@@ -696,10 +675,7 @@
 
 .wgi-sheet-more {
   margin-top: 0.375rem;
-  border: 0;
   border-radius: 3px;
-  background: none;
-  padding: 0;
   color: var(--wgi-link-ink);
   font-size: 0.8125rem;
   font-weight: 600;
@@ -718,7 +694,6 @@
 
 /* The latest staff note: a tinted block, the note and its byline. */
 .wgi-sheet-note {
-  margin: 0;
   border-radius: 8px;
   background: var(--wgi-band);
   padding: 0.75rem 0.875rem;
@@ -829,7 +804,6 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  margin: 0;
   background: var(--wgi-surface);
   padding: 0.5rem 0 0.25rem 1.625rem;
   color: var(--wgi-muted-ink);
@@ -861,8 +835,6 @@
 
 .wgi-history-rows {
   margin: 0 -0.5rem;
-  padding: 0;
-  list-style: none;
 }
 
 /* A line per event, a note's up to two: the icon in the rail, level with
@@ -877,12 +849,10 @@
   gap: 0.625rem;
   width: 100%;
   min-height: 1.875rem;
-  border: 0;
   border-radius: 6px;
   background: var(--wgi-row-fill);
   padding: 0.3125rem 0.5rem;
   color: var(--wgi-name-ink);
-  font: inherit;
   font-size: 0.875rem;
   line-height: 1.25rem;
   text-align: left;
@@ -1037,7 +1007,6 @@
 }
 
 .wgi-history-body {
-  margin: 0;
   color: var(--wgi-name-ink);
   font-size: 0.9375rem;
   font-weight: 600;
@@ -1048,7 +1017,6 @@
 /* A long note scrolls in place and stops at its ends. */
 .wgi-history-note {
   max-height: 13.75rem;
-  margin: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: 4px;
@@ -1101,9 +1069,7 @@
   gap: 0.5rem;
   width: calc(100% + 1rem);
   margin: -0.375rem -0.5rem;
-  border: 0;
   border-radius: 6px;
-  background: none;
   padding: 0.375rem 0.5rem 0.375rem 0.125rem;
   text-align: left;
   cursor: pointer;
@@ -1192,7 +1158,6 @@
   display: grid;
   grid-template-columns: 6.875rem minmax(0, 1fr);
   column-gap: 0.75rem;
-  margin: 0;
   padding: 0.75rem 0 0 1.625rem;
 }
 
@@ -1261,14 +1226,12 @@
 }
 
 .wgi-sheet-state-title {
-  margin: 0;
   color: var(--color-ink);
   font-size: var(--pt-sm);
   font-weight: 700;
 }
 
 .wgi-sheet-state-note {
-  margin: 0;
   color: var(--color-muted-ink);
   font-size: var(--pt-sm);
 }

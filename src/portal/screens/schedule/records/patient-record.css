@@ -35,7 +35,6 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
-  margin: 0;
   color: var(--wgi-name-ink);
   font-size: 0.875rem;
   line-height: 1.25rem;
@@ -81,9 +80,6 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 /* A visit: the calendar, its when over its with, and the word at the
@@ -177,9 +173,6 @@
 .wgi-clinical-list {
   display: flex;
   flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .wgi-clinical-item {
@@ -216,7 +209,6 @@
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  margin: 0;
   border: 1px dashed var(--color-line-2);
   border-radius: 8px;
   padding: 0.75rem 0.875rem;
