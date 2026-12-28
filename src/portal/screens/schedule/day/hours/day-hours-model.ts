@@ -83,7 +83,17 @@ function windowsOf(windows: readonly HoursWindow[]): HoursWindow[] {
 }
 
 export function sameWindows(a: readonly HoursWindow[], b: readonly HoursWindow[]): boolean {
-  return JSON.stringify(windowsOf(a)) === JSON.stringify(windowsOf(b));
+  const left = windowsOf(a);
+  const right = windowsOf(b);
+  return (
+    left.length === right.length &&
+    left.every(
+      (window, index) =>
+        window.locationId === right[index]?.locationId &&
+        window.openMinute === right[index]?.openMinute &&
+        window.closeMinute === right[index]?.closeMinute,
+    )
+  );
 }
 
 export function baselineOf(
@@ -192,6 +202,7 @@ export function switchedOn(
   return days.find((windows) => windows.length > 0) ?? [];
 }
 
+/** Moves only the hours still ahead to another office; callers preserve past intervals via keepPast. */
 export function movedTo(
   windows: readonly HoursWindow[],
   locationId: string,
@@ -393,13 +404,15 @@ export function keepChoice(
     };
   const now = endsOf(draft);
   const was = endsOf(settled);
-  const moved = was.filter(
-    (end, at) => end.minute !== now[at]?.minute || end.locationId !== now[at].locationId,
-  );
-  const only = was.length === now.length && moved.length === 1 ? moved.at(0) : undefined;
-  if (only !== undefined) {
-    const clock = clockOf(only.minute);
-    return { button: `Keep ${clock}`, phrase: `keep the ${only.side} at ${clock}` };
+  if (was.length === now.length) {
+    const moved = was.filter(
+      (end, at) => end.minute !== now[at]?.minute || end.locationId !== now[at]?.locationId,
+    );
+    const only = moved.length === 1 ? moved.at(0) : undefined;
+    if (only !== undefined) {
+      const clock = clockOf(only.minute);
+      return { button: `Keep ${clock}`, phrase: `keep the ${only.side} at ${clock}` };
+    }
   }
   return { button: "Keep the hours", phrase: "keep the hours as they were" };
 }

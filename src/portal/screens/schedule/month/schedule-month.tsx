@@ -24,17 +24,14 @@ import {
   PopoverTrigger,
 } from "@/design/ui/popover";
 import { useWarmDelay } from "@/design/warm-delay";
-import { noon, weekStartOf } from "@/platform/time/week-calendar";
-import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
+import { noon } from "@/platform/time/week-calendar";
+import { dayHref } from "@/portal/parts/shell/schedule-links";
 import {
   ScheduleDateNav,
   ScheduleToolsWithShortcuts,
   usePendingSection,
 } from "@/portal/screens/schedule/navigation/schedule-toolbar";
-import type {
-  CssVars,
-  ShortcutTargets,
-} from "@/portal/screens/schedule/navigation/schedule-toolbar";
+import type { CssVars } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 
 import { monthHref } from "./schedule-model";
 import type { DayPreview, ScheduleCell, ScheduleMonth } from "./schedule-model";
@@ -203,17 +200,6 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
   const days = view.weeks.flat().filter((cell) => cell.kind !== "blank");
   const cells = new Map(days.map((cell) => [cell.date, cell]));
   const today = days.find((cell) => cell.today)?.date;
-  /* Where D and W go: today in this month, else its first day with hours. */
-  const anchor =
-    today === undefined ? (days.find((cell) => cell.kind !== "closed")?.date ?? null) : null;
-  const targets: ShortcutTargets = {
-    today: "/admin/schedule",
-    next: view.next === null ? null : monthHref(view.next),
-    previous: view.previous === null ? null : monthHref(view.previous),
-    day: dayHref(anchor),
-    week: weekHref(anchor === null ? null : weekStartOf(anchor), []),
-    month: null,
-  };
   const [calendar] = useState(createCalendarController);
   const [controller] = useState(() => createPopoverController<DayPreview>());
   const [focus] = useState(createFocusPress);
@@ -240,9 +226,9 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
           <h1 id={titleId} className="wgi-schedule-title">
             {view.title}
           </h1>
-          <ScheduleDateNav targets={targets} unit="month" />
+          <ScheduleDateNav targets={view.targets} unit="month" />
         </div>
-        <ScheduleToolsWithShortcuts value="month" targets={targets} />
+        <ScheduleToolsWithShortcuts value="month" targets={view.targets} />
       </header>
       <div className="wgi-schedule-surface" style={columns}>
         <Calendar

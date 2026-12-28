@@ -332,7 +332,7 @@ export function HoursEditorDialog({
   const canSave = problems.size === 0 && !sameWeek(next, before);
 
   async function save() {
-    if (!canSave) return;
+    if (conflicts === null && !canSave) return;
     setError(null);
     const command = {
       kind: "set_provider_weekly_hours",

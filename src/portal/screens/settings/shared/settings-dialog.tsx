@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { Button } from "@/design/ui/button";
@@ -265,13 +265,16 @@ export function EditorSheet({
     onBack?: (() => void) | undefined;
   }>) {
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
 
   async function submit() {
-    if (!valid) return;
+    if (!valid || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       await onSubmit();
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -298,7 +301,12 @@ export function EditorSheet({
               Back
             </Button>
           )}
-          <Button type="submit" data-glass="primary" disabled={!valid || busy}>
+          <Button
+            type="submit"
+            data-glass="primary"
+            disabled={!valid || busy}
+            aria-busy={busy || undefined}
+          >
             {busy ? busyLabel : submitLabel}
           </Button>
         </>

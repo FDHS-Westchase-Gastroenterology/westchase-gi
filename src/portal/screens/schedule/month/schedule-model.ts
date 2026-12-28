@@ -8,8 +8,10 @@ import {
   practiceDate,
   practiceTime,
   SHORT_WEEKDAYS,
+  weekStartOf,
 } from "@/platform/time/week-calendar";
-import { dayHref } from "@/portal/parts/shell/schedule-links";
+import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
+import type { ShortcutTargets } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 
 /* The Schedule's month view (Figma Ypf9ohpRcGWF5C9T9bSvWW, section 08,
    S1), built on the server from one month summary so SSR and hydration
@@ -75,6 +77,7 @@ export interface ScheduleMonth {
   readonly title: string;
   readonly previous: string | null;
   readonly next: string | null;
+  readonly targets: ShortcutTargets;
   readonly columns: readonly ScheduleColumn[];
   readonly weeks: readonly (readonly ScheduleCell[])[];
 }
@@ -178,11 +181,24 @@ export function scheduleMonthFor(summary: MonthSummary): ScheduleMonth {
     cells.push({ kind: "blank", key: `tail-${index}` });
   const weeks: ScheduleCell[][] = [];
   for (let start = 0; start < cells.length; start += 7) weeks.push(cells.slice(start, start + 7));
+  const previous = shiftMonth(month, -1);
+  const next = shiftMonth(month, 1);
+  /* Where D and W go: today in this month, else its first day with hours. */
+  const hasToday = days.some((day) => day.date === today);
+  const anchor = hasToday ? null : (days.find((day) => day.status !== "closed")?.date ?? null);
   return {
     month,
     title: monthTitle(`${month}-01`),
-    previous: shiftMonth(month, -1),
-    next: shiftMonth(month, 1),
+    previous,
+    next,
+    targets: {
+      today: "/admin/schedule",
+      next: next === null ? null : monthHref(next),
+      previous: previous === null ? null : monthHref(previous),
+      day: dayHref(anchor),
+      week: weekHref(anchor === null ? null : weekStartOf(anchor), []),
+      month: null,
+    },
     columns,
     weeks,
   };

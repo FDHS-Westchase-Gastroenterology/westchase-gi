@@ -25,8 +25,10 @@ export interface VisitGroups {
 }
 
 /** The visits split at the start of the practice's today. */
-export function visitGroups(visits: readonly PatientVisit[]): VisitGroups {
-  const today = practiceDate(new Date());
+export function visitGroups(
+  visits: readonly PatientVisit[],
+  today: string = practiceDate(new Date()),
+): VisitGroups {
   const upcoming: PatientVisit[] = [];
   const earlier: PatientVisit[] = [];
   for (const visit of visits) {
@@ -39,13 +41,16 @@ export function visitGroups(visits: readonly PatientVisit[]): VisitGroups {
 }
 
 /** True when the visit is on the practice's today. */
-export function isToday(visit: Readonly<PatientVisit>): boolean {
-  return visitDate(visit) === practiceDate(new Date());
+export function isToday(
+  visit: Readonly<PatientVisit>,
+  today: string = practiceDate(new Date()),
+): boolean {
+  return visitDate(visit) === today;
 }
 
 /** "Today", else "Tue, Oct 20". */
-function visitDay(visit: Readonly<PatientVisit>): string {
-  return isToday(visit) ? "Today" : cardDay(visit.startsAt);
+function visitDay(visit: Readonly<PatientVisit>, today: string): string {
+  return isToday(visit, today) ? "Today" : cardDay(visit.startsAt);
 }
 
 /** The visit's practice date, the day the schedule moves to. */
@@ -54,13 +59,19 @@ export function visitDate(visit: Readonly<PatientVisit>): string {
 }
 
 /** "Today · 11:00 AM – 12:00 PM", "Tue, Oct 20 · 9:00 – 10:00 AM". */
-export function visitWhen(visit: Readonly<PatientVisit>): string {
-  return `${visitDay(visit)} · ${timeRange(visit.startsAt, visit.endsAt)}`;
+export function visitWhen(
+  visit: Readonly<PatientVisit>,
+  today: string = practiceDate(new Date()),
+): string {
+  return `${visitDay(visit, today)} · ${timeRange(visit.startsAt, visit.endsAt)}`;
 }
 
 /** "Today, 11:00 AM with Dr. Awad · Tampa": the patient's next visit, under the name. */
-export function nextVisit(visit: Readonly<PatientVisit>): string {
-  return `${visitDay(visit)}, ${practiceTime(visit.startsAt)} with ${shortName(visit.providerName)} · ${visit.locationName}`;
+export function nextVisit(
+  visit: Readonly<PatientVisit>,
+  today: string = practiceDate(new Date()),
+): string {
+  return `${visitDay(visit, today)}, ${practiceTime(visit.startsAt)} with ${shortName(visit.providerName)} · ${visit.locationName}`;
 }
 
 /** "Dr. Amir Awad · Tampa · Follow-up". */
@@ -77,8 +88,11 @@ const VISIT_WORD = {
 } as const satisfies Record<PatientVisit["status"], string>;
 
 /** The word on a visit's right; today's visit offers its place on the schedule instead. */
-export function visitWord(visit: Readonly<PatientVisit>): string | null {
-  return isToday(visit) ? null : VISIT_WORD[visit.status];
+export function visitWord(
+  visit: Readonly<PatientVisit>,
+  today: string = practiceDate(new Date()),
+): string | null {
+  return isToday(visit, today) ? null : VISIT_WORD[visit.status];
 }
 
 /** "Not booked yet. Prefers either office, any time." — the request

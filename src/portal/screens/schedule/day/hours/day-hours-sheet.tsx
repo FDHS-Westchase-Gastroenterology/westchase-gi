@@ -319,8 +319,9 @@ function useHoursEditor(
     window.clearTimeout(waiting.current.get(line));
     setLive(null);
     setError(null);
-    amend(line, { draft: windows, check: undefined });
-    if (sameWindows(windows, baselineOf(provider, scope))) return;
+    const reverting = sameWindows(windows, baselineOf(provider, scope));
+    amend(line, { draft: windows, check: undefined, ...(reverting ? { settled: windows } : {}) });
+    if (reverting) return;
     answer({ state: "checking" });
     waiting.current.set(
       line,
@@ -348,7 +349,11 @@ function useHoursEditor(
           check: { state: "conflict", conflicts: refused.outcome.conflicts },
         });
       if (saved.length === 0) {
-        setError(failure ?? SEND_FAILED);
+        if (failure !== null) setError(failure);
+        else {
+          refresh();
+          setOpen(false);
+        }
         return;
       }
       refresh();
@@ -383,6 +388,7 @@ function useHoursEditor(
     error,
     ready,
     chooseScope: (next: DayHoursScope) => {
+      if (saving) return;
       setLive(null);
       setError(null);
       setScope(next);
@@ -432,7 +438,7 @@ function HoursSheet({
   });
 
   return (
-    <Dialog closeOnOutsidePress={false} {...editor.dialog}>
+    <Dialog dismissible={!editor.saving} closeOnOutsidePress={false} {...editor.dialog}>
       <PortalDialogContent className="wgi-hours-sheet">
         <HoursSheetContext value={editor}>
           <header className="wgi-hours-head">
@@ -466,7 +472,7 @@ function HoursSheet({
 }
 
 function ScopeBand() {
-  const { hours, scope, chooseScope } = useHoursSheet();
+  const { hours, scope, saving, chooseScope } = useHoursSheet();
   const line = scopeLine(scope, hours);
   return (
     <div className="wgi-hours-scope">
@@ -474,6 +480,7 @@ function ScopeBand() {
         aria-label="Which days"
         options={scopeOptions(longDay(hours.weekday))}
         value={scope}
+        disabled={saving}
         className="wgi-hours-scope-switch"
         onValueChange={chooseScope}
       />
@@ -526,7 +533,9 @@ function HoursFoot() {
         </p>
       )}
       <div className="wgi-hours-actions">
-        <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+        <DialogClose disabled={saving} render={<Button variant="outline" />}>
+          Cancel
+        </DialogClose>
         <Button disabled={!ready} aria-busy={saving || undefined} onClick={save}>
           {saving ? "Saving…" : saveLabel(scope, hours)}
         </Button>

@@ -329,7 +329,7 @@ export function AppointmentForm({ locale, dict, submission }: Readonly<Appointme
   function settle(outcome: SendOutcome) {
     submittingRef.current = false;
     if (outcome.kind === "saved") {
-      trackOn("form_success", pathname, locale);
+      trackOn("form_success", sourcePath, locale);
       setStatus("success");
       return;
     }
@@ -339,7 +339,7 @@ export function AppointmentForm({ locale, dict, submission }: Readonly<Appointme
       return;
     }
     const [problem, event] = PROBLEMS[outcome.kind];
-    trackOn(event, pathname, locale);
+    trackOn(event, sourcePath, locale);
     if (problem === "unknown") unresolvedRef.current = true;
     if (problem === "expired" && unresolvedRef.current) {
       setStatus("unclear");
@@ -361,7 +361,7 @@ export function AppointmentForm({ locale, dict, submission }: Readonly<Appointme
 
     submittingRef.current = true;
     setStatus("submitting");
-    trackOn("form_submit", pathname, locale);
+    trackOn("form_submit", sourcePath, locale);
     settle(await sendRequest(payloadOf(data, locale, sourcePath)));
   }
 

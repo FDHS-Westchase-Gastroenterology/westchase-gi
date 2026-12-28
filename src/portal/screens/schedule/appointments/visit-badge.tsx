@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import type { ComponentProps } from "react";
 
 import { Badge } from "@/design/ui/badge";
 import type { WeekAppointmentStatus } from "@/domains/scheduling/contract/appointment-card";
@@ -16,7 +17,11 @@ const VISIT_BADGE = {
   cancelled: { label: "Cancelled", variant: "quiet", paint: "wgi-badge-closed" },
 } as const satisfies Record<
   WeekAppointmentStatus,
-  Readonly<Record<"label" | "variant" | "paint", string>>
+  {
+    readonly label: string;
+    readonly variant: ComponentProps<typeof Badge>["variant"];
+    readonly paint: string;
+  }
 >;
 
 /** A visit's status, in the paint Home's badges wear. */
