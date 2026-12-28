@@ -7,7 +7,6 @@ import { readPolicies } from "../operator/definitions";
 import { seedProject } from "../seeds/practice";
 import type { Finding } from "./compare";
 import { importAll } from "./import";
-import type { Importing } from "./import";
 import type { Source } from "./source";
 
 /* Moves an export into a Medplum that exists only in this process, with the same rules, profiles
@@ -17,26 +16,21 @@ import type { Source } from "./source";
 const NOWHERE = "http://127.0.0.1:1/";
 
 /** Fills an empty server in this process. Its writes stay held. */
-export async function importLocally(
-  server: LocalMedplum,
-  importing: Omit<Importing, "connection">,
+export async function rehearseImport(
+  source: Source,
+  now: Date,
+  tell: (line: string) => void,
 ): Promise<readonly Finding[]> {
+  const server = new LocalMedplum();
   await seedProject(async (resource) => {
     const stored = await server.admin.createResource(resource);
     if (!isStored(stored)) throw new Error(`${resource.resourceType} was not stored`);
     return stored;
-  }, importing.now);
+  }, now);
   const connection = new MedplumConnection({
     baseUrl: NOWHERE,
     accessToken: server.tokenWith(readPolicies().get("importer")),
     send: async (input, init) => server.handle(new Request(input, init)),
   });
-  return importAll({ ...importing, connection });
+  return importAll({ connection, source, totals: memoryTable(), now, tell });
 }
-
-export const rehearseImport = async (
-  source: Source,
-  now: Date,
-  tell: (line: string) => void,
-): Promise<readonly Finding[]> =>
-  importLocally(new LocalMedplum(), { source, now, tell, totals: memoryTable() });
