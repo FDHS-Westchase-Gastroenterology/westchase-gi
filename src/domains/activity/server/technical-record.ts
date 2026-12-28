@@ -1,11 +1,7 @@
 import "server-only";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
-import {
-  authorEmail,
-  displayNameOrEmail,
-  readStaffDirectory,
-} from "@/domains/staff/server/staff-directory";
+import { readStaffDirectory, staffDisplayName } from "@/domains/staff/server/staff-directory";
 import { asJsonString } from "@/platform/json";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import type { AuditEvent, Stored } from "@/platform/medplum/fhir";
@@ -143,10 +139,7 @@ export async function readTechnicalRecord(
           return {
             id: event.id,
             at: event.occurredAt,
-            actor:
-              "service" in author
-                ? author.service
-                : displayNameOrEmail(staff.names, authorEmail(staff, author)),
+            actor: "service" in author ? author.service : staffDisplayName(staff, author),
             action: event.action,
             entity,
             entityId,

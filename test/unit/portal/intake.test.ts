@@ -3,9 +3,12 @@ import { after, afterEach, before, beforeEach, describe, it, mock } from "node:t
 
 import { toDelivery } from "@/domains/notifications/server/deliveries";
 import { SUBMISSION_FIELD } from "@/domains/requests/contract/intake";
-import { consumeRequestReceipt, processIntake } from "@/domains/requests/server/intake";
+import {
+  consumeRequestReceipt,
+  issueSubmission,
+  processIntake,
+} from "@/domains/requests/server/intake";
 import { toAnswers, toRequester } from "@/domains/requests/server/request-intake";
-import { issueSubmission } from "@/domains/requests/server/submission";
 import { SYSTEM } from "@/platform/medplum/names";
 
 import { openMailSink } from "../../support/mail-sink";

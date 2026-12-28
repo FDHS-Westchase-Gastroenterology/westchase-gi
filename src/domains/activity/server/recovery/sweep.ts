@@ -14,10 +14,9 @@ import { checkpoints, operationLedger } from "@/platform/store/operations";
 import type { Operation } from "@/platform/store/operations";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "@/platform/time/practice-clock";
 
-import { checkCalendar } from "./calendar-checks";
-import { checkEvidence } from "./evidence-checks";
-import { findingName, readCases, toCase } from "./recovery-case";
-import type { Finding, StoredCase } from "./recovery-case";
+import { checkCalendar, checkEvidence } from "./checks";
+import { findingName, readCases, toCase } from "./recovery";
+import type { Finding, StoredCase } from "./recovery";
 
 /* The reconciliation job. It finds out what became of changes that were cut off, and looks for
    records that do not agree. It records what it finds as cases and corrects nothing: it cannot

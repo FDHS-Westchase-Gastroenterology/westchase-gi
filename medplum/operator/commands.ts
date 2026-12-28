@@ -1,9 +1,12 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
-import { disposeRequest, setLegalHold } from "@/domains/requests/server/retention";
+import {
+  disposeRequest,
+  previewRetention,
+  setLegalHold,
+} from "@/domains/requests/server/retention";
 import type { RetentionResult } from "@/domains/requests/server/retention";
-import { previewRetention } from "@/domains/requests/server/retention-preview";
 import { admitAdministrator } from "@/domains/staff/server/operator-access";
 import { connectAs, credentialNames } from "@/platform/medplum/clients";
 import { FhirReader } from "@/platform/medplum/search";

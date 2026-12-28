@@ -2,20 +2,23 @@ import "server-only";
 
 import type { RequestLocation } from "@/domains/practice/request-locations";
 import type { RequestTime } from "@/domains/requests/contract/intake";
-import { presentationStatus, STATUS_STATES } from "@/domains/requests/contract/workflow";
-import type { RequestStatus } from "@/domains/requests/contract/workflow";
+import {
+  ATTENTION_BUCKETS,
+  presentationStatus,
+  STATUS_STATES,
+} from "@/domains/requests/contract/workflow";
+import type { AttentionBucket, RequestStatus } from "@/domains/requests/contract/workflow";
 import { authorEmail } from "@/domains/staff/server/staff-directory";
 import type { StaffDirectory } from "@/domains/staff/server/staff-directory";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import type { FhirReader } from "@/platform/medplum/search";
+import { practiceDayNumber, previousBusinessMorningBoundary } from "@/platform/time/business-time";
 
-import { orderQueueRows } from "./queue-attention";
-import type { AttentiveRow } from "./queue-attention";
 import { readRequesters } from "./request-intake";
 import { fromTask, inStates, isRequest, REQUEST_TASKS } from "./request-task";
 import type { StoredRequest } from "./request-task";
 
-/* The rows of Home's list, and the one row Schedule refreshes after a visit's request changed. */
+/* The rows of Home's list, ordered by attention bucket, and the one row Schedule refreshes. */
 
 export interface QueueRow {
   readonly id: string;
@@ -36,7 +39,66 @@ export interface QueueRow {
 }
 
 /** A queue row in its attention bucket that also knows who last worked it. */
-export type WorkedQueueRow = AttentiveRow<QueueRow> & { readonly lastActivityBy: string | null };
+export type WorkedQueueRow = QueueRow & {
+  readonly bucket: AttentionBucket;
+  readonly lastActivityAt: string | null;
+  readonly lastActivityBy: string | null;
+};
+
+type AttentiveRow = QueueRow & {
+  readonly bucket: AttentionBucket;
+  readonly lastActivityAt: string | null;
+};
+
+const contactedFollowUp = (row: Readonly<QueueRow>): string | null =>
+  row.status === "contacted" ? row.follow_up_at : null;
+
+function assignBucket(
+  row: Readonly<QueueRow>,
+  lastActivityAt: string | null,
+  boundaryMs: number,
+  now: Date,
+): AttentionBucket {
+  if (row.status !== "contacted") return row.status;
+  const followUp = contactedFollowUp(row);
+  if (followUp !== null) {
+    return practiceDayNumber(new Date(followUp)) <= practiceDayNumber(now)
+      ? "follow_up"
+      : "upcoming";
+  }
+  return Date.parse(lastActivityAt ?? row.created_at) < boundaryMs ? "stale" : "upcoming";
+}
+
+function compareWithinBucket(a: Readonly<AttentiveRow>, b: Readonly<AttentiveRow>): number {
+  switch (a.bucket) {
+    case "new":
+      return Date.parse(a.created_at) - Date.parse(b.created_at);
+    case "follow_up":
+      return Date.parse(a.follow_up_at!) - Date.parse(b.follow_up_at!);
+    case "stale":
+      return (
+        Date.parse(a.lastActivityAt ?? a.created_at) - Date.parse(b.lastActivityAt ?? b.created_at)
+      );
+    case "upcoming": {
+      const aFollow = contactedFollowUp(a);
+      const bFollow = contactedFollowUp(b);
+      if (aFollow === null && bFollow === null) {
+        return Date.parse(b.created_at) - Date.parse(a.created_at);
+      }
+      if (aFollow === null) return 1;
+      if (bFollow === null) return -1;
+      return (
+        Date.parse(aFollow) - Date.parse(bFollow) ||
+        Date.parse(b.created_at) - Date.parse(a.created_at)
+      );
+    }
+    case "scheduled":
+    case "closed":
+      return Date.parse(b.created_at) - Date.parse(a.created_at);
+    default:
+      return 0;
+  }
+}
 
 async function rowsOf(
   reader: FhirReader,
@@ -73,13 +135,20 @@ async function worked(
   const activity = new Map(
     requests.flatMap(({ id, activity: last }) => (last === null ? [] : [[id, last] as const])),
   );
-  const ordered = orderQueueRows(
-    // The search order says nothing, so ties inside a bucket fall back to the id.
-    (await rowsOf(reader, requests)).toSorted((a, b) => a.id.localeCompare(b.id)),
-    new Map([...activity].map(([id, { at }]) => [id, at])),
-    now,
-  );
-  return ordered.map((row) => {
+  const boundaryMs = previousBusinessMorningBoundary(now).getTime();
+  // The search order says nothing, so ties inside a bucket fall back to the id.
+  const attentive: AttentiveRow[] = (await rowsOf(reader, requests))
+    .toSorted((a, b) => a.id.localeCompare(b.id))
+    .map((row) => {
+      const lastActivityAt = activity.get(row.id)?.at ?? null;
+      return { ...row, bucket: assignBucket(row, lastActivityAt, boundaryMs, now), lastActivityAt };
+    })
+    .toSorted(
+      (a, b) =>
+        ATTENTION_BUCKETS.indexOf(a.bucket) - ATTENTION_BUCKETS.indexOf(b.bucket) ||
+        compareWithinBucket(a, b),
+    );
+  return attentive.map((row) => {
     const by = activity.get(row.id)?.by ?? null;
     return { ...row, lastActivityBy: by === null ? null : authorEmail(staff, by) };
   });

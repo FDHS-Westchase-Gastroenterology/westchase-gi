@@ -25,9 +25,10 @@ import { token } from "@/platform/medplum/search";
 import type { FhirReader } from "@/platform/medplum/search";
 import { authorRef } from "@/platform/session/member";
 import type { Author } from "@/platform/session/member";
+import { DAY_MS } from "@/platform/time/practice-clock";
 
 import { readRequest, saveRequest } from "./commands";
-import { DISPOSED_REQUEST } from "./request-task";
+import { DISPOSED_REQUEST, fromTask, REQUEST_TASKS } from "./request-task";
 import type { StoredRequest } from "./request-task";
 
 /* Legal holds and early disposal, which only the records custodian's tool can carry out: the
@@ -241,4 +242,75 @@ export async function disposeRequest(
       },
     };
   });
+}
+
+/* Previewing what the practice's retention rules would apply to today. Read-only. */
+
+const UNCONVERTED_DAYS = 180;
+
+interface RetentionPreview {
+  readonly unconverted: readonly string[];
+  readonly converted: readonly string[];
+  readonly held: readonly string[];
+  readonly unclassified: readonly string[];
+  readonly audits: number;
+}
+
+const yearsBefore = (now: Date, years: number) => {
+  const then = new Date(now);
+  then.setUTCFullYear(then.getUTCFullYear() - years);
+  return then.getTime();
+};
+
+const isPast = (at: string | null, limit: number) => at !== null && Date.parse(at) <= limit;
+
+async function countAudits(
+  reader: FhirReader,
+  held: readonly string[],
+  before: string,
+): Promise<number> {
+  const old = { date: `le${before}` };
+  const all = (
+    await reader.some(
+      "AuditEvent",
+      { ...old, type: `${SYSTEM.audit}|business,${SYSTEM.audit}|access` },
+      { count: 1 },
+    )
+  ).total;
+  if (all === 0 || held.length === 0) return all;
+  const kept = await reader.all("AuditEvent", {
+    ...old,
+    entity: held.map((id) => `Task/${id}`).join(","),
+    _fields: "id",
+  });
+  return all - kept.matches.length;
+}
+
+export async function previewRetention(reader: FhirReader, now: Date): Promise<RetentionPreview> {
+  const { matches: tasks } = await reader.all("Task", REQUEST_TASKS);
+  const requests = tasks.map((task) => fromTask(task));
+  const isHeld = ({ heldAt }: StoredRequest) => heldAt !== null;
+  const isUnclassified = ({ work }: StoredRequest) => work.legacyReviewRequired;
+  const idsOf = (matches: (request: StoredRequest) => boolean) =>
+    requests.filter((request) => matches(request)).map(({ id }) => id);
+  const eligible = (matches: (request: StoredRequest) => boolean) =>
+    idsOf((one) => !isHeld(one) && !isUnclassified(one) && matches(one));
+
+  const closedBefore = now.getTime() - UNCONVERTED_DAYS * DAY_MS;
+  const yearAgo = yearsBefore(now, 1);
+  const held = idsOf(isHeld);
+  return {
+    unconverted: eligible(
+      ({ work }) => work.state === "closed" && isPast(work.closedAt, closedBefore),
+    ),
+    converted: eligible(
+      ({ work }) =>
+        work.state === "booked" &&
+        isPast(work.bookingConfirmedAt, yearAgo) &&
+        isPast(work.appointmentAt, yearAgo),
+    ),
+    held,
+    unclassified: idsOf(isUnclassified),
+    audits: await countAudits(reader, held, new Date(yearsBefore(now, 6)).toISOString()),
+  };
 }

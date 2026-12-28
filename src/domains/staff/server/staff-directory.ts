@@ -51,3 +51,7 @@ export function displayNameOrEmail(names: ReadonlyMap<string, string>, email: st
   const name = names.get(email.trim().toLowerCase());
   return name !== undefined && name !== "" ? name : email;
 }
+
+/** Display name (falling back to email) for a staff author. */
+export const staffDisplayName = (staff: StaffDirectory, author: Author): string =>
+  displayNameOrEmail(staff.names, authorEmail(staff, author));

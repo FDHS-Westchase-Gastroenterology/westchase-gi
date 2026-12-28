@@ -6,7 +6,7 @@ import type { PacketChoice } from "@/domains/requests/contract/print-selection";
 import {
   prepareIdRequestPrintPacket,
   prepareStatusRequestPrintPacket,
-} from "@/domains/requests/server/request-print";
+} from "@/domains/requests/server/record-reads";
 import { recordAccess } from "@/platform/medplum/access-evidence";
 import { requireRole } from "@/platform/session/auth";
 import {

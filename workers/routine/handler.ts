@@ -3,7 +3,7 @@ import { z } from "zod";
 import { reconcile } from "@/domains/activity/server/recovery/sweep";
 import { deliver } from "@/domains/notifications/server/deliveries";
 import type { DeliveryRound } from "@/domains/notifications/server/deliveries";
-import { previewRetention } from "@/domains/requests/server/retention-preview";
+import { previewRetention } from "@/domains/requests/server/retention";
 import { sendPortalEmail } from "@/platform/email/email-provider";
 import { portalUrl } from "@/platform/http/portal-url";
 import { connectAs } from "@/platform/medplum/clients";

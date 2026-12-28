@@ -7,27 +7,37 @@ import { isReservation, spanOf } from "@/domains/scheduling/server/records/calen
 import { fromAppointment, HELD_STATUSES } from "@/domains/scheduling/server/records/visit-record";
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
 import { visitSpan } from "@/domains/scheduling/server/visits/reservation";
-import type { Appointment, Slot, Stored, Task } from "@/platform/medplum/fhir";
-import { SYSTEM } from "@/platform/medplum/names";
+import { identifierIn, stringIn } from "@/platform/medplum/fhir";
+import type {
+  Appointment,
+  Basic,
+  Patient,
+  Resource,
+  Slot,
+  Stored,
+  Task,
+} from "@/platform/medplum/fhir";
+import { IDENTIFIER, RECORD, SYSTEM } from "@/platform/medplum/names";
+import { fromReceipt } from "@/platform/medplum/receipt";
 import { token } from "@/platform/medplum/search";
 import type { FhirReader } from "@/platform/medplum/search";
 import { overlaps } from "@/platform/time/intervals";
 import type { Span } from "@/platform/time/intervals";
 import { practiceDate } from "@/platform/time/week-calendar";
 
-import type { Finding } from "./recovery-case";
+import type { Finding } from "./recovery";
 
-/* Whether the calendar still says one thing. Every command keeps all of this true, so whatever is
-   found here got past them: an import, somebody's own change to the server, or a fault. */
+/* Calendar consistency and audit/receipt evidence checks for the reconciliation job. */
 
-type Kind = "Appointment" | "Slot" | "Task";
-const refOf = ({ resourceType, id }: { readonly resourceType: Kind; readonly id: string }) =>
-  `${resourceType}/${id}`;
+const refOf = ({ resourceType, id }: Stored<Resource>) => `${resourceType}/${id}`;
 
-/** Reads each record the way every screen does, and keeps the ones that do not read. */
-function readable<Resource extends Stored<Appointment | Task>, Record>(
-  records: readonly Resource[],
-  read: (record: Resource) => Record,
+/* Calendar checks. */
+
+type CalendarKind = "Appointment" | "Slot" | "Task";
+
+function readable<ResourceType extends Stored<Appointment | Task>, Record>(
+  records: readonly ResourceType[],
+  read: (record: ResourceType) => Record,
 ): { readonly whole: readonly Record[]; readonly broken: readonly Finding[] } {
   const whole: Record[] = [];
   const broken: Finding[] = [];
@@ -43,7 +53,6 @@ function readable<Resource extends Stored<Appointment | Task>, Record>(
 
 const dayOf = ({ startsAt }: Visit) => practiceDate(startsAt);
 
-/** The pairs among these visits whose time overlaps. */
 function* clashes(
   visits: readonly Visit[],
   timeOf: (visit: Visit) => Span,
@@ -53,7 +62,6 @@ function* clashes(
     .toSorted((a, b) => a.span.from - b.span.from);
   for (const [place, { visit, span }] of inOrder.entries()) {
     for (const other of inOrder.slice(place + 1)) {
-      // Everything after this one begins later still.
       if (other.span.from >= span.until) break;
       if (overlaps(span, other.span)) yield [visit, other.visit];
     }
@@ -68,8 +76,11 @@ function overlapping(visits: readonly Visit[]): Finding[] {
   ] as const) {
     for (const own of Map.groupBy(visits, ownerOf).values()) {
       for (const [visit, other] of clashes(own, timeOf)) {
-        const about = [`Appointment/${visit.id}`, `Appointment/${other.id}`];
-        found.push({ kind: "visits_overlap", about, day: dayOf(visit) });
+        found.push({
+          kind: "visits_overlap",
+          about: [`Appointment/${visit.id}`, `Appointment/${other.id}`],
+          day: dayOf(visit),
+        });
       }
     }
   }
@@ -79,7 +90,6 @@ function overlapping(visits: readonly Visit[]): Finding[] {
 const isHolding = (slot: Slot) => isReservation(slot) && slot.status !== "free";
 const startOf = (slot: Stored<Slot>) => Date.parse(slot.start);
 
-/** Visits without exactly their own time, and time that no visit has. */
 async function unheld(
   reader: FhirReader,
   visits: readonly Visit[],
@@ -108,11 +118,11 @@ async function unheld(
       own.every((slot) => isHolding(slot)) &&
       Math.min(...own.map((slot) => spanOf(slot).from)) === from &&
       Math.max(...own.map((slot) => spanOf(slot).until)) === until;
-    const about = [`Appointment/${visit.id}`];
-    return isWhole ? [] : [{ kind: "visit_time_unheld", about, day: dayOf(visit) }];
+    return isWhole
+      ? []
+      : [{ kind: "visit_time_unheld", about: [`Appointment/${visit.id}`], day: dayOf(visit) }];
   });
 
-  // A visit from before the window may have its last minutes in it.
   const loose = [...slots.values()].filter((slot) => startOf(slot) >= since && !taken.has(slot.id));
   if (loose.length === 0) return found;
   const { matches } = await reader.all("Appointment", {
@@ -122,14 +132,16 @@ async function unheld(
   const elsewhere = new Set(matches.flatMap(({ slot = [] }) => slot.map((one) => one.reference)));
   for (const slot of loose) {
     if (!elsewhere.has(refOf(slot))) {
-      const day = practiceDate(slot.start);
-      found.push({ kind: "visit_time_unheld", about: [refOf(slot)], day });
+      found.push({
+        kind: "visit_time_unheld",
+        about: [refOf(slot)],
+        day: practiceDate(slot.start),
+      });
     }
   }
   return found;
 }
 
-/** Whether a request stands where the visit booked from it says it does. */
 const agrees = (visit: Visit, request: StoredRequest | undefined) =>
   request?.work.state === "booked" &&
   request.appointmentId === visit.id &&
@@ -144,8 +156,11 @@ function disagreeing(
   for (const visit of visits) {
     const { id, requestId, requestManaged } = visit;
     if (requestManaged && requestId !== null && !agrees(visit, requests.get(requestId))) {
-      const about = [`Appointment/${id}`, `Task/${requestId}`];
-      found.push({ kind: "request_link_broken", about, day: dayOf(visit) });
+      found.push({
+        kind: "request_link_broken",
+        about: [`Appointment/${id}`, `Task/${requestId}`],
+        day: dayOf(visit),
+      });
     }
   }
   return found;
@@ -159,7 +174,7 @@ export async function checkCalendar(
   reader: FhirReader,
   { since, named }: { readonly since: number; readonly named: readonly string[] },
 ): Promise<readonly Finding[]> {
-  const idsOf = (type: Kind) =>
+  const idsOf = (type: CalendarKind) =>
     named.flatMap((reference) => {
       const [ofType, id] = reference.split("/");
       return ofType === type ? [id] : [];
@@ -189,5 +204,92 @@ export async function checkCalendar(
     ...overlapping(visits.whole),
     ...(await unheld(reader, visits.whole, since)),
     ...disagreeing(visits.whole, new Map(requests.whole.map((one) => [one.id, one] as const))),
+  ];
+}
+
+/* Audit and receipt evidence checks. */
+
+const BATCH = 400;
+
+const withIdentifiers = async (reader: FhirReader, system: string, values: readonly string[]) =>
+  reader.batched(
+    "Basic",
+    values.map((value) => token(system, value)),
+    "identifier",
+    {},
+    BATCH,
+  );
+
+function duplicates(receipts: readonly Stored<Basic>[]): Finding[] {
+  const byKey = Map.groupBy(
+    receipts,
+    (one) => identifierIn(one.identifier, IDENTIFIER.receipt) ?? one.id,
+  );
+  return [...byKey.values()]
+    .filter((same) => same.length > 1)
+    .map((same) => ({ kind: "duplicate_receipt", about: same.map(refOf) }));
+}
+
+function changedBy(receipt: Stored<Basic>): readonly string[] {
+  try {
+    return fromReceipt(receipt)
+      .effects.map(({ reference }) => reference)
+      .filter((reference) => /^(?:Appointment|Patient|Task)\//u.test(reference))
+      .slice(0, 3);
+  } catch {
+    return [];
+  }
+}
+
+/** Checks the proof of everything that was changed from `since` on. */
+export async function checkEvidence(reader: FhirReader, since: Date): Promise<readonly Finding[]> {
+  const _lastUpdated = `ge${since.toISOString()}`;
+  const [receipts, ...changed] = await Promise.all([
+    reader.all("Basic", { code: token(SYSTEM.record, RECORD.receipt), _lastUpdated }),
+    reader.all("Appointment", { _lastUpdated }),
+    reader.all("Patient", { _lastUpdated }),
+    reader.all("Task", { _lastUpdated }),
+  ]);
+  const keys = receipts.matches.flatMap(
+    (one) => identifierIn(one.identifier, IDENTIFIER.receipt) ?? [],
+  );
+  const known = new Set(
+    receipts.matches.flatMap((one) => identifierIn(one.identifier, IDENTIFIER.change) ?? []),
+  );
+  const marked = changed
+    .flatMap(({ matches }): readonly Stored<Appointment | Patient | Task>[] => matches)
+    .map((record) => ({ record, change: stringIn(record, "change") }));
+  const unknown = marked.flatMap(({ change }) =>
+    change === null || known.has(change) ? [] : [change],
+  );
+
+  const [sameKeys, earlier, events] = await Promise.all([
+    withIdentifiers(reader, IDENTIFIER.receipt, keys),
+    withIdentifiers(reader, IDENTIFIER.change, unknown),
+    reader.batched(
+      "AuditEvent",
+      receipts.matches.map(refOf),
+      "entity",
+      { type: token(SYSTEM.audit, "business") },
+      BATCH,
+    ),
+  ]);
+  for (const receipt of earlier) {
+    known.add(identifierIn(receipt.identifier, IDENTIFIER.change) ?? "");
+  }
+  const witnessed = new Set(
+    events.flatMap(({ entity = [] }) => entity.map(({ what }) => what?.reference)),
+  );
+  return [
+    ...duplicates(sameKeys),
+    ...receipts.matches
+      .filter((receipt) => !witnessed.has(refOf(receipt)))
+      .map((receipt): Finding => ({
+        kind: "missing_evidence",
+        about: [refOf(receipt), ...changedBy(receipt)],
+      })),
+    ...marked
+      .filter(({ change }) => change === null || !known.has(change))
+      .map(({ record }): Finding => ({ kind: "missing_evidence", about: [refOf(record)] })),
   ];
 }

@@ -5,8 +5,11 @@ import { beforeEach, describe, it } from "node:test";
 import { bookCard } from "@/domains/booking/server/book";
 import { addNote, executeRequestCommand } from "@/domains/requests/server/commands";
 import { readFullRecords } from "@/domains/requests/server/record-reads";
-import { disposeRequest, setLegalHold } from "@/domains/requests/server/retention";
-import { previewRetention } from "@/domains/requests/server/retention-preview";
+import {
+  disposeRequest,
+  previewRetention,
+  setLegalHold,
+} from "@/domains/requests/server/retention";
 import { connectAs } from "@/platform/medplum/clients";
 import type { Identity } from "@/platform/medplum/clients";
 import { codeable, isRecord } from "@/platform/medplum/fhir";

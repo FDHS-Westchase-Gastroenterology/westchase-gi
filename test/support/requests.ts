@@ -5,11 +5,9 @@ import { withRecipients } from "@/domains/notifications/server/practice-recipien
 import type { RequestCommand } from "@/domains/requests/contract/command";
 import { SUBMISSION_FIELD } from "@/domains/requests/contract/intake";
 import { executeRequestCommand } from "@/domains/requests/server/commands";
-import { processIntake } from "@/domains/requests/server/intake";
+import { createRequest, issueSubmission, processIntake } from "@/domains/requests/server/intake";
 import { fromTask } from "@/domains/requests/server/request-task";
 import type { StoredRequest } from "@/domains/requests/server/request-task";
-import { createRequest } from "@/domains/requests/server/staff-request";
-import { issueSubmission } from "@/domains/requests/server/submission";
 import type { JsonObject } from "@/platform/json";
 
 import type { TestMedplum, TestStaff } from "./medplum";

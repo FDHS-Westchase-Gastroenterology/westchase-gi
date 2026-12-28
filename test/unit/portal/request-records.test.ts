@@ -4,11 +4,11 @@ import { beforeEach, describe, it } from "node:test";
 
 import { deliver } from "@/domains/notifications/server/deliveries";
 import { addNote } from "@/domains/requests/server/commands";
-import { readFullRecord } from "@/domains/requests/server/record-reads";
 import {
   prepareIdRequestPrintPacket,
   prepareStatusRequestPrintPacket,
-} from "@/domains/requests/server/request-print";
+  readFullRecord,
+} from "@/domains/requests/server/record-reads";
 import type { FhirReader } from "@/platform/medplum/search";
 
 import { failing, startMedplum } from "../../support/medplum";

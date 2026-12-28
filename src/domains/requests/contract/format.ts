@@ -46,12 +46,14 @@ export const CLOSURE_REASON_LABELS = {
   no_further_contact: "no further contact needed",
 } as const satisfies Record<ClosureReason, string>;
 
+const digitsOf = (value: string) => value.replace(/\D/gu, "");
+
 /* Phone numbers are stored as submitted, so presentation belongs here rather
    than in each surface. Every staff surface reads a number the same way and
    dials it the same way. */
 export function formatPhoneForDisplay(value: string): string {
   const trimmed = value.trim();
-  const digits = trimmed.replace(/\D/gu, "");
+  const digits = digitsOf(trimmed);
   if (digits.length === 10) {
     return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
   }
@@ -64,29 +66,22 @@ export function formatPhoneForDisplay(value: string): string {
 /* A dialable href. Most dialers tolerate punctuation, but a phone on a staff
    surface exists to be tapped once and connect. */
 export function telHref(phone: string): string {
-  const digits = phone.replace(/\D/gu, "");
+  const digits = digitsOf(phone);
   if (digits.length === 10) return `tel:+1${digits}`;
   if (digits.length === 11 && digits.startsWith("1")) return `tel:+${digits}`;
   return `tel:${digits}`;
 }
 
 // Practice-local time: front desk staff read these in Tampa.
-const dateTime = practiceFormat({
+const DATE_TIME_BASE = {
   month: "short",
   day: "numeric",
   hour: "numeric",
   minute: "2-digit",
   hour12: true,
-});
-
-const dateTimeWithYear = practiceFormat({
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-});
+} as const;
+const dateTime = practiceFormat(DATE_TIME_BASE);
+const dateTimeWithYear = practiceFormat({ year: "numeric", ...DATE_TIME_BASE });
 
 export function formatReceived(iso: string, withYear = false): string {
   return (withYear ? dateTimeWithYear : dateTime)(iso);

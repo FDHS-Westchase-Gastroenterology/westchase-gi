@@ -10,9 +10,8 @@ import { findPeople } from "@/domains/patients/server/find-people";
 import { readPatient, searchPatients } from "@/domains/patients/server/reads";
 import { addNote, executeRequestCommand } from "@/domains/requests/server/commands";
 import { readHomeList } from "@/domains/requests/server/home-list";
-import { processIntake } from "@/domains/requests/server/intake";
+import { createRequest, processIntake } from "@/domains/requests/server/intake";
 import { readFullRecord } from "@/domains/requests/server/record-reads";
-import { createRequest } from "@/domains/requests/server/staff-request";
 import { readRequestWorklist } from "@/domains/requests/server/worklist";
 import { readAppointment } from "@/domains/scheduling/server/visits/visit-read";
 
