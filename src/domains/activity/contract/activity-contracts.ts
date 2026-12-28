@@ -1,27 +1,15 @@
 /* The Activity log's contract (issue #357): the filters a page read takes, the rows it returns,
    and the address the filters live in. Browser-safe: the page, its controls and the server all
-   read it. The read itself is `readActivity` in ./activity.ts, behind the readActivityPage action. */
+   read it. The read itself is `readActivity` in ../server/activity.ts, behind the readActivityPage action. */
 
 import { z } from "zod";
 
 import { jsonObjectSchema, jsonSchema } from "@/platform/json";
-import type { Json } from "@/platform/json";
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
-/** The audit_log columns the Technical record reads. */
-export interface AuditEntry {
-  readonly id: string;
-  readonly actor_email: string;
-  readonly action: string;
-  readonly entity: string;
-  readonly entity_id: string | null;
-  readonly detail: Json;
-  readonly at: string;
-}
-
-/** What a row is about, as the log's chips name it. Computed by the database, which filters on it. */
-const ACTIVITY_CATEGORIES = [
+/** What a row is about, as the log's chips name it. The server decides it and filters on it. */
+export const ACTIVITY_CATEGORIES = [
   "appointments",
   "requests",
   "schedule",
@@ -91,7 +79,7 @@ export const activityFiltersSchema = z
   });
 export type ActivityFilters = z.input<typeof activityFiltersSchema>;
 
-/** Where the next page starts: the last row of this one. Null for the first page. */
+/** Where the next page starts: after the last change this one read. Null for the first page. */
 export const activityCursorSchema = z
   .strictObject({ occurredAt: timestampSchema, id: z.uuid() })
   .nullable();
@@ -113,7 +101,8 @@ const ACTIVITY_SOURCES = ["audit", "scheduling", "patient"] as const;
  */
 const activityRowSchema = z.object({
   source: z.enum(ACTIVITY_SOURCES),
-  id: z.uuid(),
+  /** The change's own id, or one derived from it where a change makes several rows. */
+  id: z.string(),
   occurredAt: timestampSchema,
   category: z.enum(ACTIVITY_CATEGORIES),
   action: z.string(),

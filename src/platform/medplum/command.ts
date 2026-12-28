@@ -50,6 +50,8 @@ export type CommandActor =
 export interface AuditDraft {
   /** The action's stable name, such as `appointment.book`. */
   readonly action: string;
+  /** The action this one took back, so that whoever looks for that finds its Undo too. */
+  readonly undid?: string;
   /** C, U or D for a record created, changed or removed; E for anything else. */
   readonly effect: "C" | "D" | "E" | "U";
   /** The records the action was about, the main one first. */
@@ -190,7 +192,11 @@ function toAuditEvent(
   tx.create({
     resourceType: "AuditEvent",
     type: { system: SYSTEM.audit, code: "business" },
-    subtype: [{ system: SYSTEM.action, code: audit.action }],
+    // What was done comes first; the log reads it from there.
+    subtype: [audit.action, ...(audit.undid === undefined ? [] : [audit.undid])].map((code) => ({
+      system: SYSTEM.action,
+      code,
+    })),
     action: audit.effect,
     recorded: at,
     outcome: "0",

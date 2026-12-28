@@ -117,7 +117,7 @@ async function decideDay(
       action: ACTION,
       effect: "U",
       about,
-      details: { entity: "provider", version, scope, date },
+      details: { entity: "provider", version, after: { dayHours: { scope, date } } },
     },
     facts: {
       entity: "provider",
@@ -297,6 +297,7 @@ async function decideUndo(
     answer: { ok: true, entity: "provider", id: providerId, version: String(version) },
     audit: {
       action: "scheduling.undo",
+      undid: ACTION,
       effect: "U",
       about,
       details: { entity: "provider", version, compensates_change_id: changeId },

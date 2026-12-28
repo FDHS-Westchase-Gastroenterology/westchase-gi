@@ -7,7 +7,6 @@ import type { PatientSummary } from "@/domains/patients/contract";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import {
   codeOf,
-  extBoolean,
   extCode,
   extensionOf,
   extGroup,
@@ -21,9 +20,9 @@ import {
 } from "@/platform/medplum/fhir";
 import type { Patient, Stored } from "@/platform/medplum/fhir";
 import { extensionUrl } from "@/platform/medplum/names";
+import { nameForms, phoneForms, shown } from "@/platform/medplum/search-form";
 import { authorIn, authorRef } from "@/platform/session/member";
 import type { Author } from "@/platform/session/member";
-import { digitsOf, nameKey } from "@/platform/text/search-key";
 
 /* A patient as a `Patient`. The record holds what staff wrote; every version of it says which
    command made it, by whom and when, so the server's own history is the record's history. */
@@ -58,32 +57,17 @@ export interface StoredPatient extends PatientRecord {
 
 const OWN = ["record-version", "archived-at", "created-at", "record-change"] as const;
 
-/** Marks a second form of a name or number that is there to be found by and is never shown. */
-const SEARCH_FORM = extBoolean("search-form", true);
-const isShown = (element: Parameters<typeof extensionOf>[0]) =>
-  extensionOf(element, "search-form") === undefined;
-
 /** The Patient that holds a record, keeping whatever else its last version carried. */
 export function toPatient(record: PatientRecord, current?: Patient): Patient {
   const { name, phone, email, dateOfBirth, change } = record;
   const { birthDate: _birthDate, ...kept } = current ?? {};
-  const key = nameKey(name);
-  const digits = phone === null ? null : digitsOf(phone);
   return {
     ...kept,
     resourceType: "Patient",
     active: record.archivedAt === null,
-    name: [
-      { use: "official", text: name },
-      ...(key === "" || key === name.toLowerCase()
-        ? []
-        : [{ text: key, extension: [...SEARCH_FORM] }]),
-    ],
+    name: nameForms(name),
     telecom: [
-      ...(phone === null ? [] : [{ system: "phone" as const, value: phone }]),
-      ...(digits === null || digits === phone
-        ? []
-        : [{ system: "phone" as const, value: digits, extension: [...SEARCH_FORM] }]),
+      ...(phone === null ? [] : phoneForms(phone)),
       ...(email === null ? [] : [{ system: "email" as const, value: email }]),
     ],
     ...(dateOfBirth === null ? {} : { birthDate: dateOfBirth }),
@@ -117,10 +101,10 @@ const recordSchema = z.object({
 /** The patient a record holds. One that does not read is an incident, never a patient left out. */
 export function fromPatient(patient: Stored<Patient>): StoredPatient {
   const contact = (system: "email" | "phone") =>
-    patient.telecom?.find((point) => point.system === system && isShown(point))?.value ?? null;
+    shown(patient.telecom?.filter((point) => point.system === system))?.value ?? null;
   const change = extensionOf(patient, "record-change");
   const parsed = recordSchema.safeParse({
-    name: patient.name?.find((name) => isShown(name))?.text,
+    name: shown(patient.name)?.text,
     version: integerIn(patient, "record-version"),
     createdAt: instantIn(patient, "created-at"),
     change: {

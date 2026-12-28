@@ -152,7 +152,10 @@ async function decide(
         isNew ? patientId : `Patient/${patientId}`,
         ...(requestId === null ? [] : [`Task/${requestId}`]),
       ],
-      details: { version, request_id: requestId },
+      details: {
+        version,
+        ...(command.kind === "set_archived" ? { archived: command.archived } : {}),
+      },
       patientId,
     },
   };

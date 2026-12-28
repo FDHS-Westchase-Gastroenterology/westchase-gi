@@ -11,7 +11,7 @@ import type {
   SchedulingCommandOutcome,
 } from "@/domains/scheduling/contract/commands";
 import { heldBy } from "@/domains/scheduling/server/discovery";
-import type { VisitRecord } from "@/domains/scheduling/server/model";
+import type { VisitChange, VisitRecord } from "@/domains/scheduling/server/model";
 import { readPractice } from "@/domains/scheduling/server/practice";
 import type { Practice } from "@/domains/scheduling/server/practice";
 import { reservationSlots } from "@/domains/scheduling/server/records/calendar-slots";
@@ -115,6 +115,15 @@ const factsOf = (visit: Omit<VisitRecord, "change">): JsonObject => ({
   status: visit.status,
 });
 
+/** A visit as the log tells of it: when, where, with whom and how it stands. */
+const loggedVisit = (visit: Omit<VisitRecord, "change">): JsonObject => ({
+  starts_at: visit.startsAt,
+  status: visit.status,
+  provider_id: visit.providerId,
+  location_id: visit.officeId,
+  type_id: visit.typeId,
+});
+
 /** What the change did to the request, for the log: one event tells both sides. */
 const requestFacts = (request: StoredRequest, { next, decision }: MovedRequest): JsonObject => ({
   id: request.id,
@@ -131,12 +140,17 @@ interface Evidence {
   readonly before: Visit | null;
   readonly after: VisitRecord;
   readonly request: JsonObject | null;
+  /** The kinds of visit it is and was, each as its office offers it. */
+  readonly services: readonly string[];
+  /** The command an Undo takes back. */
+  readonly undid: VisitCommand["kind"] | null;
 }
 
 /** The audit event and the change record of a command. */
-const evidenceOf = ({ command, reference, before, after, request }: Evidence) => ({
+const evidenceOf = ({ command, reference, before, after, request, services, undid }: Evidence) => ({
   audit: {
     action: `appointment.${command.kind}`,
+    ...(undid === null ? {} : { undid: `appointment.${undid}` }),
     effect: before === null ? ("C" as const) : ("U" as const),
     about: [
       ...new Set([
@@ -144,13 +158,16 @@ const evidenceOf = ({ command, reference, before, after, request }: Evidence) =>
         ...(after.requestId === null ? [] : [`Task/${after.requestId}`]),
         `Practitioner/${after.providerId}`,
         ...(before === null ? [] : [`Practitioner/${before.providerId}`]),
+        ...(before === null ? [] : [`Location/${before.officeId}`]),
         `Location/${after.officeId}`,
+        ...services.map((id) => `HealthcareService/${id}`),
       ]),
     ],
     details: {
+      entity: "appointment",
       version: after.version,
-      status: after.status,
-      type_id: after.typeId,
+      before: before === null ? null : loggedVisit(before),
+      after: loggedVisit(after),
       compensates_change_id: after.change.undoes,
       ...(request === null ? {} : { request }),
     },
@@ -175,7 +192,7 @@ interface Settled {
   readonly target: Target;
   readonly coordination: Coordination;
   /** The change this one takes back. */
-  readonly undoes: string | null;
+  readonly undoes: Pick<VisitChange, "command" | "id"> | null;
 }
 
 /** Puts a visit, its time and its request into the transaction. */
@@ -221,7 +238,7 @@ async function save(
       command: command.kind,
       at: now.toISOString(),
       by,
-      undoes,
+      undoes: undoes?.id ?? null,
       requestVersion: moved?.next.version ?? null,
     },
   };
@@ -250,8 +267,13 @@ async function save(
       before: visit,
       after,
       request: request === null || moved === null ? null : requestFacts(request, moved),
+      services: [
+        ...(visit === null ? [] : [serviceOf(practice, visit)]),
+        serviceOf(practice, target),
+      ],
+      undid: undoes?.command ?? null,
     }),
-    ...(undoes === null ? {} : { undoes }),
+    ...(undoes === null ? {} : { undoes: undoes.id }),
   };
 }
 
@@ -274,7 +296,7 @@ async function lastChange({ reader }: CommandState, visit: Visit) {
   const before = changes.find(({ version }) => version === visit.version - 1) ?? null;
   // Every change but the booking has a visit from before it.
   if ((before === null) !== (last.change.command === "book")) throw new MedplumFailure("integrity");
-  return { before, undoes: last.change.id };
+  return { before, undoes: last.change };
 }
 
 async function decideChange(

@@ -6,6 +6,11 @@
       "resourceType": "AuditEvent",
       "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|access",
       "interaction": ["create"]
+    },
+    {
+      "resourceType": "AuditEvent",
+      "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|business&subtype=https://westchasegi.com/fhir/action|requests.print_new",
+      "interaction": ["create"]
     }
   ]
 }

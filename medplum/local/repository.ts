@@ -5,11 +5,17 @@ import {
   badRequest,
   deepEquals,
   DEFAULT_SEARCH_COUNT,
+  evalFhirPath,
   evalFhirPathTyped,
+  FhirFilterComparison,
+  FhirFilterConnective,
   forbidden,
+  getSearchParameter,
+  matchesSearchRequest,
   notFound,
   OperationOutcomeError,
   Operator,
+  parseFilterParameter,
   parseSearchRequest,
   satisfiedAccessPolicy,
   subsetResource,
@@ -17,7 +23,13 @@ import {
   toTypedValue,
   validateResource,
 } from "@medplum/core";
-import type { AccessPolicyInteraction, SearchRequest, WithId } from "@medplum/core";
+import type {
+  AccessPolicyInteraction,
+  FhirFilterExpression,
+  SearchRequest,
+  SortRule,
+  WithId,
+} from "@medplum/core";
 import { MemoryRepository } from "@medplum/fhir-router";
 import type {
   CreateResourceOptions,
@@ -63,6 +75,43 @@ function hasContact(resource: Resource, system: string, part: string): boolean {
         contact.value?.toLowerCase().includes(part.toLowerCase()) === true,
     )
   );
+}
+
+/** Whether a record meets a `_filter`, which the original passes over. */
+function meets(resource: Resource, filter: FhirFilterExpression): boolean {
+  if (filter instanceof FhirFilterComparison) {
+    const { path: code, operator, value } = filter;
+    // On the server an exact comparison of a token or a reference takes a list like any other.
+    const plain = operator === Operator.EXACT ? Operator.EQUALS : operator;
+    return matchesSearchRequest(resource, {
+      resourceType: resource.resourceType,
+      filters: [{ code, operator: plain, value }],
+    });
+  }
+  if (filter instanceof FhirFilterConnective) {
+    const sides = [filter.left, filter.right];
+    return filter.keyword === "and"
+      ? sides.every((side) => meets(resource, side))
+      : sides.some((side) => meets(resource, side));
+  }
+  return !meets(resource, filter.child);
+}
+
+/** The order the server gives for several rules; the original lets the last one win. */
+function compareBy(rules: readonly SortRule[], a: Resource, b: Resource): number {
+  const valueOf = (resource: Resource, code: string) => {
+    if (code === "_id") return resource.id ?? "";
+    const expression = getSearchParameter(resource.resourceType, code)?.expression;
+    if (expression === undefined) {
+      throw new OperationOutcomeError(badRequest(`Unknown search parameter: ${code}`));
+    }
+    return JSON.stringify(evalFhirPath(expression, resource));
+  };
+  for (const { code, descending } of rules) {
+    const [left, right] = [valueOf(a, code), valueOf(b, code)];
+    if (left !== right) return left < right === (descending === true) ? 1 : -1;
+  }
+  return 0;
 }
 
 /** Everything stored. Repositories for different identities share one. */
@@ -280,13 +329,17 @@ export class LocalRepository extends MemoryRepository {
     }
     const { count = DEFAULT_SEARCH_COUNT, offset = 0 } = request;
     if (count > 1000) throw new OperationOutcomeError(badRequest("Search count is too large"));
-    const { filters = [] } = request;
+    const { filters = [], sortRules = [] } = request;
     const contacts = filters.filter(
       ({ code, operator }) => operator === Operator.CONTAINS && CONTACTS.has(code),
     );
+    const conditions = filters.filter(({ code }) => code === "_filter");
+    const parsed = conditions.map(({ value }) => parseFilterParameter(value));
     const everything = await super.search({
       ...request,
-      filters: filters.filter((filter) => !contacts.includes(filter)),
+      filters: filters.filter(
+        (filter) => !contacts.includes(filter) && !conditions.includes(filter),
+      ),
       include: undefined,
       revInclude: undefined,
       count: undefined,
@@ -296,8 +349,16 @@ export class LocalRepository extends MemoryRepository {
       ({ resource }) =>
         resource !== undefined &&
         this.#mayFind(resource) &&
-        contacts.every(({ code, value }) => hasContact(resource, code, value)),
+        contacts.every(({ code, value }) => hasContact(resource, code, value)) &&
+        parsed.every((filter) => meets(resource, filter)),
     );
+    if (sortRules.length > 1) {
+      matches.sort((a, b) =>
+        a.resource === undefined || b.resource === undefined
+          ? 0
+          : compareBy(sortRules, a.resource, b.resource),
+      );
+    }
     const page = matches.slice(offset, offset + count);
     const included = await this.#included(request, page);
     for (const { resource } of [...page, ...included]) {

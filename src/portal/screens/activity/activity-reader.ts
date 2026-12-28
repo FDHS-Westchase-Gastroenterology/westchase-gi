@@ -60,7 +60,8 @@ export function useActivityReader(initialFilters: ActivityUrlFilters, initialPag
   const sequence = useRef(0);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  /** One page for these filters and words; null when a later read has begun meanwhile. */
+  /** The next rows for these filters and words, reading on past pages where nothing matched; null
+      when a later read has begun meanwhile. */
   async function read(
     forFilters: ActivityUrlFilters,
     words: string,
@@ -68,11 +69,19 @@ export function useActivityReader(initialFilters: ActivityUrlFilters, initialPag
   ): Promise<ActivityPage | null> {
     sequence.current += 1;
     const mine = sequence.current;
-    const page = await readActivityPage(
-      { ...forFilters, query: words === "" ? undefined : words },
-      from,
-    ).catch(() => UNAVAILABLE);
-    return mine === sequence.current ? page : null;
+    let page: ActivityPage;
+    let place = from;
+    do {
+      // Each page says where the next one starts.
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      page = await readActivityPage(
+        { ...forFilters, query: words === "" ? undefined : words },
+        place,
+      ).catch(() => UNAVAILABLE);
+      if (mine !== sequence.current) return null;
+      place = page.ok && page.rows.length === 0 ? page.nextCursor : null;
+    } while (place !== null);
+    return page;
   }
 
   /** Read the first page for these filters and search; a later read wins over an earlier one. */

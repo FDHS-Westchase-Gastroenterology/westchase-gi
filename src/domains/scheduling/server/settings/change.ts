@@ -9,7 +9,8 @@ import type {
 } from "@/domains/scheduling/contract/settings-contracts";
 import type { Exception, ProviderRecord } from "@/domains/scheduling/server/model";
 import type { Practice } from "@/domains/scheduling/server/practice";
-import type { JsonObject } from "@/platform/json";
+import { asJsonArray, asJsonObject } from "@/platform/json";
+import type { Json, JsonObject } from "@/platform/json";
 import type { CommandState } from "@/platform/medplum/command";
 
 /* What every change to the settings has in common: what it is decided from, and what it leaves for
@@ -110,3 +111,28 @@ export const providerFacts = (
   typeIds: [...provider.typeIds],
   exceptions: exceptions.map((exception) => exceptionFacts(exception)),
 });
+
+const only = (facts: JsonObject, names: readonly string[]): JsonObject =>
+  Object.fromEntries(Object.entries(facts).filter(([name]) => names.includes(name)));
+
+const listed = (value: Json | undefined, names: readonly string[]): readonly JsonObject[] =>
+  (asJsonArray(value) ?? []).map((item) => only(asJsonObject(item) ?? {}, names));
+
+/**
+ * What the log says of a change beyond its kind: days, times and switches. Names are looked up
+ * when the log is read, and what anybody wrote stays with the record.
+ */
+export function loggedFacts(facts: JsonObject | null): JsonObject | null {
+  if (facts === null) return null;
+  const { exceptions, closures, dayHours } = facts;
+  return {
+    ...only(facts, ["active", "bookingIntervalMinutes"]),
+    ...("exceptions" in facts
+      ? { exceptions: listed(exceptions, ["id", "startsAt", "endsAt"]) }
+      : {}),
+    ...("closures" in facts ? { closures: listed(closures, ["id", "closedOn"]) } : {}),
+    ...("dayHours" in facts
+      ? { dayHours: only(asJsonObject(dayHours) ?? {}, ["scope", "date"]) }
+      : {}),
+  };
+}

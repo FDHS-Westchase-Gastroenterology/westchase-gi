@@ -50,6 +50,7 @@ export const IDENTIFIER = {
   account: wgi("id/account"),
   schedule: wgi("id/schedule"),
   preference: wgi("id/preference"),
+  release: wgi("id/release-engagement"),
 } as const;
 
 /** The code of each `Basic` this practice stores. */

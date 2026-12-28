@@ -47,6 +47,14 @@ export const literal = (value: string) => value.replaceAll(/[\\|$,]/gu, String.r
 
 export const token = (system: string, code: string) => `${system}|${literal(code)}`;
 
+/** For a `_filter`: records whose parameter has one of these values, which need no escaping. */
+export const oneOf = (parameter: string, values: readonly string[]) =>
+  `${parameter} eq "${values.join(",")}"`;
+
+/** For a `_filter`: records that meet any of these conditions, or all of them. */
+export const anyOf = (conditions: readonly string[]) => `(${conditions.join(" or ")})`;
+export const allOf = (conditions: readonly string[]) => `(${conditions.join(" and ")})`;
+
 /** Where the next page starts, read from the server's link and never followed as a URL. */
 function continuation(bundle: Bundle): Readonly<Record<string, string>> | null {
   const next = bundle.link?.find((link) => link.relation === "next")?.url;
@@ -149,6 +157,16 @@ export class FhirReader {
           : [],
       ),
     };
+  }
+
+  /** The first matches in the order asked for, when nobody asks how many there are in all. */
+  async first<Type extends ResourceType>(
+    resourceType: Type,
+    params: SearchParams,
+    count: number,
+  ): Promise<readonly Stored<ResourceOf<Type>>[]> {
+    const bundle = await this.#page(resourceType, { ...params, _count: String(count) });
+    return (bundle.entry ?? []).map((entry) => storedOf(entry.resource, resourceType));
   }
 
   /** The one record with this id, or null when it is missing or not this caller's to see. */

@@ -41,7 +41,7 @@ const DEVICE_CLASSES = ["mobile", "tablet", "desktop"] as const;
 export type DeviceClass = (typeof DEVICE_CLASSES)[number];
 
 /**
- * Shared Postgres-backed telemetry throttle. Distinct HMAC domain from intake
+ * The telemetry throttle, shared by every server. Distinct HMAC domain from intake
  * so buckets never mix. Counts are directional, not forensic.
  */
 export const TELEMETRY_RATE_LIMIT = {

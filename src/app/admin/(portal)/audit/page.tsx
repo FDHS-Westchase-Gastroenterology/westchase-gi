@@ -17,7 +17,7 @@ import { TechnicalRecord } from "@/portal/screens/activity/technical/technical-r
 /* The Activity log (issue #357). Everyone on staff reads the log; the server
    decides which changes each role sees, and front desk never gets the
    Settings filter. Administrators also get the release engagement and the
-   Technical record: the stored audit rows, 100 a page, at `?page=`. */
+   Technical record: every stored action, 100 a page, at `?page=`. */
 
 async function readProviders(actor: Actor): Promise<ActivityProvider[]> {
   const choices = await readProviderChoices(actor);
@@ -38,7 +38,7 @@ export default async function AdminAuditPage({
   const params = await searchParams;
   const admin = session.role === "admin";
   const parsed = parseActivitySearchParams(params);
-  // Front desk has no Settings filter; the database would refuse it anyway.
+  // Front desk has no Settings filter; the server would refuse it anyway.
   const categories = admin
     ? parsed.categories
     : parsed.categories?.filter((category) => category !== "settings");
@@ -62,7 +62,9 @@ export default async function AdminAuditPage({
       today={practiceDate(now)}
       providers={providers}
     >
-      {admin ? <TechnicalRecord filters={filters} page={parsePage(params.page)} /> : null}
+      {admin ? (
+        <TechnicalRecord actor={session} filters={filters} page={parsePage(params.page)} />
+      ) : null}
     </ActivityLog>
   );
 }

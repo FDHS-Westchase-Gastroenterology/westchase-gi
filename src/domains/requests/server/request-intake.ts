@@ -17,6 +17,7 @@ import type {
 } from "@/platform/medplum/fhir";
 import { wgi } from "@/platform/medplum/names";
 import type { FhirReader } from "@/platform/medplum/search";
+import { nameForms, phoneForms, shown } from "@/platform/medplum/search-form";
 import type { Transaction } from "@/platform/medplum/transaction";
 
 import { toTask } from "./request-task";
@@ -57,9 +58,9 @@ export function addRequest(tx: Transaction, answers: Answers, now: Date): string
   const requester = tx.create({
     resourceType: "Person",
     active: true,
-    name: [{ text: answers.name }],
+    name: nameForms(answers.name),
     telecom: [
-      { system: "phone", value: answers.phone },
+      ...phoneForms(answers.phone),
       ...(answers.email === "" ? [] : [{ system: "email" as const, value: answers.email }]),
     ],
   });
@@ -112,9 +113,9 @@ export interface Requester {
 
 export function toRequester(person: Person): Requester {
   const contact = (system: "email" | "phone") =>
-    person.telecom?.find((point) => point.system === system)?.value ?? null;
+    shown(person.telecom?.filter((point) => point.system === system))?.value ?? null;
   return {
-    name: person.name?.at(0)?.text ?? "",
+    name: shown(person.name)?.text ?? "",
     phone: contact("phone") ?? "",
     email: contact("email"),
   };

@@ -18,6 +18,7 @@ import type { CommandIntent } from "@/platform/medplum/command-signature";
 import type { Actor } from "@/platform/session/auth";
 import { practiceDate } from "@/platform/time/week-calendar";
 
+import { loggedFacts } from "./change";
 import type { SettingsState, Settled } from "./change";
 import { closeOffice, reopenOffice, saveOfficeDetails, setOfficeActive } from "./office-changes";
 import {
@@ -106,6 +107,9 @@ async function decide(
       details: {
         entity,
         version,
+        before: loggedFacts(before),
+        after: loggedFacts(after),
+        ...(moved.length === 0 ? {} : { moved: moved.map(({ providerId }) => providerId) }),
         // A visit type is several records, so the log names it by the id they share.
         ...(entity === "appointment_type" ? { type_id: id } : {}),
       },
