@@ -135,21 +135,19 @@ void describe("the paged worklist", () => {
       await rewrite(id, work, { receivedAt, activity: { at: receivedAt, by: { id: robin.id } } });
     };
     const booked = { state: "booked", bookingConfirmedAt: day(5), appointmentAt: day(9) } as const;
-    await Promise.all([
-      place("Scheduled Before", day(1), booked),
-      place("Upcoming Example", day(4), { state: "contacted", callAgainAt: day(8) }),
-      place("New Second", day(5)),
-      place("Overdue Since", day(1), { state: "contacted", callAgainAt: day(5) }),
-      place("Closed Example", day(2), {
-        state: "closed",
-        closedAt: day(3),
-        closureReason: "not_actionable",
-      }),
-      place("New First", day(3)),
-      place("Silent Example", day(2), { state: "contacted", callAgainAt: null }),
-      place("Overdue Longest", day(2), { state: "contacted", callAgainAt: day(4) }),
-      place("Scheduled Last", day(2), booked),
-    ]);
+    await place("Scheduled Before", day(1), booked);
+    await place("Upcoming Example", day(4), { state: "contacted", callAgainAt: day(8) });
+    await place("New Second", day(5));
+    await place("Overdue Since", day(1), { state: "contacted", callAgainAt: day(5) });
+    await place("Closed Example", day(2), {
+      state: "closed",
+      closedAt: day(3),
+      closureReason: "not_actionable",
+    });
+    await place("New First", day(3));
+    await place("Silent Example", day(2), { state: "contacted", callAgainAt: null });
+    await place("Overdue Longest", day(2), { state: "contacted", callAgainAt: day(4) });
+    await place("Scheduled Last", day(2), booked);
   });
 
   void it("orders every status by attention, and says who worked a request last", async () => {
