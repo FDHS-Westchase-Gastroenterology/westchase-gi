@@ -7,13 +7,7 @@ import { PlainButton } from "@/design/ui/button";
 import { DayCalendar } from "@/design/ui/calendar-pickers";
 import { Checkbox } from "@/design/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
-import {
-  Select,
-  SelectContent,
-  SelectOptions,
-  SelectTrigger,
-  SelectValue,
-} from "@/design/ui/select";
+import { OptionSelect } from "@/design/ui/select";
 import { Switch } from "@/design/ui/switch";
 import type {
   SchedulingSettings,
@@ -127,24 +121,16 @@ function BlockRow({
   });
   return (
     <div className="settings-hours-block">
-      <Select
+      <OptionSelect
+        aria-label={`${which}: office`}
+        className="settings-time-select settings-hours-office"
         items={offices}
         value={block.locationId}
-        onValueChange={(id) => {
+        onChange={(id) => {
           const next = locations.find((each) => each.id === id);
           if (next !== undefined) onChange(moveBlock(block, next));
         }}
-      >
-        <SelectTrigger
-          aria-label={`${which}: office`}
-          className="settings-time-select settings-hours-office"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectOptions items={offices} />
-        </SelectContent>
-      </Select>
+      />
       {block.followsOffice ? (
         <span className="settings-hours-office-times">{clockRange(openMinute, closeMinute)}</span>
       ) : (
@@ -197,23 +183,16 @@ function StartField({
   return (
     <Field>
       <FieldLabel>Starting</FieldLabel>
-      <Select
+      <OptionSelect
+        data-initial-focus
         items={starts}
         value={picking ? ANOTHER_DAY : startsOn}
-        onValueChange={(next) => {
-          if (next === null) return;
+        onChange={(next) => {
           const picked = next === ANOTHER_DAY;
           setPicking(picked);
           if (!picked) onChange(next);
         }}
-      >
-        <SelectTrigger data-initial-focus>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectOptions items={starts} />
-        </SelectContent>
-      </Select>
+      />
       {picking ? (
         <DayCalendar
           className="settings-span-calendar"

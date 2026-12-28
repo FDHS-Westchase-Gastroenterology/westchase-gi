@@ -4,13 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
-import {
-  Select,
-  SelectContent,
-  SelectOptions,
-  SelectTrigger,
-  SelectValue,
-} from "@/design/ui/select";
+import { OptionSelect } from "@/design/ui/select";
 import type {
   SettingsLocation,
   SettingsProvider,
@@ -47,7 +41,6 @@ export function AddProviderDialog({
   const location = locations.find((place) => place.id === locationId);
   const week = officeWeek(location);
   const valid = name.trim() !== "" && location !== undefined;
-  const places = locations.map((place) => ({ value: place.id, label: placeName(place) }));
 
   async function add() {
     if (!valid) return;
@@ -105,20 +98,11 @@ export function AddProviderDialog({
         />
         <Field>
           <FieldLabel>Works at</FieldLabel>
-          <Select
-            items={places}
+          <OptionSelect
+            items={locations.map((place) => ({ value: place.id, label: placeName(place) }))}
             value={locationId}
-            onValueChange={(next) => {
-              if (next !== null) setLocationId(next);
-            }}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectOptions items={places} />
-            </SelectContent>
-          </Select>
+            onChange={setLocationId}
+          />
           <FieldDescription>
             {week.length === 0
               ? "That office has no weekday hours, so they start with none."

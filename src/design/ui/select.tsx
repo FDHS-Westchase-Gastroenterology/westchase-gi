@@ -131,4 +131,33 @@ function SelectOptions({ items }: { readonly items: readonly SelectOption[] }) {
   );
 }
 
-export { Select, SelectContent, SelectOptions, SelectTrigger, SelectValue };
+/** One choice from `items`. Anything else it is given goes to the trigger. */
+function OptionSelect({
+  items,
+  value,
+  onChange,
+  ...trigger
+}: Omit<ComponentProps<typeof SelectTrigger>, "children" | "onChange" | "value"> & {
+  items: SelectOption[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Select
+      items={items}
+      value={value}
+      onValueChange={(next) => {
+        if (next !== null) onChange(next);
+      }}
+    >
+      <SelectTrigger {...trigger}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectOptions items={items} />
+      </SelectContent>
+    </Select>
+  );
+}
+
+export { OptionSelect, Select, SelectContent, SelectOptions, SelectTrigger, SelectValue };
