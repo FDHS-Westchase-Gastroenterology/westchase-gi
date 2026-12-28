@@ -91,6 +91,8 @@ function fakeGitHub({ pulls = [], mainChecks, onSleep = () => {}, mergeError } =
       return { data: effect(args) };
     };
   const read = (name) => record(name);
+  const pageOf = (list = [], { per_page: size, page }) =>
+    list.slice((page - 1) * size, page * size);
   const lists = {
     list: () => pulls.filter((pull) => pull.state === "open"),
     listFiles: ({ pull_number: number }) => find(number).files.map((filename) => ({ filename })),
@@ -107,7 +109,9 @@ function fakeGitHub({ pulls = [], mainChecks, onSleep = () => {}, mergeError } =
     rest: {
       actions: { createWorkflowDispatch: record("dispatch") },
       checks: {
-        listForRef: record("listChecks", ({ ref }) => ({ check_runs: world.checks[ref] || [] })),
+        listForRef: record("listChecks", (args) => ({
+          check_runs: pageOf(world.checks[args.ref], args),
+        })),
       },
       issues: {
         addLabels: record("addLabels", ({ issue_number: number, labels }) => {
@@ -136,8 +140,8 @@ function fakeGitHub({ pulls = [], mainChecks, onSleep = () => {}, mergeError } =
       },
       repos: {
         getBranch: record("getMain", () => ({ commit: { sha: world.mainSha } })),
-        getCombinedStatusForRef: record("listStatuses", ({ ref }) => ({
-          statuses: world.statuses[ref] || [],
+        getCombinedStatusForRef: record("listStatuses", (args) => ({
+          statuses: pageOf(world.statuses[args.ref], args),
         })),
         compareCommitsWithBasehead: record("compare", ({ basehead }) => ({
           ahead_by: pulls.find(({ head }) => basehead.startsWith(`${head.sha}...`)).behind ? 1 : 0,
@@ -349,6 +353,29 @@ test("a rerun in progress makes the earlier success stale", () => {
     { ...passingChecks(["quality"])[0], conclusion: "failure", completed_at: "2026-01-02" },
   ];
   assert.deepEqual(evaluateGate(newest, passingStatuses()).missing, ["quality=failure"]);
+});
+
+test("a failure on the second page of checks or statuses still stops the merge", async () => {
+  const noise = Array.from({ length: 100 }, (_, i) => `merge-next-${i}`);
+  const failedCheck = { name: "quality", status: "completed", conclusion: "failure", app: ACTIONS };
+  const others = passingChecks(HEAD_CHECKS.filter((name) => name !== "quality"));
+  const failedStatus = { context: "React Doctor", state: "failure" };
+  for (const hidden of [
+    { checks: [...passingChecks(noise), ...others, failedCheck] },
+    { statuses: [...noise.map((context) => ({ context, state: "success" })), failedStatus] },
+    {},
+  ]) {
+    const pull = update(1, hidden);
+    const gated = Object.keys(hidden).length > 0;
+    const world = fakeGitHub({ pulls: [pull] });
+    await world.run();
+    assert.equal(world.named("merge").length, gated ? 0 : 1);
+    if (gated)
+      assert.ok(
+        world.messages.some((text) => /=failure/u.test(text)),
+        world.messages,
+      );
+  }
 });
 
 test("a required check counts only when GitHub Actions ran it", async (t) => {

@@ -172,46 +172,30 @@ function evaluateGate(checkRuns, statuses, { production = false } = {}) {
   };
 }
 
-async function listAllCheckRuns(github, owner, repo, sha) {
-  const checkRuns = [];
+// Every page of what GitHub lists for a commit. Automerge itself posts many
+// Merge-next runs onto main; a single page can hide the quality/react-doctor/
+// Production gates that pause the queue.
+async function listAllPages(list, field, request) {
+  const found = [];
   for (let page = 1; ; page += 1) {
-    const response = await github.rest.checks.listForRef({
+    const { data } = await list({ ...request, per_page: 100, page });
+    const rows = data[field] || [];
+    found.push(...rows);
+    if (rows.length < 100) return found;
+  }
+}
+
+const listAllCommitStatuses = (github, owner, repo, sha) =>
+  listAllPages(github.rest.repos.getCombinedStatusForRef, "statuses", { owner, repo, ref: sha });
+
+async function commitGate(github, owner, repo, sha, options) {
+  const [checkRuns, statuses] = await Promise.all([
+    listAllPages(github.rest.checks.listForRef, "check_runs", {
       owner,
       repo,
       ref: sha,
       filter: "latest",
-      per_page: 100,
-      page,
-    });
-    const pageRuns = response.data.check_runs || [];
-    checkRuns.push(...pageRuns);
-    // Automerge itself posts many merge-next runs onto main; a single page can
-    // Hide the quality/react-doctor/production gates that pause the queue.
-    if (pageRuns.length < 100) break;
-  }
-  return checkRuns;
-}
-
-async function listAllCommitStatuses(github, owner, repo, sha) {
-  const statuses = [];
-  for (let page = 1; ; page += 1) {
-    const response = await github.rest.repos.getCombinedStatusForRef({
-      owner,
-      repo,
-      ref: sha,
-      per_page: 100,
-      page,
-    });
-    const pageStatuses = response.data.statuses || [];
-    statuses.push(...pageStatuses);
-    if (pageStatuses.length < 100) break;
-  }
-  return statuses;
-}
-
-async function commitGate(github, owner, repo, sha, options) {
-  const [checkRuns, statuses] = await Promise.all([
-    listAllCheckRuns(github, owner, repo, sha),
+    }),
     listAllCommitStatuses(github, owner, repo, sha),
   ]);
 
