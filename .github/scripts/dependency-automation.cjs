@@ -186,11 +186,15 @@ async function listAllPages(list, field, request) {
 }
 
 const listAllCommitStatuses = (github, owner, repo, sha) =>
-  listAllPages(github.rest.repos.getCombinedStatusForRef, "statuses", { owner, repo, ref: sha });
+  listAllPages((args) => github.rest.repos.getCombinedStatusForRef(args), "statuses", {
+    owner,
+    repo,
+    ref: sha,
+  });
 
 async function commitGate(github, owner, repo, sha, options) {
   const [checkRuns, statuses] = await Promise.all([
-    listAllPages(github.rest.checks.listForRef, "check_runs", {
+    listAllPages((args) => github.rest.checks.listForRef(args), "check_runs", {
       owner,
       repo,
       ref: sha,

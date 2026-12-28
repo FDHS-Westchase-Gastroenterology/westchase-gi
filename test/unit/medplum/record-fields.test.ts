@@ -46,7 +46,7 @@ const EMPTY = { name: "One", version: 1, note: null, held: false, last: null, st
 const read = (extension: ReturnType<typeof record.write>) =>
   whole(record.schema, { ...record.read({ extension }), name: "One" });
 
-test("a record reads back as it was written, and keeps what is not its own", () => {
+void test("a record reads back as it was written, and keeps what is not its own", () => {
   const foreign = { url: "https://example.test/foreign", valueString: "stays" };
   for (const value of [FULL, EMPTY]) assert.deepEqual(read(record.write(value)), value);
   // What is missing leaves nothing behind, and what the last version said goes.
@@ -54,7 +54,7 @@ test("a record reads back as it was written, and keeps what is not its own", () 
   assert.deepEqual(rewritten, [foreign, { url: extensionUrl("record-version"), valueInteger: 1 }]);
 });
 
-test("a record that does not make sense is an incident, unless the fact may be passed over", () => {
+void test("a record that does not make sense is an incident, unless the fact may be passed over", () => {
   const broken = (name: string, value: object) =>
     record
       .write(FULL)
