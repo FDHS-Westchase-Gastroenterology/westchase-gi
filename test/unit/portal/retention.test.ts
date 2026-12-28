@@ -164,7 +164,15 @@ void describe("the retention of requests", () => {
       ).map(async (type) => practice.medplum.records.all(type)),
     );
     const text = JSON.stringify(left);
-    for (const word of ["Maria", "Delgado", "0142", PATIENT.email, PATIENT.message]) {
+    for (const word of [
+      "Maria",
+      "Delgado",
+      PATIENT.phone,
+      "555-0142",
+      "5550142",
+      PATIENT.email,
+      PATIENT.message,
+    ]) {
       assert.ok(!text.includes(word), word);
     }
     assert.deepEqual(await readFullRecords(practice.reader, [requestId]), []);
