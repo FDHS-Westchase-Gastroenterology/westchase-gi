@@ -22,7 +22,7 @@ import {
   LatestNoteBlock,
   PatientMessage,
 } from "@/portal/parts/request-record/full-record-sheet-body";
-import { phoneParts, recordSections } from "@/portal/parts/request-record/record-sections";
+import { phoneParts } from "@/portal/parts/request-record/record-sections";
 import {
   RecordSheetFrame,
   SheetContactRow,
@@ -331,11 +331,9 @@ function Standing({
 }
 
 function RequestTab({ line }: Readonly<{ line: Readonly<HomeLine> }>) {
-  const { outcome, record, retry } = useRecordRead(line, line.id);
-  const sections = useMemo(() => (record === null ? null : recordSections(record)), [record]);
-  if (record === null || sections === null) {
-    return <RequestUnread outcome={outcome} onRetry={retry} />;
-  }
+  const read = useRecordRead(line);
+  if (read.loaded === null) return <RequestUnread read={read} />;
+  const { record, sections } = read.loaded;
   return (
     <>
       <PatientMessage message={record.message?.trim() ?? ""} />

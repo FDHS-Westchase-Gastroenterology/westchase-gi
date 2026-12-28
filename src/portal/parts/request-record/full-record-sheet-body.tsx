@@ -15,7 +15,8 @@ import type { FullRecord } from "@/domains/requests/contract/record";
 
 import { RecordHistory } from "./full-record-history";
 import { detailsSummary, originLabel, WEBSITE_ORIGIN } from "./record-sections";
-import type { LatestNote, ReadOutcome, RecordSections } from "./record-sections";
+import type { LatestNote, RecordSections } from "./record-sections";
+import type { RecordRead } from "./use-record-read";
 
 import "./request-record.css";
 
@@ -196,19 +197,12 @@ function RecordBody({ record, sections }: RecordBodyProps) {
   );
 }
 
-type SheetBodyProps = Readonly<{
-  /** Null while the read is in flight. */
-  outcome: ReadOutcome | null;
-  /** The record's sections, once it has loaded. */
-  sections: RecordSections | null;
-  onRetry: () => void;
-}>;
-
 /* The body in its four states. The header above already carries what the
    list knows — the name, the status, the phone — so a slow or failed read
    never hides the number. */
-export function SheetBody({ outcome, sections, onRetry }: SheetBodyProps) {
-  if (outcome === null) {
+export function SheetBody({ read }: Readonly<{ read: RecordRead }>) {
+  if (read.loaded !== null) return <RecordBody {...read.loaded} />;
+  if (read.outcome === null) {
     return (
       <div className="wgi-sheet-body">
         <div className="wgi-sheet-skeleton" role="status">
@@ -225,7 +219,7 @@ export function SheetBody({ outcome, sections, onRetry }: SheetBodyProps) {
       </div>
     );
   }
-  if (outcome.kind === "gone") {
+  if (read.outcome.kind === "gone") {
     return (
       <div className="wgi-sheet-body">
         <div className="wgi-sheet-state" role="status">
@@ -237,20 +231,17 @@ export function SheetBody({ outcome, sections, onRetry }: SheetBodyProps) {
       </div>
     );
   }
-  if (outcome.kind === "unavailable" || sections === null) {
-    return (
-      <div className="wgi-sheet-body">
-        <div className="wgi-sheet-state" role="alert">
-          <p className="wgi-sheet-state-title">The full record could not be loaded.</p>
-          <p className="wgi-sheet-state-note">
-            The header shows what the list knows. Try again in a moment.
-          </p>
-          <Button type="button" variant="outline" size="sm" className="mt-3" onClick={onRetry}>
-            Try again
-          </Button>
-        </div>
+  return (
+    <div className="wgi-sheet-body">
+      <div className="wgi-sheet-state" role="alert">
+        <p className="wgi-sheet-state-title">The full record could not be loaded.</p>
+        <p className="wgi-sheet-state-note">
+          The header shows what the list knows. Try again in a moment.
+        </p>
+        <Button type="button" variant="outline" size="sm" className="mt-3" onClick={read.retry}>
+          Try again
+        </Button>
       </div>
-    );
-  }
-  return <RecordBody record={outcome.record} sections={sections} />;
+    </div>
+  );
 }

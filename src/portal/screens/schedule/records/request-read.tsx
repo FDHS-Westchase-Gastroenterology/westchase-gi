@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ChevronRight } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import type { FullRecord } from "@/domains/requests/contract/record";
-import type { ReadOutcome } from "@/portal/parts/request-record/record-sections";
+import type { RecordRead } from "@/portal/parts/request-record/use-record-read";
 
 import { cameToUs } from "./patient-record-model";
 
@@ -14,14 +14,8 @@ import { cameToUs } from "./patient-record-model";
 
 /** The body while there is no record: a skeleton during the read, then why
     it produced none. */
-export function RequestUnread({
-  outcome,
-  onRetry,
-}: Readonly<{
-  /** Null while the read is in flight. */
-  outcome: ReadOutcome | null;
-  onRetry: () => void;
-}>) {
+export function RequestUnread({ read }: Readonly<{ read: RecordRead }>) {
+  const { outcome } = read;
   if (outcome === null) {
     return (
       <div className="wgi-sheet-skeleton" role="status">
@@ -39,7 +33,7 @@ export function RequestUnread({
         {gone ? "This request no longer exists." : "The request could not be loaded."}
       </p>
       {gone ? null : (
-        <Button type="button" variant="outline" size="sm" className="mt-3" onClick={onRetry}>
+        <Button type="button" variant="outline" size="sm" className="mt-3" onClick={read.retry}>
           Try again
         </Button>
       )}
