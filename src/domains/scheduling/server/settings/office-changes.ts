@@ -22,14 +22,11 @@ import { idFrom } from "@/platform/medplum/fhir";
 import { datesBetween, dayEnd, dayStart } from "@/platform/time/practice-clock";
 import { addDays } from "@/platform/time/week-calendar";
 
-import { inUse, preview } from "./change";
+import { find, inUse, preview } from "./change";
 import type { Applied, CommandOf, Moved, SettingsState, Settled } from "./change";
 import { conflictsFrom, isExpected, strandedBy } from "./impact";
 import { applyProvider } from "./provider-changes";
 import { currentAt, endedBefore, fittedTo } from "./weekly-hours";
-
-const find = ({ practice }: SettingsState, id: string) =>
-  practice.offices.find((office) => office.id === id);
 
 const officeFacts = (office: OfficeRecord, closures: readonly Closure[]): JsonObject => ({
   name: office.name,
@@ -94,11 +91,8 @@ export async function saveOfficeDetails(
   command: CommandOf<"save_location_details">,
 ): Promise<Settled> {
   const { reader, practice, now, today } = state;
-  const current = find(state, command.id);
-  if (current === undefined) return refuse("not_found");
-  if (String(current.detailsVersion) !== command.expectedVersion) {
-    return refuse("stale_version", current.detailsVersion);
-  }
+  const current = find(practice.offices, command, "detailsVersion");
+  if ("refuse" in current) return current;
   const { name, street, city, region, postal, mapsQuery, hours: days } = command;
   const shifts = inOrder(practice.providers.filter(({ active }) => active)).flatMap(
     (provider): Shift[] => {
@@ -144,11 +138,8 @@ export async function setOfficeActive(
   command: CommandOf<"restore_location" | "retire_location">,
 ): Promise<Settled> {
   const { reader, practice, now, today } = state;
-  const current = find(state, command.id);
-  if (current === undefined) return refuse("not_found");
-  if (String(current.detailsVersion) !== command.expectedVersion) {
-    return refuse("stale_version", current.detailsVersion);
-  }
+  const current = find(practice.offices, command, "detailsVersion");
+  if ("refuse" in current) return current;
   if (command.kind === "restore_location") return applyOffice(state, current, { active: true });
 
   const others = practice.offices.filter(({ id, active }) => active && id !== current.id);
@@ -184,8 +175,8 @@ export async function closeOffice(
 ): Promise<Settled> {
   const { reader, tx, practice, today } = state;
   const { closedOn, closedThrough, note } = command;
-  const current = find(state, command.id);
-  if (current === undefined) return refuse("not_found");
+  const current = find(practice.offices, command);
+  if ("refuse" in current) return current;
   if (
     closedOn < today ||
     closedThrough > addDays(closedOn, 60) ||
@@ -213,9 +204,9 @@ export async function reopenOffice(
   state: SettingsState,
   command: CommandOf<"remove_location_closure">,
 ): Promise<Settled> {
-  const { reader, tx } = state;
-  const current = find(state, command.id);
-  if (current === undefined) return refuse("not_found");
+  const { reader, tx, practice } = state;
+  const current = find(practice.offices, command);
+  if ("refuse" in current) return current;
   const slots = await reader.many("Slot", [...new Set(command.closureIds)]);
   const removed = slots
     .filter((slot) => idFrom(slot.schedule, "Schedule") === current.schedule.id)

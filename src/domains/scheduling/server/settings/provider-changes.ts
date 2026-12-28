@@ -10,7 +10,6 @@ import {
   readVisits,
   visitsWith,
 } from "@/domains/scheduling/server/practice";
-import type { Practice } from "@/domains/scheduling/server/practice";
 import {
   fromExceptionSlot,
   toExceptionSlot,
@@ -22,13 +21,10 @@ import { idFrom } from "@/platform/medplum/fhir";
 import { dayEnd, dayStart, instantAt } from "@/platform/time/practice-clock";
 import { addDays } from "@/platform/time/week-calendar";
 
-import { inUse, preview, providerFacts } from "./change";
+import { find, inUse, preview, providerFacts } from "./change";
 import type { Applied, CommandOf, SettingsState, Settled } from "./change";
 import { conflictsFrom, isExpected, strandedBy } from "./impact";
 import { resolvedWeek, weekRefusal, withWeekFrom } from "./weekly-hours";
-
-const find = ({ providers }: Practice, id: string) =>
-  providers.find((provider) => provider.id === id);
 
 type Part = "hoursVersion" | "profileVersion" | "typesVersion" | "version";
 
@@ -101,11 +97,8 @@ export function setProfile(
   state: SettingsState,
   command: CommandOf<"set_provider_profile">,
 ): Settled {
-  const current = find(state.practice, command.id);
-  if (current === undefined) return refuse("not_found");
-  if (String(current.profileVersion) !== command.expectedVersion) {
-    return refuse("stale_version", current.profileVersion);
-  }
+  const current = find(state.practice.providers, command, "profileVersion");
+  if ("refuse" in current) return current;
   // Turning bookability off keeps every visit.
   const { name, credentials, bookable } = command;
   return applyProvider(state, current, { name, credentials, bookable }, "profileVersion");
@@ -117,11 +110,8 @@ export async function setProviderActive(
   command: CommandOf<"restore_provider" | "retire_provider">,
 ): Promise<Settled> {
   const { reader, practice, now } = state;
-  const current = find(practice, command.id);
-  if (current === undefined) return refuse("not_found");
-  if (String(current.profileVersion) !== command.expectedVersion) {
-    return refuse("stale_version", current.profileVersion);
-  }
+  const current = find(practice.providers, command, "profileVersion");
+  if ("refuse" in current) return current;
   if (command.kind === "retire_provider") {
     const from = now.getTime();
     const visits = await readVisits(reader, { from }, visitsWith([current.id]));
@@ -140,8 +130,8 @@ export async function setWeeklyHours(
 ): Promise<Settled> {
   const { reader, practice, now, today } = state;
   const { startsOn } = command;
-  const current = find(practice, command.id);
-  if (current === undefined) return refuse("not_found");
+  const current = find(practice.providers, command);
+  if ("refuse" in current) return current;
   const week = resolvedWeek(practice.offices, command.hours);
   if (week === null || startsOn < today || startsOn > addDays(today, 366)) {
     return refuse("invalid_command");
@@ -176,8 +166,8 @@ export async function addTimeOff(
 ): Promise<Settled> {
   const { reader, tx, practice, today } = state;
   const { startsOn, endsOn, startMinute, endMinute, reason } = command;
-  const current = find(practice, command.id);
-  if (current === undefined) return refuse("not_found");
+  const current = find(practice.providers, command);
+  if ("refuse" in current) return current;
   if (startsOn < today || endsOn > addDays(startsOn, 366)) return refuse("invalid_command");
   const span = {
     from: startMinute === null ? dayStart(startsOn) : instantAt(startsOn, startMinute),
@@ -207,8 +197,8 @@ export async function removeTimeOff(
   command: CommandOf<"remove_time_off">,
 ): Promise<Settled> {
   const { reader, tx, practice } = state;
-  const current = find(practice, command.id);
-  if (current === undefined) return refuse("not_found");
+  const current = find(practice.providers, command);
+  if ("refuse" in current) return current;
   const slot = await reader.read("Slot", command.timeOffId);
   if (slot === null || idFrom(slot.schedule, "Schedule") !== current.calendar.id) {
     return refuse("not_found");
@@ -224,10 +214,8 @@ export function setProviderTypes(
   command: CommandOf<"set_provider_types">,
 ): Settled {
   const { practice } = state;
-  const current = find(practice, command.id);
-  if (current === undefined) return refuse("not_found");
-  if (String(current.typesVersion) !== command.expectedVersion)
-    return refuse("stale_version", current.typesVersion);
+  const current = find(practice.providers, command, "typesVersion");
+  if ("refuse" in current) return current;
   const offered = new Set(command.typeIds);
   const live = practice.types.filter(({ id, archived }) => !archived && offered.has(id));
   if (live.length !== offered.size) return refuse("not_found");

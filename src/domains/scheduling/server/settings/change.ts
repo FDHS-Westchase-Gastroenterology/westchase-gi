@@ -8,6 +8,7 @@ import type { Exception, ProviderRecord } from "@/domains/scheduling/server/mode
 import type { Practice } from "@/domains/scheduling/server/practice";
 import { asJsonArray, asJsonObject } from "@/platform/json";
 import type { Json, JsonObject } from "@/platform/json";
+import { refuse } from "@/platform/medplum/command";
 import type { CommandState } from "@/platform/medplum/command";
 
 /* What every change to the settings has in common: what it is decided from, and what it leaves for
@@ -54,6 +55,25 @@ export interface Refusal {
 }
 
 export type Settled = Applied | Refusal;
+
+/**
+ * The record a change names. A change that says which version it was made from gives the part it
+ * read as well, and is refused once somebody has changed that part since.
+ */
+export function find<
+  T extends { readonly id: string } & Readonly<Record<Part, number>>,
+  Part extends string = never,
+>(
+  records: readonly T[],
+  command: { readonly id: string | null; readonly expectedVersion?: string | null },
+  part?: Part,
+): Refusal | T {
+  const current = records.find(({ id }) => id === command.id);
+  if (current === undefined) return refuse("not_found");
+  return part === undefined || String(current[part]) === command.expectedVersion
+    ? current
+    : refuse("stale_version", current[part]);
+}
 
 /** What a change to somebody's hours runs into, and the hours it would take with it. */
 interface Found {

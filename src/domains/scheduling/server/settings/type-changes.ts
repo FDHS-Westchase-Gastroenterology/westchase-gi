@@ -19,6 +19,7 @@ import { SYSTEM } from "@/platform/medplum/names";
 import { token } from "@/platform/medplum/search";
 import type { FhirReader } from "@/platform/medplum/search";
 
+import { find } from "./change";
 import type { Applied, CommandOf, SettingsState, Settled } from "./change";
 
 const isLive = ({ archived }: Pick<VisitTypeRecord, "archived">) => !archived;
@@ -125,17 +126,6 @@ const applied = (
   ...facts,
 });
 
-function find(
-  { practice }: SettingsState,
-  { id, expectedVersion }: { readonly id: string | null; readonly expectedVersion: string | null },
-) {
-  const current = practice.types.filter(isLive).find((type) => type.id === id);
-  if (current === undefined) return refuse("not_found");
-  return String(current.version) === expectedVersion
-    ? current
-    : refuse("stale_version", current.version);
-}
-
 export function saveType(
   state: SettingsState,
   command: CommandOf<"save_appointment_type">,
@@ -158,7 +148,7 @@ export function saveType(
   const live = practice.types.filter(isLive);
 
   if (command.id !== null) {
-    const current = find(state, command);
+    const current = find(live, command, "version");
     if ("refuse" in current) return current;
     const next = { ...current, ...fields, version: current.version + 1 };
     const before = typeFacts(current, { providerIds: providersOf(state, current.id) });
@@ -211,9 +201,10 @@ export function moveType(
   command: CommandOf<"reorder_appointment_types">,
 ): Settled {
   const { configuration, types } = state.practice;
-  const current = find(state, command);
+  const live = types.filter(isLive);
+  const current = find(live, command, "version");
   if ("refuse" in current) return current;
-  const order = inOrder(types.filter(isLive)).map(({ id }) => id);
+  const order = inOrder(live).map(({ id }) => id);
   if (command.position > order.length) return refuse("invalid_command");
   const moved = order.filter((id) => id !== current.id);
   moved.splice(command.position - 1, 0, current.id);
@@ -236,7 +227,7 @@ export function setTypeActive(
   state: SettingsState,
   command: CommandOf<"set_appointment_type_active">,
 ): Settled {
-  const current = find(state, command);
+  const current = find(state.practice.types.filter(isLive), command, "version");
   if ("refuse" in current) return current;
   const next = { ...current, active: command.active, version: current.version + 1 };
   saveServices(state, current, next);
@@ -249,7 +240,7 @@ export async function deleteType(
   command: CommandOf<"delete_appointment_type">,
 ): Promise<Settled> {
   const { reader, practice } = state;
-  const current = find(state, command);
+  const current = find(state.practice.types.filter(isLive), command, "version");
   if ("refuse" in current) return current;
   if (await isTypeUsed(reader, current)) return refuse("type_in_use");
   const next = { ...current, active: false, archived: true, version: current.version + 1 };
@@ -267,10 +258,8 @@ export function setBookingInterval(
   command: CommandOf<"set_booking_interval">,
 ): Settled {
   const { configuration, types } = state.practice;
-  if (command.id !== configuration.id) return refuse("not_found");
-  if (String(configuration.version) !== command.expectedVersion) {
-    return refuse("stale_version", configuration.version);
-  }
+  const current = find([configuration], command, "version");
+  if ("refuse" in current) return current;
   const version = configuration.version + 1;
   saveConfiguration(state, { bookingInterval: command.minutes, version });
   for (const type of types.filter(isLive)) saveServices(state, type, type, command.minutes);
