@@ -48,7 +48,6 @@
     "@medplum/definitions": "5.3.1",
     "@medplum/fhir-router": "5.3.1",
     "@medplum/fhirtypes": "5.3.1",
-    "@medplum/mock": "5.3.1",
     "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^24.19.5",
