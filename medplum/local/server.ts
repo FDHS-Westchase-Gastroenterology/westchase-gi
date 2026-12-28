@@ -120,9 +120,11 @@ export class LocalMedplum {
    * can and still answers as if to a transaction. */
   transactions = true;
 
+  readonly #from = (author: string) => ({ author, project: this.accounts.projectId });
+
   /** The store as a server administrator sees it, for seeding and for looking at the result. */
   get admin(): LocalRepository {
-    return new LocalRepository(this.store);
+    return new LocalRepository(this.store, this.#from("system"));
   }
 
   addClient(clientId: string, client: Client): void {
@@ -237,7 +239,11 @@ export class LocalMedplum {
       config: { transactions: this.transactions },
       body: text === "" ? undefined : isForm ? fromForm(text) : fromJson(text),
     };
-    const repository = new LocalRepository(this.store, effective(caller), caller.author);
+    const repository = new LocalRepository(
+      this.store,
+      this.#from(caller.author),
+      effective(caller),
+    );
     if (url.pathname === "/fhir/R4/Appointment/$find") {
       const found = await findOpenings(url.searchParams, {
         read: async (reference) => repository.readReference({ reference }),

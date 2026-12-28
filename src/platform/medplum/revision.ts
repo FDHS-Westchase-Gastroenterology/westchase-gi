@@ -37,13 +37,20 @@ export async function readRevision(reader: FhirReader): Promise<Stored<Basic>> {
   return revision;
 }
 
+/** Whether an operator holds every write back for now. */
+export const isHeld = (revision: Basic) => instantIn(revision, "writes-held-at") !== null;
+
+/** Whether the project has the policies and profiles this app was built with. */
+export const isDeployed = (revision: Basic) =>
+  stringIn(revision, "definitions-digest") === manifest.digest;
+
 /**
  * Refuses to go on while an operator holds writes, or when the project does not have the policies
  * and profiles this app was built with. The access policies refuse the same commit on the server.
  */
 export function assertWritable(revision: Basic): void {
-  const held = instantIn(revision, "writes-held-at") !== null;
-  if (!held && stringIn(revision, "definitions-digest") === manifest.digest) return;
+  const held = isHeld(revision);
+  if (!held && isDeployed(revision)) return;
   console.error(
     held
       ? "[medplum] writes are held by an operator"

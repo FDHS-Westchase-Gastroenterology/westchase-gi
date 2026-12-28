@@ -152,20 +152,26 @@ function conforming<T extends Resource>(resource: T, held: boolean): T {
   return { ...resource, meta: { ...resource.meta, profile: [profile.url] } };
 }
 
+/** What the server puts on whatever an identity writes: the record it signs in as, and the
+ * project it works in. */
+interface Origin {
+  readonly author: string;
+  readonly project: string;
+}
+
 /** The store as one identity sees it. Every request makes its own. */
 export class LocalRepository extends MemoryRepository {
   readonly #shared: LocalStore;
   readonly #policy: AccessPolicy | undefined;
-  readonly #author: { readonly reference: string };
+  readonly #origin: Origin;
   /** The shared store, or this repository's own copy of it while its transaction runs. */
   #store: LocalStore;
 
-  /** `policy` is what the identity may do; without one it may do everything. `author` is the
-   * record it signs in as, which the server puts on whatever it writes. */
-  constructor(store: LocalStore, policy?: AccessPolicy, author = "system") {
+  /** `policy` is what the identity may do; without one it may do everything. */
+  constructor(store: LocalStore, origin: Origin, policy?: AccessPolicy) {
     super();
     loadDefinitions();
-    this.#author = { reference: author };
+    this.#origin = origin;
     this.#shared = store;
     this.#store = store;
     this.#policy = policy;
@@ -208,7 +214,8 @@ export class LocalRepository extends MemoryRepository {
   }
 
   #signed<T extends Resource>(resource: T): T {
-    return { ...resource, meta: { ...resource.meta, author: this.#author } };
+    const { author, project } = this.#origin;
+    return { ...resource, meta: { ...resource.meta, author: { reference: author }, project } };
   }
 
   #allowing(interaction: AccessPolicyInteraction, resource: Resource): AccessPolicyResource {
