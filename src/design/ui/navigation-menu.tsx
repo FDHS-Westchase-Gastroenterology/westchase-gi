@@ -29,19 +29,20 @@ import { KeyedPopup, useInstant, useKeyedPopup } from "./keyed-popup";
 function NavigationMenu({
   openOnHover = false,
   onValueChange,
+  onOpenChangeComplete,
   ...props
 }: ComponentProps<typeof NavigationMenuPrimitive>) {
-  const { keyed, handlers } = useKeyedPopup({});
+  const { keyed, handlers } = useKeyedPopup({ onOpenChangeComplete });
   return (
     <KeyedPopup value={keyed}>
       <NavigationMenuPrimitive
+        {...props}
         openOnHover={openOnHover}
         onValueChange={(value, details) => {
           onValueChange?.(value, details);
           handlers.onOpenChange(value !== null, details);
         }}
         onOpenChangeComplete={handlers.onOpenChangeComplete}
-        {...props}
       />
     </KeyedPopup>
   );

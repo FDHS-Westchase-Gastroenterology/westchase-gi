@@ -62,15 +62,7 @@
 .wgi-empty-clear:active,
 .wgi-sheet-close:active,
 .wgi-sheet-call:active,
-.wgi-visit:active {
-  transform: scale(0.98);
-
-  /* Gentler, never zero comprehension: the press keeps its tint and loses the scale. */
-  @media (prefers-reduced-motion: reduce) {
-    transform: none;
-  }
-}
-
+.wgi-visit:active,
 .wgi-booking-cal
   [data-slot="calendar-day"]:active:not([data-disabled])
   > [data-slot="calendar-day-face"],
@@ -91,8 +83,14 @@
 .wgi-dayview-hint-button:active,
 .wgi-shortcuts-close:active,
 .wgi-activity-chip:active,
-.wgi-activity-pick:active {
+.wgi-activity-pick:active,
+.wgi-settings-command:active {
   transform: scale(0.98);
+
+  /* Gentler, never zero comprehension: the press keeps its tint and loses the scale. */
+  @media (prefers-reduced-motion: reduce) {
+    transform: none;
+  }
 }
 
 /* ---------- Loading: one opacity loop, shared by every skeleton ---------- */

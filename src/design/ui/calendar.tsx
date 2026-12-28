@@ -57,9 +57,13 @@ const stepClasses = [
 ];
 
 /** The month's name between its two steps. */
-function CalendarHeader() {
+function CalendarHeader({ className, ...props }: ComponentProps<"div">) {
   return (
-    <div data-slot="calendar-header" className="flex w-full items-center justify-between gap-1">
+    <div
+      data-slot="calendar-header"
+      className={cn("flex w-full items-center justify-between gap-1", className)}
+      {...props}
+    >
       <CalendarPrevious className={cn(stepClasses)}>
         <ChevronLeftIcon aria-hidden="true" />
       </CalendarPrevious>
@@ -90,7 +94,20 @@ const CalendarWeekday = classed(
   "flex-1 rounded-(--cell-radius) text-[0.8rem] font-normal text-muted-foreground select-none",
 );
 
-const CalendarWeeks = classed(CalendarWeeksPrimitive, "[&>tr]:mt-2 [&>tr]:flex [&>tr]:w-full");
+function CalendarWeeks({
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof CalendarWeeksPrimitive>) {
+  return (
+    <CalendarWeeksPrimitive
+      className={cn("[&>tr]:mt-2 [&>tr]:flex [&>tr]:w-full", className)}
+      {...props}
+    >
+      {children ?? ((cell) => <CalendarDay key={cell.date} value={cell.date} />)}
+    </CalendarWeeksPrimitive>
+  );
+}
 
 function CalendarDay({
   className,

@@ -22,7 +22,7 @@ import { Check } from "@/design/icons";
 
 import { classed } from "./classed";
 import { useInstant } from "./keyed-popup";
-import { KeyedRoot } from "./keyed-root";
+import { keyedRoot } from "./keyed-root";
 
 /*
  * A pull-down menu: a short list of choices opened from a button, such as
@@ -73,9 +73,7 @@ const itemClasses = [
   "[&_svg]:pointer-events-none [&_svg]:shrink-0",
 ];
 
-function Menu(props: ComponentProps<typeof MenuPrimitive>) {
-  return <KeyedRoot root={MenuPrimitive} props={props} />;
-}
+const Menu = keyedRoot(MenuPrimitive);
 
 function MenuContent({
   className,

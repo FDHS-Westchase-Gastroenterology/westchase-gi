@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader } from "@/design/ui/card
    brand radius-lg + shadow-card elevation (never paired with the Card's
    default ring), white paper, and the portal's inherited type scale
    instead of the Card's text-sm. The title stays a real <h1> — it is the
-   document heading, which CardTitle's <div> cannot carry. */
+   document heading. */
 export function AuthCard({
   title,
   description,

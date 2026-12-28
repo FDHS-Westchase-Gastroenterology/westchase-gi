@@ -11,7 +11,7 @@ import { cn } from "cn";
 import type { ComponentProps, ReactNode } from "react";
 
 import { useInstant } from "./keyed-popup";
-import { KeyedRoot } from "./keyed-root";
+import { keyedRoot } from "./keyed-root";
 
 /*
  * A tooltip: a short label for a control that cannot say it itself, such
@@ -51,9 +51,7 @@ const arrowVariants = [
   "data-[side=left]:-right-1 data-[side=right]:-left-1",
 ];
 
-function Tooltip(props: ComponentProps<typeof TooltipPrimitive>) {
-  return <KeyedRoot root={TooltipPrimitive} props={props} />;
-}
+const Tooltip = keyedRoot(TooltipPrimitive);
 
 /** `children` may read the payload of the trigger that opened a shared tooltip. */
 function TooltipContent<Payload = unknown>({

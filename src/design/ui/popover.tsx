@@ -15,7 +15,7 @@ import type { ComponentProps } from "react";
 
 import { classed } from "./classed";
 import { useInstant } from "./keyed-popup";
-import { KeyedRoot } from "./keyed-root";
+import { keyedRoot } from "./keyed-root";
 
 /*
  * A popover: a panel read or used beside the control that opened it — the
@@ -77,9 +77,7 @@ const popoverVariants = cva(["overflow-visible outline-none"], {
   },
 });
 
-function Popover(props: ComponentProps<typeof PopoverPrimitive>) {
-  return <KeyedRoot root={PopoverPrimitive} props={props} />;
-}
+const Popover = keyedRoot(PopoverPrimitive);
 
 /** `children` may read the payload of the trigger that opened a shared popover. */
 function PopoverContent<Payload = unknown>({

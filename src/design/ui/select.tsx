@@ -89,9 +89,7 @@ function SelectOptions({ items }: { readonly items: readonly SelectOption[] }) {
           key={item.value}
           value={item.value}
           disabled={item.disabled}
-          className={cn(
-            "relative flex min-h-11 cursor-default items-center gap-2 rounded-sm py-2 pr-9 pl-3 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground data-selected:font-semibold",
-          )}
+          className="relative flex min-h-11 cursor-default items-center gap-2 rounded-sm py-2 pr-9 pl-3 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground data-selected:font-semibold"
         >
           <SelectItemText className="flex-1">{item.label}</SelectItemText>
           <SelectItemIndicator className="absolute right-3 [&_svg]:size-4">
@@ -108,16 +106,18 @@ function OptionSelect({
   items,
   value,
   onChange,
+  disabled,
   ...trigger
 }: Omit<ComponentProps<typeof SelectTrigger>, "children" | "onChange" | "value"> & {
-  items: SelectOption[];
+  items: readonly SelectOption[];
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
     <Select
-      items={items}
+      items={[...items]}
       value={value}
+      disabled={disabled}
       onValueChange={(next) => {
         if (next !== null) onChange(next);
       }}

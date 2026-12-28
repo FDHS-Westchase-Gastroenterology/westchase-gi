@@ -56,19 +56,10 @@ const FieldGroup = classed(
   "group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4",
 );
 
-function Field({ className, ...props }: ComponentProps<typeof FieldPrimitive>) {
-  return (
-    <FieldPrimitive
-      data-orientation="vertical"
-      className={cn(
-        "group/field flex w-full gap-2 data-invalid:text-destructive",
-        "flex-col *:w-full [&>.sr-only]:w-auto",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+const Field = classed(FieldPrimitive, [
+  "group/field flex w-full gap-2 data-invalid:text-destructive",
+  "flex-col *:w-full [&>.sr-only]:w-auto",
+]);
 
 const FieldLabel = classed(FieldLabelPrimitive, [
   labelRecipe,
@@ -77,7 +68,7 @@ const FieldLabel = classed(FieldLabelPrimitive, [
 
 const fieldDescriptionVariants = cva(
   [
-    "text-left font-normal text-muted-foreground group-has-data-[orientation=horizontal]/field:text-balance [[data-variant=legend]+&]:-mt-1.5",
+    "text-left font-normal text-muted-foreground [[data-variant=legend]+&]:-mt-1.5",
     "last:mt-0 nth-last-2:-mt-1",
     "[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
   ],
