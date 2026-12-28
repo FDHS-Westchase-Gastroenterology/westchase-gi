@@ -5,7 +5,7 @@
 
 import type { StaffRole } from "@/platform/session/roles";
 
-type HelpGroupId = "schedule" | "patients" | "settings";
+type HelpGroupId = "account" | "patients" | "schedule" | "settings";
 
 export interface HelpGroup {
   readonly id: HelpGroupId;
@@ -17,6 +17,7 @@ export interface HelpGroup {
 export const HELP_GROUPS: readonly HelpGroup[] = [
   { id: "schedule", label: "Schedule", roles: ["admin", "staff"] },
   { id: "patients", label: "Patients and requests", roles: ["admin", "staff"] },
+  { id: "account", label: "Signing in and saving", roles: ["admin", "staff"] },
   { id: "settings", label: "Practice settings", roles: ["admin"] },
 ];
 
@@ -39,8 +40,12 @@ export type HelpSampleId =
   | "request-row"
   | "call-answers"
   | "hours-bar"
+  | "sign-in-code"
+  | "signed-out"
+  | "checking-saved"
   | "roles"
-  | "recipient";
+  | "recipient"
+  | "needs-attention";
 
 export interface HelpTopic {
   readonly id: string;
@@ -154,6 +159,39 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     show: { href: "/admin", label: "Show me on Home" },
   },
   {
+    id: "signing-in",
+    group: "account",
+    title: "Signing in with a code from your phone",
+    body: [
+      "After your password, the portal asks for the six digits your authenticator app shows for Westchase GI. The digits change every 30 seconds and each one works once, so wait for the next if yours was already used.",
+      "Lost your phone, or have a new one? An admin chooses **Reset sign-in** beside your name in Settings › Staff access. The email you get sets a new password and your new phone. Nobody can sign you in without the code, and no one will ever ask you for it.",
+    ],
+    sample: "sign-in-code",
+    show: { href: "/admin/settings/staff", label: "Show me in Settings" },
+  },
+  {
+    id: "signed-out",
+    group: "account",
+    title: "When the portal signs you out by itself",
+    body: [
+      "A screen nobody uses signs itself out, so patients’ details are never left open at an empty desk. A note says so a little before; move the mouse or press a key to stay.",
+      "You also sign in again at the start of each day, and after your password, role or phone changes. What you saved stays saved.",
+    ],
+    sample: "signed-out",
+    show: { href: "/admin", label: "Show me on Home" },
+  },
+  {
+    id: "checking-saved",
+    group: "account",
+    title: "When a change can’t be confirmed yet",
+    body: [
+      "If the connection drops while you save, the portal says **Checking whether this was saved** and finds out before it lets you go on. Leave the screen open; it never saves the same change twice.",
+      "If it still can’t tell, choose **Check again**. When you closed the screen instead, look at the visit, request or patient first, and make the change again only if it isn’t there.",
+    ],
+    sample: "checking-saved",
+    show: { href: "/admin", label: "Show me on Home" },
+  },
+  {
     id: "provider-hours",
     group: "settings",
     title: "Provider hours and time off",
@@ -170,8 +208,8 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     group: "settings",
     title: "Inviting staff and choosing roles",
     body: [
-      "Settings › Staff access › **Invite**: enter their email, choose a role, then **Send invite**. Choose Front desk for anyone who calls patients and books; choose Admin only for people who change settings.",
-      "If the email doesn’t arrive, **Copy setup link** and hand it over in person. **Deactivate** ends someone’s access at once.",
+      "Settings › Staff access › **Invite**: enter their email, choose a role, then **Send invite**. Choose Front desk for anyone who calls patients and books; choose Admin only for people who change settings. The link in the email lets them choose a password and set up an authenticator app on their phone.",
+      "If the email doesn’t arrive, **Get link** and hand it over in person. **Reset sign-in** is for a lost or new phone, or when someone else may know their password: make sure it is really them who asks. **Deactivate** ends someone’s access at once.",
     ],
     sample: "roles",
     show: { href: "/admin/settings/staff", label: "Show me in Settings" },
@@ -186,6 +224,17 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     ],
     sample: "recipient",
     show: { href: "/admin/settings/notifications", label: "Show me in Settings" },
+  },
+  {
+    id: "needs-attention",
+    group: "settings",
+    title: "When something needs attention",
+    body: [
+      "The portal checks its own records through the day. When a change was cut off, or a visit, a request and the calendar disagree, Home says so and Activity lists it under **Needs attention**: what happened, what is known for certain, and what to do next.",
+      "It never repairs a record by itself. Do what the entry says, then choose **Mark as reviewed**. Entries that turn out to be in order close by themselves.",
+    ],
+    sample: "needs-attention",
+    show: { href: "/admin/audit#needs-attention", label: "Show me in Activity" },
   },
 ];
 

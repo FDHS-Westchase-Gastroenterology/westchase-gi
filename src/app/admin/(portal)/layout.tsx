@@ -4,6 +4,8 @@ import { PortalOverlays } from "@/design/ui/toaster";
 import { isPortalReleaseEligible, PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract";
 import { getPortalReleaseState } from "@/domains/releases/server/release-briefing";
 import { getSessionUser } from "@/platform/session/auth";
+import { idleLimitMs } from "@/platform/session/sessions";
+import { IdleSignOut } from "@/portal/parts/shell/idle-sign-out";
 import { TourProvider } from "@/portal/parts/shell/onboarding/tour-runner";
 import { PortalQuestions } from "@/portal/parts/shell/portal-dialog";
 import { PortalFrame } from "@/portal/parts/shell/portal-frame";
@@ -42,6 +44,7 @@ export default async function PortalLayout({
           that earned it (the home record card closes on a confirmed save). */}
       <PortalOverlays />
       <PortalQuestions />
+      <IdleSignOut limitMs={idleLimitMs()} />
     </PortalReleaseProvider>
   );
 }

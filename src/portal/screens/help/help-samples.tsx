@@ -83,12 +83,37 @@ const SAMPLES: Readonly<Record<HelpSampleId, () => ReactNode>> = {
       <Switch checked readOnly aria-label="Working" />
     </div>
   ),
+  "sign-in-code": () => (
+    <div className="wgi-help-sample-row">
+      <span className="wgi-help-sample-muted">Westchase GI</span>
+      <strong>012 345</strong>
+      <span className="wgi-help-sample-muted">changes every 30 seconds</span>
+    </div>
+  ),
+  "signed-out": () => (
+    <div className="wgi-help-sample-row">
+      <strong>You’ll be signed out soon</strong>
+    </div>
+  ),
+  "checking-saved": () => (
+    <div className="wgi-help-sample-row wgi-help-sample-wrap">
+      <strong>This couldn’t be confirmed yet</strong>
+      <span className="wgi-help-sample-pill">Check again</span>
+    </div>
+  ),
   roles: () => (
     <div className="wgi-help-sample-row">
       <span className="wgi-help-sample-pill" data-selected="">
         Front desk
       </span>
       <span className="wgi-help-sample-pill">Admin</span>
+    </div>
+  ),
+  "needs-attention": () => (
+    <div className="wgi-help-sample-row wgi-help-sample-wrap">
+      <strong>A change was cut off</strong>
+      <span className="wgi-help-sample-muted">Checked: nothing of it was saved.</span>
+      <span className="wgi-help-sample-pill">Mark as reviewed</span>
     </div>
   ),
   recipient: () => (

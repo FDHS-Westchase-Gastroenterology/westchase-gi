@@ -187,6 +187,13 @@ export async function logoutAction(): Promise<void> {
   redirect("/admin/login");
 }
 
+/** Signs an unattended screen out. The page itself then goes to the sign-in screen, so that
+ * nothing it held stays behind in the browser. */
+export async function endIdleSessionAction(): Promise<void> {
+  await requireRole("staff");
+  await endSession();
+}
+
 /**
  * Always returns the same visible result. Whether the address belongs to an account is looked up
  * only after the answer has gone out, so its timing says nothing either.
