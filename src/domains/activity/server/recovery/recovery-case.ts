@@ -71,7 +71,7 @@ export const toCase = (found: RecoveryCase, current?: Stored<Basic>): Basic => (
   code: recordCode(RECORD.recoveryCase),
   identifier: [{ system: IDENTIFIER.finding, value: found.finding }],
   ...(found.closedBy === null ? {} : { author: refTo("Practitioner", found.closedBy) }),
-  extension: caseFields.write(found),
+  extension: caseFields.write(found, current),
 });
 
 export const fromCase = (record: Stored<Basic>): StoredCase => ({

@@ -6,11 +6,9 @@ import { centsSchema, entryKindSchema, paymentMethodSchema } from "@/domains/bil
 import { MedplumFailure } from "@/platform/medplum/failure";
 import {
   codeIn,
-  decimalIn,
   extensionOf,
   extReference,
   idFrom,
-  integerIn,
   recordCode,
   refTo,
 } from "@/platform/medplum/fhir";
@@ -167,15 +165,11 @@ export async function readLedger(reader: FhirReader, patientId: string): Promise
   const entries = [...charges.matches, ...others.matches]
     .map((record) => fromRecord(record))
     .toSorted((a, b) => a.version - b.version);
-  const ledger = {
-    entries,
-    balanceCents: account === null ? 0 : decimalIn(account, "balance-cents"),
-    version: account === null ? 0 : integerIn(account, "record-version"),
-  };
-  const { balanceCents, version } = ledger;
-  if (balanceCents === null || version === null || !addsUp({ entries, balanceCents, version })) {
-    throw new MedplumFailure("integrity");
-  }
+  const { balanceCents, version } =
+    account === null
+      ? { balanceCents: 0, version: 0 }
+      : whole(accountFields.schema, accountFields.read(account));
+  if (!addsUp({ entries, balanceCents, version })) throw new MedplumFailure("integrity");
   return { entries, balanceCents, version, account };
 }
 
@@ -189,7 +183,7 @@ export const toAccount = (
   status: "active",
   identifier: [{ system: IDENTIFIER.account, value: entry.patientId }],
   subject: [refTo("Patient", entry.patientId)],
-  extension: accountFields.write(entry),
+  extension: accountFields.write(entry, current ?? undefined),
 });
 
 /** Adds an entry and moves the account to the balance it leaves. */

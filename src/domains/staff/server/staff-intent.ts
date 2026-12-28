@@ -40,7 +40,7 @@ const intentFields = fields({
   /** The role Medplum still gives them until this is done. */
   roleBefore: orNone(code("change-role-before", z.enum(STAFF_ROLES))),
   requestedAt: instant("requested-at"),
-  attempts: integer("attempts", z.number().catch(0)),
+  attempts: integer("attempts", z.int().nonnegative().catch(0)),
   /** The worker leaves it alone until then. */
   notBefore: orNull(instant("not-before")),
   /** The Practitioner it is about. */
@@ -66,12 +66,11 @@ export const toIntent = (intent: StaffIntent, current?: Basic): Basic => ({
 
 /** Null for a record that is not a whole intent: nothing is ever done for one of those. */
 export function fromIntent(record: Stored<Basic>): StoredIntent | null {
+  if (!isRecord(record, RECORD.staffIntent)) return null;
   const intent = intentFields.schema.safeParse({
     ...intentFields.read(record),
     memberId: idFrom(record.subject, "Practitioner"),
     requestedBy: idFrom(record.author, "Practitioner"),
   });
-  return intent.success && isRecord(record, RECORD.staffIntent)
-    ? { ...intent.data, id: record.id, record }
-    : null;
+  return intent.success ? { ...intent.data, id: record.id, record } : null;
 }

@@ -85,8 +85,11 @@ export function isStored<T extends Resource>(resource: T): resource is Stored<T>
 }
 
 /** An instant of an element, in the one form the portal compares and stores. */
-export const isoOf = (instant: string | undefined): string | null =>
-  instant === undefined ? null : new Date(instant).toISOString();
+export const isoOf = (instant: string | undefined): string | null => {
+  if (instant === undefined) return null;
+  const parsed = Date.parse(instant);
+  return Number.isNaN(parsed) ? null : new Date(parsed).toISOString();
+};
 
 /* Codes. */
 

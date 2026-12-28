@@ -72,7 +72,7 @@ export const toEngagement = (engagement: Engagement, current?: Stored<Basic>): B
   identifier: [
     { system: IDENTIFIER.release, value: nameOf(engagement.staffUserId, engagement.releaseId) },
   ],
-  extension: engagementFields.write(engagement),
+  extension: engagementFields.write(engagement, current),
 });
 
 export const readEngagement = async (

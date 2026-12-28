@@ -17,8 +17,8 @@ import {
   extInteger,
   extReference,
   extString,
-  instantIn,
   integerIn,
+  isoOf,
   otherExtensions,
   referenceIn,
   stringIn,
@@ -34,7 +34,7 @@ export interface Field<Value> {
   readonly names: readonly string[];
   readonly schema: z.ZodType<Value>;
   write(value: Value): readonly Extension[];
-  /** What is there, before anyone knows that it makes sense; null for nothing. */
+  /** What is there, before anyone knows that it makes sense; null for nothing, undefined for native elements. */
   read(element: Extended | undefined): unknown;
 }
 
@@ -99,11 +99,18 @@ export const code = valueKind<string>(extCode, codeOf);
 export const integer = valueKind<number>(extInteger, integerIn);
 /** For whole numbers beyond FHIR's 32-bit `integer`, such as an amount in cents. */
 export const decimal = valueKind<number>(extDecimal, decimalIn);
-const instantKind = valueKind<string>(extInstant, instantIn);
 const dayKind = valueKind<string>(extDate, dateIn);
 const booleanKind = valueKind<boolean>(extBoolean, booleanIn);
 
-export const instant = (name: string) => instantKind(name, z.iso.datetime());
+export const instant = (name: string): Field<string> => ({
+  names: [name],
+  schema: z.iso.datetime(),
+  write: (value) => extInstant(name, value),
+  read: (element) => {
+    const raw = extensionOf(element, name)?.valueInstant;
+    return raw === undefined ? null : (isoOf(raw) ?? raw);
+  },
+});
 export const day = (name: string) => dayKind(name, z.iso.date());
 export const boolean = (name: string) => booleanKind(name, z.boolean());
 
@@ -156,7 +163,7 @@ export const native = <Value>(schema: z.ZodType<Value>): Field<Value> => ({
   names: [],
   schema,
   write: () => [],
-  read: () => null,
+  read: () => undefined,
 });
 
 /** A fact that may be missing. */

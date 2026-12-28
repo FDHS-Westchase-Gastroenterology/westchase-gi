@@ -57,7 +57,7 @@ export const toChange = (change: MaintainerChange, current?: Stored<Basic>): Bas
   resourceType: "Basic",
   code: recordCode(RECORD.externalIntent),
   author: refTo("Practitioner", change.requestedBy),
-  extension: changeFields.write(change),
+  extension: changeFields.write(change, current),
 });
 
 /** What a record says, or an error for one that is not whole: nothing may be made of that. */
