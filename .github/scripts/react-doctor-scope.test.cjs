@@ -5,13 +5,20 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  MAX_LISTED_FILES,
   isScanInput,
-  resolveScope,
+  resolveScope: resolve,
   run,
   scopeForFiles,
 } = require("./react-doctor-scope.cjs");
-const { fakeCore, listed, pullRequest, readRepo, section } = require("./workflow-test-helpers.cjs");
+const {
+  fakeCore,
+  listed,
+  pullRequest,
+  readRepo,
+  section,
+  testFileList,
+  testRunsByDefault,
+} = require("./workflow-test-helpers.cjs");
 
 const workflow = readRepo(".github/workflows/react-doctor.yml");
 
@@ -64,32 +71,8 @@ test("a renamed source file still scans", () => {
   assert.equal(scopeForFiles(files, 1).shouldScan, true);
 });
 
-test("an empty, truncated, incomplete, malformed, or failed list scans", async () => {
-  const docs = (count) => Array.from({ length: count }, (_, i) => ({ filename: `docs/${i}.md` }));
-  assert.equal(scopeForFiles(docs(MAX_LISTED_FILES - 1), MAX_LISTED_FILES - 1).shouldScan, false);
-  assert.equal(scopeForFiles(docs(MAX_LISTED_FILES), MAX_LISTED_FILES).shouldScan, true);
-  assert.equal(scopeForFiles([], 0).shouldScan, true);
-  assert.equal(scopeForFiles(docs(2), 3).shouldScan, true);
-  assert.equal(scopeForFiles([{}], 1).shouldScan, true);
-
-  const { github, context } = pullRequest(listed("README.md"));
-  github.paginate = async () => {
-    throw Object.assign(new Error("secret details"), { status: 502 });
-  };
-  const scope = await resolveScope({ github, context });
-  assert.equal(scope.shouldScan, true);
-  assert.match(scope.reason, /HTTP 502/u);
-  assert.doesNotMatch(scope.reason, /secret details/u);
-});
-
-test("push and manual runs always scan without listing files", async () => {
-  for (const eventName of ["push", "workflow_dispatch"]) {
-    const { github, calls } = pullRequest(listed("README.md"));
-    const scope = await resolveScope({ github, context: { eventName, payload: {} } });
-    assert.equal(scope.shouldScan, true);
-    assert.deepEqual(calls, []);
-  }
-});
+testRunsByDefault({ resolve, flag: "shouldScan" });
+testFileList({ resolve, scopeForFiles, flag: "shouldScan" });
 
 test("a fast-passed pull request posts a Skipped React Doctor commit status", async () => {
   const { core, written } = fakeCore();

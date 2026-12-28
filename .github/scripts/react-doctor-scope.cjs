@@ -7,7 +7,7 @@
 // Doctor inspects (or a config/workflow that shapes it), or when its file list
 // Cannot be trusted to be complete.
 
-const { MAX_LISTED_FILES, createFileScope, reportScope } = require("./pr-scope.cjs");
+const { createFileScope } = require("./pr-scope.cjs");
 
 const SCAN_INPUTS = [
   /\.(?:[cm]?[jt]sx?|css|scss|less|json|svg)$/iu,
@@ -24,24 +24,21 @@ const {
   isInput: isScanInput,
   scopeForFiles,
   resolveScope,
+  run: decide,
 } = createFileScope({
   flag: "shouldScan",
   patterns: SCAN_INPUTS,
   verb: "scan",
   matchPhrase: "can affect React Doctor",
+  report: {
+    outputName: "should_scan",
+    runHeading: "Full React Doctor scan",
+    skipHeading: "React Doctor scan skipped",
+  },
 });
 
 async function run({ github, context, core }) {
-  const { shouldScan, reason } = await resolveScope({ github, context });
-  await reportScope({
-    core,
-    outputName: "should_scan",
-    value: shouldScan,
-    reason,
-    runHeading: "Full React Doctor scan",
-    skipHeading: "React Doctor scan skipped",
-  });
-
+  const shouldScan = await decide({ github, context, core });
   if (!shouldScan && context.eventName === "pull_request") {
     // Matches the commit status format millionco/react-doctor posts when no
     // React-eligible files changed, which dependency-automation.cjs accepts.
@@ -56,4 +53,4 @@ async function run({ github, context, core }) {
   }
 }
 
-module.exports = { MAX_LISTED_FILES, isScanInput, resolveScope, run, scopeForFiles };
+module.exports = { isScanInput, resolveScope, run, scopeForFiles };

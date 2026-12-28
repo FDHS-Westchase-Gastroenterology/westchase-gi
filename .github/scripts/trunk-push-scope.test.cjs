@@ -7,77 +7,32 @@ const assert = require("node:assert/strict");
 const { isBuildInput } = require("./container-image-scope.cjs");
 const {
   PUSH_BUILT_BRANCHES,
-  resolveQualityScope,
-  runQualityScope,
+  resolveQualityScope: resolve,
+  runQualityScope: run,
 } = require("./trunk-push-scope.cjs");
 const {
-  fakeCore,
   jobSteps,
   readRepo,
   section,
-  trunkPullRequest: makeTrunkPullRequest,
+  testReport,
+  testRunsByDefault,
+  testTrunk,
+  trunkPullRequest,
 } = require("./workflow-test-helpers.cjs");
 
 const ciWorkflow = readRepo(".github/workflows/ci.yml");
 const containerWorkflow = readRepo(".github/workflows/container-image.yml");
 const ciSteps = () => jobSteps(ciWorkflow);
-const trunkPullRequest = (options = {}) =>
-  makeTrunkPullRequest({ ref: PUSH_BUILT_BRANCHES[0], ...options });
 
-test("the trunk's pull request leaves quality to the push run for the same tree", async () => {
-  const { compared, ...request } = trunkPullRequest({});
-  const scope = await resolveQualityScope(request);
-  assert.equal(scope.shouldRun, false);
-  assert.match(scope.reason, /push run/u);
-  assert.deepEqual(compared, ["main...head-sha"]);
-});
-
-test("the trunk's pull request runs quality when the push run covers another tree", async () => {
-  assert.equal((await resolveQualityScope(trunkPullRequest({ behind: 1 }))).shouldRun, true);
-  assert.equal((await resolveQualityScope(trunkPullRequest({ behind: null }))).shouldRun, true);
-  assert.equal(
-    (await resolveQualityScope(trunkPullRequest({ headRepo: "x/repo" }))).shouldRun,
-    true,
-  );
-  assert.equal((await resolveQualityScope(trunkPullRequest({ ref: "feature" }))).shouldRun, true);
-});
-
-test("the trunk's pull request runs quality when the comparison fails or payload is missing", async () => {
-  const request = trunkPullRequest({});
-  request.github.rest.repos.compareCommitsWithBasehead = async () => {
-    throw new Error("unavailable");
-  };
-  assert.equal((await resolveQualityScope(request)).shouldRun, true);
-  assert.equal(
-    (
-      await resolveQualityScope({
-        github: request.github,
-        context: { eventName: "pull_request", repo: {}, payload: {} },
-      })
-    ).shouldRun,
-    true,
-  );
-});
-
-test("push and manual runs always verify without comparing commits", async () => {
-  for (const eventName of ["push", "workflow_dispatch"]) {
-    const { compared, github } = trunkPullRequest({});
-    const scope = await resolveQualityScope({ github, context: { eventName, payload: {} } });
-    assert.equal(scope.shouldRun, true);
-    assert.deepEqual(compared, []);
-  }
-});
-
-test("runQualityScope writes should_run output and summary", async () => {
-  for (const [behind, expected, heading] of [
-    [0, "false", /Quality suite skipped/u],
-    [1, "true", /Full quality suite/u],
-  ]) {
-    const { core, written } = fakeCore();
-    await runQualityScope({ ...trunkPullRequest({ behind }), core });
-    assert.deepEqual(written.outputs, { should_run: expected });
-    assert.match(written.summary, heading);
-  }
+testRunsByDefault({ resolve, flag: "shouldRun" });
+testTrunk({ resolve, flag: "shouldRun" });
+testReport({
+  run,
+  output: "should_run",
+  cases: [
+    [trunkPullRequest(), "false", /Quality suite skipped/u],
+    [trunkPullRequest({ behind: 1 }), "true", /Full quality suite/u],
+  ],
 });
 
 test("every branch left to its push run has one in each workflow that leaves it", () => {

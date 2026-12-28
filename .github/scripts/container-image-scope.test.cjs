@@ -5,13 +5,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  MAX_LISTED_FILES,
-  PUSH_BUILT_BRANCHES,
   isBuildInput,
-  resolveScope,
+  resolveScope: resolve,
   run,
   scopeForFiles,
 } = require("./container-image-scope.cjs");
+const { PUSH_BUILT_BRANCHES } = require("./trunk-push-scope.cjs");
 const {
   fakeCore,
   jobSteps,
@@ -19,14 +18,16 @@ const {
   pullRequest,
   readRepo: read,
   section: workflowSection,
-  trunkPullRequest: makeTrunkPullRequest,
+  testFileList,
+  testReport,
+  testRunsByDefault,
+  testTrunk,
 } = require("./workflow-test-helpers.cjs");
 
 const workflow = read(".github/workflows/container-image.yml");
 const section = (key) => workflowSection(workflow, key);
 const steps = () => jobSteps(workflow);
-const trunkPullRequest = (options = {}) =>
-  makeTrunkPullRequest({ ref: PUSH_BUILT_BRANCHES[0], ...options });
+const flag = "shouldBuild";
 
 const BUILDS = [
   "Dockerfile",
@@ -92,88 +93,21 @@ test("files Next.js traces from outside src are build inputs", () => {
   for (const [, directory] of traced) assert.equal(isBuildInput(`${directory}file`), true);
 });
 
-test("an empty, truncated, incomplete or malformed list builds", () => {
-  const docs = (count) => Array.from({ length: count }, (_, i) => ({ filename: `docs/${i}.md` }));
-  assert.equal(scopeForFiles(docs(MAX_LISTED_FILES - 1), MAX_LISTED_FILES - 1).shouldBuild, false);
-  assert.equal(scopeForFiles(docs(MAX_LISTED_FILES), MAX_LISTED_FILES).shouldBuild, true);
-  assert.equal(scopeForFiles([], 0).shouldBuild, true);
-  assert.equal(scopeForFiles(undefined, 1).shouldBuild, true);
-  assert.equal(scopeForFiles(docs(2), 3).shouldBuild, true);
-  assert.equal(scopeForFiles(docs(2), undefined).shouldBuild, true);
-  assert.equal(scopeForFiles([{}], 1).shouldBuild, true);
-});
-
-test("a pull request lists its own files, with pagination", async () => {
-  const { github, context, calls } = pullRequest(listed("README.md"));
-  assert.equal((await resolveScope({ github, context })).shouldBuild, false);
-  assert.deepEqual(calls, [{ owner: "owner", repo: "repo", pull_number: 7, per_page: 100 }]);
-});
-
-test("a failed listing builds", async () => {
-  const { github, context } = pullRequest(listed("README.md"));
-  github.paginate = async () => {
-    throw Object.assign(new Error("request details"), { status: 502 });
-  };
-  const scope = await resolveScope({ github, context });
-  assert.equal(scope.shouldBuild, true);
-  assert.match(scope.reason, /HTTP 502/u);
-  assert.doesNotMatch(scope.reason, /request details/u);
-});
-
-test("the trunk's pull request leaves the build to the push run for the same tree", async () => {
-  const { compared, ...request } = trunkPullRequest({});
-  const scope = await resolveScope(request);
-  assert.equal(scope.shouldBuild, false);
-  assert.match(scope.reason, /push run/u);
-  assert.deepEqual(compared, ["main...head-sha"]);
-});
-
-test("the trunk's pull request builds when the push run covers another tree", async () => {
-  assert.equal((await resolveScope(trunkPullRequest({ behind: 1 }))).shouldBuild, true);
-  assert.equal((await resolveScope(trunkPullRequest({ behind: null }))).shouldBuild, true);
-  // A fork's branch of the same name, or a branch no push run builds.
-  assert.equal((await resolveScope(trunkPullRequest({ headRepo: "x/repo" }))).shouldBuild, true);
-  assert.equal((await resolveScope(trunkPullRequest({ ref: "feature" }))).shouldBuild, true);
-});
-
-test("the trunk's pull request builds when the comparison fails", async () => {
-  const request = trunkPullRequest({});
-  request.github.rest.repos.compareCommitsWithBasehead = async () => {
-    throw new Error("unavailable");
-  };
-  assert.equal((await resolveScope(request)).shouldBuild, true);
+testRunsByDefault({ resolve, flag });
+testFileList({ resolve, scopeForFiles, flag });
+testTrunk({ resolve, flag });
+testReport({
+  run,
+  output: "should_build",
+  cases: [
+    [pullRequest(listed("README.md")), "false", /Image build skipped/u],
+    [pullRequest(listed("src/proxy.ts")), "true", /src\/proxy\.ts/u],
+  ],
 });
 
 test("every branch left to its push run has one", () => {
   const [, branches] = /^ {4}branches: (\[.+\])$/mu.exec(section("on"));
   for (const branch of PUSH_BUILT_BRANCHES) assert.ok(JSON.parse(branches).includes(branch));
-});
-
-test("a pull request event without its payload builds", async () => {
-  const { github } = pullRequest([]);
-  const context = { eventName: "pull_request", repo: {}, payload: {} };
-  assert.equal((await resolveScope({ github, context })).shouldBuild, true);
-});
-
-test("push and manual runs build without listing files", async () => {
-  for (const eventName of ["push", "workflow_dispatch"]) {
-    const { github, calls } = pullRequest(listed("README.md"));
-    const scope = await resolveScope({ github, context: { eventName, payload: {} } });
-    assert.equal(scope.shouldBuild, true);
-    assert.deepEqual(calls, []);
-  }
-});
-
-test("the step reports its decision and reason", async () => {
-  for (const [file, output, heading] of [
-    ["README.md", "false", /Image build skipped/u],
-    ["src/proxy.ts", "true", /src\/proxy\.ts/u],
-  ]) {
-    const { core, written } = fakeCore();
-    await run({ ...pullRequest(listed(file)), core });
-    assert.deepEqual(written.outputs, { should_build: output });
-    assert.match(written.summary, heading);
-  }
 });
 
 test("a hostile file name cannot add lines or Markdown to the summary", async () => {

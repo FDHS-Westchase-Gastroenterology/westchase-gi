@@ -8,19 +8,20 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {
   isTestInput,
-  resolveScope,
+  resolveScope: resolve,
   run,
   scopeForFiles,
 } = require("./medplum-integration-scope.cjs");
-const { PUSH_BUILT_BRANCHES } = require("./trunk-push-scope.cjs");
 const {
-  fakeCore,
   jobSteps,
   listed,
   pullRequest,
   readRepo,
   section: workflowSection,
-  trunkPullRequest,
+  testFileList,
+  testReport,
+  testRunsByDefault,
+  testTrunk,
 } = require("./workflow-test-helpers.cjs");
 
 const workflow = readRepo(".github/workflows/medplum-integration.yml");
@@ -64,27 +65,16 @@ test("a pull request runs the suites when it changes something they load", () =>
   assert.equal(scopeForFiles(listed("README.md"), 2).shouldTest, true, "an incomplete list");
 });
 
-test("pushes, manual runs and a trunk its push run doesn't cover run the suites", async () => {
-  for (const eventName of ["push", "workflow_dispatch"]) {
-    const { github } = pullRequest(listed("README.md"));
-    const scope = await resolveScope({ github, context: { eventName, payload: {} } });
-    assert.equal(scope.shouldTest, true);
-  }
-  const [ref] = PUSH_BUILT_BRANCHES;
-  assert.equal((await resolveScope(trunkPullRequest({ ref }))).shouldTest, false);
-  assert.equal((await resolveScope(trunkPullRequest({ ref, behind: 1 }))).shouldTest, true);
-});
-
-test("the step reports its decision and reason", async () => {
-  for (const [file, output, heading] of [
-    ["README.md", "false", /Medplum suites skipped/u],
-    ["src/proxy.ts", "true", /src\/proxy\.ts/u],
-  ]) {
-    const { core, written } = fakeCore();
-    await run({ ...pullRequest(listed(file)), core });
-    assert.deepEqual(written.outputs, { should_test: output });
-    assert.match(written.summary, heading);
-  }
+testRunsByDefault({ resolve, flag: "shouldTest" });
+testFileList({ resolve, scopeForFiles, flag: "shouldTest" });
+testTrunk({ resolve, flag: "shouldTest" });
+testReport({
+  run,
+  output: "should_test",
+  cases: [
+    [pullRequest(listed("README.md")), "false", /Medplum suites skipped/u],
+    [pullRequest(listed("src/proxy.ts")), "true", /src\/proxy\.ts/u],
+  ],
 });
 
 test("the workflow always reports the required check, read-only and without secrets", () => {

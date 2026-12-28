@@ -2,9 +2,12 @@
 
 /* oxlint-disable typescript/no-require-imports -- CommonJS test helper intentionally uses require(). */
 
+const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { MAX_LISTED_FILES } = require("./pr-scope.cjs");
+const { PUSH_BUILT_BRANCHES } = require("./trunk-push-scope.cjs");
 
 const ROOT = path.join(__dirname, "..", "..");
 const readRepo = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
@@ -85,11 +88,13 @@ function pullRequest(files, changedFiles = files.length) {
   };
 }
 
-function trunkPullRequest(
-  { behind = 0, headRepo = "owner/repo", ref },
-  files = listed("src/proxy.ts"),
-) {
-  const request = pullRequest(files);
+/** The pull request that ships a trunk, `behind` commits short of its base. */
+function trunkPullRequest({
+  behind = 0,
+  headRepo = "owner/repo",
+  ref = PUSH_BUILT_BRANCHES[0],
+} = {}) {
+  const request = pullRequest(listed("src/proxy.ts"));
   const compared = [];
   request.context.payload.pull_request.head = {
     ref,
@@ -104,4 +109,116 @@ function trunkPullRequest(
   return { ...request, compared };
 }
 
-module.exports = { fakeCore, jobSteps, listed, pullRequest, readRepo, section, trunkPullRequest };
+/*
+ * What the scopes have in common, one test each. `resolve` is the scope's decision and `flag` the
+ * member of it that says whether the job runs.
+ */
+
+/** Any event but a readable pull request runs the job, and asks GitHub nothing. */
+function testRunsByDefault({ resolve, flag }) {
+  for (const eventName of ["push", "workflow_dispatch"]) {
+    test(`a ${eventName} always runs, without listing files or comparing commits`, async () => {
+      const { github, calls, compared } = trunkPullRequest();
+      const scope = await resolve({ github, context: { eventName, payload: {} } });
+      assert.equal(scope[flag], true);
+      assert.deepEqual([calls, compared], [[], []]);
+    });
+  }
+
+  test("a pull request event without its payload runs", async () => {
+    const { github } = pullRequest([]);
+    const context = { eventName: "pull_request", repo: {}, payload: {} };
+    assert.equal((await resolve({ github, context }))[flag], true);
+  });
+}
+
+/** A pull request is skipped only for a complete list of its files. */
+function testFileList({ resolve, scopeForFiles, flag }) {
+  const docs = (count) => listed(...Array.from({ length: count }, (_, i) => `docs/${i}.md`));
+  for (const [what, files, count, runs] of [
+    ["the longest complete", docs(MAX_LISTED_FILES - 1), MAX_LISTED_FILES - 1, false],
+    ["a truncated", docs(MAX_LISTED_FILES), MAX_LISTED_FILES, true],
+    ["an empty", [], 0, true],
+    ["a missing", undefined, 1, true],
+    ["an incomplete", docs(2), 3, true],
+    ["an uncounted", docs(2), undefined, true],
+    ["a malformed", [{}], 1, true],
+  ]) {
+    test(`${what} file list ${runs ? "runs" : "can be skipped"}`, () => {
+      assert.equal(scopeForFiles(files, count)[flag], runs);
+    });
+  }
+
+  test("a pull request lists its own files, with pagination", async () => {
+    const { github, context, calls } = pullRequest(listed("README.md"));
+    assert.equal((await resolve({ github, context }))[flag], false);
+    assert.deepEqual(calls, [{ owner: "owner", repo: "repo", pull_number: 7, per_page: 100 }]);
+  });
+
+  test("a failed listing runs, and tells only its status", async () => {
+    const { github, context } = pullRequest(listed("README.md"));
+    github.paginate = async () => {
+      throw Object.assign(new Error("request details"), { status: 502 });
+    };
+    const scope = await resolve({ github, context });
+    assert.equal(scope[flag], true);
+    assert.match(scope.reason, /HTTP 502/u);
+    assert.doesNotMatch(scope.reason, /request details/u);
+  });
+}
+
+/** The trunk's pull request is skipped only when its push run covers the same tree. */
+function testTrunk({ resolve, flag }) {
+  test("the trunk's pull request is left to the push run for the same tree", async () => {
+    const { compared, ...request } = trunkPullRequest();
+    const scope = await resolve(request);
+    assert.equal(scope[flag], false);
+    assert.match(scope.reason, /push run/u);
+    assert.deepEqual(compared, ["main...head-sha"]);
+  });
+
+  for (const [what, options] of [
+    ["behind its base", { behind: 1 }],
+    ["compared without an answer", { behind: null }],
+    ["of a fork's branch of the same name", { headRepo: "x/repo" }],
+    ["of a branch no push run builds", { ref: "feature" }],
+  ]) {
+    test(`a pull request ${what} runs`, async () => {
+      assert.equal((await resolve(trunkPullRequest(options)))[flag], true);
+    });
+  }
+
+  test("the trunk's pull request runs when the comparison fails", async () => {
+    const request = trunkPullRequest();
+    request.github.rest.repos.compareCommitsWithBasehead = async () => {
+      throw new Error("unavailable");
+    };
+    assert.equal((await resolve(request))[flag], true);
+  });
+}
+
+/** The step writes its decision, and why, for each `[request, decision, summary]`. */
+function testReport({ run, output, cases }) {
+  for (const [request, decision, summary] of cases) {
+    test(`the step reports ${output} ${decision} and its reason`, async () => {
+      const { core, written } = fakeCore();
+      await run({ ...request, core });
+      assert.deepEqual(written.outputs, { [output]: decision });
+      assert.match(written.summary, summary);
+    });
+  }
+}
+
+module.exports = {
+  fakeCore,
+  jobSteps,
+  listed,
+  pullRequest,
+  readRepo,
+  section,
+  testFileList,
+  testReport,
+  testRunsByDefault,
+  testTrunk,
+  trunkPullRequest,
+};
