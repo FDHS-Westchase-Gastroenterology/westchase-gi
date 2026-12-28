@@ -17,7 +17,7 @@ import type { Transaction } from "@/platform/medplum/transaction";
 import type { Actor } from "@/platform/session/auth";
 import { resolveFollowUpAt } from "@/platform/time/business-time";
 
-import { fromTask, toTask, withDecision, withNote } from "./request-task";
+import { fromTask, isRequest, toTask, withDecision, withNote } from "./request-task";
 import type { RequestRecord, StoredRequest } from "./request-task";
 import { workAfter } from "./workflow-rules";
 import type { RequestChange } from "./workflow-rules";
@@ -46,7 +46,7 @@ export async function readRequest(
   requestId: string,
 ): Promise<StoredRequest | null> {
   const task = await reader.read("Task", requestId);
-  return task === null ? null : fromTask(task);
+  return task === null || !isRequest(task) ? null : fromTask(task);
 }
 
 export const saveRequest = (tx: Transaction, current: StoredRequest, next: RequestRecord) =>
@@ -105,6 +105,9 @@ export async function executeRequestCommand(
         forbidden: { ok: false, code: "unauthorized" },
         conflict: { ok: false, code: "idempotency_conflict" },
       },
+      // What was once answered about a request goes with the request.
+      recheck: async ({ reader }) =>
+        (await readRequest(reader, requestId)) === null ? { ok: false, code: "not_found" } : null,
       decide: async ({ reader, tx, now: moment }) => {
         const request = await readRequest(reader, requestId);
         if (request === null) return refuse("not_found");

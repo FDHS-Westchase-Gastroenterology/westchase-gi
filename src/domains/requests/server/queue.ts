@@ -12,7 +12,7 @@ import type { FhirReader } from "@/platform/medplum/search";
 import { orderQueueRows } from "./queue-attention";
 import type { AttentiveRow } from "./queue-attention";
 import { readRequesters } from "./request-intake";
-import { fromTask, inStates, REQUEST_TASKS } from "./request-task";
+import { fromTask, inStates, isRequest, REQUEST_TASKS } from "./request-task";
 import type { StoredRequest } from "./request-task";
 
 /* The rows of Home's list, and the one row Schedule refreshes after a visit's request changed. */
@@ -131,6 +131,6 @@ export async function readWorkedRow(
   now: Date,
 ): Promise<WorkedQueueRow | null> {
   const task = await reader.read("Task", requestId);
-  if (task === null) return null;
+  if (task === null || !isRequest(task)) return null;
   return (await worked(reader, [fromTask(task)], staff, now)).at(0) ?? null;
 }

@@ -32,6 +32,9 @@ export const AUDIT_ACTIONS = {
   MAINTAINERS_REVOKE: "maintainers.revoke",
   /** How an outside change begun under another row ended; that row is never edited. */
   AUDIT_EXTERNAL_OUTCOME: "audit.external_outcome",
+  /** The reconciliation job found something, or found it gone. */
+  RECOVERY_SWEEP: "recovery.sweep",
+  RECOVERY_REVIEW: "recovery.review",
   REQUEST_CREATE: "request.create",
   REQUESTS_EXPORT: "requests.export",
   REQUESTS_PRINT_NEW: "requests.print_new",

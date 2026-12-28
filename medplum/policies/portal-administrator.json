@@ -15,10 +15,6 @@
       "interaction": ["read", "vread", "search", "history"]
     },
     {
-      "resourceType": "Communication",
-      "interaction": ["read", "vread", "search", "history"]
-    },
-    {
       "resourceType": "DocumentReference",
       "interaction": ["read", "vread", "search", "history"]
     },
@@ -35,10 +31,6 @@
       "interaction": ["read", "vread", "search", "history"]
     },
     {
-      "resourceType": "Person",
-      "interaction": ["read", "vread", "search", "history"]
-    },
-    {
       "resourceType": "Practitioner",
       "interaction": ["read", "vread", "search", "history"]
     },
@@ -51,10 +43,6 @@
       "interaction": ["read", "vread", "search", "history"]
     },
     {
-      "resourceType": "QuestionnaireResponse",
-      "interaction": ["read", "vread", "search", "history"]
-    },
-    {
       "resourceType": "Schedule",
       "interaction": ["read", "vread", "search", "history"]
     },
@@ -64,7 +52,21 @@
     },
     {
       "resourceType": "Task",
-      "interaction": ["read", "vread", "search", "history"]
+      "criteria": "Task?code=https://westchasegi.com/fhir/task|appointment-request",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "Person",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "QuestionnaireResponse",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "Communication",
+      "criteria": "Communication?category=https://westchasegi.com/fhir/delivery|new-request",
+      "interaction": ["read", "search"]
     },
     {
       "resourceType": "Organization",
@@ -72,7 +74,7 @@
     },
     {
       "resourceType": "Basic",
-      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision,https://westchasegi.com/fhir/record|practice-configuration,https://westchasegi.com/fhir/record|member-state,https://westchasegi.com/fhir/record|release-engagement,https://westchasegi.com/fhir/record|ledger-entry,https://westchasegi.com/fhir/record|clinical-signer,https://westchasegi.com/fhir/record|legal-hold,https://westchasegi.com/fhir/record|request-disposition,https://westchasegi.com/fhir/record|staff-intent,https://westchasegi.com/fhir/record|external-intent",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision,https://westchasegi.com/fhir/record|practice-configuration,https://westchasegi.com/fhir/record|member-state,https://westchasegi.com/fhir/record|release-engagement,https://westchasegi.com/fhir/record|ledger-entry,https://westchasegi.com/fhir/record|clinical-signer,https://westchasegi.com/fhir/record|legal-hold,https://westchasegi.com/fhir/record|request-disposition,https://westchasegi.com/fhir/record|staff-intent,https://westchasegi.com/fhir/record|external-intent,https://westchasegi.com/fhir/record|recovery-case",
       "interaction": ["read", "vread", "search", "history"]
     },
     {

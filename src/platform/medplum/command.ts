@@ -132,6 +132,12 @@ const ATTEMPTS = 8;
 /** How long a person waits before they are told it is still being checked. */
 const PATIENCE_MS = 25_000;
 const BACKOFF_MS = 40;
+/**
+ * How long after it was sent a command may still be decided and saved. One whose server stood
+ * still for longer gives up instead, so that a handle older than this, together with a newer
+ * practice revision, proves that nothing of the command can still arrive.
+ */
+export const COMMIT_WINDOW_MS = 60_000;
 
 const actorName = (actor: CommandActor) => (actor.kind === "staff" ? actor.id : actor.name);
 
@@ -232,6 +238,8 @@ interface Attempt<Answer> {
   readonly signature: CommandSignature;
   readonly handle: string;
   readonly now: Date;
+  /** When this command has to be on its way, in ms. */
+  readonly commitBy: number;
 }
 
 type Outcome<Answer> =
@@ -262,6 +270,7 @@ async function attempt<Answer>({
   signature,
   handle,
   now,
+  commitBy,
 }: Attempt<Answer>): Promise<Outcome<Answer>> {
   const { actor, identity, intent, refusals, reply } = command;
   const revision = await readRevision(reader);
@@ -311,6 +320,8 @@ async function attempt<Answer>({
     extension: [{ url: extensionUrl("nonce"), valueString: randomUUID() }],
   });
 
+  // Checked after the revision was read: whoever replaces that revision later stops this commit.
+  if (Date.now() > commitBy) throw new MedplumFailure("unavailable");
   const committed: Committed = await tx.commit(connection);
   return { kind: "answered", answer: reply.parse(answerOf(answer, committed)) };
 }
@@ -338,9 +349,11 @@ export async function runCommand<Answer>(
   const reader = new FhirReader(
     command.reads === undefined ? connection : await connect(command.reads),
   );
+  const sentAt = Date.now();
   await operations.begin({ handle, family, member: actorName(actor) });
 
   const deadline = Date.now() + PATIENCE_MS;
+  const commitBy = sentAt + COMMIT_WINDOW_MS;
   /** Whether some attempt may have been committed without our hearing of it. */
   let doubt = false;
   for (let turn = 1; ; turn += 1) {
@@ -348,7 +361,15 @@ export async function runCommand<Answer>(
     try {
       // An attempt runs only after the one before it is known to have lost or gone quiet.
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
-      const outcome = await attempt({ command, connection, reader, signature, handle, now: now() });
+      const outcome = await attempt({
+        command,
+        connection,
+        reader,
+        signature,
+        handle,
+        now: now(),
+        commitBy,
+      });
       /* A refusal counts only if nothing was committed while it was being decided: the reads may
          otherwise have mixed two states, or missed this command's own late success. */
       const settled =

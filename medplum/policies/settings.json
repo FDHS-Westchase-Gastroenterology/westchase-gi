@@ -41,6 +41,18 @@
           "expression": "%before.id.exists() implies (%before.code = %after.code and %before.author = %after.author)"
         }
       ]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|recovery-case",
+      "interaction": ["read", "vread", "update", "search", "history"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "A case stays about what was found.",
+          "expression": "%before.id.exists() implies (%before.code = %after.code and %before.identifier = %after.identifier)"
+        }
+      ]
     }
   ]
 }

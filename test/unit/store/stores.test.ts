@@ -134,18 +134,21 @@ void describe("sealed text", () => {
 void describe("the operation ledger", () => {
   void it("remembers a command until its outcome is proven", async () => {
     const items = memoryTable();
+    let time = NOW;
     const ledger = operationLedger(
       () => items,
-      () => NOW,
+      () => time,
     );
     await ledger.begin({ handle: "h1", family: "schedule", member: "m1" });
     await ledger.begin({ handle: "h2", family: "requests", member: "public" });
     await ledger.leaveUnresolved("h1");
-    // The person who sent it tries again: the first record of it stands.
-    await ledger.begin({ handle: "h1", family: "schedule", member: "m1" });
     await ledger.settle("h2");
-    const left = { handle: "h1", family: "schedule", member: "m1", issuedAt: NOW };
-    assert.deepEqual(await ledger.list(), [{ ...left, unresolved: true }]);
+    const left = { handle: "h1", family: "schedule", member: "m1" };
+    assert.deepEqual(await ledger.list(), [{ ...left, issuedAt: NOW, unresolved: true }]);
+    // The person who sent it tries again, and it is on its way from then on.
+    time += 90_000;
+    await ledger.begin(left);
+    assert.deepEqual(await ledger.list(), [{ ...left, issuedAt: time, unresolved: false }]);
     assert.equal(await ledger.read("h2"), null);
   });
 });

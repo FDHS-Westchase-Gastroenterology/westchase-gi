@@ -95,6 +95,10 @@ export interface StoredRequest extends RequestRecord {
 }
 
 const TASK_CODE = "appointment-request";
+/** What is left of a request that was disposed of. No screen, search or command finds it. */
+export const DISPOSED_REQUEST = "disposed-request";
+/** Whether a task found by its id is a request at all. */
+export const isRequest = ({ code }: Task) => codeIn(code, SYSTEM.task) === TASK_CODE;
 /** Finds the appointment requests among the tasks. */
 export const REQUEST_TASKS = { code: `${SYSTEM.task}|${TASK_CODE}` } as const;
 /** Finds the ones in these states. */

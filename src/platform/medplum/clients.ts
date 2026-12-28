@@ -34,10 +34,13 @@ export const SERVICE_IDENTITIES = [
 ] as const;
 /** Identities of the jobs that run outside the web process. */
 export const WORKER_IDENTITIES = ["delivery-job", "reconciliation-job", "account-worker"] as const;
+/** Identities only an operator's tool ever has, for the time of one task. */
+export const OPERATOR_IDENTITIES = ["records-custodian"] as const;
 
 export type ServiceIdentity = (typeof SERVICE_IDENTITIES)[number];
 export type WorkerIdentity = (typeof WORKER_IDENTITIES)[number];
-export type Identity = ServiceIdentity | WorkerIdentity;
+export type OperatorIdentity = (typeof OPERATOR_IDENTITIES)[number];
+export type Identity = OperatorIdentity | ServiceIdentity | WorkerIdentity;
 
 const prefixOf = (identity: Identity) =>
   `MEDPLUM_${identity.replaceAll("-", "_").toUpperCase()}` as const;

@@ -12,11 +12,12 @@ import { initialsOf } from "@/platform/text/names";
 import { practiceDate } from "@/platform/time/week-calendar";
 import { ActivityLog } from "@/portal/screens/activity/activity-log";
 import type { ActivityProvider } from "@/portal/screens/activity/activity-log";
+import { NeedsAttention } from "@/portal/screens/activity/recovery/needs-attention";
 import { TechnicalRecord } from "@/portal/screens/activity/technical/technical-record";
 
 /* The Activity log (issue #357). Everyone on staff reads the log; the server
    decides which changes each role sees, and front desk never gets the
-   Settings filter. Administrators also get the release engagement and the
+   Settings filter. Administrators also get what needs attention, the release engagement and the
    Technical record: every stored action, 100 a page, at `?page=`. */
 
 async function readProviders(actor: Actor): Promise<ActivityProvider[]> {
@@ -63,7 +64,10 @@ export default async function AdminAuditPage({
       providers={providers}
     >
       {admin ? (
-        <TechnicalRecord actor={session} filters={filters} page={parsePage(params.page)} />
+        <>
+          <NeedsAttention actor={session} now={now} />
+          <TechnicalRecord actor={session} filters={filters} page={parsePage(params.page)} />
+        </>
       ) : null}
     </ActivityLog>
   );

@@ -1,0 +1,93 @@
+{
+  "resourceType": "AccessPolicy",
+  "name": "records-custodian",
+  "resource": [
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision",
+      "interaction": ["read", "search", "update"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|command-receipt",
+      "interaction": ["create", "read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "AuditEvent",
+      "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|business",
+      "interaction": ["create"]
+    },
+    {
+      "resourceType": "Practitioner",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "PractitionerRole",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "AuditEvent",
+      "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|business,https://westchasegi.com/fhir/audit|access",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "Task",
+      "criteria": "Task?code=https://westchasegi.com/fhir/task|appointment-request,https://westchasegi.com/fhir/task|disposed-request",
+      "interaction": ["read", "search", "update"]
+    },
+    {
+      "resourceType": "Person",
+      "interaction": ["read", "search", "update"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "Only to empty it.",
+          "expression": "%after.name.empty() and %after.telecom.empty()"
+        }
+      ]
+    },
+    {
+      "resourceType": "QuestionnaireResponse",
+      "interaction": ["read", "search", "update"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "Only to empty it.",
+          "expression": "%after.item.empty()"
+        }
+      ]
+    },
+    {
+      "resourceType": "Communication",
+      "interaction": ["read", "search", "update"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "Only to stop it.",
+          "expression": "%after.status = 'stopped'"
+        }
+      ]
+    },
+    {
+      "resourceType": "Appointment",
+      "interaction": ["read", "search", "update"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "Only to take the request off it.",
+          "expression": "%before.status = %after.status and %before.start = %after.start and %before.end = %after.end and %before.participant = %after.participant and %before.slot = %after.slot"
+        }
+      ]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|legal-hold",
+      "interaction": ["create", "read", "search", "update"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|request-disposition",
+      "interaction": ["create", "read", "search"]
+    }
+  ]
+}

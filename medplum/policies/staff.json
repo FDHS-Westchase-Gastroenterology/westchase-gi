@@ -15,10 +15,6 @@
       "interaction": ["read", "vread", "search", "history"]
     },
     {
-      "resourceType": "Communication",
-      "interaction": ["read", "vread", "search", "history"]
-    },
-    {
       "resourceType": "DocumentReference",
       "interaction": ["read", "vread", "search", "history"]
     },
@@ -35,10 +31,6 @@
       "interaction": ["read", "vread", "search", "history"]
     },
     {
-      "resourceType": "Person",
-      "interaction": ["read", "vread", "search", "history"]
-    },
-    {
       "resourceType": "Practitioner",
       "interaction": ["read", "vread", "search", "history"]
     },
@@ -51,10 +43,6 @@
       "interaction": ["read", "vread", "search", "history"]
     },
     {
-      "resourceType": "QuestionnaireResponse",
-      "interaction": ["read", "vread", "search", "history"]
-    },
-    {
       "resourceType": "Schedule",
       "interaction": ["read", "vread", "search", "history"]
     },
@@ -64,7 +52,21 @@
     },
     {
       "resourceType": "Task",
-      "interaction": ["read", "vread", "search", "history"]
+      "criteria": "Task?code=https://westchasegi.com/fhir/task|appointment-request",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "Person",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "QuestionnaireResponse",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "Communication",
+      "criteria": "Communication?category=https://westchasegi.com/fhir/delivery|new-request",
+      "interaction": ["read", "search"]
     },
     {
       "resourceType": "Organization",

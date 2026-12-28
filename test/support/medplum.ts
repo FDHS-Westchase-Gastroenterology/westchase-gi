@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   credentialNames,
   forgetServiceTokens,
+  OPERATOR_IDENTITIES,
   SERVICE_IDENTITIES,
   WORKER_IDENTITIES,
 } from "@/platform/medplum/clients";
@@ -105,7 +106,7 @@ function signInWith(identity: Identity, clientId: string, clientSecret: string):
   process.env[names.clientSecret] = clientSecret;
 }
 
-const identities = [...SERVICE_IDENTITIES, ...WORKER_IDENTITIES];
+const identities = [...SERVICE_IDENTITIES, ...WORKER_IDENTITIES, ...OPERATOR_IDENTITIES];
 
 interface Project {
   readonly records: Records;

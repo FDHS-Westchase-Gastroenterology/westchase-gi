@@ -51,6 +51,8 @@ export const IDENTIFIER = {
   schedule: wgi("id/schedule"),
   preference: wgi("id/preference"),
   release: wgi("id/release-engagement"),
+  /** What a recovery case is about, so that the same trouble is one case. */
+  finding: wgi("id/finding"),
 } as const;
 
 /** The code of each `Basic` this practice stores. */
@@ -67,6 +69,7 @@ export const RECORD = {
   externalIntent: "external-intent",
   hold: "legal-hold",
   disposition: "request-disposition",
+  recoveryCase: "recovery-case",
 } as const;
 
 export type RecordCode = (typeof RECORD)[keyof typeof RECORD];

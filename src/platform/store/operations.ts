@@ -50,15 +50,19 @@ export function operationLedger(
 ): OperationLedger {
   return {
     async begin({ handle, family, member }) {
-      // A retry of the same command finds its handle already there.
-      await items().create(keyOf(handle), {
+      const sent = {
         family,
         member,
         issuedAt: now(),
         state: "sent",
-        version: 1,
         expiresAt: secondsAt(now()) + RETAINED_SECONDS,
-      });
+      };
+      if (await items().create(keyOf(handle), { ...sent, version: 1 })) return;
+      // The same command, sent again: it is on its way once more, from now on.
+      const version = Number((await items().get(keyOf(handle)))?.version);
+      if (Number.isInteger(version)) {
+        await items().replace(keyOf(handle), { ...sent, version: version + 1 }, version);
+      }
     },
     async settle(handle) {
       await items().remove(keyOf(handle));

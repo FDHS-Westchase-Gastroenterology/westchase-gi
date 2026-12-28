@@ -6,7 +6,7 @@ import { addDays, noon } from "./week-calendar";
 
 export const MINUTE_MS = 60_000;
 export const DAY_MINUTES = 1440;
-const HOUR_MS = 60 * MINUTE_MS;
+export const HOUR_MS = 60 * MINUTE_MS;
 
 const wall = new Intl.DateTimeFormat("en-US", {
   timeZone: PRACTICE_TIME_ZONE,

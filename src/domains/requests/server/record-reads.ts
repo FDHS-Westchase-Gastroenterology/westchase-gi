@@ -20,7 +20,7 @@ import type { Actor } from "@/platform/session/auth";
 import { staffReader } from "@/platform/session/reader";
 
 import { readAnswers, readRequesters } from "./request-intake";
-import { fromTask, inStates, REQUEST_TASKS } from "./request-task";
+import { fromTask, inStates, isRequest, REQUEST_TASKS } from "./request-task";
 import type { Decision, StoredRequest } from "./request-task";
 import type { RequestWork } from "./workflow-rules";
 
@@ -159,7 +159,7 @@ export async function readFullRecords(
       reader,
       unique.flatMap((id) => {
         const task = byId.get(id);
-        return task === undefined ? [] : [fromTask(task)];
+        return task === undefined || !isRequest(task) ? [] : [fromTask(task)];
       }),
     );
   });
