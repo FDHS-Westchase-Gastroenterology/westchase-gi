@@ -19,15 +19,17 @@ import {
   initialBooking,
   startWasTaken,
 } from "./card-booking-model";
-import type { BookingEvent, BookingSubject, BookRefusal, StripAction } from "./card-booking-model";
+import type {
+  BookFailure,
+  BookingEvent,
+  BookingSubject,
+  MonthStatus,
+  StripAction,
+} from "./card-booking-model";
 
 /* The record card's booking (issue #344): month availability reads, Book
    attempt + retry/refusal state, and the shared draft/popover state for
    Home, Schedule request records, and Schedule patient records. */
-
-export type CardMonthStatus = "loading" | "ready" | "failed";
-
-type CardBookingFailure = "taken" | "refused" | "failed";
 
 function useCardMonth({
   month,
@@ -70,12 +72,14 @@ function useCardMonth({
       : null;
   const roster = read?.availability.appointmentType.id === shownType ? read.availability : null;
   const current = landed?.key === key ? landed : null;
-  const status: CardMonthStatus = current === null ? "loading" : current.ok ? "ready" : "failed";
+  const status: MonthStatus = current === null ? "loading" : current.ok ? "ready" : "failed";
   return {
     status,
     types: read?.types ?? [],
     typeId: shownType,
+    /** The month on screen, once it is read. */
     availability,
+    /** The last month read for this type, which says who the draft is with while another loads. */
     roster,
     reread: () => {
       setAttempt((count) => count + 1);
@@ -89,21 +93,18 @@ function useCardBooking(
 ) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [failure, setFailure] = useState<CardBookingFailure | null>(null);
-  const [refusal, setRefusal] = useState<BookRefusal | null>(null);
+  const [failure, setFailure] = useState<BookFailure | null>(null);
   const lastCommand = useRef<CardBookCommand | null>(null);
 
   function reset() {
     setFailure(null);
-    setRefusal(null);
   }
 
   function book(command: Readonly<CardBookCommand>) {
     if (pending) return;
     const toastId = `home-book:${crypto.randomUUID()}`;
     lastCommand.current = command;
-    setFailure(null);
-    setRefusal(null);
+    reset();
     /* A lost answer is asked about before the card says anything (confirm-save.ts). */
     const attempt = confirmSave(
       async (idempotencyKey) => bookFromCard({ idempotencyKey, command }),
@@ -121,30 +122,17 @@ function useCardBooking(
 
     startTransition(async () => {
       const outcome = await attempt;
-      if (!outcome.ok) {
-        if (startWasTaken(outcome.code)) {
-          setFailure("taken");
-          handlers.onTaken();
-          return;
-        }
-        const refused = bookRefusal(outcome.code);
-        if (refused !== null) {
-          setRefusal(refused);
-          setFailure("refused");
-          return;
-        }
-        setFailure("failed");
-        return;
-      }
-      handlers.onBooked();
-      router.refresh();
+      if (outcome.ok) {
+        handlers.onBooked();
+        router.refresh();
+      } else if (startWasTaken(outcome.code)) handlers.onTaken();
+      else setFailure(bookRefusal(outcome.code) ?? "failed");
     });
   }
 
   return {
     pending,
     failure,
-    refusal,
     book,
     retry: () => {
       if (lastCommand.current !== null) book(lastCommand.current);
@@ -187,22 +175,18 @@ export function useRecordBooking(
     popover.openNow(day);
   }, [book.pending, popover]);
 
-  const known = month.availability ?? month.roster;
-  const command = bookCommandFor({ ...draft, typeId: month.typeId }, known, subject);
-
   return {
     draft,
     month,
     popover,
     book,
-    command,
+    command: bookCommandFor({ ...draft, typeId: month.typeId }, month.roster, subject),
     strip: bookingStripLine({
       draft,
       availability: month.availability,
-      roster: known,
+      roster: month.roster,
       status: month.status,
-      bookFailed: book.failure === "failed",
-      refusal: book.failure === "refused" ? book.refusal : null,
+      failure: book.failure,
     }),
     pick: (event: Readonly<BookingEvent>) => {
       book.reset();

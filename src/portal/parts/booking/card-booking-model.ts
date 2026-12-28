@@ -47,11 +47,15 @@ export interface OpenBlock {
   readonly times: readonly { readonly time: string; readonly taken: boolean }[];
 }
 
-export interface TakenTime {
-  readonly day: string;
+/** A start on some day: who it is with, at which office, and its time. */
+export interface OpenStart {
   readonly providerId: string;
   readonly locationId: string;
   readonly time: string;
+}
+
+interface TakenTime extends OpenStart {
+  readonly day: string;
 }
 
 export function openBlocks(
@@ -95,10 +99,13 @@ export function fullyBooked(day: Readonly<MonthAvailabilityDay>): readonly strin
   return [...names];
 }
 
+/** Where the read of the month on screen stands. */
+export type MonthStatus = "loading" | "ready" | "failed";
+
 export function daySubtitle(
   day: Readonly<MonthAvailabilityDay> | null,
   openCount: number,
-  status: "loading" | "ready" | "failed",
+  status: MonthStatus,
 ): string {
   if (day === null) return status === "failed" ? "Couldn't load open times" : "Finding open times…";
   if (openCount === 0) return "No open times";
@@ -135,30 +142,23 @@ function minutesOf(time: string): number {
 export function nearestOpen(
   day: Readonly<MonthAvailabilityDay>,
   taken: Readonly<TakenTime>,
-): { readonly providerId: string; readonly locationId: string; readonly time: string } | null {
-  let best: { providerId: string; locationId: string; time: string; score: number } | null = null;
+): OpenStart | null {
+  let best: OpenStart | null = null;
+  let bestScore = Infinity;
   const takenMinutes = minutesOf(taken.time);
-  for (const entry of day.providers) {
-    if (entry.locationId === null) continue;
-    const same = entry.providerId === taken.providerId;
-    for (const start of entry.open) {
-      const startMinutes = minutesOf(start.time);
-      const score =
-        (same ? 0 : 10_000) +
-        Math.abs(startMinutes - takenMinutes) * 2 +
-        (startMinutes < takenMinutes ? 1 : 0);
-      if (best === null || score < best.score)
-        best = {
-          providerId: entry.providerId,
-          locationId: entry.locationId,
-          time: start.time,
-          score,
-        };
+  for (const { providerId, locationId, open } of day.providers) {
+    if (locationId === null) continue;
+    const otherProvider = providerId === taken.providerId ? 0 : 10_000;
+    for (const { time } of open) {
+      const startMinutes = minutesOf(time);
+      const earlier = startMinutes < takenMinutes ? 1 : 0;
+      const score = otherProvider + Math.abs(startMinutes - takenMinutes) * 2 + earlier;
+      if (score >= bestScore) continue;
+      best = { providerId, locationId, time };
+      bestScore = score;
     }
   }
-  return best === null
-    ? null
-    : { providerId: best.providerId, locationId: best.locationId, time: best.time };
+  return best;
 }
 
 export function squeezeOptions(availability: Readonly<MonthAvailability>) {
@@ -185,13 +185,10 @@ export function squeezeOptions(availability: Readonly<MonthAvailability>) {
 
 /* ---- The booking draft ---- */
 
-interface BookingDraft {
+interface BookingDraft extends OpenStart {
   readonly month: string;
   readonly typeId: string | null;
   readonly day: string;
-  readonly providerId: string;
-  readonly locationId: string;
-  readonly time: string;
   readonly squeeze: boolean;
   readonly taken: TakenTime | null;
 }
@@ -209,13 +206,7 @@ export function initialBooking(today: string): BookingDraft {
 }
 
 export type BookingEvent =
-  | {
-      readonly type: "open";
-      readonly day: string;
-      readonly providerId: string;
-      readonly locationId: string;
-      readonly time: string;
-    }
+  | (OpenStart & { readonly type: "open"; readonly day: string })
   | { readonly type: "day"; readonly day: string }
   | { readonly type: "squeeze"; readonly day: string }
   | { readonly type: "squeezeProvider"; readonly providerId: string; readonly locationId: string }
@@ -315,11 +306,14 @@ export function startWasTaken(code: SchedulingFailureCode): boolean {
   return code === "time_unavailable" || code === "provider_conflict";
 }
 
-export interface BookRefusal {
+interface BookRefusal {
   readonly value: string;
   readonly detail: string;
   readonly reload: boolean;
 }
+
+/** Why the last Book did not land: what the server refused, or a failure worth sending again. */
+export type BookFailure = BookRefusal | "failed";
 
 function refusal(value: string, detail: string, reload = true): BookRefusal {
   return { value, detail, reload };
@@ -378,27 +372,26 @@ export function bookingStripLine(
     draft: BookingDraft;
     availability: MonthAvailability | null;
     roster: MonthAvailability | null;
-    status: "loading" | "ready" | "failed";
-    bookFailed: boolean;
-    refusal: BookRefusal | null;
+    status: MonthStatus;
+    failure: BookFailure | null;
   }>,
 ): BookingStripLine {
-  const { draft, availability, roster, status } = input;
-  if (input.refusal !== null)
-    return {
-      label: "Appointment",
-      value: input.refusal.value,
-      detail: input.refusal.detail,
-      tone: "failed",
-      action: input.refusal.reload ? "reload" : null,
-    };
-  if (input.bookFailed)
+  const { draft, availability, roster, status, failure } = input;
+  if (failure === "failed")
     return {
       label: "Appointment",
       value: "Couldn't book",
       detail: null,
       tone: "failed",
       action: "retry-book",
+    };
+  if (failure !== null)
+    return {
+      label: "Appointment",
+      value: failure.value,
+      detail: failure.detail,
+      tone: "failed",
+      action: failure.reload ? "reload" : null,
     };
   if (
     roster !== null &&

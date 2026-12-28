@@ -15,10 +15,9 @@ import { Popover, PopoverTrigger } from "@/design/ui/popover";
 import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
 
 import { DayPopup } from "./booking-day-popover";
-import type { DayPopover, DayPopupActions } from "./booking-day-popover";
+import type { DayPopover } from "./booking-day-popover";
 import { dayAccessibleName, dayIsOpen, dayOf } from "./card-booking-model";
-import type { TakenTime } from "./card-booking-model";
-import type { CardMonthStatus } from "./use-record-booking";
+import type { RecordBooking } from "./use-record-booking";
 
 import "./booking.css";
 
@@ -90,35 +89,18 @@ const DAY_REST_MS = 250;
 const DAY_LEAVE_MS = 150;
 
 export function BookingCalendar({
-  month,
-  day,
+  booking,
   today,
   last,
-  availability,
-  status,
-  taken,
   locked,
-  popover,
-  onMonth,
-  onDay,
-  actions,
 }: Readonly<{
-  /** YYYY-MM on screen. */
-  month: string;
-  /** The picked day, or "". */
-  day: string;
+  booking: RecordBooking;
   /** Practice-local today and the last bookable day (YYYY-MM-DD). */
   today: string;
   last: string;
-  availability: MonthAvailability | null;
-  status: CardMonthStatus;
-  taken: TakenTime | null;
   locked: boolean;
-  popover: DayPopover;
-  onMonth: (month: string) => void;
-  onDay: (day: string) => void;
-  actions: DayPopupActions;
 }>) {
+  const { draft, month, popover } = booking;
   return (
     <>
       <div className="wgi-booking-month">
@@ -128,18 +110,18 @@ export function BookingCalendar({
           today={today}
           min={today}
           max={last}
-          unavailable={(date) => !date.startsWith(month)}
+          unavailable={(date) => !date.startsWith(draft.month)}
           disabled={locked}
-          month={month}
+          month={draft.month}
           onMonthChange={(next) => {
             popover.close();
-            onMonth(next);
+            booking.showMonth(next);
           }}
-          value={day === "" ? null : day}
+          value={draft.day === "" ? null : draft.day}
           onValueChange={(value, details) => {
             /* Focus reaching a day presses it for its popover alone. */
             if (popover.focus.pressing()) details.cancel();
-            else if (typeof value === "string") onDay(value);
+            else if (typeof value === "string") booking.pick({ type: "day", day: value });
           }}
         >
           <CalendarHeader />
@@ -152,7 +134,7 @@ export function BookingCalendar({
                   date={date}
                   inert={locked || outside || date < today || date > last}
                   blank={isBeyondBounds(date, { min: today, max: last })}
-                  availability={availability}
+                  availability={month.availability}
                   popover={popover}
                 />
               )}
@@ -166,13 +148,7 @@ export function BookingCalendar({
         delay={DAY_REST_MS}
         closeDelay={DAY_LEAVE_MS}
       >
-        <DayPopup
-          availability={availability}
-          status={status}
-          taken={taken}
-          popover={popover}
-          actions={actions}
-        />
+        <DayPopup booking={booking} />
       </Popover>
     </>
   );
