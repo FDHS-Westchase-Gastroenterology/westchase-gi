@@ -78,7 +78,7 @@ function PreviewDetail({ preview }: Readonly<{ preview: DayPreview }>) {
         <PopoverTitle className="wgi-day-preview-title">{preview.heading}</PopoverTitle>
         <p className="wgi-day-preview-summary">{preview.summary}</p>
       </header>
-      <ul className="wgi-day-preview-providers">
+      <ul>
         {preview.providers.map((provider) => (
           <li key={provider.id} className="wgi-day-preview-provider">
             <div className="wgi-day-preview-line">

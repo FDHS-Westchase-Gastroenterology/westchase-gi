@@ -317,7 +317,7 @@ function ActivityDays({
           <h2 id={`activity-day-${group.day}`} className="wgi-activity-band">
             {activityDayBand(group.rows[0]?.occurredAt ?? `${group.day}T12:00:00Z`, at)}
           </h2>
-          <ol className="wgi-activity-rows">
+          <ol>
             {group.rows.map((row) => (
               <ActivityLogRow key={`${row.source}:${row.id}`} row={row} now={at} />
             ))}
@@ -331,7 +331,7 @@ function ActivityDays({
       {cursor === null ? null : (
         <div ref={sentinel} className="wgi-activity-more">
           {log.moreFailed ? (
-            <p className="wgi-activity-more-error" data-testid="activity-more-error">
+            <p data-testid="activity-more-error">
               The next changes could not be loaded.{" "}
               <PlainButton className="wgi-activity-clear" onClick={onMore}>
                 Try again

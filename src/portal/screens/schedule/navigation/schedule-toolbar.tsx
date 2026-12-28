@@ -171,7 +171,7 @@ export function ShortcutsList({
             <dl className="wgi-shortcuts-rows">
               {group.shortcuts.map((shortcut) => (
                 <div key={shortcut.does} className="wgi-shortcuts-row">
-                  <dt className="wgi-shortcuts-keys">
+                  <dt>
                     <span className="sr-only">{spokenKeys(shortcut.keys)}</span>
                     <KbdGroup aria-hidden="true">
                       {shortcut.keys.map((key) => (
