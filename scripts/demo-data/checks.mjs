@@ -1,8 +1,8 @@
 import { isFictionalPhone, isMockEmail } from "../fixtures/fictional.mjs";
 import { nyDate, nyMinute, weekday } from "./context.mjs";
 /* The demo-data bar, as checks over a generated dataset. `checkDemoData(data)` returns a list
-   of problems; an empty list means the dataset may go on a shared Preview branch.
-   Integrity checks mirror the database's own constraints and the portal's write paths.
+   of problems; an empty list means the portal may be shown with the dataset.
+   Integrity checks mirror the rules of the portal's own commands.
    Quality checks hold the content to what a demo audience would believe. */
 import { STAFF_EMAIL_DOMAIN } from "./roster.mjs";
 
@@ -26,7 +26,7 @@ function integrity({ rows }, problem) {
     if (ms(a.created_at) > ms(a.starts_at))
       problem(`appointment ${a.id} was booked after it started`);
   }
-  // Mirrors the database's exclusion constraint on live provider reservations.
+  // A provider has one visit at a time.
   const live = rows.appointments.filter((a) => a.status !== "cancelled");
   for (const [provider, list] of groupBy(live, "provider_id")) {
     const sorted = [...list].sort((x, y) => ms(x.reserved_from) - ms(y.reserved_from));
@@ -286,13 +286,6 @@ function activity({ history, staff }, problem) {
     if (!undone || undone.command === "undo" || gap <= 0 || gap > 15 * 60_000)
       problem(`appointment ${undo.appointment_id} has an undo Undo would refuse`);
   }
-}
-
-/** The content bar alone; `audit` runs it over the live branch. */
-export function checkQuality(data) {
-  const problems = [];
-  quality(data, (message) => problems.push(message));
-  return problems;
 }
 
 export function checkDemoData(data) {

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { requiredSetting } from "@/platform/medplum/settings";
+import { requiredSetting, standInFor } from "@/platform/medplum/settings";
 import { localFixturesEnabled } from "@/platform/session/dev-sign-in";
 
 import { dynamoClient, dynamoTable } from "./dynamo-table";
@@ -35,9 +35,8 @@ export function table(name: TableName): ItemTable {
   }
   const known = connected.get(name);
   if (known !== undefined) return known;
-  const endpoint = process.env.WGI_DYNAMODB_ENDPOINT;
   const made = dynamoTable(
-    dynamoClient(endpoint === "" ? undefined : endpoint),
+    dynamoClient(standInFor("WGI_DYNAMODB_ENDPOINT") ?? undefined),
     requiredSetting(TABLES[name].setting),
     TABLES[name].partition,
   );

@@ -110,12 +110,16 @@ const nextConfig: NextConfig = {
   // Dockerfile copies `public/` and `.next/static/` in beside it. Vercel
   // Deploys from its own build output, not this folder.
   output: "standalone",
+  // Without this `next dev` writes an AGENTS.md of its own into the repository.
+  agentRules: false,
   // `npm run gates` sets this to spend less CPU. Unset, as in CI, on Vercel and
   // In the container build, Next chooses.
-  experimental:
-    process.env.NEXT_BUILD_WORKERS === undefined
+  experimental: {
+    agentUpgrade: false,
+    ...(process.env.NEXT_BUILD_WORKERS === undefined
       ? {}
-      : { cpus: Number(process.env.NEXT_BUILD_WORKERS) },
+      : { cpus: Number(process.env.NEXT_BUILD_WORKERS) }),
+  },
   headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

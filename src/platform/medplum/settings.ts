@@ -16,18 +16,25 @@ export function requiredSetting(name: string, env: Environment = process.env): s
   return value;
 }
 
-export const isProduction = (env: Environment = process.env) =>
-  setting("APP_ENV", env) === "production";
+/** Whether this process runs on a developer's computer and not in an environment anybody else uses.
+ * Staging and production name themselves, and any name but this one counts as one of those. */
+export const isDevelopment = (env: Environment = process.env) =>
+  (setting("APP_ENV", env) ?? "development") === "development";
+
+/** Where something on this computer stands in for an AWS service. A deployed environment has no
+ * such place, whatever its settings say. */
+export const standInFor = (name: string, env: Environment = process.env): string | null =>
+  isDevelopment(env) ? setting(name, env) : null;
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 /**
  * The private Medplum server this app may talk to. It is reached over TLS; plain HTTP is accepted
- * only from this machine to itself, and never in production.
+ * only from this machine to itself, and never in a deployed environment.
  */
 export function medplumBaseUrl(env: Environment = process.env): string {
   const url = new URL(requiredSetting("MEDPLUM_BASE_URL", env));
-  const local = url.protocol === "http:" && LOOPBACK.has(url.hostname) && !isProduction(env);
+  const local = url.protocol === "http:" && LOOPBACK.has(url.hostname) && isDevelopment(env);
   if (url.protocol !== "https:" && !local) {
     throw new MedplumNotConfigured("MEDPLUM_BASE_URL must use https");
   }

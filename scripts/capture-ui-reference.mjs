@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
 const DEFAULT_ORIGIN = "https://westchasegi.com";
+const DEFAULT_PORTAL_ORIGIN = "http://localhost:3000";
+const LOOPBACK = new Set(["localhost", "127.0.0.1"]);
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const outputDirectory = resolve(scriptDirectory, "../ui-reference");
 
@@ -26,30 +28,19 @@ function originFrom(input) {
 
 const args = process.argv.slice(2);
 const portalMode = args.includes("--portal");
-const origin = originFrom(args.find((argument) => argument !== "--portal") ?? DEFAULT_ORIGIN);
+const origin = originFrom(
+  args.find((argument) => argument !== "--portal") ??
+    (portalMode ? DEFAULT_PORTAL_ORIGIN : DEFAULT_ORIGIN),
+);
 
-function requiredEnv(name) {
-  const value = process.env[name]?.trim();
-  if (!value) throw new Error(`Missing ${name} for portal references`);
-  return value;
-}
-
-function portalCredentials() {
-  if (origin.hostname === "localhost" || origin.hostname === "127.0.0.1") {
-    return {
-      email: requiredEnv("PORTAL_SEED_ADMIN_EMAIL"),
-      password: requiredEnv("PORTAL_SEED_ADMIN_PASSWORD"),
-    };
+/** The portal is captured only where `npm run dev` serves it, with its fictional practice. */
+async function portalSession() {
+  if (!LOOPBACK.has(origin.hostname)) {
+    throw new Error(`Portal references require a local origin, received: ${origin.origin}`);
   }
-  if (origin.hostname.endsWith(".vercel.app") && origin.hostname.includes("-git-")) {
-    return {
-      email: requiredEnv("PORTAL_PREVIEW_USERNAME"),
-      password: requiredEnv("PORTAL_PREVIEW_PASSWORD"),
-    };
-  }
-  throw new Error(
-    `Portal references require a local or Vercel Preview origin, received: ${origin.origin}`,
-  );
+  // Loaded here because it needs the module loader that only the portal script starts with.
+  const { openLocalSession } = await import("./dev/session.ts");
+  return openLocalSession(Number(origin.port));
 }
 
 const VIEWPORTS = {
@@ -132,8 +123,7 @@ function dayViewUrl(offset) {
   return new URL(`/admin/schedule?view=day&date=${date}`, origin).toString();
 }
 
-/** The day nearest today with a visit, a week either way at a time. The demo data is seeded once,
-    so its visits fall into the past as it ages. */
+/** The day nearest today with a visit, a week either way at a time. */
 async function nearestDayWithVisit(page) {
   for (let week = 0; week < WEEKS_EITHER_SIDE; week += 1) {
     const offsets = Array.from({ length: 7 }, (_, day) => week * 7 + day).flatMap((offset) =>
@@ -149,7 +139,7 @@ async function nearestDayWithVisit(page) {
     const found = days.find(({ html }) => html.includes('class="wgi-dayview-block-open"'));
     if (found) return found.url;
   }
-  throw new Error("No appointment within three months; reset the Preview demo data first");
+  throw new Error("No appointment within three months; start `npm run dev` with the full profile");
 }
 
 async function openAppointmentCard(page) {
@@ -256,6 +246,9 @@ const portalCaptures = [
     screenCapture("mobile", entry),
   ),
 ];
+
+/** The first match a person sees: a page that is still arriving can hold a second, hidden one. */
+const shown = (page, selector) => page.locator(selector).filter({ visible: true }).first();
 
 async function settle(page) {
   await page.evaluate(async () => {
@@ -366,30 +359,24 @@ async function saveScreenshot(page, name) {
   console.log(`Captured ${name}.png`);
 }
 
-async function capturePortalReferences(browser, credentials) {
+async function capturePortalReferences(browser, session) {
   const context = await browser.newContext({
     viewport: portalCaptures[0].viewport,
     deviceScaleFactor: 1,
     reducedMotion: "reduce",
   });
   try {
+    await context.addCookies([
+      { name: "wgi-portal-session", value: session, url: origin.origin, httpOnly: true },
+    ]);
     const page = await context.newPage();
     page.setDefaultTimeout(15_000);
-    /* Pressed before React takes the form over, Sign in is a plain post the server refuses. */
-    await page.goto(new URL("/admin/login", origin).toString(), { waitUntil: "networkidle" });
-    await page.getByLabel("Email").fill(credentials.email);
-    await page.getByLabel("Password", { exact: true }).fill(credentials.password);
-    await Promise.all([
-      page.waitForURL((url) => url.origin === origin.origin && url.pathname === "/admin"),
-      page.getByRole("button", { name: "Sign in", exact: true }).click(),
-    ]);
-
     for (const capture of portalCaptures) {
       await page.setViewportSize(capture.viewport);
       await page.goto(new URL(capture.path, origin).toString(), {
         waitUntil: "domcontentloaded",
       });
-      await page.locator(capture.ready).waitFor({ state: "visible" });
+      await shown(page, capture.ready).waitFor();
       await page.waitForTimeout(250);
       if (capture.afterReady) {
         await capture.afterReady(page);
@@ -466,7 +453,7 @@ try {
         if (new URL(page.url()).origin !== origin.origin) {
           throw new Error(`Unexpected redirect for ${capture.path}: ${page.url()}`);
         }
-        await page.locator(capture.ready).waitFor({ state: "visible" });
+        await shown(page, capture.ready).waitFor();
         await settle(page);
         await capture.afterReady?.(page);
         await settle(page);
@@ -476,7 +463,7 @@ try {
       }
     }
   }
-  if (portalMode) await capturePortalReferences(browser, portalCredentials());
+  if (portalMode) await capturePortalReferences(browser, await portalSession());
 } finally {
   await browser.close();
 }

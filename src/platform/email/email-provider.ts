@@ -2,6 +2,7 @@ import "server-only";
 
 import { SendEmailCommand, SESClient, SESServiceException } from "@aws-sdk/client-ses";
 
+import { setting, standInFor } from "@/platform/medplum/settings";
 import { localFixturesEnabled } from "@/platform/session/dev-sign-in";
 
 import { createEmailSender } from "./email";
@@ -12,11 +13,6 @@ import type { PortalEmailTransport } from "./email";
    key travels as a message tag, where the provider's own event log can be matched to it. */
 
 const LOCAL_SENDER = "Westchase GI <portal@mock.com>";
-
-const setting = (name: string): string | undefined => {
-  const value = process.env[name]?.trim();
-  return value === "" ? undefined : value;
-};
 
 const sender = (): string => setting("SES_FROM") ?? LOCAL_SENDER;
 
@@ -33,7 +29,7 @@ let client: SESClient | null = null;
 const ses = (): SESClient =>
   (client ??= new SESClient({
     maxAttempts: 1,
-    ...(setting("SES_ENDPOINT") === undefined ? {} : { endpoint: setting("SES_ENDPOINT") }),
+    endpoint: standInFor("SES_ENDPOINT") ?? undefined,
   }));
 
 /** A tag holds only letters, digits, `_`, `-`, `.` and `@`. */
@@ -42,7 +38,7 @@ const tagged = (value: string) => value.replaceAll(/[^\w.@-]/gu, "_").slice(0, 2
 const sesTransport: PortalEmailTransport = {
   provider: "ses",
   async send(message) {
-    if (setting("SES_FROM") === undefined) {
+    if (setting("SES_FROM") === null) {
       return { reason: "unconfigured", providerStatusCode: null };
     }
     try {
@@ -94,7 +90,7 @@ const localTransport: PortalEmailTransport = {
     Promise.resolve({ providerMessageId: `local-${tagged(message.idempotencyKey)}` }),
 };
 
-const isLocalOnly = () => localFixturesEnabled() && setting("SES_ENDPOINT") === undefined;
+const isLocalOnly = () => localFixturesEnabled() && standInFor("SES_ENDPOINT") === null;
 
 export const sendPortalEmail = createEmailSender({
   provider: "ses",

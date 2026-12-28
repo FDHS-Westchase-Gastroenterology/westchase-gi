@@ -28,7 +28,7 @@ const UNVERIFIED = "an import was begun and not yet found to agree with its expo
 void describe("the move from the former portal", () => {
   void it("goes from an empty server to an open portal", async () => {
     const { operator } = await startEmptyServer();
-    process.env.APP_ENV = "local";
+    process.env.APP_ENV = "development";
     const { id: projectId } = await operator.create({
       resourceType: "Project",
       name: "Fictional project",

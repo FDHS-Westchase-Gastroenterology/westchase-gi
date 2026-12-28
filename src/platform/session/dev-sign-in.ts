@@ -1,11 +1,9 @@
-/** Production has no fixtures and no shared sign-in, whatever else its environment sets. */
-const inProduction = () => process.env.APP_ENV === "production";
+import { isDevelopment } from "@/platform/medplum/settings";
 
 /**
- * Whether this process runs on local fixtures: application tables in memory, and the fictional
- * Medplum that `npm run dev` starts on this machine. It takes an explicit setting, so an
- * environment that sets nothing talks to real services or to nothing.
+ * Whether this process keeps its application tables in its own memory and sends no email, as the
+ * tests do. It takes an explicit setting, and staging and production refuse it whatever else their
+ * environment sets. There is no other way to sign in than the account system's, here or anywhere.
  */
-export function localFixturesEnabled(): boolean {
-  return !inProduction() && process.env.WGI_LOCAL_FIXTURES === "enabled";
-}
+export const localFixturesEnabled = (): boolean =>
+  isDevelopment() && process.env.WGI_LOCAL_FIXTURES === "enabled";

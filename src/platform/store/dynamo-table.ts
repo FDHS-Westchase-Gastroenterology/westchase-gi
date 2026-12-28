@@ -14,7 +14,7 @@ import type { AttributeValue } from "@aws-sdk/client-dynamodb";
 import { StoreUnavailable } from "./table";
 import type { Item, ItemTable } from "./table";
 
-type Attributes = Record<string, AttributeValue>;
+export type Attributes = Record<string, AttributeValue>;
 
 /** Two attempts and short waits: a page or a form is waiting, and every caller fails closed. */
 const ATTEMPTS = 2;
@@ -28,7 +28,7 @@ export const dynamoClient = (endpoint?: string) =>
     requestHandler: { connectionTimeout: CONNECT_MS, requestTimeout: ANSWER_MS },
   });
 
-const toAttributes = (item: Item): Attributes =>
+export const toAttributes = (item: Item): Attributes =>
   Object.fromEntries(
     Object.entries(item).flatMap(([name, value]): [string, AttributeValue][] => {
       if (value === undefined) return [];
@@ -36,7 +36,7 @@ const toAttributes = (item: Item): Attributes =>
     }),
   );
 
-const toItem = (attributes: Attributes): Item =>
+export const toItem = (attributes: Attributes): Item =>
   Object.fromEntries(
     Object.entries(attributes).flatMap(([name, value]): [string, number | string][] => {
       if (value.N !== undefined) return [[name, Number(value.N)]];

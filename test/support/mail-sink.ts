@@ -8,7 +8,7 @@ import { onlyFictionalAws } from "./aws";
 
 type Answer = "accepts" | "breaks" | "hangs up" | "rejects" | "throttles";
 
-interface SentMessage {
+export interface SentMessage {
   readonly to: string;
   readonly subject: string;
   readonly text: string;
@@ -41,7 +41,9 @@ async function formOf(request: IncomingMessage): Promise<URLSearchParams> {
 }
 
 /** Listens, and points the portal's SES settings at itself until it is closed. */
-export async function openMailSink(): Promise<MailSink> {
+export async function openMailSink(
+  received: (message: SentMessage) => void = () => undefined,
+): Promise<MailSink> {
   const messages: SentMessage[] = [];
   let tries = 0;
   let how: Answer = "accepts";
@@ -62,13 +64,15 @@ export async function openMailSink(): Promise<MailSink> {
       );
       return;
     }
-    messages.push({
+    const message = {
       to: form.get("Destination.ToAddresses.member.1") ?? "",
       subject: form.get("Message.Subject.Data") ?? "",
       text: form.get("Message.Body.Text.Data") ?? "",
       purpose: form.get("Tags.member.1.Value") ?? "",
       key: form.get("Tags.member.2.Value") ?? "",
-    });
+    };
+    messages.push(message);
+    received(message);
     response.end(
       `<SendEmailResponse ${NAMESPACE}><SendEmailResult><MessageId>message-${messages.length}</MessageId></SendEmailResult></SendEmailResponse>`,
     );
