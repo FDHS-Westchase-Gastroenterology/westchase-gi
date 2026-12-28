@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import type { DayHoursCommandInput } from "@/domains/scheduling/contract/day-hours-contracts";
 import { rowsOn, windowOn } from "@/domains/scheduling/server/hours-rules";
-import type { Exception, Hours, HoursRow } from "@/domains/scheduling/server/model";
+import type { Exception, Hours } from "@/domains/scheduling/server/model";
+import type { HoursRow } from "@/domains/scheduling/server/records/provider-record";
 import { holds, joined, overlaps, without } from "@/platform/time/intervals";
 import { daySpan, weekdayOf } from "@/platform/time/practice-clock";
 

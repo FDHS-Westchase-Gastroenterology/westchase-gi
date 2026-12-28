@@ -11,12 +11,11 @@ import type {
   SchedulingCommandOutcome,
 } from "@/domains/scheduling/contract/commands";
 import { heldBy } from "@/domains/scheduling/server/discovery";
-import type { VisitChange, VisitRecord } from "@/domains/scheduling/server/model";
 import { readPractice } from "@/domains/scheduling/server/practice";
 import type { Practice } from "@/domains/scheduling/server/practice";
 import { reservationSlots } from "@/domains/scheduling/server/records/calendar-slots";
+import type { Visit, VisitRecord } from "@/domains/scheduling/server/records/visit-record";
 import { toAppointment } from "@/domains/scheduling/server/records/visit-record";
-import type { Visit } from "@/domains/scheduling/server/records/visit-record";
 import { SCHEDULING_SIGNING } from "@/domains/scheduling/server/signing";
 import { asJsonObject, asJsonString } from "@/platform/json";
 import type { JsonObject } from "@/platform/json";
@@ -187,7 +186,7 @@ interface Settled {
   readonly target: Target;
   readonly coordination: Coordination;
   /** The change this one takes back. */
-  readonly undoes: Pick<VisitChange, "command" | "id"> | null;
+  readonly undoes: Pick<VisitRecord["change"], "command" | "id"> | null;
 }
 
 /** Puts a visit, its time and its request into the transaction. */

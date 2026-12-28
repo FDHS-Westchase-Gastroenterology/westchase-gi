@@ -10,7 +10,8 @@ import {
 } from "@/platform/time/practice-clock";
 import { addDays } from "@/platform/time/week-calendar";
 
-import type { Exception, Hours, HoursRow, OfficeDay, Timing } from "./model";
+import type { Exception, Hours, OfficeDay, Timing } from "./model";
+import type { HoursRow } from "./records/provider-record";
 
 /* When a provider works, from their weekly windows and what was changed for single days. */
 

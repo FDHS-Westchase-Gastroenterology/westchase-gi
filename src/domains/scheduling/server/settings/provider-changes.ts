@@ -2,7 +2,6 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import type { ProviderRecord } from "@/domains/scheduling/server/model";
 import {
   hoursOf,
   offeredBy,
@@ -14,8 +13,8 @@ import {
   fromExceptionSlot,
   toExceptionSlot,
 } from "@/domains/scheduling/server/records/calendar-slots";
+import type { Provider, ProviderRecord } from "@/domains/scheduling/server/records/provider-record";
 import { addProvider, saveProvider } from "@/domains/scheduling/server/records/provider-record";
-import type { Provider } from "@/domains/scheduling/server/records/provider-record";
 import { refuse } from "@/platform/medplum/command";
 import { idFrom } from "@/platform/medplum/fhir";
 import { dayEnd, dayStart, instantAt } from "@/platform/time/practice-clock";

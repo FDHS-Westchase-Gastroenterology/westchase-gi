@@ -2,7 +2,6 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import type { VisitTypeRecord } from "@/domains/scheduling/server/model";
 import { inOrder, servicesOf } from "@/domains/scheduling/server/practice";
 import { toConfiguration } from "@/domains/scheduling/server/records/configuration-record";
 import type { Configuration } from "@/domains/scheduling/server/records/configuration-record";
@@ -11,8 +10,11 @@ import { saveProvider } from "@/domains/scheduling/server/records/provider-recor
 import type { Provider } from "@/domains/scheduling/server/records/provider-record";
 import { serviceCode } from "@/domains/scheduling/server/records/scheduling-parameters";
 import type { Service } from "@/domains/scheduling/server/records/scheduling-parameters";
+import type {
+  VisitType,
+  VisitTypeRecord,
+} from "@/domains/scheduling/server/records/visit-type-record";
 import { toHealthcareService } from "@/domains/scheduling/server/records/visit-type-record";
-import type { VisitType } from "@/domains/scheduling/server/records/visit-type-record";
 import type { JsonObject } from "@/platform/json";
 import { refuse } from "@/platform/medplum/command";
 import { SYSTEM } from "@/platform/medplum/names";

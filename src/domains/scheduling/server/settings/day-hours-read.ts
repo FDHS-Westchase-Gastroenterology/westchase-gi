@@ -7,7 +7,7 @@ import type {
   DayHoursProvider,
 } from "@/domains/scheduling/contract/day-hours-contracts";
 import { dayLayer, isValidOn, rowsOn } from "@/domains/scheduling/server/hours-rules";
-import type { Hours, HoursRow } from "@/domains/scheduling/server/model";
+import type { Hours } from "@/domains/scheduling/server/model";
 import {
   bookableProviders,
   closedDates,
@@ -20,7 +20,7 @@ import {
 } from "@/domains/scheduling/server/practice";
 import type { Changes } from "@/domains/scheduling/server/practice";
 import type { Office } from "@/domains/scheduling/server/records/office-record";
-import type { Provider } from "@/domains/scheduling/server/records/provider-record";
+import type { HoursRow, Provider } from "@/domains/scheduling/server/records/provider-record";
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
 import { dateSchema } from "@/platform/contract";
 import { MedplumFailure } from "@/platform/medplum/failure";

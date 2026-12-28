@@ -3,7 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import type { SettingsAdjusted } from "@/domains/scheduling/contract/settings-contracts";
-import type { Closure, HoursRow, OfficeRecord } from "@/domains/scheduling/server/model";
+import type { Closure } from "@/domains/scheduling/server/model";
 import {
   closedDates,
   hoursOf,
@@ -13,9 +13,9 @@ import {
   visitsWith,
 } from "@/domains/scheduling/server/practice";
 import { fromClosureSlot, toClosureSlot } from "@/domains/scheduling/server/records/calendar-slots";
+import type { Office, OfficeRecord } from "@/domains/scheduling/server/records/office-record";
 import { toLocation } from "@/domains/scheduling/server/records/office-record";
-import type { Office } from "@/domains/scheduling/server/records/office-record";
-import type { Provider } from "@/domains/scheduling/server/records/provider-record";
+import type { HoursRow, Provider } from "@/domains/scheduling/server/records/provider-record";
 import type { JsonObject } from "@/platform/json";
 import { refuse } from "@/platform/medplum/command";
 import { idFrom } from "@/platform/medplum/fhir";

@@ -4,8 +4,9 @@ import type {
   SettingsCommandOutcome,
   SettingsConflict,
 } from "@/domains/scheduling/contract/settings-contracts";
-import type { Exception, ProviderRecord } from "@/domains/scheduling/server/model";
+import type { Exception } from "@/domains/scheduling/server/model";
 import type { Practice } from "@/domains/scheduling/server/practice";
+import type { ProviderRecord } from "@/domains/scheduling/server/records/provider-record";
 import { asJsonArray, asJsonObject } from "@/platform/json";
 import type { Json, JsonObject } from "@/platform/json";
 import { refuse } from "@/platform/medplum/command";

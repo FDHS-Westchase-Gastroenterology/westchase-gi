@@ -1,5 +1,6 @@
-import type { OfficeDay, OfficeRecord } from "@/domains/scheduling/server/model";
+import type { OfficeDay } from "@/domains/scheduling/server/model";
 import { toConfiguration } from "@/domains/scheduling/server/records/configuration-record";
+import type { OfficeRecord } from "@/domains/scheduling/server/records/office-record";
 import { toLocation, toOfficeSchedule } from "@/domains/scheduling/server/records/office-record";
 import type { Resource, Stored } from "@/platform/medplum/fhir";
 import { extInstant, recordCode } from "@/platform/medplum/fhir";

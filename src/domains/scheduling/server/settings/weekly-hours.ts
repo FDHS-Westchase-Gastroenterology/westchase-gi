@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 
 import { sameWeek } from "@/domains/scheduling/server/hours-rules";
-import type { HoursRow, OfficeDay, OfficeRecord } from "@/domains/scheduling/server/model";
+import type { OfficeDay } from "@/domains/scheduling/server/model";
 import type { Practice } from "@/domains/scheduling/server/practice";
+import type { OfficeRecord } from "@/domains/scheduling/server/records/office-record";
+import type { HoursRow } from "@/domains/scheduling/server/records/provider-record";
 import { addDays } from "@/platform/time/week-calendar";
 
 /* A provider's weekly hours as a change leaves them. Days that have passed keep the hours they
