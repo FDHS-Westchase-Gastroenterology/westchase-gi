@@ -5,6 +5,8 @@
    class strings, which Tailwind's automatic scan would otherwise compile into the stylesheet. */
 @source not "../../**/*.md";
 
+/* Dark mode is not a shipped surface: this keeps an accidental dark: utility from following the
+   reader's system setting. A real dark theme is a practice decision. */
 @custom-variant dark (&:is(.dark *));
 
 /* ------------------------------------------------------------------ *
@@ -1430,9 +1432,9 @@
      screen keeps the brand values. Oklch anchors are restated from the sRGB
      pixel the browser paints for them today (the comment names it). This
      scope assigns brand names, a recorded exception: the brand @theme and the patient site are
-     unchanged. The aliases and the semantic mappings are declared again here
-     because a var() resolves where it is declared, and :root would keep the
-     sRGB value. Text contrast holds on every AA pair; the PR for #327
+     unchanged. The aliases are declared again here because a var() resolves
+     where it is declared, and :root would keep the sRGB value; the semantic
+     bridge at the end of this file is inline, so it follows by itself. Text contrast holds on every AA pair; the PR for #327
      records the figures. */
   @media (color-gamut: p3) {
     .portal-scope {
@@ -1521,38 +1523,6 @@
       --color-slate-800: color(display-p3 0.235 0.29 0.329);
       --color-slate-900: var(--color-body);
       --color-slate-950: var(--color-ink);
-
-      --background: var(--color-paper);
-      --foreground: var(--color-body);
-      --card: var(--color-paper);
-      --card-foreground: var(--color-body);
-      --popover: var(--color-paper);
-      --popover-foreground: var(--color-body);
-      --primary: var(--color-navy);
-      --primary-foreground: var(--color-on-dark);
-      --secondary: var(--color-mint);
-      --secondary-foreground: var(--color-ink);
-      --muted: var(--color-mint-2);
-      --muted-foreground: var(--color-muted-ink);
-      --accent: var(--color-mint);
-      --accent-foreground: var(--color-ink);
-      --destructive: var(--color-coral-700);
-      --border: var(--color-line);
-      --input: var(--color-line-3);
-      --ring: var(--color-teal-ink);
-      --chart-1: var(--color-navy);
-      --chart-2: var(--color-teal);
-      --chart-3: var(--color-amber-deep);
-      --chart-4: var(--color-teal-ink);
-      --chart-5: var(--color-ink);
-      --sidebar: var(--color-navy-2);
-      --sidebar-foreground: var(--color-on-dark);
-      --sidebar-primary: var(--color-navy);
-      --sidebar-primary-foreground: var(--color-on-dark);
-      --sidebar-accent: var(--color-navy);
-      --sidebar-accent-foreground: var(--color-on-dark);
-      --sidebar-border: var(--color-line-dark);
-      --sidebar-ring: var(--color-teal);
 
       --portal-canvas: color(display-p3 0.965 0.976 0.98);
       --portal-surface: color(display-p3 0.988 0.996 0.996);
@@ -2338,115 +2308,28 @@
   /* Fonts stay brand-owned: Lato carries interface text everywhere. */
   --font-sans: var(--font-lato), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-lato), ui-sans-serif, system-ui, sans-serif;
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-foreground: var(--foreground);
-  --color-background: var(--background);
+  --color-background: var(--color-paper);
+  --color-foreground: var(--color-body);
+  --color-card: var(--color-paper);
+  --color-card-foreground: var(--color-body);
+  --color-popover: var(--color-paper);
+  --color-popover-foreground: var(--color-body);
+  --color-primary: var(--color-navy);
+  --color-primary-foreground: var(--color-on-dark);
+  --color-secondary: var(--color-mint);
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted: var(--color-mint-2);
+  --color-muted-foreground: var(--color-muted-ink);
+  --color-accent: var(--color-mint);
+  --color-accent-foreground: var(--color-ink);
+  /* Invalid input and destructive actions only; 6.3 to 6.7 on the light surfaces. */
+  --color-destructive: var(--color-coral-700);
+  --color-border: var(--color-line);
+  --color-input: var(--color-line-3);
+  --color-ring: var(--color-teal-ink); /* matches the site's :focus-visible outline */
+  --color-sidebar-border: var(--color-line-dark);
   /* No --radius-sm/md/lg here ON PURPOSE. The brand `@theme` block above
      owns the radius namespace (--radius 0.625rem, sm 0.375rem, lg
      0.875rem); re-declaring them in this block once silently shrank every
      rounded-lg on the site. */
-}
-
-/* Semantic → brand values (light). Every pairing below resolves to a
-   contrast-verified brand pair from the committed palette. */
-:root {
-  --background: var(--color-paper);
-  --foreground: var(--color-body);
-  --card: var(--color-paper);
-  --card-foreground: var(--color-body);
-  --popover: var(--color-paper);
-  --popover-foreground: var(--color-body);
-  --primary: var(--color-navy);
-  --primary-foreground: var(--color-on-dark);
-  --secondary: var(--color-mint);
-  --secondary-foreground: var(--color-ink);
-  --muted: var(--color-mint-2);
-  --muted-foreground: var(--color-muted-ink);
-  --accent: var(--color-mint);
-  --accent-foreground: var(--color-ink);
-  --destructive: var(
-    --color-coral-700
-  ); /* invalid input and destructive actions only; 6.3 to 6.7 on the light surfaces */
-  --border: var(--color-line);
-  --input: var(--color-line-3);
-  --ring: var(--color-teal-ink); /* matches the site's :focus-visible outline */
-  --chart-1: var(--color-navy);
-  --chart-2: var(--color-teal);
-  --chart-3: var(--color-amber-deep);
-  --chart-4: var(--color-teal-ink);
-  --chart-5: var(--color-ink);
-  --sidebar: var(--color-navy-2);
-  --sidebar-foreground: var(--color-on-dark);
-  --sidebar-primary: var(--color-navy);
-  --sidebar-primary-foreground: var(--color-on-dark);
-  --sidebar-accent: var(--color-navy);
-  --sidebar-accent-foreground: var(--color-on-dark);
-  --sidebar-border: var(--color-line-dark);
-  --sidebar-ring: var(--color-teal);
-}
-
-/* Dark mode is not a shipped surface. The mapping exists so an
-   accidental .dark class or dark: utility still resolves to brand
-   darks (navy family) instead of neutral grays. Any real
-   dark theme is a practice decision. */
-.dark {
-  --background: var(--color-navy-2);
-  --foreground: var(--color-on-dark);
-  --card: var(--color-navy);
-  --card-foreground: var(--color-on-dark);
-  --popover: var(--color-navy);
-  --popover-foreground: var(--color-on-dark);
-  --primary: var(--color-on-dark);
-  --primary-foreground: var(--color-navy-2);
-  --secondary: var(--color-navy);
-  --secondary-foreground: var(--color-on-dark);
-  --muted: var(--color-navy);
-  --muted-foreground: var(--color-on-dark-muted);
-  --accent: var(--color-navy);
-  --accent-foreground: var(--color-on-dark);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: var(--color-line-dark);
-  --input: var(--color-line-dark);
-  --ring: var(--color-teal);
-  --chart-1: var(--color-navy);
-  --chart-2: var(--color-teal);
-  --chart-3: var(--color-amber-deep);
-  --chart-4: var(--color-teal-ink);
-  --chart-5: var(--color-ink);
-  --sidebar: var(--color-navy-2);
-  --sidebar-foreground: var(--color-on-dark);
-  --sidebar-primary: var(--color-navy);
-  --sidebar-primary-foreground: var(--color-on-dark);
-  --sidebar-accent: var(--color-navy);
-  --sidebar-accent-foreground: var(--color-on-dark);
-  --sidebar-border: var(--color-line-dark);
-  --sidebar-ring: var(--color-teal);
 }
