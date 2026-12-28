@@ -40,8 +40,8 @@ const VISITS_PAGE = 100;
 /* Searching the registry. */
 
 /** Everything a search of the registry looks through, as one line. */
-const searchedText = ({ name, email, phone }: StoredPatient) =>
-  [name, email ?? "", phone ?? "", digitsOf(phone ?? "")].join(" ").toLowerCase();
+const holds = ({ name, email, phone }: StoredPatient, words: string) =>
+  [name, email ?? "", phone ?? "", digitsOf(phone ?? "")].join(" ").toLowerCase().includes(words);
 
 const inListOrder = (
   a: { readonly name: string; readonly id: string },
@@ -92,8 +92,9 @@ export async function searchPatients(
     action: "patients.search",
     reader,
     assemble: async (fhir) => {
+      const words = query.toLowerCase();
       const matching = (await candidates(fhir, parsed.data))
-        .filter((patient) => searchedText(patient).includes(query.toLowerCase()))
+        .filter((patient) => holds(patient, words))
         .toSorted(inListOrder);
       const rest =
         after === null ? matching : matching.filter((patient) => inListOrder(patient, after) > 0);

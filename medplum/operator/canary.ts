@@ -89,6 +89,8 @@ async function prove(rehearsal: Rehearsal): Promise<Findings> {
   const first = await readRevision(reader);
   const findings: string[] = [];
   const before = await traces(rehearsal);
+  // What is there has to be counted before the command, and again after it.
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
   const accepted = await outcomeOf(rehearsal, registration(first, evidence(rehearsal, "business")));
   if (accepted !== "accepted") findings.push(`a valid command was not accepted (${accepted})`);
   const after = await traces(rehearsal);

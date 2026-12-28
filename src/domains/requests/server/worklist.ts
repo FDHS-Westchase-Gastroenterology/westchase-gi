@@ -102,7 +102,9 @@ export async function readRequestWorklist(
   const parsed = querySchema.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_query" };
   const query = parsed.data;
-  const { statuses, buckets, offset, limit, neighborOf } = query;
+  const { offset, limit, neighborOf } = query;
+  const statuses = new Set(query.statuses);
+  const buckets = new Set(query.buckets);
   return answerRead<WorklistAnswer>(actor, {
     action: "requests.list",
     reader,
@@ -112,7 +114,7 @@ export async function readRequestWorklist(
         await readRows(fhir, REQUEST_STATUSES, await readStaffDirectory(fhir), now)
       ).filter((row) => matches(row, query));
       const scoped = found.filter(
-        ({ status, bucket }) => statuses.includes(status) && buckets.includes(bucket),
+        ({ status, bucket }) => statuses.has(status) && buckets.has(bucket),
       );
       const holding = (status: RequestStatus) =>
         found.filter((row) => row.status === status).length;

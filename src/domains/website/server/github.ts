@@ -352,6 +352,5 @@ export async function askGitHubDirectly(command: BridgeCommand): Promise<BridgeR
 
   const status = await askFor(command, token);
   // What GitHub says now decides how it ended, whether or not the change reported an error.
-  const listed = await snapshot().catch(() => null);
-  return { ok: true, snapshot: listed, target: null, status };
+  return { ok: true, snapshot: await snapshot().catch(() => null), target: null, status };
 }

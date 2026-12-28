@@ -225,8 +225,8 @@ export function setProviderTypes(
   const current = find(practice, command.id);
   if (current === undefined) return refuse("not_found");
   if (String(current.typesVersion) !== command.expectedVersion) return stale(current.typesVersion);
-  const typeIds = [...new Set(command.typeIds)];
-  const live = practice.types.filter(({ id, archived }) => !archived && typeIds.includes(id));
-  if (live.length !== typeIds.length) return refuse("not_found");
-  return applyProvider(state, current, { typeIds }, "typesVersion");
+  const offered = new Set(command.typeIds);
+  const live = practice.types.filter(({ id, archived }) => !archived && offered.has(id));
+  if (live.length !== offered.size) return refuse("not_found");
+  return applyProvider(state, current, { typeIds: [...offered] }, "typesVersion");
 }

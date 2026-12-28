@@ -145,9 +145,10 @@ export function codesFor(
     appointmentActions = [],
   }: Pick<ActivityFilters, "appointmentActions" | "categories">,
 ): readonly string[] {
+  const asked = new Set(categories);
   const mayRead = ACTIVITY_CATEGORIES.filter((category) => isAdmin || category !== "settings");
   return mayRead
-    .filter((category) => categories.length === 0 || categories.includes(category))
+    .filter((category) => asked.size === 0 || asked.has(category))
     .flatMap((category) =>
       // An Undo is found by the action it took back.
       category === "appointments" && appointmentActions.length > 0

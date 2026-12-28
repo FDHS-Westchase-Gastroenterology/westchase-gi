@@ -54,6 +54,7 @@ function toProvider(
   },
 ): SettingsProvider {
   const { exceptions } = hoursOf(provider, changes);
+  const offered = new Set(provider.typeIds);
   return {
     id: provider.id,
     name: provider.name,
@@ -86,7 +87,7 @@ function toProvider(
         reason,
         allDay: isMidnight(from) && isMidnight(until),
       })),
-    typeIds: types.filter(({ id }) => provider.typeIds.includes(id)).map(({ id }) => id),
+    typeIds: types.map(({ id }) => id).filter((id) => offered.has(id)),
   };
 }
 

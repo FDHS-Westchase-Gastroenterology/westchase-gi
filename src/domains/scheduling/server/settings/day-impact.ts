@@ -90,7 +90,8 @@ export function countOpen(
     readonly now: Date;
   },
 ): number {
-  const type = referenceType(types.filter(({ id }) => provider.typeIds.includes(id)));
+  const offered = new Set(provider.typeIds);
+  const type = referenceType(types.filter(({ id }) => offered.has(id)));
   if (type === null) return 0;
   const held = visits.map((visit) => heldBy(visit));
   const { bookingInterval } = configuration;

@@ -31,7 +31,7 @@ process.once("message", (message) => {
   mock.timers.enable({ apis: ["Date"], now });
   void executeAppointmentCommand(actor, input).then((answer) => {
     tell(answer);
-    process.disconnect?.();
+    process.disconnect();
   });
 });
 tell("ready");

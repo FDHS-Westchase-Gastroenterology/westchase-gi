@@ -167,12 +167,12 @@ function freeOn(
   service: HealthcareService,
   { parameters, slots, span }: { parameters: Parameters; slots: readonly Slot[]; span: Span },
 ): readonly Span[] {
-  const wanted = codes(service.type);
+  const wanted = new Set(codes(service.type));
   const own = slots.filter(({ schedule: on, serviceType }) => {
     const limits = codes(serviceType);
     return (
       on.reference === `Schedule/${schedule.id}` &&
-      (limits.length === 0 || limits.some((code) => wanted.includes(code)))
+      (limits.length === 0 || limits.some((code) => wanted.has(code)))
     );
   });
   const extra = own.filter(({ status }) => status === "free").map((slot) => spanOf(slot));

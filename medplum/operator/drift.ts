@@ -157,10 +157,12 @@ async function checkMembers(
 }
 
 async function checkRevision(server: OperatorServer) {
-  const revisions = await server.search("Basic", {
-    code: `${recordCode(RECORD.revision).coding?.[0].system ?? ""}|${RECORD.revision}`,
-  });
-  const revision = await findRevision(server);
+  const [revisions, revision] = await Promise.all([
+    server.search("Basic", {
+      code: `${recordCode(RECORD.revision).coding?.[0].system ?? ""}|${RECORD.revision}`,
+    }),
+    findRevision(server),
+  ]);
   if (revision === null || revisions.length !== 1) {
     return { findings: ["there is no single practice revision"], isHeld: false };
   }
@@ -216,7 +218,8 @@ async function ask(baseUrl: string, path: string, body?: object) {
           body: JSON.stringify(body),
         }),
   });
-  const answer: unknown = await response.json().catch(() => null);
+  // A refusal says why in its body. A server or a proxy that is down has nothing to say.
+  const answer: unknown = response.status < 500 ? await response.json().catch(() => null) : null;
   return { status: response.status, answer };
 }
 

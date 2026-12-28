@@ -277,8 +277,10 @@ async function decideUndo(
   }
 
   const isWeekly = scope === "weekday_from";
-  const { changes, visits } = await readAround(reader, practice, { date, providerId, isWeekly });
-  const change = await reversal(reader, receipt, facts.data);
+  const [{ changes, visits }, change] = await Promise.all([
+    readAround(reader, practice, { date, providerId, isWeekly }),
+    reversal(reader, receipt, facts.data),
+  ]);
   const before = hoursOf(current, changes);
   const next = changed(before, change);
   const failure = await impactOf({ reader, practice, now }, { before, next, visits, date });

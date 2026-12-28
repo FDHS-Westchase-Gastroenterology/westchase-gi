@@ -81,14 +81,14 @@ export function readExport(directory: string): Source {
   return sourceFrom(
     Object.fromEntries(
       TABLE_NAMES.map((name) => {
-        const known = Object.keys(TABLES[name].shape).toSorted((a, b) => a.localeCompare(b));
+        const known = new Set(Object.keys(TABLES[name].shape));
         const { rows: expected, columns } = listed.get(name) ?? { rows: 0, columns: [] };
-        const found = columns.toSorted((a, b) => a.localeCompare(b));
-        if (found.join(" ") !== known.join(" ")) {
-          const changed = [
-            ...found.filter((column) => !known.includes(column)),
-            ...known.filter((column) => !found.includes(column)),
-          ];
+        const found = new Set(columns);
+        const changed = [
+          ...columns.filter((column) => !known.has(column)),
+          ...[...known].filter((column) => !found.has(column)),
+        ];
+        if (changed.length > 0 || columns.length !== known.size) {
           throw new UnknownSource(`Other columns than expected in ${name}: ${changed.join(", ")}`);
         }
         const lines = readFileSync(join(directory, `${name}.ndjson`), "utf8")

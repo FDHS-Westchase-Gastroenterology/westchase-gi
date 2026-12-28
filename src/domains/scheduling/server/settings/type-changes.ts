@@ -99,11 +99,12 @@ function saveLinks(
     if (provider.typeIds.includes(typeId) === isTheirs(provider)) continue;
     const others = provider.typeIds.filter((id) => id !== typeId);
     const typeIds = isTheirs(provider) ? [...others, typeId] : others;
+    const offered = new Set(typeIds);
     saveProvider(
       tx,
       provider,
       { ...provider, typeIds, typesVersion: provider.typesVersion + 1 },
-      { services: services.filter((service) => typeIds.includes(service.typeId)), today },
+      { services: services.filter((service) => offered.has(service.typeId)), today },
     );
   }
 }

@@ -119,8 +119,10 @@ export const servicesOf = (types: readonly VisitType[]): readonly Service[] =>
   );
 
 /** The services of the types a provider offers. Deleted types are nobody's. */
-export const offeredBy = (practice: Practice, typeIds: readonly string[]) =>
-  servicesOf(practice.types.filter((type) => typeIds.includes(type.id)));
+export function offeredBy({ types }: Practice, typeIds: readonly string[]): readonly Service[] {
+  const offered = new Set(typeIds);
+  return servicesOf(types.filter(({ id }) => offered.has(id)));
+}
 
 /** Part of the calendar, in epoch milliseconds; without an end it is everything from then on. */
 export interface Range {

@@ -112,8 +112,10 @@ export const providerFacts = (
   exceptions: exceptions.map((exception) => exceptionFacts(exception)),
 });
 
-const only = (facts: JsonObject, names: readonly string[]): JsonObject =>
-  Object.fromEntries(Object.entries(facts).filter(([name]) => names.includes(name)));
+function only(facts: JsonObject, names: readonly string[]): JsonObject {
+  const kept = new Set(names);
+  return Object.fromEntries(Object.entries(facts).filter(([name]) => kept.has(name)));
+}
 
 const listed = (value: Json | undefined, names: readonly string[]): readonly JsonObject[] =>
   (asJsonArray(value) ?? []).map((item) => only(asJsonObject(item) ?? {}, names));

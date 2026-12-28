@@ -370,11 +370,10 @@ export class LocalRepository extends MemoryRepository {
     );
     const conditions = filters.filter(({ code }) => code === "_filter");
     const parsed = conditions.map(({ value }) => parseFilterParameter(value));
+    const ours = new Set([...contacts, ...conditions]);
     const everything = await super.search({
       ...request,
-      filters: filters.filter(
-        (filter) => !contacts.includes(filter) && !conditions.includes(filter),
-      ),
+      filters: filters.filter((filter) => !ours.has(filter)),
       include: undefined,
       revInclude: undefined,
       count: undefined,

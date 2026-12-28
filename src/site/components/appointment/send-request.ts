@@ -37,6 +37,11 @@ const FETCH_TIMEOUT_MS = 35_000;
 
 const ANSWERS = new Set([200, 201, 400, 409, 429, 503]);
 
+/** Throws at what this form's server never answers with, such as the page of a broken proxy. */
+function requireAnswer({ status }: Response): void {
+  if (!ANSWERS.has(status)) throw new TypeError(`No answer from the form: ${status}`);
+}
+
 export async function sendRequest(payload: RequestPayload): Promise<SendOutcome> {
   try {
     const response = await fetch(INTAKE_API, {
@@ -45,7 +50,7 @@ export async function sendRequest(payload: RequestPayload): Promise<SendOutcome>
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
-    if (!ANSWERS.has(response.status)) return { kind: "unknown" };
+    requireAnswer(response);
     const parsed = intakeResponseSchema.safeParse(await response.json());
     if (!parsed.success || parsed.data.ok !== response.ok) return { kind: "unknown" };
     if (parsed.data.ok) return { kind: "saved" };
@@ -65,7 +70,7 @@ export async function sendRequest(payload: RequestPayload): Promise<SendOutcome>
         return { kind: "failed" };
     }
   } catch {
-    // Timed out, or no readable answer.
+    // Timed out, or answered by something else, or unreadable.
     return { kind: "unknown" };
   }
 }

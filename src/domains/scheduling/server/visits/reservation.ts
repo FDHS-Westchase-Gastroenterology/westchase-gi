@@ -104,10 +104,8 @@ export async function readClashes(
   ]);
   const others = ofProvider.filter(({ id }) => id !== movedId);
   const provider = others.find((other) => overlaps(heldBy(other), reservation)) ?? null;
-  const moved = ofProvider.find(({ id }) => id === movedId)?.slotIds ?? [];
-  const held = slots.some(
-    (slot) => !moved.includes(slot.id) && overlaps(spanOf(slot), reservation),
-  );
+  const moved = new Set(ofProvider.find(({ id }) => id === movedId)?.slotIds);
+  const held = slots.some((slot) => !moved.has(slot.id) && overlaps(spanOf(slot), reservation));
   // Time held on the calendar by no visit, or the reverse, is broken data and never a free hour.
   if (held !== (provider !== null)) throw new MedplumFailure("integrity");
   const patient =
