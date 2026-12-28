@@ -3,7 +3,7 @@
 import { toast } from "@ui-sdk/react/toast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, startTransition, use, useMemo, useRef, useState } from "react";
+import { createContext, startTransition, use, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 
 import { Calendar, ChevronDown, Clock, MapPin, Repeat } from "@/design/icons";
@@ -178,19 +178,10 @@ export function HoursButton({
 
 type Saved = SavedChange & { readonly changeId: string; readonly version: string };
 
-interface SaveResult {
-  readonly saved: readonly Saved[];
-  readonly failure: string | null;
-  readonly conflict: {
-    readonly providerId: string;
-    readonly conflicts: readonly DayHoursConflict[];
-  } | null;
-}
-
 function dayHoursCommand(
   hours: Readonly<DayHours>,
-  provider: Readonly<DayHoursProvider>,
   scope: DayHoursScope,
+  provider: Readonly<DayHoursProvider>,
   windows: readonly HoursWindow[],
   dryRun: boolean,
 ) {
@@ -204,17 +195,9 @@ function dayHoursCommand(
   };
 }
 
-async function askDryRun(
-  hours: Readonly<DayHours>,
-  provider: Readonly<DayHoursProvider>,
-  scope: DayHoursScope,
-  windows: readonly HoursWindow[],
-): Promise<RowCheck> {
+async function askDryRun(command: ReturnType<typeof dayHoursCommand>): Promise<RowCheck> {
   try {
-    const outcome = await setDayHours({
-      idempotencyKey: crypto.randomUUID(),
-      command: dayHoursCommand(hours, provider, scope, windows, true),
-    });
+    const outcome = await setDayHours({ idempotencyKey: crypto.randomUUID(), command });
     if (outcome.ok) return { state: "ok", openCount: outcome.openCount };
     if ("conflicts" in outcome) return { state: "conflict", conflicts: outcome.conflicts };
     return { state: "refused", message: hoursFailureMessage(outcome.code) };
@@ -223,27 +206,22 @@ async function askDryRun(
   }
 }
 
+/** Saves one provider after another and stops at the first refusal. */
 async function saveInTurn(
   hours: Readonly<DayHours>,
   scope: DayHoursScope,
-  sending: readonly {
+  rows: readonly {
     readonly provider: DayHoursProvider;
-    readonly windows: readonly HoursWindow[];
+    readonly draft: readonly HoursWindow[];
   }[],
-): Promise<SaveResult> {
+) {
   const saved: Saved[] = [];
-  for (const { provider, windows } of sending) {
-    const command = dayHoursCommand(hours, provider, scope, windows, false);
+  for (const { provider, draft: windows } of rows) {
+    const command = dayHoursCommand(hours, scope, provider, windows, false);
     const outcome = await confirmSave(async (idempotencyKey) =>
       setDayHours({ idempotencyKey, command }),
     );
-    if (!outcome.ok)
-      return {
-        saved,
-        failure: hoursFailureMessage(outcome.code),
-        conflict:
-          "conflicts" in outcome ? { providerId: provider.id, conflicts: outcome.conflicts } : null,
-      };
+    if (!outcome.ok) return { saved, refused: { provider, outcome } };
     if (outcome.changeId !== undefined)
       saved.push({
         provider,
@@ -253,33 +231,17 @@ async function saveInTurn(
         version: outcome.version,
       });
   }
-  return { saved, failure: null, conflict: null };
+  return { saved, refused: null };
 }
 
-function raiseUndo(
-  hours: Readonly<DayHours>,
-  saved: readonly Saved[],
-  scope: DayHoursScope,
-  refresh: () => void,
-) {
-  showUndoToast({
-    headline: savedHeadline(scope, hours),
-    detail: savedDetail(saved, scope, hours),
-    undo: async (): Promise<UndoResult> => {
-      for (const change of saved.toReversed()) {
-        const outcome = await confirmSave(async (idempotencyKey) =>
-          undoDayHours({
-            idempotencyKey,
-            changeId: change.changeId,
-            expectedVersion: change.version,
-          }),
-        );
-        if (!outcome.ok) return { ok: false, message: undoFailureMessage(outcome.code) };
-      }
-      return { ok: true, message: "The hours are back as they were" };
-    },
-    onSettled: refresh,
-  });
+async function undoInTurn(saved: readonly Saved[]): Promise<UndoResult> {
+  for (const { changeId, version } of saved.toReversed()) {
+    const outcome = await confirmSave(async (idempotencyKey) =>
+      undoDayHours({ idempotencyKey, changeId, expectedVersion: version }),
+    );
+    if (!outcome.ok) return { ok: false, message: undoFailureMessage(outcome.code) };
+  }
+  return { ok: true, message: "The hours are back as they were" };
 }
 
 /* ---- The sheet's state ---- */
@@ -320,74 +282,81 @@ function useHoursEditor(
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lock = lockMinute(hours);
+  const span = sheetSpan(hours.locations);
 
-  const lineOf = (providerId: string) => lines[lineKey(scope, providerId)];
+  const rows = hours.providers.map((provider) => {
+    const line = lines[lineKey(scope, provider.id)];
+    const baseline = baselineOf(provider, scope);
+    const draft = line?.draft ?? baseline;
+    const dragged = live?.providerId === provider.id ? live : null;
+    return {
+      provider,
+      draft,
+      live: dragged,
+      shown: dragged?.windows ?? draft,
+      settled: line?.settled ?? baseline,
+      check: line?.check,
+      away: rowAway(provider, scope, span),
+      isChanged: !sameWindows(draft, baseline),
+      isAdded: baseline.length === 0 && worksAhead(draft, lock),
+    };
+  });
+  const changed = rows.filter((row) => row.isChanged);
+  const ready = changed.length > 0 && changed.every((row) => row.check?.state === "ok") && !saving;
   const amend = (line: string, change: HoursLine) => {
     setLines((all) => ({ ...all, [line]: { ...all[line], ...change } }));
   };
-  const draftOf = (provider: Readonly<DayHoursProvider>) =>
-    lineOf(provider.id)?.draft ?? baselineOf(provider, scope);
-  const changed = hours.providers.filter(
-    (provider) => !sameWindows(draftOf(provider), baselineOf(provider, scope)),
-  );
-  const ready =
-    changed.length > 0 &&
-    changed.every((provider) => lineOf(provider.id)?.check?.state === "ok") &&
-    !saving;
 
-  function check(provider: Readonly<DayHoursProvider>, windows: readonly HoursWindow[]) {
-    const atScope = scope;
-    const line = lineKey(atScope, provider.id);
+  function commit(provider: Readonly<DayHoursProvider>, next: readonly HoursWindow[]) {
+    const windows = keepPast(next, provider.windows, lock);
+    const line = lineKey(scope, provider.id);
     const ask = (sent.current.get(line) ?? 0) + 1;
+    const answer = (check: RowCheck) => {
+      if (ask !== sent.current.get(line)) return;
+      amend(line, check.state === "ok" ? { check, settled: windows } : { check });
+    };
     sent.current.set(line, ask);
     window.clearTimeout(waiting.current.get(line));
-    if (sameWindows(windows, baselineOf(provider, atScope))) {
-      amend(line, { check: undefined });
-      return;
-    }
-    const answer = (next: RowCheck) => {
-      if (ask !== sent.current.get(line)) return;
-      amend(line, next.state === "ok" ? { check: next, settled: windows } : { check: next });
-    };
+    setLive(null);
+    setError(null);
+    amend(line, { draft: windows, check: undefined });
+    if (sameWindows(windows, baselineOf(provider, scope))) return;
     answer({ state: "checking" });
     waiting.current.set(
       line,
       window.setTimeout(() => {
         startTransition(async () => {
-          answer(await askDryRun(hours, provider, atScope, windows));
+          answer(await askDryRun(dayHoursCommand(hours, scope, provider, windows, true)));
         });
       }, CHECK_PAUSE),
     );
   }
 
-  function commit(provider: Readonly<DayHoursProvider>, next: readonly HoursWindow[]) {
-    const windows = keepPast(next, provider.windows, lock);
-    setLive(null);
-    setError(null);
-    amend(lineKey(scope, provider.id), { draft: windows });
-    check(provider, windows);
-  }
-
   function save() {
     if (!ready) return;
-    const atScope = scope;
-    const sending = changed.map((provider) => ({ provider, windows: draftOf(provider) }));
+    const refresh = () => {
+      router.refresh();
+    };
     setSaving(true);
     setError(null);
     startTransition(async () => {
-      const { saved, failure, conflict } = await saveInTurn(hours, atScope, sending);
+      const { saved, refused } = await saveInTurn(hours, scope, changed);
+      const failure = refused === null ? null : hoursFailureMessage(refused.outcome.code);
       setSaving(false);
-      if (conflict !== null)
-        amend(lineKey(atScope, conflict.providerId), {
-          check: { state: "conflict", conflicts: conflict.conflicts },
+      if (refused !== null && "conflicts" in refused.outcome)
+        amend(lineKey(scope, refused.provider.id), {
+          check: { state: "conflict", conflicts: refused.outcome.conflicts },
         });
       if (saved.length === 0) {
         setError(failure ?? SEND_FAILED);
         return;
       }
-      router.refresh();
-      raiseUndo(hours, saved, atScope, () => {
-        router.refresh();
+      refresh();
+      showUndoToast({
+        headline: savedHeadline(scope, hours),
+        detail: savedDetail(saved, scope, hours),
+        undo: async () => undoInTurn(saved),
+        onSettled: refresh,
       });
       if (failure !== null) toast.error(failure);
       setOpen(false);
@@ -404,25 +373,21 @@ function useHoursEditor(
         onClosed(reschedule.current);
       },
     },
+    hours,
     scope,
     lock,
-    live,
+    span,
+    now: scope === "date" ? nowMinute(hours) : null,
+    rows,
     saving,
     error,
     ready,
-    changed,
-    draftOf,
-    settledOf: (provider: Readonly<DayHoursProvider>) =>
-      lineOf(provider.id)?.settled ?? baselineOf(provider, scope),
-    checkOf: (providerId: string) => lineOf(providerId)?.check,
     chooseScope: (next: DayHoursScope) => {
       setLive(null);
       setError(null);
       setScope(next);
     },
-    drag: (providerId: string, index: number, windows: readonly HoursWindow[]) => {
-      setLive({ providerId, index, windows });
-    },
+    drag: setLive,
     commit,
     save,
     rescheduleNext: (appointmentId: string) => {
@@ -432,17 +397,11 @@ function useHoursEditor(
 }
 
 type HoursEditor = ReturnType<typeof useHoursEditor>;
+type HoursRowView = HoursEditor["rows"][number];
 
-interface HoursSheetContextValue {
-  readonly hours: DayHours;
-  readonly span: MinuteSpan;
-  readonly now: number | null;
-  readonly editor: HoursEditor;
-}
+const HoursSheetContext = createContext<HoursEditor | null>(null);
 
-const HoursSheetContext = createContext<HoursSheetContextValue | null>(null);
-
-function useHoursSheet(): HoursSheetContextValue {
+function useHoursSheet(): HoursEditor {
   const value = use(HoursSheetContext);
   if (value === null) throw new Error("HoursSheet parts must render inside HoursSheet.");
   return value;
@@ -450,16 +409,12 @@ function useHoursSheet(): HoursSheetContextValue {
 
 /* ---- The sheet ---- */
 
-function subtitleOf(
-  editor: Readonly<HoursEditor>,
-  hours: Readonly<DayHours>,
-  added: readonly DayHoursProvider[],
-): string {
+function subtitleOf({ hours, scope, lock, rows }: Readonly<HoursEditor>): string {
+  const added = rows.filter((row) => row.isAdded);
   const one = added.length === 1 ? added.at(0) : undefined;
-  const answer = one === undefined ? undefined : editor.checkOf(one.id);
-  if (one !== undefined && answer?.state === "ok")
-    return addedLine(one.name, editor.scope, hours, answer.openCount);
-  return closedLine(hours, editor.lock) ?? DRAG_HINT;
+  if (one?.check?.state === "ok")
+    return addedLine(one.provider.name, scope, hours, one.check.openCount);
+  return closedLine(hours, lock) ?? DRAG_HINT;
 }
 
 function HoursSheet({
@@ -470,49 +425,35 @@ function HoursSheet({
   onClosed: (rescheduleId: string | null) => void;
 }>) {
   const editor = useHoursEditor(hours, onClosed);
-  const { scope, lock } = editor;
-  const span = useMemo(() => sheetSpan(hours.locations), [hours.locations]);
-  const now = scope === "date" ? nowMinute(hours) : null;
-  const sheetContext = useMemo(() => ({ hours, span, now, editor }), [hours, span, now, editor]);
-  const added = editor.changed.filter(
-    (provider) =>
-      baselineOf(provider, scope).length === 0 && worksAhead(editor.draftOf(provider), lock),
-  );
-  const addedIds = new Set(added.map((provider) => provider.id));
   const groups = hours.locations.flatMap((place) => {
-    const providers = hours.providers.filter(
-      (provider) => homeOf(provider, hours.locations) === place.id,
-    );
-    return providers.length > 0 ? [{ place, providers }] : [];
+    const rows = editor.rows.filter((row) => homeOf(row.provider, hours.locations) === place.id);
+    const working = rows.filter((row) => row.draft.length > 0 && row.away === undefined);
+    return rows.length > 0 ? [{ place, rows, working: working.length }] : [];
   });
 
   return (
     <Dialog closeOnOutsidePress={false} {...editor.dialog}>
       <PortalDialogContent className="wgi-hours-sheet">
-        <HoursSheetContext value={sheetContext}>
+        <HoursSheetContext value={editor}>
           <header className="wgi-hours-head">
             <DialogTitle className="portal-confirm-dialog-title">
               Hours for {shortDate(hours.date).split(",").at(0)}, {longDate(hours.date)}
             </DialogTitle>
             <p className="wgi-hours-subtitle" aria-live="polite">
-              {subtitleOf(editor, hours, added)}
+              {subtitleOf(editor)}
             </p>
           </header>
           <ScopeBand />
           <div className="wgi-hours-rows">
             <HoursRuler />
-            {groups.map(({ place, providers }) => (
+            {groups.map(({ place, rows, working }) => (
               <section key={place.id} className="wgi-hours-group" aria-label={placeName(place)}>
                 <h3 className="wgi-hours-group-head">
                   <span className="wgi-hours-group-name">{placeName(place)}</span>
-                  {`${String(providers.filter((provider) => editor.draftOf(provider).length > 0 && rowAway(provider, scope, span) === undefined).length)} of ${String(providers.length)} working`}
+                  {`${String(working)} of ${String(rows.length)} working`}
                 </h3>
-                {providers.map((provider) => (
-                  <HoursRow
-                    key={provider.id}
-                    provider={provider}
-                    isAdded={addedIds.has(provider.id)}
-                  />
+                {rows.map((row) => (
+                  <HoursRow key={row.provider.id} row={row} />
                 ))}
               </section>
             ))}
@@ -525,16 +466,16 @@ function HoursSheet({
 }
 
 function ScopeBand() {
-  const { hours, editor } = useHoursSheet();
-  const line = scopeLine(editor.scope, hours);
+  const { hours, scope, chooseScope } = useHoursSheet();
+  const line = scopeLine(scope, hours);
   return (
     <div className="wgi-hours-scope">
       <SegmentedControl<DayHoursScope>
         aria-label="Which days"
         options={scopeOptions(longDay(hours.weekday))}
-        value={editor.scope}
+        value={scope}
         className="wgi-hours-scope-switch"
-        onValueChange={editor.chooseScope}
+        onValueChange={chooseScope}
       />
       <p className="wgi-hours-scope-line">
         {line.lead === "" ? null : <strong>{line.lead}</strong>}
@@ -563,8 +504,8 @@ function HoursRuler() {
 }
 
 function HoursFoot() {
-  const { hours, editor } = useHoursSheet();
-  const settingsFor = editor.changed.at(0) ?? hours.providers.at(0);
+  const { hours, scope, rows, error, ready, saving, save } = useHoursSheet();
+  const settingsFor = rows.find((row) => row.isChanged) ?? rows.at(0);
   return (
     <footer className="wgi-hours-foot">
       <HelpButton
@@ -573,25 +514,21 @@ function HoursFoot() {
       />
       {settingsFor === undefined ? null : (
         <Link
-          href={`/admin/settings/providers?provider=${settingsFor.id}`}
+          href={`/admin/settings/providers?provider=${settingsFor.provider.id}`}
           className="wgi-hours-settings-link"
         >
           Weekly hours and time off are in Settings ›
         </Link>
       )}
-      {editor.error === null ? null : (
+      {error === null ? null : (
         <p className="wgi-hours-error" role="alert">
-          {editor.error}
+          {error}
         </p>
       )}
       <div className="wgi-hours-actions">
         <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-        <Button
-          disabled={!editor.ready}
-          aria-busy={editor.saving || undefined}
-          onClick={editor.save}
-        >
-          {editor.saving ? "Saving…" : saveLabel(editor.scope, hours)}
+        <Button disabled={!ready} aria-busy={saving || undefined} onClick={save}>
+          {saving ? "Saving…" : saveLabel(scope, hours)}
         </Button>
       </div>
     </footer>
@@ -600,55 +537,32 @@ function HoursFoot() {
 
 /* ---- A provider's row ---- */
 
-function HoursRow({
-  provider,
-  isAdded,
-}: Readonly<{ provider: DayHoursProvider; isAdded: boolean }>) {
-  const { span, editor } = useHoursSheet();
-  const draft = editor.draftOf(provider);
-  const live = editor.live?.providerId === provider.id ? editor.live : null;
-  const rowCheck = editor.checkOf(provider.id);
-  const shown = live === null ? draft : live.windows;
-  const working = draft.length > 0;
-  const conflict = rowCheck?.state === "conflict" ? rowCheck : null;
+function HoursRow({ row }: Readonly<{ row: HoursRowView }>) {
+  const { commit } = useHoursSheet();
+  const { provider, check } = row;
+  const conflict = check?.state === "conflict" ? check : null;
   const nameId = `${provider.id}-hours-name`;
-  const away = rowAway(provider, editor.scope, span);
   const track = useRef<HTMLDivElement>(null);
 
   return (
     <>
       <div
         className="wgi-hours-row"
-        data-off={working ? undefined : ""}
-        data-away={away === undefined ? undefined : ""}
-        data-added={isAdded ? "" : undefined}
+        data-off={row.draft.length > 0 ? undefined : ""}
+        data-away={row.away === undefined ? undefined : ""}
+        data-added={row.isAdded ? "" : undefined}
         data-conflict={conflict === null ? undefined : ""}
       >
-        <RowWho
-          provider={provider}
-          nameId={nameId}
-          working={working}
-          shown={shown}
-          away={away}
-          isAdded={isAdded}
-        />
-        <RowTrack
-          provider={provider}
-          trackRef={track}
-          working={working}
-          away={away !== undefined}
-          shown={shown}
-          live={live}
-          showWas={live !== null || conflict !== null}
-        />
-        <RowSwitch provider={provider} nameId={nameId} away={away !== undefined} />
+        <RowWho row={row} nameId={nameId} />
+        <RowTrack row={row} trackRef={track} />
+        <RowSwitch row={row} nameId={nameId} />
       </div>
       {conflict === null ? null : (
         <ConflictBanner
-          provider={provider}
+          row={row}
           conflicts={conflict.conflicts}
           onKeep={() => {
-            editor.commit(provider, editor.settledOf(provider));
+            commit(provider, row.settled);
             requestAnimationFrame(() => {
               const ends = track.current?.querySelectorAll<HTMLInputElement>("input[type=range]");
               (ends === undefined ? undefined : [...ends].at(-1))?.focus();
@@ -656,55 +570,31 @@ function HoursRow({
           }}
         />
       )}
-      {rowCheck?.state === "refused" ? (
+      {check?.state === "refused" ? (
         <p className="wgi-hours-refused" role="alert">
-          {rowCheck.message}
+          {check.message}
         </p>
       ) : null}
     </>
   );
 }
 
-function subLine(
-  provider: Readonly<DayHoursProvider>,
-  shown: readonly HoursWindow[],
-  working: boolean,
-  scope: DayHoursScope,
-  away: DayHoursProvider["timeOff"][number] | undefined,
-) {
-  if (away !== undefined) return timeOffLine(away);
-  if (!working) return usualLine(provider);
-  const partial = scope === "date" ? provider.timeOff.at(0) : undefined;
-  return partial === undefined
-    ? hoursWords(shown)
-    : `${hoursWords(shown)} · ${timeOffLine(partial)}`;
-}
-
-function RowSwitch({
-  provider,
-  nameId,
-  away,
-}: Readonly<{ provider: DayHoursProvider; nameId: string; away: boolean }>) {
-  const { hours, editor } = useHoursSheet();
-  const { lock } = editor;
-  const draft = editor.draftOf(provider);
+function RowSwitch({ row, nameId }: Readonly<{ row: HoursRowView; nameId: string }>) {
+  const { hours, lock, commit } = useHoursSheet();
+  const { provider } = row;
+  const away = row.away !== undefined;
   const awayId = `${provider.id}-hours-away`;
-  const canWork = switchedOn(provider, hours.locations, lock).some(
-    (window) => lock === null || window.closeMinute > lock,
-  );
-  const workingAhead = worksAhead(draft, lock);
+  const whenOn = switchedOn(provider, hours.locations, lock);
+  const working = worksAhead(row.draft, lock);
   return (
     <>
       <Switch
-        checked={workingAhead}
-        disabled={away || (!canWork && !workingAhead)}
+        checked={working}
+        disabled={away || (whenOn.length === 0 && !working)}
         aria-labelledby={nameId}
         aria-describedby={away ? awayId : undefined}
         onCheckedChange={(on: boolean) => {
-          editor.commit(
-            provider,
-            on ? switchedOn(provider, hours.locations, lock) : keepPast([], provider.windows, lock),
-          );
+          commit(provider, on ? whenOn : []);
         }}
       />
       {away ? (
@@ -716,30 +606,25 @@ function RowSwitch({
   );
 }
 
-function RowWho({
-  provider,
-  nameId,
-  working,
-  shown,
-  away,
-  isAdded,
-}: Readonly<{
-  provider: DayHoursProvider;
-  nameId: string;
-  working: boolean;
-  shown: readonly HoursWindow[];
-  away: DayHoursProvider["timeOff"][number] | undefined;
-  isAdded: boolean;
-}>) {
-  const { hours, editor } = useHoursSheet();
-  const draft = editor.draftOf(provider);
+function subLine({ provider, shown, draft, away }: HoursRowView, scope: DayHoursScope): string {
+  if (away !== undefined) return timeOffLine(away);
+  if (draft.length === 0) return usualLine(provider);
+  const partial = scope === "date" ? provider.timeOff.at(0) : undefined;
+  return partial === undefined
+    ? hoursWords(shown)
+    : `${hoursWords(shown)} · ${timeOffLine(partial)}`;
+}
+
+function RowWho({ row, nameId }: Readonly<{ row: HoursRowView; nameId: string }>) {
+  const { hours, scope, lock, commit } = useHoursSheet();
+  const { provider, draft } = row;
   const place = hours.locations.find((location) => location.id === draft.at(0)?.locationId);
   return (
     <div className="wgi-hours-who">
       <span id={nameId} className="wgi-hours-name">
         {provider.name}
       </span>
-      {isAdded ? (
+      {row.isAdded ? (
         <Menu>
           <MenuTrigger
             className="wgi-hours-place"
@@ -753,7 +638,7 @@ function RowWho({
             <MenuRadioGroup
               value={place?.id ?? ""}
               onValueChange={(id: string) => {
-                editor.commit(provider, movedTo(draft, id, provider, hours.locations, editor.lock));
+                commit(provider, movedTo(draft, id, hours.locations, lock));
               }}
             >
               {hours.locations.map((location) => (
@@ -770,68 +655,44 @@ function RowWho({
           </MenuContent>
         </Menu>
       ) : (
-        <span className="wgi-hours-sub">
-          {subLine(provider, shown, working, editor.scope, away)}
-        </span>
+        <span className="wgi-hours-sub">{subLine(row, scope)}</span>
       )}
     </div>
   );
 }
 
 function RowTrack({
-  provider,
+  row,
   trackRef,
-  working,
-  away,
-  shown,
-  live,
-  showWas,
-}: Readonly<{
-  provider: DayHoursProvider;
-  trackRef: RefObject<HTMLDivElement | null>;
-  working: boolean;
-  away: boolean;
-  shown: readonly HoursWindow[];
-  live: LiveDrag | null;
-  showWas: boolean;
-}>) {
-  const { hours, span, now, editor } = useHoursSheet();
-  const draft = editor.draftOf(provider);
+}: Readonly<{ row: HoursRowView; trackRef: RefObject<HTMLDivElement | null> }>) {
+  const { hours, scope, span, now } = useHoursSheet();
+  const { provider, draft, shown, away } = row;
   const stranded = strandedIds(provider, shown);
   return (
     <div ref={trackRef} className="wgi-hours-track" style={hourLines(span)}>
       {now !== null && now > span.open ? (
         <span className="wgi-hours-past" style={barStyle(span, span.open, now)} />
       ) : null}
-      {working || away ? null : (
-        <span className="wgi-hours-off">{offText(editor.scope, hours.weekday)}</span>
+      {draft.length > 0 || away !== undefined ? null : (
+        <span className="wgi-hours-off">{offText(scope, hours.weekday)}</span>
       )}
-      {showWas
-        ? editor
-            .settledOf(provider)
-            .map((window) => (
-              <span
-                key={`was-${String(window.openMinute)}`}
-                aria-hidden="true"
-                className="wgi-hours-was"
-                style={barStyle(span, window.openMinute, window.closeMinute)}
-              />
-            ))
-        : null}
-      {away
-        ? null
-        : draft.map((window, index) => (
-            <WindowBar
-              // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- a day's windows are positional: the first stays the first while its ends are dragged, and keying by its minutes would remount the slider under the pointer
-              key={index}
-              provider={provider}
-              index={index}
-              window={window}
-              current={shown.at(index) ?? window}
-              draft={draft}
+      {row.live !== null || row.check?.state === "conflict"
+        ? row.settled.map((window) => (
+            <span
+              key={`was-${String(window.openMinute)}`}
+              aria-hidden="true"
+              className="wgi-hours-was"
+              style={barStyle(span, window.openMinute, window.closeMinute)}
             />
-          ))}
-      {editor.scope === "date"
+          ))
+        : null}
+      {away === undefined
+        ? draft.map((window, index) => (
+            // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- a day's windows are positional: the first stays the first while its ends are dragged, and keying by its minutes would remount the slider under the pointer
+            <WindowBar key={index} row={row} index={index} window={window} />
+          ))
+        : null}
+      {scope === "date"
         ? provider.timeOff.map((entry) => (
             <span
               key={`${String(entry.startMinute)}-${String(entry.endMinute)}`}
@@ -841,8 +702,8 @@ function RowTrack({
             />
           ))
         : null}
-      {live === null ? null : <DragPill span={span} live={live} draft={draft} />}
-      {editor.scope === "date"
+      <DragPill row={row} />
+      {scope === "date"
         ? provider.bookings.map((booking) => (
             <span
               key={booking.id}
@@ -857,42 +718,12 @@ function RowTrack({
   );
 }
 
-function windowsWith(
-  draft: readonly HoursWindow[],
-  index: number,
-  [open, close]: readonly [number, number],
-): HoursWindow[] {
-  return draft.map((window, at) =>
-    at === index ? { ...window, openMinute: open, closeMinute: close } : window,
-  );
-}
-
-function clampEnds(
-  window: Readonly<HoursWindow>,
-  value: readonly number[],
-  lock: number | null,
-): [number, number] {
-  const [open = 0, close = 0] = value;
-  if (lock !== null && window.openMinute < lock)
-    return [window.openMinute, Math.max(close, lock, window.openMinute + QUARTER_HOUR)];
-  return [open, close];
-}
-
 function WindowBar({
-  provider,
+  row: { provider, draft, shown },
   index,
   window,
-  current,
-  draft,
-}: Readonly<{
-  provider: DayHoursProvider;
-  index: number;
-  window: HoursWindow;
-  current: HoursWindow;
-  draft: readonly HoursWindow[];
-}>) {
-  const { hours, span, editor } = useHoursSheet();
-  const { lock } = editor;
+}: Readonly<{ row: HoursRowView; index: number; window: HoursWindow }>) {
+  const { hours, span, lock, drag, commit } = useHoursSheet();
   const label = `${provider.name}${draft.length > 1 ? `, window ${String(index + 1)}` : ""}`;
   if (lock !== null && window.closeMinute <= lock)
     return (
@@ -903,9 +734,17 @@ function WindowBar({
         aria-label={`${label}: ${clockOf(window.openMinute)} to ${clockOf(window.closeMinute)}, passed`}
       />
     );
-  const range = windowRange(draft, index, hours.locations, lock);
-  const min = Math.max(span.open, Math.min(range.open, window.openMinute));
-  const max = Math.min(span.close, Math.max(range.close, window.closeMinute));
+  const current = shown.at(index) ?? window;
+  const { open: min, close: max } = windowRange(draft, index, window, hours.locations, span, lock);
+  const draggedTo = ([open = 0, close = 0]: readonly number[]) => {
+    const started = lock !== null && window.openMinute < lock;
+    const moved: HoursWindow = {
+      ...window,
+      openMinute: started ? window.openMinute : open,
+      closeMinute: started ? Math.max(close, lock, window.openMinute + QUARTER_HOUR) : close,
+    };
+    return draft.with(index, moved);
+  };
   return (
     <Slider
       tone="hours"
@@ -920,24 +759,20 @@ function WindowBar({
       thumbLabels={[`${label} start`, `${label} end`]}
       format={clockOf}
       onValueChange={(value: readonly number[]) => {
-        editor.drag(provider.id, index, windowsWith(draft, index, clampEnds(window, value, lock)));
+        drag({ providerId: provider.id, index, windows: draggedTo(value) });
       }}
       onValueCommit={(value: readonly number[]) => {
-        editor.commit(provider, windowsWith(draft, index, clampEnds(window, value, lock)));
+        commit(provider, draggedTo(value));
       }}
     />
   );
 }
 
-function DragPill({
-  span,
-  live,
-  draft,
-}: Readonly<{ span: MinuteSpan; live: LiveDrag; draft: readonly HoursWindow[] }>) {
-  const now = live.windows.at(live.index);
-  const was = draft.at(live.index);
-  if (now === undefined) return null;
-  const ends = was === undefined || now.closeMinute !== was.closeMinute;
+function DragPill({ row: { live, draft } }: Readonly<{ row: HoursRowView }>) {
+  const { span } = useHoursSheet();
+  const now = live?.windows.at(live.index);
+  if (live === null || now === undefined) return null;
+  const ends = now.closeMinute !== draft.at(live.index)?.closeMinute;
   const minute = ends ? now.closeMinute : now.openMinute;
   return (
     <span
@@ -962,23 +797,16 @@ function conflictWhen(conflict: Readonly<DayHoursConflict>, hours: Readonly<DayH
 }
 
 function ConflictBanner({
-  provider,
+  row: { provider, settled, draft },
   conflicts,
   onKeep,
 }: Readonly<{
-  provider: DayHoursProvider;
+  row: HoursRowView;
   conflicts: readonly DayHoursConflict[];
   onKeep: () => void;
 }>) {
-  const { hours, editor } = useHoursSheet();
-  const keep = keepChoice(
-    editor.settledOf(provider),
-    editor.draftOf(provider),
-    provider,
-    editor.scope,
-    hours.weekday,
-    editor.lock,
-  );
+  const { hours, scope, lock, rescheduleNext } = useHoursSheet();
+  const keep = keepChoice(settled, draft, provider, scope, hours.weekday, lock);
   const first = conflicts.at(0);
   if (first === undefined) return null;
   const doctor = shortName(provider.name);
@@ -1016,7 +844,7 @@ function ConflictBanner({
           <DialogClose
             className="wgi-hours-reschedule"
             onClick={() => {
-              editor.rescheduleNext(movable.id);
+              rescheduleNext(movable.id);
             }}
           >
             Reschedule <Patient>{firstName(movable.patientName)}</Patient> ›
