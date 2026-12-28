@@ -124,19 +124,27 @@ void describe("a guarded command", () => {
     assert.equal((await stored()).people.length, 1);
   });
 
-  void it("recovers the result of a commit whose answer was lost", async () => {
-    let lost = 0;
-    medplum.interfere(async (request, forward) => {
-      const response = await forward();
-      if (!isCommit(request) || lost > 0) return response;
-      lost += 1;
-      throw new TypeError("fetch failed");
+  for (const [what, lose] of [
+    ["was lost", async () => Promise.reject(new TypeError("fetch failed"))],
+    [
+      "is the load balancer's own",
+      async () => Promise.resolve(new Response("<h1>502 Bad Gateway</h1>", { status: 502 })),
+    ],
+  ] as const) {
+    void it(`recovers the result of a commit whose answer ${what}`, async () => {
+      let lost = 0;
+      medplum.interfere(async (request, forward) => {
+        const response = await forward();
+        if (!isCommit(request) || lost > 0) return response;
+        lost += 1;
+        return lose();
+      });
+      const answer = await runCommand(addPerson());
+      assert.equal(answer.ok, true);
+      assert.equal(lost, 1);
+      assert.equal((await stored()).people.length, 1);
     });
-    const answer = await runCommand(addPerson());
-    assert.equal(answer.ok, true);
-    assert.equal(lost, 1);
-    assert.equal((await stored()).people.length, 1);
-  });
+  }
 
   void it("says the outcome is unknown while the store stays silent, and recovers it later", async () => {
     medplum.interfere(async (request, forward) => {

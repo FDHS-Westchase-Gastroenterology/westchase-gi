@@ -1,6 +1,12 @@
 import "server-only";
 
-import { ClientStorage, MedplumClient, MemoryStorage } from "@medplum/core";
+import {
+  ClientStorage,
+  getStatus,
+  isOperationOutcome,
+  MedplumClient,
+  MemoryStorage,
+} from "@medplum/core";
 
 import { boundedFetch, PAGE_READ_DEADLINE_MS } from "@/platform/http/bounded-reads";
 
@@ -23,21 +29,34 @@ export interface ConnectionOptions {
 
 const FORM = "application/x-www-form-urlencoded";
 
-/** Refuses a body that is not the JSON it says it is, before the SDK can print part of it. */
-function checkedBodies(send: typeof fetch): typeof fetch {
+function parsed(body: string): unknown {
+  try {
+    return JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Lets through only what the Medplum server itself said. The SDK reads any other error, such as
+ * the load balancer's page for a server that is gone, as a refusal, though a write may have gone
+ * through; and it would print part of a body that is not the JSON it says it is.
+ */
+function checkedAnswers(send: typeof fetch): typeof fetch {
   return async (input, init) => {
     const response = await send(input, init);
-    if (response.headers.get("content-type")?.includes("json") !== true) return response;
+    const contentType = response.headers.get("content-type") ?? "";
+    if (response.ok && !contentType.includes("json")) return response;
     const body = await response.text();
-    try {
-      JSON.parse(body);
-    } catch {
-      throw new MedplumFailure("ambiguous", response.status);
-    }
-    return new Response(body === "" ? null : body, {
+    const answer = parsed(body);
+    const isUsable = response.ok
+      ? answer !== undefined
+      : isOperationOutcome(answer) && getStatus(answer) === response.status;
+    if (!isUsable) throw new MedplumFailure("ambiguous", response.status);
+    return new Response(body, {
       status: response.status,
       statusText: response.statusText,
-      headers: { "content-type": response.headers.get("content-type") ?? FORM },
+      headers: { "content-type": contentType },
     });
   };
 }
@@ -60,7 +79,7 @@ export class MedplumConnection {
       maxRetries: 0,
       logLevel: "none",
       storage: new ClientStorage(new MemoryStorage()),
-      fetch: checkedBodies(boundedFetch(readDeadlineMs, { writeDeadlineMs, send })),
+      fetch: checkedAnswers(boundedFetch(readDeadlineMs, { writeDeadlineMs, send })),
     });
   }
 
