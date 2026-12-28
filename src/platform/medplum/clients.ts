@@ -31,9 +31,12 @@ export const SERVICE_IDENTITIES = [
   "intake-resolver",
   /** Appends read, search and print evidence, and nothing else. */
   "access-audit",
+  /** Sends the messages that were written down, right after an intake. The routine worker has it
+   * too, for whatever is still waiting. */
+  "delivery-job",
 ] as const;
-/** Identities of the jobs that run outside the web process. */
-export const WORKER_IDENTITIES = ["delivery-job", "reconciliation-job", "account-worker"] as const;
+/** Identities of the jobs that only run outside the web process. */
+export const WORKER_IDENTITIES = ["reconciliation-job", "account-worker"] as const;
 /** Identities only an operator's tool ever has, for the time of one task. */
 export const OPERATOR_IDENTITIES = [
   /** Legal holds and early disposal. */
