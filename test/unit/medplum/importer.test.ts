@@ -133,8 +133,8 @@ const counts = async () =>
     await Promise.all(
       MOVED.map(async (type): Promise<readonly [string, number]> => {
         // The server keeps events of its own beside the portal's.
-        const params = type === "AuditEvent" ? { type: `${SYSTEM.audit}|business` } : {};
-        const found = await cutover.medplum.records.all(type, params);
+        const own = type === "AuditEvent" ? { type: `${SYSTEM.audit}|business` } : undefined;
+        const found = await cutover.medplum.records.all(type, own);
         return [type, found.length];
       }),
     ),
