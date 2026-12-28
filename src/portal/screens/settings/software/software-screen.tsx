@@ -6,7 +6,7 @@ import {
   inviteMaintainer,
   revokeMaintainer,
 } from "@/domains/website/actions";
-import type { MaintainerAccessModel } from "@/domains/website/contract/maintainer-view";
+import type { MaintainerAccessModel } from "@/domains/website/contract/maintainer-operation";
 import {
   ATTENTION_HEADING,
   MAINTAINER_ACCESS_ROW,

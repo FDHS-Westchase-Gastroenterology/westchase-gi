@@ -25,16 +25,10 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/design/ui/popover";
-import {
-  acknowledgePortalReleaseAction,
-  hidePortalReleaseAction,
-  openPortalReleaseAction,
-  recordPortalReleaseDismissAction,
-  recordPortalReleaseGuideOpenAction,
-} from "@/domains/releases/actions";
-import type { PortalReleaseActionResult } from "@/domains/releases/actions";
+import { recordPortalReleaseAction } from "@/domains/releases/actions";
 import { PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract";
 import type { PortalReleaseState as PortalReleaseViewState } from "@/domains/releases/contract";
+import type { PortalReleaseStep } from "@/domains/releases/server/release-briefing";
 
 interface PortalNavigator {
   push: (href: string) => void;
@@ -113,16 +107,12 @@ export function PortalReleaseProvider({
   }, [pathname]);
 
   const runAction = useCallback(
-    (
-      action: (releaseId: string) => Promise<PortalReleaseActionResult>,
-      failureMessage: string,
-      settled?: (ok: boolean) => void,
-    ) => {
+    (step: PortalReleaseStep, failureMessage: string, settled?: (ok: boolean) => void) => {
       setActionError(null);
       startTransition(async () => {
         let ok = false;
         try {
-          ok = (await action(PORTAL_RELEASE_BRIEFING.id)).ok;
+          ok = (await recordPortalReleaseAction(step, PORTAL_RELEASE_BRIEFING.id)).ok;
         } catch {
           ok = false;
         }
@@ -141,23 +131,16 @@ export function PortalReleaseProvider({
   const dismiss = useCallback(
     (refocus: boolean) => {
       closePanels();
-      runAction(
-        recordPortalReleaseDismissAction,
-        "The summary closed, but the portal could not record that dismissal.",
-      );
+      runAction("dismiss", "The summary closed, but the portal could not record that dismissal.");
       if (refocus) requestAnimationFrame(() => quickButtonRef.current?.focus());
     },
     [closePanels, runAction],
   );
 
   const commitPreference = useCallback(
-    (
-      action: (releaseId: string) => Promise<PortalReleaseActionResult>,
-      failureMessage: string,
-      onSuccess: () => void,
-    ) => {
+    (step: PortalReleaseStep, failureMessage: string, onSuccess: () => void) => {
       setActionPending(true);
-      runAction(action, failureMessage, (ok) => {
+      runAction(step, failureMessage, (ok) => {
         setActionPending(false);
         if (!ok) return;
         closePanels();
@@ -172,14 +155,14 @@ export function PortalReleaseProvider({
       setFirstOpenMotion(animate);
       setAvailable(true);
       setHomeOpen(true);
-      runAction(openPortalReleaseAction, OPEN_NOT_SAVED);
+      runAction("open", OPEN_NOT_SAVED);
     },
     [runAction],
   );
 
   const acknowledge = useCallback(() => {
     commitPreference(
-      acknowledgePortalReleaseAction,
+      "acknowledge",
       "The portal could not save that preference. The update will stay available so nothing is lost.",
       () => {
         requestAnimationFrame(() => quickButtonRef.current?.focus());
@@ -189,7 +172,7 @@ export function PortalReleaseProvider({
 
   const hide = useCallback(() => {
     commitPreference(
-      hidePortalReleaseAction,
+      "hide",
       "The portal could not hide the update. It will remain available so the preference is not misrepresented.",
       () => {
         setHidden(true);
@@ -201,7 +184,7 @@ export function PortalReleaseProvider({
     (animate: boolean) => {
       setQuickMotion(animate);
       setQuickOpen(true);
-      runAction(openPortalReleaseAction, OPEN_NOT_SAVED);
+      runAction("open", OPEN_NOT_SAVED);
     },
     [runAction],
   );
@@ -210,7 +193,7 @@ export function PortalReleaseProvider({
     (navigator: Readonly<PortalNavigator>) => {
       setGuidePending(true);
       runAction(
-        recordPortalReleaseGuideOpenAction,
+        "guide",
         "The guide is opening, but the portal could not record that selection.",
         () => {
           setGuidePending(false);

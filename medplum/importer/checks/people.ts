@@ -1,4 +1,4 @@
-import { fromEngagement } from "@/domains/releases/server/release-engagement";
+import { fromEngagement } from "@/domains/releases/server/release-briefing";
 import { idFrom, identifierIn, referenceIn } from "@/platform/medplum/fhir";
 import { IDENTIFIER, RECORD, SYSTEM } from "@/platform/medplum/names";
 import { readMembers } from "@/platform/session/member";

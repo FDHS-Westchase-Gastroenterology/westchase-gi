@@ -3,16 +3,13 @@ import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
 import { PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract";
 import {
-  getPortalReleaseState,
-  recordPortalRelease,
-} from "@/domains/releases/server/release-briefing";
-import type { PortalReleaseStep } from "@/domains/releases/server/release-briefing";
-import {
   getPortalReleaseEngagement,
+  getPortalReleaseState,
   readEngagement,
+  recordPortalRelease,
   toEngagement,
-} from "@/domains/releases/server/release-engagement";
-import type { Engagement } from "@/domains/releases/server/release-engagement";
+} from "@/domains/releases/server/release-briefing";
+import type { Engagement, PortalReleaseStep } from "@/domains/releases/server/release-briefing";
 import { extInteger } from "@/platform/medplum/fhir";
 import type { FhirReader } from "@/platform/medplum/search";
 

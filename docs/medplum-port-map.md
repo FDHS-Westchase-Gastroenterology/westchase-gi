@@ -387,7 +387,7 @@ Keep identifying search text in memory and POST bodies. Strip it from query stri
 
 **Contact completion.** Preserve `record_contact_and_close` from New or Contacted. “No call” saves the explicit contact result and optional note, closes with `no_further_contact`, clears the callback and appends history, audit and receipt in a single version change. A missing callback on `record_contact_attempt` stays invalid. Ordinary close and legacy classification cannot assign this reason. Keep request Undo as a server contract and historical event. Do not add a new request Undo button.
 
-**Registration and booking are two commands today.** Follow [the booking action](../src/domains/booking/actions.ts) and [registration helper](../src/domains/booking/server/register.ts).
+**Registration and booking are two commands today.** Follow [the booking action](../src/domains/booking/actions.ts) and [booking helper](../src/domains/booking/server/book.ts).
 
 1. Check for an authorized prior booking receipt using the original input before deriving any new patient or acting on a changed link. A known patient without a source request skips registration.
 2. For an unlinked request, verify its reviewed version. Register and link once in a separate guarded transaction. Preserve submitted details and existing normalization. Bind the registration result to the reviewed version and its exact successor. If a link already exists, reuse the authorized patient and recheck the reviewed state. Never silently adopt an unrelated concurrent edit.

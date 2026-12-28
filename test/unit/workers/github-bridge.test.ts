@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 
-import { askGitHub } from "@/domains/website/server/integrations";
+import { askGitHub } from "@/domains/website/server/maintainers";
 
 import { handler } from "../../../workers/github-bridge/handler";
 import { loadSettings } from "../../../workers/settings";

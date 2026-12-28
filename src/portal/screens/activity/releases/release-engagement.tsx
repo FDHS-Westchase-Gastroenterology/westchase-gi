@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type {
   PortalReleaseEngagementResult,
   PortalReleaseEngagementRow,
-} from "@/domains/releases/server/release-engagement";
+} from "@/domains/releases/server/release-briefing";
 import { formatReceived } from "@/domains/requests/contract/format";
 
 function countLabel(count: number, singular: string): string {

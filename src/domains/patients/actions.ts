@@ -16,8 +16,7 @@ import type {
   PatientSummary,
   PatientVisit,
 } from "./contract";
-import { findPeople } from "./server/find-people";
-import { readPatient, searchPatients } from "./server/reads";
+import { findPeople, readPatient, searchPatients } from "./server/reads";
 
 type WeekPatientSearchOutcome =
   | { readonly ok: true; readonly patients: readonly WeekPatient[] }

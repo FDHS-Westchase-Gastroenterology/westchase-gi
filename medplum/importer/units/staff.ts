@@ -1,4 +1,4 @@
-import { toEngagement } from "@/domains/releases/server/release-engagement";
+import { toEngagement } from "@/domains/releases/server/release-briefing";
 import { toPreference } from "@/domains/scheduling/server/calendar/week-provider";
 import { order } from "@/domains/staff/server/staff-command";
 import { toStaffAccess } from "@/platform/session/member";

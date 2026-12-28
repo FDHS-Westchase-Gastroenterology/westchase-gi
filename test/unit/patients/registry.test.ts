@@ -4,8 +4,7 @@ import { beforeEach, describe, it } from "node:test";
 
 import type { PatientCommandInput } from "@/domains/patients/contract";
 import { executePatientCommand } from "@/domains/patients/server/commands";
-import { findPeople } from "@/domains/patients/server/find-people";
-import { readPatient, searchPatients } from "@/domains/patients/server/reads";
+import { findPeople, readPatient, searchPatients } from "@/domains/patients/server/reads";
 import { SYSTEM } from "@/platform/medplum/names";
 
 import { addPatient, addPlace, bookVisit, startPractice } from "../../support/practice";

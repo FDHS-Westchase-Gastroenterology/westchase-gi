@@ -6,7 +6,7 @@ import { activityHref } from "@/domains/activity/contract/activity-contracts";
 import type { ActivityUrlFilters } from "@/domains/activity/contract/activity-contracts";
 import { readTechnicalRecord } from "@/domains/activity/server/technical-record";
 import { PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract";
-import { getPortalReleaseEngagement } from "@/domains/releases/server/release-engagement";
+import { getPortalReleaseEngagement } from "@/domains/releases/server/release-briefing";
 import { formatReceived } from "@/domains/requests/contract/format";
 import type { Actor } from "@/platform/session/auth";
 import { technicalRecordHref } from "@/portal/screens/activity/activity-model";

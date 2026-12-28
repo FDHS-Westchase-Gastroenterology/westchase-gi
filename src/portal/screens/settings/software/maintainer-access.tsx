@@ -8,16 +8,14 @@ import { confirm } from "@/design/ui/confirm";
 import type { Question } from "@/design/ui/confirm";
 import { Field, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
+import { getMaintainerViewState } from "@/domains/website/contract/maintainer-operation";
 import type {
+  MaintainerAccessModel,
   MaintainerFailureCode,
   MaintainerMutationResult,
   MaintainerOperation,
-} from "@/domains/website/contract/maintainer-operation";
-import { getMaintainerViewState } from "@/domains/website/contract/maintainer-view";
-import type {
-  MaintainerAccessModel,
   UnconfirmedChange,
-} from "@/domains/website/contract/maintainer-view";
+} from "@/domains/website/contract/maintainer-operation";
 
 // The staff-facing surface for "who can change the website". This component
 // Owns presentation and confirmation only; every decision that matters

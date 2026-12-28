@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
 import {
+  bridgeReplySchema,
   GITHUB_ACCOUNT,
   GITHUB_OWNER_ID,
   GITHUB_REPOSITORY_ID,
@@ -23,10 +24,11 @@ import {
   maintainerIsRevoked,
 } from "@/domains/website/contract/maintainer-operation";
 import type {
+  MaintainerAccessModel,
   MaintainerFailureCode,
   MaintainerMutationResult,
 } from "@/domains/website/contract/maintainer-operation";
-import type { MaintainerAccessModel } from "@/domains/website/contract/maintainer-view";
+import { callFunction } from "@/platform/http/function-call";
 import type { Json } from "@/platform/json";
 import { answerCommand } from "@/platform/medplum/command";
 import { intentOf } from "@/platform/medplum/command-signature";
@@ -35,7 +37,7 @@ import { assertAdmin } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
 import { staffReader } from "@/platform/session/reader";
 
-import { askGitHub } from "./integrations";
+import { askGitHubDirectly } from "./github";
 import {
   CHANGE_ACTIONS,
   fromChange,
@@ -47,6 +49,26 @@ import type { MaintainerChange, StoredChange } from "./maintainer-change";
 
 /* Who can change the website, which GitHub decides. A change is written down before GitHub is
    asked, asked for once, and closed by what GitHub lists afterwards. */
+
+const BRIDGE_DEADLINE_MS = 30_000;
+
+/** GitHub's answer via bridge Lambda (or directly outside production), or null on timeout/error. */
+export async function askGitHub(command: BridgeCommand): Promise<BridgeReply | null> {
+  const bridge = process.env.WGI_GITHUB_BRIDGE_FUNCTION?.trim() ?? "";
+  if (bridge === "") {
+    return process.env.APP_ENV === "production"
+      ? { ok: false, failed: "configuration", status: null }
+      : askGitHubDirectly(command);
+  }
+  try {
+    return bridgeReplySchema.parse(await callFunction(bridge, command, BRIDGE_DEADLINE_MS));
+  } catch (error) {
+    console.error("[website] the GitHub bridge did not answer", {
+      kind: error instanceof Error ? error.name : "unknown",
+    });
+    return null;
+  }
+}
 
 const inviteSchema = z.strictObject({ username: usernameSchema });
 const invitationSchema = z.strictObject({ invitationId: z.number().int().positive() });
@@ -269,57 +291,84 @@ async function change(actor: Actor, wanted: Wanted): Promise<MaintainerMutationR
   return failure(isOvertaken ? "conflict" : codeFor(status, operation));
 }
 
-export async function sendInvitation(
+async function runAdminChange<Parsed>(
   actor: Actor,
   input: Json,
-  reader?: FhirReader,
+  reader: FhirReader | undefined,
+  schema: z.ZodType<Parsed>,
+  usernameOf: (parsed: Parsed) => string | null,
+  resolve: (parsed: Parsed, prepared: Prepared) => MaintainerFailureCode | Wanted,
 ): Promise<MaintainerMutationResult> {
   assertAdmin(actor);
-  const parsed = inviteSchema.safeParse(input);
+  const parsed = schema.safeParse(input);
   if (!parsed.success) return failure("invalid");
-  const prepared = await prepare(actor, parsed.data.username, reader);
+  const prepared = await prepare(actor, usernameOf(parsed.data), reader);
   if (typeof prepared === "string") return failure(prepared);
-  const { snapshot, target } = prepared;
-  if (target === null) return failure("unavailable");
-  if (target.userId === GITHUB_OWNER_ID || invitationIsActive(snapshot, target.userId)) {
-    return failure("conflict");
-  }
-  return change(actor, { operation: "invite", target, invitationId: null });
+  const wanted = resolve(parsed.data, prepared);
+  return typeof wanted === "string" ? failure(wanted) : change(actor, wanted);
 }
 
-export async function cancelInvitation(
+export const sendInvitation = async (
   actor: Actor,
   input: Json,
   reader?: FhirReader,
-): Promise<MaintainerMutationResult> {
-  assertAdmin(actor);
-  const parsed = invitationSchema.safeParse(input);
-  if (!parsed.success) return failure("invalid");
-  const prepared = await prepare(actor, null, reader);
-  if (typeof prepared === "string") return failure(prepared);
-  const invitation = prepared.snapshot.invitations.find(
-    ({ invitationId }) => invitationId === parsed.data.invitationId,
+): Promise<MaintainerMutationResult> =>
+  runAdminChange(
+    actor,
+    input,
+    reader,
+    inviteSchema,
+    ({ username }) => username,
+    (_parsed, { snapshot, target }) => {
+      if (target === null) return "unavailable";
+      if (target.userId === GITHUB_OWNER_ID || invitationIsActive(snapshot, target.userId)) {
+        return "conflict";
+      }
+      return { operation: "invite", target, invitationId: null };
+    },
   );
-  if (invitation === undefined) return failure("not_found");
-  const { invitationId, userId, login } = invitation;
-  if (userId === GITHUB_OWNER_ID) return failure("invalid");
-  return change(actor, { operation: "cancel_invitation", target: { userId, login }, invitationId });
-}
 
-export async function revokeAccess(
+export const cancelInvitation = async (
   actor: Actor,
   input: Json,
   reader?: FhirReader,
-): Promise<MaintainerMutationResult> {
-  assertAdmin(actor);
-  const parsed = maintainerSchema.safeParse(input);
-  if (!parsed.success || parsed.data.userId === GITHUB_OWNER_ID) return failure("invalid");
-  const prepared = await prepare(actor, null, reader);
-  if (typeof prepared === "string") return failure(prepared);
-  const target = prepared.snapshot.maintainers.find(({ userId }) => userId === parsed.data.userId);
-  if (target === undefined) return failure("not_found");
-  return change(actor, { operation: "revoke", target, invitationId: null });
-}
+): Promise<MaintainerMutationResult> =>
+  runAdminChange(
+    actor,
+    input,
+    reader,
+    invitationSchema,
+    () => null,
+    ({ invitationId }, { snapshot }) => {
+      const invitation = snapshot.invitations.find((one) => one.invitationId === invitationId);
+      if (invitation === undefined) return "not_found";
+      if (invitation.userId === GITHUB_OWNER_ID) return "invalid";
+      return {
+        operation: "cancel_invitation",
+        target: { userId: invitation.userId, login: invitation.login },
+        invitationId: invitation.invitationId,
+      };
+    },
+  );
+
+export const revokeAccess = async (
+  actor: Actor,
+  input: Json,
+  reader?: FhirReader,
+): Promise<MaintainerMutationResult> =>
+  runAdminChange(
+    actor,
+    input,
+    reader,
+    maintainerSchema.refine(({ userId }) => userId !== GITHUB_OWNER_ID),
+    () => null,
+    ({ userId }, { snapshot }) => {
+      const target = snapshot.maintainers.find((one) => one.userId === userId);
+      return target === undefined
+        ? "not_found"
+        : { operation: "revoke", target, invitationId: null };
+    },
+  );
 
 /** Closes every change that was left open, by asking GitHub what it lists now. */
 export async function checkChanges(

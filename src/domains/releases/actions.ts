@@ -10,7 +10,7 @@ export type PortalReleaseActionResult =
   | { ok: true }
   | { ok: false; code: "invalid" | "unavailable" };
 
-async function runPortalReleaseAction(
+export async function recordPortalReleaseAction(
   step: PortalReleaseStep,
   releaseId: string,
 ): Promise<PortalReleaseActionResult> {
@@ -20,34 +20,4 @@ async function runPortalReleaseAction(
 
   const recorded = await recordPortalRelease(session, { step, releaseId });
   return recorded ? { ok: true } : { ok: false, code: "unavailable" };
-}
-
-export async function openPortalReleaseAction(
-  releaseId: string,
-): Promise<PortalReleaseActionResult> {
-  return runPortalReleaseAction("open", releaseId);
-}
-
-export async function acknowledgePortalReleaseAction(
-  releaseId: string,
-): Promise<PortalReleaseActionResult> {
-  return runPortalReleaseAction("acknowledge", releaseId);
-}
-
-export async function hidePortalReleaseAction(
-  releaseId: string,
-): Promise<PortalReleaseActionResult> {
-  return runPortalReleaseAction("hide", releaseId);
-}
-
-export async function recordPortalReleaseGuideOpenAction(
-  releaseId: string,
-): Promise<PortalReleaseActionResult> {
-  return runPortalReleaseAction("guide", releaseId);
-}
-
-export async function recordPortalReleaseDismissAction(
-  releaseId: string,
-): Promise<PortalReleaseActionResult> {
-  return runPortalReleaseAction("dismiss", releaseId);
 }

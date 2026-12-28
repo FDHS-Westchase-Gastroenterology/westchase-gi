@@ -2,27 +2,41 @@ import "server-only";
 
 import type { z } from "zod";
 
-import { patientReadInputSchema, patientSearchInputSchema } from "@/domains/patients/contract";
+import {
+  findPeopleInputSchema,
+  patientReadInputSchema,
+  patientSearchInputSchema,
+} from "@/domains/patients/contract";
 import type {
+  FindPeopleOutcome,
+  FoundPerson,
   PatientReadOutcome,
   PatientRevision,
   PatientSearchOutcome,
   PatientVisit,
+  PersonStanding,
 } from "@/domains/patients/contract";
-import { fromTask, REQUEST_TASKS } from "@/domains/requests/server/request-task";
+import { readRequesters } from "@/domains/requests/server/request-intake";
+import { fromTask, inStates, REQUEST_TASKS } from "@/domains/requests/server/request-task";
 import type { StoredRequest } from "@/domains/requests/server/request-task";
 import { known, readPractice } from "@/domains/scheduling/server/practice";
 import type { Practice } from "@/domains/scheduling/server/practice";
-import { fromAppointment, HELD_STATUSES } from "@/domains/scheduling/server/records/visit-record";
+import {
+  fromAppointment,
+  HELD_STATUSES,
+  inStatuses,
+} from "@/domains/scheduling/server/records/visit-record";
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
 import { personIn, readStaffDirectory } from "@/domains/staff/server/staff-directory";
 import type { StaffDirectory } from "@/domains/staff/server/staff-directory";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import { stringIn } from "@/platform/medplum/fhir";
 import { literal } from "@/platform/medplum/search";
-import type { FhirReader } from "@/platform/medplum/search";
+import type { FhirReader, SearchParams } from "@/platform/medplum/search";
 import { readerOf } from "@/platform/session/answer-read";
-import { digitsOf } from "@/platform/text/search-key";
+import { digitsOf, nameKey, phoneQuery, startsWords } from "@/platform/text/search-key";
+import { dayStart } from "@/platform/time/practice-clock";
+import { practiceDate } from "@/platform/time/week-calendar";
 
 import { fromPatient, toSummary } from "./patient-record";
 import type { StoredPatient } from "./patient-record";
@@ -38,7 +52,6 @@ const VISITS_PAGE = 100;
 
 /* Searching the registry. */
 
-/** Everything a search of the registry looks through, as one line. */
 const holds = ({ name, email, phone }: StoredPatient, words: string) =>
   [name, email ?? "", phone ?? "", digitsOf(phone ?? "")].join(" ").toLowerCase().includes(words);
 
@@ -51,10 +64,6 @@ const inListOrder = (
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 };
 
-/**
- * The patients who may match, found by the longest word typed: no name, address or number holds a
- * space that the line above puts between them, so whoever matches has that word in one of them.
- */
 async function candidates(
   reader: FhirReader,
   { query, archived }: Pick<SearchInput, "archived" | "query">,
@@ -129,7 +138,6 @@ function toRevision(
   };
 }
 
-/** A page of the record's own versions, newest first; null when the page asked for is not one. */
 function historyPage(
   versions: readonly StoredPatient[],
   before: string | null,
@@ -238,4 +246,225 @@ export const readPatient = readerOf({
   invalid: { ok: false, code: "invalid_command" },
   assemble: assembleRecord,
   shows: (_answer, { patientId }) => ({ about: `Patient/${patientId}` }),
+});
+
+/* The Schedule's people search: registered patients and unregistered open requests. */
+
+type Sought =
+  | { readonly kind: "name"; readonly words: readonly string[] }
+  | { readonly kind: "phone"; readonly digits: string };
+
+function soughtIn(typed: string): Sought | null {
+  const query = typed.trim();
+  if (query.length < 2) return null;
+  if (/\p{L}/u.test(query)) {
+    const words = nameKey(query)
+      .split(" ")
+      .filter((word) => word !== "");
+    return words.length === 0 ? null : { kind: "name", words };
+  }
+  const digits = phoneQuery(query);
+  return digits.length < 2 ? null : { kind: "phone", digits };
+}
+
+const isSought = (
+  sought: Sought,
+  { name, phone }: { readonly name: string; readonly phone: string | null },
+) =>
+  sought.kind === "name"
+    ? startsWords(nameKey(name), sought.words)
+    : digitsOf(phone ?? "").includes(sought.digits);
+
+async function patientsWith(reader: FhirReader, sought: Sought): Promise<readonly StoredPatient[]> {
+  const params: SearchParams =
+    sought.kind === "name"
+      ? { "name:contains": sought.words.map((word) => literal(word)) }
+      : { "phone:contains": sought.digits };
+  const { matches } = await reader.all("Patient", { active: "true", ...params });
+  return matches
+    .map((patient) => fromPatient(patient))
+    .filter((patient) => isSought(sought, patient));
+}
+
+type Placed = FoundPerson & { readonly rank: number };
+
+const isFinished = ({ status }: Visit) => status === "completed" || status === "no_show";
+
+const requestStanding = ({ id, work }: StoredRequest): PersonStanding => ({
+  kind: "request",
+  requestId: id,
+  requestStatus: work.state,
+  followUpAt: work.callAgainAt,
+  appointmentAt: work.appointmentAt,
+});
+
+function nextVisit(visits: readonly Visit[], now: Date) {
+  const today = practiceDate(now);
+  const visit = visits
+    .filter(({ startsAt }) => practiceDate(new Date(startsAt)) === today)
+    .toSorted((a, b) => Number(isFinished(a)) - Number(isFinished(b)))
+    .at(0);
+  if (visit !== undefined) return { visit, when: "today" as const };
+  const next = visits.find(
+    ({ status, startsAt }) => status === "scheduled" && Date.parse(startsAt) >= now.getTime(),
+  );
+  return next === undefined ? null : { visit: next, when: "next" as const };
+}
+
+function requestRank({ work: { state, appointmentAt } }: StoredRequest, now: Date): number {
+  if (state === "new" || state === "contacted") return 2;
+  if (appointmentAt === null) return 3;
+  const at = new Date(appointmentAt);
+  return practiceDate(at) === practiceDate(now) ? 0 : at >= now ? 1 : 3;
+}
+
+async function lastVisits(
+  reader: FhirReader,
+  patientIds: readonly string[],
+  now: Date,
+): Promise<ReadonlyMap<string, string>> {
+  if (patientIds.length === 0) return new Map();
+  const { matches } = await reader.all("Appointment", {
+    patient: patientIds.map((id) => `Patient/${id}`).join(","),
+    status: inStatuses(["checked_in", "completed"]),
+    date: `lt${now.toISOString()}`,
+  });
+  const last = new Map<string, string>();
+  for (const { patientId, startsAt } of matches.map((visit) => fromAppointment(visit))) {
+    const knownAt = last.get(patientId);
+    if (knownAt === undefined || knownAt < startsAt) last.set(patientId, startsAt);
+  }
+  return last;
+}
+
+async function readStanding(reader: FhirReader, now: Date) {
+  const [tasks, appointments, practice] = await Promise.all([
+    reader.all("Task", {
+      ...REQUEST_TASKS,
+      "business-status": inStates(["new", "contacted", "booked"]),
+    }),
+    reader.all("Appointment", {
+      status: HELD_STATUSES,
+      date: `ge${new Date(dayStart(practiceDate(now))).toISOString()}`,
+    }),
+    readPractice(reader),
+  ]);
+  const visits = appointments.matches
+    .map((visit) => fromAppointment(visit))
+    .toSorted((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id));
+  const requests = tasks.matches
+    .map((task) => fromTask(task))
+    .toSorted((a, b) => b.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(b.id));
+  return { requests, visitsOf: Map.groupBy(visits, ({ patientId }) => patientId), practice };
+}
+
+type Standing = Awaited<ReturnType<typeof readStanding>>;
+
+function placePatient(
+  { id, name, phone }: StoredPatient,
+  { requests, visitsOf, practice }: Standing,
+  now: Date,
+): Placed {
+  const person = { kind: "patient", id, name, phone } as const;
+  const next = nextVisit(visitsOf.get(id) ?? [], now);
+  if (next !== null) {
+    const { startsAt, status, providerName, locationName } = named(next.visit, practice);
+    return {
+      ...person,
+      rank: next.when === "today" ? 0 : 1,
+      status: {
+        kind: "appointment",
+        when: next.when,
+        appointmentId: next.visit.id,
+        startsAt,
+        status,
+        providerName,
+        locationName,
+      },
+    };
+  }
+  const request = requests.find(
+    ({ patientId, work }) =>
+      patientId === id && (work.state === "new" || work.state === "contacted"),
+  );
+  return request === undefined
+    ? { ...person, rank: 3, status: { kind: "none", lastVisitAt: null } }
+    : { ...person, rank: 2, status: requestStanding(request) };
+}
+
+async function unregistered(
+  reader: FhirReader,
+  requests: readonly StoredRequest[],
+  sought: Sought,
+  now: Date,
+): Promise<readonly Placed[]> {
+  const unlinked = requests.filter(({ patientId }) => patientId === null);
+  const requesters = await readRequesters(reader, unlinked);
+  return unlinked.flatMap((request) => {
+    const requester = requesters.get(request.id);
+    return requester === undefined || !isSought(sought, requester)
+      ? []
+      : [
+          {
+            kind: "request" as const,
+            id: request.id,
+            name: requester.name,
+            phone: requester.phone,
+            rank: requestRank(request, now),
+            status: requestStanding(request),
+          },
+        ];
+  });
+}
+
+async function assemblePeople(
+  reader: FhirReader,
+  { query, limit }: z.output<typeof findPeopleInputSchema>,
+): Promise<FindPeopleOutcome> {
+  const now = new Date();
+  const sought = soughtIn(query);
+  const [patients, open] = await Promise.all([
+    reader.some("Patient", { active: "true" }, { count: 1 }),
+    reader.some(
+      "Task",
+      { ...REQUEST_TASKS, "business-status": inStates(["new", "contacted", "booked"]) },
+      { count: 1 },
+    ),
+  ]);
+  const anyone = patients.total + open.total > 0;
+  if (sought === null || !anyone) return { ok: true, anyone, total: 0, people: [] };
+
+  const [matching, standing] = await Promise.all([
+    patientsWith(reader, sought),
+    readStanding(reader, now),
+  ]);
+  const people = [
+    ...matching.map((patient) => placePatient(patient, standing, now)),
+    ...(await unregistered(reader, standing.requests, sought, now)),
+  ].toSorted((a, b) => a.rank - b.rank || inListOrder(a, b));
+  const shown = people.slice(0, limit);
+  const cameBefore = await lastVisits(
+    reader,
+    shown.filter(({ status }) => status.kind === "none").map(({ id }) => id),
+    now,
+  );
+  return {
+    ok: true,
+    anyone,
+    total: people.length,
+    people: shown.map(({ rank: _rank, ...person }) =>
+      person.status.kind === "none"
+        ? { ...person, status: { kind: "none", lastVisitAt: cameBefore.get(person.id) ?? null } }
+        : person,
+    ),
+  };
+}
+
+/** People whose name has a word starting with each word typed, or whose phone holds the digits typed. */
+export const findPeople = readerOf({
+  action: "people.search",
+  input: findPeopleInputSchema,
+  invalid: { ok: false, code: "invalid_command" },
+  assemble: assemblePeople,
+  shows: ({ people }) => (people.length > 0 ? { count: people.length } : null),
 });

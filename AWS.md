@@ -167,7 +167,7 @@ Internet ── Route 53 / Porkbun DNS ── CloudFront (PAYG, Embedded POPs of
   endpoints in `us-east-2` (`ecr`, `*.dkr-ecr.*.on.aws`, `secretsmanager`, `ssm`, `ssmmessages`,
   `kms`, `logs`, `s3`, `dynamodb`, `email`, `sts`, `lambda`, `route53.global.api.aws`),
   `api.porkbun.com` and `acme-v02.api.letsencrypt.org` resolve over IPv6.
-  `api.github.com` ([integrations.ts](src/domains/website/server/integrations.ts#L17)) does not.
+  `api.github.com` ([maintainers.ts](src/domains/website/server/maintainers.ts)) does not.
   Isolating only the PHI-free Settings → Software GitHub App call in a narrowly scoped non-VPC
   Lambda invoked over `lambda.us-east-2.api.aws` avoids the **$73/month** dual NAT Gateway
   fallback while keeping all ePHI strictly inside the private VPC. Email moves off Resend to

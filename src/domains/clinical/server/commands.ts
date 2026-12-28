@@ -147,6 +147,32 @@ function save(
   };
 }
 
+const newDraft = (
+  {
+    patientId,
+    appointmentId,
+    content,
+    amends,
+    command,
+  }: Pick<ClinicalRecord, "amends" | "appointmentId" | "content" | "patientId"> & {
+    readonly command: "amend" | "create";
+  },
+  by: Author,
+  at: string,
+): ClinicalRecord => ({
+  patientId,
+  appointmentId,
+  content,
+  status: "draft",
+  amends,
+  version: 1,
+  author: by,
+  signature: null,
+  errorReason: null,
+  createdAt: at,
+  change: { command, by, at },
+});
+
 async function create(
   { reader, tx, now, member }: State,
   { patientId, appointmentId, content }: CommandOf<"create">,
@@ -162,23 +188,13 @@ async function create(
   ) {
     return refuse("appointment_patient_mismatch");
   }
-  const at = now.toISOString();
-  const by: Author = { id: member.id };
   return save(
     tx,
-    {
-      patientId,
-      appointmentId,
-      content,
-      status: "draft",
-      amends: null,
-      version: 1,
-      author: by,
-      signature: null,
-      errorReason: null,
-      createdAt: at,
-      change: { command: "create", by, at },
-    },
+    newDraft(
+      { patientId, appointmentId, content, amends: null, command: "create" },
+      { id: member.id },
+      now.toISOString(),
+    ),
     null,
   );
 }
@@ -199,23 +215,19 @@ async function amend(
   if (current.status !== "signed") return refuse("record_not_signed");
   if (await isAmended(reader, current.id)) return refuse("amendment_exists");
   if (content.kind !== current.content.kind) return refuse("invalid_command");
-  const at = now.toISOString();
-  const by: Author = { id: member.id };
   return save(
     tx,
-    {
-      patientId: current.patientId,
-      appointmentId: current.appointmentId,
-      content,
-      status: "draft",
-      amends: { id: current.id, version: current.version },
-      version: 1,
-      author: by,
-      signature: null,
-      errorReason: null,
-      createdAt: at,
-      change: { command: "amend", by, at },
-    },
+    newDraft(
+      {
+        patientId: current.patientId,
+        appointmentId: current.appointmentId,
+        content,
+        amends: { id: current.id, version: current.version },
+        command: "amend",
+      },
+      { id: member.id },
+      now.toISOString(),
+    ),
     null,
   );
 }
