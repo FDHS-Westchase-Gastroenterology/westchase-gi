@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
-import type { CSSProperties } from "react";
 
 import { createFocusPress } from "@/design/follow-focus";
 import { ChevronRight } from "@/design/icons";
@@ -32,7 +31,12 @@ import {
   ScheduleToolsWithShortcuts,
   usePendingSection,
 } from "@/portal/screens/schedule/navigation/schedule-toolbar";
+import type {
+  CssVars,
+  ShortcutTargets,
+} from "@/portal/screens/schedule/navigation/schedule-toolbar";
 
+import { monthHref } from "./schedule-model";
 import type { DayPreview, ScheduleCell, ScheduleMonth } from "./schedule-model";
 
 import "@/portal/screens/schedule/schedule.css";
@@ -150,10 +154,6 @@ function Legend() {
   );
 }
 
-function monthHref(month: string): string {
-  return `/admin/schedule?month=${month}`;
-}
-
 /* The day a key asked for in another month. The loading boundary can mount
    a fresh view for that month, so it outlives the one that asked. */
 let pageFocus: string | null = null;
@@ -206,12 +206,20 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
   /* Where D and W go: today in this month, else its first day with hours. */
   const anchor =
     today === undefined ? (days.find((cell) => cell.kind !== "closed")?.date ?? null) : null;
+  const targets: ShortcutTargets = {
+    today: "/admin/schedule",
+    next: view.next === null ? null : monthHref(view.next),
+    previous: view.previous === null ? null : monthHref(view.previous),
+    day: dayHref(anchor),
+    week: weekHref(anchor === null ? null : weekStartOf(anchor), []),
+    month: null,
+  };
   const [calendar] = useState(createCalendarController);
   const [controller] = useState(() => createPopoverController<DayPreview>());
   const [focus] = useState(createFocusPress);
   const warm = useWarmDelay(PREVIEW_REST_MS);
 
-  const columns: CSSProperties & Record<`--${string}`, string> = {
+  const columns: CssVars = {
     "--schedule-columns": view.columns
       .map((column) => (column.narrow ? "4rem" : "minmax(0, 1fr)"))
       .join(" "),
@@ -232,24 +240,9 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
           <h1 id={titleId} className="wgi-schedule-title">
             {view.title}
           </h1>
-          <ScheduleDateNav
-            previous={view.previous === null ? null : monthHref(view.previous)}
-            next={view.next === null ? null : monthHref(view.next)}
-            todayHref="/admin/schedule"
-            unit="month"
-          />
+          <ScheduleDateNav targets={targets} unit="month" />
         </div>
-        <ScheduleToolsWithShortcuts
-          value="month"
-          targets={{
-            today: "/admin/schedule",
-            next: view.next === null ? null : monthHref(view.next),
-            previous: view.previous === null ? null : monthHref(view.previous),
-            day: dayHref(anchor),
-            week: weekHref(anchor === null ? null : weekStartOf(anchor), []),
-            month: null,
-          }}
-        />
+        <ScheduleToolsWithShortcuts value="month" targets={targets} />
       </header>
       <div className="wgi-schedule-surface" style={columns}>
         <Calendar

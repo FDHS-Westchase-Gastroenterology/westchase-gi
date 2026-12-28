@@ -218,27 +218,20 @@ function ScheduleArrow({
 
 /** Shared prev/next arrows and Today link for Day, Week, and Month headers. */
 export function ScheduleDateNav({
-  previous,
-  next,
-  todayHref,
+  targets,
   unit,
-}: Readonly<{
-  previous: string | null;
-  next: string | null;
-  todayHref: string;
-  unit: ScheduleView;
-}>) {
+}: Readonly<{ targets: ShortcutTargets; unit: ScheduleView }>) {
   return (
     <>
       <div className="wgi-schedule-arrows">
-        <ScheduleArrow href={previous} label={`Previous ${unit}`}>
+        <ScheduleArrow href={targets.previous} label={`Previous ${unit}`}>
           <ChevronLeft width={20} height={20} />
         </ScheduleArrow>
-        <ScheduleArrow href={next} label={`Next ${unit}`}>
+        <ScheduleArrow href={targets.next} label={`Next ${unit}`}>
           <ChevronRight width={20} height={20} />
         </ScheduleArrow>
       </div>
-      <Link href={todayHref} className="wgi-schedule-today">
+      <Link href={targets.today} className="wgi-schedule-today">
         Today
       </Link>
     </>

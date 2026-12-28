@@ -8,21 +8,26 @@ import {
   weekStartOf,
 } from "@/platform/time/week-calendar";
 import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
-import { countFor, listJoin } from "@/portal/screens/schedule/grid/schedule-week-model";
+import {
+  countFor,
+  countPhrase,
+  listJoin,
+} from "@/portal/screens/schedule/grid/schedule-week-model";
 import type {
   AppointmentCell,
   WeekCount,
   WeekOpenCell,
 } from "@/portal/screens/schedule/grid/schedule-week-model";
 import {
-  hourBounds,
-  hourLabel,
+  gridHours,
   minutesBetween,
   openUntil,
   place,
   shadesFor,
 } from "@/portal/screens/schedule/grid/week-hours";
-import type { WeekSpan } from "@/portal/screens/schedule/grid/week-hours";
+import type { GridHours, WeekSpan } from "@/portal/screens/schedule/grid/week-hours";
+import { monthHref } from "@/portal/screens/schedule/month/schedule-model";
+import type { ShortcutTargets } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 
 /* The Schedule's day view (issue #351; Figma Ypf9ohpRcGWF5C9T9bSvWW, page
    02, S5), built from one day read so SSR and hydration read the same
@@ -88,19 +93,12 @@ export interface DayColumn {
   readonly label: string;
 }
 
-export interface ScheduleDay {
+export interface ScheduleDay extends GridHours {
   readonly date: string;
   readonly today: string;
   /** "Wed, September 16". */
   readonly title: string;
-  readonly previous: string | null;
-  readonly next: string | null;
-  readonly todayHref: string;
-  readonly weekHref: string;
-  readonly monthHref: string;
-  readonly start: number;
-  readonly end: number;
-  readonly hours: readonly { readonly minute: number; readonly label: string }[];
+  readonly targets: ShortcutTargets;
   readonly columns: readonly DayColumn[];
   /** Sorted by top, then column, so each column reads top to bottom. */
   readonly cells: readonly DayCell[];
@@ -138,29 +136,20 @@ function sibling(date: string, by: number): string | null {
 export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
   const { date, today, observedAt } = schedule;
   const isToday = date === today;
-  const { start, end } = hourBounds(schedule.providers);
-  const hours: { minute: number; label: string }[] = [];
-  for (let minute = start; minute <= end; minute += 60)
-    hours.push({ minute: minute - start, label: hourLabel(minute) });
+  const grid = gridHours(schedule.providers);
 
   const columns = schedule.providers.map((provider): DayColumn => {
     const places = [...new Set(provider.working.map((range) => range.locationName))];
     const count = countFor([provider]);
     const place = listJoin(places);
-    const countWord =
-      count === null
-        ? ""
-        : count.value === null
-          ? `, ${count.word.toLowerCase()}`
-          : `, ${count.value} ${count.word}`;
     return {
       providerId: provider.id,
       name: provider.name,
       place,
       count,
-      shades: shadesFor(provider, start, end),
+      shades: shadesFor(provider, grid),
       working: provider.working,
-      label: `${provider.name}${place === "" ? "" : `, ${place}`}${countWord}`,
+      label: `${provider.name}${place === "" ? "" : `, ${place}`}${countPhrase(count, ", ")}`,
     };
   });
 
@@ -174,7 +163,7 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
         kind: "appointment",
         id: appointment.id,
         version: appointment.version,
-        ...place(appointment.startsAt, appointment.endsAt, start, end),
+        ...place(appointment.startsAt, appointment.endsAt, grid),
         lane,
         providerId: provider.id,
         providerName: provider.name,
@@ -204,20 +193,16 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
       const until = openUntil(open, provider);
       const length = openLength(minutesBetween(open.startsAt, until));
       cells.push({
+        ...open,
+        ...place(open.startsAt, until, grid),
         kind: "open",
         key: `${provider.id}:${open.startsAt}`,
-        ...place(open.startsAt, until, start, end),
         lane,
         providerId: provider.id,
         providerName: provider.name,
-        startsAt: open.startsAt,
-        endsAt: open.endsAt,
         date,
         time,
         length,
-        locationId: open.locationId,
-        locationName: open.locationName,
-        type: open.type,
         label: `Open, ${time}, ${length.replace(/ open$/u, "")}, ${provider.name}`,
       });
     }
@@ -228,14 +213,15 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
     date,
     today,
     title: dayTitle(date),
-    previous: sibling(date, -1),
-    next: sibling(date, 1),
-    todayHref: dayHref(null),
-    weekHref: weekHref(weekStartOf(date), []),
-    monthHref: `/admin/schedule?month=${date.slice(0, 7)}`,
-    start,
-    end,
-    hours,
+    targets: {
+      today: dayHref(null),
+      next: sibling(date, 1),
+      previous: sibling(date, -1),
+      day: null,
+      week: weekHref(weekStartOf(date), []),
+      month: monthHref(date.slice(0, 7)),
+    },
+    ...grid,
     columns,
     cells,
     offLine: offLineFor(

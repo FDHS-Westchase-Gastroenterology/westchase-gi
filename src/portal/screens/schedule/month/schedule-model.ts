@@ -88,6 +88,10 @@ export function practiceMonth(now: Readonly<Date>): string {
   return practiceDate(now).slice(0, 7);
 }
 
+export function monthHref(month: string): string {
+  return `/admin/schedule?month=${month}`;
+}
+
 /** A `?month=` value when it names a month the schedule reads, else null. */
 export function parseMonth(value: string | readonly string[] | undefined): string | null {
   const parsed = MONTH_PARAM.safeParse(value);

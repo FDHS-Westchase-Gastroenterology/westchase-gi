@@ -28,7 +28,6 @@ import {
   usePendingSection,
   useScheduleShortcuts,
 } from "@/portal/screens/schedule/navigation/schedule-toolbar";
-import type { ShortcutTargets } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 
 import type { DropTarget, PendingMove } from "./day-drag-model";
 import { withMove } from "./day-drag-model";
@@ -67,15 +66,7 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
   const [hints, setHints] = useState(false);
   const [shortcuts] = useState(() => createPopoverController());
 
-  const targets: ShortcutTargets = {
-    today: view.todayHref,
-    next: view.next,
-    previous: view.previous,
-    day: null,
-    week: view.weekHref,
-    month: view.monthHref,
-  };
-  useScheduleShortcuts(targets, () => {
+  useScheduleShortcuts(view.targets, () => {
     setHints(true);
     void shortcuts.open();
   });
@@ -169,7 +160,6 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
       <DayHeader
         view={view}
         titleId={titleId}
-        targets={targets}
         hours={
           admin && view.date >= view.today ? (
             <HoursButton
@@ -227,28 +217,17 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
 function DayHeader({
   view,
   titleId,
-  targets,
   hours,
-}: Readonly<{
-  view: ScheduleDay;
-  titleId: string;
-  targets: ShortcutTargets;
-  hours: ReactNode;
-}>) {
+}: Readonly<{ view: ScheduleDay; titleId: string; hours: ReactNode }>) {
   return (
     <header className="wgi-schedule-head">
       <div className="wgi-schedule-nav">
         <h1 id={titleId} className="wgi-schedule-title">
           {view.title}
         </h1>
-        <ScheduleDateNav
-          previous={view.previous}
-          next={view.next}
-          todayHref={view.todayHref}
-          unit="day"
-        />
+        <ScheduleDateNav targets={view.targets} unit="day" />
       </div>
-      <ScheduleTools value="day" targets={targets}>
+      <ScheduleTools value="day" targets={view.targets}>
         {hours}
       </ScheduleTools>
     </header>
