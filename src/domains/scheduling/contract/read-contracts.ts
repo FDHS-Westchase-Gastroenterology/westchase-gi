@@ -11,7 +11,7 @@ import {
   timestampSchema,
   versionSchema,
 } from "@/platform/contract";
-import { appointmentTimeSchema } from "@/platform/time/time";
+import { appointmentTimeSchema, PRACTICE_TIME_ZONE } from "@/platform/time/time";
 
 import {
   appointmentStatusSchema,
@@ -99,7 +99,7 @@ export const appointmentAvailabilityInputSchema = z
 export const appointmentAvailabilityOutcomeSchema = outcome(schedulingFailureSchema, {
   observedAt: timestampSchema,
   date: dateSchema,
-  timeZone: z.literal("America/New_York"),
+  timeZone: z.literal(PRACTICE_TIME_ZONE),
   appointmentTypeId: z.uuid(),
   expectedTypeVersion: versionSchema,
   ...visitTimingFields,

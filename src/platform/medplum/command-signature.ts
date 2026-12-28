@@ -33,8 +33,11 @@ export interface CommandIntent {
   readonly fields: (sign: (text: string) => string) => IntentFields;
 }
 
-/** The intent of a command whose fields can all be signed as they are. Areas that give several
- * kinds of command under one label tell them apart by `action`. */
+/**
+ * The intent of a command whose fields can all be signed as they are. Areas that give several
+ * kinds of command under one label tell them apart by `action`. Regardless of parameter order,
+ * the signed JSON field order is always `{ actorId, [action,] command }`.
+ */
 export const intentOf = (
   signing: CommandSigning,
   actor: { readonly id: string },

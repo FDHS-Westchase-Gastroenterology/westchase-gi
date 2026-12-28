@@ -428,22 +428,46 @@ export async function answerCommand<Answer>(
 }
 
 /** What a command answers when it did nothing: why, and the version of a record that moved on. */
-interface Failed<Code extends string> {
-  readonly ok: false;
-  readonly code: Code;
-  readonly currentVersion?: string;
+export function failed<const Code extends string>(
+  code: Code,
+): { readonly ok: false; readonly code: Code };
+export function failed<const Code extends string>(
+  code: Code,
+  currentVersion: number,
+): { readonly ok: false; readonly code: Code; readonly currentVersion: string };
+export function failed<const Code extends string>(code: Code, currentVersion?: number) {
+  return {
+    ok: false as const,
+    code,
+    ...(currentVersion === undefined ? {} : { currentVersion: String(currentVersion) }),
+  };
 }
 
-export const failed = <Code extends string>(code: Code, currentVersion?: number): Failed<Code> => ({
-  ok: false,
-  code,
-  ...(currentVersion === undefined ? {} : { currentVersion: String(currentVersion) }),
-});
-
 /** Decides that nothing changes. */
-export const refuse = <Code extends string>(code: Code, currentVersion?: number) => ({
-  refuse: failed(code, currentVersion),
-});
+export function refuse<const Code extends string>(
+  code: Code,
+): { readonly refuse: { readonly ok: false; readonly code: Code } };
+export function refuse<const Code extends string>(
+  code: Code,
+  currentVersion: number,
+): {
+  readonly refuse: {
+    readonly ok: false;
+    readonly code: Code;
+    readonly currentVersion: string;
+  };
+};
+export function refuse<const Code extends string>(code: Code, currentVersion?: number) {
+  return { refuse: currentVersion === undefined ? failed(code) : failed(code, currentVersion) };
+}
+
+type FailureCode<Answer> = Extract<Answer, { readonly ok: false; readonly code: string }>["code"];
+/** A failure code whose bare `{ ok: false, code }` answer is valid on its own. */
+type SimpleFailureCode<Answer, Code extends string = FailureCode<Answer>> = Code extends string
+  ? { readonly ok: false; readonly code: Code } extends Answer
+    ? Code
+    : never
+  : never;
 
 /** A command that says why it did nothing with a code; its refusals name only that. */
 interface CodedCommand<Answer, Code extends string> extends Omit<Command<Answer>, "refusals"> {
@@ -451,11 +475,16 @@ interface CodedCommand<Answer, Code extends string> extends Omit<Command<Answer>
 }
 
 /** Carries out a command that answers with a code when it does nothing. */
-export async function answerWithCode<Answer, const Code extends string>(
-  { refusals, ...command }: CodedCommand<Answer, Code>,
+export async function answerWithCode<Answer>(
+  { refusals, ...command }: CodedCommand<Answer, NoInfer<SimpleFailureCode<Answer>>>,
   services?: CommandServices,
-): Promise<Answer | Failed<Code | keyof Trouble<Answer>>> {
-  return answerCommand<Answer | Failed<Code | keyof Trouble<Answer>>>(
+): Promise<
+  Answer | { readonly ok: false; readonly code: SimpleFailureCode<Answer> | keyof Trouble<Answer> }
+> {
+  return answerCommand<
+    | Answer
+    | { readonly ok: false; readonly code: SimpleFailureCode<Answer> | keyof Trouble<Answer> }
+  >(
     {
       ...command,
       refusals: { forbidden: failed(refusals.forbidden), conflict: failed(refusals.conflict) },

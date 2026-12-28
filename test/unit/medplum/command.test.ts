@@ -3,7 +3,14 @@ import { beforeEach, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import { CommandPending, operationStatus, runCommand } from "@/platform/medplum/command";
+import {
+  answerWithCode,
+  CommandPending,
+  failed,
+  operationStatus,
+  refuse,
+  runCommand,
+} from "@/platform/medplum/command";
 import type { Command } from "@/platform/medplum/command";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import { SYSTEM } from "@/platform/medplum/names";
@@ -192,5 +199,68 @@ void describe("a guarded command", () => {
     await runCommand(addPerson());
     await medplum.records.update({ ...access, active: false });
     assert.deepEqual(await runCommand(addPerson()), { ok: false, code: "forbidden" });
+  });
+
+  void it("maps refusal codes, pending commits and outages through answerWithCode", async () => {
+    const codedSchema = z.discriminatedUnion("ok", [
+      z.object({ ok: z.literal(true), personId: z.string(), version: z.string() }),
+      z.object({
+        ok: z.literal(false),
+        code: z.enum(["forbidden", "idempotency_conflict", "taken", "pending", "unavailable"]),
+        currentVersion: z.string().optional(),
+      }),
+    ]);
+    assert.deepEqual(failed("taken"), { ok: false, code: "taken" });
+    assert.equal("currentVersion" in failed("taken"), false);
+    assert.deepEqual(failed("taken", 4), { ok: false, code: "taken", currentVersion: "4" });
+    assert.deepEqual(refuse("taken", 2), {
+      refuse: { ok: false, code: "taken", currentVersion: "2" },
+    });
+
+    const coded = (over: { key?: string; note?: string; actorId?: string } = {}) => ({
+      ...addPerson(over),
+      reply: codedSchema,
+      refusals: { forbidden: "forbidden", conflict: "idempotency_conflict" } as const,
+    });
+
+    // Forbidden refusal maps via refusals.forbidden.
+    assert.deepEqual(await answerWithCode({ ...coded(), allow: () => false }), {
+      ok: false,
+      code: "forbidden",
+    });
+
+    // Commit whose outcome stays unknown maps to pending, and replays cleanly once reachable.
+    let silent = false;
+    medplum.interfere(async (request, forward) => {
+      await forward();
+      if (isCommit(request)) silent = true;
+      if (silent) throw new TypeError("fetch failed");
+      return forward();
+    });
+    assert.deepEqual(await answerWithCode(coded()), { ok: false, code: "pending" });
+    medplum.interfere(null);
+
+    assert.equal((await answerWithCode(coded())).ok, true);
+    assert.deepEqual(await answerWithCode(coded({ note: "different" })), {
+      ok: false,
+      code: "idempotency_conflict",
+    });
+
+    // Outage maps to unavailable.
+    medplum.interfere(async () => Promise.resolve(new Response("down", { status: 503 })));
+    assert.deepEqual(await answerWithCode(coded({ key: "0d5ce8f0-4a5e-4f63-9a52-0f3b1f4b0010" })), {
+      ok: false,
+      code: "unavailable",
+    });
+    medplum.interfere(null);
+
+    // Unexpected non-outage bugs still propagate.
+    await assert.rejects(
+      answerWithCode({
+        ...coded({ key: "0d5ce8f0-4a5e-4f63-9a52-0f3b1f4b0012" }),
+        decide: async (): Promise<never> => Promise.reject(new RangeError("unexpected bug")),
+      }),
+      RangeError,
+    );
   });
 });

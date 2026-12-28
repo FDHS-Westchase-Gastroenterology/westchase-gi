@@ -31,7 +31,7 @@ const weekAppointmentFields = {
   patientName: z.string(),
   patientListName: z.string(),
 };
-const weekAppointmentSchema = z.object(weekAppointmentFields).readonly();
+const weekAppointmentSchema = row(weekAppointmentFields);
 const weekRangeSchema = row({ from: timestampSchema, until: timestampSchema });
 const scheduleReferenceTypeSchema = row({
   id: z.uuid(),

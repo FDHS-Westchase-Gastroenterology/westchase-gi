@@ -15,9 +15,7 @@ import { staffReader } from "./reader";
 /* How a screen reads: as the person who asks, from one moment of the practice, and with proof of
    who saw what before anything is shown. */
 
-interface Outcome {
-  readonly ok: boolean;
-}
+type Outcome = { readonly ok: true } | { readonly ok: false };
 
 type Found<Answer> = Extract<Answer, { readonly ok: true }>;
 type Shown = Pick<Access, "about" | "count"> | null;
@@ -62,7 +60,7 @@ interface Question<Schema extends z.ZodType, Answer> {
   readonly action: string;
   readonly input: Schema;
   /** The answer to a question that does not make sense. */
-  readonly invalid: NoInfer<Answer>;
+  readonly invalid: NoInfer<Extract<Answer, { readonly ok: false }>>;
   readonly assemble: (
     reader: FhirReader,
     input: z.output<Schema>,
@@ -72,15 +70,15 @@ interface Question<Schema extends z.ZodType, Answer> {
 }
 
 /** The function that answers a question for whoever asks it. */
-export const readerOf =
-  <Schema extends z.ZodType, Answer extends Outcome>({
-    action,
-    input: schema,
-    invalid,
-    assemble,
-    shows,
-  }: Question<Schema, Answer>) =>
-  async (
+export const readerOf = <Schema extends z.ZodType, Answer extends Outcome>({
+  action,
+  input: schema,
+  invalid,
+  assemble,
+  shows,
+}: Question<Schema, Answer>) => {
+  const invalidAnswer = Object.freeze({ ...invalid });
+  return async (
     actor: Pick<Actor, "id">,
     input: z.input<Schema>,
     reader?: FhirReader,
@@ -93,5 +91,6 @@ export const readerOf =
           assemble: async (fhir) => assemble(fhir, asked.data, actor),
           shows: (answer: Found<Answer>) => shows(answer, asked.data),
         })
-      : invalid;
+      : invalidAnswer;
   };
+};

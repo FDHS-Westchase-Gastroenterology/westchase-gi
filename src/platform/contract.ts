@@ -28,4 +28,4 @@ export const failureSchema = <const Codes extends readonly string[]>(codes: Code
 export const outcome = <Failure extends z.ZodType, Shape extends z.ZodRawShape>(
   failure: Failure,
   shape: Shape,
-) => z.union([row({ ok: z.literal(true), ...shape }), failure]);
+) => z.union([row({ ok: z.literal(true), ...shape }), failure.readonly()]);

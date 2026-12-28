@@ -7,7 +7,7 @@ import {
   clinicalCommandOutcomeSchema,
 } from "@/domains/clinical/contract";
 import type { ClinicalCommandInput, ClinicalCommandOutcome } from "@/domains/clinical/contract";
-import { answerWithCode, refuse } from "@/platform/medplum/command";
+import { answerWithCode, failed, refuse } from "@/platform/medplum/command";
 import type { CommandState, Decision } from "@/platform/medplum/command";
 import { intentOf } from "@/platform/medplum/command-signature";
 import { codeable, extInteger, idFrom, refTo } from "@/platform/medplum/fhir";
@@ -288,19 +288,19 @@ async function recheck(
   { reader, member }: Pick<CommandState, "member" | "reader">,
   command: Command,
 ): Promise<Failure | null> {
-  if (member === null) return refuse("unauthorized").refuse;
+  if (member === null) return failed("unauthorized");
   if (command.kind === "set_signer") {
-    return member.role === "admin" ? null : refuse("forbidden").refuse;
+    return member.role === "admin" ? null : failed("forbidden");
   }
   if (command.kind === "sign") {
-    return (await maySign(reader, member.id)) ? null : refuse("signing_not_enabled").refuse;
+    return (await maySign(reader, member.id)) ? null : failed("signing_not_enabled");
   }
   if (command.kind !== "enter_in_error" || member.role === "admin") return null;
   const [record, signer] = await Promise.all([
     readRecord(reader, command.recordId),
     maySign(reader, member.id),
   ]);
-  return record !== null && mayWithdraw(record, member, signer) ? null : refuse("forbidden").refuse;
+  return record !== null && mayWithdraw(record, member, signer) ? null : failed("forbidden");
 }
 
 /**
@@ -312,7 +312,7 @@ export async function executeClinicalCommand(
   input: ClinicalCommandInput,
 ): Promise<ClinicalCommandOutcome> {
   const parsed = clinicalCommandInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
+  if (!parsed.success) return failed("invalid_command");
   const { idempotencyKey, command } = parsed.data;
   return answerWithCode({
     identity: "clinical",

@@ -19,7 +19,7 @@ import type { Actor } from "@/platform/session/auth";
 import { practiceDate } from "@/platform/time/week-calendar";
 
 import { loggedFacts } from "./change";
-import type { CommandOf, SettingsState, Settled } from "./change";
+import type { SettingsState, Settled } from "./change";
 import { closeOffice, reopenOffice, saveOfficeDetails, setOfficeActive } from "./office-changes";
 import {
   addNewProvider,
@@ -38,45 +38,53 @@ type Command = z.output<typeof schedulingSettingsCommandInputSchema>["command"];
 export const settingsIntent = (actor: Pick<Actor, "id">, command: Command) =>
   intentOf(SCHEDULING_SIGNING, actor, command, "settings_command");
 
-type Kind = Command["kind"];
-
-const CHANGES: {
-  readonly [K in Kind]: (state: SettingsState, command: CommandOf<K>) => Promise<Settled> | Settled;
-} = {
-  add_provider: addNewProvider,
-  set_provider_profile: setProfile,
-  retire_provider: setProviderActive,
-  restore_provider: setProviderActive,
-  set_provider_weekly_hours: setWeeklyHours,
-  add_time_off: addTimeOff,
-  remove_time_off: removeTimeOff,
-  set_provider_types: setProviderTypes,
-  save_appointment_type: saveType,
-  reorder_appointment_types: moveType,
-  set_appointment_type_active: setTypeActive,
-  delete_appointment_type: deleteType,
-  save_location_details: saveOfficeDetails,
-  retire_location: setOfficeActive,
-  restore_location: setOfficeActive,
-  add_location_closure: closeOffice,
-  remove_location_closure: reopenOffice,
-  set_booking_interval: setBookingInterval,
-};
-
 /** Puts one change into the transaction, or says why it cannot be made. */
-const settle = async <K extends Kind>(kind: K, state: SettingsState, command: CommandOf<K>) =>
-  CHANGES[kind](state, command);
+function settle(state: SettingsState, command: Command): Promise<Settled> | Settled {
+  switch (command.kind) {
+    case "add_provider":
+      return addNewProvider(state, command);
+    case "set_provider_profile":
+      return setProfile(state, command);
+    case "retire_provider":
+    case "restore_provider":
+      return setProviderActive(state, command);
+    case "set_provider_weekly_hours":
+      return setWeeklyHours(state, command);
+    case "add_time_off":
+      return addTimeOff(state, command);
+    case "remove_time_off":
+      return removeTimeOff(state, command);
+    case "set_provider_types":
+      return setProviderTypes(state, command);
+    case "save_appointment_type":
+      return saveType(state, command);
+    case "reorder_appointment_types":
+      return moveType(state, command);
+    case "set_appointment_type_active":
+      return setTypeActive(state, command);
+    case "delete_appointment_type":
+      return deleteType(state, command);
+    case "save_location_details":
+      return saveOfficeDetails(state, command);
+    case "retire_location":
+    case "restore_location":
+      return setOfficeActive(state, command);
+    case "add_location_closure":
+      return closeOffice(state, command);
+    case "remove_location_closure":
+      return reopenOffice(state, command);
+    case "set_booking_interval":
+    default:
+      return setBookingInterval(state, command);
+  }
+}
 
 async function decide(
   { reader, tx, now }: CommandState,
   command: Command,
 ): Promise<Decision<SettingsCommandOutcome>> {
   const practice = await readPractice(reader);
-  const settled = await settle(
-    command.kind,
-    { reader, tx, now, practice, today: practiceDate(now) },
-    command,
-  );
+  const settled = await settle({ reader, tx, now, practice, today: practiceDate(now) }, command);
   if ("refuse" in settled) return settled;
   const { entity, id, about, partVersion, version, before, after, moved = [] } = settled;
   const { conflicts = [], adjusted = [] } = settled;

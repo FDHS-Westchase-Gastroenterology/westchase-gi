@@ -62,6 +62,18 @@ export type Settled = Applied | Refusal;
  * The record a change names. A change that says which version it was made from gives the part it
  * read as well, and is refused once somebody has changed that part since.
  */
+export function find<T extends { readonly id: string }>(
+  records: readonly T[],
+  command: { readonly id: string | null },
+): Refusal | T;
+export function find<
+  T extends { readonly id: string } & Readonly<Record<Part, number>>,
+  Part extends string,
+>(
+  records: readonly T[],
+  command: { readonly id: string | null; readonly expectedVersion: string | null },
+  part: Part,
+): Refusal | T;
 export function find<
   T extends { readonly id: string } & Readonly<Record<Part, number>>,
   Part extends string = never,

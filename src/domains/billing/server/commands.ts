@@ -4,7 +4,7 @@ import type { z } from "zod";
 
 import { billingCommandInputSchema, billingCommandOutcomeSchema } from "@/domains/billing/contract";
 import type { BillingCommandInput, BillingCommandOutcome } from "@/domains/billing/contract";
-import { answerWithCode, refuse } from "@/platform/medplum/command";
+import { answerWithCode, failed, refuse } from "@/platform/medplum/command";
 import type { CommandState, Decision } from "@/platform/medplum/command";
 import { intentOf } from "@/platform/medplum/command-signature";
 import { idFrom } from "@/platform/medplum/fhir";
@@ -168,7 +168,7 @@ export async function executeBillingCommand(
   input: BillingCommandInput,
 ): Promise<BillingCommandOutcome> {
   const parsed = billingCommandInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
+  if (!parsed.success) return failed("invalid_command");
   const { idempotencyKey, command } = parsed.data;
   return answerWithCode({
     identity: "billing",
@@ -181,7 +181,7 @@ export async function executeBillingCommand(
     refusals: { forbidden: "unauthorized", conflict: "idempotency_conflict" },
     // Someone who may no longer do this may not have it repeated to them either.
     recheck: async ({ member }) =>
-      Promise.resolve(mayPost(command, member) ? null : refuse("forbidden").refuse),
+      Promise.resolve(mayPost(command, member) ? null : failed("forbidden")),
     decide: async (state) => decide(state, command),
   });
 }

@@ -11,7 +11,7 @@ import {
   timestampSchema,
   versionSchema,
 } from "@/platform/contract";
-import { appointmentStartSchema } from "@/platform/time/time";
+import { appointmentStartSchema, PRACTICE_TIME_ZONE } from "@/platform/time/time";
 
 export const schedulingEntitySchema = z.enum(["provider", "location", "appointment_type"]);
 export const weekdaySchema = z.number().int().min(0).max(6);
@@ -27,7 +27,7 @@ export const namedSchema = row({ id: z.uuid(), name: z.string() });
 export const readAt = {
   observedAt: timestampSchema,
   today: dateSchema,
-  timeZone: z.literal("America/New_York"),
+  timeZone: z.literal(PRACTICE_TIME_ZONE),
 };
 export const visitTimingFields = {
   durationMinutes: z.number().int().positive(),

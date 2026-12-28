@@ -29,7 +29,7 @@ import type { FhirReader } from "@/platform/medplum/search";
 import { answerRead } from "@/platform/session/answer-read";
 import { assertAdmin } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
-import { MINUTE_MS } from "@/platform/time/practice-clock";
+import { DAY_MS, MINUTE_MS } from "@/platform/time/practice-clock";
 
 import { fromCase, readCases, toCase } from "./recovery-case";
 import type { StoredCase } from "./recovery-case";
@@ -40,7 +40,7 @@ import type { StoredCase } from "./recovery-case";
 /** The account worker runs every minute, so a change this old is not on its way any more. */
 const OVERDUE_MS = 10 * MINUTE_MS;
 /** How long a closed case is still shown. */
-const SHOWN_MS = 30 * 24 * 60 * MINUTE_MS;
+const SHOWN_MS = 30 * DAY_MS;
 
 const LINKS: Readonly<Partial<Record<string, RecoveryLink["to"]>>> = {
   Task: "request",
