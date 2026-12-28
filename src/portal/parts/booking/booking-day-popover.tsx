@@ -247,7 +247,7 @@ function DayDetail({
   const blocks = read === null ? [] : openBlocks(read, taken);
   return (
     <>
-      <PopoverArrow className="wgi-history-arrow wgi-day-arrow" />
+      <PopoverArrow className="[--arrow-size:14px]" />
       <div className="wgi-day-head">
         <PopoverTitle className="wgi-day-title">{fullDate(date)}</PopoverTitle>
         <p className="wgi-day-sub">{daySubtitle(read, blocks.length, status)}</p>

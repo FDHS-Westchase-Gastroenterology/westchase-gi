@@ -120,10 +120,24 @@ function PopoverContent<Payload = unknown>({
   );
 }
 
-/* The arrow points at the source; its shape and edge belong to the
-   consumer's frame, which draws it beside the popup's own hairline. */
-function PopoverArrow(props: ComponentProps<typeof PopoverArrowPrimitive>) {
-  return <PopoverArrowPrimitive {...props} />;
+/* The arrow points at the source: a square on its point in the popup's own
+   fill and hairline, its inner half covering the popup's edge so the two
+   read as one. A frame that draws it larger sets --arrow-size. */
+function PopoverArrow({ className, ...props }: ComponentProps<typeof PopoverArrowPrimitive>) {
+  return (
+    <PopoverArrowPrimitive
+      className={cn(
+        "size-(--arrow-size) rotate-45 border border-inherit bg-inherit",
+        "[--arrow-out:calc(-0.5*var(--arrow-size)-1px)] [--arrow-size:10px]",
+        "data-[side=bottom]:top-(--arrow-out) data-[side=bottom]:border-r-transparent data-[side=bottom]:border-b-transparent",
+        "data-[side=top]:bottom-(--arrow-out) data-[side=top]:border-t-transparent data-[side=top]:border-l-transparent",
+        "data-[side=right]:left-(--arrow-out) data-[side=right]:border-t-transparent data-[side=right]:border-r-transparent",
+        "data-[side=left]:right-(--arrow-out) data-[side=left]:border-b-transparent data-[side=left]:border-l-transparent",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 function PopoverTitle({ className, ...props }: ComponentProps<typeof PopoverTitlePrimitive>) {

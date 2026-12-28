@@ -546,39 +546,6 @@
     0 1px 1px rgb(17 43 64 / 12%);
 }
 
-.wgi-day-preview-arrow,
-.wgi-week-card-arrow {
-  width: 10px;
-  height: 10px;
-  border: 1px solid var(--wgi-rule);
-  background: #fff;
-  transform: rotate(45deg);
-}
-
-:is(.wgi-day-preview-arrow, .wgi-week-card-arrow)[data-side="right"] {
-  left: -6px;
-  border-top-color: transparent;
-  border-right-color: transparent;
-}
-
-:is(.wgi-day-preview-arrow, .wgi-week-card-arrow)[data-side="left"] {
-  right: -6px;
-  border-bottom-color: transparent;
-  border-left-color: transparent;
-}
-
-:is(.wgi-day-preview-arrow, .wgi-week-card-arrow)[data-side="bottom"] {
-  top: -6px;
-  border-right-color: transparent;
-  border-bottom-color: transparent;
-}
-
-:is(.wgi-day-preview-arrow, .wgi-week-card-arrow)[data-side="top"] {
-  bottom: -6px;
-  border-top-color: transparent;
-  border-left-color: transparent;
-}
-
 .wgi-day-preview-head {
   display: flex;
   flex-direction: column;

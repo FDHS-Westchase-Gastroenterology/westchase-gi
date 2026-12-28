@@ -543,40 +543,6 @@
   margin-inline-end: 0.375rem;
 }
 
-/* The arrow of a popover that opens beside the card or the sheet: the
-   booking day's and the history's. */
-.wgi-history-arrow {
-  width: 10px;
-  height: 10px;
-  border: 1px solid var(--wgi-rule);
-  background: var(--wgi-surface);
-  transform: rotate(45deg);
-}
-
-.wgi-history-arrow[data-side="left"] {
-  right: -6px;
-  border-bottom-color: transparent;
-  border-left-color: transparent;
-}
-
-.wgi-history-arrow[data-side="bottom"] {
-  top: -6px;
-  border-right-color: transparent;
-  border-bottom-color: transparent;
-}
-
-.wgi-history-arrow[data-side="top"] {
-  bottom: -6px;
-  border-top-color: transparent;
-  border-left-color: transparent;
-}
-
-.wgi-history-arrow[data-side="right"] {
-  left: -6px;
-  border-top-color: transparent;
-  border-right-color: transparent;
-}
-
 /* ---------- The booking day popover (issue #344; Figma 09d, 09e) ----------
    Beside the card, level with the day's row, never over the month: the
    anchor is the card's width at that row (booking-calendar.tsx).
@@ -598,21 +564,6 @@
   padding: 0.875rem 1rem 1rem;
   box-shadow: var(--shadow-soft);
   line-height: normal;
-}
-
-/* The frame's arrow: a 14px square on its point, its inner half covering
-   the hairline so the popover and the arrow read as one edge. */
-.wgi-day-arrow {
-  width: 14px;
-  height: 14px;
-}
-
-.wgi-day-arrow[data-side="left"] {
-  right: -8px;
-}
-
-.wgi-day-arrow[data-side="right"] {
-  left: -8px;
 }
 
 .wgi-day-head {

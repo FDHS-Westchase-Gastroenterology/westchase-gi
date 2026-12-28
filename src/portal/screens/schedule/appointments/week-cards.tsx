@@ -73,7 +73,7 @@ export function WeekCardPopover({
         {({ payload }) =>
           payload === undefined ? null : (
             <>
-              <PopoverArrow className="wgi-week-card-arrow" />
+              <PopoverArrow />
               {payload.kind === "appointment" ? (
                 <AppointmentCard
                   key={payload.cell.id}

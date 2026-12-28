@@ -69,7 +69,7 @@ const PREVIEW_REST_MS = 400;
 function PreviewDetail({ preview }: Readonly<{ preview: DayPreview }>) {
   return (
     <>
-      <PopoverArrow className="wgi-day-preview-arrow" />
+      <PopoverArrow />
       <header className="wgi-day-preview-head">
         <PopoverTitle className="wgi-day-preview-title">{preview.heading}</PopoverTitle>
         <p className="wgi-day-preview-summary">{preview.summary}</p>
