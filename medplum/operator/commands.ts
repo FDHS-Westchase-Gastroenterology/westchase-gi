@@ -7,7 +7,7 @@ import {
   setLegalHold,
 } from "@/domains/requests/server/retention";
 import type { RetentionResult } from "@/domains/requests/server/retention";
-import { admitAdministrator } from "@/domains/staff/server/operator-access";
+import { admitAdministrator } from "@/domains/staff/server/management";
 import { connectAs, credentialNames } from "@/platform/medplum/clients";
 import { FhirReader } from "@/platform/medplum/search";
 import { medplumBaseUrl, requiredSetting, setting } from "@/platform/medplum/settings";

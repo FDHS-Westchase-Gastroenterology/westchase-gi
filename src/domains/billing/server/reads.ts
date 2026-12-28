@@ -6,6 +6,7 @@ import { billingReadInputSchema } from "@/domains/billing/contract";
 import type { BillingEntry, BillingReadOutcome } from "@/domains/billing/contract";
 import { personIn, readStaffDirectory } from "@/domains/staff/server/staff-directory";
 import type { StaffDirectory } from "@/domains/staff/server/staff-directory";
+import { paginateBefore } from "@/platform/medplum/search";
 import type { FhirReader } from "@/platform/medplum/search";
 import { readerOf } from "@/platform/session/answer-read";
 
@@ -39,14 +40,13 @@ async function assemble(
     readStaffDirectory(reader),
   ]);
   const newest = ledger.entries.toReversed();
-  const seen =
-    beforeVersion === null
-      ? -1
-      : newest.findIndex(({ version }) => String(version) === beforeVersion);
-  if (beforeVersion !== null && seen < 0) return { ok: false, code: "invalid_command" };
-  const start = seen + 1;
-  const page = newest.slice(start, start + ENTRIES_PAGE);
-  const more = newest.length > start + page.length;
+  const paged = paginateBefore(
+    newest,
+    ({ version }) => String(version),
+    beforeVersion,
+    ENTRIES_PAGE,
+  );
+  if (paged === null) return { ok: false, code: "invalid_command" };
   const reversals = new Map(
     newest
       .filter(({ kind }) => kind === "reversal")
@@ -59,9 +59,9 @@ async function assemble(
     balanceCents: ledger.balanceCents,
     version: String(ledger.version),
     entries: {
-      items: page.map((entry) => toEntry(entry, reversals, staff)),
-      total: newest.length,
-      nextVersion: more ? (page.at(-1)?.version.toString() ?? null) : null,
+      items: paged.items.map((entry) => toEntry(entry, reversals, staff)),
+      total: paged.total,
+      nextVersion: paged.next,
     },
   };
 }

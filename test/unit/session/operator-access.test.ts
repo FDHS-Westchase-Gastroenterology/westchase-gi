@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 
-import { admitAdministrator } from "@/domains/staff/server/operator-access";
+import { admitAdministrator } from "@/domains/staff/server/management";
 import { completeOnboarding } from "@/domains/staff/server/own-account";
 import { openSetupLink } from "@/domains/staff/server/setup-links";
 import { setPassword } from "@/platform/session/identity-provider";

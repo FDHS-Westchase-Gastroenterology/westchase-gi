@@ -13,9 +13,9 @@ import type {
   RecoveryList,
   ReviewResult,
 } from "@/domains/activity/contract/recovery";
+import { fromIntent } from "@/domains/staff/server/staff-command";
 import { readStaffDirectory, staffDisplayName } from "@/domains/staff/server/staff-directory";
 import type { StaffDirectory } from "@/domains/staff/server/staff-directory";
-import { fromIntent } from "@/domains/staff/server/staff-intent";
 import { isLeftOpen, readOpenChanges } from "@/domains/website/server/maintainer-change";
 import { answerWithCode, failed, refuse } from "@/platform/medplum/command";
 import { intentOf } from "@/platform/medplum/command-signature";

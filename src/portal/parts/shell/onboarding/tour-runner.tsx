@@ -19,9 +19,9 @@ import { Calendar, Check, ClipboardCheck, Clock, Home, Mail, Users, X } from "@/
 import type { IconProps } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { Popover, PopoverArrow, PopoverContent, PopoverTitle } from "@/design/ui/popover";
+import { endTourAction } from "@/domains/staff/actions";
 import { TOUR_LABELS, TOUR_STEPS, tourStepMatches } from "@/domains/staff/contract/tours";
 import type { TourIcon, TourStep } from "@/domains/staff/contract/tours";
-import { endTourAction } from "@/domains/staff/tour-actions";
 import type { StaffTour } from "@/platform/session/tours";
 
 import "./tour.css";

@@ -8,18 +8,69 @@ import type { JsonObject } from "@/platform/json";
 import { answerWithCode } from "@/platform/medplum/command";
 import type { AuditDraft, CommandState } from "@/platform/medplum/command";
 import { intentOf } from "@/platform/medplum/command-signature";
+import { idFrom, isRecord, recordCode, refTo } from "@/platform/medplum/fhir";
+import type { Basic, Stored } from "@/platform/medplum/fhir";
+import { RECORD } from "@/platform/medplum/names";
+import {
+  code,
+  fields,
+  instant,
+  integer,
+  native,
+  orNone,
+  orNull,
+} from "@/platform/medplum/record-fields";
+import type { RecordOf } from "@/platform/medplum/record-fields";
 import type { FhirReader } from "@/platform/medplum/search";
 import type { Transaction } from "@/platform/medplum/transaction";
 import type { Actor } from "@/platform/session/auth";
-import { toStaffAccess } from "@/platform/session/member";
+import { ACCOUNT_CHANGES, toStaffAccess } from "@/platform/session/member";
 import type { AccessState, AccountChangeKind, Member } from "@/platform/session/member";
+import { STAFF_ROLES } from "@/platform/session/roles";
 import type { StaffRole } from "@/platform/session/roles";
 
-import { fromIntent, toIntent } from "./staff-intent";
-import type { StoredIntent } from "./staff-intent";
+/* What every change to a staff account shares: the intent record for the account worker, the
+   command it runs as, and helpers to update access and order/withdraw intents. */
 
-/* What every change to a staff account shares: the command it runs as, and the way it asks the
-   account worker for the part that only Medplum's account system can do. */
+const INTENT_STATES = ["pending", "processing", "completed", "refused", "withdrawn"] as const;
+export type IntentState = (typeof INTENT_STATES)[number];
+
+const intentFields = fields({
+  kind: code("change-kind", z.enum(ACCOUNT_CHANGES)),
+  state: code("change-state", z.enum(INTENT_STATES)),
+  role: orNone(code("change-role", z.enum(STAFF_ROLES))),
+  roleBefore: orNone(code("change-role-before", z.enum(STAFF_ROLES))),
+  requestedAt: instant("requested-at"),
+  attempts: integer("attempts", z.int().nonnegative().catch(0)),
+  notBefore: orNull(instant("not-before")),
+  memberId: native(z.string()),
+  requestedBy: native(z.string().nullable()),
+});
+type StaffIntent = RecordOf<typeof intentFields>;
+export type StoredIntent = StaffIntent & {
+  readonly id: string;
+  readonly record: Stored<Basic>;
+};
+
+export const toIntent = (intent: StaffIntent, current?: Basic): Basic => ({
+  ...current,
+  resourceType: "Basic",
+  code: recordCode(RECORD.staffIntent),
+  subject: refTo("Practitioner", intent.memberId),
+  ...(intent.requestedBy === null ? {} : { author: refTo("Practitioner", intent.requestedBy) }),
+  extension: intentFields.write(intent, current),
+});
+
+/** Null for a record that is not a whole intent: nothing is ever done for one of those. */
+export function fromIntent(record: Stored<Basic>): StoredIntent | null {
+  if (!isRecord(record, RECORD.staffIntent)) return null;
+  const intent = intentFields.schema.safeParse({
+    ...intentFields.read(record),
+    memberId: idFrom(record.subject, "Practitioner"),
+    requestedBy: idFrom(record.author, "Practitioner"),
+  });
+  return intent.success ? { ...intent.data, id: record.id, record } : null;
+}
 
 const REFUSALS = ["busy", "conflict", "forbidden", "not_found", "onboarded", "pending"] as const;
 
