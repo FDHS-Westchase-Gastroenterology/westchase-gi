@@ -120,7 +120,7 @@ void describe("the definitions", () => {
     assert.deepEqual(unknown, []);
   });
 
-  void it("turn on what the app depends on, and registration and event logs off", () => {
+  void it("turn on what the app depends on, and registration, event logs, and names in events off", () => {
     const { server, project } = readSettings();
     assert.deepEqual(server, {
       registerEnabled: false,
@@ -129,7 +129,11 @@ void describe("the definitions", () => {
     });
     assert.equal(project.strictMode, true);
     assert.deepEqual(project.features, ["transaction-bundles"]);
-    assert.deepEqual(project.setting, [{ name: "mfaRequired", valueBoolean: true }]);
+    assert.deepEqual(project.setting, [
+      { name: "mfaRequired", valueBoolean: true },
+      // An event of the server's own would otherwise show the name of the patient it is about.
+      { name: "redactAuditEvents", valueBoolean: true },
+    ]);
   });
 });
 

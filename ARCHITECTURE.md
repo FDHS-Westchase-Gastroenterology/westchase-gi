@@ -1033,7 +1033,7 @@ Backups are the hosting account's: point-in-time recovery of Medplum's database 
 | Patient data: names, contact details, reasons, notes, appointments, clinical and billing records | Medplum, and the portal's pages for signed-in staff | Logs, URLs, emails, DynamoDB, telemetry, GitHub, events, recovery alerts |
 | Staff data: names, work email addresses, roles | Medplum, the portal, and the recipient of an email. Medplum's own log names the address of a failed or finished sign-in, so that log is as private as the staff list | Telemetry, the public site, this app's logs |
 | Credentials: tokens, setup links, keys | Tokens sealed in DynamoDB; keys in the environment of the one process that needs each | Browsers, images, logs, this repository |
-| Evidence: receipts, events | Medplum. Ids, codes, counts, and times, never words anyone wrote | Anywhere it could be changed: no identity may update or delete it |
+| Evidence: receipts, events, and the events Medplum stores of its own for each call | Medplum. Ids, codes, counts, and times, never words anyone wrote: `redactAuditEvents` in `medplum/settings.json` keeps names out of Medplum's own | Anywhere it could be changed: no identity may update or delete it |
 | Aggregates: page views by day | DynamoDB `telemetry` | Joined with anything about a person |
 
 Fictional data is marked as such (`@mock.com`, `555-01xx`), and is the only data development and
@@ -1271,6 +1271,7 @@ the pinned server in CI:
 | Deployment, drift, holding, and the canary | `test/unit/medplum/operator.test.ts`, `test/integration/operator.test.ts` |
 | The move from the former portal | `test/unit/medplum/importer.test.ts`, `test/unit/medplum/move.test.ts`, `test/integration/move.test.ts` |
 | Workers, as the bundles that ship | `test/unit/workers/` |
+| A patient's words stay out of URLs, logs, emails, events, receipts, and DynamoDB, also when an error repeats them | `test/unit/portal/patient-words.test.ts` |
 | No page gets patient data out of the browser | `test/unit/http/portal-policy.test.ts`, `test/integration/content-policy.test.ts` |
 | The in-memory table behaves like DynamoDB | `test/support/table-contract.ts`, run on both |
 | Fixture-script isolation from Production, and fictional-data marks | `test/unit/scripts/fixtures.test.ts` |

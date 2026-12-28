@@ -11,6 +11,10 @@
       {
         "name": "mfaRequired",
         "valueBoolean": true
+      },
+      {
+        "name": "redactAuditEvents",
+        "valueBoolean": true
       }
     ]
   },
