@@ -12,7 +12,7 @@ import type { Actor } from "@/platform/session/auth";
 import { staffReader } from "@/platform/session/reader";
 
 import { lineFor } from "./home-line-for";
-import { readClosedRows, readOpenRows, readWorkedRow } from "./queue";
+import { readClosedRows, readRows, readWorkedRow } from "./queue";
 import type { QueueRow, WorkedQueueRow } from "./queue";
 
 /* Home's list: every open request in attention order, then the newest closed ones. Every
@@ -21,6 +21,8 @@ import type { QueueRow, WorkedQueueRow } from "./queue";
 /* The closed tail rides along so `status: Closed` is a real slice, windowed
    because home is a working surface, not the archive. */
 const CLOSED_WINDOW = 60;
+/* Home's filters need all of the open ones. */
+const OPEN = ["new", "contacted", "scheduled"] as const;
 
 interface HomeList {
   /** Null when the open requests could not be read: never an empty day. */
@@ -38,7 +40,7 @@ const closedAsWorked = (row: QueueRow): WorkedQueueRow => ({
 
 /* The reads settle independently: a failed closed read narrows the list rather than blanking
    it, and a failed name read leaves out who last worked a request. */
-async function readRows(
+async function readLines(
   reader: FhirReader,
   linked: string | readonly string[] | undefined,
   now: Date,
@@ -48,7 +50,7 @@ async function readRows(
     return NO_STAFF;
   });
   const [open, closed] = await Promise.allSettled([
-    readOpenRows(reader, staff, now),
+    readRows(reader, OPEN, staff, now),
     readClosedRows(reader, CLOSED_WINDOW),
   ]);
   if (open.status === "rejected") throw open.reason;
@@ -82,7 +84,7 @@ export async function readHomeList(
   try {
     const fhir = reader ?? (await staffReader());
     const { rows, names, closedCapped } = await consistently(fhir, async () =>
-      readRows(fhir, linked, now),
+      readLines(fhir, linked, now),
     );
     await recordAccess(actor.id, { action: "requests.list", count: rows.length });
     return { lines: rows.map((row) => lineFor(row, now, names)), closedCapped };

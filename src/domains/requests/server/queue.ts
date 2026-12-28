@@ -2,7 +2,7 @@ import "server-only";
 
 import type { RequestLocation } from "@/domains/practice/request-locations";
 import type { RequestTime } from "@/domains/requests/contract/intake";
-import { presentationStatus } from "@/domains/requests/contract/workflow";
+import { presentationStatus, STATUS_STATES } from "@/domains/requests/contract/workflow";
 import type { RequestStatus } from "@/domains/requests/contract/workflow";
 import { authorEmail } from "@/domains/staff/server/staff-directory";
 import type { StaffDirectory } from "@/domains/staff/server/staff-directory";
@@ -21,6 +21,8 @@ export interface QueueRow {
   readonly id: string;
   readonly name: string;
   readonly phone: string;
+  /** Only to be searched by: no list shows it. */
+  readonly email: string | null;
   readonly location: RequestLocation;
   readonly preferredTime: RequestTime;
   readonly locale: string;
@@ -48,6 +50,7 @@ async function rowsOf(
       id: request.id,
       name: requester.name,
       phone: requester.phone,
+      email: requester.email,
       location: request.location,
       preferredTime: request.preferredTime,
       locale: request.locale,
@@ -83,17 +86,18 @@ async function worked(
 }
 
 /**
- * Every open request in attention order: Home's filters need all of them. Throws when any part
- * cannot be read, so a short list is never shown as the whole day.
+ * Every request with one of these statuses, in attention order. Throws when any part cannot be
+ * read, so a short list is never shown as the whole day.
  */
-export async function readOpenRows(
+export async function readRows(
   reader: FhirReader,
+  statuses: readonly RequestStatus[],
   staff: StaffDirectory,
   now: Date,
 ): Promise<readonly WorkedQueueRow[]> {
   const { matches } = await reader.all("Task", {
     ...REQUEST_TASKS,
-    "business-status": inStates(["new", "contacted", "booked"]),
+    "business-status": inStates(statuses.flatMap((status) => STATUS_STATES[status])),
   });
   return worked(
     reader,
