@@ -89,7 +89,7 @@ export const buttonVariants = cva(
           // Reduced motion: the depth cue alone carries press and commit
           "motion-reduce:transition-[box-shadow] motion-reduce:active:scale-100 motion-reduce:data-pending:scale-100",
         ],
-        /* No transitions at all; no consumer today. */
+        /* No transitions at all. */
         none: "transition-none",
       },
       variant: {
@@ -128,9 +128,6 @@ export const buttonVariants = cva(
           // Hovered paint
           "hover:bg-white/20",
         ],
-        /* A tinted secondary; no consumer today. */
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--color-mint),var(--color-body)_5%)]",
         /* The booking strip's text actions (booking-strip.tsx), whose paint
            booking.css restates. */
         ghost:

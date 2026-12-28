@@ -2,13 +2,13 @@
 
 import { renderElement } from "@ui-sdk/react/primitive";
 import type { PartProps } from "@ui-sdk/react/primitive";
+import { Separator } from "@ui-sdk/react/separator";
 import { cn } from "cn";
 import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps, FocusEvent, ReactElement, ReactNode, RefObject } from "react";
 
 import { useMediaQuery } from "@/design/use-media-query";
 
-import { Separator } from "./separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 /*
@@ -183,12 +183,7 @@ function useSidebarDismissal(sidebar: RefObject<HTMLElement | null>) {
   }, [open, close, sidebar]);
 }
 
-function Sidebar({
-  collapsible = "icon",
-  className,
-  onBlur,
-  ...props
-}: ComponentProps<"aside"> & { collapsible?: "icon" }) {
+function Sidebar({ className, onBlur, ...props }: ComponentProps<"aside">) {
   const { state, open, iconMode, instant, close } = useSidebar();
   const sidebar = useRef<HTMLElement>(null);
   useSidebarFocus(sidebar);
@@ -199,7 +194,7 @@ function Sidebar({
       ref={sidebar}
       data-slot="sidebar"
       data-state={state}
-      data-collapsible={state === "collapsed" ? collapsible : ""}
+      data-collapsible={state === "collapsed" ? "icon" : ""}
       data-expanded={(iconMode && open) || undefined}
       data-instant={instant || undefined}
       className={cn(className)}
@@ -342,12 +337,17 @@ function SidebarGroupLabel({ render, ...props }: PartProps<"div">) {
   );
 }
 
+/** A hairline in the sidebar's border token. */
 function SidebarSeparator({ className, ...props }: ComponentProps<typeof Separator>) {
   return (
     <Separator
       data-slot="sidebar-separator"
       data-sidebar="separator"
-      className={cn("w-auto bg-sidebar-border", className)}
+      className={cn(
+        "shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-px data-[orientation=vertical]:self-stretch",
+        "w-auto bg-sidebar-border",
+        className,
+      )}
       {...props}
     />
   );

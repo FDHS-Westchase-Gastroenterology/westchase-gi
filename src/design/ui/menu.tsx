@@ -42,39 +42,26 @@ import { KeyedPopup, useInstant, useKeyedPopup } from "./keyed-popup";
  * (`render={<a … />}`). It wears the item's row and closes the menu when
  * chosen, like every other item.
  *
- * Motion is its own axis. `wgi` (default): the popover temperament — grows from the
+ * Motion: the popover temperament — grows from the
  * trigger at scale(0.95) with opacity on the staff home's base beat and
  * leaves on the fast one, both on --motion-standard; `data-instant` (the
  * keyboard acted, keyed-popup) skips it. Reduced motion: the blanket reset
  * in globals.css, so it appears and leaves at once.
  */
-const menuVariants = cva(
-  [
-    // Geometry: at least the trigger's width, scrolling if the window is short
-    "flex max-h-(--available-height) min-w-(--anchor-width) flex-col gap-0.5 overflow-y-auto rounded-[12px] p-1.5",
-    "outline-none",
-    // Paper: white on a line edge with the popover shadow
-    "border border-slate-200 bg-white text-ink shadow-popover",
-  ],
-  {
-    variants: {
-      motion: {
-        wgi: [
-          "origin-(--transform-origin) transition-[transform,opacity]",
-          "duration-(--motion-base-duration) ease-(--motion-standard)",
-          "data-starting-style:[transform:scale(0.95)] data-starting-style:opacity-0",
-          "data-ending-style:[transform:scale(0.95)] data-ending-style:opacity-0",
-          "data-ending-style:duration-(--motion-fast-duration)",
-          "data-instant:duration-0",
-        ],
-        none: "",
-      },
-    },
-    defaultVariants: {
-      motion: "wgi",
-    },
-  },
-);
+const menuClasses = [
+  // Geometry: at least the trigger's width, scrolling if the window is short
+  "flex max-h-(--available-height) min-w-(--anchor-width) flex-col gap-0.5 overflow-y-auto rounded-[12px] p-1.5",
+  "outline-none",
+  // Paper: white on a line edge with the popover shadow
+  "border border-slate-200 bg-white text-ink shadow-popover",
+  // Motion
+  "origin-(--transform-origin) transition-[transform,opacity]",
+  "duration-(--motion-base-duration) ease-(--motion-standard)",
+  "data-starting-style:[transform:scale(0.95)] data-starting-style:opacity-0",
+  "data-ending-style:[transform:scale(0.95)] data-ending-style:opacity-0",
+  "data-ending-style:duration-(--motion-fast-duration)",
+  "data-instant:duration-0",
+];
 
 const itemClasses = [
   "relative flex min-h-9 cursor-default items-center gap-2.5 rounded-[8px] py-1.5 pr-2.5 pl-2",
@@ -108,15 +95,14 @@ function MenuTrigger(props: ComponentProps<typeof MenuTriggerPrimitive>) {
 
 function MenuContent({
   className,
-  motion = "wgi",
   sideOffset = 6,
   ...props
-}: ComponentProps<typeof MenuContentPrimitive> & VariantProps<typeof menuVariants>) {
+}: ComponentProps<typeof MenuContentPrimitive>) {
   const instant = useInstant();
   return (
     <MenuContentPrimitive
       sideOffset={sideOffset}
-      className={cn(menuVariants({ motion }), className)}
+      className={cn(menuClasses, className)}
       {...instant}
       {...props}
     />

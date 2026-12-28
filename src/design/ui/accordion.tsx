@@ -7,8 +7,6 @@ import {
   AccordionPanel as AccordionPanelPrimitive,
   AccordionTrigger,
 } from "@ui-sdk/react/accordion";
-import { cva } from "class-variance-authority";
-import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
@@ -20,22 +18,14 @@ import type { ComponentProps } from "react";
  *
  * The panel moves the way a Collapsible's does (ui/collapsible.tsx).
  */
-const accordionPanelVariants = cva(["overflow-hidden"], {
-  variants: {
-    motion: {
-      wgi: [
-        "h-(--accordion-panel-height) transition-[height]",
-        "duration-(--motion-base-duration) ease-(--motion-standard)",
-        "data-starting-style:h-0 data-ending-style:h-0",
-        "data-ending-style:duration-(--motion-fast-duration)",
-      ],
-      none: "",
-    },
-  },
-  defaultVariants: {
-    motion: "wgi",
-  },
-});
+const panelClasses = [
+  "overflow-hidden",
+  // Motion
+  "h-(--accordion-panel-height) transition-[height]",
+  "duration-(--motion-base-duration) ease-(--motion-standard)",
+  "data-starting-style:h-0 data-ending-style:h-0",
+  "data-ending-style:duration-(--motion-fast-duration)",
+];
 
 function Accordion<Value extends string = string>(
   props: ComponentProps<typeof AccordionPrimitive<Value>>,
@@ -47,17 +37,8 @@ function AccordionItem(props: ComponentProps<typeof AccordionItemPrimitive>) {
   return <AccordionItemPrimitive {...props} />;
 }
 
-function AccordionPanel({
-  className,
-  motion = "wgi",
-  ...props
-}: ComponentProps<typeof AccordionPanelPrimitive> & VariantProps<typeof accordionPanelVariants>) {
-  return (
-    <AccordionPanelPrimitive
-      className={cn(accordionPanelVariants({ motion }), className)}
-      {...props}
-    />
-  );
+function AccordionPanel({ className, ...props }: ComponentProps<typeof AccordionPanelPrimitive>) {
+  return <AccordionPanelPrimitive className={cn(panelClasses, className)} {...props} />;
 }
 
 export { Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger };

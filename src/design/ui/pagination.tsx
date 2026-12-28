@@ -5,7 +5,6 @@ import {
   PaginationPrevious as PaginationPreviousPrimitive,
   Pagination as PaginationPrimitive,
 } from "@ui-sdk/react/pagination";
-import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
@@ -20,31 +19,22 @@ function Pagination({ className, ...props }: ComponentProps<typeof PaginationPri
   return <PaginationPrimitive className={cn("flex items-center gap-3", className)} {...props} />;
 }
 
-type StepVariants = Pick<VariantProps<typeof buttonVariants>, "variant" | "size">;
-
 function PaginationPrevious({
   className,
-  variant = "outline",
-  size,
   ...props
-}: ComponentProps<typeof PaginationPreviousPrimitive> & StepVariants) {
+}: ComponentProps<typeof PaginationPreviousPrimitive>) {
   return (
     <PaginationPreviousPrimitive
-      className={cn(buttonVariants({ variant, size }), className)}
+      className={cn(buttonVariants({ variant: "outline" }), className)}
       {...props}
     />
   );
 }
 
-function PaginationNext({
-  className,
-  variant = "outline",
-  size,
-  ...props
-}: ComponentProps<typeof PaginationNextPrimitive> & StepVariants) {
+function PaginationNext({ className, ...props }: ComponentProps<typeof PaginationNextPrimitive>) {
   return (
     <PaginationNextPrimitive
-      className={cn(buttonVariants({ variant, size }), className)}
+      className={cn(buttonVariants({ variant: "outline" }), className)}
       {...props}
     />
   );
