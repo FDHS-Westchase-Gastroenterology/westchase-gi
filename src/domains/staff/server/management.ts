@@ -13,7 +13,7 @@ import type {
 import type { Json } from "@/platform/json";
 import { assertAdmin } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
-import { accessStateOf, readMember, readMembers, toStaffAccess } from "@/platform/session/member";
+import { accessStateOf, readMember } from "@/platform/session/member";
 import type { Member } from "@/platform/session/member";
 import { STAFF_ROLES } from "@/platform/session/roles";
 import type { StaffRole } from "@/platform/session/roles";
@@ -30,6 +30,7 @@ import {
   withdraw,
 } from "./staff-command";
 import type { Changed } from "./staff-command";
+import { invitePerson, resetPerson } from "./staff-steps";
 
 /* What an administrator does to someone's account. Access that is taken away is gone when the
    command is: the portal reads the access record on every request. Whatever Medplum's account
@@ -76,10 +77,6 @@ function refused(
   return failure("unavailable", unavailable);
 }
 
-/** An invite nobody accepted that was cancelled: its address can be invited again. */
-const isCancelledInvite = (member: Member) =>
-  member.onboardedAt === null && member.access.active !== true;
-
 export async function inviteAccount(actor: Actor, input: Json): Promise<MutationResult> {
   assertAdmin(actor);
   const parsed = inviteStaffSchema.safeParse(input);
@@ -94,41 +91,7 @@ export async function inviteAccount(actor: Actor, input: Json): Promise<Mutation
     actor,
     AUDIT_ACTIONS.STAFF_INVITE,
     { email, displayName, role },
-    async ({ reader, tx, now }) => {
-      const members = await readMembers(reader);
-      if (members.some((member) => member.email === email && !isCancelledInvite(member))) {
-        return refuse("conflict");
-      }
-      const memberId = tx.create({
-        resourceType: "Practitioner",
-        active: true,
-        name: [{ text: displayName }],
-        telecom: [{ system: "email", use: "work", value: email }],
-      });
-      const change = order(tx, memberId, { kind: "invite", requestedBy: actor.id, now, role });
-      const access = tx.create({
-        ...toStaffAccess(memberId, {
-          role,
-          active: true,
-          held: false,
-          onboardedAt: null,
-          signInsSince: null,
-          change,
-          setupEmail: null,
-        }),
-        period: { start: now.toISOString() },
-        id: undefined,
-      });
-      return {
-        applied: false,
-        audit: {
-          action: AUDIT_ACTIONS.STAFF_INVITE,
-          effect: "C",
-          about: [memberId, access],
-          details: { role, active: true, onboarded: false },
-        },
-      };
-    },
+    async (state) => invitePerson(state, { email, displayName, role }, actor.id),
   );
   return invited.ok
     ? { ok: true }
@@ -316,40 +279,8 @@ export async function resetSignIn(actor: Actor, input: Json): Promise<MutationRe
     return failure("invalid", "Ask another administrator to reset your own sign-in.");
   }
 
-  const reset = await changeStaff(
-    actor,
-    AUDIT_ACTIONS.STAFF_SIGN_IN_RESET,
-    { id },
-    async ({ reader, tx, now }) => {
-      const member = await readMember(reader, id);
-      if (member?.access.active !== true || member.onboardedAt === null) {
-        return refuse("not_found");
-      }
-      const open = await readOpenIntent(reader, member);
-      if (open !== null && open.kind !== "password-reset") return refuse("busy");
-      withdraw(tx, open);
-      const change = order(tx, id, {
-        kind: "reset-factor",
-        requestedBy: actor.id,
-        now,
-        after: open,
-      });
-      saveAccess(tx, member, {
-        ...accessStateOf(member),
-        held: true,
-        signInsSince: now.toISOString(),
-        change,
-        setupEmail: null,
-      });
-      return {
-        applied: true,
-        audit: {
-          action: AUDIT_ACTIONS.STAFF_SIGN_IN_RESET,
-          effect: "U",
-          about: [`Practitioner/${id}`],
-        },
-      };
-    },
+  const reset = await changeStaff(actor, AUDIT_ACTIONS.STAFF_SIGN_IN_RESET, { id }, async (state) =>
+    resetPerson(state, id, actor.id),
   );
   return reset.ok ? { ok: true } : refused(reset.code, "Their sign-in could not be reset.");
 }

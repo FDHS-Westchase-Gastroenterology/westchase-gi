@@ -33,16 +33,20 @@ export const refuse = (code: Refusal) => ({ refuse: { ok: false, code } }) as co
 /** Nothing to do: the account already is what was asked for. */
 export const alreadySo = { refuse: { ok: true, applied: true } } as const;
 
-type Decided =
+/** What a step makes of an account: its audit entry, or why nothing changes. */
+export type Decided =
   | { readonly refuse: Changed }
   | { readonly applied: boolean; readonly audit: AuditDraft };
+
+/** The practice's operator, whose own tool names an administrator when there is none to ask. */
+export const OPERATOR = "operator";
 
 /**
  * One administrator's change to one account. Each says what the account should be, so a change that
  * is sent again after a lost answer does nothing more, and no key has to come from the screen.
  */
 export async function changeStaff(
-  actor: Actor,
+  actor: Actor | typeof OPERATOR,
   action: string,
   input: JsonObject,
   decide: (state: CommandState) => Promise<Decided>,
@@ -51,14 +55,19 @@ export async function changeStaff(
     {
       identity: "members",
       family: "staff",
-      actor: { kind: "staff", id: actor.id },
+      actor:
+        actor === OPERATOR ? { kind: "service", name: actor } : { kind: "staff", id: actor.id },
       key: randomUUID(),
       intent: {
         signing: { label: "staff-command" },
-        fields: () => ({ actorId: actor.id, action, command: input }),
+        fields: () => ({
+          actorId: actor === OPERATOR ? actor : actor.id,
+          action,
+          command: input,
+        }),
       },
       reply: changedSchema,
-      allow: (member) => member?.role === "admin",
+      allow: (member) => (actor === OPERATOR ? member === null : member?.role === "admin"),
       refusals: {
         forbidden: { ok: false, code: "forbidden" },
         conflict: { ok: false, code: "unavailable" },

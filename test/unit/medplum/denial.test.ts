@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 
 import {
+  ADMINISTRATORS,
   connectAs,
   OPERATOR_IDENTITIES,
   SERVICE_IDENTITIES,
@@ -313,7 +314,7 @@ void describe("an identity of the server", () => {
     );
   });
 
-  void it("sees accounts and policies only as the account worker", async () => {
+  void it("sees accounts and policies only as an administrator that never runs in the web process", async () => {
     const seen = await Promise.all(
       ALL.map(async (identity) => {
         const token = await tokenFor(identity);
@@ -324,7 +325,8 @@ void describe("an identity of the server", () => {
         return statuses.every((status) => status === 200) ? [identity] : [];
       }),
     );
-    assert.deepEqual(seen.flat(), ["account-worker"]);
+    assert.deepEqual(seen.flat(), ["account-worker", "definitions-check"]);
+    assert.ok(SERVICE_IDENTITIES.every((identity) => !ADMINISTRATORS.has(identity)));
   });
 
   void it("reads nothing with the public form's writer, the access writer or the mail job", async () => {

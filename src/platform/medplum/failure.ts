@@ -14,7 +14,7 @@ import { StoreUnavailable } from "@/platform/store/table";
  * - `ambiguous`: a write may or may not have been applied.
  * - `integrity`: the stored state contradicts itself, so nothing may be concluded from it.
  */
-type FailureKind = "ambiguous" | "integrity" | "precondition" | "refused" | "unavailable";
+export type FailureKind = "ambiguous" | "integrity" | "precondition" | "refused" | "unavailable";
 
 const MESSAGES: Readonly<Record<FailureKind, string>> = {
   ambiguous: "A clinical data write has no confirmed outcome",

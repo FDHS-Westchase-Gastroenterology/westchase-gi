@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import {
+  ADMINISTRATORS,
   credentialNames,
   forgetServiceTokens,
   OPERATOR_IDENTITIES,
@@ -80,8 +81,6 @@ const policies = readPolicies();
 /** The policies people sign in with, which the account worker looks up by name. */
 const ROLE_POLICIES = ["staff", "portal-administrator"] as const;
 type RolePolicy = (typeof ROLE_POLICIES)[number];
-/** The one identity whose membership administers the project. */
-const ADMINISTRATOR: Identity = "account-worker";
 
 function policyFor(name: string): AccessPolicy {
   const policy = policies.get(name);
@@ -137,7 +136,7 @@ function localProject(): Project {
   process.env.MEDPLUM_PORTAL_CLIENT_ID = "portal";
   for (const identity of identities) {
     const secret = `fictional-${identity}`;
-    const admin = identity === ADMINISTRATOR;
+    const admin = ADMINISTRATORS.has(identity);
     server.addClient(identity, { secret, policy: policyFor(identity), admin });
     signInWith(identity, identity, secret);
   }
@@ -183,6 +182,7 @@ class RealServer {
     const { accessToken } = await OperatorServer.signIn(url, {
       email: process.env.MEDPLUM_TEST_ADMIN_EMAIL ?? "",
       password: process.env.MEDPLUM_TEST_ADMIN_PASSWORD ?? "",
+      code: null,
     });
     return new RealServer(url, accessToken);
   }
@@ -270,7 +270,7 @@ async function realProject(url: string): Promise<Project> {
         project: reference,
         user: profile,
         profile,
-        admin: name === ADMINISTRATOR,
+        admin: identities.some((identity) => identity === name && ADMINISTRATORS.has(identity)),
         accessPolicy: { reference: `AccessPolicy/${id}` },
       }),
     );
@@ -319,6 +319,40 @@ const SETTINGS = {
   PORTAL_BASE_URL: "https://portal.example.test",
   WGI_LOCAL_FIXTURES: "enabled",
 } as const;
+
+export interface EmptyServer {
+  readonly url: string;
+  /** The server's own administrator. */
+  readonly operator: OperatorServer;
+}
+
+/** A server with nothing of this practice on it, for the tests of the operator's tool. */
+export async function startEmptyServer(): Promise<EmptyServer> {
+  fault = null;
+  forgetServiceTokens();
+  forgetRevision();
+  Object.assign(process.env, SETTINGS);
+  const pinned = process.env.MEDPLUM_TEST_BASE_URL;
+  if (pinned === undefined) {
+    const server = new LocalMedplum();
+    local = server;
+    baseUrl = LOCAL_URL;
+    process.env.MEDPLUM_BASE_URL = baseUrl;
+    return {
+      url: baseUrl,
+      operator: OperatorServer.withToken(baseUrl, server.tokenWith(undefined)),
+    };
+  }
+  local = null;
+  baseUrl = pinned;
+  process.env.MEDPLUM_BASE_URL = baseUrl;
+  const operator = await OperatorServer.signIn(baseUrl, {
+    email: process.env.MEDPLUM_TEST_ADMIN_EMAIL ?? "",
+    password: process.env.MEDPLUM_TEST_ADMIN_PASSWORD ?? "",
+    code: null,
+  });
+  return { url: baseUrl, operator };
+}
 
 export async function startMedplum(): Promise<TestMedplum> {
   fault = null;

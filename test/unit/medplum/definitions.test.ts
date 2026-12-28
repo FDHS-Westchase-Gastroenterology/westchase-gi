@@ -169,17 +169,20 @@ void describe("the access policies", () => {
     }
   });
 
-  void it("hold every writer of the revision to the same rule", () => {
-    const rules = [...policies.values()].flatMap(({ resource = [] }) =>
+  void it("let every command move the revision on by the same rule, and the check only close it", () => {
+    const rules = [...policies].flatMap(([name, { resource = [] }]) =>
       resource
         .filter(
           ({ criteria, interaction = [] }) =>
             criteria?.includes("|practice-revision") === true && interaction.includes("update"),
         )
-        .map(({ writeConstraint }) => JSON.stringify(writeConstraint)),
+        .map(({ writeConstraint }) => ({ name, rule: JSON.stringify(writeConstraint) })),
     );
-    assert.equal(new Set(rules).size, 1);
-    assert.match(rules[0], /writes-held-at.+definitions-digest/u);
+    const ofCommands = rules.filter(({ name }) => name !== "definitions-check");
+    assert.equal(new Set(ofCommands.map(({ rule }) => rule)).size, 1);
+    assert.match(ofCommands[0].rule, /%after.+writes-held-at'\)\.empty\(\).+definitions-digest/u);
+    const ofCheck = rules.find(({ name }) => name === "definitions-check");
+    assert.match(ofCheck?.rule ?? "", /^[^&]+%after.+writes-held-at'\)\.exists\(\) and /u);
   });
 
   void it("are written in rules the server can read", () => {

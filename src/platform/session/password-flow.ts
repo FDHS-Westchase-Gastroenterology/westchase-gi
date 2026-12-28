@@ -14,6 +14,5 @@ export function expectedPasswordFlow(onboardedAt: string | null): PasswordAuthFl
 export const RESET_REQUEST_MESSAGE =
   "If an active staff account exists for that email, you’ll receive a password reset link.";
 
-// This mirrors the intended hosted Auth setting and the committed local
-// Configuration. Development and Production are still verified separately.
+/** How long somebody waits before asking for another link. */
 export const PASSWORD_RESET_RESEND_COOLDOWN_SECONDS = 60;

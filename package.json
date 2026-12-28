@@ -20,6 +20,7 @@
     "solo": "node scripts/solo.mjs",
     "docs:check": "node scripts/check-docs-links.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
+    "medplum": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs medplum/operator/cli.ts",
     "local-only:check": "node scripts/check-local-only.mjs tracked",
     "local-only:verify": "node scripts/check-local-only.mjs verify-generated",
     "local-only:write": "node scripts/check-local-only.mjs write",

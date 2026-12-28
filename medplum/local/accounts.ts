@@ -267,6 +267,26 @@ export class LocalAccounts {
     return this.#repository().readResource<AccessPolicy>("AccessPolicy", idOf(accessPolicy));
   }
 
+  /** What a client that was deployed as a record may do, once it has shown its secret. */
+  async clientOf(
+    clientId: string,
+    secret: string,
+  ): Promise<{ readonly policy: AccessPolicy | undefined; readonly admin: boolean } | null> {
+    const repository = this.#repository();
+    const clients = await repository.searchType("ClientApplication", "_count=1000");
+    const client = clients.find(({ id }) => id === clientId);
+    if (client?.status !== "active" || client.secret === undefined || client.secret !== secret) {
+      return null;
+    }
+    const memberships = await repository.searchType("ProjectMembership", "_count=1000");
+    const membership = memberships.find(
+      ({ active, profile }) =>
+        active !== false && profile.reference === `ClientApplication/${clientId}`,
+    );
+    if (membership === undefined) return null;
+    return { policy: await this.#policyOf(membership), admin: membership.admin === true };
+  }
+
   /** The body of a token answer for a sign-in. */
   async answerFor(login: Login, accessToken: string, seconds: number): Promise<unknown> {
     const memberships = await this.#repository().searchType("ProjectMembership", "_count=1000");

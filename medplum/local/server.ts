@@ -46,6 +46,11 @@ const TOKEN_SECONDS = 3600;
 /** What only a project's administrator sees, whatever a policy says. */
 const ADMINISTERED: NonNullable<AccessPolicy["resource"]> = [
   { resourceType: "AccessPolicy" },
+  {
+    resourceType: "Project",
+    hiddenFields: ["superAdmin", "systemSecret", "strictMode"],
+    interaction: ["read", "vread", "search", "history"],
+  },
   { resourceType: "ProjectMembership" },
   { resourceType: "User", hiddenFields: ["passwordHash", "mfaSecret"] },
   { resourceType: "UserSecurityRequest", interaction: ["read", "vread", "search", "history"] },
@@ -178,6 +183,14 @@ export class LocalMedplum {
       : forbidden;
   }
 
+  async #clientWith(clientId: string, secret: string): Promise<Caller | null> {
+    const client = this.#clients.get(clientId);
+    if (client === undefined) return this.accounts.clientOf(clientId, secret);
+    return client.secret === secret
+      ? { policy: client.policy, admin: client.admin === true }
+      : null;
+  }
+
   async #token(body: string): Promise<Response> {
     const form = new URLSearchParams(body);
     if (form.get("grant_type") !== "client_credentials") {
@@ -189,11 +202,11 @@ export class LocalMedplum {
       const token = this.#open(caller, this.userTokenSeconds, login.id);
       return answer(await this.accounts.answerFor(login, token, this.userTokenSeconds));
     }
-    const client = this.#clients.get(form.get("client_id") ?? "");
-    if (client === undefined || client.secret !== form.get("client_secret")) {
-      return json(400, { error: "invalid_request" }, "application/json");
-    }
-    const caller = { policy: client.policy, admin: client.admin === true };
+    const caller = await this.#clientWith(
+      form.get("client_id") ?? "",
+      form.get("client_secret") ?? "",
+    );
+    if (caller === null) return json(400, { error: "invalid_request" }, "application/json");
     return answer({
       token_type: "Bearer",
       expires_in: TOKEN_SECONDS,

@@ -35,12 +35,24 @@ export const SERVICE_IDENTITIES = [
 /** Identities of the jobs that run outside the web process. */
 export const WORKER_IDENTITIES = ["delivery-job", "reconciliation-job", "account-worker"] as const;
 /** Identities only an operator's tool ever has, for the time of one task. */
-export const OPERATOR_IDENTITIES = ["records-custodian"] as const;
+export const OPERATOR_IDENTITIES = [
+  /** Legal holds and early disposal. */
+  "records-custodian",
+  /** Compares the project with medplum/ and holds writes when the two differ. */
+  "definitions-check",
+] as const;
 
 export type ServiceIdentity = (typeof SERVICE_IDENTITIES)[number];
 export type WorkerIdentity = (typeof WORKER_IDENTITIES)[number];
 export type OperatorIdentity = (typeof OPERATOR_IDENTITIES)[number];
 export type Identity = OperatorIdentity | ServiceIdentity | WorkerIdentity;
+
+/** The identities whose membership administers the project, because Medplum shows nobody else its
+    accounts. Neither ever runs in the web process. */
+export const ADMINISTRATORS: ReadonlySet<Identity> = new Set([
+  "account-worker",
+  "definitions-check",
+]);
 
 const prefixOf = (identity: Identity) =>
   `MEDPLUM_${identity.replaceAll("-", "_").toUpperCase()}` as const;

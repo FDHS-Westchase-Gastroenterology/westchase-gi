@@ -348,7 +348,9 @@ export class LocalRepository extends MemoryRepository {
     }
     const { count = DEFAULT_SEARCH_COUNT, offset = 0 } = request;
     if (count > 1000) throw new OperationOutcomeError(badRequest("Search count is too large"));
-    const { filters = [], sortRules = [] } = request;
+    const { filters: asked = [], sortRules = [] } = request;
+    // There is one project here, so asking for it changes nothing.
+    const filters = asked.filter(({ code }) => code !== "_project");
     const contacts = filters.filter(
       ({ code, operator }) => operator === Operator.CONTAINS && CONTACTS.has(code),
     );
