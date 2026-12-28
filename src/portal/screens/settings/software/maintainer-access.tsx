@@ -10,11 +10,14 @@ import { Field, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import type {
   MaintainerFailureCode,
-  MaintainerManagementState,
   MaintainerMutationResult,
+  MaintainerOperation,
 } from "@/domains/website/contract/maintainer-operation";
 import { getMaintainerViewState } from "@/domains/website/contract/maintainer-view";
-import type { MaintainerAccessModel } from "@/domains/website/contract/maintainer-view";
+import type {
+  MaintainerAccessModel,
+  UnconfirmedChange,
+} from "@/domains/website/contract/maintainer-view";
 
 // The staff-facing surface for "who can change the website". This component
 // Owns presentation and confirmation only; every decision that matters
@@ -35,6 +38,7 @@ interface MaintainerActions {
     }>,
   ) => Promise<MaintainerMutationResult>;
   revokeMaintainer: (input: Readonly<{ userId: number }>) => Promise<MaintainerMutationResult>;
+  checkMaintainerChanges: () => Promise<MaintainerMutationResult>;
 }
 
 const FAILURE_COPY = {
@@ -46,7 +50,7 @@ const FAILURE_COPY = {
     "That change isn't allowed right now. Try again later, or ask your website maintainer to check the connection.",
   limit: "Invitations are temporarily limited. Wait a day before sending more.",
   unconfirmed:
-    "We couldn't confirm whether that change went through. The list below is the latest confirmed state — check it before trying again.",
+    "GitHub hasn't confirmed whether that change went through. The list below is the latest confirmed state. Wait two minutes, then check again before asking for another change.",
   unavailable: "Something went wrong making the change. Try again.",
 } as const satisfies Record<MaintainerFailureCode, string>;
 
@@ -97,27 +101,66 @@ function RolePill({
   );
 }
 
-function SetupNotice({ management }: Readonly<{ management: MaintainerManagementState }>) {
-  const [headline, ownerStep] =
-    management === "restrict_installation"
-      ? [
-          "Managing access from this page needs one more setup step.",
-          "In the practice's GitHub account, open the wgi-portal app's settings and change its repository access from \u201cAll repositories\u201d to \u201cOnly select repositories\u201d, selecting westchase-gi.",
-        ]
-      : [
-          "Managing access from this page is waiting on the practice owner's approval.",
-          "In the practice's GitHub account, approve the wgi-portal app's updated permission request (repository administration).",
-        ];
+function SetupNotice() {
   return (
     <div
       data-testid="maintainer-setup-notice"
       className="mt-4 rounded-[var(--radius)] border border-[var(--color-line-2)] bg-[var(--color-amber-soft)] p-4"
     >
-      <p className="text-sm font-bold text-[var(--color-ink)]">{headline}</p>
+      <p className="text-sm font-bold text-[var(--color-ink)]">
+        Managing access from this page is waiting on the practice owner&rsquo;s approval.
+      </p>
       <p className="mt-1.5 max-w-[70ch] text-[0.85rem] leading-relaxed text-[var(--color-body)]">
         Until then, nothing here can be changed — only viewed. The step is a one-time action for the
-        practice owner (your website maintainer can walk through it with you): {ownerStep}
+        practice owner (your website maintainer can walk through it with you): In the
+        practice&rsquo;s GitHub account, approve the wgi-portal app&rsquo;s updated permission
+        request (repository administration).
       </p>
+    </div>
+  );
+}
+
+const ROW_ACTION_CLASS =
+  "flex min-h-11 items-center rounded-[var(--radius-sm)] border border-[var(--color-line-2)] px-3.5 text-[0.85rem] font-bold text-[var(--color-body)] transition-colors hover:border-[var(--color-amber-deep)] disabled:opacity-60";
+
+const UNCONFIRMED_COPY = {
+  invite: "The invitation for",
+  cancel_invitation: "Cancelling the invitation for",
+  revoke: "Removing the access of",
+} as const satisfies Record<MaintainerOperation, string>;
+
+/* A change GitHub never answered for stays here until GitHub's own list settles it. */
+function UnconfirmedNotice({
+  changes,
+  isBusy,
+  onCheck,
+}: Readonly<{
+  changes: readonly UnconfirmedChange[];
+  isBusy: boolean;
+  onCheck: () => void;
+}>) {
+  return (
+    <div
+      data-testid="maintainer-unconfirmed"
+      className="mt-4 rounded-[var(--radius)] border border-[var(--color-line-2)] bg-[var(--color-amber-soft)] p-4"
+    >
+      <ul className="text-sm font-bold text-[var(--color-ink)]">
+        {changes.map(({ id, operation, login }) => (
+          <li key={id}>{`${UNCONFIRMED_COPY[operation]} ${login} has not been confirmed.`}</li>
+        ))}
+      </ul>
+      <p className="mt-1.5 max-w-[70ch] text-[0.85rem] leading-relaxed text-[var(--color-body)]">
+        GitHub did not answer, so it may or may not have gone through. Check again to read
+        GitHub&rsquo;s own list and record how it ended.
+      </p>
+      <PlainButton
+        data-action="check-maintainer-changes"
+        disabled={isBusy}
+        onClick={onCheck}
+        className={`mt-3 ${ROW_ACTION_CLASS}`}
+      >
+        Check again
+      </PlainButton>
     </div>
   );
 }
@@ -147,9 +190,6 @@ function MaintainerFeedback({
     </>
   );
 }
-
-const ROW_ACTION_CLASS =
-  "flex min-h-11 items-center rounded-[var(--radius-sm)] border border-[var(--color-line-2)] px-3.5 text-[0.85rem] font-bold text-[var(--color-body)] transition-colors hover:border-[var(--color-amber-deep)] disabled:opacity-60";
 
 export function MaintainerAccess({
   model,
@@ -202,6 +242,17 @@ export function MaintainerAccess({
         <StatusPill state={model.state} />
       </div>
 
+      <MaintainerFeedback error={error} notice={notice} />
+      {model.unconfirmed.length > 0 && actions && (
+        <UnconfirmedNotice
+          changes={model.unconfirmed}
+          isBusy={pending}
+          onCheck={() => {
+            run(actions.checkMaintainerChanges, "Checked with GitHub. The list below is current.");
+          }}
+        />
+      )}
+
       {model.state === "not_configured" && (
         <p className="mt-3 max-w-[70ch] text-[0.9rem] leading-relaxed text-[var(--color-body)]">
           The website itself is unaffected — this page just hasn&rsquo;t been connected to the
@@ -224,8 +275,6 @@ export function MaintainerAccess({
             Everyone listed here can edit and publish the practice&rsquo;s website. Administrators
             can add a maintainer or remove one — for example, when the practice changes maintainers.
           </p>
-
-          <MaintainerFeedback error={error} notice={notice} />
 
           <ul data-testid="maintainer-list" className="mt-4 divide-y divide-[var(--color-line)]">
             <li className="flex flex-wrap items-center justify-between gap-3 py-3.5">
@@ -340,7 +389,7 @@ export function MaintainerAccess({
             </p>
           )}
 
-          {view.showSetup && <SetupNotice management={model.management} />}
+          {view.showSetup && <SetupNotice />}
 
           {canManage && actions && (
             <form

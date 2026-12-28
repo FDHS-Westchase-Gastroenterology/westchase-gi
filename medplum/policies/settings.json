@@ -29,6 +29,18 @@
       "resourceType": "Organization",
       "criteria": "Organization?identifier=https://westchasegi.com/fhir/id/practice|westchase-gi",
       "interaction": ["read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|external-intent",
+      "interaction": ["create", "read", "vread", "update", "search", "history"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "A change outside this server stays the one its administrator asked for.",
+          "expression": "%before.id.exists() implies (%before.code = %after.code and %before.author = %after.author)"
+        }
+      ]
     }
   ]
 }

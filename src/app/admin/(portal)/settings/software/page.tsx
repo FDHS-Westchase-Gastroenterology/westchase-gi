@@ -4,6 +4,6 @@ import { SoftwareScreen } from "@/portal/screens/settings/software/software-scre
 
 export default async function AdminSettingsSoftwarePage() {
   const session = await requireRole("staff");
-  const model = await getMaintainerAccessModel();
+  const model = await getMaintainerAccessModel(session);
   return <SoftwareScreen model={model} isAdmin={session.role === "admin"} />;
 }

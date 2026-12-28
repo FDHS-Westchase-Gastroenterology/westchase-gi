@@ -6,7 +6,7 @@ import type { Json } from "@/platform/json";
 import { requireRole } from "@/platform/session/auth";
 
 import type { MaintainerMutationResult } from "./contract/maintainer-operation";
-import { cancelInvitation, revokeAccess, sendInvitation } from "./server/maintainers";
+import { cancelInvitation, checkChanges, revokeAccess, sendInvitation } from "./server/maintainers";
 
 /** GitHub may have changed even when the portal could not confirm it, and the Activity log has a
     row either way, so both screens read again whatever the answer was. */
@@ -29,4 +29,10 @@ export async function cancelMaintainerInvite(input: Json): Promise<MaintainerMut
 export async function revokeMaintainer(input: Json): Promise<MaintainerMutationResult> {
   const session = await requireRole("admin", { unauthenticated: "throw" });
   return shown(await revokeAccess(session, input));
+}
+
+/** Closes the changes nobody knows the end of, by what GitHub lists now. */
+export async function checkMaintainerChanges(): Promise<MaintainerMutationResult> {
+  const session = await requireRole("admin", { unauthenticated: "throw" });
+  return shown(await checkChanges(session));
 }

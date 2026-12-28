@@ -1,5 +1,6 @@
 import { sendPortalEmail } from "@/platform/email/email-provider";
 
+import { loadSettings } from "../settings";
 import { carryOutChanges } from "./changes";
 import type { AccountRound } from "./changes";
 
@@ -8,6 +9,8 @@ import type { AccountRound } from "./changes";
 
 /** Kept back from the time the platform allows, for the change that is being recorded. */
 const MARGIN_MS = 5000;
+
+await loadSettings();
 
 export const handler = async (
   _event: unknown,
