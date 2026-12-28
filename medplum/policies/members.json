@@ -28,7 +28,7 @@
     },
     {
       "resourceType": "Basic",
-      "criteria": "Basic?code=https://westchasegi.com/fhir/record|member-state,https://westchasegi.com/fhir/record|staff-intent,https://westchasegi.com/fhir/record|release-engagement",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|member-state,https://westchasegi.com/fhir/record|member-preference,https://westchasegi.com/fhir/record|staff-intent,https://westchasegi.com/fhir/record|release-engagement",
       "interaction": ["create", "read", "vread", "update", "search", "history"]
     }
   ]

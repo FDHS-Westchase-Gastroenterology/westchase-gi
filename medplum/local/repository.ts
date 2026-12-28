@@ -50,6 +50,21 @@ function replace<Value>(target: Map<string, Value>, source: ReadonlyMap<string, 
   for (const [key, value] of source) target.set(key, value);
 }
 
+const CONTACTS: ReadonlySet<string> = new Set(["phone", "email"]);
+
+/** Whether part of a phone number or address is on a record, which the original cannot search. */
+function hasContact(resource: Resource, system: string, part: string): boolean {
+  const contacts = "telecom" in resource ? resource.telecom : undefined;
+  return (
+    Array.isArray(contacts) &&
+    contacts.some(
+      (contact) =>
+        contact.system === system &&
+        contact.value?.toLowerCase().includes(part.toLowerCase()) === true,
+    )
+  );
+}
+
 /** Everything stored. Repositories for different identities share one. */
 export class LocalStore {
   readonly resources = new Map<string, Map<string, Resource>>();
@@ -262,15 +277,23 @@ export class LocalRepository extends MemoryRepository {
     }
     const { count = DEFAULT_SEARCH_COUNT, offset = 0 } = request;
     if (count > 1000) throw new OperationOutcomeError(badRequest("Search count is too large"));
+    const { filters = [] } = request;
+    const contacts = filters.filter(
+      ({ code, operator }) => operator === Operator.CONTAINS && CONTACTS.has(code),
+    );
     const everything = await super.search({
       ...request,
+      filters: filters.filter((filter) => !contacts.includes(filter)),
       include: undefined,
       revInclude: undefined,
       count: undefined,
       offset: 0,
     });
     const matches = (everything.entry ?? []).filter(
-      ({ resource }) => resource !== undefined && this.#mayFind(resource),
+      ({ resource }) =>
+        resource !== undefined &&
+        this.#mayFind(resource) &&
+        contacts.every(({ code, value }) => hasContact(resource, code, value)),
     );
     const page = matches.slice(offset, offset + count);
     const included = await this.#included(request, page);

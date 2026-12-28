@@ -24,7 +24,17 @@ export interface Found<Type extends ResourceType> {
   readonly included: readonly Stored<ResourceOf<ResourceType>>[];
 }
 
-function toForm(params: SearchParams): URLSearchParams {
+export interface OpenStartsQuery {
+  readonly serviceId: string;
+  readonly scheduleIds: readonly string[];
+  readonly from: number;
+  readonly until: number;
+  /** A visit whose own time counts as free, because it is the one being moved. */
+  readonly ignoredAppointmentId?: string | null;
+}
+
+/** Search parameters as they are sent. */
+export function toForm(params: SearchParams): URLSearchParams {
   const form = new URLSearchParams();
   for (const [name, value] of Object.entries(params)) {
     for (const one of typeof value === "string" ? [value] : value) form.append(name, one);
@@ -236,6 +246,44 @@ export class FhirReader {
       return body;
     } catch (error) {
       if (isMissing(error)) return { resourceType: "Bundle", type: "history", total: 0 };
+      throw readFailure(error);
+    }
+  }
+
+  /**
+   * When a service can start, as Medplum's own `$find` works it out from the schedules given: only
+   * times free on every one of them. A full page may have left later starts out.
+   */
+  async openStarts({
+    serviceId,
+    scheduleIds,
+    from,
+    until,
+    ignoredAppointmentId = null,
+  }: OpenStartsQuery): Promise<{
+    readonly starts: readonly number[];
+    readonly isFull: boolean;
+  }> {
+    const query = new URLSearchParams({
+      start: new Date(from).toISOString(),
+      end: new Date(until).toISOString(),
+      "service-type-reference": `HealthcareService/${serviceId}`,
+      _count: String(PAGE_SIZE),
+    });
+    for (const id of scheduleIds) query.append("schedule", `Schedule/${id}`);
+    if (ignoredAppointmentId !== null) {
+      query.set("ignore-appointment", `Appointment/${ignoredAppointmentId}`);
+    }
+    try {
+      const body = await this.#connection.getFhir(`Appointment/$find?${query.toString()}`);
+      if (!hasResourceType(body, "Bundle")) throw new MedplumFailure("unavailable");
+      const starts = (body.entry ?? []).map(({ resource }) => {
+        const start = resource?.resourceType === "Appointment" ? resource.start : undefined;
+        if (start === undefined) throw new MedplumFailure("unavailable");
+        return Date.parse(start);
+      });
+      return { starts, isFull: starts.length >= PAGE_SIZE };
+    } catch (error) {
       throw readFailure(error);
     }
   }

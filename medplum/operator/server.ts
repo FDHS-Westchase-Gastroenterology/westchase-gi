@@ -57,6 +57,11 @@ export class OperatorServer {
     return this.#client.getProject();
   }
 
+  /** The token of this sign-in, for calls the SDK has no words for. */
+  get accessToken(): string {
+    return this.#client.getAccessToken() ?? "";
+  }
+
   /** Everything of a type that matches, page after page. */
   async search<Type extends Resource["resourceType"]>(
     resourceType: Type,

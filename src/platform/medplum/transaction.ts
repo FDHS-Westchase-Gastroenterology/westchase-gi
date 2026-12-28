@@ -7,6 +7,8 @@ import { MedplumFailure, writeFailure } from "./failure";
 import { hasResourceType, isStored } from "./fhir";
 import type { Bundle, BundleEntry, Extension, ResourceOf, ResourceType, Stored } from "./fhir";
 import { extensionUrl } from "./names";
+import { toForm } from "./search";
+import type { SearchParams } from "./search";
 
 /* One synchronous FHIR transaction: every entry commits or none does. Only concrete records are
    written, each change names the version it was decided from, and a new record is known inside the
@@ -114,12 +116,19 @@ export class Transaction {
     this.#entries.push(entry);
   }
 
-  /** Adds a new record and returns the reference that other entries use for it. */
-  create(resource: Draft): string {
+  /**
+   * Adds a new record and returns the reference that other entries use for it. With `unless`, a
+   * search, a record it already finds stays as it is and nothing is added.
+   */
+  create(resource: Draft, unless?: SearchParams): string {
     const reference = `urn:uuid:${randomUUID()}`;
     this.#add(reference, {
       fullUrl: reference,
-      request: { method: "POST", url: resource.resourceType },
+      request: {
+        method: "POST",
+        url: resource.resourceType,
+        ...(unless === undefined ? {} : { ifNoneExist: toForm(unless).toString() }),
+      },
       resource: { ...resource, extension: this.#marks(resource) },
     });
     return reference;
@@ -143,7 +152,7 @@ export class Transaction {
     return reference;
   }
 
-  /** Gives back the time a visit held. Nothing else is ever deleted by a command. */
+  /** Takes a slot off the calendar. Nothing else is ever deleted by a command. */
   release(slot: Reservation): void {
     const reference = `Slot/${slot.id}`;
     this.#add(reference, {

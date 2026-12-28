@@ -20,7 +20,10 @@ export const SYSTEM = {
   closure: wgi("closure"),
   service: wgi("service"),
   staffRole: wgi("staff-role"),
+  /** What a `Slot` holds: a visit, its preparation, an exception to the weekly hours. */
   slotUse: wgi("slot-use"),
+  /** What a `Schedule` is for. */
+  scheduleUse: wgi("schedule-use"),
   audit: wgi("audit"),
   action: wgi("action"),
   executor: wgi("executor"),
@@ -46,6 +49,7 @@ export const IDENTIFIER = {
   delivery: wgi("id/delivery"),
   account: wgi("id/account"),
   schedule: wgi("id/schedule"),
+  preference: wgi("id/preference"),
 } as const;
 
 /** The code of each `Basic` this practice stores. */
@@ -54,6 +58,7 @@ export const RECORD = {
   receipt: "command-receipt",
   configuration: "practice-configuration",
   member: "member-state",
+  preference: "member-preference",
   release: "release-engagement",
   ledgerEntry: "ledger-entry",
   signer: "clinical-signer",
@@ -71,7 +76,9 @@ export const PRACTICE = "westchase-gi";
 /** Medplum's own scheduling extensions, read by `$find`. */
 export const MEDPLUM = {
   schedulingParameters: "https://medplum.com/fhir/StructureDefinition/SchedulingParameters",
+  serviceType: "https://medplum.com/fhir/CodeSystem/scheduling-service-type",
   serviceTypeReference: "https://medplum.com/fhir/service-type-reference",
+  slotCapacity: "https://medplum.com/fhir/StructureDefinition/SchedulingSlotCapacity",
   timezone: "http://hl7.org/fhir/StructureDefinition/timezone",
 } as const;
 

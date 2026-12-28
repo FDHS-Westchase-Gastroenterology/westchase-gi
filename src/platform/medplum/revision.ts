@@ -40,7 +40,7 @@ const SNAPSHOT_ATTEMPTS = 4;
 /**
  * Assembles an answer from several reads that no command may split: when the practice revision
  * moved meanwhile, the reads are done again, so a page never pairs a visit from before a commit
- * with its request from after it.
+ * with its request from after it. A check that failed over such a pair is done again too.
  */
 export async function consistently<Answer>(
   reader: FhirReader,
@@ -50,9 +50,12 @@ export async function consistently<Answer>(
   for (let attempt = 0; attempt < SNAPSHOT_ATTEMPTS; attempt += 1) {
     // Each attempt exists only because the one before it was overtaken.
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
-    const answer = await assemble();
+    const [result] = await Promise.allSettled([assemble()]);
     const after = await readRevision(reader);
-    if (after.meta.versionId === before.meta.versionId) return answer;
+    if (after.meta.versionId === before.meta.versionId) {
+      if (result.status === "rejected") throw result.reason;
+      return result.value;
+    }
     before = after;
   }
   throw new MedplumFailure("unavailable");

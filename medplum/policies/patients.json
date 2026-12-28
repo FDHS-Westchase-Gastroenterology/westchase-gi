@@ -24,6 +24,19 @@
     {
       "resourceType": "PractitionerRole",
       "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Patient",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Task",
+      "criteria": "Task?code=https://westchasegi.com/fhir/task|appointment-request",
+      "interaction": ["read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Appointment",
+      "interaction": ["read", "vread", "update", "search", "history"]
     }
   ]
 }

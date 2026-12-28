@@ -32,7 +32,7 @@ import {
 import type { Receipt } from "./receipt";
 import { readRevision } from "./revision";
 import { FhirReader, token } from "./search";
-import { Transaction } from "./transaction";
+import { Transaction, TransactionTooLarge } from "./transaction";
 import type { Committed } from "./transaction";
 
 /* The one way this app changes clinical data (docs/medplum-port-map.md, section 6.1).
@@ -133,6 +133,22 @@ async function findReceipt(reader: FhirReader, handle: string): Promise<Receipt 
   return found === null ? null : fromReceipt(found);
 }
 
+/** The proof a staff member's own earlier command left, for one that has to carry on from it. */
+export const readPrior = async (
+  reader: FhirReader,
+  {
+    family,
+    actorId,
+    key,
+  }: { readonly family: string; readonly actorId: string; readonly key: string },
+): Promise<Receipt | null> => findReceipt(reader, receiptName({ family, actor: actorId, key }));
+
+/** The proof a change left, for whoever undoes it. */
+export async function readChange(reader: FhirReader, changeId: string): Promise<Receipt | null> {
+  const found = await reader.only("Basic", { identifier: token(IDENTIFIER.change, changeId) });
+  return found === null ? null : fromReceipt(found);
+}
+
 /** The version a change gave each record its answer names, found by the mark the change left. */
 async function versionsFrom(
   reader: FhirReader,
@@ -211,6 +227,22 @@ type Outcome<Answer> =
   | { readonly kind: "answered"; readonly answer: Answer }
   | { readonly kind: "refused"; readonly answer: Answer; readonly revision: Stored<Basic> };
 
+/** Decides under a revision. Reads that another commit split can look broken; those are done again. */
+async function decided<Answer>(
+  command: Command<Answer>,
+  state: CommandState,
+  revision: Stored<Basic>,
+): Promise<Decision<Answer>> {
+  try {
+    return await command.decide(state);
+  } catch (error) {
+    if (!(error instanceof MedplumFailure) || error.kind !== "integrity") throw error;
+    const now = await readRevision(state.reader);
+    if (now.meta.versionId === revision.meta.versionId) throw error;
+    throw new MedplumFailure("precondition");
+  }
+}
+
 /** One pass of the protocol: read under the revision, decide, and commit or refuse. */
 async function attempt<Answer>({
   command,
@@ -238,7 +270,7 @@ async function attempt<Answer>({
   }
 
   const tx = new Transaction();
-  const decision = await command.decide({ reader, tx, now, member });
+  const decision = await decided(command, { reader, tx, now, member }, revision);
   if ("refuse" in decision) {
     return { kind: "refused", answer: reply.parse(decision.refuse), revision };
   }
@@ -354,6 +386,7 @@ export async function answerCommand<Answer>(
   } catch (error) {
     if (error instanceof CommandPending) return trouble.pending;
     if (error instanceof MedplumFailure || isOutage(error)) return trouble.unavailable;
+    if (error instanceof TransactionTooLarge) return trouble.unavailable;
     throw error;
   }
 }

@@ -9,6 +9,7 @@ import {
   WORKER_IDENTITIES,
 } from "@/platform/medplum/clients";
 import type { Identity } from "@/platform/medplum/clients";
+import { hasResourceType } from "@/platform/medplum/fhir";
 import type {
   AccessPolicy,
   Resource,
@@ -16,8 +17,6 @@ import type {
   ResourceType,
   Stored,
 } from "@/platform/medplum/fhir";
-import { recordCode } from "@/platform/medplum/fhir";
-import { IDENTIFIER, PRACTICE, RECORD } from "@/platform/medplum/names";
 import { forgetRevision } from "@/platform/medplum/revision";
 import type { FhirReader } from "@/platform/medplum/search";
 import { readerFor } from "@/platform/medplum/user-client";
@@ -27,6 +26,8 @@ import type { StaffRole } from "@/platform/session/roles";
 import { LocalMedplum } from "../../medplum/local/server";
 import { readPolicies } from "../../medplum/operator/definitions";
 import { OperatorServer } from "../../medplum/operator/server";
+import { seedProject } from "../../medplum/seeds/practice";
+import type { Create } from "../../medplum/seeds/practice";
 import { resetTables } from "./tables";
 
 /* A Medplum project for one test. The code under test reaches it the way it reaches the real one:
@@ -41,8 +42,8 @@ export type Fault = (request: Request, forward: () => Promise<Response>) => Prom
 
 /** The stored records, as an administrator who may see and change everything. */
 export interface Records {
-  create<T extends Resource>(resource: T): Promise<Stored<T>>;
-  update<T extends Resource>(resource: Stored<T>): Promise<Stored<T>>;
+  readonly create: Create;
+  readonly update: <T extends Resource>(resource: Stored<T>) => Promise<Stored<T>>;
   all<Type extends ResourceType>(
     type: Type,
     params?: Readonly<Record<string, string>>,
@@ -134,13 +135,80 @@ function localProject(): Project {
   return { records, tokenWith: async (policy) => Promise.resolve(server.tokenWith(policy)) };
 }
 
-let operator: Promise<OperatorServer> | null = null;
+const savedSchema = z.object({
+  id: z.string(),
+  meta: z.looseObject({ versionId: z.string(), lastUpdated: z.string() }),
+});
+const bundleSchema = z.object({
+  entry: z.array(z.object({ resource: z.unknown() })).optional(),
+});
+
+/** What was sent, as the version the server made of it. */
+function storedAs<T extends Resource>(sent: T, answer: unknown): Stored<T> {
+  const { id, meta } = savedSchema.parse(answer);
+  return storedOf({ ...sent, id, meta: { ...sent.meta, ...meta } });
+}
+
+/* The real server as its super administrator. These calls are made without the SDK, which would
+   compare its token with the clock that a test has set. */
+class RealServer {
+  readonly #base: URL;
+  readonly #token: string;
+
+  private constructor(url: string, token: string) {
+    this.#base = new URL("fhir/R4/", url);
+    this.#token = token;
+  }
+
+  static async signIn(url: string): Promise<RealServer> {
+    const { accessToken } = await OperatorServer.signIn(url, {
+      email: process.env.MEDPLUM_TEST_ADMIN_EMAIL ?? "",
+      password: process.env.MEDPLUM_TEST_ADMIN_PASSWORD ?? "",
+    });
+    return new RealServer(url, accessToken);
+  }
+
+  async #call(method: "GET" | "POST" | "PUT", path: string, body?: Resource): Promise<unknown> {
+    const response = await real(new URL(path, this.#base), {
+      method,
+      headers: {
+        authorization: `Bearer ${this.#token}`,
+        "content-type": "application/fhir+json",
+        "x-medplum": "extended",
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const answer: unknown = await response.json();
+    if (!response.ok) throw new Error(`${method} ${path}: ${JSON.stringify(answer)}`);
+    return answer;
+  }
+
+  async create<T extends Resource>(resource: T): Promise<Stored<T>> {
+    return storedAs(resource, await this.#call("POST", resource.resourceType, resource));
+  }
+
+  async update<T extends Resource>(resource: Stored<T>): Promise<Stored<T>> {
+    const path = `${resource.resourceType}/${resource.id}`;
+    return storedAs(resource, await this.#call("PUT", path, resource));
+  }
+
+  async search<Type extends ResourceType>(
+    type: Type,
+    params: Readonly<Record<string, string>>,
+  ): Promise<readonly Stored<ResourceOf<Type>>[]> {
+    const query = new URLSearchParams({ ...params, _count: "1000" });
+    const { entry = [] } = bundleSchema.parse(await this.#call("GET", `${type}?${query}`));
+    return entry.map(({ resource }) => {
+      if (!hasResourceType(resource, type)) throw new TypeError(`Not a ${type}`);
+      return storedOf(resource);
+    });
+  }
+}
+
+let operator: Promise<RealServer> | null = null;
 
 async function realProject(url: string): Promise<Project> {
-  operator ??= OperatorServer.signIn(url, {
-    email: process.env.MEDPLUM_TEST_ADMIN_EMAIL ?? "",
-    password: process.env.MEDPLUM_TEST_ADMIN_PASSWORD ?? "",
-  });
+  operator ??= RealServer.signIn(url);
   const server = await operator;
   const project = await server.create({
     resourceType: "Project",
@@ -181,12 +249,9 @@ async function realProject(url: string): Promise<Project> {
   process.env.MEDPLUM_PROJECT_ID = project.id;
   process.env.MEDPLUM_PORTAL_CLIENT_ID = (await addClient("portal", policyFor("staff"))).id;
   const records: Records = {
-    create: async (resource) => storedOf(await server.create(within(resource))),
-    update: async (resource) => storedOf(await server.update(resource, within(resource))),
-    all: async (type, params = {}) => {
-      const found = await server.search(type, { ...params, _project: project.id });
-      return found.map((resource) => storedOf(resource));
-    },
+    create: async (resource) => server.create(within(resource)),
+    update: async (resource) => server.update(within(resource)),
+    all: async (type, params = {}) => server.search(type, { ...params, _project: project.id }),
   };
   return {
     records,
@@ -229,18 +294,7 @@ export async function startMedplum(): Promise<TestMedplum> {
   baseUrl = pinned ?? LOCAL_URL;
   process.env.MEDPLUM_BASE_URL = baseUrl;
   const { records, tokenWith } = pinned === undefined ? localProject() : await realProject(pinned);
-  const practice = [{ system: IDENTIFIER.practice, value: PRACTICE }];
-  await records.create({
-    resourceType: "Basic",
-    code: recordCode(RECORD.revision),
-    identifier: practice,
-  });
-  await records.create({
-    resourceType: "Organization",
-    name: "Fictional GI Practice",
-    active: true,
-    identifier: practice,
-  });
+  await seedProject(records.create);
   await Promise.all(ROLE_POLICIES.map(async (name) => records.create(policyFor(name))));
   return {
     records,

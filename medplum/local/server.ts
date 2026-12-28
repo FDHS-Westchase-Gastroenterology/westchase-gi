@@ -15,6 +15,7 @@ import type { FhirRequest, HttpMethod } from "@medplum/fhir-router";
 import type { AccessPolicy, OperationOutcome, Resource } from "@medplum/fhirtypes";
 
 import { LocalAccounts } from "./accounts";
+import { findOpenings } from "./find";
 import { LocalRepository, LocalStore } from "./repository";
 
 /* The parts of a Medplum server this app talks to, on this machine and in memory: the FHIR API
@@ -216,6 +217,23 @@ export class LocalMedplum {
       body: text === "" ? undefined : isForm ? fromForm(text) : fromJson(text),
     };
     const repository = new LocalRepository(this.store, effective(caller));
+    if (url.pathname === "/fhir/R4/Appointment/$find") {
+      const found = await findOpenings(url.searchParams, {
+        read: async (reference) => repository.readReference({ reference }),
+        slots: async (scheduleIds, { from, until }) =>
+          repository.searchType(
+            "Slot",
+            new URLSearchParams({
+              schedule: scheduleIds.map((id) => `Schedule/${id}`).join(","),
+              status: "free,busy,busy-tentative,busy-unavailable",
+              start: `lt${new Date(until).toISOString()}`,
+              end: `gt${new Date(from).toISOString()}`,
+              _count: "1000",
+            }).toString(),
+          ),
+      });
+      return json(200, found);
+    }
     const [result, resource] = await this.#router.handleRequest(fhirRequest, repository);
     return resource === undefined || !isResource(resource)
       ? outcome(result)
