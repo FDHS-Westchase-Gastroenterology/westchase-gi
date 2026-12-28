@@ -18,7 +18,7 @@ function bytesOf(key: string): Buffer {
   return Buffer.from((bits.match(/.{8}/gu) ?? []).map((byte) => Number.parseInt(byte, 2)));
 }
 
-export const totpStep = (at: number): number => Math.floor(at / STEP_MS);
+const totpStep = (at: number): number => Math.floor(at / STEP_MS);
 
 /** The code an app shows for a key at one moment. */
 export function totpCode(key: string, at = Date.now()): string {

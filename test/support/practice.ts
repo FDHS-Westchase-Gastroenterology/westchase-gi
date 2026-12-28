@@ -71,7 +71,7 @@ export async function startPractice(): Promise<TestPractice> {
   };
 }
 
-export const VISIT_TYPE = {
+const VISIT_TYPE = {
   kind: "save_appointment_type",
   id: null,
   expectedVersion: null,

@@ -13,7 +13,7 @@ import { build } from "esbuild";
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 /** What none of a worker's code may bring in, because it does not hold it or has no use for it. */
-export const WORKERS = {
+const WORKERS = {
   routine: [/^node_modules\/(?:next|react|react-dom)\//u, /^workers\/account-admin\//u],
   "account-admin": [/^node_modules\/(?:next|react|react-dom)\//u],
   // Nothing about patients is within reach of the one worker that talks to the internet.

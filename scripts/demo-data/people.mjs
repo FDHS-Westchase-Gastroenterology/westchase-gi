@@ -30,7 +30,7 @@ const ascii = (s) =>
     .toLowerCase()
     .replace(/[^a-z]/g, "");
 
-export const clusterByKey = (key) => NAME_CLUSTERS.find((c) => c.key === key);
+const clusterByKey = (key) => NAME_CLUSTERS.find((c) => c.key === key);
 
 export function createPeople(g) {
   const { ri, pick, chance, weighted, uuid, rnd } = g.random;
