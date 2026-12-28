@@ -10,8 +10,8 @@ import { addDays, weekday } from "./context.mjs";
 const surname = (name) => name.split(" ").at(-1);
 const key = (name) => surname(name).toLowerCase();
 
-/** Clinician accounts on the Preview branch. The address domain matches the CI seed admin. */
-export const STAFF_EMAIL_DOMAIN = "preview.westchase.test";
+/** Where every fictional account has its address. */
+export const STAFF_EMAIL_DOMAIN = "mock.com";
 
 export function clinicianRoster() {
   const entry = (person, kind, display, short) => {

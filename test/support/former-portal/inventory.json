@@ -1,0 +1,448 @@
+{
+  "frozen": true,
+  "tables": {
+    "patients": {
+      "rows": 3,
+      "columns": [
+        "archived_at",
+        "created_at",
+        "created_by",
+        "date_of_birth",
+        "email",
+        "id",
+        "name",
+        "phone",
+        "search_text",
+        "updated_at",
+        "updated_by",
+        "version"
+      ]
+    },
+    "requests": {
+      "rows": 26,
+      "columns": [
+        "appointment_at",
+        "closed_at",
+        "closure_disposition",
+        "closure_provenance",
+        "closure_reason",
+        "created_at",
+        "email",
+        "follow_up_at",
+        "id",
+        "legacy_review_required",
+        "locale",
+        "location",
+        "message",
+        "name",
+        "phone",
+        "preferred_time",
+        "record_handoff_at",
+        "retention_hold_at",
+        "retention_hold_by",
+        "retention_hold_reason",
+        "source_path",
+        "status",
+        "updated_at",
+        "version"
+      ]
+    },
+    "audit_log": {
+      "rows": 287,
+      "columns": [
+        "action",
+        "actor_email",
+        "at",
+        "correlation_id",
+        "created_at",
+        "detail",
+        "entity",
+        "entity_id",
+        "id",
+        "source",
+        "updated_at"
+      ]
+    },
+    "staff_tours": { "rows": 7, "columns": ["recorded_at", "staff_user_id", "status", "tour"] },
+    "appointments": {
+      "rows": 4,
+      "columns": [
+        "appointment_type_id",
+        "buffer_after_minutes",
+        "buffer_before_minutes",
+        "created_at",
+        "created_by",
+        "duration_minutes",
+        "ends_at",
+        "id",
+        "location_id",
+        "patient_id",
+        "provider_id",
+        "reason",
+        "request_workflow_managed",
+        "reserved_from",
+        "reserved_until",
+        "source_request_id",
+        "starts_at",
+        "status",
+        "updated_at",
+        "updated_by",
+        "version"
+      ]
+    },
+    "location_hours": {
+      "rows": 10,
+      "columns": ["close_minute", "location_id", "open_minute", "weekday"]
+    },
+    "provider_hours": {
+      "rows": 23,
+      "columns": [
+        "close_minute",
+        "follows_office",
+        "id",
+        "location_id",
+        "open_minute",
+        "provider_id",
+        "valid_from",
+        "valid_to",
+        "weekday"
+      ]
+    },
+    "request_events": {
+      "rows": 34,
+      "columns": [
+        "created_at",
+        "id",
+        "meta",
+        "provider_message_id",
+        "recipient",
+        "request_id",
+        "status",
+        "type",
+        "updated_at"
+      ]
+    },
+    "staff_profiles": {
+      "rows": 9,
+      "columns": [
+        "active",
+        "created_at",
+        "display_name",
+        "email",
+        "id",
+        "onboarded_at",
+        "role",
+        "updated_at",
+        "user_id"
+      ]
+    },
+    "analytics_daily": {
+      "rows": 2,
+      "columns": ["count", "day", "device_class", "event", "locale", "route_template"]
+    },
+    "clinical_signers": {
+      "rows": 7,
+      "columns": ["configured_at", "configured_by", "enabled", "user_id", "version"]
+    },
+    "appointment_types": {
+      "rows": 5,
+      "columns": [
+        "active",
+        "archived_at",
+        "buffer_after_minutes",
+        "buffer_before_minutes",
+        "created_at",
+        "created_by",
+        "description",
+        "duration_minutes",
+        "icon",
+        "id",
+        "name",
+        "sort_order",
+        "updated_at",
+        "updated_by",
+        "version"
+      ]
+    },
+    "location_closures": {
+      "rows": 21,
+      "columns": ["closed_on", "created_at", "created_by", "id", "location_id", "note"]
+    },
+    "patient_revisions": {
+      "rows": 7,
+      "columns": [
+        "actor_email",
+        "actor_id",
+        "after_record",
+        "before_record",
+        "command",
+        "id",
+        "occurred_at",
+        "patient_id",
+        "request_id",
+        "version"
+      ]
+    },
+    "intake_rate_limits": { "rows": 0, "columns": ["client_hash", "expires_at", "request_count"] },
+    "scheduling_changes": {
+      "rows": 16,
+      "columns": [
+        "actor_email",
+        "actor_id",
+        "after_record",
+        "appointment_id",
+        "appointment_type_id",
+        "before_record",
+        "command",
+        "compensates_change_id",
+        "entity",
+        "entity_id",
+        "id",
+        "location_id",
+        "occurred_at",
+        "provider_id",
+        "request_after_version",
+        "request_before",
+        "request_id",
+        "request_transition_id",
+        "version"
+      ]
+    },
+    "notification_outbox": {
+      "rows": 6,
+      "columns": [
+        "attempts",
+        "available_at",
+        "created_at",
+        "delivered_at",
+        "delivery_key",
+        "id",
+        "kind",
+        "lease_until",
+        "normalized_outcome",
+        "recipient_id",
+        "request_id",
+        "status",
+        "updated_at"
+      ]
+    },
+    "request_transitions": {
+      "rows": 7,
+      "columns": [
+        "actor_email",
+        "appointment_at",
+        "call_again_at",
+        "command",
+        "compensates_transition_id",
+        "from_state",
+        "id",
+        "idempotency_key",
+        "occurred_at",
+        "prior_snapshot",
+        "provenance",
+        "reason_code",
+        "request_id",
+        "resulting_version",
+        "to_state"
+      ]
+    },
+    "scheduling_practice": {
+      "rows": 1,
+      "columns": ["booking_interval_minutes", "id", "updated_at", "updated_by", "version"]
+    },
+    "scheduling_locations": {
+      "rows": 2,
+      "columns": [
+        "active",
+        "city",
+        "created_at",
+        "created_by",
+        "details_version",
+        "id",
+        "maps_query",
+        "name",
+        "postal",
+        "region",
+        "request_location",
+        "street",
+        "updated_at",
+        "updated_by",
+        "version"
+      ]
+    },
+    "scheduling_providers": {
+      "rows": 6,
+      "columns": [
+        "active",
+        "bookable",
+        "created_at",
+        "created_by",
+        "credentials",
+        "hours_version",
+        "id",
+        "name",
+        "profile_version",
+        "sort_order",
+        "types_version",
+        "updated_at",
+        "updated_by",
+        "version"
+      ]
+    },
+    "patient_request_links": {
+      "rows": 1,
+      "columns": ["linked_at", "linked_by", "patient_id", "request_id"]
+    },
+    "portal_release_states": {
+      "rows": 2,
+      "columns": [
+        "acknowledged_at",
+        "dismiss_count",
+        "first_opened_at",
+        "guide_open_count",
+        "guide_opened_at",
+        "hidden_at",
+        "last_dismissed_at",
+        "last_guide_opened_at",
+        "last_viewed_at",
+        "release_id",
+        "staff_user_id",
+        "view_count"
+      ]
+    },
+    "staff_request_receipts": {
+      "rows": 1,
+      "columns": [
+        "actor_email",
+        "created_at",
+        "idempotency_key",
+        "payload_fingerprint",
+        "request_id"
+      ]
+    },
+    "notification_recipients": {
+      "rows": 2,
+      "columns": ["active", "created_at", "email", "id", "label", "updated_at"]
+    },
+    "patient_billing_entries": {
+      "rows": 5,
+      "columns": [
+        "actor_email",
+        "actor_id",
+        "amount_cents",
+        "appointment_id",
+        "description",
+        "external_reference",
+        "id",
+        "kind",
+        "occurred_at",
+        "patient_id",
+        "payment_method",
+        "resulting_balance_cents",
+        "service_date",
+        "source_entry_id",
+        "version"
+      ]
+    },
+    "patient_billing_accounts": {
+      "rows": 1,
+      "columns": ["balance_cents", "created_at", "currency", "patient_id", "updated_at", "version"]
+    },
+    "patient_billing_receipts": {
+      "rows": 5,
+      "columns": [
+        "actor_id",
+        "created_at",
+        "entry_id",
+        "fingerprint",
+        "idempotency_key",
+        "patient_id",
+        "result"
+      ]
+    },
+    "patient_clinical_records": {
+      "rows": 4,
+      "columns": [
+        "amends_id",
+        "amends_version",
+        "appointment_id",
+        "author_email",
+        "author_id",
+        "created_at",
+        "document_reference",
+        "document_sha256",
+        "document_source",
+        "error_reason",
+        "id",
+        "note_text",
+        "patient_id",
+        "record_kind",
+        "service_date",
+        "signed_at",
+        "signed_by",
+        "signed_by_email",
+        "status",
+        "title",
+        "updated_at",
+        "updated_by",
+        "version"
+      ]
+    },
+    "patient_command_receipts": {
+      "rows": 7,
+      "columns": [
+        "actor_id",
+        "created_at",
+        "fingerprint",
+        "idempotency_key",
+        "patient_id",
+        "result"
+      ]
+    },
+    "provider_time_exceptions": {
+      "rows": 5,
+      "columns": ["ends_at", "id", "kind", "location_id", "provider_id", "reason", "starts_at"]
+    },
+    "request_command_receipts": {
+      "rows": 6,
+      "columns": ["created_at", "fingerprint", "id", "idempotency_key", "request_id", "result"]
+    },
+    "clinical_command_receipts": {
+      "rows": 10,
+      "columns": [
+        "actor_id",
+        "command",
+        "created_at",
+        "fingerprint",
+        "idempotency_key",
+        "record_id",
+        "result",
+        "signer_user_id"
+      ]
+    },
+    "appointment_type_providers": { "rows": 21, "columns": ["appointment_type_id", "provider_id"] },
+    "patient_clinical_revisions": {
+      "rows": 8,
+      "columns": [
+        "actor_email",
+        "actor_id",
+        "after_record",
+        "before_record",
+        "command",
+        "id",
+        "occurred_at",
+        "record_id",
+        "version"
+      ]
+    },
+    "staff_schedule_preferences": {
+      "rows": 1,
+      "columns": ["staff_user_id", "updated_at", "week_provider_id"]
+    },
+    "scheduling_command_receipts": {
+      "rows": 14,
+      "columns": ["actor_id", "change_id", "created_at", "fingerprint", "idempotency_key", "result"]
+    }
+  },
+  "takenAt": "2026-12-28T04:25:09.724384+00:00"
+}

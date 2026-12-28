@@ -52,6 +52,8 @@ export interface UserSession {
   readonly loginId: string;
   readonly policy: AccessPolicy | undefined;
   readonly admin: boolean;
+  /** The record of the person. */
+  readonly author: string;
 }
 
 const loginSchema = z.object({
@@ -259,7 +261,12 @@ export class LocalAccounts {
     const memberships = await this.#repository().searchType("ProjectMembership", "_count=1000");
     const membership = memberships.find(({ id }) => id === login.membershipId);
     if (membership === undefined || membership.active === false) return null;
-    return { loginId, policy: await this.#policyOf(membership), admin: membership.admin === true };
+    return {
+      loginId,
+      policy: await this.#policyOf(membership),
+      admin: membership.admin === true,
+      author: membership.profile.reference ?? "system",
+    };
   }
 
   async #policyOf({ accessPolicy }: ProjectMembership): Promise<AccessPolicy | undefined> {

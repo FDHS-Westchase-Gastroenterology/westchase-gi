@@ -2,7 +2,7 @@ import type { OfficeDay, OfficeRecord } from "@/domains/scheduling/server/model"
 import { toConfiguration } from "@/domains/scheduling/server/records/configuration-record";
 import { toLocation, toOfficeSchedule } from "@/domains/scheduling/server/records/office-record";
 import type { Resource, Stored } from "@/platform/medplum/fhir";
-import { recordCode } from "@/platform/medplum/fhir";
+import { extInstant, recordCode } from "@/platform/medplum/fhir";
 import { IDENTIFIER, PRACTICE, RECORD } from "@/platform/medplum/names";
 
 import { deployedWith, readManifest } from "../operator/definitions";
@@ -15,12 +15,17 @@ export type Create = <T extends Resource>(resource: T) => Promise<Stored<T>>;
 
 const identifier = [{ system: IDENTIFIER.practice, value: PRACTICE }];
 
-export async function seedProject(create: Create): Promise<void> {
+/** With a time to hold writes since, nobody but the importer can change anything until an
+ * operator opens them, as after a deployment. */
+export async function seedProject(create: Create, heldSince: Date | null = null): Promise<void> {
   await create({
     resourceType: "Basic",
     code: recordCode(RECORD.revision),
     identifier,
-    extension: deployedWith(readManifest(), new Date()),
+    extension: [
+      ...deployedWith(readManifest(), new Date()),
+      ...extInstant("writes-held-at", heldSince?.toISOString() ?? null),
+    ],
   });
   await create({
     resourceType: "Organization",

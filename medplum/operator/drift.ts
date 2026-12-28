@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { ADMINISTRATORS } from "@/platform/medplum/clients";
 import type { Identity } from "@/platform/medplum/clients";
-import { recordCode } from "@/platform/medplum/fhir";
+import { instantIn, recordCode, stringIn } from "@/platform/medplum/fhir";
 import { RECORD } from "@/platform/medplum/names";
 
 import {
@@ -164,8 +164,14 @@ async function checkRevision(server: OperatorServer) {
   if (revision === null || revisions.length !== 1) {
     return { findings: ["there is no single practice revision"], isHeld: false };
   }
+  const isUnproven =
+    stringIn(revision, "import-source") !== null &&
+    instantIn(revision, "import-verified-at") === null;
   return {
-    findings: isCurrent(revision) ? [] : ["deployed with other definitions than these"],
+    findings: [
+      ...(isCurrent(revision) ? [] : ["deployed with other definitions than these"]),
+      ...(isUnproven ? ["an import was begun and not yet found to agree with its export"] : []),
+    ],
     isHeld: heldSince(revision) !== null,
   };
 }

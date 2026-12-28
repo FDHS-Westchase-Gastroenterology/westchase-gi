@@ -47,7 +47,7 @@ records, billing and clinician profiles, and removes stranded @example.test auth
 const fakeStaff = () => ({
   operator: {
     id: "00000000-0000-4000-8000-000000000000",
-    email: "front.desk@preview.westchase.test",
+    email: "front.desk@mock.com",
   },
   clinicians: Object.fromEntries(
     clinicianRoster().map((c, i) => [

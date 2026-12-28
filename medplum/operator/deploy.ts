@@ -372,13 +372,17 @@ export async function holdWrites(server: OperatorServer, now: Date): Promise<str
   return at;
 }
 
+/** What stands on the revision only while writes are held. An import ends when the portal is used:
+ * from then on, the project and the export rightly say different things. */
+const UNTIL_OPEN = ["writes-held-at", "import-source", "import-verified-at"];
+
 /** Opens the practice for writes again. Whoever calls this has checked the project first. */
 export async function openWrites(server: OperatorServer): Promise<void> {
   const revision = await readRevision(server);
   if (heldSince(revision) === null) return;
   await server.update(revision, {
     ...revision,
-    extension: [...otherExtensions(revision, ["writes-held-at"])],
+    extension: [...otherExtensions(revision, UNTIL_OPEN)],
   });
 }
 

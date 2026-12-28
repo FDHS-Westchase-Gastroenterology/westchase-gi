@@ -33,6 +33,8 @@ export interface Client {
 interface Caller {
   readonly policy: AccessPolicy | undefined;
   readonly admin: boolean;
+  /** The record it signs in as. */
+  readonly author: string;
 }
 
 interface Session extends Caller {
@@ -129,13 +131,13 @@ export class LocalMedplum {
 
   /** Signs an identity in without credentials and returns its access token. */
   tokenWith(policy: AccessPolicy | undefined, seconds = TOKEN_SECONDS): string {
-    return this.#open({ policy, admin: false }, seconds, null);
+    return this.#open({ policy, admin: false, author: "system" }, seconds, null);
   }
 
   #open(caller: Caller, seconds: number, loginId: string | null): string {
     const token = makeToken();
-    const { policy, admin } = caller;
-    this.#sessions.set(token, { policy, admin, loginId, expiresAt: Date.now() + seconds * 1000 });
+    const expiresAt = Date.now() + seconds * 1000;
+    this.#sessions.set(token, { ...caller, loginId, expiresAt });
     return token;
   }
 
@@ -185,9 +187,13 @@ export class LocalMedplum {
 
   async #clientWith(clientId: string, secret: string): Promise<Caller | null> {
     const client = this.#clients.get(clientId);
-    if (client === undefined) return this.accounts.clientOf(clientId, secret);
+    const author = `ClientApplication/${clientId}`;
+    if (client === undefined) {
+      const deployed = await this.accounts.clientOf(clientId, secret);
+      return deployed === null ? null : { ...deployed, author };
+    }
     return client.secret === secret
-      ? { policy: client.policy, admin: client.admin === true }
+      ? { policy: client.policy, admin: client.admin === true, author }
       : null;
   }
 
@@ -231,7 +237,7 @@ export class LocalMedplum {
       config: { transactions: this.transactions },
       body: text === "" ? undefined : isForm ? fromForm(text) : fromJson(text),
     };
-    const repository = new LocalRepository(this.store, effective(caller));
+    const repository = new LocalRepository(this.store, effective(caller), caller.author);
     if (url.pathname === "/fhir/R4/Appointment/$find") {
       const found = await findOpenings(url.searchParams, {
         read: async (reference) => repository.readReference({ reference }),

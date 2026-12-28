@@ -9,6 +9,7 @@ import { connectAs, credentialNames } from "@/platform/medplum/clients";
 import { FhirReader } from "@/platform/medplum/search";
 import { medplumBaseUrl, requiredSetting, setting } from "@/platform/medplum/settings";
 
+import { importExport, inspectExport, reconcileExport } from "../importer/move";
 import { runCanary } from "./canary";
 import { definitionsDigest, readManifest, readSettings } from "./definitions";
 import {
@@ -50,13 +51,19 @@ Access
   revoke NAME                    End the access of an identity or of an unknown client
   administrator --email E --name N     Invite the first administrator, or let the only one start over
 
+The former portal's records (DIR is an export of its database)
+  inspect DIR                    Read the export and try the import inside this process
+  import DIR                     Fill the project as importer while writes are held, or go on with
+                                 an import that stopped, and compare the two
+  reconcile DIR                  Only compare the project with the export
+
 Records (as records-custodian, for the administrator with the id ADMIN)
   retention                      What the retention rules would apply to today, by id
   hold-request ID --admin ADMIN --reason TEXT       Place a legal hold
   release-request ID --admin ADMIN --reason TEXT    Release it
   dispose-request ID --admin ADMIN --authorization REF   Empty a request before its time
 
-Settings: MEDPLUM_BASE_URL and MEDPLUM_PROJECT_ID; MEDPLUM_OPERATOR_EMAIL, _PASSWORD and _CODE for
+Settings: APP_ENV, MEDPLUM_BASE_URL and MEDPLUM_PROJECT_ID; MEDPLUM_OPERATOR_EMAIL, _PASSWORD and _CODE for
 the server's administrator; the credentials of the identity a command works as.
 `;
 
@@ -279,6 +286,9 @@ const COMMANDS: Readonly<Record<string, (request: Request) => Promise<boolean> |
     print(result.ok ? "the account worker sends the link next" : `refused: ${result.code}`);
     return result.ok;
   },
+  inspect: async ({ subject, print }) => inspectExport(needed(subject, "a folder"), print),
+  import: async ({ subject, print }) => importExport(needed(subject, "a folder"), print),
+  reconcile: async ({ subject, print }) => reconcileExport(needed(subject, "a folder"), print),
   async retention({ print }) {
     const reader = new FhirReader(await connectAs("records-custodian"));
     const { unconverted, converted, held, unclassified, audits } = await previewRetention(

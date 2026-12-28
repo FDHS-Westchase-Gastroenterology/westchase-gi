@@ -332,6 +332,7 @@ export async function startEmptyServer(): Promise<EmptyServer> {
   forgetServiceTokens();
   forgetRevision();
   Object.assign(process.env, SETTINGS);
+  resetTables();
   const pinned = process.env.MEDPLUM_TEST_BASE_URL;
   if (pinned === undefined) {
     const server = new LocalMedplum();
@@ -354,7 +355,10 @@ export async function startEmptyServer(): Promise<EmptyServer> {
   return { url: baseUrl, operator };
 }
 
-export async function startMedplum(): Promise<TestMedplum> {
+/** A project that its operator just deployed, or whatever `fill` makes of it. */
+export async function startMedplum(
+  fill: (create: Create) => Promise<void> = async (create) => seedProject(create),
+): Promise<TestMedplum> {
   fault = null;
   local = null;
   forgetServiceTokens();
@@ -365,7 +369,7 @@ export async function startMedplum(): Promise<TestMedplum> {
   baseUrl = pinned ?? LOCAL_URL;
   process.env.MEDPLUM_BASE_URL = baseUrl;
   const { records, tokenWith } = pinned === undefined ? localProject() : await realProject(pinned);
-  await seedProject(records.create);
+  await fill(records.create);
   await Promise.all(ROLE_POLICIES.map(async (name) => records.create(policyFor(name))));
   return {
     records,

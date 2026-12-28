@@ -156,13 +156,16 @@ function conforming<T extends Resource>(resource: T, held: boolean): T {
 export class LocalRepository extends MemoryRepository {
   readonly #shared: LocalStore;
   readonly #policy: AccessPolicy | undefined;
+  readonly #author: { readonly reference: string };
   /** The shared store, or this repository's own copy of it while its transaction runs. */
   #store: LocalStore;
 
-  /** `policy` is what the identity may do; without one it may do everything. */
-  constructor(store: LocalStore, policy?: AccessPolicy) {
+  /** `policy` is what the identity may do; without one it may do everything. `author` is the
+   * record it signs in as, which the server puts on whatever it writes. */
+  constructor(store: LocalStore, policy?: AccessPolicy, author = "system") {
     super();
     loadDefinitions();
+    this.#author = { reference: author };
     this.#shared = store;
     this.#store = store;
     this.#policy = policy;
@@ -202,6 +205,10 @@ export class LocalRepository extends MemoryRepository {
    */
   #isHeld(resource: Resource): boolean {
     return this.#policy !== undefined || resource.meta?.profile !== undefined;
+  }
+
+  #signed<T extends Resource>(resource: T): T {
+    return { ...resource, meta: { ...resource.meta, author: this.#author } };
   }
 
   #allowing(interaction: AccessPolicyInteraction, resource: Resource): AccessPolicyResource {
@@ -246,7 +253,7 @@ export class LocalRepository extends MemoryRepository {
         this.#isHeld(resource),
       );
       if (!replaces) this.#constrained(this.#allowing("create", named), undefined, named);
-      return super.createResource(named, options, replaces);
+      return super.createResource(this.#signed(named), options, replaces);
     });
   }
 
@@ -270,7 +277,7 @@ export class LocalRepository extends MemoryRepository {
       if (deepEquals(before, { ...resource, meta: { ...before.meta, ...resource.meta } })) {
         return this.readResource<WithId<T>>(resourceType, id);
       }
-      return super.updateResource(resource, options);
+      return super.updateResource(this.#signed(resource), options);
     });
   }
 
