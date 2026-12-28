@@ -2,7 +2,7 @@
 
 import {
   Field as FieldPrimitive,
-  FieldControl as FieldControlPrimitive,
+  FieldControl,
   FieldDescription as FieldDescriptionPrimitive,
   FieldError as FieldErrorPrimitive,
   FieldGroup as FieldGroupPrimitive,
@@ -15,6 +15,7 @@ import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
+import { classed } from "./classed";
 import { labelRecipe } from "./label-recipe";
 
 /*
@@ -28,17 +29,10 @@ import { labelRecipe } from "./label-recipe";
  * body weight because a leading icon carries its emphasis.
  */
 
-function FieldSet({ className, ...props }: ComponentProps<typeof FieldSetPrimitive>) {
-  return (
-    <FieldSetPrimitive
-      className={cn(
-        "flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+const FieldSet = classed(
+  FieldSetPrimitive,
+  "flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
+);
 
 function FieldLegend({
   className,
@@ -57,17 +51,10 @@ function FieldLegend({
   );
 }
 
-function FieldGroup({ className, ...props }: ComponentProps<typeof FieldGroupPrimitive>) {
-  return (
-    <FieldGroupPrimitive
-      className={cn(
-        "group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+const FieldGroup = classed(
+  FieldGroupPrimitive,
+  "group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4",
+);
 
 function Field({ className, ...props }: ComponentProps<typeof FieldPrimitive>) {
   return (
@@ -83,18 +70,10 @@ function Field({ className, ...props }: ComponentProps<typeof FieldPrimitive>) {
   );
 }
 
-function FieldLabel({ className, ...props }: ComponentProps<typeof FieldLabelPrimitive>) {
-  return (
-    <FieldLabelPrimitive
-      className={cn(
-        labelRecipe,
-        "group/field-label peer/field-label w-fit leading-snug group-data-disabled/field:opacity-50",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+const FieldLabel = classed(FieldLabelPrimitive, [
+  labelRecipe,
+  "group/field-label peer/field-label w-fit leading-snug group-data-disabled/field:opacity-50",
+]);
 
 const fieldDescriptionVariants = cva(
   [
@@ -114,11 +93,6 @@ const fieldDescriptionVariants = cva(
     },
   },
 );
-
-/** A native control the kit has no part for, like a `<select>`. */
-function FieldControl(props: ComponentProps<typeof FieldControlPrimitive>) {
-  return <FieldControlPrimitive {...props} />;
-}
 
 function FieldDescription({
   className,
@@ -167,6 +141,7 @@ function FieldError({
 }
 
 export {
+  /** A native control the kit has no part for, like a `<select>`. */
   FieldControl,
   Field,
   FieldLabel,

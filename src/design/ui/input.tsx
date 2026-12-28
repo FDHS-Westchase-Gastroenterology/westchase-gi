@@ -14,9 +14,8 @@ function Input({
   return <InputPrimitive className={cn(inputVariants({ motion }), className)} {...props} />;
 }
 
-/** The ui-sdk Input with no recipe, for a field its own screen's stylesheet paints. */
-function PlainInput(props: ComponentProps<typeof InputPrimitive>) {
-  return <InputPrimitive {...props} />;
-}
-
-export { Input, PlainInput };
+export {
+  Input,
+  /** The ui-sdk Input with no recipe, for a field its own screen's stylesheet paints. */
+  InputPrimitive as PlainInput,
+};

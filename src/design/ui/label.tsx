@@ -1,9 +1,8 @@
 "use client";
 
 import { Label as LabelPrimitive } from "@ui-sdk/react/label";
-import { cn } from "cn";
-import type { ComponentProps } from "react";
 
+import { classed } from "./classed";
 import { labelRecipe } from "./label-recipe";
 
 /*
@@ -12,8 +11,6 @@ import { labelRecipe } from "./label-recipe";
  * (ui/field.tsx).
  */
 
-function Label({ className, ...props }: ComponentProps<typeof LabelPrimitive>) {
-  return <LabelPrimitive className={cn(labelRecipe, className)} {...props} />;
-}
+const Label = classed(LabelPrimitive, labelRecipe);
 
 export { Label };

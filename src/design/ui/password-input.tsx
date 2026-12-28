@@ -10,6 +10,7 @@ import type { ComponentProps } from "react";
 
 import { Eye, EyeOff } from "@/design/icons";
 
+import { classed } from "./classed";
 import { inputVariants } from "./input-variants";
 
 /*
@@ -18,22 +19,13 @@ import { inputVariants } from "./input-variants";
  * form, resetting it or leaving the page hides the password again.
  */
 
-function PasswordInput({ className, ...props }: ComponentProps<typeof PasswordInputPrimitive>) {
-  return <PasswordInputPrimitive className={cn("relative", className)} {...props} />;
-}
+const PasswordInput = classed(PasswordInputPrimitive, "relative");
 
-function PasswordInputControl({
-  className,
-  ...props
-}: ComponentProps<typeof PasswordInputControlPrimitive>) {
-  return (
-    <PasswordInputControlPrimitive
-      // Edge draws its own reveal button; ours replaces it.
-      className={cn(inputVariants(), "pe-12 [&::-ms-reveal]:hidden", className)}
-      {...props}
-    />
-  );
-}
+const PasswordInputControl = classed(PasswordInputControlPrimitive, [
+  inputVariants(),
+  // Edge draws its own reveal button; ours replaces it.
+  "pe-12 [&::-ms-reveal]:hidden",
+]);
 
 function PasswordInputToggle({
   className,

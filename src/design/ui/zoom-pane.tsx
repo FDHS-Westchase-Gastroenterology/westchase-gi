@@ -1,7 +1,6 @@
 "use client";
 
 import { createParts } from "@ui-sdk/react/primitive";
-import type { ComponentProps } from "react";
 
 import { zoomView } from "./zoom-view";
 
@@ -19,7 +18,7 @@ import { zoomView } from "./zoom-view";
  */
 
 const {
-  Root,
+  Root: ZoomPane,
   Frame: ZoomPaneFrame,
   Picture: ZoomPanePicture,
   ZoomIn: ZoomPaneIn,
@@ -33,9 +32,5 @@ const {
   zoomOut: "button",
   reset: "button",
 });
-
-function ZoomPane(props: ComponentProps<typeof Root>) {
-  return <Root {...props} />;
-}
 
 export { ZoomPane, ZoomPaneFrame, ZoomPaneIn, ZoomPaneOut, ZoomPanePicture, ZoomPaneReset };

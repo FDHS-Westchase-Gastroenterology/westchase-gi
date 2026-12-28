@@ -3,26 +3,26 @@
 import {
   AlertDialog as AlertDialogPrimitive,
   AlertDialogBackdrop as AlertDialogBackdropPrimitive,
-  AlertDialogClose as AlertDialogClosePrimitive,
+  AlertDialogClose,
   AlertDialogContent as AlertDialogContentPrimitive,
-  AlertDialogDescription as AlertDialogDescriptionPrimitive,
-  AlertDialogTitle as AlertDialogTitlePrimitive,
+  AlertDialogDescription,
+  AlertDialogTitle,
 } from "@ui-sdk/react/alert-dialog";
 import {
   Dialog as DialogPrimitive,
   DialogBackdrop as DialogBackdropPrimitive,
-  DialogClose as DialogClosePrimitive,
+  DialogClose,
   DialogContent as DialogContentPrimitive,
-  DialogDescription as DialogDescriptionPrimitive,
-  DialogTitle as DialogTitlePrimitive,
-  DialogTrigger as DialogTriggerPrimitive,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
 } from "@ui-sdk/react/dialog";
 import {
   Drawer as DrawerPrimitive,
-  DrawerClose as DrawerClosePrimitive,
+  DrawerClose,
   DrawerContent as DrawerContentPrimitive,
-  DrawerTitle as DrawerTitlePrimitive,
-  DrawerTrigger as DrawerTriggerPrimitive,
+  DrawerTitle,
+  DrawerTrigger,
 } from "@ui-sdk/react/drawer";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
@@ -50,10 +50,6 @@ function Dialog(props: ComponentProps<typeof DialogPrimitive>) {
   return <KeyedRoot root={DialogPrimitive} dialog props={props} />;
 }
 
-function DialogTrigger(props: ComponentProps<typeof DialogTriggerPrimitive>) {
-  return <DialogTriggerPrimitive {...props} />;
-}
-
 function DialogBackdrop({ className, ...props }: ComponentProps<typeof DialogBackdropPrimitive>) {
   const instant = useInstant();
   return (
@@ -74,18 +70,6 @@ function DialogContent<Payload = unknown>({
       {...props}
     />
   );
-}
-
-function DialogTitle(props: ComponentProps<typeof DialogTitlePrimitive>) {
-  return <DialogTitlePrimitive {...props} />;
-}
-
-function DialogDescription(props: ComponentProps<typeof DialogDescriptionPrimitive>) {
-  return <DialogDescriptionPrimitive {...props} />;
-}
-
-function DialogClose(props: ComponentProps<typeof DialogClosePrimitive>) {
-  return <DialogClosePrimitive {...props} />;
 }
 
 function AlertDialog(props: ComponentProps<typeof AlertDialogPrimitive>) {
@@ -120,24 +104,8 @@ function AlertDialogContent<Payload = unknown>({
   );
 }
 
-function AlertDialogTitle(props: ComponentProps<typeof AlertDialogTitlePrimitive>) {
-  return <AlertDialogTitlePrimitive {...props} />;
-}
-
-function AlertDialogDescription(props: ComponentProps<typeof AlertDialogDescriptionPrimitive>) {
-  return <AlertDialogDescriptionPrimitive {...props} />;
-}
-
-function AlertDialogClose(props: ComponentProps<typeof AlertDialogClosePrimitive>) {
-  return <AlertDialogClosePrimitive {...props} />;
-}
-
 function Drawer(props: ComponentProps<typeof DrawerPrimitive>) {
   return <KeyedRoot root={DrawerPrimitive} dialog props={props} />;
-}
-
-function DrawerTrigger(props: ComponentProps<typeof DrawerTriggerPrimitive>) {
-  return <DrawerTriggerPrimitive {...props} />;
 }
 
 function DrawerContent<Payload = unknown>(
@@ -145,14 +113,6 @@ function DrawerContent<Payload = unknown>(
 ) {
   const instant = useInstant();
   return <DrawerContentPrimitive<Payload> {...instant} {...props} />;
-}
-
-function DrawerTitle(props: ComponentProps<typeof DrawerTitlePrimitive>) {
-  return <DrawerTitlePrimitive {...props} />;
-}
-
-function DrawerClose(props: ComponentProps<typeof DrawerClosePrimitive>) {
-  return <DrawerClosePrimitive {...props} />;
 }
 
 export {

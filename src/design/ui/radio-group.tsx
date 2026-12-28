@@ -1,8 +1,8 @@
 "use client";
 
 import { RadioGroup as RadioGroupPrimitive, Radio as RadioPrimitive } from "@ui-sdk/react/radio";
-import { cn } from "cn";
-import type { ComponentProps } from "react";
+
+import { classed } from "./classed";
 
 /*
  * The ui-sdk RadioGroup: one choice among a few that are all visible at once
@@ -30,15 +30,8 @@ const radioClasses = [
   "transition-[box-shadow] duration-[var(--motion-micro-duration)] ease-[var(--motion-exit)]",
 ];
 
-function RadioGroup<T extends string>({
-  className,
-  ...props
-}: ComponentProps<typeof RadioGroupPrimitive<T>>) {
-  return <RadioGroupPrimitive<T> className={cn("grid w-full gap-2", className)} {...props} />;
-}
+const RadioGroup = classed(RadioGroupPrimitive, "grid w-full gap-2");
 
-function Radio({ className, ...props }: ComponentProps<typeof RadioPrimitive>) {
-  return <RadioPrimitive className={cn(radioClasses, className)} {...props} />;
-}
+const Radio = classed(RadioPrimitive, radioClasses);
 
 export { Radio, RadioGroup };

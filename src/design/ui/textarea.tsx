@@ -1,6 +1,6 @@
 import { Textarea as TextareaPrimitive } from "@ui-sdk/react/textarea";
-import { cn } from "cn";
-import type { ComponentProps } from "react";
+
+import { classed } from "./classed";
 
 /*
  * The ui-sdk Textarea in the same committed field recipe as Input (white
@@ -26,8 +26,6 @@ const textareaClasses = [
   "transition-[border-color,box-shadow] duration-200 ease-[ease]",
 ];
 
-function Textarea({ className, ...props }: ComponentProps<typeof TextareaPrimitive>) {
-  return <TextareaPrimitive className={cn(textareaClasses, className)} {...props} />;
-}
+const Textarea = classed(TextareaPrimitive, textareaClasses);
 
 export { Textarea };

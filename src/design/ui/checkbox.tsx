@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  CheckboxGroup as CheckboxGroupPrimitive,
+  CheckboxGroup,
   CheckboxIndicator,
   Checkbox as CheckboxPrimitive,
 } from "@ui-sdk/react/checkbox";
@@ -49,9 +49,8 @@ function Checkbox({ className, ...props }: ComponentProps<typeof CheckboxPrimiti
   );
 }
 
-/** Checkboxes sharing one list of values; the one marked `parent` checks them all. */
-function CheckboxGroup(props: ComponentProps<typeof CheckboxGroupPrimitive>) {
-  return <CheckboxGroupPrimitive {...props} />;
-}
-
-export { Checkbox, CheckboxGroup };
+export {
+  Checkbox,
+  /** Checkboxes sharing one list of values; the one marked `parent` checks them all. */
+  CheckboxGroup,
+};

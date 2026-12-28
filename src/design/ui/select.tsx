@@ -14,6 +14,8 @@ import { cn } from "cn";
 import { Check, ChevronDown } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
+import { classed } from "./classed";
+
 /* A field whose answer is one of a short list: the ui-sdk Select in the
    committed field recipe. Pass the root the list as `items`, so the trigger
    shows a label before the list has ever opened, and render the same list
@@ -49,9 +51,7 @@ function SelectTrigger({
   );
 }
 
-function SelectValue({ className, ...props }: ComponentProps<typeof SelectValuePrimitive>) {
-  return <SelectValuePrimitive className={cn("flex-1 truncate", className)} {...props} />;
-}
+const SelectValue = classed(SelectValuePrimitive, "flex-1 truncate");
 
 function SelectContent({
   className,

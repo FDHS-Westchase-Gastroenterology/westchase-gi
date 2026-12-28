@@ -10,6 +10,8 @@ import {
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
+import { classed } from "./classed";
+
 /*
  * The ui-sdk ScrollArea: the browser scrolls, and the rail is drawn to match.
  * The viewport is its own part because a consumer needs the real scrolling
@@ -25,20 +27,10 @@ function ScrollArea({ className, ...props }: ComponentProps<typeof ScrollAreaPri
   return <ScrollAreaPrimitive type="auto" className={cn("relative", className)} {...props} />;
 }
 
-function ScrollAreaViewport({
-  className,
-  ...props
-}: ComponentProps<typeof ScrollAreaViewportPrimitive>) {
-  return (
-    <ScrollAreaViewportPrimitive
-      className={cn(
-        "size-full rounded-[inherit] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+const ScrollAreaViewport = classed(
+  ScrollAreaViewportPrimitive,
+  "size-full rounded-[inherit] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1",
+);
 
 /* A wheel over the rail stays in the list at either end, the way the
    viewport's `overscroll-behavior: contain` keeps one over the rows. Native
@@ -72,13 +64,6 @@ function ScrollAreaScrollbar({
   );
 }
 
-function ScrollAreaThumb({ className, ...props }: ComponentProps<typeof ScrollAreaThumbPrimitive>) {
-  return (
-    <ScrollAreaThumbPrimitive
-      className={cn("relative flex-1 rounded-full bg-border", className)}
-      {...props}
-    />
-  );
-}
+const ScrollAreaThumb = classed(ScrollAreaThumbPrimitive, "relative flex-1 rounded-full bg-border");
 
 export { ScrollArea, ScrollAreaContent, ScrollAreaScrollbar, ScrollAreaThumb, ScrollAreaViewport };

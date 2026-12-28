@@ -1,6 +1,8 @@
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
+import { classedTag } from "./classed";
+
 /* A table in the portal's audit recipe: line-bordered rows, uppercase
  * muted headers, px-5 rhythm. Server-safe on purpose (plain elements, no
  * client hooks). Consumers own their scroll wrappers (a focusable region
@@ -9,42 +11,17 @@ import type { ComponentProps } from "react";
  * to `scope="col"` because every header in both products labels a
  * column; a row header passes `scope="row"`. */
 
-function Table({ className, ...props }: ComponentProps<"table">) {
-  return (
-    <table
-      data-slot="table"
-      className={cn("w-full caption-bottom text-left text-[0.9rem]", className)}
-      {...props}
-    />
-  );
-}
+const Table = classedTag("table", "table", "w-full caption-bottom text-left text-[0.9rem]");
 
-function TableHeader({ className, ...props }: ComponentProps<"thead">) {
-  return (
-    <thead
-      data-slot="table-header"
-      className={cn(
-        "text-[0.8rem] tracking-[0.06em] text-muted-ink uppercase [&_tr]:border-b",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+const TableHeader = classedTag(
+  "thead",
+  "table-header",
+  "text-[0.8rem] tracking-[0.06em] text-muted-ink uppercase [&_tr]:border-b",
+);
 
-function TableBody({ className, ...props }: ComponentProps<"tbody">) {
-  return (
-    <tbody
-      data-slot="table-body"
-      className={cn("[&_tr:last-child]:border-0", className)}
-      {...props}
-    />
-  );
-}
+const TableBody = classedTag("tbody", "table-body", "[&_tr:last-child]:border-0");
 
-function TableRow({ className, ...props }: ComponentProps<"tr">) {
-  return <tr data-slot="table-row" className={cn("border-b border-line", className)} {...props} />;
-}
+const TableRow = classedTag("tr", "table-row", "border-b border-line");
 
 function TableHead({ className, scope = "col", ...props }: ComponentProps<"th">) {
   return (
@@ -57,10 +34,6 @@ function TableHead({ className, scope = "col", ...props }: ComponentProps<"th">)
   );
 }
 
-function TableCell({ className, ...props }: ComponentProps<"td">) {
-  return (
-    <td data-slot="table-cell" className={cn("px-5 py-3 align-middle", className)} {...props} />
-  );
-}
+const TableCell = classedTag("td", "table-cell", "px-5 py-3 align-middle");
 
 export { Table, TableHeader, TableBody, TableHead, TableRow, TableCell };

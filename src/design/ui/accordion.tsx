@@ -1,14 +1,14 @@
 "use client";
 
 import {
-  Accordion as AccordionPrimitive,
+  Accordion,
   AccordionHeader,
-  AccordionItem as AccordionItemPrimitive,
+  AccordionItem,
   AccordionPanel as AccordionPanelPrimitive,
   AccordionTrigger,
 } from "@ui-sdk/react/accordion";
-import { cn } from "cn";
-import type { ComponentProps } from "react";
+
+import { classed } from "./classed";
 
 /*
  * The ui-sdk Accordion: a list of headed rows that open in place, such as
@@ -18,27 +18,12 @@ import type { ComponentProps } from "react";
  *
  * The panel moves the way a Collapsible's does (ui/collapsible.tsx).
  */
-const panelClasses = [
+const AccordionPanel = classed(AccordionPanelPrimitive, [
   "overflow-hidden",
-  // Motion
   "h-(--accordion-panel-height) transition-[height]",
   "duration-(--motion-base-duration) ease-(--motion-standard)",
   "data-starting-style:h-0 data-ending-style:h-0",
   "data-ending-style:duration-(--motion-fast-duration)",
-];
-
-function Accordion<Value extends string = string>(
-  props: ComponentProps<typeof AccordionPrimitive<Value>>,
-) {
-  return <AccordionPrimitive<Value> {...props} />;
-}
-
-function AccordionItem(props: ComponentProps<typeof AccordionItemPrimitive>) {
-  return <AccordionItemPrimitive {...props} />;
-}
-
-function AccordionPanel({ className, ...props }: ComponentProps<typeof AccordionPanelPrimitive>) {
-  return <AccordionPanelPrimitive className={cn(panelClasses, className)} {...props} />;
-}
+]);
 
 export { Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger };

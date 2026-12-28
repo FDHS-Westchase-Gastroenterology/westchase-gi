@@ -4,7 +4,7 @@ import {
   Tooltip as TooltipPrimitive,
   TooltipArrow as TooltipArrowPrimitive,
   TooltipContent as TooltipContentPrimitive,
-  TooltipTrigger as TooltipTriggerPrimitive,
+  TooltipTrigger,
 } from "@ui-sdk/react/tooltip";
 import type { TooltipContentState } from "@ui-sdk/react/tooltip";
 import { cn } from "cn";
@@ -53,10 +53,6 @@ const arrowVariants = [
 
 function Tooltip(props: ComponentProps<typeof TooltipPrimitive>) {
   return <KeyedRoot root={TooltipPrimitive} props={props} />;
-}
-
-function TooltipTrigger(props: ComponentProps<typeof TooltipTriggerPrimitive>) {
-  return <TooltipTriggerPrimitive {...props} />;
 }
 
 /** `children` may read the payload of the trigger that opened a shared tooltip. */

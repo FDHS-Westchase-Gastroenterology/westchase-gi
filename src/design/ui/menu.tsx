@@ -11,7 +11,7 @@ import {
   MenuRadioGroup as MenuRadioGroupPrimitive,
   MenuRadioItem as MenuRadioItemPrimitive,
   MenuSeparator as MenuSeparatorPrimitive,
-  MenuTrigger as MenuTriggerPrimitive,
+  MenuTrigger,
 } from "@ui-sdk/react/menu";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
@@ -20,6 +20,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { Check } from "@/design/icons";
 
+import { classed } from "./classed";
 import { useInstant } from "./keyed-popup";
 import { KeyedRoot } from "./keyed-root";
 
@@ -76,10 +77,6 @@ function Menu(props: ComponentProps<typeof MenuPrimitive>) {
   return <KeyedRoot root={MenuPrimitive} props={props} />;
 }
 
-function MenuTrigger(props: ComponentProps<typeof MenuTriggerPrimitive>) {
-  return <MenuTriggerPrimitive {...props} />;
-}
-
 function MenuContent({
   className,
   sideOffset = 6,
@@ -96,18 +93,12 @@ function MenuContent({
   );
 }
 
-function MenuGroup({ className, ...props }: ComponentProps<typeof MenuGroupPrimitive>) {
-  return <MenuGroupPrimitive className={cn("flex flex-col gap-0.5", className)} {...props} />;
-}
+const MenuGroup = classed(MenuGroupPrimitive, "flex flex-col gap-0.5");
 
-function MenuGroupLabel({ className, ...props }: ComponentProps<typeof MenuGroupLabelPrimitive>) {
-  return (
-    <MenuGroupLabelPrimitive
-      className={cn("px-2.5 pt-1.5 pb-1 text-[0.75rem] leading-4 text-muted-ink", className)}
-      {...props}
-    />
-  );
-}
+const MenuGroupLabel = classed(
+  MenuGroupLabelPrimitive,
+  "px-2.5 pt-1.5 pb-1 text-[0.75rem] leading-4 text-muted-ink",
+);
 
 const menuItemVariants = cva(itemClasses, {
   variants: {
@@ -161,14 +152,7 @@ function MenuCheckboxItem({
   );
 }
 
-function MenuRadioGroup<Value extends string = string>({
-  className,
-  ...props
-}: ComponentProps<typeof MenuRadioGroupPrimitive<Value>>) {
-  return (
-    <MenuRadioGroupPrimitive<Value> className={cn("flex flex-col gap-0.5", className)} {...props} />
-  );
-}
+const MenuRadioGroup = classed(MenuRadioGroupPrimitive, "flex flex-col gap-0.5");
 
 function MenuRadioItem({
   className,
@@ -186,11 +170,7 @@ function MenuRadioItem({
   );
 }
 
-function MenuSeparator({ className, ...props }: ComponentProps<typeof MenuSeparatorPrimitive>) {
-  return (
-    <MenuSeparatorPrimitive className={cn("h-px shrink-0 bg-slate-200", className)} {...props} />
-  );
-}
+const MenuSeparator = classed(MenuSeparatorPrimitive, "h-px shrink-0 bg-slate-200");
 
 export {
   Menu,

@@ -2,15 +2,16 @@
 
 import {
   NavigationMenuContent as NavigationMenuContentPrimitive,
-  NavigationMenuItem as NavigationMenuItemPrimitive,
-  NavigationMenuLink as NavigationMenuLinkPrimitive,
+  NavigationMenuItem,
+  NavigationMenuLink,
   NavigationMenuList as NavigationMenuListPrimitive,
   NavigationMenu as NavigationMenuPrimitive,
-  NavigationMenuTrigger as NavigationMenuTriggerPrimitive,
+  NavigationMenuTrigger,
 } from "@ui-sdk/react/navigation-menu";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
+import { classed } from "./classed";
 import { KeyedPopup, useInstant, useKeyedPopup } from "./keyed-popup";
 
 /*
@@ -46,22 +47,7 @@ function NavigationMenu({
   );
 }
 
-function NavigationMenuList({
-  className,
-  ...props
-}: ComponentProps<typeof NavigationMenuListPrimitive>) {
-  return (
-    <NavigationMenuListPrimitive className={cn("flex items-center gap-1", className)} {...props} />
-  );
-}
-
-function NavigationMenuItem(props: ComponentProps<typeof NavigationMenuItemPrimitive>) {
-  return <NavigationMenuItemPrimitive {...props} />;
-}
-
-function NavigationMenuTrigger(props: ComponentProps<typeof NavigationMenuTriggerPrimitive>) {
-  return <NavigationMenuTriggerPrimitive {...props} />;
-}
+const NavigationMenuList = classed(NavigationMenuListPrimitive, "flex items-center gap-1");
 
 function NavigationMenuContent({
   className,
@@ -92,10 +78,6 @@ function NavigationMenuContent({
       {...props}
     />
   );
-}
-
-function NavigationMenuLink(props: ComponentProps<typeof NavigationMenuLinkPrimitive>) {
-  return <NavigationMenuLinkPrimitive {...props} />;
 }
 
 export {

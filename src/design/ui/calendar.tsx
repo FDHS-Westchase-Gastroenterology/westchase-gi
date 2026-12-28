@@ -4,9 +4,9 @@ import {
   Calendar as CalendarPrimitive,
   CalendarDay as CalendarDayPrimitive,
   CalendarGrid as CalendarGridPrimitive,
-  CalendarHeading as CalendarHeadingPrimitive,
-  CalendarNext as CalendarNextPrimitive,
-  CalendarPrevious as CalendarPreviousPrimitive,
+  CalendarHeading,
+  CalendarNext,
+  CalendarPrevious,
   CalendarWeekday as CalendarWeekdayPrimitive,
   CalendarWeekdays as CalendarWeekdaysPrimitive,
   CalendarWeeks as CalendarWeeksPrimitive,
@@ -14,6 +14,8 @@ import {
 import { cn } from "cn";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { ComponentProps } from "react";
+
+import { classed, classedTag } from "./classed";
 
 /*
  * A month of days, on the ui-sdk Calendar: the booking month (issue #344)
@@ -45,21 +47,6 @@ function Calendar({ className, ...props }: ComponentProps<typeof CalendarPrimiti
   );
 }
 
-/** The month's name between its two steps. */
-function CalendarHeader({ className, ...props }: ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="calendar-header"
-      className={cn("flex w-full items-center justify-between gap-1", className)}
-      {...props}
-    >
-      <CalendarPrevious />
-      <CalendarHeading />
-      <CalendarNext />
-    </div>
-  );
-}
-
 const stepClasses = [
   "inline-flex size-(--cell-size) shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding p-0",
   "outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
@@ -69,44 +56,22 @@ const stepClasses = [
   "[&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 rtl:[&_svg]:rotate-180",
 ];
 
-function CalendarPrevious({
-  className,
-  children,
-  ...props
-}: ComponentProps<typeof CalendarPreviousPrimitive>) {
+/** The month's name between its two steps. */
+function CalendarHeader() {
   return (
-    <CalendarPreviousPrimitive className={cn(stepClasses, className)} {...props}>
-      {children ?? <ChevronLeftIcon aria-hidden="true" />}
-    </CalendarPreviousPrimitive>
+    <div data-slot="calendar-header" className="flex w-full items-center justify-between gap-1">
+      <CalendarPrevious className={cn(stepClasses)}>
+        <ChevronLeftIcon aria-hidden="true" />
+      </CalendarPrevious>
+      <CalendarHeading className="text-sm font-medium text-inherit select-none" />
+      <CalendarNext className={cn(stepClasses)}>
+        <ChevronRightIcon aria-hidden="true" />
+      </CalendarNext>
+    </div>
   );
 }
 
-function CalendarNext({
-  className,
-  children,
-  ...props
-}: ComponentProps<typeof CalendarNextPrimitive>) {
-  return (
-    <CalendarNextPrimitive className={cn(stepClasses, className)} {...props}>
-      {children ?? <ChevronRightIcon aria-hidden="true" />}
-    </CalendarNextPrimitive>
-  );
-}
-
-function CalendarHeading({ className, ...props }: ComponentProps<typeof CalendarHeadingPrimitive>) {
-  return (
-    <CalendarHeadingPrimitive
-      className={cn("text-sm font-medium text-inherit select-none", className)}
-      {...props}
-    />
-  );
-}
-
-function CalendarGrid({ className, ...props }: ComponentProps<typeof CalendarGridPrimitive>) {
-  return (
-    <CalendarGridPrimitive className={cn("mt-4 w-full border-collapse", className)} {...props} />
-  );
-}
+const CalendarGrid = classed(CalendarGridPrimitive, "mt-4 w-full border-collapse");
 
 function CalendarWeekdays({
   className,
@@ -120,32 +85,12 @@ function CalendarWeekdays({
   );
 }
 
-function CalendarWeekday({ className, ...props }: ComponentProps<typeof CalendarWeekdayPrimitive>) {
-  return (
-    <CalendarWeekdayPrimitive
-      className={cn(
-        "flex-1 rounded-(--cell-radius) text-[0.8rem] font-normal text-muted-foreground select-none",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+const CalendarWeekday = classed(
+  CalendarWeekdayPrimitive,
+  "flex-1 rounded-(--cell-radius) text-[0.8rem] font-normal text-muted-foreground select-none",
+);
 
-function CalendarWeeks({
-  className,
-  children,
-  ...props
-}: ComponentProps<typeof CalendarWeeksPrimitive>) {
-  return (
-    <CalendarWeeksPrimitive
-      className={cn("[&>tr]:mt-2 [&>tr]:flex [&>tr]:w-full", className)}
-      {...props}
-    >
-      {children ?? ((cell) => <CalendarDay key={cell.date} value={cell.date} />)}
-    </CalendarWeeksPrimitive>
-  );
-}
+const CalendarWeeks = classed(CalendarWeeksPrimitive, "[&>tr]:mt-2 [&>tr]:flex [&>tr]:w-full");
 
 function CalendarDay({
   className,
@@ -171,29 +116,20 @@ function CalendarDay({
 }
 
 /** What a day's cell draws, painted by the cell's state. */
-function CalendarDayFace({ className, ...props }: ComponentProps<"span">) {
-  return (
-    <span
-      data-slot="calendar-day-face"
-      className={cn(
-        "relative isolate z-10 flex aspect-square w-full min-w-(--cell-size) flex-col items-center justify-center gap-1 rounded-lg bg-clip-padding text-sm leading-none font-normal whitespace-nowrap",
-        "transition-[color,background-color,border-color,box-shadow,transform]",
-        "duration-(--motion-micro-duration) ease-(--motion-exit) group-active/day:translate-y-px",
-        "group-focus-visible/day:ring-3 group-focus-visible/day:ring-ring/50",
-        "group-data-disabled/day:pointer-events-none group-data-disabled/day:opacity-50",
-        "group-not-data-disabled/day:group-not-data-selected/day:group-hover/day:bg-muted",
-        "group-not-data-range-middle/day:group-data-selected/day:bg-primary",
-        "group-not-data-range-middle/day:group-data-selected/day:text-primary-foreground",
-        "group-data-range-start/day:rounded-(--cell-radius) group-data-range-end/day:rounded-(--cell-radius)",
-        "group-data-range-middle/day:rounded-none group-data-range-middle/day:bg-muted group-data-range-middle/day:text-foreground",
-        "group-first/day:group-data-range-middle/day:rounded-l-(--cell-radius)",
-        "group-last/day:group-data-range-middle/day:rounded-r-(--cell-radius)",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+const CalendarDayFace = classedTag("span", "calendar-day-face", [
+  "relative isolate z-10 flex aspect-square w-full min-w-(--cell-size) flex-col items-center justify-center gap-1 rounded-lg bg-clip-padding text-sm leading-none font-normal whitespace-nowrap",
+  "transition-[color,background-color,border-color,box-shadow,transform]",
+  "duration-(--motion-micro-duration) ease-(--motion-exit) group-active/day:translate-y-px",
+  "group-focus-visible/day:ring-3 group-focus-visible/day:ring-ring/50",
+  "group-data-disabled/day:pointer-events-none group-data-disabled/day:opacity-50",
+  "group-not-data-disabled/day:group-not-data-selected/day:group-hover/day:bg-muted",
+  "group-not-data-range-middle/day:group-data-selected/day:bg-primary",
+  "group-not-data-range-middle/day:group-data-selected/day:text-primary-foreground",
+  "group-data-range-start/day:rounded-(--cell-radius) group-data-range-end/day:rounded-(--cell-radius)",
+  "group-data-range-middle/day:rounded-none group-data-range-middle/day:bg-muted group-data-range-middle/day:text-foreground",
+  "group-first/day:group-data-range-middle/day:rounded-l-(--cell-radius)",
+  "group-last/day:group-data-range-middle/day:rounded-r-(--cell-radius)",
+]);
 
 export {
   Calendar,
