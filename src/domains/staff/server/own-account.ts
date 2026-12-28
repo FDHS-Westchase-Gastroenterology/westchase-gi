@@ -9,6 +9,7 @@ import type { AuditAction } from "@/domains/activity/contract/audit-actions";
 import { connectAs } from "@/platform/medplum/clients";
 import { answerCommand } from "@/platform/medplum/command";
 import type { CommandActor, CommandState } from "@/platform/medplum/command";
+import { intentOf } from "@/platform/medplum/command-signature";
 import { logFailure } from "@/platform/medplum/failure";
 import { FhirReader } from "@/platform/medplum/search";
 import type { Actor } from "@/platform/session/auth";
@@ -58,10 +59,7 @@ async function changeOwn({
       family: "own-account",
       actor,
       key: randomUUID(),
-      intent: {
-        signing: { label: "staff-command" },
-        fields: () => ({ actorId: subject, action, command: details }),
-      },
+      intent: intentOf({ label: "staff-command" }, { id: subject }, details, action),
       reply: outcomeSchema,
       allow: (member) => actor.kind === "service" || member !== null,
       refusals: { forbidden: "refused", conflict: "unavailable" },

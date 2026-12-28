@@ -10,9 +10,9 @@ import type { PatientCommandInput, PatientCommandOutcome } from "@/domains/patie
 import { readRequest, saveRequest } from "@/domains/requests/server/commands";
 import type { StoredRequest } from "@/domains/requests/server/request-task";
 import { fromAppointment, withoutRequest } from "@/domains/scheduling/server/records/visit-record";
-import { answerCommand } from "@/platform/medplum/command";
+import { answerWithCode, refuse } from "@/platform/medplum/command";
 import type { CommandState, Decision } from "@/platform/medplum/command";
-import type { CommandIntent } from "@/platform/medplum/command-signature";
+import { intentOf } from "@/platform/medplum/command-signature";
 import type { FhirReader } from "@/platform/medplum/search";
 import type { Actor } from "@/platform/session/auth";
 import { practiceDate } from "@/platform/time/week-calendar";
@@ -24,21 +24,9 @@ type Input = z.output<typeof patientCommandInputSchema>;
 type Command = Input["command"];
 type Failure = Extract<PatientCommandOutcome, { ok: false }>;
 
-const PATIENT_SIGNING = { label: "patient-command" } as const;
-
 /** What a patient command promises to be. */
-export const patientIntent = (actor: Pick<Actor, "id">, command: Command): CommandIntent => ({
-  signing: PATIENT_SIGNING,
-  fields: () => ({ actorId: actor.id, command }),
-});
-
-const refuse = (code: Failure["code"], currentVersion?: number) => ({
-  refuse: {
-    ok: false as const,
-    code,
-    ...(currentVersion === undefined ? {} : { currentVersion: String(currentVersion) }),
-  },
-});
+export const patientIntent = (actor: Pick<Actor, "id">, command: Command) =>
+  intentOf({ label: "patient-command" }, actor, command);
 
 /** The patient as they are now, or null when there is none with this id. */
 export async function readPatientRecord(
@@ -66,7 +54,7 @@ function changed(
   current: StoredPatient,
   command: Exclude<Command, { kind: "create" }>,
   at: string,
-): Omit<PatientRecord, "change"> | ReturnType<typeof refuse> {
+): Omit<PatientRecord, "change"> | { readonly refuse: Failure } {
   const { version, archivedAt } = current;
   if (String(version) !== command.expectedVersion) return refuse("stale_version", version);
   const editing = command.kind === "update" || command.kind === "link_request";
@@ -173,21 +161,15 @@ export async function executePatientCommand(
   const parsed = patientCommandInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_command" };
   const { idempotencyKey, command } = parsed.data;
-  return answerCommand(
-    {
-      identity: "patients",
-      family: "patient",
-      actor: { kind: "staff", id: actor.id },
-      key: idempotencyKey,
-      intent: patientIntent(actor, command),
-      reply: patientCommandOutcomeSchema,
-      allow: (member) => member !== null,
-      refusals: {
-        forbidden: { ok: false, code: "unauthorized" },
-        conflict: { ok: false, code: "idempotency_conflict" },
-      },
-      decide: async (state) => decide(state, command, reviewed),
-    },
-    { pending: { ok: false, code: "pending" }, unavailable: { ok: false, code: "unavailable" } },
-  );
+  return answerWithCode({
+    identity: "patients",
+    family: "patient",
+    actor: { kind: "staff", id: actor.id },
+    key: idempotencyKey,
+    intent: patientIntent(actor, command),
+    reply: patientCommandOutcomeSchema,
+    allow: (member) => member !== null,
+    refusals: { forbidden: "unauthorized", conflict: "idempotency_conflict" },
+    decide: async (state) => decide(state, command, reviewed),
+  });
 }

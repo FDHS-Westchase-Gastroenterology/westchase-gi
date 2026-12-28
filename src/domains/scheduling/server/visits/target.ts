@@ -1,8 +1,8 @@
 import type { VisitRecord } from "@/domains/scheduling/server/model";
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
+import { refuse } from "@/platform/medplum/command";
 import { practiceDate } from "@/platform/time/week-calendar";
 
-import { refuse } from "./visit-command";
 import type { Refusal, VisitCommand } from "./visit-command";
 import { undoUntil } from "./visit-history";
 

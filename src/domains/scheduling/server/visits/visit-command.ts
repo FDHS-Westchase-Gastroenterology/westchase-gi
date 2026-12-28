@@ -49,15 +49,6 @@ export function resolved(intent: VisitIntent): VisitCommand | null {
   }
 }
 
-type Failure = z.output<typeof schedulingFailureSchema>;
 export interface Refusal {
-  readonly refuse: Failure;
+  readonly refuse: z.output<typeof schedulingFailureSchema>;
 }
-
-export const refuse = (code: Failure["code"]): Refusal => ({ refuse: { ok: false, code } });
-
-/** Refuses for a record that has moved on, and says to which version. */
-export const outdated = (
-  code: "request_stale_version" | "stale_version" | "type_changed",
-  version: number,
-): Refusal => ({ refuse: { ok: false, code, currentVersion: String(version) } });

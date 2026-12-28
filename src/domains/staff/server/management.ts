@@ -11,6 +11,7 @@ import type {
   SetupLinkResult,
 } from "@/domains/staff/contract/accounts";
 import type { Json } from "@/platform/json";
+import { refuse } from "@/platform/medplum/command";
 import { assertAdmin } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
 import { accessStateOf, readMember } from "@/platform/session/member";
@@ -25,7 +26,6 @@ import {
   changeStaff,
   order,
   readOpenIntent,
-  refuse,
   saveAccess,
   withdraw,
 } from "./staff-command";

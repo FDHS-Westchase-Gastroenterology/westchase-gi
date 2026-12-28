@@ -1,6 +1,3 @@
-import type { z } from "zod";
-
-import type { schedulingFailureSchema } from "@/domains/scheduling/contract/commands";
 import type {
   SettingsAdjusted,
   SettingsCommand,
@@ -58,18 +55,15 @@ export interface Refusal {
 
 export type Settled = Applied | Refusal;
 
-type Failure = z.output<typeof schedulingFailureSchema>;
+/** What a change to somebody's hours runs into, and the hours it would take with it. */
+interface Found {
+  readonly conflicts: readonly SettingsConflict[];
+  readonly adjusted?: SettingsAdjusted;
+}
 
-export const refuse = (
-  code: Failure["code"],
-  details: {
-    readonly conflicts?: readonly SettingsConflict[];
-    readonly adjusted?: SettingsAdjusted;
-  } = {},
-): Refusal => ({ refuse: { ok: false, code, ...details } });
-
-export const stale = (version: number): Refusal => ({
-  refuse: { ok: false, code: "stale_version", currentVersion: String(version) },
+/** Refuses a change that would leave visits outside the hours. */
+export const inUse = (found: Found): Refusal => ({
+  refuse: { ok: false, code: "schedule_in_use", ...found },
 });
 
 /** What a change would do, without doing it. */
@@ -77,10 +71,7 @@ export const preview = (
   entity: Applied["entity"],
   id: string,
   version: number,
-  found: {
-    readonly conflicts: readonly SettingsConflict[];
-    readonly adjusted?: SettingsAdjusted;
-  },
+  found: Found,
 ): Refusal => ({
   refuse: { ok: true, dryRun: true, entity, id, version: String(version), ...found },
 });

@@ -33,6 +33,22 @@ export interface CommandIntent {
   readonly fields: (sign: (text: string) => string) => IntentFields;
 }
 
+/** The intent of a command whose fields can all be signed as they are. Areas that give several
+ * kinds of command under one label tell them apart by `action`. */
+export const intentOf = (
+  signing: CommandSigning,
+  actor: { readonly id: string },
+  command: JsonObject,
+  action?: string,
+): CommandIntent => ({
+  signing,
+  fields: () => ({
+    actorId: actor.id,
+    ...(action === undefined ? {} : { action }),
+    command,
+  }),
+});
+
 export interface CommandSignature {
   /** Which key signed: a digest of the key, or `legacy` for receipts imported at the cutover. */
   readonly epoch: string;

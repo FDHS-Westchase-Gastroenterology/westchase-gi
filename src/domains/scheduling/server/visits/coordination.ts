@@ -10,9 +10,9 @@ import type { RequestChange } from "@/domains/requests/server/workflow-rules";
 import type { schedulingRequestSchema } from "@/domains/scheduling/contract/commands";
 import { HELD_STATUSES } from "@/domains/scheduling/server/records/visit-record";
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
+import { refuse } from "@/platform/medplum/command";
 import type { FhirReader } from "@/platform/medplum/search";
 
-import { outdated, refuse } from "./visit-command";
 import type { Refusal, VisitCommand } from "./visit-command";
 
 /* A visit booked from an appointment request moves the request with it: both change in the same
@@ -63,8 +63,7 @@ export async function coordinate(
     return version === null ? { request, isMoved: false } : refuse("invalid_command");
   }
   if (version === null) return refuse("request_version_required");
-  if (version !== String(request.version))
-    return outdated("request_stale_version", request.version);
+  if (version !== String(request.version)) return refuse("request_stale_version", request.version);
   const isActionable =
     command.kind === "undo" ||
     (command.kind === "book" ? isOpen(request) : request.work.state === "booked");

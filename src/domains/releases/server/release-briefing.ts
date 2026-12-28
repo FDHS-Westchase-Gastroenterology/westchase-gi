@@ -9,6 +9,7 @@ import type { AuditAction } from "@/domains/activity/contract/audit-actions";
 import { derivePortalReleaseState } from "@/domains/releases/contract";
 import type { PortalReleaseState } from "@/domains/releases/contract";
 import { answerCommand } from "@/platform/medplum/command";
+import { intentOf } from "@/platform/medplum/command-signature";
 import { logFailure } from "@/platform/medplum/failure";
 import type { FhirReader } from "@/platform/medplum/search";
 import type { Actor } from "@/platform/session/auth";
@@ -103,10 +104,7 @@ export async function recordPortalRelease(
       family: "release",
       actor: { kind: "staff", id: actor.id },
       key: randomUUID(),
-      intent: {
-        signing: { label: "release-command" },
-        fields: () => ({ actorId: actor.id, command: { step, releaseId } }),
-      },
+      intent: intentOf({ label: "release-command" }, actor, { step, releaseId }),
       reply: z.boolean(),
       allow: (member) => member !== null && member.onboardedAt !== null,
       refusals: { forbidden: false, conflict: false },

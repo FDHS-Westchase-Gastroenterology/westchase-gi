@@ -427,6 +427,47 @@ export async function answerCommand<Answer>(
   }
 }
 
+/** What a command answers when it did nothing: why, and the version of a record that moved on. */
+export interface Failed<Code extends string> {
+  readonly ok: false;
+  readonly code: Code;
+  readonly currentVersion?: string;
+}
+
+export const failed = <Code extends string>(code: Code, currentVersion?: number): Failed<Code> => ({
+  ok: false,
+  code,
+  ...(currentVersion === undefined ? {} : { currentVersion: String(currentVersion) }),
+});
+
+/** Decides that nothing changes. */
+export const refuse = <Code extends string>(code: Code, currentVersion?: number) => ({
+  refuse: failed(code, currentVersion),
+});
+
+/** A command that says why it did nothing with a code; its refusals name only that. */
+export interface CodedCommand<Answer, Code extends string> extends Omit<
+  Command<Answer>,
+  "refusals"
+> {
+  readonly refusals: Readonly<Record<keyof Command<Answer>["refusals"], Code>>;
+}
+
+/** Carries out a command that answers with a code when it does nothing. */
+export async function answerWithCode<Answer, const Code extends string>(
+  { refusals, ...command }: CodedCommand<Answer, Code>,
+  services?: CommandServices,
+): Promise<Answer | Failed<Code | keyof Trouble<Answer>>> {
+  return answerCommand<Answer | Failed<Code | keyof Trouble<Answer>>>(
+    {
+      ...command,
+      refusals: { forbidden: failed(refusals.forbidden), conflict: failed(refusals.conflict) },
+    },
+    { pending: failed("pending"), unavailable: failed("unavailable") },
+    services,
+  );
+}
+
 /** The outcome is proven, so a handle that cannot be removed only expires later. */
 async function forget(operations: OperationLedger, handle: string): Promise<void> {
   await operations.settle(handle).catch(() => {

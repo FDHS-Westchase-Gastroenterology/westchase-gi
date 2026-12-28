@@ -14,11 +14,11 @@ import type { Service } from "@/domains/scheduling/server/records/scheduling-par
 import { toHealthcareService } from "@/domains/scheduling/server/records/visit-type-record";
 import type { VisitType } from "@/domains/scheduling/server/records/visit-type-record";
 import type { JsonObject } from "@/platform/json";
+import { refuse } from "@/platform/medplum/command";
 import { SYSTEM } from "@/platform/medplum/names";
 import { token } from "@/platform/medplum/search";
 import type { FhirReader } from "@/platform/medplum/search";
 
-import { refuse, stale } from "./change";
 import type { Applied, CommandOf, SettingsState, Settled } from "./change";
 
 const isLive = ({ archived }: Pick<VisitTypeRecord, "archived">) => !archived;
@@ -131,7 +131,9 @@ function find(
 ) {
   const current = practice.types.filter(isLive).find((type) => type.id === id);
   if (current === undefined) return refuse("not_found");
-  return String(current.version) === expectedVersion ? current : stale(current.version);
+  return String(current.version) === expectedVersion
+    ? current
+    : refuse("stale_version", current.version);
 }
 
 export function saveType(
@@ -267,7 +269,7 @@ export function setBookingInterval(
   const { configuration, types } = state.practice;
   if (command.id !== configuration.id) return refuse("not_found");
   if (String(configuration.version) !== command.expectedVersion) {
-    return stale(configuration.version);
+    return refuse("stale_version", configuration.version);
   }
   const version = configuration.version + 1;
   saveConfiguration(state, { bookingInterval: command.minutes, version });

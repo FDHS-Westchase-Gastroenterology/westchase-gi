@@ -17,11 +17,12 @@ import {
 } from "@/domains/scheduling/server/records/calendar-slots";
 import { addProvider, saveProvider } from "@/domains/scheduling/server/records/provider-record";
 import type { Provider } from "@/domains/scheduling/server/records/provider-record";
+import { refuse } from "@/platform/medplum/command";
 import { idFrom } from "@/platform/medplum/fhir";
 import { dayEnd, dayStart, instantAt } from "@/platform/time/practice-clock";
 import { addDays } from "@/platform/time/week-calendar";
 
-import { preview, providerFacts, refuse, stale } from "./change";
+import { inUse, preview, providerFacts } from "./change";
 import type { Applied, CommandOf, SettingsState, Settled } from "./change";
 import { conflictsFrom, isExpected, strandedBy } from "./impact";
 import { resolvedWeek, weekRefusal, withWeekFrom } from "./weekly-hours";
@@ -103,7 +104,7 @@ export function setProfile(
   const current = find(state.practice, command.id);
   if (current === undefined) return refuse("not_found");
   if (String(current.profileVersion) !== command.expectedVersion) {
-    return stale(current.profileVersion);
+    return refuse("stale_version", current.profileVersion);
   }
   // Turning bookability off keeps every visit.
   const { name, credentials, bookable } = command;
@@ -119,14 +120,14 @@ export async function setProviderActive(
   const current = find(practice, command.id);
   if (current === undefined) return refuse("not_found");
   if (String(current.profileVersion) !== command.expectedVersion) {
-    return stale(current.profileVersion);
+    return refuse("stale_version", current.profileVersion);
   }
   if (command.kind === "retire_provider") {
     const from = now.getTime();
     const visits = await readVisits(reader, { from }, visitsWith([current.id]));
     const ahead = visits.filter((visit) => isExpected(visit) && Date.parse(visit.endsAt) > from);
     if (ahead.length > 0) {
-      return refuse("schedule_in_use", { conflicts: await conflictsFrom(reader, practice, ahead) });
+      return inUse({ conflicts: await conflictsFrom(reader, practice, ahead) });
     }
   }
   const active = command.kind === "restore_provider";
@@ -145,7 +146,8 @@ export async function setWeeklyHours(
   if (week === null || startsOn < today || startsOn > addDays(today, 366)) {
     return refuse("invalid_command");
   }
-  if (String(current.hoursVersion) !== command.expectedVersion) return stale(current.hoursVersion);
+  if (String(current.hoursVersion) !== command.expectedVersion)
+    return refuse("stale_version", current.hoursVersion);
   const refusal = weekRefusal(practice.offices, week);
   if (refusal !== null) return refuse(refusal);
 
@@ -163,7 +165,7 @@ export async function setWeeklyHours(
     strandedBy(visits, { before, after: { ...before, rows: hours }, from }),
   );
   if (command.dryRun) return preview("provider", current.id, current.hoursVersion, { conflicts });
-  if (conflicts.length > 0 && !command.keepBooked) return refuse("schedule_in_use", { conflicts });
+  if (conflicts.length > 0 && !command.keepBooked) return inUse({ conflicts });
   return { ...applyProvider(state, current, { hours }, "hoursVersion"), conflicts };
 }
 
@@ -224,7 +226,8 @@ export function setProviderTypes(
   const { practice } = state;
   const current = find(practice, command.id);
   if (current === undefined) return refuse("not_found");
-  if (String(current.typesVersion) !== command.expectedVersion) return stale(current.typesVersion);
+  if (String(current.typesVersion) !== command.expectedVersion)
+    return refuse("stale_version", current.typesVersion);
   const offered = new Set(command.typeIds);
   const live = practice.types.filter(({ id, archived }) => !archived && offered.has(id));
   if (live.length !== offered.size) return refuse("not_found");

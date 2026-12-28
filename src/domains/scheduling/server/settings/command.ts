@@ -12,9 +12,9 @@ import type {
 } from "@/domains/scheduling/contract/settings-contracts";
 import { readPractice } from "@/domains/scheduling/server/practice";
 import { SCHEDULING_SIGNING } from "@/domains/scheduling/server/signing";
-import { answerCommand } from "@/platform/medplum/command";
+import { answerWithCode } from "@/platform/medplum/command";
 import type { CommandState, Decision } from "@/platform/medplum/command";
-import type { CommandIntent } from "@/platform/medplum/command-signature";
+import { intentOf } from "@/platform/medplum/command-signature";
 import type { Actor } from "@/platform/session/auth";
 import { practiceDate } from "@/platform/time/week-calendar";
 
@@ -35,10 +35,8 @@ import { deleteType, moveType, saveType, setBookingInterval, setTypeActive } fro
 type Command = z.output<typeof schedulingSettingsCommandInputSchema>["command"];
 
 /** What a settings command promises to be. */
-export const settingsIntent = (actor: Pick<Actor, "id">, command: Command): CommandIntent => ({
-  signing: SCHEDULING_SIGNING,
-  fields: () => ({ actorId: actor.id, action: "settings_command", command }),
-});
+export const settingsIntent = (actor: Pick<Actor, "id">, command: Command) =>
+  intentOf(SCHEDULING_SIGNING, actor, command, "settings_command");
 
 /** Puts one change into the transaction, or says why it cannot be made. */
 async function settle(state: SettingsState, command: Command): Promise<Settled> {
@@ -134,21 +132,15 @@ export async function executeSchedulingSettingsCommand(
   const parsed = schedulingSettingsCommandInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_command" };
   const { idempotencyKey, command } = parsed.data;
-  return answerCommand(
-    {
-      identity: "scheduling",
-      family: "scheduling",
-      actor: { kind: "staff", id: actor.id },
-      key: idempotencyKey,
-      intent: settingsIntent(actor, command),
-      reply: settingsCommandOutcomeSchema,
-      allow: (member) => member?.role === "admin",
-      refusals: {
-        forbidden: { ok: false, code: "forbidden" },
-        conflict: { ok: false, code: "idempotency_conflict" },
-      },
-      decide: async (state) => decide(state, command),
-    },
-    { pending: { ok: false, code: "pending" }, unavailable: { ok: false, code: "unavailable" } },
-  );
+  return answerWithCode({
+    identity: "scheduling",
+    family: "scheduling",
+    actor: { kind: "staff", id: actor.id },
+    key: idempotencyKey,
+    intent: settingsIntent(actor, command),
+    reply: settingsCommandOutcomeSchema,
+    allow: (member) => member?.role === "admin",
+    refusals: { forbidden: "forbidden", conflict: "idempotency_conflict" },
+    decide: async (state) => decide(state, command),
+  });
 }

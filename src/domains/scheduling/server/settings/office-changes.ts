@@ -17,11 +17,12 @@ import { toLocation } from "@/domains/scheduling/server/records/office-record";
 import type { Office } from "@/domains/scheduling/server/records/office-record";
 import type { Provider } from "@/domains/scheduling/server/records/provider-record";
 import type { JsonObject } from "@/platform/json";
+import { refuse } from "@/platform/medplum/command";
 import { idFrom } from "@/platform/medplum/fhir";
 import { datesBetween, dayEnd, dayStart } from "@/platform/time/practice-clock";
 import { addDays } from "@/platform/time/week-calendar";
 
-import { preview, refuse, stale } from "./change";
+import { inUse, preview } from "./change";
 import type { Applied, CommandOf, Moved, SettingsState, Settled } from "./change";
 import { conflictsFrom, isExpected, strandedBy } from "./impact";
 import { applyProvider } from "./provider-changes";
@@ -96,7 +97,7 @@ export async function saveOfficeDetails(
   const current = find(state, command.id);
   if (current === undefined) return refuse("not_found");
   if (String(current.detailsVersion) !== command.expectedVersion) {
-    return stale(current.detailsVersion);
+    return refuse("stale_version", current.detailsVersion);
   }
   const { name, street, city, region, postal, mapsQuery, hours: days } = command;
   const shifts = inOrder(practice.providers.filter(({ active }) => active)).flatMap(
@@ -127,7 +128,7 @@ export async function saveOfficeDetails(
     return preview("location", current.id, current.detailsVersion, { conflicts, adjusted });
   }
   if (conflicts.length > 0 && !command.keepBooked) {
-    return refuse("schedule_in_use", { conflicts, adjusted });
+    return inUse({ conflicts, adjusted });
   }
   const next = { name, street, city, region, postal, mapsQuery, hours: days };
   return {
@@ -146,7 +147,7 @@ export async function setOfficeActive(
   const current = find(state, command.id);
   if (current === undefined) return refuse("not_found");
   if (String(current.detailsVersion) !== command.expectedVersion) {
-    return stale(current.detailsVersion);
+    return refuse("stale_version", current.detailsVersion);
   }
   if (command.kind === "restore_location") return applyOffice(state, current, { active: true });
 
@@ -156,7 +157,7 @@ export async function setOfficeActive(
   const visits = await readVisits(reader, { from }, { location: `Location/${current.id}` });
   const ahead = visits.filter((visit) => isExpected(visit) && Date.parse(visit.endsAt) > from);
   if (ahead.length > 0) {
-    return refuse("schedule_in_use", { conflicts: await conflictsFrom(reader, practice, ahead) });
+    return inUse({ conflicts: await conflictsFrom(reader, practice, ahead) });
   }
   // Every provider's hours here end yesterday; their other offices keep theirs.
   const isCurrent = currentAt(current.id, today);
