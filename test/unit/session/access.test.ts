@@ -205,7 +205,7 @@ void describe("the proxy", () => {
     const nonces = pages.map((page) => {
       const policy = page.headers.get("content-security-policy") ?? "";
       const nonce = page.headers.get("x-middleware-request-x-nonce") ?? "";
-      assert.ok(policy.includes(`script-src 'nonce-${nonce}' 'strict-dynamic';`));
+      assert.ok(policy.includes(`script-src 'self' 'nonce-${nonce}';`));
       assert.equal(page.headers.get("x-middleware-request-content-security-policy"), policy);
       return nonce;
     });

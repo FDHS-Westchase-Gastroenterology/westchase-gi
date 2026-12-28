@@ -20,7 +20,7 @@ void describe("the portal's content policy", () => {
   void it("reaches no other server, with or without a nonce", () => {
     for (const nonce of [null, "bm9uY2U="]) {
       const sources = [...directives(portalPolicy(nonce)).values()].flat();
-      const allowed = /^'(?:self|none|strict-dynamic|unsafe-inline|nonce-[\w=]+)'$|^data:$/u;
+      const allowed = /^'(?:self|none|unsafe-inline|nonce-[\w=]+)'$|^data:$/u;
       assert.deepEqual(
         sources.filter((source) => !allowed.test(source)),
         [],
@@ -30,7 +30,7 @@ void describe("the portal's content policy", () => {
 
   void it("runs an inline script only with the page's nonce, and never one from an attribute", () => {
     const withNonce = directives(portalPolicy("bm9uY2U="));
-    assert.deepEqual(withNonce.get("script-src"), ["'nonce-bm9uY2U='", "'strict-dynamic'"]);
+    assert.deepEqual(withNonce.get("script-src"), ["'self'", "'nonce-bm9uY2U='"]);
     assert.deepEqual(directives(portalPolicy(null)).get("script-src"), ["'self'"]);
     assert.deepEqual(withNonce.get("script-src-attr"), ["'none'"]);
   });
