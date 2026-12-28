@@ -908,6 +908,11 @@ Medplum holds the practice's records as FHIR resources, one project per environm
 what the portal needs to run and nobody needs to keep. The names, systems, and codes the portal adds
 to FHIR live in `platform/medplum/names.ts` and are defined in `medplum/definitions/`.
 
+What a record keeps in the practice's own extensions is one table in the file that maps it, built
+with `platform/medplum/record-fields.ts`. The record's type, its check, and both directions of the
+mapping come from that table, so a new fact is one new row. Only facts that FHIR has an element for
+are mapped by hand.
+
 | Concern | Source of truth | Main access path |
 | --- | --- | --- |
 | Practice facts | `domains/practice/` | Static/RSC reads |

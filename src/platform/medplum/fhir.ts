@@ -60,7 +60,7 @@ export type Stored<T extends Resource> = T & {
   readonly meta: { readonly versionId: string; readonly lastUpdated: string };
 };
 
-interface Extended {
+export interface Extended {
   readonly extension?: readonly Extension[];
 }
 
@@ -83,6 +83,10 @@ export function isStored<T extends Resource>(resource: T): resource is Stored<T>
     typeof resource.meta.lastUpdated === "string"
   );
 }
+
+/** An instant of an element, in the one form the portal compares and stores. */
+export const isoOf = (instant: string | undefined): string | null =>
+  instant === undefined ? null : new Date(instant).toISOString();
 
 /* Codes. */
 
@@ -156,10 +160,8 @@ export const stringIn = (element: Extended | undefined, name: string): string | 
 export const codeOf = (element: Extended | undefined, name: string): string | null =>
   extensionOf(element, name)?.valueCode ?? null;
 
-export const instantIn = (element: Extended | undefined, name: string): string | null => {
-  const value = extensionOf(element, name)?.valueInstant;
-  return value === undefined ? null : new Date(value).toISOString();
-};
+export const instantIn = (element: Extended | undefined, name: string): string | null =>
+  isoOf(extensionOf(element, name)?.valueInstant);
 
 export const dateIn = (element: Extended | undefined, name: string): string | null =>
   extensionOf(element, name)?.valueDate ?? null;
