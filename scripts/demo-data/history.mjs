@@ -203,7 +203,8 @@ function clinicalRevisions(tables) {
 /** The audit row every command wrote. */
 function auditLog(tables, history) {
   const emails = new Map(tables.staff_profiles.map((row) => [row.user_id, row.email]));
-  const entry = (actor, action, entity, id, detail, at) => ({
+  /** By whom and when is read from the row the command left. */
+  const entry = ({ actor_email: actor, occurred_at: at }, action, entity, id, detail) => ({
     id: idFor("audit", action, entity, id ?? actor, at, detail.version ?? detail.entry_id ?? ""),
     actor_email: actor,
     action,
@@ -235,117 +236,81 @@ function auditLog(tables, history) {
   return [
     ...tables.clinical_signers.map((row) =>
       entry(
-        emails.get(row.configured_by),
+        { actor_email: emails.get(row.configured_by), occurred_at: row.configured_at },
         "clinical.signer_permission_changed",
         "clinical_signers",
         row.user_id,
         { enabled: row.enabled, version: row.version },
-        row.configured_at,
       ),
     ),
     ...tables.patient_revisions.map((row) =>
-      entry(
-        row.actor_email,
-        `patient.${row.command}`,
-        "patients",
-        row.patient_id,
-        { version: row.version, request_id: row.request_id },
-        row.occurred_at,
-      ),
+      entry(row, `patient.${row.command}`, "patients", row.patient_id, {
+        version: row.version,
+        request_id: row.request_id,
+      }),
     ),
     ...history.staffRequests.map((row) =>
       entry(
-        row.creator_email,
+        { actor_email: row.creator_email, occurred_at: row.created_at },
         "request.create",
         "requests",
         row.id,
         { origin: "staff" },
-        row.created_at,
       ),
     ),
     ...tables.request_transitions.map((row) =>
-      entry(
-        row.actor_email,
-        "request.workflow_command",
-        "requests",
-        row.request_id,
-        {
-          command: row.command,
-          from: row.from_state,
-          to: row.to_state,
-          resulting_version: row.resulting_version,
-        },
-        row.occurred_at,
-      ),
+      entry(row, "request.workflow_command", "requests", row.request_id, {
+        command: row.command,
+        from: row.from_state,
+        to: row.to_state,
+        resulting_version: row.resulting_version,
+      }),
     ),
     ...tables.request_events
       .filter((row) => row.type === "note")
       .map((row) =>
         entry(
-          row.meta.author_email,
+          { actor_email: row.meta.author_email, occurred_at: row.created_at },
           "request.note",
           "requests",
           row.request_id,
           { length: row.meta.text.length },
-          row.created_at,
         ),
       ),
     ...tables.scheduling_changes.map((row) =>
       row.entity === "appointment"
-        ? entry(
-            row.actor_email,
-            `appointment.${row.command}`,
-            "appointments",
-            row.entity_id,
-            {
-              version: row.version,
-              status: row.after_record.status,
-              compensates_change_id: row.compensates_change_id,
-            },
-            row.occurred_at,
-          )
-        : entry(
-            row.actor_email,
-            `scheduling.${row.command}`,
-            "scheduling",
-            row.entity_id,
-            { entity: row.entity, version: row.version },
-            row.occurred_at,
-          ),
+        ? entry(row, `appointment.${row.command}`, "appointments", row.entity_id, {
+            version: row.version,
+            status: row.after_record.status,
+            compensates_change_id: row.compensates_change_id,
+          })
+        : entry(row, `scheduling.${row.command}`, "scheduling", row.entity_id, {
+            entity: row.entity,
+            version: row.version,
+          }),
     ),
-    ...history.printPackets.flatMap(({ actor_email: actor, at }) => {
+    ...history.printPackets.flatMap(({ actor_email, at }) => {
       const ids = stillNewAt(at);
       const detail = { row_count: ids.length, status_filter: "new", request_ids: ids };
       return ids.length === 0
         ? []
-        : [entry(actor, "requests.print_new", "requests", null, detail, at)];
+        : [entry({ actor_email, occurred_at: at }, "requests.print_new", "requests", null, detail)];
     }),
-    ...history.signIns.map((row) =>
-      entry(row.email, "auth.sign_in", "staff", row.user_id, {}, row.at),
+    ...history.signIns.map(({ email, user_id: id, at }) =>
+      entry({ actor_email: email, occurred_at: at }, "auth.sign_in", "staff", id, {}),
     ),
     ...tables.patient_clinical_revisions.map((row) =>
-      entry(
-        row.actor_email,
-        `clinical.${row.command}`,
-        "patient_clinical_records",
-        row.record_id,
-        {
-          version: row.version,
-          status: row.after_record.status,
-          amends_id: row.after_record.amends_id,
-        },
-        row.occurred_at,
-      ),
+      entry(row, `clinical.${row.command}`, "patient_clinical_records", row.record_id, {
+        version: row.version,
+        status: row.after_record.status,
+        amends_id: row.after_record.amends_id,
+      }),
     ),
     ...tables.patient_billing_entries.map((row) =>
-      entry(
-        row.actor_email,
-        `billing.${row.kind}`,
-        "patient_billing",
-        row.patient_id,
-        { entry_id: row.id, version: row.version },
-        row.occurred_at,
-      ),
+      entry(row, `billing.${row.kind}`, "patient_billing", row.patient_id, {
+        entry_id: row.id,
+        version: row.version,
+      }),
     ),
   ];
 }
