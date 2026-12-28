@@ -1,11 +1,10 @@
 import "server-only";
 
-import { z } from "zod";
-
 import { TELEMETRY_RATE_LIMIT, telemetryEventSchema } from "@/domains/telemetry/contract";
-import { attempt } from "@/platform/database/call";
-import { gatePublicRateLimit } from "@/platform/database/rate-limit";
 import type { Json } from "@/platform/json";
+import { gatePublicRateLimit } from "@/platform/store/rate-limits";
+import { countEvent } from "@/platform/store/telemetry";
+import { practiceDate } from "@/platform/time/week-calendar";
 
 type TelemetryStatus = 204 | 400 | 429 | 503;
 
@@ -28,22 +27,10 @@ export async function processTelemetry(
   const gated = await gatePublicRateLimit(TELEMETRY_RATE_LIMIT, headers, logOperationalFailure);
   if (!gated.ok) return { status: gated.status };
 
-  const input = parsed.data;
-  const recorded = await attempt(
-    "portal_record_analytics_event",
-    {
-      p_event: input.event,
-      p_route_template: input.routeTemplate,
-      p_locale: input.locale,
-      p_device_class: input.deviceClass,
-    },
-    z.literal(true),
-    gated.client,
-  );
-  if (!recorded.ok) {
-    logOperationalFailure("analytics event record failed", {
-      code: recorded.sqlstate === "" ? "invalid_result" : recorded.sqlstate,
-    });
+  try {
+    await countEvent(parsed.data, practiceDate(new Date()));
+  } catch {
+    logOperationalFailure("analytics event record failed", { code: "store_unavailable" });
     return { status: 503 };
   }
 

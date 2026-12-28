@@ -34,10 +34,13 @@ test("the rule file holds every custom rule", () => {
   assert.deepEqual(
     [...customRules.keys()],
     [
+      "medplum-client-secret",
+      "portal-key",
       "supabase-secret-key",
       "supabase-access-token",
       "resend-api-key",
       "aws-access-key-id-extended",
+      "aws-session-token",
       "base64-private-key",
     ],
   );
@@ -58,12 +61,17 @@ test("every key format the repository relies on is planted", () => {
   const files = plantedFixtures().map(({ file, rule }) => `${rule} ${file}`);
   assert.equal(new Set(files).size, files.length);
   const count = (rule) => files.filter((entry) => entry.startsWith(`${rule} `)).length;
+  // Three spellings, and the paths that Trivy would skip.
+  assert.equal(count("medplum-client-secret"), 8);
+  assert.equal(count("portal-key"), 5);
   assert.equal(count("resend-api-key"), 2);
   assert.equal(count("aws-access-key-id-extended"), 5);
   assert.equal(count("base64-private-key"), 4);
   assert.equal(count("private-key"), 4);
   for (const rule of [
     "aws-access-key-id",
+    "aws-secret-access-key",
+    "aws-session-token",
     "github-pat",
     "github-oauth",
     "github-app-token",

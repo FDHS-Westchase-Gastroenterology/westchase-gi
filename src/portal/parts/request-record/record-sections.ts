@@ -27,6 +27,12 @@ export function phoneParts(phone: string | null): {
   return { tel: telHref(phone), phoneDisplay: formatPhoneForDisplay(phone) };
 }
 
+/** How the history names a notification email that nobody saw arrive. */
+const UNDELIVERED = {
+  failed: "Notification email failed",
+  unconfirmed: "Notification email not confirmed",
+} as const;
+
 /** The origin a website submission reads as. */
 export const WEBSITE_ORIGIN = "Website form";
 
@@ -142,9 +148,10 @@ export function historyEvent(entry: Readonly<WordedEntry>): HistoryEvent | null 
       };
     case "delivery": {
       const recipient = entry.recipient !== "" ? entry.recipient : "recipient unavailable";
-      return entry.accepted
-        ? { icon: "dot", text: `Notification email accepted for delivery — ${recipient}` }
-        : { icon: "alert", text: `Notification email failed — ${recipient}` };
+      if (entry.outcome === "accepted") {
+        return { icon: "dot", text: `Notification email accepted for delivery — ${recipient}` };
+      }
+      return { icon: "alert", text: `${UNDELIVERED[entry.outcome]} — ${recipient}` };
     }
   }
   return null;
@@ -279,12 +286,14 @@ function rowFor(
   const event = historyEvent(entry);
   if (event === null) return null;
   const actor = entry.kind === "created" || entry.kind === "delivery" ? null : entry.actor;
-  const failed = entry.kind === "delivery" && !entry.accepted ? entry.recipient.trim() : null;
+  const undelivered =
+    entry.kind === "delivery" && entry.outcome !== "accepted" ? UNDELIVERED[entry.outcome] : null;
+  const failed = entry.kind === "delivery" && undelivered !== null ? entry.recipient.trim() : null;
   return {
     id: entry.kind === "created" ? "created" : entry.id,
     icon: event.icon,
     emphasis: failed !== null ? "attention" : actor === null ? "muted" : "ink",
-    lead: failed === null ? event.text : "Notification email failed",
+    lead: undelivered ?? event.text,
     rest: failed === null ? "" : ` · ${failed === "" ? "recipient unavailable" : failed}`,
     undone: "undone" in entry && entry.undone,
     at: entry.at,

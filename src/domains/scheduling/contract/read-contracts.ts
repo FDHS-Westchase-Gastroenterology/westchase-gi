@@ -5,12 +5,9 @@ import { appointmentTimeSchema } from "@/platform/time/time";
 
 import {
   appointmentStatusSchema,
-  appointmentTypeIconSchema,
   countSchema,
   dateSchema,
   namedSchema,
-  providerExceptionSchema,
-  providerHoursSchema,
   schedulingFailureSchema,
   schedulingRequestSchema,
   schedulingTimestampSchema,
@@ -18,25 +15,6 @@ import {
   visitTimingFields,
 } from "./commands";
 
-export const schedulingSummarySchema = z.object({
-  id: z.uuid(),
-  name: z.string(),
-  active: z.boolean(),
-  version: schedulingVersionSchema,
-  createdAt: schedulingTimestampSchema,
-  updatedAt: schedulingTimestampSchema,
-});
-export const appointmentTypeSchema = schedulingSummarySchema.extend({
-  ...visitTimingFields,
-  // Booking order and icon; null in a change recorded before types had them.
-  sortOrder: z.number().int().positive().nullable(),
-  icon: appointmentTypeIconSchema.nullable(),
-});
-export const providerScheduleSchema = z.object({
-  provider: schedulingSummarySchema,
-  hours: z.array(providerHoursSchema),
-  exceptions: z.array(providerExceptionSchema),
-});
 export const appointmentSchema = z.object({
   id: z.uuid(),
   patientId: z.uuid(),
@@ -56,16 +34,8 @@ export const appointmentSchema = z.object({
   createdAt: schedulingTimestampSchema,
   updatedAt: schedulingTimestampSchema,
 });
-const namedAppointmentSchema = appointmentSchema.extend({
-  patientName: z.string(),
-  providerName: z.string(),
-  locationName: z.string(),
-  appointmentTypeName: z.string(),
-});
-const schedulingChangeCommandSchema = z.enum([
-  "save_provider",
-  "save_location",
-  "save_appointment_type",
+/** What staff can do to a visit. */
+export const VISIT_COMMANDS = [
   "book",
   "reschedule",
   "cancel",
@@ -73,83 +43,39 @@ const schedulingChangeCommandSchema = z.enum([
   "complete",
   "no_show",
   "undo",
-  "add_provider",
-  "set_provider_profile",
-  "set_provider_weekly_hours",
-  "add_time_off",
-  "remove_time_off",
-  "set_provider_types",
-  "reorder_appointment_types",
-  "set_appointment_type_active",
-  "delete_appointment_type",
-  "save_location_details",
-  "add_location_closure",
-  "remove_location_closure",
-  "set_provider_day_hours",
-  "set_booking_interval",
-]);
-const snapshotSchema = z.union([
-  providerScheduleSchema,
-  appointmentTypeSchema,
-  appointmentSchema,
-  schedulingSummarySchema,
-]);
-export const schedulingChangeSchema = z.object({
+] as const;
+const appointmentChangeSchema = z.object({
   id: z.uuid(),
   version: schedulingVersionSchema,
-  command: schedulingChangeCommandSchema,
-  before: snapshotSchema.nullable(),
-  after: snapshotSchema,
+  command: z.enum(VISIT_COMMANDS),
+  before: appointmentSchema.nullable(),
+  after: appointmentSchema,
   compensatesChangeId: z.uuid().nullable(),
-  actor: z.object({ id: z.uuid(), email: z.string() }),
+  // Null for someone who has no account here, whose address is all their work kept.
+  actor: z.object({ id: z.uuid().nullable(), email: z.string() }),
   occurredAt: schedulingTimestampSchema,
   requestChange: z
     .object({
-      requestId: z.uuid().nullable(),
+      requestId: z.uuid(),
       before: schedulingRequestSchema.omit({ id: true, version: true }),
       afterVersion: schedulingVersionSchema,
-      transitionId: z.uuid().nullable(),
+      transitionId: z.uuid(),
     })
     .nullable(),
-});
-export const schedulingHistorySchema = z.object({
-  items: z.array(schedulingChangeSchema),
-  total: countSchema,
-  nextVersion: schedulingVersionSchema.nullable(),
-});
-const catalogPage = {
-  ok: z.literal(true),
-  total: countSchema,
-  next: z.object({ name: z.string(), id: z.uuid() }).nullable(),
-};
-export const providerCatalogOutcomeSchema = z.union([
-  z.object({
-    ...catalogPage,
-    entity: z.literal("provider"),
-    items: z.array(schedulingSummarySchema),
-  }),
-  schedulingFailureSchema,
-]);
-export const typeCatalogOutcomeSchema = z.union([
-  z.object({
-    ...catalogPage,
-    entity: z.literal("appointment_type"),
-    items: z.array(appointmentTypeSchema),
-  }),
-  schedulingFailureSchema,
-]);
-export type ProviderCatalogOutcome = z.output<typeof providerCatalogOutcomeSchema>;
-export type TypeCatalogOutcome = z.output<typeof typeCatalogOutcomeSchema>;
-export const readableAppointmentSchema = namedAppointmentSchema.extend({
-  patientPhone: z.string().nullable(),
 });
 export const appointmentReadOutcomeSchema = z.union([
   z.object({
     ok: z.literal(true),
     observedAt: schedulingTimestampSchema,
-    appointment: readableAppointmentSchema,
+    appointment: appointmentSchema.extend({
+      patientName: z.string(),
+      patientPhone: z.string().nullable(),
+      providerName: z.string(),
+      locationName: z.string(),
+      appointmentTypeName: z.string(),
+    }),
     request: schedulingRequestSchema.nullable(),
-    history: schedulingHistorySchema,
+    history: z.object({ items: z.array(appointmentChangeSchema), total: countSchema }),
     undo: z.object({ changeId: z.uuid(), expiresAt: schedulingTimestampSchema }).nullable(),
   }),
   schedulingFailureSchema,

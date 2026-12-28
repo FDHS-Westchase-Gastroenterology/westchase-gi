@@ -41,6 +41,7 @@ import {
   practiceTime,
   shortDate,
 } from "@/platform/time/week-calendar";
+import { confirmSave } from "@/portal/parts/shell/feedback/confirm-save";
 import { HelpButton } from "@/portal/parts/shell/help-button";
 import { PortalDialogContent } from "@/portal/parts/shell/portal-dialog";
 
@@ -175,7 +176,7 @@ export function HoursButton({
 
 /* ---- Talking to the server ---- */
 
-type Saved = SavedChange & { readonly changeId: string; readonly version: number };
+type Saved = SavedChange & { readonly changeId: string; readonly version: string };
 
 interface SaveResult {
   readonly saved: readonly Saved[];
@@ -186,24 +187,21 @@ interface SaveResult {
   } | null;
 }
 
-async function submitDayHours(
+function dayHoursCommand(
   hours: Readonly<DayHours>,
   provider: Readonly<DayHoursProvider>,
   scope: DayHoursScope,
   windows: readonly HoursWindow[],
   dryRun: boolean,
 ) {
-  return setDayHours({
-    idempotencyKey: crypto.randomUUID(),
-    command: {
-      providerId: provider.id,
-      date: hours.date,
-      scope,
-      windows,
-      expectedVersion: provider.version,
-      dryRun,
-    },
-  });
+  return {
+    providerId: provider.id,
+    date: hours.date,
+    scope,
+    windows,
+    expectedVersion: provider.version,
+    dryRun,
+  };
 }
 
 async function askDryRun(
@@ -213,7 +211,10 @@ async function askDryRun(
   windows: readonly HoursWindow[],
 ): Promise<RowCheck> {
   try {
-    const outcome = await submitDayHours(hours, provider, scope, windows, true);
+    const outcome = await setDayHours({
+      idempotencyKey: crypto.randomUUID(),
+      command: dayHoursCommand(hours, provider, scope, windows, true),
+    });
     if (outcome.ok) return { state: "ok", openCount: outcome.openCount };
     if ("conflicts" in outcome) return { state: "conflict", conflicts: outcome.conflicts };
     return { state: "refused", message: hoursFailureMessage(outcome.code) };
@@ -231,29 +232,26 @@ async function saveInTurn(
   }[],
 ): Promise<SaveResult> {
   const saved: Saved[] = [];
-  try {
-    for (const { provider, windows } of sending) {
-      const outcome = await submitDayHours(hours, provider, scope, windows, false);
-      if (!outcome.ok)
-        return {
-          saved,
-          failure: hoursFailureMessage(outcome.code),
-          conflict:
-            "conflicts" in outcome
-              ? { providerId: provider.id, conflicts: outcome.conflicts }
-              : null,
-        };
-      if (outcome.changeId !== undefined)
-        saved.push({
-          provider,
-          windows,
-          openCount: outcome.openCount,
-          changeId: outcome.changeId,
-          version: outcome.version,
-        });
-    }
-  } catch {
-    return { saved, failure: SEND_FAILED, conflict: null };
+  for (const { provider, windows } of sending) {
+    const command = dayHoursCommand(hours, provider, scope, windows, false);
+    const outcome = await confirmSave(async (idempotencyKey) =>
+      setDayHours({ idempotencyKey, command }),
+    );
+    if (!outcome.ok)
+      return {
+        saved,
+        failure: hoursFailureMessage(outcome.code),
+        conflict:
+          "conflicts" in outcome ? { providerId: provider.id, conflicts: outcome.conflicts } : null,
+      };
+    if (outcome.changeId !== undefined)
+      saved.push({
+        provider,
+        windows,
+        openCount: outcome.openCount,
+        changeId: outcome.changeId,
+        version: outcome.version,
+      });
   }
   return { saved, failure: null, conflict: null };
 }
@@ -264,17 +262,18 @@ function raiseUndo(
   scope: DayHoursScope,
   refresh: () => void,
 ) {
-  const keys = saved.map(() => crypto.randomUUID());
   showUndoToast({
     headline: savedHeadline(scope, hours),
     detail: savedDetail(saved, scope, hours),
     undo: async (): Promise<UndoResult> => {
-      for (const [at, change] of saved.toReversed().entries()) {
-        const outcome = await undoDayHours({
-          idempotencyKey: keys[at] ?? crypto.randomUUID(),
-          changeId: change.changeId,
-          expectedVersion: change.version,
-        });
+      for (const change of saved.toReversed()) {
+        const outcome = await confirmSave(async (idempotencyKey) =>
+          undoDayHours({
+            idempotencyKey,
+            changeId: change.changeId,
+            expectedVersion: change.version,
+          }),
+        );
         if (!outcome.ok) return { ok: false, message: undoFailureMessage(outcome.code) };
       }
       return { ok: true, message: "The hours are back as they were" };

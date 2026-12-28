@@ -1,3 +1,7 @@
+/** What an administrator can have changed about who can change the website. */
+export const MAINTAINER_OPERATIONS = ["invite", "cancel_invitation", "revoke"] as const;
+export type MaintainerOperation = (typeof MAINTAINER_OPERATIONS)[number];
+
 export type MaintainerFailureCode =
   | "invalid"
   | "not_found"
@@ -14,15 +18,12 @@ type InstallationAdministration = "none" | "read" | "write";
 
 /** How far that installation lets the portal manage maintainers. */
 export type MaintainerManagementState =
-  /** Installation still covers all repositories; owner must narrow it. */
-  | "restrict_installation"
   /** Installation lacks administration write; owner must approve it. */
-  | "permission_upgrade_required"
-  | "ready";
+  "permission_upgrade_required" | "ready";
 
 export function getMaintainerManagementState(
   administration: InstallationAdministration,
-): Exclude<MaintainerManagementState, "restrict_installation"> {
+): MaintainerManagementState {
   return administration === "write" ? "ready" : "permission_upgrade_required";
 }
 

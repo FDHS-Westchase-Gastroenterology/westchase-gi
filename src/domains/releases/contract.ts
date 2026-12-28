@@ -1,7 +1,3 @@
-import { z } from "zod";
-
-import { jsonTimestampSchema } from "@/platform/json";
-
 export const PORTAL_RELEASE_BRIEFING = {
   id: "2026-08-06-appointment-workflow",
   publishedAt: "2026-08-06T05:00:00-04:00",
@@ -27,23 +23,19 @@ export type PortalReleaseState =
   | { status: "expired" }
   | { status: "unavailable" };
 
-export const portalReleaseStateRowSchema = z.object({
-  first_opened_at: jsonTimestampSchema,
-  acknowledged_at: jsonTimestampSchema.nullable(),
-  hidden_at: jsonTimestampSchema.nullable(),
-});
-
+/** Where a staff member is with a briefing, given what they did with it so far. */
 export function derivePortalReleaseState(
-  row: Readonly<z.output<typeof portalReleaseStateRowSchema>> | null,
+  engagement: Readonly<{
+    firstOpenedAt: string;
+    acknowledgedAt: string | null;
+    hiddenAt: string | null;
+  }> | null,
 ): PortalReleaseState {
-  if (row === null) return { status: "unseen" };
-  if (row.hidden_at !== null) return { status: "hidden" };
-  if (Date.parse(row.first_opened_at) + PORTAL_RELEASE_WINDOW_MS <= Date.now()) {
+  if (engagement === null) return { status: "unseen" };
+  const { firstOpenedAt, acknowledgedAt, hiddenAt } = engagement;
+  if (hiddenAt !== null) return { status: "hidden" };
+  if (Date.parse(firstOpenedAt) + PORTAL_RELEASE_WINDOW_MS <= Date.now()) {
     return { status: "expired" };
   }
-  return {
-    status: "available",
-    firstOpenedAt: row.first_opened_at,
-    acknowledgedAt: row.acknowledged_at,
-  };
+  return { status: "available", firstOpenedAt, acknowledgedAt };
 }

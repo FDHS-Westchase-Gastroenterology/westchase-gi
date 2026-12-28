@@ -1,17 +1,9 @@
+import { isDevelopment } from "@/platform/medplum/settings";
+
 /**
- * Whether the staff sign-in accepts the shared preview username and password
- * (PORTAL_PREVIEW_USERNAME / PORTAL_PREVIEW_PASSWORD) as the seeded admin.
- *
- * It fails closed. Vercel Preview and Development deployments get it from
- * VERCEL_ENV; anywhere else, such as local `next dev`, CI and a non-production
- * container, needs PORTAL_DEV_SIGN_IN=enabled. APP_ENV=production or
- * VERCEL_ENV=production turns it off whatever else is set, and an environment
- * that sets none of the three has it off.
+ * Whether this process keeps its application tables in its own memory and sends no email, as the
+ * tests do. It takes an explicit setting, and staging and production refuse it whatever else their
+ * environment sets. There is no other way to sign in than the account system's, here or anywhere.
  */
-export function devSignInEnabled(): boolean {
-  const appEnv = process.env.APP_ENV;
-  const vercelEnv = process.env.VERCEL_ENV;
-  if (appEnv === "production" || vercelEnv === "production") return false;
-  if (vercelEnv === "preview" || vercelEnv === "development") return true;
-  return process.env.PORTAL_DEV_SIGN_IN === "enabled";
-}
+export const localFixturesEnabled = (): boolean =>
+  isDevelopment() && process.env.WGI_LOCAL_FIXTURES === "enabled";

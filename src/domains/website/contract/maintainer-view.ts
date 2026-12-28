@@ -1,13 +1,18 @@
-import type { MaintainerManagementState } from "./maintainer-operation";
-
-/** Someone who can edit and publish the website; the GitHub identity a revoke submits. */
-type Maintainer = Readonly<GitHubMaintainer>;
+import type { GitHubMaintainer, GitHubMaintainerInvitation } from "./github-bridge";
+import type { MaintainerManagementState, MaintainerOperation } from "./maintainer-operation";
 
 /** An invitation not yet accepted; the GitHub identity a cancel submits. */
-type PendingInvitation = Readonly<Pick<GitHubMaintainerInvitation, "invitationId" | "login">>;
+type PendingInvitation = Pick<GitHubMaintainerInvitation, "invitationId" | "login">;
+
+/** A change that was asked for and never confirmed. Only an administrator is told. */
+export interface UnconfirmedChange {
+  readonly id: string;
+  readonly operation: MaintainerOperation;
+  readonly login: string;
+}
 
 /** The staff-facing read of who can change the website, as maintainers.ts composes it. */
-export type MaintainerAccessModel =
+export type MaintainerAccessModel = { readonly unconfirmed: readonly UnconfirmedChange[] } & (
   | { readonly state: "not_configured" }
   | { readonly state: "unavailable" }
   | {
@@ -15,9 +20,10 @@ export type MaintainerAccessModel =
       readonly ownerLogin: string;
       readonly management: MaintainerManagementState;
       /** Null = this deployment cannot read the list yet (never stale data). */
-      readonly maintainers: readonly Maintainer[] | null;
+      readonly maintainers: readonly GitHubMaintainer[] | null;
       readonly invitations: readonly PendingInvitation[] | null;
-    };
+    }
+);
 
 export function getMaintainerViewState(
   model: MaintainerAccessModel,
@@ -39,14 +45,4 @@ export function getMaintainerViewState(
     showInvitationDisclosure: model.maintainers !== null && model.invitations === null,
     showEmptyState: model.maintainers?.length === 0 && model.invitations?.length === 0,
   };
-}
-
-export interface GitHubMaintainer {
-  userId: number;
-  login: string;
-}
-export interface GitHubMaintainerInvitation {
-  invitationId: number;
-  userId: number;
-  login: string;
 }

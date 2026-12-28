@@ -1,0 +1,75 @@
+{
+  "resourceType": "AccessPolicy",
+  "name": "billing",
+  "resource": [
+    {
+      "resourceType": "StructureDefinition",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision",
+      "interaction": ["read", "search", "update"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "The revision moves on only while writes are open, and stays what the operator deployed.",
+          "expression": "%before.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/writes-held-at').empty() and %after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/writes-held-at').empty() and %before.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/definitions-digest').value = %after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/definitions-digest').value and %before.code = %after.code and %before.identifier = %after.identifier"
+        }
+      ]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|command-receipt",
+      "interaction": ["create", "read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "AuditEvent",
+      "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|business",
+      "interaction": ["create"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "Only the importer brings entries over from the former log.",
+          "expression": "%after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/legacy-id').empty()"
+        }
+      ]
+    },
+    {
+      "resourceType": "Practitioner",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "PractitionerRole",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|ledger-entry",
+      "interaction": ["create", "read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "ChargeItem",
+      "interaction": ["create", "read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Patient",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Appointment",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Account",
+      "interaction": ["create", "read", "vread", "update", "search", "history"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "An account stays its patient's.",
+          "expression": "%before.id.exists() implies (%before.subject = %after.subject and %before.identifier = %after.identifier)"
+        }
+      ]
+    }
+  ]
+}

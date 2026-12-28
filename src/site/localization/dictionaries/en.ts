@@ -457,7 +457,13 @@ export const en = {
       failBody:
         "Your request was not saved. Please call or text our office instead — we're happy to help directly.",
       unknownHeading: "We're not sure your request went through",
-      unknownBody: "Please call or text us to confirm before submitting again.",
+      unknownBody:
+        "Send the form again, without changing it, and we will check. It will not create a second request. You can also call or text us.",
+      expiredHeading: "This page was open for a long time",
+      expiredBody: "Your request was not saved. Please send it again, or call or text us.",
+      conflictHeading: "This form was already sent",
+      conflictBody:
+        "We have your first request, so these changes were not saved. Please call or text us to change it.",
     },
   },
 
@@ -467,6 +473,7 @@ export const en = {
       "Thank you. A scheduling coordinator will contact you to confirm appointment availability.",
     failureHeading: "We could not send your request",
     failureBody: "Your request was not saved. Please call or text our office so we can help.",
+    unknownBody: "Please call or text us to confirm before submitting again.",
     contactLine: "Call or text us:",
   },
 };

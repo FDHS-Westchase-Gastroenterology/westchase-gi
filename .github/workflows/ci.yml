@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     # Warms the base-branch node_modules and .next/cache entries so child PRs
-    # (and restore-only supabase-integration) get warm cache hits on push #1.
+    # (and medplum-integration) get warm cache hits on push #1.
     branches: ["main", "portal/appointment-workflow-experience"]
   workflow_dispatch:
 
@@ -65,7 +65,7 @@ jobs:
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         if: steps.scope.outputs.should_run != 'false'
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
 
       # This job intentionally receives no repository secrets. npm lifecycle
       # code and the PR itself therefore cannot reach deployment credentials.
@@ -78,7 +78,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
-          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package-lock.json') }}
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package-lock.json') }}
 
       - name: Install locked dependencies
         if: steps.scope.outputs.should_run != 'false' && steps.node_modules.outputs.cache-hit != 'true'
@@ -120,8 +120,8 @@ jobs:
           start lint "Lint" npm run lint -- --deny-warnings
           start fmt "Check formatting" npm run fmt:check
           start flyers "Verify review flyers" node scripts/verify-review-flyers.mjs
-          # Unit tests need no credentials and none of them skips. Database
-          # tests (`npm run test:db`) run in supabase-integration.
+          # Unit tests need no credentials and none of them skips. The same
+          # tests run against a real Medplum server in medplum-integration.
           start unit "Run unit tests" npm run test:unit
 
           failed=0
@@ -146,15 +146,10 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .next/cache
-          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json') }}
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'medplum/manifest.json', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json') }}
           restore-keys: |
             nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
 
       - name: Build
         if: steps.scope.outputs.should_run != 'false'
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-public-placeholder
-          SUPABASE_SERVICE_ROLE_KEY: ci-server-placeholder
-          PORTAL_BASE_URL: http://localhost:3100
         run: npm run build

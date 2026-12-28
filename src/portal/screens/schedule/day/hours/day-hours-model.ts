@@ -441,6 +441,8 @@ export function keepChoice(
 /* ---- Failures ---- */
 
 const FAILURE_COPY = new Map<SchedulingFailureCode, string>([
+  ["pending", "Those hours may already be saved. Close and open Hours to see."],
+  ["unavailable", "The hours couldn't be saved, so nothing changed. Try again."],
   ["stale_version", "Someone just changed these hours. Close and open Hours again."],
   ["hours_in_past", "That part of today has passed, so it can't change."],
   ["outside_office_hours", "Those hours run past the office's hours that day."],

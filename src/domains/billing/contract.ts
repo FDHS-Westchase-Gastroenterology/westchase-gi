@@ -1,13 +1,25 @@
 import { z } from "zod";
 
-const versionSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
-const entryVersionSchema = versionSchema.refine((version) => version > 0);
-const centsSchema = z.number().int().min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER);
+import { versionSchema } from "@/platform/version";
+
+export const centsSchema = z
+  .number()
+  .int()
+  .min(-Number.MAX_SAFE_INTEGER)
+  .max(Number.MAX_SAFE_INTEGER);
 const positiveCentsSchema = centsSchema.refine((amount) => amount > 0);
-const paymentMethodSchema = z.enum(["cash", "check", "card", "transfer", "external", "other"]);
+export const paymentMethodSchema = z.enum([
+  "cash",
+  "check",
+  "card",
+  "transfer",
+  "external",
+  "other",
+]);
 const referenceSchema = z.string().trim().min(1).max(120).nullable().default(null);
 const existingAccount = {
   patientId: z.uuid(),
+  /** The version a read of the account gave, which is `0` before its first entry. */
   expectedVersion: versionSchema,
   description: z.string().trim().min(1).max(500),
 };
@@ -55,7 +67,7 @@ export type BillingCommandInput = z.input<typeof billingCommandInputSchema>;
 
 export const billingReadInputSchema = z.strictObject({
   patientId: z.uuid(),
-  beforeVersion: entryVersionSchema.nullable().default(null),
+  beforeVersion: versionSchema.nullable().default(null),
 });
 
 export const BILLING_FAILURE_CODES = [
@@ -72,6 +84,7 @@ export const BILLING_FAILURE_CODES = [
   "stale_version",
   "idempotency_conflict",
   "unavailable",
+  "pending",
 ] as const;
 export const billingFailureSchema = z.object({
   ok: z.literal(false),
@@ -84,33 +97,35 @@ export const billingCommandOutcomeSchema = z.union([
     ok: z.literal(true),
     patientId: z.uuid(),
     entryId: z.uuid(),
-    version: entryVersionSchema,
+    version: versionSchema,
   }),
   billingFailureSchema,
 ]);
 
+export const entryKindSchema = z.enum(["charge", "payment", "refund", "adjustment", "reversal"]);
 export const billingEntrySchema = z.object({
   id: z.uuid(),
   patientId: z.uuid(),
   appointmentId: z.uuid().nullable(),
-  kind: z.enum(["charge", "payment", "refund", "adjustment", "reversal"]),
+  kind: entryKindSchema,
   amountCents: centsSchema,
   resultingBalanceCents: centsSchema,
-  version: entryVersionSchema,
+  version: versionSchema,
   description: z.string(),
   serviceDate: z.iso.date().nullable(),
   method: paymentMethodSchema.nullable(),
   externalReference: z.string().nullable(),
   sourceEntryId: z.uuid().nullable(),
   reversedBy: z.uuid().nullable(),
-  actor: z.object({ id: z.uuid(), email: z.string() }),
+  /** An entry from before the move to Medplum may name someone without an account. */
+  actor: z.object({ id: z.uuid().nullable(), email: z.string() }),
   occurredAt: z.iso.datetime({ offset: true }),
 });
 
 export const billingEntriesSchema = z.object({
   items: z.array(billingEntrySchema),
-  total: versionSchema,
-  nextVersion: entryVersionSchema.nullable(),
+  total: z.number().int().nonnegative(),
+  nextVersion: versionSchema.nullable(),
 });
 export const billingReadOutcomeSchema = z.union([
   z.object({
@@ -124,3 +139,4 @@ export const billingReadOutcomeSchema = z.union([
   billingFailureSchema,
 ]);
 export type BillingCommandOutcome = z.output<typeof billingCommandOutcomeSchema>;
+export type BillingReadOutcome = z.output<typeof billingReadOutcomeSchema>;

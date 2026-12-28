@@ -1,0 +1,882 @@
+[
+  {
+    "name": "access-held",
+    "on": ["PractitionerRole"],
+    "value": "boolean",
+    "means": "Shut out until an administrator has looked at the account."
+  },
+  {
+    "name": "account",
+    "on": ["Basic"],
+    "value": "Reference",
+    "means": "The account an entry is posted to."
+  },
+  {
+    "name": "account-change",
+    "on": ["PractitionerRole"],
+    "parts": {
+      "intent": "Reference",
+      "kind": "code",
+      "role": "code"
+    },
+    "means": "The one change of this account that is under way."
+  },
+  {
+    "name": "acknowledged-at",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When they said they had read it."
+  },
+  {
+    "name": "amended-version",
+    "on": ["DocumentReference"],
+    "value": "integer",
+    "means": "The version of the signed note that this one amends."
+  },
+  {
+    "name": "amount-cents",
+    "on": ["Basic", "ChargeItem"],
+    "value": "decimal",
+    "means": "The amount in whole cents."
+  },
+  {
+    "name": "answer",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "What the command answered."
+  },
+  {
+    "name": "answer-reference",
+    "on": ["Basic"],
+    "value": "Reference",
+    "means": "A record the answer names."
+  },
+  {
+    "name": "appointment",
+    "on": ["Basic", "ChargeItem"],
+    "value": "Reference",
+    "means": "The visit an entry belongs to."
+  },
+  {
+    "name": "appointment-at",
+    "on": ["Task"],
+    "value": "instant",
+    "means": "When the visit made from this request starts."
+  },
+  {
+    "name": "archived",
+    "on": ["HealthcareService"],
+    "value": "boolean",
+    "means": "No longer offered, and kept for past visits."
+  },
+  {
+    "name": "archived-at",
+    "on": ["Patient"],
+    "value": "instant",
+    "means": "Put away since then: out of searches, kept with its history."
+  },
+  {
+    "name": "attempts",
+    "on": ["Basic"],
+    "value": "integer",
+    "means": "How often it was tried."
+  },
+  {
+    "name": "authorization-reference",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "The written authorization for an early disposal."
+  },
+  {
+    "name": "balance-cents",
+    "on": ["Account", "Basic", "ChargeItem"],
+    "value": "decimal",
+    "means": "The account's balance after this entry, in whole cents."
+  },
+  {
+    "name": "bookable",
+    "on": ["Schedule"],
+    "value": "boolean",
+    "means": "Whether visits can be booked with this provider."
+  },
+  {
+    "name": "booking-confirmed-at",
+    "on": ["Task"],
+    "value": "instant",
+    "means": "When the booking was confirmed."
+  },
+  {
+    "name": "booking-interval",
+    "on": ["Basic"],
+    "value": "integer",
+    "means": "Minutes between two bookable starting times."
+  },
+  {
+    "name": "buffer-after",
+    "on": ["Appointment"],
+    "value": "integer",
+    "means": "Minutes of turnaround the visit was booked with."
+  },
+  {
+    "name": "buffer-before",
+    "on": ["Appointment"],
+    "value": "integer",
+    "means": "Minutes of preparation the visit was booked with."
+  },
+  {
+    "name": "call-again-at",
+    "on": ["Task"],
+    "value": "instant",
+    "means": "When to call the person again."
+  },
+  {
+    "name": "case-about",
+    "on": ["Basic"],
+    "value": "Reference",
+    "means": "A record it is about."
+  },
+  {
+    "name": "case-day",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "The day of the calendar it is about."
+  },
+  {
+    "name": "case-from",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "Which commands it came from."
+  },
+  {
+    "name": "case-handle",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "The command whose outcome was open."
+  },
+  {
+    "name": "case-kind",
+    "on": ["Basic"],
+    "value": "code",
+    "means": "What was found."
+  },
+  {
+    "name": "case-reference",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "The number an alert names it by."
+  },
+  {
+    "name": "case-state",
+    "on": ["Basic"],
+    "value": "code",
+    "means": "Whether somebody still has to look at it."
+  },
+  {
+    "name": "change",
+    "on": [
+      "Account",
+      "Appointment",
+      "AuditEvent",
+      "Basic",
+      "ChargeItem",
+      "Communication",
+      "DocumentReference",
+      "HealthcareService",
+      "Location",
+      "Organization",
+      "Patient",
+      "Person",
+      "Practitioner",
+      "PractitionerRole",
+      "Provenance",
+      "QuestionnaireResponse",
+      "Schedule",
+      "Slot",
+      "Task"
+    ],
+    "value": "string",
+    "means": "The change that wrote this version. Its receipt has the same identifier."
+  },
+  {
+    "name": "change-facts",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "What was found out while it was carried out, without anything personal."
+  },
+  {
+    "name": "change-kind",
+    "on": ["Basic"],
+    "value": "code",
+    "means": "What an administrator asked for."
+  },
+  {
+    "name": "change-role",
+    "on": ["Basic"],
+    "value": "code",
+    "means": "The role asked for."
+  },
+  {
+    "name": "change-role-before",
+    "on": ["Basic"],
+    "value": "code",
+    "means": "The role before."
+  },
+  {
+    "name": "change-state",
+    "on": ["Basic"],
+    "value": "code",
+    "means": "How far a change outside this server has come."
+  },
+  {
+    "name": "closed-at",
+    "on": ["Basic", "Task"],
+    "value": "instant",
+    "means": "When it was closed."
+  },
+  {
+    "name": "closure-disposition",
+    "on": ["Task"],
+    "value": "code",
+    "means": "How a request closed before the move was classified."
+  },
+  {
+    "name": "closure-provenance",
+    "on": ["Task"],
+    "value": "code",
+    "means": "Where the classification of a closed request came from."
+  },
+  {
+    "name": "command-action",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "What the command did."
+  },
+  {
+    "name": "command-family",
+    "on": ["Basic"],
+    "value": "code",
+    "means": "Which commands a key belongs to."
+  },
+  {
+    "name": "configured-at",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When the booking settings were last saved."
+  },
+  {
+    "name": "created-at",
+    "on": ["HealthcareService", "Patient", "Schedule"],
+    "value": "instant",
+    "means": "When the record was first made, on this server or before the move to it."
+  },
+  {
+    "name": "decision",
+    "on": ["Task"],
+    "parts": {
+      "id": "string",
+      "command": "code",
+      "from": "code",
+      "to": "code",
+      "reason": "code",
+      "call-again-at": "instant",
+      "appointment-at": "instant",
+      "undoes": "string",
+      "provenance": "code",
+      "request-version": "integer",
+      "prior": "string",
+      "at": "instant",
+      "by": "Reference"
+    },
+    "means": "One decision about the request, with the state it was in before."
+  },
+  {
+    "name": "definitions-digest",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "The definitions this project was deployed with. A portal built for others does not write."
+  },
+  {
+    "name": "definitions-version",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "The version number of those definitions."
+  },
+  {
+    "name": "delivery-attempts",
+    "on": ["Communication"],
+    "value": "integer",
+    "means": "How often it was handed to the mail service."
+  },
+  {
+    "name": "delivery-destination",
+    "on": ["Communication"],
+    "value": "string",
+    "means": "The address it goes to."
+  },
+  {
+    "name": "delivery-due-at",
+    "on": ["Communication"],
+    "value": "instant",
+    "means": "When it may next be tried."
+  },
+  {
+    "name": "delivery-intended-at",
+    "on": ["Communication"],
+    "value": "instant",
+    "means": "When it was asked for."
+  },
+  {
+    "name": "delivery-lease-until",
+    "on": ["Communication"],
+    "value": "instant",
+    "means": "Until when one worker alone may try it."
+  },
+  {
+    "name": "delivery-outcome",
+    "on": ["Communication"],
+    "value": "code",
+    "means": "What the mail service answered."
+  },
+  {
+    "name": "delivery-recipient",
+    "on": ["Communication"],
+    "value": "string",
+    "means": "Which address of the practice's list it goes to."
+  },
+  {
+    "name": "delivery-settled-at",
+    "on": ["Communication"],
+    "value": "instant",
+    "means": "When its outcome was known."
+  },
+  {
+    "name": "delivery-state",
+    "on": ["Communication"],
+    "value": "code",
+    "means": "Where the email stands."
+  },
+  {
+    "name": "deployed-at",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When they were deployed."
+  },
+  {
+    "name": "details",
+    "on": ["AuditEvent"],
+    "value": "string",
+    "means": "Codes, counts, times and opaque ids. Never a name, a contact detail or anything somebody wrote."
+  },
+  {
+    "name": "details-version",
+    "on": ["Location"],
+    "value": "integer",
+    "means": "The version of an office's name and address."
+  },
+  {
+    "name": "dismiss-count",
+    "on": ["Basic"],
+    "value": "integer",
+    "means": "How often they put it off."
+  },
+  {
+    "name": "disposed-at",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When a request was disposed of."
+  },
+  {
+    "name": "disposed-record",
+    "on": ["Basic"],
+    "value": "Reference",
+    "means": "A record that was emptied."
+  },
+  {
+    "name": "document-sha256",
+    "on": ["DocumentReference"],
+    "value": "code",
+    "means": "The checksum supplied with a document kept elsewhere."
+  },
+  {
+    "name": "earlier-call",
+    "on": ["Task"],
+    "parts": {
+      "id": "string",
+      "outcome": "code",
+      "call-again-at": "instant",
+      "at": "instant",
+      "by": "Reference"
+    },
+    "means": "A call from before calls moved a request on, brought over from the former portal."
+  },
+  {
+    "name": "effect",
+    "on": ["Basic"],
+    "parts": {
+      "effect-record": "Reference",
+      "prior-version": "string"
+    },
+    "means": "A record the command wrote, and the version it had before."
+  },
+  {
+    "name": "entered-at",
+    "on": ["Basic", "ChargeItem"],
+    "value": "instant",
+    "means": "When the entry was made."
+  },
+  {
+    "name": "error-reason",
+    "on": ["DocumentReference"],
+    "value": "string",
+    "means": "Why it was marked as entered in error."
+  },
+  {
+    "name": "external-reference",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "The number of the payment outside the portal."
+  },
+  {
+    "name": "first-opened-at",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When the person first opened the release note."
+  },
+  {
+    "name": "form-locale",
+    "on": ["Task"],
+    "value": "code",
+    "means": "The language the form was filled in."
+  },
+  {
+    "name": "found-at",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When it was found."
+  },
+  {
+    "name": "guide-open-count",
+    "on": ["Basic"],
+    "value": "integer",
+    "means": "How often they opened its guide."
+  },
+  {
+    "name": "guide-opened-at",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When they first opened its guide."
+  },
+  {
+    "name": "hidden-at",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When they asked not to see it again."
+  },
+  {
+    "name": "hold-placed",
+    "on": ["Basic"],
+    "parts": {
+      "at": "instant",
+      "by": "Reference",
+      "reason": "string"
+    },
+    "means": "Who placed a legal hold, when and why."
+  },
+  {
+    "name": "hold-released",
+    "on": ["Basic"],
+    "parts": {
+      "at": "instant",
+      "by": "Reference",
+      "reason": "string"
+    },
+    "means": "Who released a legal hold, when and why."
+  },
+  {
+    "name": "hours-version",
+    "on": ["Schedule"],
+    "value": "integer",
+    "means": "The version of a provider's weekly hours."
+  },
+  {
+    "name": "import-source",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "The digest of the former portal's export this project is being filled from. An import of another one is refused. It goes when writes are opened."
+  },
+  {
+    "name": "import-verified-at",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When every imported record was last compared with that export and agreed. Writes stay held until then."
+  },
+  {
+    "name": "intent-digest",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "The keyed digest of what was asked for, to recognize the same request again."
+  },
+  {
+    "name": "invitation-id",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "GitHub's number for an invitation."
+  },
+  {
+    "name": "key-epoch",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "Which key made the digest."
+  },
+  {
+    "name": "last-activity",
+    "on": ["Task"],
+    "parts": {
+      "at": "instant",
+      "by": "Reference"
+    },
+    "means": "When the request was last worked, and by whom."
+  },
+  {
+    "name": "last-dismissed-at",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When they last put it off."
+  },
+  {
+    "name": "last-guide-opened-at",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When they last opened its guide."
+  },
+  {
+    "name": "last-sign-in",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When the person last signed in."
+  },
+  {
+    "name": "last-viewed-at",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When the person last saw it."
+  },
+  {
+    "name": "legacy-id",
+    "on": ["AuditEvent"],
+    "value": "string",
+    "means": "The entry of the former portal's log this event was brought over from."
+  },
+  {
+    "name": "legacy-review",
+    "on": ["Task"],
+    "value": "boolean",
+    "means": "Closed before reasons were recorded, and still to be classified."
+  },
+  {
+    "name": "maps-query",
+    "on": ["Location"],
+    "value": "string",
+    "means": "What finds the office on a map."
+  },
+  {
+    "name": "nonce",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "Makes every version of the practice revision differ from the last."
+  },
+  {
+    "name": "not-before",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When it may first be carried out."
+  },
+  {
+    "name": "onboarded-at",
+    "on": ["PractitionerRole"],
+    "value": "instant",
+    "means": "When the person finished setting up their sign-in."
+  },
+  {
+    "name": "patient-link",
+    "on": ["Task"],
+    "parts": {
+      "at": "instant",
+      "by": "Reference"
+    },
+    "means": "When the request was linked to a patient, and by whom."
+  },
+  {
+    "name": "payment-method",
+    "on": ["Basic"],
+    "value": "code",
+    "means": "How it was paid."
+  },
+  {
+    "name": "position",
+    "on": ["Schedule"],
+    "value": "integer",
+    "means": "The provider's place in lists."
+  },
+  {
+    "name": "preferred-office",
+    "on": ["Task"],
+    "value": "code",
+    "means": "The office the person asked for."
+  },
+  {
+    "name": "preferred-time",
+    "on": ["Task"],
+    "value": "code",
+    "means": "The time of day the person asked for."
+  },
+  {
+    "name": "profile-version",
+    "on": ["Schedule"],
+    "value": "integer",
+    "means": "The version of a provider's name and role."
+  },
+  {
+    "name": "provider-message",
+    "on": ["Communication"],
+    "value": "string",
+    "means": "The mail service's own number for it."
+  },
+  {
+    "name": "recipient-active",
+    "on": ["Organization"],
+    "value": "boolean",
+    "means": "Whether this address gets an email about new requests."
+  },
+  {
+    "name": "recipient-added-at",
+    "on": ["Organization"],
+    "value": "instant",
+    "means": "When the address was added."
+  },
+  {
+    "name": "record-change",
+    "on": ["Appointment", "DocumentReference", "Patient"],
+    "parts": {
+      "id": "string",
+      "command": "code",
+      "at": "instant",
+      "by": "Reference",
+      "undoes": "string",
+      "request": "Reference",
+      "request-version": "integer"
+    },
+    "means": "The last command that changed the record, for its history and its Undo."
+  },
+  {
+    "name": "record-version",
+    "on": [
+      "Account",
+      "Appointment",
+      "Basic",
+      "ChargeItem",
+      "DocumentReference",
+      "HealthcareService",
+      "Location",
+      "Patient",
+      "Provenance",
+      "Schedule"
+    ],
+    "value": "integer",
+    "means": "The version people edit against. It moves with every decision and not with technical updates."
+  },
+  {
+    "name": "recorded",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When the command was carried out."
+  },
+  {
+    "name": "release",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "Which release note this is about."
+  },
+  {
+    "name": "request-location",
+    "on": ["Location"],
+    "value": "code",
+    "means": "Which choice of the website's form means this office."
+  },
+  {
+    "name": "request-managed",
+    "on": ["Appointment"],
+    "value": "boolean",
+    "means": "Whether the visit and its request move together."
+  },
+  {
+    "name": "request-origin",
+    "on": ["QuestionnaireResponse", "Task"],
+    "value": "code",
+    "means": "Whether the website or a member of staff took the request."
+  },
+  {
+    "name": "request-version",
+    "on": ["Task"],
+    "value": "integer",
+    "means": "The version of the request that commands are checked against."
+  },
+  {
+    "name": "requested-at",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "When it was asked for."
+  },
+  {
+    "name": "requester",
+    "on": ["Task"],
+    "value": "Reference",
+    "means": "The person who asked, as they described themselves."
+  },
+  {
+    "name": "result-count",
+    "on": ["AuditEvent"],
+    "value": "integer",
+    "means": "How many records were shown."
+  },
+  {
+    "name": "retention-hold-at",
+    "on": ["Task"],
+    "value": "instant",
+    "means": "Kept past its retention period since then."
+  },
+  {
+    "name": "search-form",
+    "on": ["ContactPoint", "HumanName"],
+    "value": "boolean",
+    "means": "Marks a second, plain form of a name or number that exists only to be searched by."
+  },
+  {
+    "name": "service-date",
+    "on": ["ChargeItem"],
+    "value": "date",
+    "means": "The day the service was given."
+  },
+  {
+    "name": "setup-email",
+    "on": ["PractitionerRole"],
+    "parts": {
+      "state": "code",
+      "at": "instant"
+    },
+    "means": "What became of the last setup email."
+  },
+  {
+    "name": "sign-ins-since",
+    "on": ["PractitionerRole"],
+    "value": "instant",
+    "means": "Sign-ins from before then no longer count."
+  },
+  {
+    "name": "signed-at",
+    "on": ["DocumentReference"],
+    "value": "instant",
+    "means": "When it was signed."
+  },
+  {
+    "name": "signing-enabled",
+    "on": ["Basic"],
+    "value": "boolean",
+    "means": "Whether this person may sign clinical notes."
+  },
+  {
+    "name": "source-entry",
+    "on": ["Basic"],
+    "value": "Reference",
+    "means": "The entry this one refunds or takes back."
+  },
+  {
+    "name": "target-id",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "GitHub's number for the account it is about."
+  },
+  {
+    "name": "target-login",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "The GitHub account it is about."
+  },
+  {
+    "name": "time-off-reason",
+    "on": ["Slot"],
+    "value": "code",
+    "means": "Why a provider or an office is not there."
+  },
+  {
+    "name": "tour",
+    "on": ["Basic"],
+    "parts": {
+      "name": "code",
+      "status": "code",
+      "at": "instant"
+    },
+    "means": "Where a person stands in a guided tour."
+  },
+  {
+    "name": "types-version",
+    "on": ["Schedule"],
+    "value": "integer",
+    "means": "The version of the visit types a provider offers."
+  },
+  {
+    "name": "undoes",
+    "on": ["Basic"],
+    "value": "string",
+    "means": "The change this one took back."
+  },
+  {
+    "name": "view-count",
+    "on": ["Basic"],
+    "value": "integer",
+    "means": "How often they saw it."
+  },
+  {
+    "name": "visit-reason",
+    "on": ["Appointment"],
+    "value": "string",
+    "means": "Why the patient comes, as staff wrote it down."
+  },
+  {
+    "name": "visit-type",
+    "on": ["Basic"],
+    "parts": {
+      "id": "string",
+      "position": "integer",
+      "icon": "code"
+    },
+    "means": "A visit type's place in lists and its icon."
+  },
+  {
+    "name": "week-provider",
+    "on": ["Basic"],
+    "value": "Reference",
+    "means": "The provider whose week the person looked at last."
+  },
+  {
+    "name": "weekly-window",
+    "on": ["Schedule"],
+    "parts": {
+      "id": "string",
+      "weekday": "integer",
+      "open-minute": "integer",
+      "close-minute": "integer",
+      "office": "Reference",
+      "follows-office": "boolean",
+      "valid-from": "date",
+      "valid-to": "date"
+    },
+    "means": "One window of a provider's week, as it was entered, with the dates it holds for."
+  },
+  {
+    "name": "writes-held-at",
+    "on": ["Basic"],
+    "value": "instant",
+    "means": "No command is carried out since then: a deployment or an import is under way."
+  }
+]

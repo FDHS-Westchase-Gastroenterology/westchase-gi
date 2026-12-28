@@ -1,18 +1,22 @@
 import "server-only";
 
-import { Resend } from "resend";
+import { SendEmailCommand, SESClient, SESServiceException } from "@aws-sdk/client-ses";
+
+import { setting, standInFor } from "@/platform/medplum/settings";
+import { localFixturesEnabled } from "@/platform/session/dev-sign-in";
 
 import { createEmailSender } from "./email";
 import type { PortalEmailTransport } from "./email";
 
-const FALLBACK_SENDER = "onboarding@resend.dev";
+/* Amazon SES. It has no idempotency key, so nothing here ever sends a message twice: the client
+   does not retry, and a send without an answer is reported as one, never repeated. The caller's
+   key travels as a message tag, where the provider's own event log can be matched to it. */
 
-function sender(): string {
-  const from = process.env.RESEND_FROM?.trim();
-  return from !== undefined && from !== "" ? from : FALLBACK_SENDER;
-}
+const LOCAL_SENDER = "Westchase GI <portal@mock.com>";
 
-/** What a recipient's mail app shows as the sender: the display name of `RESEND_FROM`, or its
+const sender = (): string => setting("SES_FROM") ?? LOCAL_SENDER;
+
+/** What a recipient's mail app shows as the sender: the display name of `SES_FROM`, or its
     address when it has none. */
 export function portalSenderName(): string {
   const from = sender();
@@ -20,44 +24,75 @@ export function portalSenderName(): string {
   return named?.[1] ?? from;
 }
 
-const resendTransport: PortalEmailTransport = {
-  provider: "resend",
+let client: SESClient | null = null;
+
+const ses = (): SESClient =>
+  (client ??= new SESClient({
+    maxAttempts: 1,
+    endpoint: standInFor("SES_ENDPOINT") ?? undefined,
+  }));
+
+/** A tag holds only letters, digits, `_`, `-`, `.` and `@`. */
+const tagged = (value: string) => value.replaceAll(/[^\w.@-]/gu, "_").slice(0, 256);
+
+const sesTransport: PortalEmailTransport = {
+  provider: "ses",
   async send(message) {
-    const apiKey = process.env.RESEND_API_KEY?.trim();
-    if (apiKey === undefined || apiKey === "") {
-      return {
-        reason: "unconfigured",
-        providerStatusCode: null,
-      };
+    if (setting("SES_FROM") === null) {
+      return { reason: "unconfigured", providerStatusCode: null };
     }
-
-    const result = await new Resend(apiKey).emails.send(
-      {
-        from: sender(),
-        to: message.to,
-        subject: message.subject,
-        text: message.text,
-      },
-      { idempotencyKey: message.idempotencyKey },
-    );
-
-    if (result.error !== null) {
-      const providerStatusCode = result.error.statusCode ?? null;
+    try {
+      const { MessageId: providerMessageId } = await ses().send(
+        new SendEmailCommand({
+          Source: sender(),
+          Destination: { ToAddresses: [message.to] },
+          Message: {
+            Subject: { Data: message.subject, Charset: "UTF-8" },
+            Body: { Text: { Data: message.text, Charset: "UTF-8" } },
+          },
+          Tags: [
+            { Name: "purpose", Value: message.purpose },
+            { Name: "key", Value: tagged(message.idempotencyKey) },
+          ],
+        }),
+      );
+      return providerMessageId === undefined || providerMessageId === ""
+        ? { reason: "transport_failure", providerStatusCode: null }
+        : { providerMessageId };
+    } catch (error) {
+      if (error instanceof Error && error.name === "CredentialsProviderError") {
+        return { reason: "unconfigured", providerStatusCode: null };
+      }
+      if (!(error instanceof SESServiceException)) {
+        return { reason: "transport_failure", providerStatusCode: null };
+      }
+      const providerStatusCode = error.$metadata.httpStatusCode ?? null;
+      if (providerStatusCode === 429 || /thrott|toomanyrequests/iu.test(error.name)) {
+        return { reason: "rate_limited", providerStatusCode };
+      }
+      // SES answers an address or a sender it will not take with a 4xx, and its own faults with a
+      // 5xx, after which nobody can say whether the message went out.
       return {
         reason:
-          providerStatusCode === 429
-            ? "rate_limited"
-            : providerStatusCode === 403 || providerStatusCode === 422
-              ? "rejected"
-              : "transport_failure",
+          providerStatusCode !== null && providerStatusCode < 500
+            ? "rejected"
+            : "transport_failure",
         providerStatusCode,
       };
     }
-
-    return result.data.id !== ""
-      ? { providerMessageId: result.data.id }
-      : { reason: "transport_failure", providerStatusCode: null };
   },
 };
 
-export const sendPortalEmail = createEmailSender(resendTransport);
+/** Under local fixtures no email leaves this computer, and every send says it was accepted. */
+const localTransport: PortalEmailTransport = {
+  provider: "local",
+  send: async (message) =>
+    Promise.resolve({ providerMessageId: `local-${tagged(message.idempotencyKey)}` }),
+};
+
+const isLocalOnly = () => localFixturesEnabled() && standInFor("SES_ENDPOINT") === null;
+
+export const sendPortalEmail = createEmailSender({
+  provider: "ses",
+  send: async (message) => (isLocalOnly() ? localTransport : sesTransport).send(message),
+});

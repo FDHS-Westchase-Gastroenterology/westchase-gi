@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
-import { serviceClient } from "@/platform/database/service-client";
-import { boundedAuthFetch, boundedReadFetch } from "@/platform/http/bounded-reads";
+import { boundedFetch, isReadRequest } from "@/platform/http/bounded-reads";
+import { MedplumConnection } from "@/platform/medplum/connection";
+import { MedplumFailure } from "@/platform/medplum/failure";
 
-const URL_UNDER_TEST = "https://outage-test.supabase.co/rest/v1/thing";
+const SERVER = "https://medplum.example.test/";
+const URL_UNDER_TEST = `${SERVER}fhir/R4/Task/1/_history`;
+const SEARCH = `${SERVER}fhir/R4/Task/_search`;
+const COMMIT = `${SERVER}fhir/R4`;
 const LONG_MS = 5000;
 
 interface Call {
   readonly method: string;
-  readonly signal: AbortSignal | null;
+  readonly deadline: boolean;
 }
 type Answer = "ok" | "hang" | "network" | number;
 
@@ -20,7 +24,7 @@ let answers: Answer[] = [];
 /** Each call takes the next answer; the last one repeats. */
 async function fakeFetch(_input: string | URL | Request, init?: RequestInit): Promise<Response> {
   const signal = init?.signal ?? null;
-  calls.push({ method: init?.method ?? "GET", signal });
+  calls.push({ method: init?.method ?? "GET", deadline: signal !== null });
   signal?.throwIfAborted();
   const answer = (answers.length > 1 ? answers.shift() : answers[0]) ?? "ok";
   if (answer === "network") throw new TypeError("fetch failed");
@@ -34,22 +38,25 @@ async function fakeFetch(_input: string | URL | Request, init?: RequestInit): Pr
       });
     });
   }
-  return Response.json([], { status: answer === "ok" ? 200 : answer });
+  return Response.json(
+    { resourceType: "Bundle", type: "searchset" },
+    { status: answer === "ok" ? 200 : answer },
+  );
 }
 
 beforeEach(() => {
   calls = [];
   answers = ["ok"];
   globalThis.fetch = fakeFetch;
-  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://outage-test.supabase.co";
-  process.env.SUPABASE_SERVICE_ROLE_KEY = "unit-test-key";
 });
 afterEach(() => {
   globalThis.fetch = realFetch;
+  mock.restoreAll();
 });
 
-void describe("boundedReadFetch", () => {
-  const read = boundedReadFetch(LONG_MS);
+void describe("a call with a deadline", () => {
+  const read = boundedFetch(LONG_MS, { send: async (...call) => fetch(...call) });
+  const hasty = boundedFetch(20, { send: async (...call) => fetch(...call) });
 
   void it("answers a healthy read from one call", async () => {
     assert.equal((await read(URL_UNDER_TEST)).status, 200);
@@ -57,7 +64,7 @@ void describe("boundedReadFetch", () => {
   });
 
   for (const method of ["GET", "HEAD"]) {
-    for (const first of ["network", 503, 520] as const) {
+    for (const first of ["network", 502, 503, 504] as const) {
       void it(`tries a ${method} once more after ${first}`, async () => {
         answers = [first, "ok"];
         assert.equal((await read(URL_UNDER_TEST, { method })).status, 200);
@@ -85,32 +92,58 @@ void describe("boundedReadFetch", () => {
     });
   }
 
+  void it("tries a search once more too, although it is a POST", async () => {
+    answers = [503, "ok"];
+    assert.equal((await read(SEARCH, { method: "POST" })).status, 200);
+    assert.equal(calls.length, 2);
+  });
+
   for (const method of ["POST", "PATCH", "PUT", "DELETE"]) {
-    void it(`sends a ${method} once, with no deadline of its own`, async () => {
+    void it(`sends a ${method} that writes once, whatever becomes of it`, async () => {
       for (const answer of [503, "network"] as const) {
         calls = [];
         answers = [answer];
-        await read(URL_UNDER_TEST, { method }).catch(() => null);
-        assert.deepEqual(calls, [{ method, signal: null }]);
+        await read(COMMIT, { method }).catch(() => null);
+        assert.deepEqual(calls, [{ method, deadline: true }]);
       }
     });
   }
 
-  void it("hands a write the caller's own signal, unchanged", async () => {
-    const { signal } = new AbortController();
-    await read(URL_UNDER_TEST, { method: "POST", signal });
-    assert.equal(calls[0].signal, signal);
+  void it("ends a write that hangs at a deadline of its own", async () => {
+    answers = ["hang"];
+    const write = boundedFetch(LONG_MS, {
+      writeDeadlineMs: 20,
+      send: async (...call) => fetch(...call),
+    });
+    await assert.rejects(write(COMMIT, { method: "POST" }), { name: "TimeoutError" });
+    assert.equal(calls.length, 1);
+  });
+
+  void it("knows a search from everything else that is posted", () => {
+    const post = { method: "POST" };
+    assert.equal(isReadRequest(SEARCH, post), true);
+    assert.equal(isReadRequest(new Request(SEARCH, post)), true);
+    for (const url of [
+      COMMIT,
+      `${SERVER}fhir/R4/Task`,
+      `${SERVER}fhir/R4/_search`,
+      `${SERVER}fhir/R4/Task/_search/extra`,
+      `${SERVER}admin/projects/1/invite?next=/fhir/R4/Task/_search`,
+      "/fhir/R4/Task/_search",
+    ]) {
+      assert.equal(isReadRequest(url, post), false, url);
+    }
   });
 
   void it("ends a read that hangs at the deadline, without a second try", async () => {
     answers = ["hang"];
-    await assert.rejects(boundedReadFetch(20)(URL_UNDER_TEST), { name: "TimeoutError" });
+    await assert.rejects(hasty(URL_UNDER_TEST), { name: "TimeoutError" });
     assert.equal(calls.length, 1);
   });
 
   void it("counts the wait and the second try against the same deadline", async () => {
     answers = [503, "ok"];
-    await assert.rejects(boundedReadFetch(20)(URL_UNDER_TEST), { name: "TimeoutError" });
+    await assert.rejects(hasty(URL_UNDER_TEST), { name: "TimeoutError" });
   });
 
   void it("stops when the caller aborts, during the call and between tries", async () => {
@@ -127,48 +160,39 @@ void describe("boundedReadFetch", () => {
   });
 });
 
-void describe("serviceClient", () => {
-  void it("leaves no retry to the library", async () => {
-    answers = [503];
-    const { error } = await serviceClient().from("requests").select("id");
-    assert.notEqual(error, null);
-    assert.equal(calls.length, 2);
-  });
+void describe("a connection to the server", () => {
+  const connection = () => new MedplumConnection({ baseUrl: SERVER, accessToken: "a-token" });
 
-  void it("sends a failed insert or command once, with only the caller's signal", async () => {
-    answers = [503];
-    await serviceClient().from("requests").insert({});
-    assert.deepEqual(calls, [{ method: "POST", signal: null }]);
-
-    calls = [];
-    const { signal } = new AbortController();
-    await serviceClient().rpc("portal_command").abortSignal(signal);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].signal, signal);
-  });
-});
-
-void describe("boundedAuthFetch", () => {
-  const REFRESH_URL = "https://outage-test.supabase.co/auth/v1/token?grant_type=refresh_token";
-  const PASSWORD_URL = "https://outage-test.supabase.co/auth/v1/token?grant_type=password";
-
-  void it("fails fast as 408 when refresh_token gets 503, drops, or hangs", async () => {
-    for (const answer of [503, "network", "hang"] as const) {
+  void it("leaves no retry of a commit to the library", async () => {
+    for (const answer of [503, "network", 429] as const) {
       calls = [];
       answers = [answer];
-      const response = await boundedAuthFetch(20)(REFRESH_URL, { method: "POST" });
-      assert.equal(response.status, 408);
-      assert.equal(calls.length, 1);
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      await assert.rejects(
+        connection().postBundle({ resourceType: "Bundle", type: "transaction", entry: [] }),
+      );
+      assert.equal(calls.length, 1, `a commit answered ${answer} was sent again`);
     }
   });
 
-  void it("leaves 400 refresh refusals and password sign-in untouched", async () => {
-    answers = [400];
-    assert.equal((await boundedAuthFetch(LONG_MS)(REFRESH_URL, { method: "POST" })).status, 400);
-
-    calls = [];
+  void it("asks again once for a search, and says what it was refused with", async () => {
     answers = [503];
-    assert.equal((await boundedAuthFetch(LONG_MS)(PASSWORD_URL, { method: "POST" })).status, 503);
-    assert.deepEqual(calls, [{ method: "POST", signal: null }]);
+    await assert.rejects(connection().postSearch("Task", new URLSearchParams()));
+    assert.equal(calls.length, 2);
+  });
+
+  void it("prints no part of an answer it cannot read", async () => {
+    const printed: unknown[] = [];
+    for (const method of ["log", "warn", "error"] as const) {
+      mock.method(console, method, (...parts: readonly unknown[]) => printed.push(...parts));
+    }
+    globalThis.fetch = async () =>
+      Promise.resolve(
+        new Response('{"name": "Maria Delgado"', {
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    await assert.rejects(connection().postSearch("Task", new URLSearchParams()), MedplumFailure);
+    assert.deepEqual(printed, []);
   });
 });

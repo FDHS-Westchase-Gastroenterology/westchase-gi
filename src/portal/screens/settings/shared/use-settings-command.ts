@@ -11,15 +11,18 @@ import type {
   SettingsCommandOutcome,
 } from "@/domains/scheduling/contract/settings-contracts";
 import { settingsFailureMessage } from "@/domains/scheduling/hours";
+import { confirmSave } from "@/portal/parts/shell/feedback/confirm-save";
+
+import { learnVersion, withVersion } from "./part-versions";
+import type { PartVersions } from "./part-versions";
 
 /* Settings applies each change as it is made (issue #352), so a quick run of
    edits must land in order on the versions they build on. Every command goes
-   through one queue: it waits for the one before it, and its expected version
-   is the newest this page has seen for the part it changes (a provider's
-   profile, hours or types, an office's details, a type, the practice), from
-   the server's last answer or the props, whichever is later. A change that
-   can be reversed confirms in the shared Undo toast, whose Undo is the inverse
-   command sent through the same queue. */
+   through one queue: it waits until it is known how the one before it ended
+   (confirm-save.ts), and it names the newest version this page has seen for
+   the part it changes (part-versions.ts). A change that can be reversed
+   confirms in the shared Undo toast, whose Undo is the inverse command sent
+   through the same queue. */
 
 export interface SettingsUndo {
   /** "Infusion therapy is turned off". */
@@ -41,71 +44,31 @@ interface SendOptions {
   readonly quiet?: boolean;
 }
 
-const UNREACHABLE = "Settings couldn't be reached. Try again.";
-
-/** The part of an entity each command checks the version of. A new provider has no version
-    yet; time off and closed days are rows of their own and check none. */
-const PART = {
-  add_provider: null,
-  set_provider_profile: "profile",
-  retire_provider: "profile",
-  restore_provider: "profile",
-  set_provider_weekly_hours: "hours",
-  add_time_off: null,
-  remove_time_off: null,
-  set_provider_types: "types",
-  save_appointment_type: "type",
-  reorder_appointment_types: "type",
-  set_appointment_type_active: "type",
-  delete_appointment_type: "type",
-  save_location_details: "details",
-  retire_location: "details",
-  restore_location: "details",
-  add_location_closure: null,
-  remove_location_closure: null,
-  set_booking_interval: "practice",
-} as const satisfies Record<SettingsCommand["kind"], string | null>;
-
-function keyOf(command: SettingsCommand): string | null {
-  const part = PART[command.kind];
-  return part === null || !("id" in command) || command.id === null
-    ? null
-    : `${command.id}:${part}`;
-}
-
-function withVersion(command: SettingsCommand, known: ReadonlyMap<string, number>) {
-  const key = keyOf(command);
-  if (key === null || !("expectedVersion" in command) || command.expectedVersion === null)
-    return command;
-  const latest = known.get(key);
-  return latest !== undefined && latest > command.expectedVersion
-    ? { ...command, expectedVersion: latest }
-    : command;
+async function deliver(command: SettingsCommand): Promise<SettingsCommandOutcome> {
+  if (!("dryRun" in command) || !command.dryRun)
+    return confirmSave(async (idempotencyKey) => applySettingsCommand({ idempotencyKey, command }));
+  try {
+    return await applySettingsCommand({ idempotencyKey: crypto.randomUUID(), command });
+  } catch {
+    return { ok: false, code: "unavailable" };
+  }
 }
 
 export type SettingsSend = ReturnType<typeof useSettingsCommand>;
 
 export function useSettingsCommand() {
   const router = useRouter();
-  const [known] = useState(() => new Map<string, number>());
+  const [known] = useState(() => new Map<string, PartVersions>());
   const queue = useRef<Promise<unknown> | undefined>(undefined);
   const [slots] = useState(() => new Map<string, string>());
 
   async function run(command: SettingsCommand): Promise<SettingsCommandOutcome> {
     const next = (queue.current ?? Promise.resolve()).then(
       async (): Promise<SettingsCommandOutcome> => {
-        try {
-          const outcome = await applySettingsCommand({
-            idempotencyKey: crypto.randomUUID(),
-            command: withVersion(command, known),
-          });
-          const key = keyOf(command);
-          if (outcome.ok && outcome.dryRun !== true && key !== null)
-            known.set(key, outcome.version);
-          return outcome;
-        } catch {
-          return { ok: false, code: "unavailable" };
-        }
+        const sent = withVersion(command, known);
+        const outcome = await deliver(sent);
+        if (outcome.ok && outcome.dryRun !== true) learnVersion(known, sent, outcome.version);
+        return outcome;
       },
     );
     queue.current = next;
@@ -119,10 +82,7 @@ export function useSettingsCommand() {
   ): Promise<SettingsCommandOutcome> {
     const outcome = await run(command);
     if (!outcome.ok) {
-      if (options.quiet !== true)
-        toast.error(
-          outcome.code === "unavailable" ? UNREACHABLE : settingsFailureMessage(outcome.code),
-        );
+      if (options.quiet !== true) toast.error(settingsFailureMessage(outcome.code));
       router.refresh();
       return outcome;
     }
@@ -139,13 +99,7 @@ export function useSettingsCommand() {
           if (reversed.ok) undo.onUndone?.();
           return reversed.ok
             ? { ok: true, message: "Undone." }
-            : {
-                ok: false,
-                message:
-                  reversed.code === "unavailable"
-                    ? UNREACHABLE
-                    : settingsFailureMessage(reversed.code),
-              };
+            : { ok: false, message: settingsFailureMessage(reversed.code) };
         },
         onSettled: () => {
           router.refresh();

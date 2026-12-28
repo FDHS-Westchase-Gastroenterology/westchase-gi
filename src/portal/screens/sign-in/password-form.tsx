@@ -47,12 +47,12 @@ function PasswordField({
 
 export function PasswordForm({
   mode,
-  recoveryTokenHash,
+  recoveryToken,
 }: Readonly<{
   mode: PasswordAuthFlow;
-  recoveryTokenHash?: string;
+  recoveryToken?: string;
 }>) {
-  const hasRecoveryToken = recoveryTokenHash !== undefined && recoveryTokenHash !== "";
+  const hasRecoveryToken = recoveryToken !== undefined && recoveryToken !== "";
   const [state, formAction, pending] = useActionState(
     hasRecoveryToken ? recoverPasswordAction : setPasswordAction,
     null,
@@ -67,11 +67,11 @@ export function PasswordForm({
     if (hasRecoveryToken && window.location.hash !== "") {
       window.history.replaceState(null, "", window.location.pathname);
     }
-  }, [hasRecoveryToken, recoveryTokenHash, state]);
+  }, [hasRecoveryToken, recoveryToken, state]);
 
   return (
     <form action={formAction} className="mt-7">
-      {hasRecoveryToken ? <input type="hidden" name="tokenHash" value={recoveryTokenHash} /> : null}
+      {hasRecoveryToken ? <input type="hidden" name="token" value={recoveryToken} /> : null}
       <FieldGroup>
         <FieldSet className="gap-5" disabled={pending}>
           <FieldLegend className="sr-only">Choose a password</FieldLegend>
@@ -87,9 +87,9 @@ export function PasswordForm({
             ) : null}
           </PasswordField>
         </FieldSet>
-        {changeCommitted && mode === "recovery" ? (
+        {changeCommitted ? (
           <div className="rounded-[var(--radius)] border border-[var(--color-line)] p-4 text-sm text-[var(--color-muted-ink)]">
-            <p>Do not repeat the reset. Your new password is already active.</p>
+            <p>This link has done its work, so there is nothing to repeat here.</p>
             <Link
               href="/admin/login"
               className="mt-2 inline-flex min-h-11 items-center font-bold text-[var(--color-teal-ink)] underline underline-offset-2"

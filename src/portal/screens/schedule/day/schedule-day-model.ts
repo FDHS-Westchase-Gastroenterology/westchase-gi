@@ -54,7 +54,7 @@ const TAG = {
 const CHECK_IN_LEAD_MS = 3_600_000;
 
 export interface DayAppointmentCell extends AppointmentCell {
-  readonly version: number;
+  readonly version: string;
   readonly providerName: string;
   /** A scheduled visit that has not started can be dragged to another time. */
   readonly movable: boolean;

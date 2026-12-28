@@ -22,11 +22,19 @@ export const AUDIT_ACTIONS = {
   STAFF_TOUR_COMPLETE: "staff.tour_complete",
   STAFF_DEACTIVATE: "staff.deactivate",
   STAFF_ROLE: "staff.role",
+  /** A lost authenticator: every sign-in, the authenticator and the password were ended. */
+  STAFF_SIGN_IN_RESET: "staff.sign_in_reset",
+  /** A setup link was shown to an administrator, to hand over when its email did not arrive. */
+  STAFF_SETUP_LINK: "staff.setup_link",
+  STAFF_PASSWORD_RESET_REQUEST: "staff.password_reset_request",
   MAINTAINERS_INVITE: "maintainers.invite",
   MAINTAINERS_CANCEL: "maintainers.cancel",
   MAINTAINERS_REVOKE: "maintainers.revoke",
   /** How an outside change begun under another row ended; that row is never edited. */
   AUDIT_EXTERNAL_OUTCOME: "audit.external_outcome",
+  /** The reconciliation job found something, or found it gone. */
+  RECOVERY_SWEEP: "recovery.sweep",
+  RECOVERY_REVIEW: "recovery.review",
   REQUEST_CREATE: "request.create",
   REQUESTS_EXPORT: "requests.export",
   REQUESTS_PRINT_NEW: "requests.print_new",

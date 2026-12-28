@@ -80,10 +80,11 @@ test("runQualityScope writes should_run output and summary", async () => {
   }
 });
 
-test("every branch left to its push run has one in both ci.yml and container-image.yml", () => {
+test("every branch left to its push run has one in each workflow that leaves it", () => {
   for (const [name, workflow] of [
     ["ci.yml", ciWorkflow],
     ["container-image.yml", containerWorkflow],
+    ["medplum-integration.yml", readRepo(".github/workflows/medplum-integration.yml")],
   ]) {
     const [, branches] = /^ {4}branches: (\[.+\])$/mu.exec(section(workflow, "on"));
     for (const branch of PUSH_BUILT_BRANCHES) {

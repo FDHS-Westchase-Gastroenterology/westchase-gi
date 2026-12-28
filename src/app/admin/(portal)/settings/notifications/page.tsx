@@ -1,7 +1,4 @@
-import {
-  NOTIFICATION_SUBJECT,
-  notificationText,
-} from "@/domains/notifications/server/intake-notification";
+import { NOTIFICATION_SUBJECT, notificationText } from "@/domains/notifications/server/messages";
 import { readRecipients } from "@/domains/notifications/server/recipients";
 import { portalSenderName } from "@/platform/email/email-provider";
 import { portalUrl } from "@/platform/http/portal-url";

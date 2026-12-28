@@ -1,5 +1,5 @@
 /* What marks a fixture person as invented: an @mock.com address and a phone in the block reserved
-   for fiction, 555-0100 to 555-0199. Each fixture stack holds its rows to more than this. */
+   for fiction, 555-0100 to 555-0199. The demo data holds its rows to more than this. */
 
 export const MOCK_EMAIL_DOMAIN = "mock.com";
 
@@ -16,10 +16,3 @@ export function isFictionalPhone(phone, area) {
 
 /** @param {string} email @returns {boolean} */
 export const isMockEmail = (email) => email.endsWith(`@${MOCK_EMAIL_DOMAIN}`);
-
-/**
- * Whether an auth user is one an interrupted end-to-end run left behind.
- *
- * @param {string | undefined} email
- */
-export const isStrandedTestEmail = (email) => email?.endsWith("@example.test") === true;

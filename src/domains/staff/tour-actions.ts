@@ -9,7 +9,7 @@ import { requireRole } from "@/platform/session/auth";
 import { STAFF_TOURS } from "@/platform/session/tours";
 
 import { tourStartHref } from "./contract/tours";
-import { setStaffTour } from "./server/tours";
+import { setStaffTour } from "./server/own-account";
 
 const tourSchema = z.enum(STAFF_TOURS);
 const endTourSchema = z.object({
@@ -31,7 +31,7 @@ export async function startTourAction(rawTour: Json): Promise<never> {
   const session = await requireRole("staff", { unauthenticated: "throw" });
   const tour = tourSchema.parse(rawTour);
   const started = await setStaffTour(session, { tour, status: "pending" });
-  if (!started.ok) throw new Error(`Tour start failed: ${started.sqlstate}`);
+  if (started !== "done") throw new Error(`Tour start failed: ${started}`);
   revalidatePath("/admin", "layout");
   redirect(tourStartHref(tour));
 }
@@ -43,7 +43,7 @@ export async function endTourAction(input: Readonly<EndTourInput>): Promise<EndT
   if (!parsed.success) return { ok: false, code: "invalid" };
   const { tour, outcome: status } = parsed.data;
   const ended = await setStaffTour(session, { tour, status });
-  if (!ended.ok) return { ok: false, code: "unavailable" };
+  if (ended !== "done") return { ok: false, code: "unavailable" };
   revalidatePath("/admin", "layout");
   return { ok: true };
 }

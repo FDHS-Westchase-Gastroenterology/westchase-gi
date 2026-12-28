@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { Check, MessageSquare, Phone } from "@/design/icons";
@@ -13,19 +13,22 @@ import { site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 import {
   HONEYPOT_FIELD,
-  INTAKE_API,
   INTAKE_NOJS_ACTION,
   REQUEST_FIELD_LIMITS,
-  intakeResponseSchema,
+  SUBMISSION_FIELD,
 } from "@/domains/requests/contract/intake";
-import type { IntakeResponse } from "@/domains/requests/contract/intake";
 import { isMailbox } from "@/platform/text/mailbox";
 import type { Dictionary } from "@/site/localization/i18n";
 import { trackFormEvent, useFormViewTelemetry } from "@/site/telemetry/telemetry-client";
 
+import { sendRequest } from "./send-request";
+import type { SendOutcome } from "./send-request";
+
 interface AppointmentFormProps {
   locale: Locale;
   dict: Dictionary;
+  /** Which form this is. The server made it for this visit, and saves it once. */
+  submission: string | null;
 }
 
 /** The fields that can be refused, in the order they are read. */
@@ -33,12 +36,25 @@ const CHECKED_FIELDS = ["name", "phone", "email"] as const;
 
 type FieldErrors = Partial<Record<(typeof CHECKED_FIELDS)[number], string>>;
 
-// Idle: form ready · submitting: POST in flight · success: durable acceptance
-// Confirmed by the server · failure: the server refused or could not save ·
-// Unknown: no readable response came back, so the truth is unknowable here.
-type Status = "idle" | "submitting" | "success" | "failure" | "unknown";
+/** Why a send did not end well, as the alert explains it. */
+type Problem = "conflict" | "expired" | "failure" | "unclear" | "unknown";
+type Status = Problem | "idle" | "submitting" | "success";
 
-const FETCH_TIMEOUT_MS = 20_000;
+const isProblem = (status: Status): status is Problem =>
+  status !== "idle" && status !== "submitting" && status !== "success";
+
+/** What the alert says, and what is counted, for each way a send can go wrong. */
+const PROBLEMS = {
+  conflict: ["conflict", "form_failure"],
+  expired: ["expired", "form_failure"],
+  failed: ["failure", "form_failure"],
+  // A throttle stays unnamed to the patient, but is counted apart from a failure to save.
+  throttled: ["failure", "form_throttled"],
+  unknown: ["unknown", "form_unknown"],
+} as const satisfies Record<
+  Exclude<SendOutcome["kind"], "invalid" | "saved">,
+  readonly [Problem, Parameters<typeof trackFormEvent>[0]]
+>;
 
 /* The native element in ui/input's paint: the form posts without
    JavaScript, and a phone's own picker serves patients better than a
@@ -48,19 +64,6 @@ const SELECT = [
   "text-base text-ink outline-none transition-[border-color,box-shadow] duration-200 ease-[ease]",
   "focus-visible:border-teal-ink focus-visible:ring-3 focus-visible:ring-teal/25",
 ].join(" ");
-
-function requireKnownIntakeStatus(response: Response) {
-  switch (response.status) {
-    case 200:
-    case 201:
-    case 400:
-    case 429:
-    case 503:
-      return;
-    default:
-      throw new Error("Unexpected intake response status");
-  }
-}
 
 /** Call/text recovery pair used by both the success card and problem alert. */
 function ContactActions({ dict }: Readonly<{ dict: Dictionary }>) {
@@ -110,12 +113,30 @@ function SuccessCard({
 
 interface ProblemAlertProps {
   dict: Dictionary;
-  status: "failure" | "unknown";
+  problem: Problem;
   alertRef: React.RefObject<HTMLDivElement | null>;
 }
 
-function ProblemAlert({ dict, status, alertRef }: Readonly<ProblemAlertProps>) {
+function problemText(dict: Readonly<Dictionary>, problem: Problem) {
   const f = dict.appointment.form;
+  switch (problem) {
+    case "conflict":
+      return [f.conflictHeading, f.conflictBody];
+    case "expired":
+      return [f.expiredHeading, f.expiredBody];
+    // Sending this form again can no longer find out, so only the office can.
+    case "unclear":
+      return [f.unknownHeading, dict.requestReceipt.unknownBody];
+    case "unknown":
+      return [f.unknownHeading, f.unknownBody];
+    case "failure":
+    default:
+      return [f.failHeading, f.failBody];
+  }
+}
+
+function ProblemAlert({ dict, problem, alertRef }: Readonly<ProblemAlertProps>) {
+  const [heading, body] = problemText(dict, problem);
   return (
     <div
       ref={alertRef}
@@ -123,12 +144,8 @@ function ProblemAlert({ dict, status, alertRef }: Readonly<ProblemAlertProps>) {
       tabIndex={-1}
       className="mb-6 rounded-[var(--radius-sm)] border border-[var(--color-amber-deep)] bg-[var(--color-amber-soft)] p-5 outline-none"
     >
-      <h2 className="text-[1.05rem] font-black text-[var(--color-ink)]">
-        {status === "unknown" ? f.unknownHeading : f.failHeading}
-      </h2>
-      <p className="mt-2 text-[0.95rem] text-[var(--color-ink)]">
-        {status === "unknown" ? f.unknownBody : f.failBody}
-      </p>
+      <h2 className="text-[1.05rem] font-black text-[var(--color-ink)]">{heading}</h2>
+      <p className="mt-2 text-[0.95rem] text-[var(--color-ink)]">{body}</p>
       <div className="mt-4 flex flex-wrap gap-3">
         <ContactActions dict={dict} />
       </div>
@@ -260,15 +277,38 @@ function AppointmentFields({
   );
 }
 
-export function AppointmentForm({ locale, dict }: Readonly<AppointmentFormProps>) {
+function payloadOf(data: FormData, locale: Locale, pathname: string) {
+  const chosen = (name: string) => {
+    const value = formText(data, name);
+    return value !== "" ? value : "any";
+  };
+  const message = formText(data, "message").trim();
+  return {
+    name: formText(data, "name").trim(),
+    phone: formText(data, "phone").trim(),
+    email: formText(data, "email").trim(),
+    location: chosen("location"),
+    time: chosen("time"),
+    message: message !== "" ? message : undefined,
+    locale,
+    sourcePath: pathname !== "" ? pathname : `/${locale}/appointment`,
+    [HONEYPOT_FIELD]: formText(data, HONEYPOT_FIELD),
+    [SUBMISSION_FIELD]: formText(data, SUBMISSION_FIELD),
+  };
+}
+
+export function AppointmentForm({ locale, dict, submission }: Readonly<AppointmentFormProps>) {
   const f = dict.appointment.form;
   const pathname = usePathname();
+  const router = useRouter();
   const [errors, setErrors] = useState<FieldErrors>({});
   const [status, setStatus] = useState<Status>("idle");
   const alertRef = useRef<HTMLDivElement>(null);
   const successRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const submittingRef = useRef(false);
+  /** Whether an earlier try may have been saved without anyone hearing of it. */
+  const unresolvedRef = useRef(false);
 
   // Testability marker: E2E waits for hydration before driving the JS path
   // (a pre-hydration click legitimately takes the native no-JS fallback).
@@ -282,7 +322,7 @@ export function AppointmentForm({ locale, dict }: Readonly<AppointmentFormProps>
   // Success, failure, and unknown all move focus to their announcement (F5,
   // S7). Effects run post-commit, so the target exists by focus time.
   useEffect(() => {
-    if (status === "failure" || status === "unknown") {
+    if (isProblem(status)) {
       alertRef.current?.focus();
     } else if (status === "success") {
       successRef.current?.focus();
@@ -298,9 +338,29 @@ export function AppointmentForm({ locale, dict }: Readonly<AppointmentFormProps>
     if (control instanceof HTMLElement) control.focus();
   }, [errors]);
 
-  function showProblem(state: "failure" | "unknown") {
+  /** Says what became of a send. Focus follows through the effects above. */
+  function settle(outcome: SendOutcome) {
     submittingRef.current = false;
-    setStatus(state);
+    if (outcome.kind === "saved") {
+      trackFormEvent("form_success", pathname, locale);
+      setStatus("success");
+      return;
+    }
+    if (outcome.kind === "invalid") {
+      setErrors(serverFieldErrors(f, outcome.fieldErrors));
+      setStatus("idle");
+      return;
+    }
+    const [problem, event] = PROBLEMS[outcome.kind];
+    trackFormEvent(event, pathname, locale);
+    if (problem === "unknown") unresolvedRef.current = true;
+    if (problem === "expired" && unresolvedRef.current) {
+      setStatus("unclear");
+      return;
+    }
+    setStatus(problem);
+    // Nothing was saved under the old identity: the form gets a new one, and keeps what was typed.
+    if (problem === "expired") router.refresh();
   }
 
   async function handleSubmit(e: { preventDefault(): void; currentTarget: HTMLFormElement }) {
@@ -308,7 +368,6 @@ export function AppointmentForm({ locale, dict }: Readonly<AppointmentFormProps>
     if (submittingRef.current) return;
 
     const data = new FormData(e.currentTarget);
-
     const next = localFieldErrors(f, data);
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -316,72 +375,7 @@ export function AppointmentForm({ locale, dict }: Readonly<AppointmentFormProps>
     submittingRef.current = true;
     setStatus("submitting");
     trackFormEvent("form_submit", pathname, locale);
-
-    const message = formText(data, "message").trim();
-    const location = formText(data, "location");
-    const time = formText(data, "time");
-    const payload = {
-      name: formText(data, "name").trim(),
-      phone: formText(data, "phone").trim(),
-      email: formText(data, "email").trim(),
-      location: location !== "" ? location : "any",
-      time: time !== "" ? time : "any",
-      message: message !== "" ? message : undefined,
-      locale,
-      sourcePath: pathname !== "" ? pathname : `/${locale}/appointment`,
-      [HONEYPOT_FIELD]: formText(data, HONEYPOT_FIELD),
-    };
-
-    let wasThrottled = false;
-    let body: IntakeResponse;
-    try {
-      const res = await fetch(INTAKE_API, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-      wasThrottled = res.status === 429;
-      requireKnownIntakeStatus(res);
-      const parsed = intakeResponseSchema.safeParse(await res.json());
-      if (!parsed.success) {
-        trackFormEvent("form_unknown", pathname, locale);
-        showProblem("unknown");
-        return;
-      }
-      body = parsed.data;
-      if (res.ok !== body.ok) {
-        trackFormEvent("form_unknown", pathname, locale);
-        showProblem("unknown");
-        return;
-      }
-    } catch {
-      // Timed out or no readable response: the request may or may not have
-      // Landed. Only the honest "please confirm with us" state is truthful.
-      trackFormEvent("form_unknown", pathname, locale);
-      showProblem("unknown");
-      return;
-    }
-
-    if (body.ok) {
-      trackFormEvent("form_success", pathname, locale);
-      // Focus moves to the success card via the status effect, matching the
-      // Failure/unknown behavior (F5).
-      setStatus("success");
-      return;
-    }
-
-    if (body.code === "validation" && body.fieldErrors) {
-      setErrors(serverFieldErrors(f, body.fieldErrors));
-      submittingRef.current = false;
-      setStatus("idle");
-      return;
-    }
-
-    // A throttle stays unnamed to the patient (no abuse intelligence), but
-    // It is a distinct count from a queue failure.
-    trackFormEvent(wasThrottled ? "form_throttled" : "form_failure", pathname, locale);
-    showProblem("failure");
+    settle(await sendRequest(payloadOf(data, locale, pathname)));
   }
 
   if (status === "success") {
@@ -399,14 +393,13 @@ export function AppointmentForm({ locale, dict }: Readonly<AppointmentFormProps>
       ref={formRef}
       className="card relative p-6 sm:p-9"
     >
-      {(status === "failure" || status === "unknown") && (
-        <ProblemAlert dict={dict} status={status} alertRef={alertRef} />
-      )}
+      {isProblem(status) && <ProblemAlert dict={dict} problem={status} alertRef={alertRef} />}
       <p className="mb-6 rounded-[var(--radius-sm)] bg-[var(--color-mint)] px-4 py-3 text-[0.95rem] font-semibold text-[var(--color-ink)]">
         {dict.appointment.phiWarning}
       </p>
-      {/* State the no-JS route needs: locale + origin path, rendered into the
-          document so the native POST works before (or without) hydration. */}
+      {/* State the no-JS route needs: which form this is, its locale and origin path, rendered
+          into the document so the native POST works before (or without) hydration. */}
+      <input type="hidden" name={SUBMISSION_FIELD} value={submission ?? ""} />
       <input type="hidden" name="locale" value={locale} />
       <input
         type="hidden"

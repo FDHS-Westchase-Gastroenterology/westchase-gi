@@ -5,7 +5,12 @@ export const ROLE_NAMES = {
   admin: "Admin",
 } as const satisfies Record<StaffRole, string>;
 
-export type ManagementFailureCode = "invalid" | "not_found" | "conflict" | "unavailable";
+export type ManagementFailureCode =
+  | "invalid"
+  | "not_found"
+  | "conflict"
+  | "pending"
+  | "unavailable";
 
 export interface ManagementFailure {
   ok: false;
@@ -15,18 +20,26 @@ export interface ManagementFailure {
 
 export type MutationResult = { ok: true } | ManagementFailure;
 
-export type InviteStaffResult =
-  | { ok: true; delivery: "accepted" }
-  | { ok: true; delivery: "failed"; fallbackSetupUrl: string }
-  | ManagementFailure;
+/** `applied` is false while the account system has yet to give them the role. */
+export type RoleResult = { ok: true; applied: boolean } | ManagementFailure;
+
+export type SetupLinkResult = { ok: true; url: string } | ManagementFailure;
+
+/** What became of the last email with a setup link: `queued` until it is handed over. */
+export type SetupEmailStatus = "failed" | "queued" | "sent" | "unconfirmed";
 
 /** One row of Settings › Staff access: an active account, or an invite not yet accepted. */
 export interface StaffMember {
-  readonly user_id: string;
+  readonly id: string;
   readonly email: string;
-  readonly display_name: string;
+  readonly displayName: string;
+  /** The role they have, or the one they are being given. */
   readonly role: StaffRole;
-  readonly onboarded_at: string | null;
-  readonly created_at: string;
+  readonly onboardedAt: string | null;
+  readonly invitedAt: string | null;
   readonly lastSignInAt: string | null;
+  /** A change to the account is still being carried out. */
+  readonly changing: boolean;
+  /** Set while the person has a setup link to use. */
+  readonly setupEmail: SetupEmailStatus | null;
 }

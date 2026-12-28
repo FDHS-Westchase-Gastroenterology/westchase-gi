@@ -164,6 +164,8 @@ export function startClock(startsAt: string): string {
 /* ---- Failures ---- */
 
 const FAILURE_COPY = new Map<SchedulingFailureCode, string>([
+  ["pending", "That may already be saved. Check the schedule before doing it again."],
+  ["unavailable", "The schedule couldn't be reached, so nothing changed. Try again."],
   [
     "stale_version",
     "Someone else just changed this appointment. Close the card and open it again.",

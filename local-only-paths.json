@@ -13,12 +13,12 @@
     "loadBearing is the other half of the guard. A path listed there is asserted to be",
     "tracked and required. The checker refuses to run if any localOnly entry would match",
     "a loadBearing path, which is the mistake that broke this repository on 2026-09-02:",
-    "scripts/ looks like tooling but CI invokes scripts/seed-portal.mjs and",
-    "scripts/verify-schema.mjs, so untracking it broke the supabase-integration job.",
+    "scripts/ looks like tooling but CI ran two of its files, so untracking it broke",
+    "the integration job.",
     "",
     "ROOT CAUSE, measured: in every case the files were committed FIRST and the .gitignore entry was added AFTERWARDS. A .gitignore rule has no effect on a file git already tracks, so each rule looked like a fix while doing nothing. See whyItLeaked on each entry. That is why the guard checks TRACKED files rather than trusting .gitignore.",
     "",
-    "docs/ is local-only by owner decision on 2026-09-05, and its remaining tracked subdirectories (docs/initiatives/, docs/migration/, docs/compliance/) along with DESIGN.md, design-system/ and plans/ were deleted by owner decision on 2026-12-24 to remove overly prescriptive documentation. Prior tracked files—including the compliance record—remain reachable in git history, and supabase-platform-shim.sql moved to scripts/supabase-platform-shim.sql.",
+    "docs/ is local-only by owner decision on 2026-09-05, and its remaining tracked subdirectories (docs/initiatives/, docs/migration/, docs/compliance/) along with DESIGN.md, design-system/ and plans/ were deleted by owner decision on 2026-12-24 to remove overly prescriptive documentation. Prior tracked files—including the compliance record—remain reachable in git history.",
     "",
     "An entry may carry \"except\": a list of paths beneath it that stay trackable. The guard does not flag them, and the generated .gitignore block writes each as a `!/path` negation after the entry's rule. That only works when the entry's gitignore value ignores the directory's contents (`/docs/*`) rather than the directory itself (`/docs/`), because git cannot re-include a file whose parent directory is excluded; the checker refuses an except under a rule that ends in `/`."
   ],
@@ -137,8 +137,9 @@
     },
     {
       "path": "docs/",
-      "gitignore": "/docs/",
-      "reason": "Deleted by owner decision (2026-12-24), including docs/initiatives/, docs/migration/ (supabase-platform-shim.sql moved to scripts/supabase-platform-shim.sql), and docs/compliance/ (prior versions remain in git history for six-year retention). Kept out of Git so the tree is not re-committed.",
+      "gitignore": "/docs/*",
+      "except": ["docs/medplum-port-map.md"],
+      "reason": "Keep local documentation out of Git except for the Medplum port map, tracked by owner request on 2026-12-26. The retired initiatives, migration and compliance documents were removed on 2026-12-24. Prior compliance records remain in Git history for six-year retention.",
       "firstTracked": "73fd00b3 2026-07-13",
       "ignoreRuleAdded": "455fdc2b 2026-09-02",
       "whyItLeaked": "Tracked from the first week of the project; the ignore rule arrived seven weeks later and therefore never applied."
@@ -154,7 +155,7 @@
   "loadBearing": [
     {
       "path": "scripts/",
-      "reason": "Tracked on main and required by CI. .github/workflows/supabase-dependency-integration.yml runs node scripts/seed-portal.mjs at line 197 and node scripts/verify-schema.mjs at line 200. package.json scripts ui:reference, dev, demo:data and dev:patients also invoke files here.",
+      "reason": "Tracked on main and required by CI. .github/workflows/ci.yml runs the gates, the documentation check and this guard from here, and .github/workflows/medplum-integration.yml rehearses the move with scripts/demo-data-cli.mjs. package.json scripts dev, build:workers, ui:reference and demo:data also invoke files here.",
       "incident": "Untracked by commit 2b85477d on 2026-09-02, which broke the supabase-integration job; reverted the same day by 899afbdc."
     },
     {
@@ -170,8 +171,12 @@
       "reason": "Application source."
     },
     {
-      "path": "supabase/",
-      "reason": "Database migrations."
+      "path": "medplum/",
+      "reason": "The policies, profiles and settings of the Medplum project, the operator's tool that deploys them and the importer. The app is built with the digest in medplum/manifest.json and refuses to write to a project that has another."
+    },
+    {
+      "path": "workers/",
+      "reason": "The three functions that run outside the web process: the routine worker, the account worker and the GitHub bridge."
     },
     {
       "path": "public/",

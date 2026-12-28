@@ -1,3 +1,6 @@
+import { connection } from "next/server";
+
+import { issueSubmission } from "@/domains/requests/server/submission";
 import { AppointmentForm } from "@/site/components/appointment/AppointmentForm";
 import { HoursTable } from "@/site/components/locations/HoursTable";
 import { LocationCards } from "@/site/components/locations/LocationCards";
@@ -11,8 +14,12 @@ import type { PageProps } from "@/site/content/localized-page";
 export const generateMetadata = metadataFor("/contact", "contact");
 
 export default async function ContactPage({ params }: Readonly<PageProps>) {
+  // Each visit gets a form of its own, so this page is never built ahead or cached.
+  await connection();
   const { locale, dict } = await readPage(params);
   const t = dict.contact;
+
+  const submission = issueSubmission();
 
   return (
     <>
@@ -33,7 +40,7 @@ export default async function ContactPage({ params }: Readonly<PageProps>) {
           <div>
             <h2 className="h2 heading-tick">{t.formHeading}</h2>
             <div className="mt-7">
-              <AppointmentForm locale={locale} dict={dict} />
+              <AppointmentForm locale={locale} dict={dict} submission={submission} />
             </div>
           </div>
         </div>

@@ -49,7 +49,9 @@ void describe("gate passes", () => {
 
   void it("runs again when the ignored inputs or the environment change", () => {
     assert.equal(passed(gate, { TERM_SESSION_ID: "2" }), true);
-    assert.equal(passed(gate, { NEXT_PUBLIC_SUPABASE_URL: "http://other.test" }), false);
+    for (const name of ["MEDPLUM_BASE_URL", "WORKFLOW_COMMAND_HMAC_KEY", "WGI_SESSIONS_TABLE"]) {
+      assert.equal(passed(gate, { [name]: "other" }), false, name);
+    }
     write(".env.local", "A=1");
     assert.equal(passed(), false);
     rmSync(join(repo, ".env.local"));

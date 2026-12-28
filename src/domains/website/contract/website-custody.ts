@@ -1,10 +1,6 @@
-// Staff-facing Website settings copy and provider-link presentation.
-// Custody facts come from README.md (domain, source repository, Vercel
-// Deployment, consultant-managed Supabase and Resend). Architecture records
-// That the portal does not call Vercel or DNS. Porkbun auto-renew and WHOIS
-// Confirmation remain the unresolved operational facts already shown on this
-// Page. Do not treat a loaded Preview, a passing deploy, or repository access
-// As proof of credential custody.
+/* What Settings › Software says about who holds each account the website runs on. README.md keeps
+   the same facts. The portal calls none of these consoles except GitHub, so a page that loads or a
+   deployment that passes proves nothing about who holds the credentials. */
 
 type WebsiteConnectionState = "not_configured" | "unavailable" | "connected";
 
@@ -41,7 +37,13 @@ export const SOFTWARE_ROWS = [
     note: null,
     linkId: "github",
   },
-  { id: "hosting", label: "Hosting", value: "Vercel", note: null, linkId: "vercel" },
+  {
+    id: "hosting",
+    label: "Hosting",
+    value: "Amazon Web Services \u00b7 clinic account",
+    note: null,
+    linkId: "aws",
+  },
 ] as const;
 
 export const MAINTAINER_ACCESS_ROW = {
@@ -55,7 +57,7 @@ export const MAINTAINER_DISCLOSURE_INTRO =
   "These destinations are for website maintainers. They open in a new tab and leave the staff portal. Staff should request a website change instead of signing in to a provider console.";
 
 export const MAINTAINER_GRANT_ACCESS =
-  "The practice can grant a new maintainer access to GitHub, Vercel, and Porkbun now. After the Supabase project transfer and Resend handoff are documented, it can grant those services too. The application does not need to be rebuilt, and the Supabase transfer requires no data migration.";
+  "The practice can grant a new maintainer access to GitHub, Amazon Web Services, and Porkbun. Everything the website and this portal run on is in those three accounts, so changing maintainers does not move any data and the application does not need to be rebuilt.";
 
 const WEBSITE_PROVIDER_LINKS = [
   {
@@ -65,16 +67,10 @@ const WEBSITE_PROVIDER_LINKS = [
     testId: "canonical-repository",
   },
   {
-    id: "vercel",
-    href: "https://vercel.com/login",
-    name: "Open Vercel (leaves the staff portal)",
-    testId: "provider-vercel",
-  },
-  {
-    id: "supabase",
-    href: "https://supabase.com/dashboard/sign-in",
-    name: "Open Supabase (leaves the staff portal)",
-    testId: "provider-supabase",
+    id: "aws",
+    href: "https://console.aws.amazon.com/",
+    name: "Open Amazon Web Services (leaves the staff portal)",
+    testId: "provider-aws",
   },
   {
     id: "porkbun",
@@ -112,34 +108,30 @@ export const WEBSITE_MAINTAINER_SERVICES = [
   {
     id: "deployment",
     title: "Deployment",
-    body: "The clinic-owned Vercel project publishes the site when changes merge. The portal displays that hosting fact and does not call or manage Vercel.",
-    linkId: "vercel",
+    body: "The website and this portal run in the clinic's own Amazon Web Services account. A change is published there after it is approved. The portal displays that fact and does not manage the account.",
+    linkId: "aws",
   },
   {
     id: "database",
-    title: "Database",
-    body: "Supabase holds the appointment requests shown in this portal and handles staff sign-in. That account still runs in consultant-managed custody. Moving it to a practice-controlled account is unfinished.",
-    linkId: "supabase",
+    title: "Patient records and staff sign-in",
+    body: "Medplum, a medical records server, holds the appointment requests, schedule and records shown in this portal and handles staff sign-in. It runs inside the clinic's Amazon Web Services account, and its database and backups stay there.",
+    linkId: null,
   },
   {
     id: "email-delivery",
     title: "Email delivery",
-    body: "Resend currently sends application email from a consultant-managed account branded for the clinic. The handoff to a practice-controlled account is unfinished.",
+    body: "Amazon's email service sends the portal's email from the same clinic account. Those messages never carry anything about a patient.",
     linkId: null,
   },
   {
     id: "credentials",
     title: "Credentials",
-    body: "Provider-account credentials are separate from domain, source code, and deployment. A loaded Preview, a passing deployment, or repository access is not proof that the practice holds a given credential.",
+    body: "Provider-account credentials are separate from domain, source code, and deployment. A page that loads, a passing deployment, or repository access is not proof that the practice holds a given credential.",
     linkId: null,
   },
 ] as const;
 
 const ALWAYS_ATTENTION = [
-  {
-    id: "database-email",
-    text: "The database and email delivery run in consultant-managed accounts. Moving them to practice accounts is unfinished.",
-  },
   {
     id: "porkbun-renewal",
     text: "Auto-renew and WHOIS privacy for westchasegi.com still need to be confirmed.",

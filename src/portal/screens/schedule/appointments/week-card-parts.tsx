@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { showUndoToast } from "@/design/ui/undo-toast";
 import { undoAppointmentChange } from "@/domains/scheduling/actions";
 import type { WeekCommandOutcome, WeekCommandRequest } from "@/domains/scheduling/actions";
+import { confirmSave } from "@/portal/parts/shell/feedback/confirm-save";
 
 import { failureMessage } from "./week-card-model";
 
@@ -30,7 +31,7 @@ export interface Said {
    Undo sends back, and the toast's words. */
 interface Landed {
   readonly id: string;
-  readonly version: number;
+  readonly version: string;
   /** "James Okonkwo is booked": the toast, over its detail. */
   readonly headline: string;
   readonly detail: string | null;
@@ -56,9 +57,10 @@ export function CardError({ children }: Readonly<{ children: ReactNode }>) {
   );
 }
 
-/** One attempt at a command: a fresh idempotency key per attempt, kept
-   while it is in flight so a double press cannot send it twice. */
+/** One command at a time: a double press cannot send it twice, and the card
+   stays held until it is known how the command ended (confirm-save.ts). */
 export function useCommand(onDone: DoneHandler) {
+  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
@@ -73,7 +75,7 @@ export function useCommand(onDone: DoneHandler) {
     setError(null);
     startTransition(async () => {
       try {
-        const outcome = await attempt(crypto.randomUUID());
+        const outcome = await confirmSave(attempt);
         if (outcome.ok) {
           onDone({
             id: outcome.id,
@@ -85,8 +87,7 @@ export function useCommand(onDone: DoneHandler) {
           return;
         }
         setError(failureMessage(outcome.code));
-      } catch {
-        setError("The schedule couldn't be reached. Try again.");
+        if (outcome.code === "pending") router.refresh();
       } finally {
         busy.current = false;
         setPending(false);
@@ -110,17 +111,18 @@ export function useCommand(onDone: DoneHandler) {
 export function useUndoLanded() {
   const router = useRouter();
   return function landed(change: Readonly<Landed>) {
-    const idempotencyKey = crypto.randomUUID();
     showUndoToast({
       headline: change.headline,
       detail: change.detail,
       undo: async () => {
-        const outcome = await undoAppointmentChange({
-          idempotencyKey,
-          id: change.id,
-          expectedVersion: change.version,
-          requestVersion: change.request?.version ?? null,
-        });
+        const outcome = await confirmSave(async (idempotencyKey) =>
+          undoAppointmentChange({
+            idempotencyKey,
+            id: change.id,
+            expectedVersion: change.version,
+            requestVersion: change.request?.version ?? null,
+          }),
+        );
         return outcome.ok
           ? { ok: true, message: "Undone." }
           : { ok: false, message: failureMessage(outcome.code) };

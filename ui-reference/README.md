@@ -53,12 +53,13 @@ npm run ui:reference -- http://localhost:3000
 npm run ui:reference:portal -- http://localhost:3000
 ```
 
-The first command captures the canonical live public site. The second captures a running local or
-Preview origin before a frontend change is merged. The third captures the staff portal using the
-seeded Development identity locally or the Preview review identity on Vercel Preview. Outputs are
-written into `ui-reference/` locally and ignored by Git (`local-only-paths.json`). The script uses
-the existing Playwright Chromium install; the portal run signs in but never changes portal records.
-Attach relevant before/after screenshots or clips directly to the PR rather than committing PNGs.
+The first command captures the canonical live public site. The second captures a running local
+origin before a frontend change is merged. The third captures the staff portal of a running `npm run
+dev`, signed in as its fictional administrator, and fails when a page breaks its
+Content-Security-Policy. Outputs are written into `ui-reference/` locally and ignored by Git
+(`local-only-paths.json`). The script uses the existing Playwright Chromium install; the portal run
+signs in but never changes portal records. Attach relevant before/after screenshots or clips
+directly to the PR rather than committing PNGs.
 
 Portal images cover the top-level staff routes, the Schedule's week and Day views, the Settings
 window's panes, and eight states a click opens: the request card, the full record, the booking month
@@ -66,5 +67,5 @@ and its day popover, Add request, the print sheet, an appointment card and the D
 sheet. Those captures open and read; none of them saves. Every capture replaces patient names,
 contact details, messages and staff notes, and redacts account and queue data, in the browser before
 the screenshot. The appointment card opens on the day nearest today with a visit, past or coming, so
-the demo data must hold one within three months. Never run the portal mode against a Production
-origin.
+the demo data must hold one within three months. The portal mode accepts a local origin
+only.

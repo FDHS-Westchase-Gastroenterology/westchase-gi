@@ -164,7 +164,8 @@ export interface PendingMove {
   readonly target: DropTarget;
 }
 
-/** The day with a dropped card already in its new place, and the open time it covers gone. */
+/** The day with a dropped card already in its new place, and the open time it covers gone. No
+    other visit can be dragged until it is known how that move ended. */
 export function withMove(view: Readonly<ScheduleDay>, move: Readonly<PendingMove> | null) {
   if (move === null || move.view !== view) return view;
   const { target } = move;
@@ -173,7 +174,7 @@ export function withMove(view: Readonly<ScheduleDay>, move: Readonly<PendingMove
     if (cell.kind !== "appointment") {
       if (!overlaps(cell, target)) cells.push(cell);
     } else if (cell.id !== move.id) {
-      cells.push(cell);
+      cells.push({ ...cell, movable: false });
     } else {
       const range = timeRange(target.startsAt, target.endsAt);
       cells.push({

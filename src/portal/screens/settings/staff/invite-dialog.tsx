@@ -6,7 +6,6 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/fie
 import { SegmentedControl } from "@/design/ui/segmented-control";
 import { inviteStaff } from "@/domains/staff/actions";
 import { ROLE_NAMES } from "@/domains/staff/contract/accounts";
-import type { InviteStaffResult } from "@/domains/staff/contract/accounts";
 import type { StaffRole } from "@/platform/session/roles";
 import { FormDialog, TextField } from "@/portal/screens/settings/shared/settings-dialog";
 
@@ -28,7 +27,6 @@ const ROLE_OPTIONS = [
 export interface SentInvite {
   readonly email: string;
   readonly role: StaffRole;
-  readonly result: Readonly<Exclude<InviteStaffResult, { ok: false }>>;
 }
 
 export function InviteDialog({
@@ -62,7 +60,7 @@ export function InviteDialog({
         emailRef.current?.focus();
         return;
       }
-      onSent({ email: address, role, result });
+      onSent({ email: address, role });
     } catch {
       setError("The invite couldn't be sent. Try again.");
     } finally {
@@ -74,7 +72,7 @@ export function InviteDialog({
     <FormDialog
       testId="invite-staff-dialog"
       title="Invite someone"
-      lead="They'll get an email with a link to set up their sign-in."
+      lead="They'll get an email with a link to choose a password and set up an authenticator app on their phone."
       busy={pending}
       submitLabel={pending ? "Sending…" : "Send invite"}
       onClose={onLeave}

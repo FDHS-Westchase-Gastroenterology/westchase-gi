@@ -126,14 +126,6 @@
       {
         "paths": [
           {
-            "name": "postgres",
-            "message": "Run statements through Database.transaction from @/platform/database/client, which sets the service_role role, the 8-second limits and the error scrub. Only src/platform/database and its tests open the driver."
-          },
-          {
-            "name": "drizzle-orm/postgres-js",
-            "message": "Build Drizzle inside Database.transaction from @/platform/database/client, never on its own pool. Only src/platform/database and its tests open the driver."
-          },
-          {
             "name": "@ui-sdk/react",
             "message": "Import each component from its own entry, like @ui-sdk/react/select. The package root pulls every component into the page."
           }
@@ -144,8 +136,29 @@
             "message": "The ui-sdk's internals change without notice. Build on what @ui-sdk/core exports."
           },
           {
+            "group": [
+              "@ui-sdk/*/agent",
+              "@ui-sdk/*/agent/*",
+              "@ui-sdk/core/storage",
+              "@ui-sdk/core/storage/*"
+            ],
+            "message": "Browser agents and lasting browser storage must not reach what the portal shows about patients."
+          },
+          {
             "regex": "^(@base-ui/react|sonner|react-day-picker|motion|framer-motion|react-zoom-pan-pinch|tw-animate-css|shadcn)(/|$)",
             "message": "Retired with the ui-sdk port. Components come from src/design/ui, and what is missing there from the ui-sdk (CONTRIBUTING.md, Adding a component from ui-sdk)."
+          },
+          {
+            "regex": "^(@supabase/[^/]+|drizzle-orm|postgres|resend|@vercel/(analytics|speed-insights))(/|$)",
+            "message": "Retired with the Medplum port. Records go through src/platform/medplum, the app's own tables through src/platform/store and email through src/platform/email."
+          },
+          {
+            "group": ["@medplum/*"],
+            "message": "Only src/platform/medplum builds a Medplum client or handles FHIR types from the SDK. Use what it exports."
+          },
+          {
+            "group": ["@aws-sdk/*"],
+            "message": "Only src/platform and the workers call AWS. Use the store, email and function-call modules in src/platform."
           }
         ]
       }
@@ -417,14 +430,6 @@
           {
             "paths": [
               {
-                "name": "postgres",
-                "message": "Run statements through Database.transaction from @/platform/database/client, which sets the service_role role, the 8-second limits and the error scrub. Only src/platform/database and its tests open the driver."
-              },
-              {
-                "name": "drizzle-orm/postgres-js",
-                "message": "Build Drizzle inside Database.transaction from @/platform/database/client, never on its own pool. Only src/platform/database and its tests open the driver."
-              },
-              {
                 "name": "@ui-sdk/react",
                 "message": "Import each component from its own entry, like @ui-sdk/react/select. The package root pulls every component into the page."
               }
@@ -435,8 +440,29 @@
                 "message": "The ui-sdk's internals change without notice. Build on what @ui-sdk/core exports."
               },
               {
+                "group": [
+                  "@ui-sdk/*/agent",
+                  "@ui-sdk/*/agent/*",
+                  "@ui-sdk/core/storage",
+                  "@ui-sdk/core/storage/*"
+                ],
+                "message": "Browser agents and lasting browser storage must not reach what the portal shows about patients."
+              },
+              {
                 "regex": "^(@base-ui/react|sonner|react-day-picker|motion|framer-motion|react-zoom-pan-pinch|tw-animate-css|shadcn)(/|$)",
                 "message": "Retired with the ui-sdk port. Components come from src/design/ui, and what is missing there from the ui-sdk (CONTRIBUTING.md, Adding a component from ui-sdk)."
+              },
+              {
+                "regex": "^(@supabase/[^/]+|drizzle-orm|postgres|resend|@vercel/(analytics|speed-insights))(/|$)",
+                "message": "Retired with the Medplum port. Records go through src/platform/medplum, the app's own tables through src/platform/store and email through src/platform/email."
+              },
+              {
+                "group": ["@medplum/*"],
+                "message": "Only src/platform/medplum builds a Medplum client or handles FHIR types from the SDK. Use what it exports."
+              },
+              {
+                "group": ["@aws-sdk/*"],
+                "message": "Only src/platform and the workers call AWS. Use the store, email and function-call modules in src/platform."
               },
               {
                 "group": [
@@ -454,7 +480,7 @@
       }
     },
     {
-      "files": ["src/platform/database/**", "test/unit/db/**", "test/db/**"],
+      "files": ["src/platform/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -471,8 +497,25 @@
                 "message": "The ui-sdk's internals change without notice. Build on what @ui-sdk/core exports."
               },
               {
+                "group": [
+                  "@ui-sdk/*/agent",
+                  "@ui-sdk/*/agent/*",
+                  "@ui-sdk/core/storage",
+                  "@ui-sdk/core/storage/*"
+                ],
+                "message": "Browser agents and lasting browser storage must not reach what the portal shows about patients."
+              },
+              {
                 "regex": "^(@base-ui/react|sonner|react-day-picker|motion|framer-motion|react-zoom-pan-pinch|tw-animate-css|shadcn)(/|$)",
                 "message": "Retired with the ui-sdk port. Components come from src/design/ui, and what is missing there from the ui-sdk (CONTRIBUTING.md, Adding a component from ui-sdk)."
+              },
+              {
+                "regex": "^(@supabase/[^/]+|drizzle-orm|postgres|resend|@vercel/(analytics|speed-insights))(/|$)",
+                "message": "Retired with the Medplum port. Records go through src/platform/medplum, the app's own tables through src/platform/store and email through src/platform/email."
+              },
+              {
+                "group": ["@medplum/*"],
+                "message": "Only src/platform/medplum builds a Medplum client or handles FHIR types from the SDK. Use what it exports."
               },
               {
                 "group": [
@@ -483,6 +526,141 @@
                   "!@ui-sdk/react/preferences"
                 ],
                 "message": "Components reach a screen through src/design/ui, where the WGI recipe is. Only the toast, shortcuts, overlays and preferences entries are imported anywhere."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/platform/medplum/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@ui-sdk/react",
+                "message": "Import each component from its own entry, like @ui-sdk/react/select. The package root pulls every component into the page."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@ui-sdk/core/internal", "@ui-sdk/core/internal/*"],
+                "message": "The ui-sdk's internals change without notice. Build on what @ui-sdk/core exports."
+              },
+              {
+                "group": [
+                  "@ui-sdk/*/agent",
+                  "@ui-sdk/*/agent/*",
+                  "@ui-sdk/core/storage",
+                  "@ui-sdk/core/storage/*"
+                ],
+                "message": "Browser agents and lasting browser storage must not reach what the portal shows about patients."
+              },
+              {
+                "regex": "^(@base-ui/react|sonner|react-day-picker|motion|framer-motion|react-zoom-pan-pinch|tw-animate-css|shadcn)(/|$)",
+                "message": "Retired with the ui-sdk port. Components come from src/design/ui, and what is missing there from the ui-sdk (CONTRIBUTING.md, Adding a component from ui-sdk)."
+              },
+              {
+                "regex": "^(@supabase/[^/]+|drizzle-orm|postgres|resend|@vercel/(analytics|speed-insights))(/|$)",
+                "message": "Retired with the Medplum port. Records go through src/platform/medplum, the app's own tables through src/platform/store and email through src/platform/email."
+              },
+              {
+                "group": ["@aws-sdk/*"],
+                "message": "Only src/platform and the workers call AWS. Use the store, email and function-call modules in src/platform."
+              },
+              {
+                "group": [
+                  "@ui-sdk/react/*",
+                  "!@ui-sdk/react/toast",
+                  "!@ui-sdk/react/shortcuts",
+                  "!@ui-sdk/react/overlays",
+                  "!@ui-sdk/react/preferences"
+                ],
+                "message": "Components reach a screen through src/design/ui, where the WGI recipe is. Only the toast, shortcuts, overlays and preferences entries are imported anywhere."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["workers/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@ui-sdk/react",
+                "message": "Import each component from its own entry, like @ui-sdk/react/select. The package root pulls every component into the page."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@ui-sdk/core/internal", "@ui-sdk/core/internal/*"],
+                "message": "The ui-sdk's internals change without notice. Build on what @ui-sdk/core exports."
+              },
+              {
+                "group": [
+                  "@ui-sdk/*/agent",
+                  "@ui-sdk/*/agent/*",
+                  "@ui-sdk/core/storage",
+                  "@ui-sdk/core/storage/*"
+                ],
+                "message": "Browser agents and lasting browser storage must not reach what the portal shows about patients."
+              },
+              {
+                "regex": "^(@base-ui/react|sonner|react-day-picker|motion|framer-motion|react-zoom-pan-pinch|tw-animate-css|shadcn)(/|$)",
+                "message": "Retired with the ui-sdk port. Components come from src/design/ui, and what is missing there from the ui-sdk (CONTRIBUTING.md, Adding a component from ui-sdk)."
+              },
+              {
+                "regex": "^(@supabase/[^/]+|drizzle-orm|postgres|resend|@vercel/(analytics|speed-insights))(/|$)",
+                "message": "Retired with the Medplum port. Records go through src/platform/medplum, the app's own tables through src/platform/store and email through src/platform/email."
+              },
+              {
+                "group": ["@medplum/*"],
+                "message": "Only src/platform/medplum builds a Medplum client or handles FHIR types from the SDK. Use what it exports."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["medplum/**", "test/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@ui-sdk/react",
+                "message": "Import each component from its own entry, like @ui-sdk/react/select. The package root pulls every component into the page."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@ui-sdk/core/internal", "@ui-sdk/core/internal/*"],
+                "message": "The ui-sdk's internals change without notice. Build on what @ui-sdk/core exports."
+              },
+              {
+                "group": [
+                  "@ui-sdk/*/agent",
+                  "@ui-sdk/*/agent/*",
+                  "@ui-sdk/core/storage",
+                  "@ui-sdk/core/storage/*"
+                ],
+                "message": "Browser agents and lasting browser storage must not reach what the portal shows about patients."
+              },
+              {
+                "regex": "^(@base-ui/react|sonner|react-day-picker|motion|framer-motion|react-zoom-pan-pinch|tw-animate-css|shadcn)(/|$)",
+                "message": "Retired with the ui-sdk port. Components come from src/design/ui, and what is missing there from the ui-sdk (CONTRIBUTING.md, Adding a component from ui-sdk)."
+              },
+              {
+                "regex": "^(@supabase/[^/]+|drizzle-orm|postgres|resend|@vercel/(analytics|speed-insights))(/|$)",
+                "message": "Retired with the Medplum port. Records go through src/platform/medplum, the app's own tables through src/platform/store and email through src/platform/email."
               }
             ]
           }

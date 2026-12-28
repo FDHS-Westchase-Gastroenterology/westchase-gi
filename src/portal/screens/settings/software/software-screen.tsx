@@ -2,6 +2,7 @@ import { Check, ChevronRight } from "@/design/icons";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/design/ui/collapsible";
 import {
   cancelMaintainerInvite,
+  checkMaintainerChanges,
   inviteMaintainer,
   revokeMaintainer,
 } from "@/domains/website/actions";
@@ -32,7 +33,7 @@ function ProviderLink({
   id,
   children,
 }: Readonly<{
-  id: "github" | "vercel" | "supabase" | "porkbun";
+  id: "github" | "aws" | "porkbun";
   children: string;
 }>) {
   const link = websiteProviderLink(id);
@@ -132,7 +133,7 @@ export function SoftwareScreen({
                       <dt>{service.title}</dt>
                       <dd>
                         {service.body}
-                        {service.linkId === "porkbun" || service.linkId === "supabase" ? (
+                        {service.linkId === "porkbun" ? (
                           <>
                             {" "}
                             <ProviderLink id={service.linkId}>Open</ProviderLink>
@@ -149,7 +150,12 @@ export function SoftwareScreen({
                     isAdmin={isAdmin}
                     actions={
                       isAdmin
-                        ? { inviteMaintainer, cancelMaintainerInvite, revokeMaintainer }
+                        ? {
+                            inviteMaintainer,
+                            cancelMaintainerInvite,
+                            revokeMaintainer,
+                            checkMaintainerChanges,
+                          }
                         : undefined
                     }
                   />

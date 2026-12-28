@@ -55,9 +55,8 @@ plans
 screenshots
 MEMORY.md
 
-# Review material, database migrations and the image definition itself
+# Review material and the image definition itself
 archive
-supabase
 ui-reference
 Dockerfile
 .dockerignore

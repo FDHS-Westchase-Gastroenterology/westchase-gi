@@ -1,54 +1,75 @@
 import "server-only";
 
-import { z } from "zod";
+import type { SetupEmailStatus, StaffMember } from "@/domains/staff/contract/accounts";
+import { idFrom } from "@/platform/medplum/fhir";
+import { RECORD, SYSTEM } from "@/platform/medplum/names";
+import { token } from "@/platform/medplum/search";
+import type { FhirReader } from "@/platform/medplum/search";
+import { readMembers } from "@/platform/session/member";
+import type { Member } from "@/platform/session/member";
+import { lastSignInIn } from "@/platform/session/member-state";
+import { staffReader } from "@/platform/session/reader";
 
-import type { StaffMember } from "@/domains/staff/contract/accounts";
-import { serviceClient } from "@/platform/database/service-client";
-import type { ServiceClient } from "@/platform/database/service-client";
-import { STAFF_ROLES } from "@/platform/session/roles";
-
-import { fetchLastSignInMap } from "./staff-identity";
-
-const staffRowSchema = z.object({
-  user_id: z.string(),
-  email: z.string(),
-  display_name: z.string(),
-  role: z.enum(STAFF_ROLES),
-  onboarded_at: z.string().nullable(),
-  created_at: z.string(),
-}) satisfies z.ZodType<Omit<StaffMember, "lastSignInAt">>;
+import { givenRole } from "./management";
 
 interface StaffList {
   /** People who have signed in first, by name, then pending invites, oldest first. */
   readonly staff: StaffMember[];
-  /** Auth could not say when people last signed in, which is not the same as never. */
+  /** Nobody could say when people last signed in, which is not the same as never. */
   readonly signInReadFailed: boolean;
 }
 
+/** An email whose end nobody saw may or may not have arrived. */
+const UNCONFIRMED_AFTER_MS = 5 * 60_000;
+
+function setupEmailStatus({ change, setupEmail }: Member, now: number): SetupEmailStatus | null {
+  if (change?.kind === "invite" || change?.kind === "resend" || change?.kind === "reset-factor") {
+    return "queued";
+  }
+  if (setupEmail === null) return null;
+  if (setupEmail.state === "accepted") return "sent";
+  if (setupEmail.state === "failed") return "failed";
+  return now - Date.parse(setupEmail.at) > UNCONFIRMED_AFTER_MS ? "unconfirmed" : "queued";
+}
+
+async function readLastSignIns(reader: FhirReader): Promise<ReadonlyMap<string, string> | null> {
+  try {
+    const { matches } = await reader.all("Basic", { code: token(SYSTEM.record, RECORD.member) });
+    return new Map(
+      matches.flatMap((state) => {
+        const id = idFrom(state.subject, "Practitioner");
+        const at = lastSignInIn(state);
+        return id === null || at === null ? [] : [[id, at] as const];
+      }),
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** Every active account and pending invite. Throws when they cannot be read. */
-export async function readStaffList(db: ServiceClient = serviceClient()): Promise<StaffList> {
-  const { data, error } = await db
-    .from("staff_profiles")
-    .select("user_id, email, display_name, role, onboarded_at, created_at")
-    .eq("active", true)
-    .order("display_name", { ascending: true });
-  if (error !== null) {
-    throw new Error(`Staff read failed: ${error.code}`);
-  }
-  const rows = z.array(staffRowSchema).safeParse(data);
-  if (!rows.success) {
-    throw new Error("Staff read failed: invalid");
-  }
-  const { map: lastSignInById, readFailed } = await fetchLastSignInMap(
-    rows.data.map((row) => row.user_id),
-    db,
-  );
-  const staff = rows.data
-    .map((row) => ({ ...row, lastSignInAt: lastSignInById.get(row.user_id) ?? null }))
+export async function readStaffList(reader?: FhirReader, now = Date.now()): Promise<StaffList> {
+  const from = reader ?? (await staffReader());
+  const [members, signIns] = await Promise.all([readMembers(from), readLastSignIns(from)]);
+  const staff = members
+    .filter((member) => member.access.active === true)
+    .map((member) => ({
+      id: member.id,
+      email: member.email,
+      displayName: member.displayName,
+      role: givenRole(member),
+      onboardedAt: member.onboardedAt,
+      invitedAt: member.access.period?.start ?? null,
+      lastSignInAt: signIns?.get(member.id) ?? null,
+      changing: member.change !== null && member.change.kind !== "password-reset",
+      setupEmail: setupEmailStatus(member, now),
+    }))
     .toSorted(
       (a, b) =>
-        Number(a.onboarded_at === null) - Number(b.onboarded_at === null) ||
-        (a.onboarded_at === null ? a.created_at.localeCompare(b.created_at) : 0),
+        Number(a.onboardedAt === null) - Number(b.onboardedAt === null) ||
+        (a.onboardedAt === null
+          ? (a.invitedAt ?? "").localeCompare(b.invitedAt ?? "")
+          : a.displayName.localeCompare(b.displayName)),
     );
-  return { staff, signInReadFailed: readFailed };
+  return { staff, signInReadFailed: signIns === null };
 }

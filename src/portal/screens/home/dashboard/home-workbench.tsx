@@ -35,6 +35,7 @@ export function HomeWorkbench({
   closedCapped,
   printedBy,
   deliveryFailureCount,
+  recoveryCount,
   announcements,
   addRequestKey,
 }: Readonly<{
@@ -50,6 +51,8 @@ export function HomeWorkbench({
   /** The signed-in staff member, printed on each page's footer. */
   printedBy: string | null;
   deliveryFailureCount: number | null;
+  /** What waits for an administrator; null for everyone else, and when there is nothing. */
+  recoveryCount: number | null;
   announcements?: ReactNode;
 }>) {
   return (
@@ -103,6 +106,16 @@ export function HomeWorkbench({
           <Link href="/admin/help#something-wrong">See what to check</Link>
         </p>
       ) : null}{" "}
+      {recoveryCount !== null ? (
+        <p data-testid="recovery-warning" className="portal-sheet-alert">
+          <strong>
+            {recoveryCount === 1
+              ? "One change or record needs attention."
+              : `${recoveryCount} changes or records need attention.`}
+          </strong>{" "}
+          <Link href="/admin/audit#needs-attention">See what to do</Link>
+        </p>
+      ) : null}
     </section>
   );
 }

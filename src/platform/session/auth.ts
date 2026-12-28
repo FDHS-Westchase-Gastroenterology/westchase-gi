@@ -1,50 +1,41 @@
 import "server-only";
 
-import { createHmac, timingSafeEqual } from "node:crypto";
-
-import type { User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { z } from "zod";
 
-import { serviceClient, serviceRoleKey } from "@/platform/database/service-client";
 import { AUTH_READ_DEADLINE_MS } from "@/platform/http/bounded-reads";
+import { isOutage, MedplumFailure } from "@/platform/medplum/failure";
+import { readerFor } from "@/platform/medplum/user-client";
 
-import { authGaveNoAnswer, PortalUnavailableError } from "./availability";
-import { parsePasswordAuthFlow } from "./password-flow";
-import type { PasswordAuthFlow } from "./password-flow";
-import { STAFF_ROLES } from "./roles";
+import { PortalUnavailableError } from "./availability";
+import { SESSION_COOKIE, sessionCookie } from "./cookies";
+import type { TokenPair } from "./identity-provider";
+import { readMember } from "./member";
+import type { Member } from "./member";
+import { readMemberState, toursIn } from "./member-state";
+import type { StaffTourRecord } from "./member-state";
 import type { StaffRole } from "./roles";
-import { bufferedServerClient, serverClient } from "./server-client";
-import { STAFF_TOURS, STAFF_TOUR_STATUSES, roleTour, toursForRole } from "./tours";
-import type { StaffTour, StaffTourStatus } from "./tours";
+import { closeSession, openSession, readSession } from "./sessions";
+import type { PortalSession } from "./sessions";
+import { roleTour, toursForRole } from "./tours";
+import type { StaffTour } from "./tours";
 
 export interface PortalSessionUser {
-  id: string;
-  email: string;
-  displayName: string;
-  role: StaffRole;
-  onboardedAt: string;
-  /** The account's tour records (staff_tours), one per tour it has been offered. */
-  tours: readonly StaffTourRecord[];
+  /** The staff member's Practitioner id. */
+  readonly id: string;
+  readonly email: string;
+  readonly displayName: string;
+  readonly role: StaffRole;
+  readonly onboardedAt: string;
+  /** The account's tour records, one per tour it has been offered. */
+  readonly tours: readonly StaffTourRecord[];
   /** The tour the portal runs now: one started from Help, else the role's tour on first sign-in. */
-  pendingTour: StaffTour | null;
+  readonly pendingTour: StaffTour | null;
 }
 
 /** Who an operation is done for: the signed-in staff member, as requireRole returned them. */
-export type Actor = Readonly<Pick<PortalSessionUser, "id" | "email" | "role">>;
-
-interface StaffTourRecord {
-  readonly tour: StaffTour;
-  readonly status: StaffTourStatus;
-  readonly recordedAt: string;
-}
-
-export type PortalStaffAuthState = Omit<PortalSessionUser, "onboardedAt"> & {
-  active: boolean;
-  onboardedAt: string | null;
-};
+export type Actor = Readonly<Pick<PortalSessionUser, "email" | "id" | "role">>;
 
 interface RequireRoleOptions {
   unauthenticated?: "redirect" | "throw";
@@ -60,223 +51,123 @@ export class PortalAuthorizationError extends Error {
   }
 }
 
-const staffRoleSchema = z.enum(STAFF_ROLES);
-const staffTourRowSchema = z.object({
-  tour: z.enum(STAFF_TOURS),
-  status: z.enum(STAFF_TOUR_STATUSES),
-  recorded_at: z.string(),
-});
-
 /** A tour started from Help runs first; otherwise the role's tour runs until it has a record. */
-function pendingTourFor(role: StaffRole, tours: readonly StaffTourRecord[]): StaffTour | null {
+export function pendingTourFor(
+  role: StaffRole,
+  tours: readonly StaffTourRecord[],
+): StaffTour | null {
   const own = roleTour(role);
   const open = new Set<StaffTour>(toursForRole(role));
-  const pending: StaffTour[] = [];
-  for (const record of tours) {
-    if (record.status === "pending" && open.has(record.tour)) pending.push(record.tour);
-  }
-  if (pending.includes(own)) return own;
-  if (pending.length > 0) return pending[0];
-  return tours.some((record) => record.tour === own) ? null : own;
-}
-
-const PASSWORD_FLOW_COOKIE = "wgi-portal-password-flow";
-const PASSWORD_FLOW_TTL_SECONDS = 10 * 60;
-
-function passwordFlowSecret(): string {
-  return serviceRoleKey();
-}
-
-function passwordFlowSignature(payload: string): string {
-  return createHmac("sha256", passwordFlowSecret()).update(payload).digest("base64url");
-}
-
-export function timingSafeStringEqual(actual: string, expected: string): boolean {
-  const actualBuffer = Buffer.from(actual);
-  const expectedBuffer = Buffer.from(expected);
-  return (
-    actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer)
+  const pending = tours.flatMap(({ status, tour }) =>
+    status === "pending" && open.has(tour) ? [tour] : [],
   );
+  if (pending.includes(own)) return own;
+  return pending.at(0) ?? (tours.some((record) => record.tour === own) ? null : own);
 }
 
-/**
- * Resolves authorization state for an Auth identity from the database. This
- * helper deliberately accepts no role or onboarding input from the caller.
- * A failed read throws PortalUnavailableError; null means there is no usable profile.
- */
-export async function resolveStaffAuthState(
-  user: Pick<User, "id" | "email">,
-): Promise<PortalStaffAuthState | null> {
-  const { data: profile, error: profileError } = await serviceClient()
-    .from("staff_profiles")
-    .select(
-      "email, display_name, role, active, onboarded_at, staff_tours(tour, status, recorded_at)",
-    )
-    .eq("user_id", user.id)
-    .abortSignal(AbortSignal.timeout(AUTH_READ_DEADLINE_MS))
-    .maybeSingle();
+const sessionHandle = async (): Promise<string | null> => {
+  const jar = await cookies();
+  const handle = jar.get(SESSION_COOKIE)?.value;
+  return handle === undefined || handle === "" ? null : handle;
+};
 
-  if (profileError !== null) throw new PortalUnavailableError();
-  if (profile === null) return null;
-  const role = staffRoleSchema.safeParse(profile.role);
-  if (!role.success) return null;
+const currentSession = cache(async (): Promise<PortalSession | null> => {
+  const handle = await sessionHandle();
+  return handle === null ? null : readSession(handle);
+});
 
-  const emailFromProfile = z.string().safeParse(profile.email);
-  const displayName = z.string().safeParse(profile.display_name);
-  const onboardedAt = z.string().safeParse(profile.onboarded_at);
-  const tourRows = z.array(staffTourRowSchema).safeParse(profile.staff_tours);
-  // An unreadable tour record starts no tour: a returning account is never interrupted by a read.
-  const tours: StaffTourRecord[] | null = tourRows.success
-    ? tourRows.data.map((row) => ({
-        tour: row.tour,
-        status: row.status,
-        recordedAt: row.recorded_at,
-      }))
-    : null;
+/** Whether a sign-in from that time still counts, and its owner may use the portal now. */
+export const mayUsePortal = (
+  member: Member,
+  openedAt: number,
+): member is Member & { readonly onboardedAt: string } =>
+  member.active &&
+  member.onboardedAt !== null &&
+  (member.signInsSince === null || openedAt >= Date.parse(member.signInsSince));
 
-  const userEmail = user.email?.trim();
-  const email =
-    userEmail !== undefined && userEmail !== ""
-      ? userEmail
-      : emailFromProfile.success
-        ? emailFromProfile.data.trim()
-        : "";
-  if (email === "" || !displayName.success || displayName.data.trim().length === 0) {
-    return null;
-  }
-
-  return {
-    id: user.id,
-    email,
-    displayName: displayName.data.trim(),
-    role: role.data,
-    active: profile.active === true,
-    onboardedAt: onboardedAt.success ? onboardedAt.data : null,
-    tours: tours ?? [],
-    pendingTour: tours === null ? null : pendingTourFor(role.data, tours),
-  };
-}
-
-/**
- * Verify the current cookie-bound Auth identity without applying portal access. Null means there
- * is no valid session; PortalUnavailableError means that could not be checked.
- */
-export async function getVerifiedStaffAuthState(): Promise<PortalStaffAuthState | null> {
+/** The access of the person who holds a token, read with that token, so Medplum has a say too. */
+async function readOwnAccess({
+  accessToken,
+  memberId,
+}: Readonly<Pick<PortalSession, "accessToken" | "memberId">>): Promise<{
+  readonly member: Member;
+  readonly tours: readonly StaffTourRecord[];
+} | null> {
+  const reader = readerFor(accessToken, AUTH_READ_DEADLINE_MS);
   try {
-    const { client: authClient, commitCookies } = await bufferedServerClient();
-    const {
-      data: { user },
-      error,
-    } = await authClient.auth.getUser();
-    if (authGaveNoAnswer(error)) {
-      // Keep any rotated refresh-token cookies, but withhold pure session deletions.
-      commitCookies(false);
-      throw new PortalUnavailableError();
-    }
-    commitCookies();
-    if (error !== null || user === null) return null;
-    return await resolveStaffAuthState(user);
+    const [member, state] = await Promise.all([
+      readMember(reader, memberId),
+      // An unreadable tour record starts no tour: a returning person is never interrupted by it.
+      readMemberState(reader, memberId).then(toursIn, () => null),
+    ]);
+    if (member === null) return null;
+    return { member, tours: state ?? [{ ...SEEN, tour: roleTour(member.role) }] };
   } catch (error) {
-    if (error instanceof PortalUnavailableError) throw error;
-    return null;
+    if (error instanceof MedplumFailure && error.kind === "refused") return null;
+    if (isOutage(error)) throw new PortalUnavailableError();
+    throw error;
   }
 }
 
+const SEEN = { status: "skipped", recordedAt: new Date(0).toISOString() } as const;
+
 /**
- * Bind password setup to a recent successful invite/recovery verification.
- * The HMAC prevents a normal signed-in session from forging this marker.
+ * The signed-in staff member, from the store and Medplum and never from the browser: an active,
+ * onboarded person whose sign-in proved a second factor. Null means there is no such person;
+ * PortalUnavailableError means that could not be checked.
  */
-export async function establishPasswordAuthFlow(
-  flow: PasswordAuthFlow,
-  userId: string,
-): Promise<void> {
-  const expiresAt = Math.floor(Date.now() / 1000) + PASSWORD_FLOW_TTL_SECONDS;
-  const payload = `v1.${flow}.${userId}.${expiresAt}`;
-  const token = `${payload}.${passwordFlowSignature(payload)}`;
-  const cookieStore = await cookies();
-  cookieStore.set(PASSWORD_FLOW_COOKIE, token, {
-    httpOnly: true,
-    sameSite: "strict",
-    secure: process.env.NODE_ENV === "production",
-    path: "/admin",
-    maxAge: PASSWORD_FLOW_TTL_SECONDS,
+export const getSessionUser = cache(async (): Promise<PortalSessionUser | null> => {
+  const session = await currentSession();
+  if (session === null) return null;
+  const access = await readOwnAccess(session);
+  if (access === null || !mayUsePortal(access.member, session.openedAt)) {
+    // Access was taken away since: the tokens this sign-in still holds are ended too.
+    await endStoredSession();
+    return null;
+  }
+  const { member, tours } = access;
+  if (member.email === "" || member.displayName === "") return null;
+  return {
+    id: member.id,
+    email: member.email,
+    displayName: member.displayName,
+    role: member.role,
+    onboardedAt: member.onboardedAt,
+    tours,
+    pendingTour: pendingTourFor(member.role, tours),
+  };
+});
+
+/** The signed-in person's own token, for reads that their access policy should decide. */
+export async function sessionAccessToken(): Promise<string> {
+  const session = await currentSession();
+  if (session === null) throw new PortalAuthorizationError(401);
+  return session.accessToken;
+}
+
+/** Starts a portal session under a new handle. Whatever the browser held before is ended. */
+export async function beginSession(tokens: Readonly<TokenPair>): Promise<void> {
+  await endStoredSession();
+  const { handle, maxAgeSeconds } = await openSession(tokens);
+  const jar = await cookies();
+  jar.set(SESSION_COOKIE, handle, sessionCookie(maxAgeSeconds));
+}
+
+/** Ends the sign-in in the store and at Medplum. A store that is down leaves it to run out. */
+async function endStoredSession(): Promise<void> {
+  const handle = await sessionHandle();
+  if (handle === null) return;
+  await closeSession(handle).catch(() => {
+    console.error("[portal-auth] a sign-in could not be ended");
   });
 }
 
-export async function readPasswordAuthFlow(userId: string): Promise<PasswordAuthFlow | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(PASSWORD_FLOW_COOKIE)?.value;
-  if (token === undefined || token === "") return null;
-
-  const [version, rawFlow, tokenUserId, expires, signature, ...extra] = token.split(".");
-  const flow = parsePasswordAuthFlow(rawFlow);
-  if (
-    extra.length > 0 ||
-    version !== "v1" ||
-    flow === null ||
-    tokenUserId !== userId ||
-    expires === "" ||
-    signature === ""
-  ) {
-    return null;
-  }
-
-  const expiresAt = Number(expires);
-  if (!Number.isSafeInteger(expiresAt) || expiresAt < Date.now() / 1000) {
-    return null;
-  }
-
-  const payload = `${version}.${flow}.${tokenUserId}.${expires}`;
-  try {
-    return timingSafeStringEqual(signature, passwordFlowSignature(payload)) ? flow : null;
-  } catch {
-    return null;
-  }
+/** Signs the browser out. */
+export async function endSession(): Promise<void> {
+  await endStoredSession();
+  const jar = await cookies();
+  jar.set(SESSION_COOKIE, "", sessionCookie(0));
 }
-
-export async function clearPasswordAuthFlow(): Promise<void> {
-  const cookieStore = await cookies();
-  cookieStore.delete(PASSWORD_FLOW_COOKIE);
-}
-
-/** Best-effort teardown of both the signed password-flow cookie and the local Auth session. */
-export async function clearAuthSession(
-  supabase?: Readonly<Awaited<ReturnType<typeof serverClient>>>,
-): Promise<void> {
-  try {
-    await clearPasswordAuthFlow();
-  } catch {
-    // Best-effort cleanup when cookie storage is unavailable.
-  }
-  try {
-    const client = supabase ?? (await serverClient());
-    await client.auth.signOut({ scope: "local" });
-  } catch {
-    // Best-effort local session cleanup; never expose provider details.
-  }
-}
-
-/**
- * Verifies the cookie-bound identity with Supabase Auth, then resolves the
- * current authorization state from staff_profiles using the server-only
- * service client. User-editable metadata is never consulted.
- */
-export const getSessionUser = cache(async (): Promise<PortalSessionUser | null> => {
-  const state = await getVerifiedStaffAuthState();
-  if (state === null) return null;
-  if (!state.active) return null;
-  if (state.onboardedAt === null || state.onboardedAt === "") return null;
-
-  return {
-    id: state.id,
-    email: state.email,
-    displayName: state.displayName,
-    role: state.role,
-    onboardedAt: state.onboardedAt,
-    tours: state.tours,
-    pendingTour: state.pendingTour,
-  };
-});
 
 /**
  * Enforces the portal role hierarchy close to the protected operation:

@@ -1,0 +1,21 @@
+{
+  "resourceType": "AccessPolicy",
+  "name": "intake-resolver",
+  "resource": [
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|command-receipt&author:missing=true",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "Organization",
+      "criteria": "Organization?identifier=https://westchasegi.com/fhir/id/practice|westchase-gi",
+      "interaction": ["read", "search"]
+    }
+  ]
+}

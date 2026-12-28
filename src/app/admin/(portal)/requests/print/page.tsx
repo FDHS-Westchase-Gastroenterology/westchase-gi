@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
-import { recordAudit } from "@/domains/activity/server/audit";
 import { packetChoice, retryHref } from "@/domains/requests/contract/print-selection";
 import type { PacketChoice } from "@/domains/requests/contract/print-selection";
 import {
   prepareIdRequestPrintPacket,
   prepareStatusRequestPrintPacket,
 } from "@/domains/requests/server/request-print";
+import { recordAccess } from "@/platform/medplum/access-evidence";
 import { requireRole } from "@/platform/session/auth";
 import {
   InvalidPrintList,
@@ -28,20 +28,18 @@ async function preparePacket(choice: Readonly<PacketChoice>) {
     : prepareStatusRequestPrintPacket(choice.statuses);
 }
 
-/* The audit row is written before any patient detail renders: a packet whose
+/* The audit entry is written before any patient detail renders: a packet whose
    audit failed is a packet that never printed. Returns whether it was written. */
 async function auditPacket(
-  actorEmail: string,
+  actorId: string,
   choice: Readonly<PacketChoice>,
   requestIds: readonly string[],
 ): Promise<boolean> {
   try {
-    await recordAudit({
-      actorEmail,
+    await recordAccess(actorId, {
       action: AUDIT_ACTIONS.REQUESTS_PRINT_NEW,
-      entity: "requests",
-      entityId: null,
-      detail: {
+      count: requestIds.length,
+      activity: {
         row_count: requestIds.length,
         status_filter: choice.kind === "status" ? choice.statuses.join(",") : null,
         request_ids: [...requestIds],
@@ -69,7 +67,7 @@ export default async function PrintNewRequestsPage({
   if (!packet.ok) return <PrintUnavailable retry={retryHref(choice)} newOnly={newOnly} />;
 
   const audited = await auditPacket(
-    session.email,
+    session.id,
     choice,
     packet.records.map((record) => record.id),
   );

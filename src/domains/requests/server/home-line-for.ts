@@ -8,11 +8,16 @@ import {
   TIME_LABELS,
 } from "@/domains/requests/contract/format";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
-import { displayNameOrEmail, fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
+import { displayNameOrEmail, readStaffDirectory } from "@/domains/staff/server/staff-directory";
+import { recordAccess } from "@/platform/medplum/access-evidence";
+import { consistently } from "@/platform/medplum/revision";
+import type { FhirReader } from "@/platform/medplum/search";
+import type { Actor } from "@/platform/session/auth";
+import { staffReader } from "@/platform/session/reader";
 import { practiceDayNumber } from "@/platform/time/business-time";
 import { cardDay, monthDay } from "@/platform/time/week-calendar";
 
-import { fetchWorkedRow } from "./queue";
+import { readWorkedRow } from "./queue";
 import type { WorkedQueueRow } from "./queue";
 
 /* One request as a Home line: every display string assembled against a
@@ -111,7 +116,7 @@ export function lineFor(
     bucket: row.bucket,
     location: row.location,
     createdAtMs: createdMs,
-    pref: `${LOCATION_LABELS[row.location]} · ${TIME_LABELS[row.preferred_time]}`,
+    pref: `${LOCATION_LABELS[row.location]} · ${TIME_LABELS[row.preferredTime]}`,
     timing,
     stamp,
     followUp,
@@ -126,7 +131,20 @@ export function lineFor(
 }
 
 /** Reads one request and builds the Home line the sheet opens with, or null if absent. */
-export async function readHomeLine(requestId: string, now: Date): Promise<HomeLine | null> {
-  const [row, names] = await Promise.all([fetchWorkedRow(requestId, now), fetchStaffNameMap()]);
-  return row === null ? null : lineFor(row, now, names);
+export async function readHomeLine(
+  actor: Actor,
+  requestId: string,
+  now: Date,
+  reader?: FhirReader,
+): Promise<HomeLine | null> {
+  const fhir = reader ?? (await staffReader());
+  const line = await consistently(fhir, async () => {
+    const staff = await readStaffDirectory(fhir);
+    const row = await readWorkedRow(fhir, requestId, staff, now);
+    return row === null ? null : lineFor(row, now, staff.names);
+  });
+  if (line !== null) {
+    await recordAccess(actor.id, { action: "request.read", about: `Task/${requestId}` });
+  }
+  return line;
 }

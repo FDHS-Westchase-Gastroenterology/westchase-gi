@@ -24,8 +24,8 @@ export const jsonSchema: z.ZodType<Json> = z.lazy(() =>
 
 export const jsonObjectSchema: z.ZodType<JsonObject> = z.record(z.string(), jsonSchema);
 
-export function asJsonObject(value: Json): JsonObject | null {
-  if (value === null || Array.isArray(value)) return null;
+export function asJsonObject(value: Json | undefined): JsonObject | null {
+  if (value === undefined || value === null || Array.isArray(value)) return null;
   const parsed = jsonObjectSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
 }

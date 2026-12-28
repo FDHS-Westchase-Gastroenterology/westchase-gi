@@ -7,10 +7,11 @@ on:
     workflows:
       - CI
       - React Doctor
-      - Supabase Branch Integration
+      - Container image
+      - Medplum Integration
     types: [completed]
     branches: ["dependabot/**"]
-  # Recovery for results that arrive with no event, such as a Vercel status that
+  # Recovery for results that arrive with no event, such as a commit status that
   # lands after the last check. Dependabot opens its weekly batch on Sunday at
   # about 19:30 UTC, so this run follows it.
   schedule:

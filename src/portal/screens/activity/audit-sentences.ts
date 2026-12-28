@@ -1,4 +1,4 @@
-/* The audit record's sentences (issue #357): one audit_log row as the plain words the Activity
+/* The audit record's sentences (issue #357): one audited action as the plain words the Activity
    log reads after the actor's name. activity-model.ts phrases every log row and hands audit rows
    here. Storage codes stay in the Technical record. Browser-safe. */
 
@@ -26,6 +26,8 @@ interface AuditFacts {
   readonly recipient: string;
   /** The display name of the staff member the row is about. */
   readonly colleague: string;
+  /** Whether they did it to their own account. */
+  readonly isOwn: boolean;
   readonly now: Date;
 }
 
@@ -117,6 +119,8 @@ function workflowCommand({ detail }: AuditFacts): string | null {
       return "recorded a contact attempt on a request";
     case "confirm_booking_handoff":
       return "marked a request Scheduled";
+    case "record_contact_and_close":
+      return "recorded a contact attempt and closed a request";
     case "close_request":
       return "closed a request";
     case "reopen_request":
@@ -172,7 +176,13 @@ const PHRASES: ReadonlyMap<string, Phrase> = new Map<string, Phrase>([
   ["staff.onboard", () => "completed portal setup"],
   ["staff.deactivate", ({ colleague }) => `deactivated ${colleague}'s portal access`],
   ["staff.role", ({ colleague }) => `changed ${colleague}'s role`],
-  ["staff.password_reset", ({ colleague }) => `sent ${colleague} a password reset link`],
+  [
+    "staff.password_reset",
+    ({ colleague, isOwn }) =>
+      isOwn ? "chose a new password" : `sent ${colleague} a password reset link`,
+  ],
+  ["staff.sign_in_reset", ({ colleague }) => `reset ${colleague}'s password and authenticator`],
+  ["staff.setup_link", ({ colleague }) => `opened a setup link to hand to ${colleague}`],
   [
     "staff.tour_dismiss",
     ({ detail }) => {
@@ -206,8 +216,9 @@ export function auditSentence(row: Readonly<ActivityRow>, now: Date): string {
     detail: row.detail ?? {},
     recipient: (named ? row.recipientEmail : null) ?? "a notification recipient",
     colleague: (named ? row.subjectStaffName : null) ?? "a colleague",
+    isOwn: named && row.subjectStaffName !== null && row.subjectStaffName === row.actorName,
     now,
   });
-  const about = row.entity === "requests" ? "on a request" : `(${row.entity})`;
+  const about = row.entity === "request" ? "on a request" : `(${row.entity})`;
   return words ?? `${row.action} ${about}`;
 }

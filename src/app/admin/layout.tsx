@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 
 import { portalFontVariables } from "@/design/fonts/portal-fonts";
+import { NONCE_HEADER } from "@/platform/http/portal-policy";
 
 import "@/app/globals.css";
 import "@/portal/parts/shell/portal-workbench.css";
@@ -19,9 +21,14 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-export default function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const nonce = (await headers()).get(NONCE_HEADER) ?? "";
   return (
     <html lang="en" className={portalFontVariables} data-scroll-behavior="smooth">
+      <head>
+        {/* Where the ui-sdk looks for the nonce of the style elements it adds. */}
+        <meta property="csp-nonce" nonce={nonce} />
+      </head>
       <body className="portal-scope min-h-dvh bg-[var(--color-paper)] text-[var(--color-body)]">
         <template
           data-design-contract="admin-front-desk-ledger"

@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 
-import { countUndelivered } from "@/domains/notifications/server/intake-notification";
+import { countRecovery } from "@/domains/activity/server/recovery/recovery";
+import { countUndelivered } from "@/domains/notifications/server/deliveries";
 import { readHomeList } from "@/domains/requests/server/home-list";
 import { requireRole } from "@/platform/session/auth";
+import { staffReader } from "@/platform/session/reader";
 import { fullDay, practiceMinute } from "@/platform/time/week-calendar";
 import { PortalReleaseHomeAnnouncement } from "@/portal/parts/shell/releases/portal-release-briefing";
 import { HomeWorkbench } from "@/portal/screens/home/dashboard/home-workbench";
@@ -48,9 +50,12 @@ export default async function AdminHomePage({
 
   /* A failed read is never an empty day, and one unavailable number
      suppresses itself instead of blanking the work. */
-  const [list, undelivered] = await Promise.all([
+  const [list, undelivered, recovery] = await Promise.all([
     readHomeList(session, { linked: request, now }),
-    countUndelivered(now),
+    staffReader().then(async (reader) => countUndelivered(reader, now)),
+    session.role === "admin"
+      ? staffReader().then(async (reader) => countRecovery(reader, now))
+      : null,
   ]);
 
   return (
@@ -63,6 +68,7 @@ export default async function AdminHomePage({
       addRequestKey={randomUUID()}
       printedBy={session.displayName === "" ? session.email : session.displayName}
       deliveryFailureCount={undelivered === 0 ? null : undelivered}
+      recoveryCount={recovery === 0 ? null : recovery}
       announcements={<PortalReleaseHomeAnnouncement />}
     />
   );

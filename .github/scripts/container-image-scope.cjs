@@ -12,8 +12,8 @@ const { MAX_LISTED_FILES, createFileScope, reportScope } = require("./pr-scope.c
 const { PUSH_BUILT_BRANCHES, pushRunBuildsSameTree } = require("./trunk-push-scope.cjs");
 
 // Files the image, its build or its scans read. The build also type-checks the
-// TypeScript under test/ and scripts/, which never reaches the image; the
-// Required `quality` job runs the same `npm run build` on every pull request.
+// TypeScript under medplum/, workers/, test/ and scripts/, which never reaches
+// The image; the required `quality` job runs the same `npm run build` on every pull request.
 const BUILD_INPUTS = [
   /^Dockerfile(?:\.dockerignore)?$/u,
   /^\.dockerignore$/u,
@@ -23,6 +23,8 @@ const BUILD_INPUTS = [
   /^postcss\.config\.[^/]+$/u,
   /^src\//u,
   /^public\//u,
+  // The definitions this image works with. Every change to them changes it.
+  /^medplum\/manifest\.json$/u,
   // Next.config.ts traces these into the standalone server
   // (outputFileTracingIncludes).
   /^private\/review-flyers\//u,

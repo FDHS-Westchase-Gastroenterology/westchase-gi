@@ -5,7 +5,8 @@ import type { CommandRejection } from "./workflow";
 
 /* One staff decision about a request, as the card sends it. It carries what staff chose, never
    what it leads to: days stay as picked, so a retry after midnight still signs the same, and
-   whether the request may take the decision is Postgres's to say, under the row lock. */
+   whether the request may take the decision is for the server to say, from the request as it is
+   when the decision commits. */
 
 const followUpChoiceSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("this_afternoon") }),
@@ -33,8 +34,8 @@ export type RequestCommand = Readonly<z.infer<typeof requestCommandSchema>>;
 
 export const requestCommandInputSchema = z.strictObject({
   requestId: z.uuid(),
-  /** The version staff saw. */
-  expectedVersion: z.int().positive(),
+  /** The version staff saw, handed back as it was given. */
+  expectedVersion: z.string().min(1).max(64),
   idempotencyKey: z.uuid(),
   command: requestCommandSchema,
   note: z

@@ -473,7 +473,14 @@ export const vi: Dictionary = {
       failBody:
         "Yêu cầu của quý vị chưa được lưu. Vui lòng gọi điện hoặc nhắn tin cho phòng khám — chúng tôi sẵn lòng hỗ trợ trực tiếp.",
       unknownHeading: "Chúng tôi chưa chắc yêu cầu của quý vị đã được gửi",
-      unknownBody: "Vui lòng gọi điện hoặc nhắn tin cho chúng tôi để xác nhận trước khi gửi lại.",
+      unknownBody:
+        "Quý vị hãy gửi lại biểu mẫu mà không thay đổi gì, chúng tôi sẽ kiểm tra. Việc này không tạo thêm yêu cầu thứ hai. Quý vị cũng có thể gọi điện hoặc nhắn tin cho chúng tôi.",
+      expiredHeading: "Trang này đã mở quá lâu",
+      expiredBody:
+        "Yêu cầu của quý vị chưa được lưu. Vui lòng gửi lại, hoặc gọi điện hay nhắn tin cho chúng tôi.",
+      conflictHeading: "Biểu mẫu này đã được gửi",
+      conflictBody:
+        "Chúng tôi đã có yêu cầu đầu tiên của quý vị, nên những thay đổi này chưa được lưu. Vui lòng gọi điện hoặc nhắn tin cho chúng tôi để thay đổi.",
     },
   },
 
@@ -484,6 +491,7 @@ export const vi: Dictionary = {
     failureHeading: "Không thể gửi yêu cầu",
     failureBody:
       "Yêu cầu của quý vị chưa được lưu. Vui lòng gọi điện hoặc nhắn tin cho phòng khám để được hỗ trợ.",
+    unknownBody: "Vui lòng gọi điện hoặc nhắn tin cho chúng tôi để xác nhận trước khi gửi lại.",
     contactLine: "Gọi điện hoặc nhắn tin cho chúng tôi:",
   },
 };

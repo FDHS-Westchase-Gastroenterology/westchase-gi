@@ -12,11 +12,10 @@ No-credentials checks from CI `quality` and `react-doctor`:
 
 - [ ] `npm run gates`
 
-Preview database checks (when applicable; "Not run" is acceptable, never imply a pass):
+CI checks that need a server or an image ("Not run" is acceptable, never imply a pass):
 
-- Database owner / project reference / intended merge destination:
-- [ ] `supabase-integration` passed on the exact head
-- [ ] `Vercel` Preview uses the selected database project reference
+- [ ] `medplum-integration` passed on the exact head
+- [ ] `container-image` passed on the exact head
 
 <!-- Paste command output, CI links, or manual checks that back the boxes above. -->
 
@@ -34,4 +33,4 @@ Preview database checks (when applicable; "Not run" is acceptable, never imply a
 
 ## Deployment impact
 
-<!-- Does this merge to `main` trigger production? Any migration, env, DNS, or Vercel follow-up? -->
+<!-- Does this merge to `main` trigger production? Does it change `medplum/` (deploy the definitions before the app), a setting, a worker or DNS? -->

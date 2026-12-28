@@ -4,8 +4,8 @@ import { REQUEST_FIELD_LIMITS } from "@/domains/requests/contract/intake";
 import { REQUEST_STATES } from "@/domains/requests/contract/workflow";
 import { appointmentStatusSchema } from "@/domains/scheduling/contract/commands";
 import { isMailbox } from "@/platform/text/mailbox";
+import { versionSchema } from "@/platform/version";
 
-const versionSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const timestampSchema = z.iso.datetime({ offset: true });
 
 export const patientFieldsSchema = z.strictObject({
@@ -63,6 +63,8 @@ export const PATIENT_FAILURE_CODES = [
   "stale_version",
   "idempotency_conflict",
   "unchanged",
+  /** It may or may not have been saved; the same command with the same key finds out. */
+  "pending",
   "unavailable",
 ] as const;
 
@@ -127,21 +129,23 @@ export const patientRevisionSchema = z.object({
   before: patientSummarySchema.nullable(),
   after: patientSummarySchema,
   requestId: z.uuid().nullable(),
-  actor: z.object({ id: z.uuid(), email: z.string() }),
+  /** Someone who left before the move to Medplum has an address here and no id. */
+  actor: z.object({ id: z.uuid().nullable(), email: z.string() }),
   occurredAt: timestampSchema,
 });
 
 export const patientLinkedRequestSchema = z.object({
   requestId: z.uuid(),
   linkedAt: timestampSchema,
-  linkedBy: z.uuid(),
+  linkedBy: z.uuid().nullable(),
   receivedAt: timestampSchema,
   state: z.enum(REQUEST_STATES),
 });
 
 export const patientReadInputSchema = z.strictObject({
   patientId: z.uuid(),
-  historyBefore: versionSchema.nullable().default(null),
+  /** Where the next page of history starts, as the last one gave it. */
+  historyBefore: z.string().min(1).max(64).nullable().default(null),
   linksAfter: z.uuid().nullable().default(null),
 });
 
@@ -165,7 +169,7 @@ export type PatientVisit = z.infer<typeof patientVisitSchema>;
 export const patientHistorySchema = z.object({
   items: z.array(patientRevisionSchema),
   total: z.number().int().nonnegative(),
-  nextVersion: versionSchema.nullable(),
+  next: z.string().nullable(),
 });
 export const patientRequestsSchema = z.object({
   items: z.array(patientLinkedRequestSchema),

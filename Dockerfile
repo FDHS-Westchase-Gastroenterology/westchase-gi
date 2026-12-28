@@ -2,19 +2,18 @@
 # runs the standalone server that `output: "standalone"` in next.config.ts
 # produces. CI builds, runs and scans it in .github/workflows/container-image.yml.
 #
-# Build-time values: NEXT_PUBLIC_SUPABASE_URL and
-# NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY are compiled into the server bundle
-# (src/proxy.ts and /api/preview-environment read them directly), so an
-# environment's image is built with that environment's public values as build
-# arguments. The defaults are the no-credentials placeholders CONTRIBUTING.md
-# uses. NEXT_DEPLOYMENT_ID is the commit SHA, the same for every environment.
-# Server secrets are runtime environment only; none enters a layer.
+# The build reads no setting of any environment, so every environment runs the
+# same image. NEXT_DEPLOYMENT_ID, the commit SHA, is its only build argument.
+# Settings and secrets are runtime environment only; none enters a layer.
+# medplum/manifest.json is compiled in: the server writes only to a Medplum
+# project that has the definitions this image was built with.
 #
 # The container runs with a read-only root filesystem. The server writes only
 # to the two VOLUME paths at the end of this file.
 
-# Node 22 matches .nvmrc and CI. The digest pins the multi-platform index.
-FROM node:22.24.0-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS base
+# Node 24 matches .nvmrc and CI. The digest pins the multi-platform index, and
+# production runs its linux/arm64 image.
+FROM node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS base
 ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS deps
@@ -24,8 +23,6 @@ RUN npm ci --no-audit --no-fund
 
 # Continues from deps, so node_modules is not copied between stages.
 FROM deps AS build
-ARG NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
-ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-public-placeholder
 COPY . .
 # Next compiles the deployment ID into the server and marks pages and asset
 # URLs with it. A client that navigates from an older deployment during a
@@ -33,10 +30,7 @@ COPY . .
 # The server keeps the value from this build; a runtime NEXT_DEPLOYMENT_ID
 # does not change it. Unset builds without a deployment ID.
 ARG NEXT_DEPLOYMENT_ID
-# The prerender pass requires SUPABASE_SERVICE_ROLE_KEY to be non-empty. The
-# placeholder lives only in this command's environment; the server reads the
-# real key at runtime.
-RUN SUPABASE_SERVICE_ROLE_KEY=build-placeholder npm run build
+RUN npm run build
 
 FROM base AS runner
 WORKDIR /app

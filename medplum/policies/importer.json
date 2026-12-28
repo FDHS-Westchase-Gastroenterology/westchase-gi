@@ -1,0 +1,101 @@
+{
+  "resourceType": "AccessPolicy",
+  "name": "importer",
+  "resource": [
+    {
+      "resourceType": "StructureDefinition",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision",
+      "interaction": ["read", "search", "update"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "The importer works only while writes are held for everybody else, and never opens them.",
+          "expression": "%before.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/writes-held-at').exists() and %before.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/writes-held-at').value = %after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/writes-held-at').value and %before.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/definitions-digest').value = %after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/definitions-digest').value and %before.code = %after.code and %before.identifier = %after.identifier"
+        }
+      ]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|command-receipt,https://westchasegi.com/fhir/record|practice-configuration,https://westchasegi.com/fhir/record|ledger-entry,https://westchasegi.com/fhir/record|legal-hold,https://westchasegi.com/fhir/record|staff-intent,https://westchasegi.com/fhir/record|member-state,https://westchasegi.com/fhir/record|member-preference,https://westchasegi.com/fhir/record|release-engagement,https://westchasegi.com/fhir/record|clinical-signer",
+      "interaction": ["create", "read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "AuditEvent",
+      "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|business",
+      "interaction": ["create", "read", "search"]
+    },
+    {
+      "resourceType": "Account",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Appointment",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Communication",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "DocumentReference",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "HealthcareService",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Location",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Patient",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Practitioner",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "PractitionerRole",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Schedule",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Slot",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Task",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "ChargeItem",
+      "interaction": ["create", "read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Person",
+      "interaction": ["create", "read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Provenance",
+      "interaction": ["create", "read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "QuestionnaireResponse",
+      "interaction": ["create", "read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Organization",
+      "criteria": "Organization?identifier=https://westchasegi.com/fhir/id/practice|westchase-gi",
+      "interaction": ["read", "vread", "update", "search", "history"]
+    }
+  ]
+}

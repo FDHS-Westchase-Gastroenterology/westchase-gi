@@ -1,6 +1,7 @@
 type PortalEmailPurpose =
   | "appointment_notification"
   | "appointment_notification_test"
+  | "password_reset"
   | "recipient_confirmation"
   | "staff_invite";
 

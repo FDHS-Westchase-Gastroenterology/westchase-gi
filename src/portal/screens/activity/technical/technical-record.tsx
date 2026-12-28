@@ -4,34 +4,35 @@ import { Suspense } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/design/ui/table";
 import { activityHref } from "@/domains/activity/contract/activity-contracts";
 import type { ActivityUrlFilters } from "@/domains/activity/contract/activity-contracts";
-import {
-  externalAuditSummary,
-  readTechnicalRecord,
-} from "@/domains/activity/server/technical-record-rows";
+import { readTechnicalRecord } from "@/domains/activity/server/technical-record";
 import { PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract";
 import { getPortalReleaseEngagement } from "@/domains/releases/server/release-engagement";
 import { formatReceived } from "@/domains/requests/contract/format";
-import { displayNameOrEmail, fetchStaffNameMap } from "@/domains/staff/server/staff-identity";
+import type { Actor } from "@/platform/session/auth";
 import { technicalRecordHref } from "@/portal/screens/activity/activity-model";
 import { ReleaseEngagementSection } from "@/portal/screens/activity/releases/release-engagement";
 
 import { TechnicalRecordPager, TechnicalRecordSummary } from "./technical-record-pager";
 
-/* Administrators only: who opened the release briefing, then the stored audit rows, 100 a page. */
+/* Administrators only: who opened the release briefing, then the stored actions, 100 a page. */
+
+const NOTE = "mt-4 text-[0.9rem] text-[var(--color-muted-ink)]";
+const NOTHING_READ = { entries: [], total: 0, totalPages: Infinity, offset: 0 } as const;
 
 export async function TechnicalRecord({
+  actor,
   filters,
   page,
 }: Readonly<{
+  actor: Actor;
   filters: ActivityUrlFilters;
   page: number;
 }>) {
-  const [{ entries, outcomes, total, totalPages, offset }, nameMap, releaseEngagement] =
-    await Promise.all([
-      readTechnicalRecord(page),
-      fetchStaffNameMap(),
-      getPortalReleaseEngagement(PORTAL_RELEASE_BRIEFING.id),
-    ]);
+  const [record, releaseEngagement] = await Promise.all([
+    readTechnicalRecord(actor, page),
+    getPortalReleaseEngagement(PORTAL_RELEASE_BRIEFING.id),
+  ]);
+  const { entries, total, totalPages, offset } = record.ok ? record : NOTHING_READ;
   if (page > totalPages) {
     redirect(technicalRecordHref(activityHref(filters), totalPages));
   }
@@ -52,7 +53,11 @@ export async function TechnicalRecord({
           The exact stored actions behind the log, for administrators.
         </p>
         {entries.length === 0 ? (
-          <p className="mt-4 text-[0.9rem] text-[var(--color-muted-ink)]">Nothing is stored yet.</p>
+          <p className={NOTE}>
+            {record.ok
+              ? "Nothing is stored yet."
+              : "The record could not be read right now. Reload the page to try again."}
+          </p>
         ) : (
           <div
             role="region"
@@ -70,37 +75,34 @@ export async function TechnicalRecord({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {entries.map((entry) => {
-                  const external = externalAuditSummary(entry, outcomes);
-                  return (
-                    <TableRow key={entry.id}>
-                      <TableCell className="whitespace-nowrap text-[var(--color-muted-ink)]">
-                        {formatReceived(entry.at, true)}
-                      </TableCell>
-                      <TableCell className="font-bold text-[var(--color-ink)]">
-                        {displayNameOrEmail(nameMap, entry.actor_email)}
-                      </TableCell>
-                      <TableCell>
-                        <code className="rounded bg-[var(--color-mint)] px-2 py-0.5 text-[0.85rem] text-[var(--color-teal-ink)]">
-                          {entry.action}
-                        </code>
-                      </TableCell>
-                      <TableCell className="text-[var(--color-body)]">
-                        {entry.entity}
-                        {entry.entity_id !== null && entry.entity_id !== "" ? (
-                          <span className="ml-1.5 text-[0.8rem] text-[var(--color-muted-ink)]">
-                            {entry.entity_id.slice(0, 8)}…
-                          </span>
-                        ) : null}
-                        {external ? (
-                          <span className="mt-0.5 block text-[0.8rem] text-[var(--color-muted-ink)]">
-                            {external.target} · Outcome {external.outcome}
-                          </span>
-                        ) : null}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
+                {entries.map((entry) => (
+                  <TableRow key={entry.id}>
+                    <TableCell className="whitespace-nowrap text-[var(--color-muted-ink)]">
+                      {formatReceived(entry.at, true)}
+                    </TableCell>
+                    <TableCell className="font-bold text-[var(--color-ink)]">
+                      {entry.actor}
+                    </TableCell>
+                    <TableCell>
+                      <code className="rounded bg-[var(--color-mint)] px-2 py-0.5 text-[0.85rem] text-[var(--color-teal-ink)]">
+                        {entry.action}
+                      </code>
+                    </TableCell>
+                    <TableCell className="text-[var(--color-body)]">
+                      {entry.entity}
+                      {entry.entityId !== null && entry.entityId !== "" ? (
+                        <span className="ml-1.5 text-[0.8rem] text-[var(--color-muted-ink)]">
+                          {entry.entityId.slice(0, 8)}…
+                        </span>
+                      ) : null}
+                      {entry.outside !== null ? (
+                        <span className="mt-0.5 block text-[0.8rem] text-[var(--color-muted-ink)]">
+                          {entry.outside.target} · Outcome {entry.outside.outcome}
+                        </span>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
           </div>

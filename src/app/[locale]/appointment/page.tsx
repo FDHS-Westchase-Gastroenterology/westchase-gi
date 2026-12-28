@@ -1,6 +1,9 @@
+import { connection } from "next/server";
+
 import { MessageSquare, Phone } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { site } from "@/domains/practice/site";
+import { issueSubmission } from "@/domains/requests/server/submission";
 import { AppointmentForm } from "@/site/components/appointment/AppointmentForm";
 import { HoursTable } from "@/site/components/locations/HoursTable";
 import { PageHero } from "@/site/components/patterns/PageHero";
@@ -10,8 +13,12 @@ import type { PageProps } from "@/site/content/localized-page";
 export const generateMetadata = metadataFor("/appointment", "appointment");
 
 export default async function AppointmentPage({ params }: Readonly<PageProps>) {
+  // Each visit gets a form of its own, so this page is never built ahead or cached.
+  await connection();
   const { locale, dict } = await readPage(params);
   const t = dict.appointment;
+
+  const submission = issueSubmission();
 
   return (
     <>
@@ -19,7 +26,7 @@ export default async function AppointmentPage({ params }: Readonly<PageProps>) {
 
       <section className="section">
         <div className="container-x grid items-start gap-x-14 gap-y-10 lg:grid-cols-[1.25fr_1fr]">
-          <AppointmentForm locale={locale} dict={dict} />
+          <AppointmentForm locale={locale} dict={dict} submission={submission} />
           <aside className="grid gap-6 lg:sticky lg:top-32">
             <div className="card bg-[var(--color-navy)] p-7 text-[var(--color-on-dark)]">
               <h2 className="h3 text-[var(--color-on-dark)]">{dict.common.textBand.heading}</h2>

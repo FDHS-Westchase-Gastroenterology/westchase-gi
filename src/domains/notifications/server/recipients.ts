@@ -5,7 +5,6 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
-import { recordAudit } from "@/domains/activity/server/audit";
 import { NOTIFICATION_TEST_RATE_LIMIT } from "@/domains/notifications/contract";
 import type {
   AddRecipientResult,
@@ -16,40 +15,21 @@ import type {
   UpdateRecipientLabelResult,
   Recipient,
 } from "@/domains/notifications/contract";
-import { attempt } from "@/platform/database/call";
-import { claimRateLimit } from "@/platform/database/rate-limit";
-import { serviceClient } from "@/platform/database/service-client";
-import type { ServiceClient } from "@/platform/database/service-client";
 import { sendPortalEmail } from "@/platform/email/email-provider";
 import { portalUrl } from "@/platform/http/portal-url";
-import type { Json } from "@/platform/json";
+import type { Json, JsonObject } from "@/platform/json";
+import { connectAs } from "@/platform/medplum/clients";
+import { answerCommand } from "@/platform/medplum/command";
+import { FhirReader } from "@/platform/medplum/search";
 import { assertAdmin } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
+import { claimRateLimit } from "@/platform/store/rate-limits";
 import { ADDRESS_PATTERN } from "@/platform/text/mailbox";
 
-import { sendRecipientConfirmation, sendTestNotifications } from "./intake-notification";
-import {
-  addRecipientWithCompatibility,
-  removeRecipientWithCompatibility,
-  toggleRecipientWithCompatibility,
-} from "./recipient-compatibility";
-import type {
-  AddRecipientCompatibilityResult,
-  ChangeRecipientCompatibilityResult,
-} from "./recipient-compatibility";
+import { sendRecipientConfirmation, sendTestNotifications } from "./messages";
+import { readPractice, recipientsOf, withRecipients } from "./practice-recipients";
+import type { StoredRecipient } from "./practice-recipients";
 
-/**
- * PGRST202 is PostgREST's stable schema-cache signal for a function signature
- * it cannot find. No other failure may reopen the non-atomic compatibility
- * path: permissions, validation, and infrastructure errors must fail closed.
- */
-const isRecipientRpcMissing = (sqlstate: string) => sqlstate === "PGRST202";
-const addFailureCode = (sqlstate: string): "conflict" | "unavailable" =>
-  sqlstate === "23505" ? "conflict" : "unavailable";
-const changeFailureCode = (sqlstate: string): "not_found" | "unavailable" =>
-  sqlstate === "P0002" || sqlstate === "22P02" ? "not_found" : "unavailable";
-
-// Its own domain, so a test-send bucket never shares a key with intake or telemetry.
 const addRecipientSchema = z.strictObject({
   email: z.string().trim().min(1).max(254).regex(ADDRESS_PATTERN),
   label: z.string().trim().max(120).optional(),
@@ -70,27 +50,16 @@ const recipientIdInputSchema = z.strictObject({
   id: z.uuid(),
 });
 
-const recipientRowSchema = z.object({
-  id: z.string(),
-  email: z.string(),
-  label: z.string().nullable(),
-  active: z.boolean(),
-}) satisfies z.ZodType<Recipient>;
-
 /** Every address on the list, on or paused, oldest first. Throws when it cannot be read. */
-export async function readRecipients(db: ServiceClient = serviceClient()): Promise<Recipient[]> {
-  const { data, error } = await db
-    .from("notification_recipients")
-    .select("id, email, label, active")
-    .order("created_at", { ascending: true });
-  if (error !== null) {
-    throw new Error(`Recipient read failed: ${error.code}`);
-  }
-  const rows = z.array(recipientRowSchema).safeParse(data);
-  if (!rows.success) {
-    throw new Error("Recipient read failed: invalid");
-  }
-  return rows.data;
+export async function readRecipients(): Promise<Recipient[]> {
+  // Ordinary staff accounts cannot read these addresses, so the settings service does.
+  const practice = await readPractice(new FhirReader(await connectAs("settings")));
+  return recipientsOf(practice).map(({ id, email, label, active }) => ({
+    id,
+    email,
+    label,
+    active,
+  }));
 }
 
 function recipientFailure(code: RecipientFailureCode, error: string): RecipientFailure {
@@ -100,12 +69,74 @@ function recipientFailure(code: RecipientFailureCode, error: string): RecipientF
 const GONE = "That address isn't on the list anymore.";
 const NOT_CHANGED = "That change didn't save. Try again.";
 const NOT_REMOVED = "That address couldn't be removed. Try again.";
+const NOT_ADDED = "That address couldn't be added. Try again.";
+const NOT_CONFIRMED = "We couldn't confirm that change. Reload this page to see whether it saved.";
+const NOT_SENT = "The test email couldn't be sent.";
 
-export async function addRecipient(
+const changeSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), recipientId: z.string() }),
+  z.object({
+    ok: z.literal(false),
+    code: z.enum(["conflict", "not_found", "pending", "unavailable"]),
+  }),
+]);
+type Change = z.output<typeof changeSchema>;
+
+type Edit =
+  | { readonly refuse: "conflict" | "not_found" }
+  | {
+      readonly recipients: readonly StoredRecipient[];
+      readonly recipientId: string;
+      readonly details: JsonObject;
+    };
+
+/**
+ * Changes the list. A settings change has no key of its own from the screen: each one says what
+ * the list should hold, so doing it again after a lost answer changes nothing more.
+ */
+async function changeList(
   actor: Actor,
-  input: Json,
-  db: ServiceClient = serviceClient(),
-): Promise<AddRecipientResult> {
+  action: { readonly name: string; readonly effect: "C" | "D" | "U"; readonly input: JsonObject },
+  edit: (recipients: readonly StoredRecipient[], at: string) => Edit,
+): Promise<Change> {
+  return answerCommand(
+    {
+      identity: "settings",
+      family: "recipients",
+      actor: { kind: "staff", id: actor.id },
+      key: randomUUID(),
+      intent: {
+        signing: { label: "recipient-command" },
+        fields: () => ({ actorId: actor.id, action: action.name, command: action.input }),
+      },
+      reply: changeSchema,
+      allow: (member) => member?.role === "admin",
+      refusals: {
+        forbidden: { ok: false, code: "unavailable" },
+        conflict: { ok: false, code: "unavailable" },
+      },
+      decide: async ({ reader, tx, now }) => {
+        const practice = await readPractice(reader);
+        const edited = edit(recipientsOf(practice), now.toISOString());
+        if ("refuse" in edited) return { refuse: { ok: false, code: edited.refuse } };
+        const { recipients, recipientId, details } = edited;
+        tx.update(practice, withRecipients(practice, recipients));
+        return {
+          answer: { ok: true, recipientId },
+          audit: {
+            action: action.name,
+            effect: action.effect,
+            about: [`Organization/${practice.id}`],
+            details: { recipient_id: recipientId, ...details },
+          },
+        };
+      },
+    },
+    { pending: { ok: false, code: "pending" }, unavailable: { ok: false, code: "unavailable" } },
+  );
+}
+
+export async function addRecipient(actor: Actor, input: Json): Promise<AddRecipientResult> {
   assertAdmin(actor);
   const parsed = addRecipientSchema.safeParse(input);
   if (!parsed.success) {
@@ -119,11 +150,26 @@ export async function addRecipient(
   const active = parsed.data.active ?? true;
   const label =
     parsed.data.label === undefined || parsed.data.label === "" ? null : parsed.data.label;
-  const added = await insertRecipient(actor, { email, label, active }, db);
+  const added = await changeList(
+    actor,
+    { name: AUDIT_ACTIONS.RECIPIENTS_ADD, effect: "C", input: { email, label, active } },
+    (recipients, addedAt) => {
+      if (recipients.some((recipient) => recipient.email === email)) return { refuse: "conflict" };
+      const id = randomUUID();
+      return {
+        recipients: [...recipients, { id, email, label, active, addedAt }],
+        recipientId: id,
+        details: { active },
+      };
+    },
+  );
   if (!added.ok) {
-    return added.code === "conflict"
-      ? recipientFailure("conflict", "That address is already on the list.")
-      : recipientFailure("unavailable", "That address couldn't be added. Try again.");
+    if (added.code === "conflict") {
+      return recipientFailure("conflict", "That address is already on the list.");
+    }
+    return added.code === "pending"
+      ? recipientFailure("pending", NOT_CONFIRMED)
+      : recipientFailure("unavailable", NOT_ADDED);
   }
 
   const delivery = await sendRecipientConfirmation(sendPortalEmail, {
@@ -134,37 +180,33 @@ export async function addRecipient(
   return { ok: true, delivery };
 }
 
-async function insertRecipient(
-  actor: Actor,
-  recipient: Readonly<{ email: string; label: string | null; active: boolean }>,
-  db: ServiceClient,
-): Promise<AddRecipientCompatibilityResult> {
-  const added = await attempt(
-    "portal_add_notification_recipient",
-    {
-      p_actor_email: actor.email,
-      p_email: recipient.email,
-      p_label: recipient.label,
-      p_active: recipient.active,
-    },
-    z.string(),
-    db,
-  );
-  if (added.ok) return { ok: true, recipientId: added.value };
-  if (isRecipientRpcMissing(added.sqlstate))
-    return addRecipientWithCompatibility(db, { actorEmail: actor.email, ...recipient });
-  return { ok: false, code: addFailureCode(added.sqlstate) };
-}
+/** Changes one address on the list and leaves the others as they are. */
+const editOne =
+  (
+    recipientId: string,
+    next: (recipient: StoredRecipient) => StoredRecipient | null,
+    details: (recipient: StoredRecipient) => JsonObject,
+  ) =>
+  (recipients: readonly StoredRecipient[]): Edit => {
+    const current = recipients.find((recipient) => recipient.id === recipientId);
+    if (current === undefined) return { refuse: "not_found" };
+    const changed = next(current);
+    return {
+      recipientId,
+      details: details(current),
+      recipients: recipients.flatMap((recipient) =>
+        recipient.id !== recipientId ? [recipient] : changed === null ? [] : [changed],
+      ),
+    };
+  };
 
 /**
  * An admin may correct a recipient label without remove-and-re-add
- * (which would re-send the confirmation email). The RPC owns the durable
- * write and its own `recipients.label_update` audit row.
+ * (which would re-send the confirmation email).
  */
 export async function relabelRecipient(
   actor: Actor,
   input: Json,
-  db?: ServiceClient,
 ): Promise<UpdateRecipientLabelResult> {
   assertAdmin(actor);
   const parsed = updateRecipientLabelSchema.safeParse(input);
@@ -174,57 +216,66 @@ export async function relabelRecipient(
 
   const trimmed = parsed.data.label === null ? null : parsed.data.label.trim();
   const label = trimmed === null || trimmed === "" ? null : trimmed;
-  if (label !== null && (label.length < 1 || label.length > 120)) {
+  if (label !== null && label.length > 120) {
     return { ok: false, code: "invalid" };
   }
 
-  const updated = await attempt(
-    "portal_update_recipient_label",
-    { p_actor_email: actor.email, p_recipient_id: parsed.data.recipientId, p_label: label },
-    z.unknown(),
-    db,
+  const { recipientId } = parsed.data;
+  const changed = await changeList(
+    actor,
+    { name: "recipients.label_update", effect: "U", input: { recipientId, label } },
+    editOne(
+      recipientId,
+      (recipient) => ({ ...recipient, label }),
+      (recipient) => ({ changed: recipient.label !== label }),
+    ),
   );
-  // A label that was already this one answers false, which is a success too.
-  if (updated.ok) return { ok: true };
-  if (updated.sqlstate === "22023") return { ok: false, code: "invalid" };
-  return { ok: false, code: changeFailureCode(updated.sqlstate) };
+  if (changed.ok) return { ok: true };
+  return { ok: false, code: changed.code === "conflict" ? "unavailable" : changed.code };
 }
 
-async function runRecipientChange(
-  attempted: Readonly<{ ok: true } | { ok: false; sqlstate: string }>,
-  compatibility: () => Promise<ChangeRecipientCompatibilityResult>,
-  unavailable: string,
-): Promise<RecipientResult> {
-  if (attempted.ok) return { ok: true };
-  const result = isRecipientRpcMissing(attempted.sqlstate)
-    ? await compatibility()
-    : { ok: false as const, code: changeFailureCode(attempted.sqlstate) };
-  if (result.ok) return { ok: true };
-  return recipientFailure(result.code, result.code === "not_found" ? GONE : unavailable);
+function changeResult(change: Change, unavailable: string): RecipientResult {
+  if (change.ok) return { ok: true };
+  if (change.code === "not_found") return recipientFailure("not_found", GONE);
+  if (change.code === "pending") return recipientFailure("pending", NOT_CONFIRMED);
+  return recipientFailure("unavailable", unavailable);
 }
 
 /** Pausing and resuming an address is a settings change: admin-only, like every other. */
-export async function toggleRecipient(
-  actor: Actor,
-  input: Json,
-  db: ServiceClient = serviceClient(),
-): Promise<RecipientResult> {
+export async function toggleRecipient(actor: Actor, input: Json): Promise<RecipientResult> {
   assertAdmin(actor);
   const parsed = recipientStateSchema.safeParse(input);
   if (!parsed.success) return recipientFailure("invalid", GONE);
 
   const { recipientId, active } = parsed.data;
-  return runRecipientChange(
-    await attempt(
-      "portal_toggle_notification_recipient",
-      { p_actor_email: actor.email, p_recipient_id: recipientId, p_active: active },
-      z.unknown(),
-      db,
+  const changed = await changeList(
+    actor,
+    { name: AUDIT_ACTIONS.RECIPIENTS_TOGGLE, effect: "U", input: { recipientId, active } },
+    editOne(
+      recipientId,
+      (recipient) => ({ ...recipient, active }),
+      () => ({ active }),
     ),
-    async () =>
-      toggleRecipientWithCompatibility(db, { actorEmail: actor.email, recipientId, active }),
-    NOT_CHANGED,
   );
+  return changeResult(changed, NOT_CHANGED);
+}
+
+export async function removeRecipient(actor: Actor, input: Json): Promise<RecipientResult> {
+  assertAdmin(actor);
+  const parsed = recipientIdInputSchema.safeParse(input);
+  if (!parsed.success) return recipientFailure("invalid", GONE);
+
+  const recipientId = parsed.data.id;
+  const changed = await changeList(
+    actor,
+    { name: AUDIT_ACTIONS.RECIPIENTS_REMOVE, effect: "D", input: { recipientId } },
+    editOne(
+      recipientId,
+      () => null,
+      () => ({}),
+    ),
+  );
+  return changeResult(changed, NOT_REMOVED);
 }
 
 /** No input and `{}` both mean every address that is on; `{ recipientId }` names one address. */
@@ -233,17 +284,50 @@ const testNotificationSchema = z
   .nullable()
   .transform((input) => input?.recipientId ?? null);
 
+/** Records that a test is about to be sent. Nothing is sent unless this was saved. */
+async function recordTest(actor: Actor, recipientIds: readonly string[]): Promise<boolean> {
+  const saved = await answerCommand(
+    {
+      identity: "settings",
+      family: "recipient-test",
+      actor: { kind: "staff", id: actor.id },
+      key: randomUUID(),
+      intent: {
+        signing: { label: "recipient-command" },
+        fields: () => ({
+          actorId: actor.id,
+          action: AUDIT_ACTIONS.RECIPIENTS_TEST_SEND,
+          command: { recipientIds: [...recipientIds] },
+        }),
+      },
+      reply: z.boolean(),
+      allow: (member) => member?.role === "admin",
+      refusals: { forbidden: false, conflict: false },
+      decide: async ({ reader }) => {
+        const practice = await readPractice(reader);
+        return {
+          answer: true,
+          audit: {
+            action: AUDIT_ACTIONS.RECIPIENTS_TEST_SEND,
+            effect: "E",
+            about: [`Organization/${practice.id}`],
+            details: { recipient_count: recipientIds.length, recipient_ids: [...recipientIds] },
+          },
+        };
+      },
+    },
+    { pending: false, unavailable: false },
+  );
+  return saved;
+}
+
 /**
  * Sends the new-request email, marked as a test, to one address (on or paused) when the input
  * names it, else to every address that is on. It carries no request and no patient data. It
- * refuses when nothing is on, a few sends per admin per window are allowed, and the audit row
- * is written before anything is sent.
+ * refuses when nothing is on, a few sends per admin per window are allowed, and the audit entry
+ * is saved before anything is sent.
  */
-export async function sendTest(
-  actor: Actor,
-  input: Json = null,
-  db: ServiceClient = serviceClient(),
-): Promise<TestNotificationResult> {
+export async function sendTest(actor: Actor, input: Json = null): Promise<TestNotificationResult> {
   assertAdmin(actor);
   const parsed = testNotificationSchema.safeParse(input);
   if (!parsed.success) {
@@ -258,23 +342,23 @@ export async function sendTest(
     );
   }
 
-  const query = db.from("notification_recipients").select("id, email").order("email");
-  const { data: recipients, error } = await (
-    recipientId === null ? query.eq("active", true) : query.eq("id", recipientId)
-  ).overrideTypes<{ id: string; email: string }[], { merge: false }>();
-  if (error !== null) {
+  let listed: Recipient[];
+  try {
+    listed = await readRecipients();
+  } catch {
     return recipientFailure("unavailable", "The notification list couldn't be read.");
   }
+  const recipients = listed.filter((recipient) =>
+    recipientId === null ? recipient.active : recipient.id === recipientId,
+  );
   if (recipients.length === 0) {
     return recipientId === null
       ? recipientFailure("none_on", "No address is on, so there is nobody to send a test to.")
       : recipientFailure("not_found", GONE);
   }
 
-  const allowed = await claimRateLimit(NOTIFICATION_TEST_RATE_LIMIT, actor.id, db);
-  if (allowed === null) {
-    return recipientFailure("unavailable", "The test email couldn't be sent.");
-  }
+  const allowed = await claimRateLimit(NOTIFICATION_TEST_RATE_LIMIT, actor.id);
+  if (allowed === null) return recipientFailure("unavailable", NOT_SENT);
   if (!allowed) {
     return recipientFailure(
       "limit",
@@ -282,22 +366,13 @@ export async function sendTest(
     );
   }
 
-  try {
-    await recordAudit(
-      {
-        actorEmail: actor.email,
-        action: AUDIT_ACTIONS.RECIPIENTS_TEST_SEND,
-        entity: "notification_recipients",
-        entityId: null,
-        detail: {
-          recipient_count: recipients.length,
-          recipient_ids: recipients.map((recipient) => recipient.id),
-        },
-      },
-      db,
-    );
-  } catch {
-    return recipientFailure("unavailable", "The test email couldn't be sent.");
+  if (
+    !(await recordTest(
+      actor,
+      recipients.map(({ id }) => id),
+    ))
+  ) {
+    return recipientFailure("unavailable", NOT_SENT);
   }
 
   const outcomes = await sendTestNotifications(sendPortalEmail, randomUUID(), recipients, link);
@@ -306,26 +381,4 @@ export async function sendTest(
     recipientCount: recipients.length,
     accepted: outcomes.filter((outcome) => outcome.status === "accepted").length,
   };
-}
-
-export async function removeRecipient(
-  actor: Actor,
-  input: Json,
-  db: ServiceClient = serviceClient(),
-): Promise<RecipientResult> {
-  assertAdmin(actor);
-  const parsed = recipientIdInputSchema.safeParse(input);
-  if (!parsed.success) return recipientFailure("invalid", GONE);
-
-  const recipientId = parsed.data.id;
-  return runRecipientChange(
-    await attempt(
-      "portal_remove_notification_recipient",
-      { p_actor_email: actor.email, p_recipient_id: recipientId },
-      z.unknown(),
-      db,
-    ),
-    async () => removeRecipientWithCompatibility(db, { actorEmail: actor.email, recipientId }),
-    NOT_REMOVED,
-  );
 }

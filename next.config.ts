@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { portalPolicy } from "./src/platform/http/portal-policy";
+
 // Legacy URL map: now that the real domain is cut over, every indexed path from
 // The practice's previous site gets a permanent redirect (including the old
 // Trailing-hyphen /about-us- URL and the hollow bio/template slugs).
@@ -80,9 +82,10 @@ const legacyEducation: [string, string][] = [
  * resolve, and both redirect plain HTTP to HTTPS, so a new subdomain must
  * serve HTTPS from its first day or this drops includeSubDomains first.
  * X-Frame-Options and the frame-ancestors directive both refuse framing, for
- * older and current browsers; nothing here frames its own pages. This is not
- * yet a full Content-Security-Policy. src/proxy.ts runs after these, so the
- * admin subtree keeps its stricter Referrer-Policy: no-referrer.
+ * older and current browsers; nothing here frames its own pages. The staff
+ * portal has a full Content-Security-Policy. src/proxy.ts runs after these, so
+ * the admin subtree keeps its stricter Referrer-Policy: no-referrer, and its
+ * pages get the policy with the nonce of their own scripts.
  */
 const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
@@ -107,17 +110,26 @@ const nextConfig: NextConfig = {
       : ".next",
   // The container image runs `node server.js` from `.next/standalone`, which
   // Holds the traced server files and the node_modules they need. The
-  // Dockerfile copies `public/` and `.next/static/` in beside it. Vercel
-  // Deploys from its own build output, not this folder.
+  // Dockerfile copies `public/` and `.next/static/` in beside it.
   output: "standalone",
-  // `npm run gates` sets this to spend less CPU. Unset, as in CI, on Vercel and
-  // In the container build, Next chooses.
-  experimental:
-    process.env.NEXT_BUILD_WORKERS === undefined
+  // Without this `next dev` writes an AGENTS.md of its own into the repository.
+  agentRules: false,
+  // `npm run gates` sets this to spend less CPU. Unset, as in CI and in the
+  // Container build, Next chooses.
+  experimental: {
+    agentUpgrade: false,
+    ...(process.env.NEXT_BUILD_WORKERS === undefined
       ? {}
-      : { cpus: Number(process.env.NEXT_BUILD_WORKERS) },
+      : { cpus: Number(process.env.NEXT_BUILD_WORKERS) }),
+  },
   headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      {
+        source: "/admin/:path*",
+        headers: [{ key: "Content-Security-Policy", value: portalPolicy(null) }],
+      },
+    ];
   },
   // The flyer files are read from disk at request time: the page checks
   // Which exist, and the asset and zip routes stream them.
