@@ -1369,6 +1369,8 @@ the adapter or the stored records. The matching change-type check matrix is
   when the portal cannot work without it.
 - **JSON boundary decoding:** `platform/json.ts` owns the `Json` value type and the Zod helpers
   used before route or domain code branches on untrusted data.
+- **What a domain's contract is written with:** `platform/contract.ts` owns the version, date and
+  count schemas, the envelope of a command, and the shape of an outcome and a failure.
 - **Design and shared UI:** `app/globals.css`, `design/ui/`, `design/icons/`, `design/fonts/`, and
   the affected `ui-reference/` capture surfaces (generated on demand).
 - **Component behavior:** the pinned `@ui-sdk/core` and `@ui-sdk/react`, wrapped in `design/ui/`;

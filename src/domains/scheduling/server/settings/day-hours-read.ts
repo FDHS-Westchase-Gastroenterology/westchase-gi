@@ -1,6 +1,5 @@
 import "server-only";
 
-import { dateSchema } from "@/domains/scheduling/contract/commands";
 import type {
   DayHoursBooking,
   DayHoursLocation,
@@ -23,6 +22,7 @@ import type { Changes } from "@/domains/scheduling/server/practice";
 import type { Office } from "@/domains/scheduling/server/records/office-record";
 import type { Provider } from "@/domains/scheduling/server/records/provider-record";
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
+import { dateSchema } from "@/platform/contract";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import type { FhirReader } from "@/platform/medplum/search";
 import { answerRead } from "@/platform/session/answer-read";

@@ -3,18 +3,21 @@ import { z } from "zod";
 import { REQUEST_FIELD_LIMITS } from "@/domains/requests/contract/intake";
 import { REQUEST_STATES } from "@/domains/requests/contract/workflow";
 import { appointmentStatusSchema } from "@/domains/scheduling/contract/commands";
+import {
+  commandInput,
+  countSchema,
+  dateSchema,
+  failureSchema,
+  outcome,
+  personSchema,
+  timestampSchema,
+  versionSchema,
+} from "@/platform/contract";
 import { isMailbox } from "@/platform/text/mailbox";
-import { versionSchema } from "@/platform/version";
-
-const timestampSchema = z.iso.datetime({ offset: true });
 
 export const patientFieldsSchema = z.strictObject({
   name: z.string().trim().min(1).max(REQUEST_FIELD_LIMITS.name),
-  dateOfBirth: z.iso
-    .date()
-    .refine((date) => !date.startsWith("0000-"))
-    .nullable()
-    .default(null),
+  dateOfBirth: dateSchema.nullable().default(null),
   phone: z
     .string()
     .trim()
@@ -46,10 +49,7 @@ export const patientCommandSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("unlink_request"), ...existingPatient, requestId: z.uuid() }),
 ]);
 
-export const patientCommandInputSchema = z.strictObject({
-  idempotencyKey: z.uuid(),
-  command: patientCommandSchema,
-});
+export const patientCommandInputSchema = commandInput(patientCommandSchema);
 export type PatientCommandInput = z.input<typeof patientCommandInputSchema>;
 
 export const PATIENT_FAILURE_CODES = [
@@ -68,16 +68,12 @@ export const PATIENT_FAILURE_CODES = [
   "unavailable",
 ] as const;
 
-export const patientFailureSchema = z.object({
-  ok: z.literal(false),
-  code: z.enum(PATIENT_FAILURE_CODES),
-  currentVersion: versionSchema.optional(),
-});
+export const patientFailureSchema = failureSchema(PATIENT_FAILURE_CODES);
 
-export const patientCommandOutcomeSchema = z.union([
-  z.object({ ok: z.literal(true), patientId: z.uuid(), version: versionSchema }),
-  patientFailureSchema,
-]);
+export const patientCommandOutcomeSchema = outcome(patientFailureSchema, {
+  patientId: z.uuid(),
+  version: versionSchema,
+});
 export type PatientCommandOutcome = z.infer<typeof patientCommandOutcomeSchema>;
 
 export const patientSearchInputSchema = z.strictObject({
@@ -111,15 +107,11 @@ export const patientSummarySchema = z.object({
 });
 export type PatientSummary = z.infer<typeof patientSummarySchema>;
 
-export const patientSearchOutcomeSchema = z.union([
-  z.object({
-    ok: z.literal(true),
-    total: z.number().int().nonnegative(),
-    patients: z.array(patientSummarySchema),
-    next: z.object({ name: z.string(), id: z.uuid() }).nullable(),
-  }),
-  patientFailureSchema,
-]);
+export const patientSearchOutcomeSchema = outcome(patientFailureSchema, {
+  total: countSchema,
+  patients: z.array(patientSummarySchema),
+  next: z.object({ name: z.string(), id: z.uuid() }).nullable(),
+});
 export type PatientSearchOutcome = z.output<typeof patientSearchOutcomeSchema>;
 
 export const patientRevisionSchema = z.object({
@@ -130,7 +122,7 @@ export const patientRevisionSchema = z.object({
   after: patientSummarySchema,
   requestId: z.uuid().nullable(),
   /** Someone who left before the move to Medplum has an address here and no id. */
-  actor: z.object({ id: z.uuid().nullable(), email: z.string() }),
+  actor: personSchema,
   occurredAt: timestampSchema,
 });
 
@@ -168,27 +160,23 @@ export type PatientVisit = z.infer<typeof patientVisitSchema>;
 
 export const patientHistorySchema = z.object({
   items: z.array(patientRevisionSchema),
-  total: z.number().int().nonnegative(),
+  total: countSchema,
   next: z.string().nullable(),
 });
 export const patientRequestsSchema = z.object({
   items: z.array(patientLinkedRequestSchema),
-  total: z.number().int().nonnegative(),
+  total: countSchema,
   nextRequestId: z.uuid().nullable(),
 });
-export const patientReadOutcomeSchema = z.union([
-  z.object({
-    ok: z.literal(true),
-    patient: patientSummarySchema,
-    history: patientHistorySchema,
-    requests: patientRequestsSchema,
-    appointments: z.object({
-      items: z.array(patientVisitSchema),
-      total: z.number().int().nonnegative(),
-    }),
+export const patientReadOutcomeSchema = outcome(patientFailureSchema, {
+  patient: patientSummarySchema,
+  history: patientHistorySchema,
+  requests: patientRequestsSchema,
+  appointments: z.object({
+    items: z.array(patientVisitSchema),
+    total: countSchema,
   }),
-  patientFailureSchema,
-]);
+});
 
 /* Finding a person from the schedule's search (issue #356): registry patients and the open
    requests no patient is linked to yet, each with where they stand right now. */
@@ -229,14 +217,10 @@ export const foundPersonSchema = z.object({
 });
 export type FoundPerson = z.infer<typeof foundPersonSchema>;
 
-export const findPeopleOutcomeSchema = z.union([
-  z.object({
-    ok: z.literal(true),
-    /** False when the portal has no patient and no open request at all: its first day. */
-    anyone: z.boolean(),
-    total: z.number().int().nonnegative(),
-    people: z.array(foundPersonSchema),
-  }),
-  patientFailureSchema,
-]);
+export const findPeopleOutcomeSchema = outcome(patientFailureSchema, {
+  /** False when the portal has no patient and no open request at all: its first day. */
+  anyone: z.boolean(),
+  total: countSchema,
+  people: z.array(foundPersonSchema),
+});
 export type FindPeopleOutcome = z.output<typeof findPeopleOutcomeSchema>;

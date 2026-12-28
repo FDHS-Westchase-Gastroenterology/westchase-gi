@@ -1,14 +1,19 @@
 import { z } from "zod";
 
 import { REQUEST_STATES } from "@/domains/requests/contract/workflow";
+import {
+  commandInput,
+  countSchema,
+  dateSchema,
+  failureSchema,
+  outcome,
+  row,
+  timestampSchema,
+  versionSchema,
+} from "@/platform/contract";
 import { appointmentStartSchema } from "@/platform/time/time";
-import { versionSchema } from "@/platform/version";
 
-/** The version of a visit, a request or a part of the settings: compared, never counted. */
-export const schedulingVersionSchema = versionSchema;
-export const schedulingTimestampSchema = z.iso.datetime({ offset: true });
 export const schedulingEntitySchema = z.enum(["provider", "location", "appointment_type"]);
-export const countSchema = z.number().int().nonnegative();
 export const weekdaySchema = z.number().int().min(0).max(6);
 export const minuteSchema = z.number().int().min(0).max(1440);
 export const quarterMinuteSchema = z
@@ -17,7 +22,13 @@ export const quarterMinuteSchema = z
   .refine((minute) => minute % 15 === 0);
 export const openMinuteSchema = quarterMinuteSchema.pipe(z.number().min(0).max(1425));
 export const closeMinuteSchema = quarterMinuteSchema.pipe(z.number().min(15).max(1440));
-export const namedSchema = z.object({ id: z.uuid(), name: z.string() }).readonly();
+export const namedSchema = row({ id: z.uuid(), name: z.string() });
+/** When a read of the calendar was made, by the practice's clock. */
+export const readAt = {
+  observedAt: timestampSchema,
+  today: dateSchema,
+  timeZone: z.literal("America/New_York"),
+};
 export const visitTimingFields = {
   durationMinutes: z.number().int().positive(),
   bufferBeforeMinutes: countSchema,
@@ -30,7 +41,6 @@ export const appointmentStatusSchema = z.enum([
   "no_show",
   "cancelled",
 ]);
-export const dateSchema = z.iso.date().refine((date) => !date.startsWith("0000-"));
 const reasonSchema = z.string().trim().min(1).max(500);
 /* The Lucide icons an appointment type can wear on the schedule's blocks. Icons, not colors:
    a block's color means its status. */
@@ -49,35 +59,7 @@ export const APPOINTMENT_TYPE_ICONS = [
 export type AppointmentTypeIcon = (typeof APPOINTMENT_TYPE_ICONS)[number];
 export const appointmentTypeIconSchema = z.enum(APPOINTMENT_TYPE_ICONS);
 
-export const providerHoursSchema = z
-  .strictObject({
-    locationId: z.uuid(),
-    weekday: weekdaySchema,
-    openMinute: z.number().int().min(0).max(1439),
-    closeMinute: z.number().int().min(1).max(1440),
-    validFrom: dateSchema,
-    validTo: dateSchema.nullable(),
-  })
-  .refine(
-    (hours) =>
-      hours.closeMinute > hours.openMinute &&
-      (hours.validTo === null || hours.validTo >= hours.validFrom),
-  );
-
-export const providerExceptionSchema = z
-  .strictObject({
-    locationId: z.uuid().nullable(),
-    kind: z.enum(["available", "unavailable"]),
-    startsAt: schedulingTimestampSchema,
-    endsAt: schedulingTimestampSchema,
-  })
-  .refine(
-    (exception) =>
-      Date.parse(exception.endsAt) > Date.parse(exception.startsAt) &&
-      (exception.kind === "unavailable" || exception.locationId !== null),
-  );
-
-const existingAppointment = { id: z.uuid(), expectedVersion: schedulingVersionSchema };
+const existingAppointment = { id: z.uuid(), expectedVersion: versionSchema };
 const appointmentCommandSchema = z.discriminatedUnion("kind", [
   z
     .strictObject({
@@ -86,10 +68,10 @@ const appointmentCommandSchema = z.discriminatedUnion("kind", [
       providerId: z.uuid(),
       locationId: z.uuid(),
       appointmentTypeId: z.uuid(),
-      expectedTypeVersion: schedulingVersionSchema,
+      expectedTypeVersion: versionSchema,
       sourceRequestId: z.uuid().nullable().default(null),
       start: appointmentStartSchema,
-      requestVersion: schedulingVersionSchema.nullable().default(null),
+      requestVersion: versionSchema.nullable().default(null),
     })
     .refine((command) => (command.sourceRequestId === null) === (command.requestVersion === null)),
   z
@@ -99,10 +81,10 @@ const appointmentCommandSchema = z.discriminatedUnion("kind", [
       providerId: z.uuid(),
       locationId: z.uuid(),
       appointmentTypeId: z.uuid().nullable().default(null),
-      expectedTypeVersion: schedulingVersionSchema.nullable().default(null),
+      expectedTypeVersion: versionSchema.nullable().default(null),
       start: appointmentStartSchema,
       reason: reasonSchema.nullable().default(null),
-      requestVersion: schedulingVersionSchema.nullable().default(null),
+      requestVersion: versionSchema.nullable().default(null),
     })
     .refine(
       (command) => (command.appointmentTypeId === null) === (command.expectedTypeVersion === null),
@@ -112,7 +94,7 @@ const appointmentCommandSchema = z.discriminatedUnion("kind", [
       kind: z.literal("cancel"),
       ...existingAppointment,
       reason: reasonSchema,
-      requestVersion: schedulingVersionSchema.nullable().default(null),
+      requestVersion: versionSchema.nullable().default(null),
       callAgainOn: dateSchema.nullable().default(null),
       requestOutcome: z.enum(["call_again", "close"]).nullable().default(null),
     })
@@ -130,14 +112,11 @@ const appointmentCommandSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("undo"),
     ...existingAppointment,
-    requestVersion: schedulingVersionSchema.nullable().default(null),
+    requestVersion: versionSchema.nullable().default(null),
   }),
 ]);
 
-export const appointmentCommandInputSchema = z.strictObject({
-  idempotencyKey: z.uuid(),
-  command: appointmentCommandSchema,
-});
+export const appointmentCommandInputSchema = commandInput(appointmentCommandSchema);
 type ReadonlyFields<T> = T extends readonly (infer Item)[]
   ? readonly ReadonlyFields<Item>[]
   : T extends object
@@ -187,27 +166,19 @@ const SCHEDULING_FAILURE_CODES = [
   "last_location",
 ] as const;
 export type SchedulingFailureCode = (typeof SCHEDULING_FAILURE_CODES)[number];
-export const schedulingFailureSchema = z.object({
-  ok: z.literal(false),
-  code: z.enum(SCHEDULING_FAILURE_CODES),
-  currentVersion: schedulingVersionSchema.optional(),
-});
+export const schedulingFailureSchema = failureSchema(SCHEDULING_FAILURE_CODES);
 export const schedulingRequestSchema = z.object({
   id: z.uuid(),
   state: z.enum(REQUEST_STATES),
-  version: schedulingVersionSchema,
-  callAgainAt: schedulingTimestampSchema.nullable(),
-  appointmentAt: schedulingTimestampSchema.nullable(),
+  version: versionSchema,
+  callAgainAt: timestampSchema.nullable(),
+  appointmentAt: timestampSchema.nullable(),
 });
-export const schedulingCommandOutcomeSchema = z.union([
-  z.object({
-    ok: z.literal(true),
-    entity: z.enum([...schedulingEntitySchema.options, "appointment"]),
-    id: z.uuid(),
-    version: schedulingVersionSchema,
-    request: schedulingRequestSchema.optional(),
-  }),
-  schedulingFailureSchema,
-]);
+export const schedulingCommandOutcomeSchema = outcome(schedulingFailureSchema, {
+  entity: z.enum([...schedulingEntitySchema.options, "appointment"]),
+  id: z.uuid(),
+  version: versionSchema,
+  request: schedulingRequestSchema.optional(),
+});
 
 export type SchedulingCommandOutcome = z.output<typeof schedulingCommandOutcomeSchema>;

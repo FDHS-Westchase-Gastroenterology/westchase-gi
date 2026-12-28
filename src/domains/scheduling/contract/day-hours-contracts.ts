@@ -4,15 +4,22 @@
 import { z } from "zod";
 
 import {
-  appointmentStatusSchema,
-  closeMinuteSchema,
+  commandInput,
   countSchema,
   dateSchema,
+  outcome,
+  row,
+  rows,
+  timestampSchema,
+  versionSchema,
+} from "@/platform/contract";
+
+import {
+  appointmentStatusSchema,
+  closeMinuteSchema,
   minuteSchema,
   openMinuteSchema,
   schedulingFailureSchema,
-  schedulingTimestampSchema,
-  schedulingVersionSchema,
   weekdaySchema,
 } from "./commands";
 import { settingsConflictSchema } from "./settings-contracts";
@@ -54,127 +61,102 @@ const dayHoursCommandSchema = z
       .max(24)
       .refine((windows) => !windowsClash(windows))
       .readonly(),
-    expectedVersion: schedulingVersionSchema,
+    expectedVersion: versionSchema,
     dryRun: z.boolean(),
   })
   .readonly();
 
-export const dayHoursCommandInputSchema = z.strictObject({
-  idempotencyKey: z.uuid(),
-  command: dayHoursCommandSchema,
-});
+export const dayHoursCommandInputSchema = commandInput(dayHoursCommandSchema);
 export type DayHoursCommandInput = z.input<typeof dayHoursCommandInputSchema>;
 
 export const dayHoursUndoInputSchema = z.strictObject({
   idempotencyKey: z.uuid(),
   changeId: z.uuid(),
-  expectedVersion: schedulingVersionSchema,
+  expectedVersion: versionSchema,
 });
 export type DayHoursUndoInput = z.input<typeof dayHoursUndoInputSchema>;
 
-const scheduleInUseSchema = z
-  .object({
-    ok: z.literal(false),
-    code: z.literal("schedule_in_use"),
-    conflicts: z.array(settingsConflictSchema).readonly(),
-  })
-  .readonly();
+const scheduleInUseSchema = row({
+  ok: z.literal(false),
+  code: z.literal("schedule_in_use"),
+  conflicts: z.array(settingsConflictSchema).readonly(),
+});
 
 /* A change that would strand a booking is refused with the bookings it would strand, so the
    sheet can name them; every other refusal is a plain code. */
 export const dayHoursCommandOutcomeSchema = z.union([
-  z
-    .object({
-      ok: z.literal(true),
-      dryRun: z.boolean(),
-      entity: z.literal("provider"),
-      id: z.uuid(),
-      version: schedulingVersionSchema,
-      changeId: z.uuid().optional(),
-      openCount: countSchema,
-    })
-    .readonly(),
+  row({
+    ok: z.literal(true),
+    dryRun: z.boolean(),
+    entity: z.literal("provider"),
+    id: z.uuid(),
+    version: versionSchema,
+    changeId: z.uuid().optional(),
+    openCount: countSchema,
+  }),
   scheduleInUseSchema,
   schedulingFailureSchema.readonly(),
 ]);
 export type DayHoursCommandOutcome = z.output<typeof dayHoursCommandOutcomeSchema>;
 
 export const dayHoursUndoOutcomeSchema = z.union([
-  z
-    .object({
-      ok: z.literal(true),
-      entity: z.literal("provider"),
-      id: z.uuid(),
-      version: schedulingVersionSchema,
-    })
-    .readonly(),
+  row({
+    ok: z.literal(true),
+    entity: z.literal("provider"),
+    id: z.uuid(),
+    version: versionSchema,
+  }),
   scheduleInUseSchema,
   schedulingFailureSchema.readonly(),
 ]);
 export type DayHoursUndoOutcome = z.output<typeof dayHoursUndoOutcomeSchema>;
 
-const readWindowSchema = z
-  .object({ locationId: z.uuid(), openMinute: minuteSchema, closeMinute: minuteSchema })
-  .readonly();
+const readWindowSchema = row({
+  locationId: z.uuid(),
+  openMinute: minuteSchema,
+  closeMinute: minuteSchema,
+});
 
-const dayHoursLocationSchema = z
-  .object({
-    id: z.uuid(),
-    name: z.string(),
-    // Null when the office keeps no hours that weekday.
-    openMinute: minuteSchema.nullable(),
-    closeMinute: minuteSchema.nullable(),
-    closed: z.boolean(),
-  })
-  .readonly();
+const dayHoursLocationSchema = row({
+  id: z.uuid(),
+  name: z.string(),
+  // Null when the office keeps no hours that weekday.
+  openMinute: minuteSchema.nullable(),
+  closeMinute: minuteSchema.nullable(),
+  closed: z.boolean(),
+});
 
-const dayHoursBookingSchema = z
-  .object({
-    id: z.uuid(),
-    locationId: z.uuid(),
-    startsAt: schedulingTimestampSchema,
-    endsAt: schedulingTimestampSchema,
-    status: appointmentStatusSchema,
-    patientName: z.string(),
-    patientListName: z.string().nullable(),
-  })
-  .readonly();
+const dayHoursBookingSchema = row({
+  id: z.uuid(),
+  locationId: z.uuid(),
+  startsAt: timestampSchema,
+  endsAt: timestampSchema,
+  status: appointmentStatusSchema,
+  patientName: z.string(),
+  patientListName: z.string().nullable(),
+});
 
-const dayHoursProviderSchema = z
-  .object({
-    id: z.uuid(),
-    name: z.string(),
-    version: schedulingVersionSchema,
-    windows: z.array(readWindowSchema).readonly(),
-    weekly: z.array(readWindowSchema).readonly(),
-    // The office their weekly hours use most; null for a provider with no weekly hours.
-    homeLocationId: z.uuid().nullable(),
-    usualWeekdays: z.array(weekdaySchema).readonly(),
-    timeOff: z
-      .array(
-        z
-          .object({ reason: z.string(), startMinute: minuteSchema, endMinute: minuteSchema })
-          .readonly(),
-      )
-      .readonly(),
-    bookings: z.array(dayHoursBookingSchema).readonly(),
-  })
-  .readonly();
+const dayHoursProviderSchema = row({
+  id: z.uuid(),
+  name: z.string(),
+  version: versionSchema,
+  windows: z.array(readWindowSchema).readonly(),
+  weekly: z.array(readWindowSchema).readonly(),
+  // The office their weekly hours use most; null for a provider with no weekly hours.
+  homeLocationId: z.uuid().nullable(),
+  usualWeekdays: z.array(weekdaySchema).readonly(),
+  timeOff: rows({ reason: z.string(), startMinute: minuteSchema, endMinute: minuteSchema }),
+  bookings: z.array(dayHoursBookingSchema).readonly(),
+});
 
-export const dayHoursOutcomeSchema = z.union([
-  z
-    .object({
-      ok: z.literal(true),
-      observedAt: schedulingTimestampSchema,
-      today: dateSchema,
-      date: dateSchema,
-      weekday: weekdaySchema,
-      locations: z.array(dayHoursLocationSchema).readonly(),
-      providers: z.array(dayHoursProviderSchema).readonly(),
-    })
-    .readonly(),
-  schedulingFailureSchema.readonly(),
-]);
+export const dayHoursOutcomeSchema = outcome(schedulingFailureSchema.readonly(), {
+  observedAt: timestampSchema,
+  today: dateSchema,
+  date: dateSchema,
+  weekday: weekdaySchema,
+  locations: z.array(dayHoursLocationSchema).readonly(),
+  providers: z.array(dayHoursProviderSchema).readonly(),
+});
 export type DayHoursOutcome = z.output<typeof dayHoursOutcomeSchema>;
 export type DayHours = Extract<DayHoursOutcome, { ok: true }>;
 export type DayHoursProvider = z.output<typeof dayHoursProviderSchema>;

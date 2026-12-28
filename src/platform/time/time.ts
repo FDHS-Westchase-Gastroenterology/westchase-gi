@@ -1,9 +1,11 @@
 import { z } from "zod";
 
+import { dateSchema } from "@/platform/contract";
+
 export const PRACTICE_TIME_ZONE = "America/New_York";
 export const appointmentTimeSchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 export const appointmentStartSchema = z.strictObject({
-  date: z.iso.date().refine((date) => !date.startsWith("0000-")),
+  date: dateSchema,
   time: appointmentTimeSchema,
 });
 type AppointmentStart = z.infer<typeof appointmentStartSchema>;
