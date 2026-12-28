@@ -12,7 +12,15 @@ import { carryOutChanges, guardAccounts } from "../../workers/account-admin/chan
 const LOOK_MS = 3000;
 const REST_MS = 60_000;
 const SWEEP_MS = 5 * 60_000;
-const ROUND_MS = 20_000;
+/** What the platform gives the account worker. It begins no change that might not fit. */
+const ROUND_MS = 2 * 60_000;
+
+/** One round of everything that waits for a job. */
+export async function workRound(): Promise<void> {
+  await guardAccounts();
+  await carryOutChanges({ sendEmail: sendPortalEmail, until: Date.now() + ROUND_MS });
+  await deliver({ sendEmail: sendPortalEmail, portalUrl: portalUrl("/admin") });
+}
 
 export function startWorkers(server: LocalMedplum): { readonly stop: () => void } {
   let seen: unknown = null;
@@ -28,9 +36,7 @@ export function startWorkers(server: LocalMedplum): { readonly stop: () => void 
     seen = server.store.turn;
     ranAt = now;
     try {
-      await guardAccounts();
-      await carryOutChanges({ sendEmail: sendPortalEmail, until: now + ROUND_MS });
-      await deliver({ sendEmail: sendPortalEmail, portalUrl: portalUrl("/admin") });
+      await workRound();
       if (now - sweptAt > SWEEP_MS) {
         sweptAt = now;
         await reconcile();

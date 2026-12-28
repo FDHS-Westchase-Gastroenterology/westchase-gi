@@ -12,6 +12,11 @@ import { medplumBaseUrl, standInFor } from "@/platform/medplum/settings";
 import { localFixturesEnabled } from "@/platform/session/dev-sign-in";
 
 import { portalEnvironment, takeLocalSettings } from "../../../scripts/dev/settings";
+import { workRound } from "../../../scripts/dev/workers";
+import { openMailSink } from "../../support/mail-sink";
+import { startMedplum } from "../../support/medplum";
+
+const { inviteAccount } = await import("@/domains/staff/server/management");
 
 const before = { ...process.env };
 afterEach(() => {
@@ -69,5 +74,18 @@ void describe("the local portal", () => {
     for (const identity of [...WORKER_IDENTITIES, ...OPERATOR_IDENTITIES]) {
       assert.equal(secretOf(identity), "");
     }
+  });
+
+  void it("carries out what a scheduled job would, such as an invitation", async (t) => {
+    const admin = await (await startMedplum()).staff("admin", "Avery Admin");
+    const sink = await openMailSink();
+    t.after(sink.close);
+    const invitation = { email: "quinn@mock.com", role: "staff" };
+    assert.deepEqual(await inviteAccount(admin, invitation), { ok: true });
+    await workRound();
+    assert.deepEqual(
+      sink.messages.map(({ to }) => to),
+      ["quinn@mock.com"],
+    );
   });
 });
