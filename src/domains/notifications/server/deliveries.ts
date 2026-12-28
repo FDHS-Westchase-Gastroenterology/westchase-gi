@@ -23,6 +23,7 @@ import {
 } from "@/platform/medplum/fhir";
 import type { Communication, Stored } from "@/platform/medplum/fhir";
 import { IDENTIFIER, SYSTEM } from "@/platform/medplum/names";
+import { assertWritable, readRevision } from "@/platform/medplum/revision";
 import { FhirReader } from "@/platform/medplum/search";
 import { Transaction } from "@/platform/medplum/transaction";
 
@@ -278,7 +279,8 @@ export type DeliveryRound = Readonly<Partial<Record<DeliveryState, number>>>;
 
 /**
  * Sends what is waiting: everything due, or one request's messages. Returns how many deliveries
- * ended in each state. Safe to run at any time, from any number of places at once.
+ * ended in each state. Safe to run at any time, from any number of places at once. Nothing is sent
+ * while an operator holds writes; it all waits for the first round after that.
  */
 export async function deliver(
   { sendEmail, portalUrl, connect = connectAs, now = () => new Date() }: DeliveryServices,
@@ -286,6 +288,8 @@ export async function deliver(
 ): Promise<DeliveryRound> {
   const connection = await connect("delivery-job");
   const reader = new FhirReader(connection);
+  // A claim is a write like any other, though it leaves the practice revision where it is.
+  assertWritable(await readRevision(reader));
   const [{ matches }, practice] = await Promise.all([
     reader.some(
       "Communication",

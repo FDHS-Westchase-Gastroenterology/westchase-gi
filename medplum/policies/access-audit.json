@@ -3,6 +3,10 @@
   "name": "access-audit",
   "resource": [
     {
+      "resourceType": "StructureDefinition",
+      "interaction": ["read", "search"]
+    },
+    {
       "resourceType": "AuditEvent",
       "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|access",
       "interaction": ["create"]

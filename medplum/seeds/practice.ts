@@ -5,6 +5,8 @@ import type { Resource, Stored } from "@/platform/medplum/fhir";
 import { recordCode } from "@/platform/medplum/fhir";
 import { IDENTIFIER, PRACTICE, RECORD } from "@/platform/medplum/names";
 
+import { deployedWith, readManifest } from "../operator/definitions";
+
 /* What a new project needs before the portal can do anything: the practice itself, its revision,
    its booking settings, and its two offices. Everything else is added through the portal's own
    commands. The addresses and hours here are fictional. */
@@ -18,6 +20,7 @@ export async function seedProject(create: Create): Promise<void> {
     resourceType: "Basic",
     code: recordCode(RECORD.revision),
     identifier,
+    extension: deployedWith(readManifest(), new Date()),
   });
   await create({
     resourceType: "Organization",

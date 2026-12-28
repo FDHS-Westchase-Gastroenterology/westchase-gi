@@ -130,6 +130,31 @@ export async function closeAccount(reader: FhirReader, memberId: string): Promis
   await change(reader, memberId, (membership) => ({ ...membership, active: false }));
 }
 
+/**
+ * Ends the access of every person who is not held to exactly one role's policy. Medplum gives an
+ * account without a policy the run of the project, and a project administrator more than that.
+ * Answers with how many there were.
+ */
+export async function closeUnbound(reader: FhirReader): Promise<number> {
+  const [people, ...policies] = await Promise.all([
+    reader.all("ProjectMembership", { "profile-type": "Practitioner" }),
+    policyFor(reader, "staff"),
+    policyFor(reader, "admin"),
+  ]);
+  const known = new Set(policies.map(({ reference }) => reference));
+  const unbound = people.matches.filter(
+    ({ active, admin, access, accessPolicy }) =>
+      active !== false &&
+      (admin === true || access !== undefined || !known.has(accessPolicy?.reference ?? "")),
+  );
+  for (const membership of unbound) {
+    // One account at a time: Medplum counts these requests.
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
+    await send("POST", memberPath(membership), { ...membership, active: false });
+  }
+  return unbound.length;
+}
+
 /** Removes an account that nobody has used. */
 export async function removeAccount(reader: FhirReader, memberId: string): Promise<void> {
   const membership = await readMembership(reader, memberId);

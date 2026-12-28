@@ -1,0 +1,144 @@
+[
+  {
+    "system": "record",
+    "title": "What a Basic record of this practice holds",
+    "complete": true,
+    "codes": {
+      "practice-revision": "The revision every command replaces",
+      "command-receipt": "The receipt of one command",
+      "practice-configuration": "The booking settings",
+      "member-state": "A staff member's tours and last sign-in",
+      "member-preference": "What a staff member chose to see",
+      "release-engagement": "What a staff member did with a release note",
+      "ledger-entry": "A payment, refund, adjustment or reversal",
+      "clinical-signer": "Permission to sign clinical notes",
+      "staff-intent": "A change of a staff account",
+      "external-intent": "A change of the website's GitHub access",
+      "legal-hold": "A legal hold on a request",
+      "request-disposition": "The proof that a request was disposed of",
+      "recovery-case": "Something an administrator should look at"
+    }
+  },
+  {
+    "system": "task",
+    "title": "What a Task of this practice is",
+    "complete": true,
+    "codes": {
+      "appointment-request": "A request for an appointment",
+      "appointment": "The visit a request led to",
+      "disposed-request": "What is left of a request that was disposed of"
+    }
+  },
+  {
+    "system": "request-state",
+    "title": "Where a request stands",
+    "complete": true,
+    "codes": {
+      "new": "New",
+      "contacted": "Contacted, to be called again",
+      "booked": "Booked",
+      "closed": "Closed"
+    }
+  },
+  {
+    "system": "closure",
+    "title": "Why a request was closed",
+    "complete": true,
+    "codes": {
+      "no_further_contact": "Contacted, nothing more to do",
+      "not_actionable": "Nothing to act on",
+      "wont_schedule": "Will not schedule"
+    }
+  },
+  {
+    "system": "staff-role",
+    "title": "A staff member's role",
+    "complete": true,
+    "codes": {
+      "staff": "Front desk",
+      "admin": "Administrator"
+    }
+  },
+  {
+    "system": "slot-use",
+    "title": "What a Slot holds",
+    "complete": true,
+    "codes": {
+      "visit": "A visit",
+      "preparation": "The time before or after a visit",
+      "office": "A visit's place at the office",
+      "blocked": "Time off",
+      "closure": "The office is closed",
+      "extra": "Hours beside the weekly ones"
+    }
+  },
+  {
+    "system": "schedule-use",
+    "title": "What a Schedule is for",
+    "complete": true,
+    "codes": {
+      "calendar": "A provider's calendar, with everything booked on it",
+      "hours": "A provider's weekly hours for a span of dates",
+      "extras": "A provider's hours on single days",
+      "office": "The visits at an office"
+    }
+  },
+  {
+    "system": "audit",
+    "title": "Kinds of evidence, and what its entities are",
+    "complete": true,
+    "codes": {
+      "business": "Something was changed",
+      "access": "Something was looked at",
+      "receipt": "The receipt of the command",
+      "patient": "The patient it is about"
+    }
+  },
+  {
+    "system": "delivery",
+    "title": "What a message is about",
+    "complete": true,
+    "codes": {
+      "new-request": "A new request came in"
+    }
+  },
+  {
+    "system": "clinical-kind",
+    "title": "What a clinical record is",
+    "complete": true,
+    "codes": {
+      "note": "A note written in the portal",
+      "document_reference": "A document kept elsewhere"
+    }
+  },
+  {
+    "system": "ledger-kind",
+    "title": "What a billing entry is",
+    "complete": true,
+    "codes": {
+      "charge": "Charge",
+      "payment": "Payment",
+      "refund": "Refund",
+      "adjustment": "Adjustment",
+      "reversal": "Reversal"
+    }
+  },
+  {
+    "system": "service",
+    "title": "A visit type at one office. The codes are the ids of the two records.",
+    "complete": false,
+    "codes": {}
+  },
+  {
+    "system": "executor",
+    "title": "The identity that carried something out",
+    "complete": false,
+    "codes": {}
+  },
+  {
+    "system": "action",
+    "title": "What was done",
+    "complete": false,
+    "codes": {}
+  }
+]

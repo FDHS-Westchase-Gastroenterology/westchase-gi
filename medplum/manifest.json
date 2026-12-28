@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "server": {
+    "version": "5.3.1",
+    "image": "medplum/medplum-server:5.3.1@sha256:2aa70400d6d9ff7631539a3ac920ea24a764b9b1cf189ce0878c8d508b0b941e"
+  },
+  "canonical": "https://westchasegi.com/fhir",
+  "digest": "cdebe09914e061d804b24c4def514676cd2c7c895098a18a4e9167ba16f99ff3"
+}

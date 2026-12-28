@@ -1,0 +1,170 @@
+[
+  {
+    "name": "practice-record",
+    "type": "Basic",
+    "means": "Whatever this practice stores that FHIR has no resource for.",
+    "rules": [
+      {
+        "key": "wgi-practice-record-1",
+        "rule": "It is exactly one of the known records.",
+        "expression": "code.coding.where(system = 'https://westchasegi.com/fhir/record').count() = 1 and code.coding.where(system = 'https://westchasegi.com/fhir/record').all(code in ('practice-revision' | 'command-receipt' | 'practice-configuration' | 'member-state' | 'member-preference' | 'release-engagement' | 'ledger-entry' | 'clinical-signer' | 'staff-intent' | 'external-intent' | 'legal-hold' | 'request-disposition' | 'recovery-case'))"
+      },
+      {
+        "key": "wgi-practice-record-2",
+        "rule": "The practice revision belongs to this practice.",
+        "expression": "code.coding.where(system = 'https://westchasegi.com/fhir/record' and code = 'practice-revision').exists() implies identifier.where(system = 'https://westchasegi.com/fhir/id/practice').value = 'westchase-gi'"
+      },
+      {
+        "key": "wgi-practice-record-3",
+        "rule": "A receipt names its command, its change, what was asked and what was answered.",
+        "expression": "code.coding.where(system = 'https://westchasegi.com/fhir/record' and code = 'command-receipt').exists() implies (identifier.where(system = 'https://westchasegi.com/fhir/id/receipt').count() = 1 and identifier.where(system = 'https://westchasegi.com/fhir/id/change').count() = 1 and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/intent-digest').exists() and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/key-epoch').exists() and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/command-family').exists() and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/answer').exists() and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/recorded').exists())"
+      },
+      {
+        "key": "wgi-practice-record-4",
+        "rule": "A billing entry has a kind, an account, an amount and the balance after it.",
+        "expression": "code.coding.where(system = 'https://westchasegi.com/fhir/record' and code = 'ledger-entry').exists() implies (code.coding.where(system = 'https://westchasegi.com/fhir/ledger-kind').count() = 1 and subject.exists() and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/account').exists() and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/amount-cents').exists() and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/balance-cents').exists())"
+      },
+      {
+        "key": "wgi-practice-record-5",
+        "rule": "A change asked for outside this server has a kind and a state.",
+        "expression": "(code.coding.where(system = 'https://westchasegi.com/fhir/record' and code = 'staff-intent').exists() or code.coding.where(system = 'https://westchasegi.com/fhir/record' and code = 'external-intent').exists()) implies (extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/change-kind').exists() and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/change-state').exists())"
+      },
+      {
+        "key": "wgi-practice-record-6",
+        "rule": "A legal hold says who placed it, when and why.",
+        "expression": "code.coding.where(system = 'https://westchasegi.com/fhir/record' and code = 'legal-hold').exists() implies extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/hold-placed').exists()"
+      },
+      {
+        "key": "wgi-practice-record-7",
+        "rule": "A change of the website's access names the administrator who asked for it.",
+        "expression": "code.coding.where(system = 'https://westchasegi.com/fhir/record' and code = 'external-intent').exists() implies author.exists()"
+      }
+    ]
+  },
+  {
+    "name": "appointment-request",
+    "type": "Task",
+    "means": "A request for an appointment, and the work on it.",
+    "rules": [
+      {
+        "key": "wgi-appointment-request-1",
+        "rule": "It is a request, or what is left of one.",
+        "expression": "code.coding.where(system = 'https://westchasegi.com/fhir/task').code in ('appointment-request' | 'disposed-request')"
+      },
+      {
+        "key": "wgi-appointment-request-2",
+        "rule": "A request has one state, a version, the answers it came with and the person who asked.",
+        "expression": "code.coding.where(system = 'https://westchasegi.com/fhir/task').code = 'appointment-request' implies (businessStatus.coding.where(system = 'https://westchasegi.com/fhir/request-state').count() = 1 and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/request-version').exists() and focus.exists() and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/requester').exists() and authoredOn.exists())"
+      }
+    ]
+  },
+  {
+    "name": "appointment-answers",
+    "type": "QuestionnaireResponse",
+    "means": "What somebody wrote in the request form, which nobody edits.",
+    "rules": [
+      {
+        "key": "wgi-appointment-answers-1",
+        "rule": "It answers the request form, unless it was emptied.",
+        "expression": "(status = 'stopped' and item.empty()) or questionnaire = 'https://westchasegi.com/fhir/Questionnaire/appointment-request'"
+      }
+    ]
+  },
+  {
+    "name": "visit",
+    "type": "Appointment",
+    "means": "A visit.",
+    "rules": [
+      {
+        "key": "wgi-visit-1",
+        "rule": "It ends after it starts.",
+        "expression": "start.exists() and end.exists() and start < end"
+      },
+      {
+        "key": "wgi-visit-2",
+        "rule": "It is no more than one patient's.",
+        "expression": "participant.actor.where(reference.startsWith('Patient/')).count() <= 1"
+      }
+    ]
+  },
+  {
+    "name": "held-time",
+    "type": "Slot",
+    "means": "Time on a calendar that is held, or given in addition to the weekly hours.",
+    "rules": [
+      {
+        "key": "wgi-held-time-1",
+        "rule": "It ends after it starts.",
+        "expression": "start < end"
+      }
+    ]
+  },
+  {
+    "name": "evidence",
+    "type": "AuditEvent",
+    "means": "Who did or saw what. It is written once.",
+    "rules": [
+      {
+        "key": "wgi-evidence-1",
+        "rule": "An entry of this practice says what was done, when, by whom and through which identity.",
+        "expression": "type.system = 'https://westchasegi.com/fhir/audit' implies (type.code in ('business' | 'access') and subtype.where(system = 'https://westchasegi.com/fhir/action').exists() and recorded.exists() and agent.where(requestor = true).count() = 1 and agent.where(requestor = false).count() = 1)"
+      },
+      {
+        "key": "wgi-evidence-2",
+        "rule": "A change is tied to the receipt of its command.",
+        "expression": "(type.system = 'https://westchasegi.com/fhir/audit' and type.code = 'business' and subtype.where(code = 'requests.print_new').empty()) implies entity.where(role.code = 'receipt').count() = 1"
+      }
+    ]
+  },
+  {
+    "name": "notice",
+    "type": "Communication",
+    "means": "The prompt that a request came in. It says nothing about the request.",
+    "rules": [
+      {
+        "key": "wgi-notice-1",
+        "rule": "It is about a new request and has a state, unless it was emptied.",
+        "expression": "(status = 'stopped' and basedOn.empty()) or (category.coding.where(system = 'https://westchasegi.com/fhir/delivery').code = 'new-request' and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/delivery-state').exists())"
+      },
+      {
+        "key": "wgi-notice-2",
+        "rule": "It carries no text and names no patient.",
+        "expression": "payload.empty() and note.empty() and subject.empty() and reasonCode.empty()"
+      }
+    ]
+  },
+  {
+    "name": "clinical-record",
+    "type": "DocumentReference",
+    "means": "A clinical note, or a document kept elsewhere.",
+    "rules": [
+      {
+        "key": "wgi-clinical-record-1",
+        "rule": "It is one patient's, and has a kind, a version and a state.",
+        "expression": "subject.exists() and type.coding.where(system = 'https://westchasegi.com/fhir/clinical-kind').count() = 1 and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/record-version').exists() and docStatus in ('preliminary' | 'final' | 'entered-in-error')"
+      },
+      {
+        "key": "wgi-clinical-record-2",
+        "rule": "A signed note names who signed it and when.",
+        "expression": "docStatus = 'final' implies (authenticator.exists() and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/signed-at').exists())"
+      },
+      {
+        "key": "wgi-clinical-record-3",
+        "rule": "A note entered in error says why.",
+        "expression": "docStatus = 'entered-in-error' implies extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/error-reason').exists()"
+      }
+    ]
+  },
+  {
+    "name": "charge",
+    "type": "ChargeItem",
+    "means": "A charge, which is posted once.",
+    "rules": [
+      {
+        "key": "wgi-charge-1",
+        "rule": "It has an account, an amount and the balance after it.",
+        "expression": "code.coding.where(system = 'https://westchasegi.com/fhir/ledger-kind').code = 'charge' and subject.exists() and account.exists() and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/amount-cents').exists() and extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/balance-cents').exists()"
+      }
+    ]
+  }
+]

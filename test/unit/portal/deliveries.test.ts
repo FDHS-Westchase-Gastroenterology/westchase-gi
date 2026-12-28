@@ -4,7 +4,8 @@ import { beforeEach, describe, it } from "node:test";
 import { countUndelivered, deliver, toDelivery } from "@/domains/notifications/server/deliveries";
 import type { DeliveryRound } from "@/domains/notifications/server/deliveries";
 import type { PortalEmailOutcome, SendPortalEmail } from "@/platform/email/email";
-import { extensionUrl } from "@/platform/medplum/names";
+import { extInstant, isRecord } from "@/platform/medplum/fhir";
+import { extensionUrl, RECORD } from "@/platform/medplum/names";
 
 import { startMedplum } from "../../support/medplum";
 import type { TestMedplum } from "../../support/medplum";
@@ -146,12 +147,25 @@ void describe("the outbox", () => {
     );
   });
 
+  void it("sends nothing while an operator holds writes, and everything after", async () => {
+    const records = await medplum.records.all("Basic");
+    const revision = records.find((record) => isRecord(record, RECORD.revision));
+    assert.ok(revision);
+    const extension = revision.extension ?? [];
+    const mark = extInstant("writes-held-at", new Date().toISOString());
+    const held = await medplum.records.update({ ...revision, extension: [...extension, ...mark] });
+    await assert.rejects(round(), { kind: "unavailable" });
+    assert.deepEqual(await states(), ["pending", "pending"]);
+    await medplum.records.update({ ...held, extension });
+    assert.deepEqual(await round(), { delivered: 2 });
+  });
+
   void it("does not read a record it does not understand as sent", async () => {
     const [message] = await medplum.records.all("Communication");
     const extension = message.extension?.filter(
       ({ url }) => url !== extensionUrl("delivery-state"),
     );
-    await medplum.records.update({ ...message, extension });
+    await medplum.records.damage({ ...message, extension });
     assert.equal(await troubleIn(0), null);
   });
 });

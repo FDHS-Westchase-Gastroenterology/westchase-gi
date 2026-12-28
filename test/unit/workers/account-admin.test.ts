@@ -16,11 +16,13 @@ import {
 } from "@/domains/staff/server/own-account";
 import { openSetupLink } from "@/domains/staff/server/setup-links";
 import type { Actor } from "@/platform/session/auth";
-import { setPassword } from "@/platform/session/identity-provider";
+import { exchangeCode, proveFactor, setPassword } from "@/platform/session/identity-provider";
 import type { Member } from "@/platform/session/member";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 import type { StaffRole } from "@/platform/session/roles";
 
+import { totpCode } from "../../../medplum/local/totp";
+import { guardAccounts } from "../../../workers/account-admin/changes";
 import { startMedplum } from "../../support/medplum";
 import type { TestMedplum } from "../../support/medplum";
 import {
@@ -311,6 +313,38 @@ void describe("the account worker", () => {
     assert.deepEqual(await workerRound(mailbox, LATER), { settled: 1, waiting: 0 });
     assert.equal((await current()).active, true);
     assert.equal(await policyOf(id), "staff");
+  });
+
+  void it("closes every account that no role's policy holds, and lets none of them in", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const { id, key } = await colleague();
+    const other = await medplum.records.create({ resourceType: "AccessPolicy", name: "unknown" });
+    const accessPolicy = { reference: `AccessPolicy/${other.id}` };
+    const bindings = [
+      { accessPolicy: undefined },
+      { admin: true },
+      { accessPolicy },
+      { access: [{ policy: accessPolicy }] },
+    ];
+    for (const [round, binding] of bindings.entries()) {
+      // Each binding is put on the same account, one after the other.
+      /* react-doctor-disable-next-line react-doctor/async-await-in-loop */
+      const membership = await membershipOf(id);
+      assert.ok(membership);
+      await medplum.records.update({ ...membership, active: true, ...binding });
+      if (round === 0) {
+        const { step, verifier } = await passwordStep(NEW, PASSWORD);
+        assert.equal(step.kind, "code");
+        const proven = await proveFactor(step.login, totpCode(key, Date.now() + 30_000));
+        assert.equal(proven.kind, "granted");
+        assert.equal(await exchangeCode(proven.code, verifier), null);
+      }
+      assert.equal(await guardAccounts(), 1);
+      assert.equal((await membershipOf(id))?.active, false);
+      assert.equal(await guardAccounts(), 0);
+      await medplum.records.update({ ...membership, active: true });
+      assert.equal(await guardAccounts(), 0);
+    }
   });
 
   void it("records every change it made, without a name or an address", async () => {

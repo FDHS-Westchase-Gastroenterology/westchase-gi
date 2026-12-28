@@ -1,7 +1,9 @@
 import "server-only";
 
+import manifest from "#medplum/manifest.json";
+
 import { MedplumFailure } from "./failure";
-import { isRecord } from "./fhir";
+import { instantIn, isRecord, stringIn } from "./fhir";
 import type { Basic, Stored } from "./fhir";
 import { IDENTIFIER, PRACTICE, RECORD } from "./names";
 import { token } from "./search";
@@ -33,6 +35,21 @@ export async function readRevision(reader: FhirReader): Promise<Stored<Basic>> {
   }
   knownId = revision.id;
   return revision;
+}
+
+/**
+ * Refuses to go on while an operator holds writes, or when the project does not have the policies
+ * and profiles this app was built with. The access policies refuse the same commit on the server.
+ */
+export function assertWritable(revision: Basic): void {
+  const held = instantIn(revision, "writes-held-at") !== null;
+  if (!held && stringIn(revision, "definitions-digest") === manifest.digest) return;
+  console.error(
+    held
+      ? "[medplum] writes are held by an operator"
+      : "[medplum] the project was deployed with other definitions than this app",
+  );
+  throw new MedplumFailure("unavailable");
 }
 
 const SNAPSHOT_ATTEMPTS = 4;

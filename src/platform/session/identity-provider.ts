@@ -145,8 +145,23 @@ function toTokens({ status, body }: Awaited<ReturnType<typeof post>>): TokenPair
   };
 }
 
-export const exchangeCode = async (code: string, verifier: string): Promise<TokenPair | null> =>
-  toTokens(
+/**
+ * Whether Medplum holds this sign-in to a role's policy. An account without one has the run of the
+ * project, and a project administrator too, so both can read what no role may.
+ */
+async function isConfined(accessToken: string): Promise<boolean> {
+  const { status } = await post(
+    "fhir/R4/AccessPolicy/_search",
+    new URLSearchParams({ _count: "1" }),
+    accessToken,
+  );
+  if (status === 429) throw new PortalUnavailableError();
+  return status === 403;
+}
+
+/** Ends a sign-in with the tokens of its account, unless that account could do anything. */
+export async function exchangeCode(code: string, verifier: string): Promise<TokenPair | null> {
+  const tokens = toTokens(
     await post(
       "oauth2/token",
       new URLSearchParams({
@@ -157,6 +172,11 @@ export const exchangeCode = async (code: string, verifier: string): Promise<Toke
       }),
     ),
   );
+  if (tokens === null || (await isConfined(tokens.accessToken))) return tokens;
+  console.error("[session] an account that no role's policy holds was turned away");
+  await revokeSignIn(tokens.accessToken);
+  return null;
+}
 
 export const refreshTokens = async (refreshToken: string): Promise<TokenPair | null> =>
   toTokens(

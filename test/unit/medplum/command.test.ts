@@ -6,7 +6,6 @@ import { z } from "zod";
 import { CommandPending, operationStatus, runCommand } from "@/platform/medplum/command";
 import type { Command } from "@/platform/medplum/command";
 import { MedplumFailure } from "@/platform/medplum/failure";
-import { codeable } from "@/platform/medplum/fhir";
 import { SYSTEM } from "@/platform/medplum/names";
 import { versionOf } from "@/platform/medplum/receipt";
 
@@ -14,7 +13,7 @@ import { startMedplum } from "../../support/medplum";
 import type { TestMedplum } from "../../support/medplum";
 
 const replySchema = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true), taskId: z.string(), version: z.string() }),
+  z.object({ ok: z.literal(true), personId: z.string(), version: z.string() }),
   z.object({ ok: z.literal(false), code: z.enum(["forbidden", "idempotency_conflict", "taken"]) }),
 ]);
 
@@ -23,8 +22,8 @@ const KEY = "0d5ce8f0-4a5e-4f63-9a52-0f3b1f4b0001";
 let medplum: TestMedplum;
 let staffId: string;
 
-/** A command that makes one Task, and refuses when there is one already. */
-function makeTask(over: { key?: string; note?: string; actorId?: string } = {}) {
+/** A command that adds one person, and refuses when there is one already. */
+function addPerson(over: { key?: string; note?: string; actorId?: string } = {}) {
   const note = over.note ?? "first";
   return {
     identity: "requests",
@@ -39,18 +38,12 @@ function makeTask(over: { key?: string; note?: string; actorId?: string } = {}) 
       conflict: { ok: false, code: "idempotency_conflict" },
     },
     async decide({ reader, tx }) {
-      const tasks = await reader.all("Task", {});
-      if (tasks.matches.length > 0) return { refuse: { ok: false, code: "taken" } };
-      const task = tx.create({
-        resourceType: "Task",
-        status: "requested",
-        intent: "order",
-        code: codeable(SYSTEM.task, "appointment-request"),
-        description: note,
-      });
+      const people = await reader.all("Person", {});
+      if (people.matches.length > 0) return { refuse: { ok: false, code: "taken" } };
+      const person = tx.create({ resourceType: "Person", active: true, name: [{ text: note }] });
       return {
-        answer: { ok: true, taskId: task, version: versionOf(task) },
-        audit: { action: "test.make", effect: "C", about: [task], details: { count: 1 } },
+        answer: { ok: true, personId: person, version: versionOf(person) },
+        audit: { action: "test.add", effect: "C", about: [person], details: { count: 1 } },
       };
     },
   } satisfies Command<z.output<typeof replySchema>>;
@@ -60,12 +53,12 @@ const isCommit = (request: Request) =>
   request.method === "POST" && /^\/fhir\/R4\/?$/u.test(new URL(request.url).pathname);
 
 async function stored() {
-  const [tasks, basics, events] = await Promise.all([
-    medplum.records.all("Task"),
+  const [people, basics, events] = await Promise.all([
+    medplum.records.all("Person"),
     medplum.records.all("Basic"),
     medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|business` }),
   ]);
-  return { tasks, receipts: basics.length - 1, events: events.length };
+  return { people, receipts: basics.length - 1, events: events.length };
 }
 
 beforeEach(async () => {
@@ -75,39 +68,39 @@ beforeEach(async () => {
 
 void describe("a guarded command", () => {
   void it("commits its change, its receipt and its audit event together", async () => {
-    const answer = await runCommand(makeTask());
+    const answer = await runCommand(addPerson());
     assert.equal(answer.ok, true);
-    const { tasks, receipts, events } = await stored();
-    assert.equal(tasks.length, 1);
+    const { people, receipts, events } = await stored();
+    assert.equal(people.length, 1);
     assert.deepEqual([receipts, events], [1, 1]);
     assert.deepEqual(answer, {
       ok: true,
-      taskId: tasks[0].id,
-      version: tasks[0].meta.versionId,
+      personId: people[0].id,
+      version: people[0].meta.versionId,
     });
   });
 
   void it("answers a repeat with the first result, after the record has moved on", async () => {
-    const first = await runCommand(makeTask());
-    const [task] = (await stored()).tasks;
-    await medplum.records.update({ ...task, status: "completed" });
-    assert.deepEqual(await runCommand(makeTask()), first);
+    const first = await runCommand(addPerson());
+    const [person] = (await stored()).people;
+    await medplum.records.update({ ...person, active: false });
+    assert.deepEqual(await runCommand(addPerson()), first);
     assert.equal((await stored()).receipts, 1);
   });
 
   void it("refuses a key that was used for something else", async () => {
-    await runCommand(makeTask());
-    assert.deepEqual(await runCommand(makeTask({ note: "second" })), {
+    await runCommand(addPerson());
+    assert.deepEqual(await runCommand(addPerson({ note: "second" })), {
       ok: false,
       code: "idempotency_conflict",
     });
-    assert.equal((await stored()).tasks.length, 1);
+    assert.equal((await stored()).people.length, 1);
   });
 
   void it("keeps two people's keys apart", async () => {
     const other = await medplum.staff();
-    await runCommand(makeTask());
-    assert.deepEqual(await runCommand(makeTask({ actorId: other.id })), {
+    await runCommand(addPerson());
+    assert.deepEqual(await runCommand(addPerson({ actorId: other.id })), {
       ok: false,
       code: "taken",
     });
@@ -115,20 +108,20 @@ void describe("a guarded command", () => {
 
   void it("lets only one of two commands that saw the same state commit", async () => {
     const answers = await Promise.all([
-      runCommand(makeTask({ key: "0d5ce8f0-4a5e-4f63-9a52-0f3b1f4b0002" })),
-      runCommand(makeTask({ key: "0d5ce8f0-4a5e-4f63-9a52-0f3b1f4b0003" })),
+      runCommand(addPerson({ key: "0d5ce8f0-4a5e-4f63-9a52-0f3b1f4b0002" })),
+      runCommand(addPerson({ key: "0d5ce8f0-4a5e-4f63-9a52-0f3b1f4b0003" })),
     ]);
     assert.equal(answers.filter(({ ok }) => ok).length, 1);
-    const { tasks, receipts, events } = await stored();
-    assert.deepEqual([tasks.length, receipts, events], [1, 1, 1]);
+    const { people, receipts, events } = await stored();
+    assert.deepEqual([people.length, receipts, events], [1, 1, 1]);
   });
 
   void it("gives one result to the same command sent several times at once", async () => {
     const answers = await Promise.all(
-      Array.from({ length: 4 }, async () => runCommand(makeTask())),
+      Array.from({ length: 4 }, async () => runCommand(addPerson())),
     );
     for (const answer of answers) assert.deepEqual(answer, answers[0]);
-    assert.equal((await stored()).tasks.length, 1);
+    assert.equal((await stored()).people.length, 1);
   });
 
   void it("recovers the result of a commit whose answer was lost", async () => {
@@ -139,10 +132,10 @@ void describe("a guarded command", () => {
       lost += 1;
       throw new TypeError("fetch failed");
     });
-    const answer = await runCommand(makeTask());
+    const answer = await runCommand(addPerson());
     assert.equal(answer.ok, true);
     assert.equal(lost, 1);
-    assert.equal((await stored()).tasks.length, 1);
+    assert.equal((await stored()).people.length, 1);
   });
 
   void it("says the outcome is unknown while the store stays silent, and recovers it later", async () => {
@@ -154,19 +147,19 @@ void describe("a guarded command", () => {
     });
     let silent = false;
     let handle = "";
-    await assert.rejects(runCommand(makeTask()), (error) => {
+    await assert.rejects(runCommand(addPerson()), (error) => {
       assert.ok(error instanceof CommandPending);
       ({ handle } = error);
       return true;
     });
     medplum.interfere(null);
     assert.equal(await operationStatus(handle, "requests"), "committed");
-    assert.equal((await runCommand(makeTask())).ok, true);
-    assert.equal((await stored()).tasks.length, 1);
+    assert.equal((await runCommand(addPerson())).ok, true);
+    assert.equal((await stored()).people.length, 1);
   });
 
   void it("changes nothing when one part of it is refused", async () => {
-    const command = makeTask();
+    const command = addPerson();
     await assert.rejects(
       runCommand({
         ...command,
@@ -185,14 +178,14 @@ void describe("a guarded command", () => {
       }),
       (error) => error instanceof MedplumFailure && error.kind === "refused",
     );
-    const { tasks, receipts, events } = await stored();
-    assert.deepEqual([tasks.length, receipts, events], [0, 0, 0]);
+    const { people, receipts, events } = await stored();
+    assert.deepEqual([people.length, receipts, events], [0, 0, 0]);
   });
 
   void it("runs for nobody whose access was taken away", async () => {
     const [access] = await medplum.records.all("PractitionerRole");
-    await runCommand(makeTask());
+    await runCommand(addPerson());
     await medplum.records.update({ ...access, active: false });
-    assert.deepEqual(await runCommand(makeTask()), { ok: false, code: "forbidden" });
+    assert.deepEqual(await runCommand(addPerson()), { ok: false, code: "forbidden" });
   });
 });

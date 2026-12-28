@@ -3,6 +3,15 @@
   "name": "delivery-job",
   "resource": [
     {
+      "resourceType": "StructureDefinition",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision",
+      "interaction": ["read", "search"]
+    },
+    {
       "resourceType": "Communication",
       "criteria": "Communication?category=https://westchasegi.com/fhir/delivery|new-request",
       "interaction": ["read", "vread", "update", "search", "history"]

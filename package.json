@@ -2,6 +2,9 @@
   "name": "westchase-gi",
   "version": "0.1.0",
   "private": true,
+  "imports": {
+    "#medplum/manifest.json": "./medplum/manifest.json"
+  },
   "scripts": {
     "dev": "PORTAL_DEV_SIGN_IN=${PORTAL_DEV_SIGN_IN:-enabled} next dev",
     "demo:data": "node --import ./test/register.mjs scripts/demo-data-cli.mjs",

@@ -119,7 +119,7 @@ void describe("Home's list", () => {
     const [task] = await medplum.records.all("Task");
     assert.equal(task.id, id);
     const { extension: _facts, ...bare } = task;
-    await medplum.records.update(bare);
+    await medplum.records.damage(bare);
     assert.equal((await home()).lines, null);
   });
 

@@ -18,7 +18,7 @@ import { matchesSignature, signIntent } from "./command-signature";
 import type { CommandIntent, CommandSignature } from "./command-signature";
 import type { MedplumConnection } from "./connection";
 import { isOutage, logFailure, MedplumFailure, readFailure } from "./failure";
-import { codeable, extString, refTo, withExtensions } from "./fhir";
+import { codeable, extString, otherExtensions, refTo, withExtensions } from "./fhir";
 import type { AuditEventEntity, Basic, Stored } from "./fhir";
 import { extensionUrl, IDENTIFIER, SYSTEM } from "./names";
 import {
@@ -30,7 +30,7 @@ import {
   versionedReferences,
 } from "./receipt";
 import type { Receipt } from "./receipt";
-import { readRevision } from "./revision";
+import { assertWritable, readRevision } from "./revision";
 import { FhirReader, token } from "./search";
 import { Transaction, TransactionTooLarge } from "./transaction";
 import type { Committed } from "./transaction";
@@ -291,6 +291,7 @@ async function attempt<Answer>({
     return { kind: "answered", answer: reply.parse(answer) };
   }
 
+  assertWritable(revision);
   const tx = new Transaction();
   const decision = await decided(command, { reader, tx, now, member }, revision);
   if ("refuse" in decision) {
@@ -317,7 +318,10 @@ async function attempt<Answer>({
   toAuditEvent(tx, { audit: decision.audit, actor, identity, receipt, at });
   tx.update(revision, {
     ...revision,
-    extension: [{ url: extensionUrl("nonce"), valueString: randomUUID() }],
+    extension: [
+      { url: extensionUrl("nonce"), valueString: randomUUID() },
+      ...otherExtensions(revision, ["nonce"]),
+    ],
   });
 
   // Checked after the revision was read: whoever replaces that revision later stops this commit.

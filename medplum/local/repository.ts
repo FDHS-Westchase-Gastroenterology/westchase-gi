@@ -44,7 +44,7 @@ import type {
   Resource,
 } from "@medplum/fhirtypes";
 
-import { loadDefinitions } from "./definitions";
+import { checkVocabulary, loadDefinitions, profileOf } from "./definitions";
 
 /* Medplum's own in-memory repository, made to keep the promises this app is built on. The
    original applies a transaction entry by entry and leaves what it applied when one fails, forgets
@@ -142,6 +142,16 @@ export class LocalStore {
 
 const refused = () => new OperationOutcomeError(forbidden);
 
+/** Checks a record as the server does, against the practice's profile where that applies. */
+function conforming<T extends Resource>(resource: T, held: boolean): T {
+  validateResource(resource);
+  checkVocabulary(resource);
+  const profile = profileOf(resource.resourceType);
+  if (!held || profile === undefined) return resource;
+  validateResource(resource, { profile });
+  return { ...resource, meta: { ...resource.meta, profile: [profile.url] } };
+}
+
 /** The store as one identity sees it. Every request makes its own. */
 export class LocalRepository extends MemoryRepository {
   readonly #shared: LocalStore;
@@ -186,6 +196,14 @@ export class LocalRepository extends MemoryRepository {
     return run;
   }
 
+  /**
+   * The project holds everybody who works in it to its profiles. Its administrator, who comes from
+   * outside, is held to one only by a record that names it.
+   */
+  #isHeld(resource: Resource): boolean {
+    return this.#policy !== undefined || resource.meta?.profile !== undefined;
+  }
+
   #allowing(interaction: AccessPolicyInteraction, resource: Resource): AccessPolicyResource {
     const policy = satisfiedAccessPolicy(resource, interaction, this.#policy);
     if (policy === undefined) throw refused();
@@ -223,33 +241,34 @@ export class LocalRepository extends MemoryRepository {
   ): Promise<WithId<T>> {
     return this.withTransaction(async () => {
       const keepsId = options?.assignedId === true || replaces;
-      const named = keepsId ? resource : { ...resource, id: this.generateId() };
-      validateResource(named);
+      const named = conforming(
+        keepsId ? resource : { ...resource, id: this.generateId() },
+        this.#isHeld(resource),
+      );
       if (!replaces) this.#constrained(this.#allowing("create", named), undefined, named);
       return super.createResource(named, options, replaces);
     });
   }
 
   override async updateResource<T extends Resource>(
-    resource: T,
+    next: T,
     options?: UpdateResourceOptions,
   ): Promise<WithId<T>> {
     return this.withTransaction(async () => {
-      const { id = "", resourceType } = resource;
+      const { id = "", resourceType } = next;
       const before = this.#store.resources.get(resourceType)?.get(id);
       // Only a server administrator may choose the id of a new record.
       if (before === undefined) throw new OperationOutcomeError(notFound);
       this.#allowing("update", before);
-      const policy = this.#allowing("update", resource);
+      const policy = this.#allowing("update", next);
       const current = options?.ifMatch === undefined || options.ifMatch === before.meta?.versionId;
       // One that comes too late is told so before it is told that it may not.
-      if (current) {
-        this.#constrained(policy, before, resource);
-        validateResource(resource);
-        // An update that changes nothing makes no new version.
-        if (deepEquals(before, { ...resource, meta: { ...before.meta, ...resource.meta } })) {
-          return this.readResource<WithId<T>>(resourceType, id);
-        }
+      if (!current) return super.updateResource(next, options);
+      const resource = conforming(next, this.#isHeld(next));
+      this.#constrained(policy, before, resource);
+      // An update that changes nothing makes no new version.
+      if (deepEquals(before, { ...resource, meta: { ...before.meta, ...resource.meta } })) {
+        return this.readResource<WithId<T>>(resourceType, id);
       }
       return super.updateResource(resource, options);
     });

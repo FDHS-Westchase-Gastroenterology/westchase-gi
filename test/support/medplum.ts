@@ -25,7 +25,13 @@ import { toStaffAccess } from "@/platform/session/member";
 import type { StaffRole } from "@/platform/session/roles";
 
 import { LocalMedplum } from "../../medplum/local/server";
-import { readPolicies } from "../../medplum/operator/definitions";
+import {
+  defaultProfiles,
+  readPolicies,
+  readProfiles,
+  readSettings,
+  toProfile,
+} from "../../medplum/operator/definitions";
 import { OperatorServer } from "../../medplum/operator/server";
 import { seedProject } from "../../medplum/seeds/practice";
 import type { Create } from "../../medplum/seeds/practice";
@@ -45,6 +51,8 @@ export type Fault = (request: Request, forward: () => Promise<Response>) => Prom
 export interface Records {
   readonly create: Create;
   readonly update: <T extends Resource>(resource: Stored<T>) => Promise<Stored<T>>;
+  /** Stores a broken record, which nobody could do through the project's profiles. */
+  readonly damage: <T extends Resource>(resource: Stored<T>) => Promise<Stored<T>>;
   all<Type extends ResourceType>(
     type: Type,
     params?: Readonly<Record<string, string>>,
@@ -63,12 +71,15 @@ export interface TestMedplum {
   readonly interfere: (fault: Fault | null) => void;
   readonly staff: (role?: StaffRole, name?: string) => Promise<TestStaff>;
   /** Reads what somebody with this access policy may see. */
-  readonly readerAs: (policy: (typeof ROLE_POLICIES)[number]) => Promise<FhirReader>;
+  readonly readerAs: (policy: RolePolicy) => Promise<FhirReader>;
+  /** An access token of somebody with this access policy, for what no screen would send. */
+  readonly tokenAs: (policy: RolePolicy) => Promise<string>;
 }
 
 const policies = readPolicies();
 /** The policies people sign in with, which the account worker looks up by name. */
 const ROLE_POLICIES = ["staff", "portal-administrator"] as const;
+type RolePolicy = (typeof ROLE_POLICIES)[number];
 /** The one identity whose membership administers the project. */
 const ADMINISTRATOR: Identity = "account-worker";
 
@@ -85,6 +96,12 @@ function isStoredHere<T extends Resource>(resource: T): resource is Stored<T> {
 function storedOf<T extends Resource>(resource: T): Stored<T> {
   if (!isStoredHere(resource)) throw new TypeError(`${resource.resourceType} was not stored`);
   return resource;
+}
+
+/** A record that names no profile, as from before there were any. */
+function unprofiled<T extends Resource>(resource: Stored<T>): Stored<T> {
+  const { profile: _profile, ...meta } = resource.meta;
+  return { ...resource, meta };
 }
 
 const real = globalThis.fetch;
@@ -127,6 +144,7 @@ function localProject(): Project {
   const records: Records = {
     create: async (resource) => storedOf(await server.admin.createResource(resource)),
     update: async (resource) => storedOf(await server.admin.updateResource(resource)),
+    damage: async (resource) => storedOf(await server.admin.updateResource(unprofiled(resource))),
     all: async (type, params = {}) => {
       const query = new URLSearchParams({ ...params, _count: "1000" });
       const found = await server.admin.searchType(type, query.toString());
@@ -206,17 +224,34 @@ class RealServer {
   }
 }
 
-let operator: Promise<RealServer> | null = null;
+/** The operator, and a project with the profiles that every test project borrows. */
+let shared: Promise<{ readonly server: RealServer; readonly definitionsId: string }> | null = null;
+
+async function prepare(url: string) {
+  const server = await RealServer.signIn(url);
+  const definitions = await server.create({
+    resourceType: "Project",
+    name: `definitions ${randomUUID()}`,
+    strictMode: true,
+    exportedResourceType: ["StructureDefinition"],
+  });
+  await Promise.all(
+    readProfiles().map(async (rule) =>
+      server.create({ ...toProfile(rule), meta: { project: definitions.id } }),
+    ),
+  );
+  return { server, definitionsId: definitions.id };
+}
 
 async function realProject(url: string): Promise<Project> {
-  operator ??= RealServer.signIn(url);
-  const server = await operator;
+  shared ??= prepare(url);
+  const { server, definitionsId } = await shared;
   const project = await server.create({
     resourceType: "Project",
     name: `test ${randomUUID()}`,
-    strictMode: true,
-    features: ["transaction-bundles"],
-    setting: [{ name: "mfaRequired", valueBoolean: true }],
+    ...readSettings().project,
+    link: [{ project: { reference: `Project/${definitionsId}` } }],
+    defaultProfile: defaultProfiles(),
   });
   const reference = { reference: `Project/${project.id}` };
   const within = <T extends Resource>(resource: T): T => ({
@@ -252,6 +287,7 @@ async function realProject(url: string): Promise<Project> {
   const records: Records = {
     create: async (resource) => server.create(within(resource)),
     update: async (resource) => server.update(within(resource)),
+    damage: async (resource) => server.update(within(unprofiled(resource))),
     all: async (type, params = {}) => server.search(type, { ...params, _project: project.id }),
   };
   return {
@@ -302,6 +338,7 @@ export async function startMedplum(): Promise<TestMedplum> {
     interfere(next) {
       fault = next;
     },
+    tokenAs: async (name) => tokenWith(policyFor(name)),
     async readerAs(name) {
       return readerFor(await tokenWith(policyFor(name)), 10_000);
     },

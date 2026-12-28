@@ -204,6 +204,8 @@ export class LocalMedplum {
   async #fhir(request: Request, url: URL): Promise<Response> {
     const caller = await this.#caller(request);
     if (caller === null) return outcome(unauthorized);
+    // Only a project's administrator may act for somebody else.
+    if (request.headers.has("x-medplum-on-behalf-of") && !caller.admin) return outcome(forbidden);
     const text = await request.text();
     const isForm = request.headers.get("content-type")?.includes("urlencoded") === true;
     const fhirRequest: FhirRequest = {

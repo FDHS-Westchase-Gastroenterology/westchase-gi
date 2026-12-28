@@ -3,9 +3,20 @@
   "name": "settings",
   "resource": [
     {
+      "resourceType": "StructureDefinition",
+      "interaction": ["read", "search"]
+    },
+    {
       "resourceType": "Basic",
       "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision",
-      "interaction": ["read", "search", "update"]
+      "interaction": ["read", "search", "update"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "The revision moves on only while writes are open, and stays what the operator deployed.",
+          "expression": "%before.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/writes-held-at').empty() and %after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/writes-held-at').empty() and %before.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/definitions-digest').value = %after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/definitions-digest').value and %before.code = %after.code and %before.identifier = %after.identifier"
+        }
+      ]
     },
     {
       "resourceType": "Basic",

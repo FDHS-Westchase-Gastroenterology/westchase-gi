@@ -23,6 +23,7 @@ import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 import {
   clearSignIn,
   closeAccount,
+  closeUnbound,
   giveRole,
   newGrant,
   openAccount,
@@ -263,6 +264,13 @@ async function settle(
   if (finished === "recorded") await mailLink(member, intent, flow, sendEmail);
   if (finished === "replaced") await dropGrant(member.id);
   return finished !== "unavailable";
+}
+
+/** Looks after the accounts nobody asked about: none may be able to do more than a role may. */
+export async function guardAccounts(): Promise<number> {
+  const closed = await closeUnbound(new FhirReader(await connectAs("account-worker")));
+  if (closed > 0) console.error(JSON.stringify({ alert: "unbound-accounts-closed", closed }));
+  return closed;
 }
 
 export interface AccountRound {
