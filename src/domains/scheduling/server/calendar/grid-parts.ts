@@ -8,15 +8,15 @@ import type {
   DaySchedule,
   WeekDay,
 } from "@/domains/scheduling/contract/grid-contracts";
-import { workingAt } from "@/domains/scheduling/server/hours-rules";
-import { closedDates, hoursOf, listNameOf } from "@/domains/scheduling/server/practice";
+import { visitAt, workingAt } from "@/domains/scheduling/server/hours-rules";
+import { closedDates, hoursOf, known, listNameOf } from "@/domains/scheduling/server/practice";
 import type { Calendar, Practice } from "@/domains/scheduling/server/practice";
 import type { Provider } from "@/domains/scheduling/server/records/provider-record";
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
 import type { VisitType } from "@/domains/scheduling/server/records/visit-type-record";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import type { Span } from "@/platform/time/intervals";
-import { isoAt, MINUTE_MS, wallTime } from "@/platform/time/practice-clock";
+import { isoAt, wallTime } from "@/platform/time/practice-clock";
 
 import type { Openings } from "./openings-read";
 
@@ -24,8 +24,6 @@ import type { Openings } from "./openings-read";
 
 type Failure = z.output<typeof schedulingFailureSchema>;
 export const refused = (code: Failure["code"]): Failure => ({ ok: false, code });
-
-export const PRACTICE_ZONE = "America/New_York";
 
 /** The practice's date an instant falls on. */
 export const dateOf = (instant: number) => wallTime(instant).date;
@@ -41,12 +39,6 @@ export const visitDate = ({ startsAt }: Pick<Visit, "startsAt">) => dateOf(Date.
 export const wasSeen = ({ status }: Pick<Visit, "status">) =>
   status === "checked_in" || status === "completed";
 
-const known = <T extends { readonly id: string }>(items: readonly T[], id: string): T => {
-  const found = items.find((item) => item.id === id);
-  if (found === undefined) throw new MedplumFailure("integrity");
-  return found;
-};
-
 export const summaryOf = (type: VisitType): DaySchedule["referenceType"] => ({
   id: type.id,
   name: type.name,
@@ -54,7 +46,7 @@ export const summaryOf = (type: VisitType): DaySchedule["referenceType"] => ({
   version: String(type.version),
 });
 
-export interface Worked extends Span {
+interface Worked extends Span {
   readonly officeId: string;
 }
 
@@ -112,7 +104,7 @@ export const openOn = (
         .filter(({ startsAt }) => dateOf(startsAt) === date)
         .map(({ startsAt, officeId }) => ({
           startsAt: isoAt(startsAt),
-          endsAt: isoAt(startsAt + found.type.durationMinutes * MINUTE_MS),
+          endsAt: isoAt(visitAt(startsAt, found.type).until),
           locationId: officeId,
           locationName: known(offices, officeId).name,
           type: summaryOf(found.type),

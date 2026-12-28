@@ -78,7 +78,6 @@
 
 .wgi-dayview-name {
   overflow: hidden;
-  margin: 0;
   color: var(--wgi-name-ink);
   font-size: 0.9375rem;
   font-weight: 500;
@@ -167,7 +166,6 @@
   right: 8px;
   left: 8px;
   height: calc(var(--height) * var(--dayview-minute) - 7px);
-  box-sizing: border-box;
   border-radius: 8px;
 }
 
@@ -181,10 +179,6 @@
     transform var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-dayview-block:has(.wgi-dayview-block-open:active) {
-  transform: scale(0.98);
-}
-
 /* The whole block opens its card; Check in rides on top of it. */
 .wgi-dayview-block-open {
   position: absolute;
@@ -195,11 +189,7 @@
   column-gap: 8px;
   row-gap: 3px;
   padding: 10px 11px;
-  border: 0;
   border-radius: 7px;
-  background: none;
-  color: inherit;
-  font: inherit;
   text-align: left;
   cursor: pointer;
 }
@@ -325,10 +315,7 @@
 
 /* The focused block wears the portal ring on its own corners. */
 .wgi-dayview-block:has(:focus-visible) {
-  box-shadow:
-    var(--wgi-card-shadow),
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+  box-shadow: var(--wgi-card-shadow), var(--portal-focus-ring);
 }
 
 /* Check in: a pill on the block's right, from an hour before the visit
@@ -342,11 +329,9 @@
   align-items: center;
   gap: 6px;
   padding: 0 14px 0 12px;
-  border: 0;
   border-radius: 999px;
   background: var(--color-teal);
   color: #fff;
-  font: inherit;
   font-size: 0.8125rem;
   font-weight: 500;
   white-space: nowrap;
@@ -439,7 +424,6 @@
   right: 8px;
   left: 8px;
   height: calc(var(--height) * var(--dayview-minute) - 7px);
-  box-sizing: border-box;
   border: 2px solid var(--color-teal-600);
   border-radius: 8px;
   background: var(--color-teal-50);
@@ -471,7 +455,6 @@
   position: fixed;
   z-index: 40;
   container: dayview-block / size;
-  box-sizing: border-box;
   border: 1px solid var(--wgi-rule);
   border-radius: 8px;
   background: #fff;
@@ -558,7 +541,6 @@
   border: 1.5px dashed var(--color-mint-400);
   background: #fff;
   color: var(--color-mint-800);
-  font: inherit;
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 18px;
@@ -571,15 +553,9 @@
     transform var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-dayview-open:active {
-  transform: scale(0.98);
-}
-
 .wgi-dayview-open:focus-visible {
   outline: none;
-  box-shadow:
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+  box-shadow: var(--portal-focus-ring);
 }
 
 .wgi-dayview-open-disc {
@@ -725,7 +701,6 @@
   flex: none;
   align-items: center;
   gap: 16px;
-  margin: 0;
   white-space: nowrap;
 }
 
@@ -749,15 +724,9 @@
     transform var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-dayview-hint-button:active {
-  transform: scale(0.98);
-}
-
 .wgi-dayview-hint-button:focus-visible {
   outline: none;
-  box-shadow:
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+  box-shadow: var(--portal-focus-ring);
 }
 
 .wgi-dayview-off {
@@ -814,10 +783,6 @@
     transform var(--motion-fast-duration) var(--motion-standard);
 }
 
-.wgi-shortcuts-close:active {
-  transform: scale(0.98);
-}
-
 .wgi-shortcuts-close:focus-visible {
   outline: none;
   box-shadow:
@@ -845,18 +810,12 @@
 .wgi-shortcuts-rows {
   display: grid;
   gap: 8px;
-  margin: 0;
 }
 
 .wgi-shortcuts-row {
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr);
   align-items: center;
-}
-
-.wgi-shortcuts-keys,
-.wgi-shortcuts-does {
-  margin: 0;
 }
 
 .wgi-shortcuts-does {
@@ -884,7 +843,6 @@
 }
 
 .wgi-dayview-nobody {
-  margin: 0;
   color: var(--wgi-muted-ink);
 }
 
@@ -1085,7 +1043,6 @@
 }
 
 .wgi-hours-scope-line {
-  margin: 0;
   min-width: 0;
   color: var(--wgi-muted-ink);
   font-size: 0.8125rem;
@@ -1151,7 +1108,6 @@
   display: flex;
   align-items: baseline;
   gap: 0.625rem;
-  margin: 0;
   padding: 0.875rem 0 0.25rem;
   color: var(--wgi-muted-ink);
   font-size: 0.75rem;
@@ -1254,7 +1210,6 @@
 .wgi-hours-away,
 .wgi-hours-was {
   height: 22px;
-  box-sizing: border-box;
   border-radius: 7px;
 }
 
@@ -1308,7 +1263,6 @@
   position: absolute;
   bottom: 0;
   height: 3px;
-  box-sizing: border-box;
   border-inline: 1px solid #fff;
   border-radius: 2px;
   background: var(--color-navy-400);
@@ -1351,7 +1305,6 @@
 .wgi-hours-banner-text {
   min-width: 0;
   flex: 1 1 auto;
-  margin: 0;
 }
 
 .wgi-hours-banner-text > p {
@@ -1419,7 +1372,6 @@
 .wgi-hours-error {
   flex-basis: 100%;
   order: 3;
-  margin: 0;
   color: var(--color-coral-700);
   font-size: 0.8125rem;
 }

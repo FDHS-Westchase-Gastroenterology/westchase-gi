@@ -44,10 +44,8 @@ const DAY_MINUTES = 24 * 60;
 /* ---- The ruler ---- */
 
 export function sheetSpan(locations: readonly DayHoursLocation[]): MinuteSpan {
-  const opens = locations.flatMap((place) => (place.openMinute === null ? [] : [place.openMinute]));
-  const closes = locations.flatMap((place) =>
-    place.closeMinute === null ? [] : [place.closeMinute],
-  );
+  const opens = locations.map((place) => place.openMinute).filter((minute) => minute !== null);
+  const closes = locations.map((place) => place.closeMinute).filter((minute) => minute !== null);
   const earliest = Math.min(8 * 60, ...opens);
   const latest = Math.max(18 * 60, ...closes);
   return {
@@ -89,15 +87,12 @@ export function sameWindows(a: readonly HoursWindow[], b: readonly HoursWindow[]
   const right = windowsOf(b);
   return (
     left.length === right.length &&
-    left.every((window, at) => {
-      const other = right.at(at);
-      return (
-        other !== undefined &&
-        other.locationId === window.locationId &&
-        other.openMinute === window.openMinute &&
-        other.closeMinute === window.closeMinute
-      );
-    })
+    left.every(
+      (window, index) =>
+        window.locationId === right[index]?.locationId &&
+        window.openMinute === right[index]?.openMinute &&
+        window.closeMinute === right[index]?.closeMinute,
+    )
   );
 }
 
@@ -134,9 +129,10 @@ function before(windows: readonly HoursWindow[], lock: number): HoursWindow[] {
   );
 }
 
-function after(windows: readonly HoursWindow[], lock: number): HoursWindow[] {
+function after(windows: readonly HoursWindow[], lock: number | null): HoursWindow[] {
+  const from = lock ?? 0;
   return windows.flatMap((window) =>
-    window.closeMinute > lock ? [{ ...window, openMinute: Math.max(window.openMinute, lock) }] : [],
+    window.closeMinute > from ? [{ ...window, openMinute: Math.max(window.openMinute, from) }] : [],
   );
 }
 
@@ -150,13 +146,7 @@ export function keepPast(
 }
 
 export function worksAhead(windows: readonly HoursWindow[], lock: number | null): boolean {
-  return windows.some((window) => lock === null || window.closeMinute > lock);
-}
-
-function clampTo(window: Readonly<HoursWindow>, office: Readonly<MinuteSpan>): HoursWindow | null {
-  const openMinute = Math.max(window.openMinute, office.open);
-  const closeMinute = Math.min(window.closeMinute, office.close);
-  return closeMinute - openMinute >= QUARTER_HOUR ? { ...window, openMinute, closeMinute } : null;
+  return after(windows, lock).length > 0;
 }
 
 function locationOf(locations: readonly DayHoursLocation[], id: string | null | undefined) {
@@ -176,6 +166,20 @@ export function homeOf(
   );
 }
 
+/** Each window cut to its office's hours; one with no room left there goes. */
+function insideOffices(
+  windows: readonly HoursWindow[],
+  locations: readonly DayHoursLocation[],
+): HoursWindow[] {
+  return windows.flatMap((window) => {
+    const office = officeHours(locationOf(locations, window.locationId));
+    if (office === null) return [];
+    const openMinute = Math.max(window.openMinute, office.open);
+    const closeMinute = Math.min(window.closeMinute, office.close);
+    return closeMinute - openMinute >= QUARTER_HOUR ? [{ ...window, openMinute, closeMinute }] : [];
+  });
+}
+
 function officeDay(
   locations: readonly DayHoursLocation[],
   locationId: string | null,
@@ -183,69 +187,50 @@ function officeDay(
 ): HoursWindow[] {
   const office = officeHours(locationOf(locations, locationId));
   if (office === null || locationId === null) return [];
-  return after([{ locationId, openMinute: office.open, closeMinute: office.close }], lock ?? 0);
+  return after([{ locationId, openMinute: office.open, closeMinute: office.close }], lock);
 }
 
+/** The hours still ahead that turning a provider on gives: their usual ones, else an office's day. */
 export function switchedOn(
   provider: Readonly<DayHoursProvider>,
   locations: readonly DayHoursLocation[],
   lock: number | null,
 ): HoursWindow[] {
-  const weekly = windowsOf(provider.weekly).flatMap((window) => {
-    const office = officeHours(locationOf(locations, window.locationId));
-    const clamped = office === null ? null : clampTo(window, office);
-    return clamped === null ? [] : [clamped];
-  });
-  const ahead = lock === null ? weekly : after(weekly, lock);
-  if (ahead.length > 0) return keepPast(ahead, provider.windows, lock);
-  for (const place of [homeOf(provider, locations), ...locations.map((p) => p.id)]) {
-    const day = officeDay(locations, place, lock);
-    if (day.length > 0) return keepPast(day, provider.windows, lock);
-  }
-  return keepPast([], provider.windows, lock);
+  const usual = after(insideOffices(windowsOf(provider.weekly), locations), lock);
+  const places = [homeOf(provider, locations), ...locations.map((place) => place.id)];
+  const days = [usual, ...places.map((place) => officeDay(locations, place, lock))];
+  return days.find((windows) => windows.length > 0) ?? [];
 }
 
+/** Moves only the hours still ahead to another office; callers preserve past intervals via keepPast. */
 export function movedTo(
   windows: readonly HoursWindow[],
   locationId: string,
-  provider: Readonly<DayHoursProvider>,
   locations: readonly DayHoursLocation[],
   lock: number | null,
-): HoursWindow[] {
-  const office = officeHours(locationOf(locations, locationId));
-  if (office === null) return windowsOf(windows);
-  const ahead = lock === null ? windows : after(windows, lock);
-  const moved = ahead.flatMap((window) => {
-    const clamped = clampTo({ ...window, locationId }, office);
-    return clamped === null ? [] : [clamped];
-  });
-  return keepPast(
-    moved.length > 0 ? moved : officeDay(locations, locationId, lock),
-    provider.windows,
-    lock,
-  );
+): readonly HoursWindow[] {
+  if (officeHours(locationOf(locations, locationId)) === null) return windows;
+  const there = after(windows, lock).map((window) => ({ ...window, locationId }));
+  const moved = insideOffices(there, locations);
+  return moved.length > 0 ? moved : officeDay(locations, locationId, lock);
 }
 
+/** How far a window's ends can go: its office's hours, its neighbours and what has passed, and
+    never less than the window itself. */
 export function windowRange(
   windows: readonly HoursWindow[],
   index: number,
+  window: Readonly<HoursWindow>,
   locations: readonly DayHoursLocation[],
+  span: Readonly<MinuteSpan>,
   lock: number | null,
 ): MinuteSpan {
-  const window = windows.at(index);
-  const office = officeHours(locationOf(locations, window?.locationId)) ?? {
-    open: 0,
-    close: DAY_MINUTES,
-  };
-  const open = Math.max(
-    office.open,
-    (index > 0 ? windows.at(index - 1)?.closeMinute : undefined) ?? 0,
-  );
-  const close = Math.min(office.close, windows.at(index + 1)?.openMinute ?? DAY_MINUTES);
-  const started = lock !== null && window !== undefined && window.openMinute < lock;
+  const office = officeHours(locationOf(locations, window.locationId)) ?? span;
+  const open = Math.max(office.open, windows[index - 1]?.closeMinute ?? 0, lock ?? 0);
+  const close = Math.min(office.close, windows[index + 1]?.openMinute ?? DAY_MINUTES);
   return {
-    open: started ? window.openMinute : Math.max(open, lock ?? 0),
-    close: Math.max(close, window?.closeMinute ?? close),
+    open: Math.max(span.open, Math.min(open, window.openMinute)),
+    close: Math.min(span.close, Math.max(close, window.closeMinute)),
   };
 }
 
@@ -266,15 +251,11 @@ export function strandedIds(
   provider: Readonly<DayHoursProvider>,
   draft: readonly HoursWindow[],
 ): ReadonlySet<string> {
-  const stranded = new Set<string>();
-  for (const booking of provider.bookings)
-    if (
-      booking.status !== "completed" &&
-      holds(provider.windows, booking) &&
-      !holds(draft, booking)
-    )
-      stranded.add(booking.id);
-  return stranded;
+  const stranded = provider.bookings.filter(
+    (booking) =>
+      booking.status !== "completed" && holds(provider.windows, booking) && !holds(draft, booking),
+  );
+  return new Set(stranded.map((booking) => booking.id));
 }
 
 /* ---- Words ---- */
@@ -345,10 +326,9 @@ function openTimes(count: number): string {
 }
 
 export function closedLine(hours: Readonly<DayHours>, lock: number | null): string | null {
-  const open = hours.locations.flatMap((place) => {
-    const office = officeHours(place);
-    return office === null ? [] : [office];
-  });
+  const open = hours.locations
+    .map((place) => officeHours(place))
+    .filter((office) => office !== null);
   if (open.length === 0) return `The offices are closed ${longDay(hours.weekday)}s.`;
   if (lock !== null && open.every((office) => office.close - QUARTER_HOUR < lock))
     return "The offices have closed for today.";
@@ -401,7 +381,12 @@ export function firstName(name: string): string {
   return name.trim().split(/\s+/u)[0] ?? name;
 }
 
-type EndMoved = { readonly side: "end" | "start"; readonly minute: number } | "other";
+function endsOf(windows: readonly HoursWindow[]) {
+  return windowsOf(windows).flatMap(({ locationId, openMinute, closeMinute }) => [
+    { side: "start", locationId, minute: openMinute },
+    { side: "end", locationId, minute: closeMinute },
+  ]);
+}
 
 export function keepChoice(
   settled: readonly HoursWindow[],
@@ -417,20 +402,14 @@ export function keepChoice(
       button: `Keep ${name} working`,
       phrase: `keep ${name} working ${scope === "date" ? "this day" : `${longDay(weekday)}s`}`,
     };
-  const was = windowsOf(settled);
-  const now = windowsOf(draft);
+  const now = endsOf(draft);
+  const was = endsOf(settled);
   if (was.length === now.length) {
-    const moved = now.flatMap((window, at): EndMoved[] => {
-      const old = was.at(at);
-      if (old === undefined || old.locationId !== window.locationId) return ["other"];
-      const ends: EndMoved[] =
-        old.closeMinute === window.closeMinute ? [] : [{ side: "end", minute: old.closeMinute }];
-      const starts: EndMoved[] =
-        old.openMinute === window.openMinute ? [] : [{ side: "start", minute: old.openMinute }];
-      return [...ends, ...starts];
-    });
-    const only = moved.at(0);
-    if (moved.length === 1 && only !== undefined && only !== "other") {
+    const moved = was.filter(
+      (end, at) => end.minute !== now[at]?.minute || end.locationId !== now[at]?.locationId,
+    );
+    const only = moved.length === 1 ? moved.at(0) : undefined;
+    if (only !== undefined) {
       const clock = clockOf(only.minute);
       return { button: `Keep ${clock}`, phrase: `keep the ${only.side} at ${clock}` };
     }

@@ -11,19 +11,18 @@ import type {
   SchedulingCommandOutcome,
 } from "@/domains/scheduling/contract/commands";
 import { heldBy } from "@/domains/scheduling/server/discovery";
-import type { VisitChange, VisitRecord } from "@/domains/scheduling/server/model";
 import { readPractice } from "@/domains/scheduling/server/practice";
 import type { Practice } from "@/domains/scheduling/server/practice";
 import { reservationSlots } from "@/domains/scheduling/server/records/calendar-slots";
+import type { Visit, VisitRecord } from "@/domains/scheduling/server/records/visit-record";
 import { toAppointment } from "@/domains/scheduling/server/records/visit-record";
-import type { Visit } from "@/domains/scheduling/server/records/visit-record";
 import { SCHEDULING_SIGNING } from "@/domains/scheduling/server/signing";
 import { asJsonObject, asJsonString } from "@/platform/json";
 import type { JsonObject } from "@/platform/json";
 import { connectAs } from "@/platform/medplum/clients";
-import { answerCommand, readPrior } from "@/platform/medplum/command";
+import { answerWithCode, readPrior, refuse } from "@/platform/medplum/command";
 import type { CommandState, Decision } from "@/platform/medplum/command";
-import type { CommandIntent } from "@/platform/medplum/command-signature";
+import { intentOf } from "@/platform/medplum/command-signature";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import { FhirReader } from "@/platform/medplum/search";
 import type { Transaction } from "@/platform/medplum/transaction";
@@ -37,7 +36,7 @@ import { reserve } from "./reservation";
 import type { Reservation } from "./reservation";
 import { booked, changed } from "./target";
 import type { Target } from "./target";
-import { outdated, refuse, resolved } from "./visit-command";
+import { resolved } from "./visit-command";
 import type { Booking, VisitCommand, VisitIntent } from "./visit-command";
 import { readVisit, readVisitChanges } from "./visit-history";
 
@@ -56,13 +55,8 @@ const FAMILY = "scheduling";
 
 /** What an appointment command promises to be: the day and time staff named, not the instant they
  * came to. */
-export const appointmentIntent = (
-  actor: Pick<Actor, "id">,
-  command: VisitIntent,
-): CommandIntent => ({
-  signing: SIGNING,
-  fields: () => ({ actorId: actor.id, action: "command", command }),
-});
+export const appointmentIntent = (actor: Pick<Actor, "id">, command: VisitIntent) =>
+  intentOf(SIGNING, actor, command, "command");
 
 /** Whether Undo has to take time on the calendar again: the visit held none, or other time. */
 const takesTime = (visit: Visit, target: Target) =>
@@ -192,7 +186,7 @@ interface Settled {
   readonly target: Target;
   readonly coordination: Coordination;
   /** The change this one takes back. */
-  readonly undoes: Pick<VisitChange, "command" | "id"> | null;
+  readonly undoes: Pick<VisitRecord["change"], "command" | "id"> | null;
 }
 
 /** Puts a visit, its time and its request into the transaction. */
@@ -309,7 +303,7 @@ async function decideChange(
   const asked = await coordinate(reader, command, visit);
   if ("refuse" in asked) return asked;
   if (String(visit.version) !== command.expectedVersion) {
-    return outdated("stale_version", visit.version);
+    return refuse("stale_version", visit.version);
   }
   const isUndo = command.kind === "undo";
   const { before, undoes } = isUndo
@@ -346,22 +340,16 @@ export async function executeAppointmentCommand(
   // What is signed is the day and time staff named; retries keep their original meaning.
   const command = resolved(intent);
   if (command === null) return { ok: false, code: "invalid_local_time" };
-  return answerCommand<SchedulingCommandOutcome>(
-    {
-      identity: "scheduling",
-      family: FAMILY,
-      actor: { kind: "staff", id: actor.id },
-      key: idempotencyKey,
-      intent: appointmentIntent(actor, intent),
-      reply: schedulingCommandOutcomeSchema,
-      allow: (member) => member !== null,
-      refusals: {
-        forbidden: { ok: false, code: "unauthorized" },
-        conflict: { ok: false, code: "idempotency_conflict" },
-      },
-      decide: async (state) =>
-        command.kind === "book" ? decideBooking(state, command) : decideChange(state, command),
-    },
-    { pending: { ok: false, code: "pending" }, unavailable: { ok: false, code: "unavailable" } },
-  );
+  return answerWithCode({
+    identity: "scheduling",
+    family: FAMILY,
+    actor: { kind: "staff", id: actor.id },
+    key: idempotencyKey,
+    intent: appointmentIntent(actor, intent),
+    reply: schedulingCommandOutcomeSchema,
+    allow: (member) => member !== null,
+    refusals: { forbidden: "unauthorized", conflict: "idempotency_conflict" },
+    decide: async (state) =>
+      command.kind === "book" ? decideBooking(state, command) : decideChange(state, command),
+  });
 }

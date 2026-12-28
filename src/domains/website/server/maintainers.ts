@@ -29,6 +29,7 @@ import type {
 import type { MaintainerAccessModel } from "@/domains/website/contract/maintainer-view";
 import type { Json } from "@/platform/json";
 import { answerCommand } from "@/platform/medplum/command";
+import { intentOf } from "@/platform/medplum/command-signature";
 import type { FhirReader } from "@/platform/medplum/search";
 import { assertAdmin } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
@@ -92,10 +93,7 @@ const givenBy = (actor: Pick<Actor, "id">, action: string, command: Record<strin
     family: "maintainers",
     actor: { kind: "staff", id: actor.id },
     key: randomUUID(),
-    intent: {
-      signing: { label: "maintainer-command" },
-      fields: () => ({ actorId: actor.id, action, command }),
-    },
+    intent: intentOf({ label: "maintainer-command" }, actor, command, action),
     allow: (member) => member?.role === "admin",
   }) satisfies Partial<Parameters<typeof answerCommand>[0]>;
 

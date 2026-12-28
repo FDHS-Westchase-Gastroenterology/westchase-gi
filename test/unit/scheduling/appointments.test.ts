@@ -4,12 +4,15 @@ import { beforeEach, describe, it } from "node:test";
 
 import { instantAt } from "@/platform/time/practice-clock";
 
+import { isCommit } from "../../support/medplum";
 import {
   addPatient,
   addProvider,
   addType,
+  bookEvery,
   bookingOf,
   bookVisit,
+  cancelVisit,
   setClock,
   startPractice,
   visitCommand,
@@ -99,13 +102,7 @@ void describe("visits", () => {
 
   void it("keeps one patient and one provider to one visit at a time", async () => {
     // With starts every quarter hour, a visit can begin inside another.
-    const { configurationId } = practice;
-    await practice.change({
-      kind: "set_booking_interval",
-      id: configurationId,
-      expectedVersion: "1",
-      minutes: 15,
-    });
+    await bookEvery(practice, 15);
     const visit = await bookVisit(practice, first);
     const outcome = async (wanted: Partial<Wanted>) => {
       const result = await book({ ...first, ...wanted });
@@ -136,12 +133,7 @@ void describe("visits", () => {
       dryRun: false,
       hours: [{ locationId: practice.lutzId, weekday: 3, openMinute: 540, closeMinute: 720 }],
     });
-    await practice.change({
-      kind: "set_booking_interval",
-      id: practice.configurationId,
-      expectedVersion: "1",
-      minutes: 15,
-    });
+    await bookEvery(practice, 15);
     const other = { ...first, patientId: sam, locationId: practice.lutzId };
     const blocked = await book({ ...other, time: "09:30" });
     assert.equal("code" in blocked && blocked.code, "provider_conflict");
@@ -191,9 +183,7 @@ void describe("visits", () => {
     let lost = 0;
     practice.medplum.interfere(async (request, forward) => {
       const response = await forward();
-      if (lost > 0 || request.method !== "POST" || !request.url.endsWith("/fhir/R4")) {
-        return response;
-      }
+      if (!isCommit(request) || lost > 0) return response;
       lost += 1;
       throw new TypeError("fetch failed");
     });
@@ -233,12 +223,7 @@ void describe("visits", () => {
   });
 
   void it("moves a visit onto part of the time it already has", async () => {
-    await practice.change({
-      kind: "set_booking_interval",
-      id: practice.configurationId,
-      expectedVersion: "1",
-      minutes: 15,
-    });
+    await bookEvery(practice, 15);
     const id = await bookVisit(practice, first);
     const moved = await send({
       kind: "reschedule",
@@ -297,12 +282,7 @@ void describe("visits", () => {
 
   void it("frees the time of a cancelled visit and books it again on Undo", async () => {
     const id = await bookVisit(practice, first);
-    const cancelled = await send({
-      kind: "cancel",
-      id,
-      expectedVersion: "1",
-      reason: "No longer needed",
-    });
+    const cancelled = await cancelVisit(practice, id);
     assert.equal(cancelled.ok, true);
     assert.deepEqual(await slots(), []);
     const undone = await send({ kind: "undo", id, expectedVersion: "2" });
@@ -315,7 +295,7 @@ void describe("visits", () => {
 
   void it("does not undo over somebody else's visit", async () => {
     const id = await bookVisit(practice, first);
-    await send({ kind: "cancel", id, expectedVersion: "1", reason: "No longer needed" });
+    await cancelVisit(practice, id);
     await bookVisit(practice, { ...first, patientId: sam });
     const undone = await send({ kind: "undo", id, expectedVersion: "2" });
     assert.equal("code" in undone && undone.code, "provider_conflict");

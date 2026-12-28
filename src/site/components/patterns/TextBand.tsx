@@ -1,7 +1,6 @@
-import { MessageSquare, Phone } from "@/design/icons";
-import { buttonVariants } from "@/design/ui/button-variants";
-import { site } from "@/domains/practice/site";
 import type { Dictionary } from "@/site/localization/i18n";
+
+import { ContactButton } from "./ContactButton";
 
 interface TextBandProps {
   dict: Dictionary;
@@ -21,20 +20,20 @@ export function TextBand({ dict }: Readonly<TextBandProps>) {
           <p className="mt-3 text-[var(--color-on-dark-muted)]">{t.body}</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <a
-            href={site.textLine.href}
-            data-slot="button"
-            className={buttonVariants({ variant: "amber", size: "lg" })}
-          >
-            <MessageSquare className="h-4.5 w-4.5" /> {t.cta}
-          </a>
-          <a
-            href={site.phone.href}
-            data-slot="button"
-            className={buttonVariants({ variant: "ghost-light", size: "lg" })}
-          >
-            <Phone className="h-4.5 w-4.5" /> {dict.common.callUs}
-          </a>
+          <ContactButton
+            channel="text"
+            label={t.cta}
+            variant="amber"
+            size="lg"
+            iconClassName="h-4.5 w-4.5"
+          />
+          <ContactButton
+            channel="call"
+            label={dict.common.callUs}
+            variant="ghost-light"
+            size="lg"
+            iconClassName="h-4.5 w-4.5"
+          />
         </div>
       </div>
     </section>

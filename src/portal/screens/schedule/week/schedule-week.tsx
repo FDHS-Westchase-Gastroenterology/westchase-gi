@@ -7,7 +7,7 @@ import { ChevronDown } from "@/design/icons";
 import { createPopoverController, createTooltipController } from "@/design/ui/controllers";
 import { Tooltip, TooltipContent } from "@/design/ui/tooltip";
 import { rememberWeekProvider } from "@/domains/scheduling/actions";
-import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
+import { weekHref } from "@/portal/parts/shell/schedule-links";
 import { WeekCardPopover } from "@/portal/screens/schedule/appointments/week-cards";
 import type { WeekCardPayload } from "@/portal/screens/schedule/appointments/week-cards";
 import type {
@@ -144,30 +144,10 @@ function WeekHeader({
         </div>
         <div className="wgi-week-controls">
           <p className="wgi-week-range">{view.range}</p>
-          <ScheduleDateNav
-            previous={view.previous}
-            next={view.next}
-            todayHref={view.todayHref}
-            unit="week"
-          />
+          <ScheduleDateNav targets={view.targets} unit="week" />
         </div>
       </div>
-      <ScheduleToolsWithShortcuts
-        value="week"
-        targets={{
-          today: view.todayHref,
-          next: view.next,
-          previous: view.previous,
-          /* Today when this week holds it, else the week's first day with hours. */
-          day: dayHref(
-            view.columns.some((column) => column.today)
-              ? null
-              : (view.columns.find((column) => column.kind === "day")?.date ?? view.weekStart),
-          ),
-          week: null,
-          month: view.monthHref,
-        }}
-      />
+      <ScheduleToolsWithShortcuts value="week" targets={view.targets} />
     </header>
   );
 }

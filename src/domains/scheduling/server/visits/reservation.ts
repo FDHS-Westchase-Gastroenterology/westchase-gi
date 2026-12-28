@@ -2,7 +2,7 @@ import "server-only";
 
 import { fromPatient } from "@/domains/patients/server/patient-record";
 import { heldBy } from "@/domains/scheduling/server/discovery";
-import { allows, reservationFor } from "@/domains/scheduling/server/hours-rules";
+import { allows, reservationFor, visitAt } from "@/domains/scheduling/server/hours-rules";
 import type { Timing } from "@/domains/scheduling/server/model";
 import {
   closedDates,
@@ -15,6 +15,7 @@ import type { Practice } from "@/domains/scheduling/server/practice";
 import { spanOf } from "@/domains/scheduling/server/records/calendar-slots";
 import type { Provider } from "@/domains/scheduling/server/records/provider-record";
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
+import { refuse } from "@/platform/medplum/command";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import { SYSTEM } from "@/platform/medplum/names";
 import { token } from "@/platform/medplum/search";
@@ -24,7 +25,6 @@ import type { Span } from "@/platform/time/intervals";
 import { dayEnd, dayStart, wallTime } from "@/platform/time/practice-clock";
 
 import type { Target } from "./target";
-import { outdated, refuse } from "./visit-command";
 import type { Refusal, VisitCommand } from "./visit-command";
 
 /* Whether a visit may take its time. Everything is read again and decided under the practice
@@ -50,7 +50,7 @@ function timingOf(
   const type = types.find(({ id }) => id === target.typeId);
   if (type?.active !== true) return refuse("type_unavailable");
   if (appointmentTypeId === null) return target;
-  if (String(type.version) !== expectedTypeVersion) return outdated("type_changed", type.version);
+  if (String(type.version) !== expectedTypeVersion) return refuse("type_changed", type.version);
   return type;
 }
 
@@ -67,7 +67,7 @@ async function patientRefusal(
 }
 
 /** The visits a reservation cannot be held beside. */
-export interface Clashes {
+interface Clashes {
   /** Another of the provider's visits, at any office, the earliest first. */
   readonly provider: Visit | null;
   /** Another visit of the same patient, with any provider at any office. */
@@ -155,14 +155,9 @@ export async function reserve(
     return refuse("time_unavailable");
   }
 
-  const visit = reservationFor(startsAt, {
-    ...timing,
-    bufferBeforeMinutes: 0,
-    bufferAfterMinutes: 0,
-  });
   const clashes = await readClashes(reader, provider, {
     reservation,
-    visit,
+    visit: visitAt(startsAt, timing),
     patientId: target.patientId,
     movedId,
   });

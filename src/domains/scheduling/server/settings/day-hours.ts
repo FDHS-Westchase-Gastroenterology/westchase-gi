@@ -2,7 +2,6 @@ import "server-only";
 
 import { z } from "zod";
 
-import type { schedulingFailureSchema } from "@/domains/scheduling/contract/commands";
 import {
   dayHoursCommandInputSchema,
   dayHoursCommandOutcomeSchema,
@@ -22,9 +21,9 @@ import { fromExceptionSlot } from "@/domains/scheduling/server/records/calendar-
 import type { StoredException } from "@/domains/scheduling/server/records/calendar-slots";
 import type { Provider } from "@/domains/scheduling/server/records/provider-record";
 import { SCHEDULING_SIGNING } from "@/domains/scheduling/server/signing";
-import { answerCommand, readChange } from "@/platform/medplum/command";
+import { answerWithCode, readChange, refuse } from "@/platform/medplum/command";
 import type { CommandState, Decision } from "@/platform/medplum/command";
-import type { CommandIntent } from "@/platform/medplum/command-signature";
+import { intentOf } from "@/platform/medplum/command-signature";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import { idFrom } from "@/platform/medplum/fhir";
 import type { Receipt } from "@/platform/medplum/receipt";
@@ -49,11 +48,6 @@ type Undo = Omit<z.output<typeof dayHoursUndoInputSchema>, "idempotencyKey">;
 const HORIZON_DAYS = 730;
 const ACTION = "scheduling.set_provider_day_hours";
 
-type Code = z.output<typeof schedulingFailureSchema>["code"];
-const refuse = (code: Code) => ({ refuse: { ok: false, code } }) as const;
-const stale = (version: number) =>
-  ({ refuse: { ok: false, code: "stale_version", currentVersion: String(version) } }) as const;
-
 async function decideDay(
   { reader, tx, now }: CommandState,
   command: Command,
@@ -65,7 +59,8 @@ async function decideDay(
   const current = practice.providers.find(({ id }) => id === providerId);
   if (current === undefined) return refuse("not_found");
   if (!current.active || !current.bookable) return refuse("provider_not_bookable");
-  if (String(current.version) !== command.expectedVersion) return stale(current.version);
+  if (String(current.version) !== command.expectedVersion)
+    return refuse("stale_version", current.version);
 
   const isWeekly = scope === "weekday_from";
   const { changes, visits } = await readAround(reader, practice, { date, providerId, isWeekly });
@@ -133,36 +128,21 @@ async function decideDay(
   };
 }
 
-const intentOf = (
-  actor: Pick<Actor, "id">,
-  action: "day_hours_command" | "day_hours_undo",
-  command: Command | Undo,
-): CommandIntent => ({
-  signing: SCHEDULING_SIGNING,
-  fields: () => ({ actorId: actor.id, action, command }),
-});
-
 export const dayHoursIntent = (actor: Pick<Actor, "id">, command: Command) =>
-  intentOf(actor, "day_hours_command", command);
+  intentOf(SCHEDULING_SIGNING, actor, command, "day_hours_command");
 export const dayHoursUndoIntent = (actor: Pick<Actor, "id">, command: Undo) =>
-  intentOf(actor, "day_hours_undo", command);
+  intentOf(SCHEDULING_SIGNING, actor, command, "day_hours_undo");
 
 /** What both commands share: an administrator gives them, and they are kept with the calendar. */
-const guard = (actor: Actor, key: string) => ({
-  identity: "scheduling" as const,
-  family: "scheduling",
-  actor: { kind: "staff" as const, id: actor.id },
-  key,
-  allow: (member: CommandState["member"]) => member?.role === "admin",
-  refusals: {
-    forbidden: { ok: false, code: "forbidden" } as const,
-    conflict: { ok: false, code: "idempotency_conflict" } as const,
-  },
-});
-const TROUBLE = {
-  pending: { ok: false, code: "pending" },
-  unavailable: { ok: false, code: "unavailable" },
-} as const;
+const guard = (actor: Actor, key: string) =>
+  ({
+    identity: "scheduling",
+    family: "scheduling",
+    actor: { kind: "staff", id: actor.id },
+    key,
+    allow: (member: CommandState["member"]) => member?.role === "admin",
+    refusals: { forbidden: "forbidden", conflict: "idempotency_conflict" },
+  }) as const;
 
 /** Sets a provider's hours for a day, or for its weekday from that day on. */
 export async function executeDayHoursCommand(
@@ -172,15 +152,12 @@ export async function executeDayHoursCommand(
   const parsed = dayHoursCommandInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_command" };
   const { idempotencyKey, command } = parsed.data;
-  return answerCommand<DayHoursCommandOutcome>(
-    {
-      ...guard(actor, idempotencyKey),
-      intent: dayHoursIntent(actor, command),
-      reply: dayHoursCommandOutcomeSchema,
-      decide: async (state) => decideDay(state, command),
-    },
-    TROUBLE,
-  );
+  return answerWithCode({
+    ...guard(actor, idempotencyKey),
+    intent: dayHoursIntent(actor, command),
+    reply: dayHoursCommandOutcomeSchema,
+    decide: async (state) => decideDay(state, command),
+  });
 }
 
 /* Taking a change back. */
@@ -273,7 +250,7 @@ async function decideUndo(
   const current = practice.providers.find(({ id }) => id === providerId);
   if (current === undefined) return refuse("not_found");
   if (String(current.version) !== expectedVersion || changeVersion !== current.version) {
-    return stale(current.version);
+    return refuse("stale_version", current.version);
   }
 
   const isWeekly = scope === "weekday_from";
@@ -324,13 +301,10 @@ export async function undoDayHoursChange(
   const parsed = dayHoursUndoInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_command" };
   const { idempotencyKey, ...command } = parsed.data;
-  return answerCommand<DayHoursUndoOutcome>(
-    {
-      ...guard(actor, idempotencyKey),
-      intent: dayHoursUndoIntent(actor, command),
-      reply: dayHoursUndoOutcomeSchema,
-      decide: async (state) => decideUndo(state, command),
-    },
-    TROUBLE,
-  );
+  return answerWithCode({
+    ...guard(actor, idempotencyKey),
+    intent: dayHoursUndoIntent(actor, command),
+    reply: dayHoursUndoOutcomeSchema,
+    decide: async (state) => decideUndo(state, command),
+  });
 }

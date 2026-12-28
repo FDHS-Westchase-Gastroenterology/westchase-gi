@@ -11,8 +11,6 @@ import {
   timeRange,
 } from "@/platform/time/week-calendar";
 import { originLabel } from "@/portal/parts/request-record/record-sections";
-import { statusBadge } from "@/portal/screens/schedule/appointments/week-card-model";
-import type { StatusBadge } from "@/portal/screens/schedule/appointments/week-card-model";
 
 /* What the Schedule's patient record (issue #356) says: its visits in
    two groups, each visit's one line and the word on its right, the line
@@ -29,13 +27,12 @@ export interface VisitGroups {
 /** The visits split at the start of the practice's today. */
 export function visitGroups(
   visits: readonly PatientVisit[],
-  now: Readonly<Date> = new Date(),
+  today: string = practiceDate(new Date()),
 ): VisitGroups {
-  const today = practiceDate(now);
   const upcoming: PatientVisit[] = [];
   const earlier: PatientVisit[] = [];
   for (const visit of visits) {
-    if (practiceDate(new Date(visit.startsAt)) >= today) upcoming.push(visit);
+    if (visitDate(visit) >= today) upcoming.push(visit);
     else earlier.push(visit);
   }
   upcoming.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
@@ -44,8 +41,16 @@ export function visitGroups(
 }
 
 /** True when the visit is on the practice's today. */
-export function isToday(visit: Readonly<PatientVisit>, now: Readonly<Date> = new Date()): boolean {
-  return practiceDate(new Date(visit.startsAt)) === practiceDate(now);
+export function isToday(
+  visit: Readonly<PatientVisit>,
+  today: string = practiceDate(new Date()),
+): boolean {
+  return visitDate(visit) === today;
+}
+
+/** "Today", else "Tue, Oct 20". */
+function visitDay(visit: Readonly<PatientVisit>, today: string): string {
+  return isToday(visit, today) ? "Today" : cardDay(visit.startsAt);
 }
 
 /** The visit's practice date, the day the schedule moves to. */
@@ -54,9 +59,19 @@ export function visitDate(visit: Readonly<PatientVisit>): string {
 }
 
 /** "Today · 11:00 AM – 12:00 PM", "Tue, Oct 20 · 9:00 – 10:00 AM". */
-export function visitWhen(visit: Readonly<PatientVisit>, now: Readonly<Date> = new Date()): string {
-  const day = isToday(visit, now) ? "Today" : cardDay(visit.startsAt);
-  return `${day} · ${timeRange(visit.startsAt, visit.endsAt)}`;
+export function visitWhen(
+  visit: Readonly<PatientVisit>,
+  today: string = practiceDate(new Date()),
+): string {
+  return `${visitDay(visit, today)} · ${timeRange(visit.startsAt, visit.endsAt)}`;
+}
+
+/** "Today, 11:00 AM with Dr. Awad · Tampa": the patient's next visit, under the name. */
+export function nextVisit(
+  visit: Readonly<PatientVisit>,
+  today: string = practiceDate(new Date()),
+): string {
+  return `${visitDay(visit, today)}, ${practiceTime(visit.startsAt)} with ${shortName(visit.providerName)} · ${visit.locationName}`;
 }
 
 /** "Dr. Amir Awad · Tampa · Follow-up". */
@@ -75,46 +90,9 @@ const VISIT_WORD = {
 /** The word on a visit's right; today's visit offers its place on the schedule instead. */
 export function visitWord(
   visit: Readonly<PatientVisit>,
-  now: Readonly<Date> = new Date(),
+  today: string = practiceDate(new Date()),
 ): string | null {
-  return isToday(visit, now) ? null : VISIT_WORD[visit.status];
-}
-
-/** Where the patient stands, under the name. */
-type PatientStanding =
-  | { readonly kind: "visit"; readonly badge: StatusBadge; readonly text: string }
-  | { readonly kind: "request" }
-  | { readonly kind: "quiet"; readonly text: string };
-
-/** "11:00 AM with Dr. Awad · Tampa". */
-function atWith(visit: Readonly<PatientVisit>): string {
-  return `${practiceTime(visit.startsAt)} with ${shortName(visit.providerName)} · ${visit.locationName}`;
-}
-
-/**
- * Today's visit with its badge; else the next one; else the open request
- * the patient came in with; else when they were last seen.
- */
-export function patientStanding(
-  groups: Readonly<VisitGroups>,
-  openRequest: boolean,
-  now: Readonly<Date> = new Date(),
-): PatientStanding {
-  const next = groups.upcoming.at(0);
-  if (next !== undefined && isToday(next, now))
-    return { kind: "visit", badge: statusBadge(next.status), text: `Today, ${atWith(next)}` };
-  if (next !== undefined)
-    return {
-      kind: "visit",
-      badge: statusBadge(next.status),
-      text: `${cardDay(next.startsAt)}, ${atWith(next)}`,
-    };
-  if (openRequest) return { kind: "request" };
-  const last = groups.earlier.at(0);
-  return {
-    kind: "quiet",
-    text: last === undefined ? "No visits yet" : `Last visit · ${cardDay(last.startsAt)}`,
-  };
+  return isToday(visit, today) ? null : VISIT_WORD[visit.status];
 }
 
 /** "Not booked yet. Prefers either office, any time." — the request

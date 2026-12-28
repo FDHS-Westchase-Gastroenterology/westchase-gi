@@ -29,11 +29,7 @@ export interface ReviewFlyer {
   readonly assets: ReviewFlyerAssets;
 }
 
-interface ReviewFlyerAssets {
-  readonly png: ReviewFlyerAsset;
-  readonly svg: ReviewFlyerAsset;
-  readonly pdf: ReviewFlyerAsset;
-}
+type ReviewFlyerAssets = Readonly<Record<ReviewAssetKind, ReviewFlyerAsset>>;
 
 /** Which of a flyer's three files are on the server; a missing one is never offered. */
 export type FlyerFiles = Readonly<Record<ReviewAssetKind, boolean>>;
@@ -44,30 +40,16 @@ const CONTENT_TYPES = {
   pdf: "application/pdf",
 } as const satisfies Record<ReviewAssetKind, string>;
 
-function flyerAsset(
-  kind: ReviewAssetKind,
-  asset: Readonly<{ filename: string; sha256: string }>,
-): ReviewFlyerAsset {
-  return {
-    filename: asset.filename,
-    sha256: asset.sha256,
+function flyerAssets(
+  files: Readonly<Record<ReviewAssetKind, Pick<ReviewFlyerAsset, "filename" | "sha256">>>,
+): ReviewFlyerAssets {
+  const asset = (kind: ReviewAssetKind): ReviewFlyerAsset => ({
+    filename: files[kind].filename,
+    sha256: files[kind].sha256,
     kind,
     contentType: CONTENT_TYPES[kind],
-  };
-}
-
-function flyerAssets(
-  assets: Readonly<{
-    png: { filename: string; sha256: string };
-    svg: { filename: string; sha256: string };
-    pdf: { filename: string; sha256: string };
-  }>,
-): ReviewFlyerAssets {
-  return {
-    png: flyerAsset("png", assets.png),
-    svg: flyerAsset("svg", assets.svg),
-    pdf: flyerAsset("pdf", assets.pdf),
-  };
+  });
+  return { png: asset("png"), svg: asset("svg"), pdf: asset("pdf") };
 }
 
 const physicianById = new Map(physicians.map((provider) => [provider.id, provider]));

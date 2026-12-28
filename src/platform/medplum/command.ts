@@ -107,7 +107,7 @@ export interface Command<Answer> {
   readonly decide: (state: CommandState) => Promise<Decision<NoInfer<Answer>>>;
 }
 
-export interface CommandServices {
+interface CommandServices {
   readonly connect?: Connect;
   readonly operations?: OperationLedger;
   readonly now?: () => Date;
@@ -404,7 +404,7 @@ export async function runCommand<Answer>(
 }
 
 /** What a screen is told when a command has no answer of its own. */
-export interface Trouble<Answer> {
+interface Trouble<Answer> {
   /** It may have been saved. Sending it again with its key finds out. */
   readonly pending: Answer;
   /** Nothing was saved. */
@@ -427,6 +427,73 @@ export async function answerCommand<Answer>(
   }
 }
 
+/** What a command answers when it did nothing: why, and the version of a record that moved on. */
+export function failed<const Code extends string>(
+  code: Code,
+): { readonly ok: false; readonly code: Code };
+export function failed<const Code extends string>(
+  code: Code,
+  currentVersion: number,
+): { readonly ok: false; readonly code: Code; readonly currentVersion: string };
+export function failed<const Code extends string>(code: Code, currentVersion?: number) {
+  return {
+    ok: false as const,
+    code,
+    ...(currentVersion === undefined ? {} : { currentVersion: String(currentVersion) }),
+  };
+}
+
+/** Decides that nothing changes. */
+export function refuse<const Code extends string>(
+  code: Code,
+): { readonly refuse: { readonly ok: false; readonly code: Code } };
+export function refuse<const Code extends string>(
+  code: Code,
+  currentVersion: number,
+): {
+  readonly refuse: {
+    readonly ok: false;
+    readonly code: Code;
+    readonly currentVersion: string;
+  };
+};
+export function refuse<const Code extends string>(code: Code, currentVersion?: number) {
+  return { refuse: currentVersion === undefined ? failed(code) : failed(code, currentVersion) };
+}
+
+type FailureCode<Answer> = Extract<Answer, { readonly ok: false; readonly code: string }>["code"];
+/** A failure code whose bare `{ ok: false, code }` answer is valid on its own. */
+type SimpleFailureCode<Answer, Code extends string = FailureCode<Answer>> = Code extends string
+  ? { readonly ok: false; readonly code: Code } extends Answer
+    ? Code
+    : never
+  : never;
+
+/** A command that says why it did nothing with a code; its refusals name only that. */
+interface CodedCommand<Answer, Code extends string> extends Omit<Command<Answer>, "refusals"> {
+  readonly refusals: Readonly<Record<keyof Command<Answer>["refusals"], Code>>;
+}
+
+/** Carries out a command that answers with a code when it does nothing. */
+export async function answerWithCode<Answer>(
+  { refusals, ...command }: CodedCommand<Answer, NoInfer<SimpleFailureCode<Answer>>>,
+  services?: CommandServices,
+): Promise<
+  Answer | { readonly ok: false; readonly code: SimpleFailureCode<Answer> | keyof Trouble<Answer> }
+> {
+  return answerCommand<
+    | Answer
+    | { readonly ok: false; readonly code: SimpleFailureCode<Answer> | keyof Trouble<Answer> }
+  >(
+    {
+      ...command,
+      refusals: { forbidden: failed(refusals.forbidden), conflict: failed(refusals.conflict) },
+    },
+    { pending: failed("pending"), unavailable: failed("unavailable") },
+    services,
+  );
+}
+
 /** The outcome is proven, so a handle that cannot be removed only expires later. */
 async function forget(operations: OperationLedger, handle: string): Promise<void> {
   await operations.settle(handle).catch(() => {
@@ -434,7 +501,7 @@ async function forget(operations: OperationLedger, handle: string): Promise<void
   });
 }
 
-export type OperationStatus = "committed" | "not-found" | "pending";
+type OperationStatus = "committed" | "not-found" | "pending";
 
 /** What became of a command, for the person who sent it: whether its receipt is there. */
 export async function operationStatus(

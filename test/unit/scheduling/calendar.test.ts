@@ -21,6 +21,7 @@ import {
   addProvider,
   addType,
   bookVisit,
+  cancelVisit,
   setClock,
   startPractice,
   visitCommand,
@@ -296,12 +297,7 @@ void describe("the Schedule's reads", () => {
 
   void it("shows a cancelled visit's time as open again", async () => {
     const id = await visit("09:00");
-    await visitCommand(practice, {
-      kind: "cancel",
-      id,
-      expectedVersion: "1",
-      reason: "No longer needed",
-    });
+    await cancelVisit(practice, id);
     const day = await readDay(practice.admin, DAY, practice.reader);
     assert.ok(day.ok);
     assert.deepEqual([day.providers[0].appointments, day.providers[0].openCount], [[], 3]);

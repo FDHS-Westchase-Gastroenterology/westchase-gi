@@ -3,28 +3,13 @@ import type {
   ContactCompletionResult,
   ContactOutcome,
   RequestState,
-  WorkflowCommandKind,
 } from "@/domains/requests/contract/workflow";
 import { CONTACT_COMPLETION_REASON } from "@/domains/requests/contract/workflow";
 
+import type { Decision, RequestWork } from "./request-task";
+
 /* What a decision does to a request, and which decisions a request takes. Every way a request can
    change goes through `workAfter`: the card, a visit booked, moved or cancelled for it, and Undo. */
-
-/** Where a request stands. Each state holds exactly the fields that belong to it. */
-export interface RequestWork {
-  readonly state: RequestState;
-  readonly callAgainAt: string | null;
-  readonly bookingConfirmedAt: string | null;
-  /** When the appointment is. Null while booked means the time is unknown, never "no visit". */
-  readonly appointmentAt: string | null;
-  readonly closedAt: string | null;
-  readonly closureReason: ClosureReason | null;
-  /** What the portal before this one called the closure, kept as it was. */
-  readonly closureDisposition: string | null;
-  readonly closureProvenance: string | null;
-  /** A closure from before reasons existed, which staff still have to classify. */
-  readonly legacyReviewRequired: boolean;
-}
 
 export const NEW_WORK: RequestWork = {
   state: "new",
@@ -55,25 +40,6 @@ export type RequestChange =
   | { readonly command: "classify_legacy_closure"; readonly as: StaffClosure | "booked" }
   | { readonly command: "undo_latest_transition"; readonly decisionId: string };
 
-/** One decision a request has taken, in the order they were taken. */
-export interface RequestDecision {
-  readonly id: string;
-  readonly command: WorkflowCommandKind;
-  readonly from: RequestState;
-  readonly to: RequestState;
-  readonly reason: string | null;
-  readonly callAgainAt: string | null;
-  readonly appointmentAt: string | null;
-  /** The decision this one undid. */
-  readonly undoes: string | null;
-  readonly provenance: "legacy_review" | "migration" | "staff";
-  /** The request's version once it was taken. */
-  readonly version: number;
-  /** Where the request stood before, which is what Undo puts back. */
-  readonly prior: RequestWork;
-  readonly at: string;
-}
-
 const UNDO_WINDOW_MS = 15 * 60_000;
 
 /** Whether the fields a request holds are the ones its state calls for. */
@@ -100,7 +66,7 @@ export function isWhole(work: RequestWork): boolean {
 }
 
 type Refusal = "invalid_command" | "undo_unavailable";
-export type Applied =
+type Applied =
   | { readonly refuse: Refusal }
   | { readonly work: RequestWork; readonly reason: string | null };
 
@@ -115,10 +81,10 @@ const CLOSURES: Readonly<Record<RequestState, readonly StaffClosure[]>> = {
   closed: [],
 };
 
-export interface Standing {
+interface Standing {
   readonly work: RequestWork;
   readonly version: number;
-  readonly decisions: readonly RequestDecision[];
+  readonly decisions: readonly Decision[];
 }
 
 function undone({ version, decisions }: Standing, decisionId: string, at: string): Applied {

@@ -11,7 +11,7 @@ import {
   MenuRadioGroup as MenuRadioGroupPrimitive,
   MenuRadioItem as MenuRadioItemPrimitive,
   MenuSeparator as MenuSeparatorPrimitive,
-  MenuTrigger as MenuTriggerPrimitive,
+  MenuTrigger,
 } from "@ui-sdk/react/menu";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
@@ -20,7 +20,9 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { Check } from "@/design/icons";
 
-import { KeyedPopup, useInstant, useKeyedPopup } from "./keyed-popup";
+import { classed } from "./classed";
+import { useInstant } from "./keyed-popup";
+import { keyedRoot } from "./keyed-root";
 
 /*
  * A pull-down menu: a short list of choices opened from a button, such as
@@ -42,39 +44,26 @@ import { KeyedPopup, useInstant, useKeyedPopup } from "./keyed-popup";
  * (`render={<a … />}`). It wears the item's row and closes the menu when
  * chosen, like every other item.
  *
- * Motion is its own axis. `wgi` (default): the popover temperament — grows from the
+ * Motion: the popover temperament — grows from the
  * trigger at scale(0.95) with opacity on the staff home's base beat and
  * leaves on the fast one, both on --motion-standard; `data-instant` (the
  * keyboard acted, keyed-popup) skips it. Reduced motion: the blanket reset
  * in globals.css, so it appears and leaves at once.
  */
-const menuVariants = cva(
-  [
-    // Geometry: at least the trigger's width, scrolling if the window is short
-    "flex max-h-(--available-height) min-w-(--anchor-width) flex-col gap-0.5 overflow-y-auto rounded-[12px] p-1.5",
-    "outline-none",
-    // Paper: white on a line edge with the popover shadow
-    "border border-slate-200 bg-white text-ink shadow-popover",
-  ],
-  {
-    variants: {
-      motion: {
-        wgi: [
-          "origin-(--transform-origin) transition-[transform,opacity]",
-          "duration-(--motion-base-duration) ease-(--motion-standard)",
-          "data-starting-style:[transform:scale(0.95)] data-starting-style:opacity-0",
-          "data-ending-style:[transform:scale(0.95)] data-ending-style:opacity-0",
-          "data-ending-style:duration-(--motion-fast-duration)",
-          "data-instant:duration-0",
-        ],
-        none: "",
-      },
-    },
-    defaultVariants: {
-      motion: "wgi",
-    },
-  },
-);
+const menuClasses = [
+  // Geometry: at least the trigger's width, scrolling if the window is short
+  "flex max-h-(--available-height) min-w-(--anchor-width) flex-col gap-0.5 overflow-y-auto rounded-[12px] p-1.5",
+  "outline-none",
+  // Paper: white on a line edge with the popover shadow
+  "border border-slate-200 bg-white text-ink shadow-popover",
+  // Motion
+  "origin-(--transform-origin) transition-[transform,opacity]",
+  "duration-(--motion-base-duration) ease-(--motion-standard)",
+  "data-starting-style:[transform:scale(0.95)] data-starting-style:opacity-0",
+  "data-ending-style:[transform:scale(0.95)] data-ending-style:opacity-0",
+  "data-ending-style:duration-(--motion-fast-duration)",
+  "data-instant:duration-0",
+];
 
 const itemClasses = [
   "relative flex min-h-9 cursor-default items-center gap-2.5 rounded-[8px] py-1.5 pr-2.5 pl-2",
@@ -84,57 +73,30 @@ const itemClasses = [
   "[&_svg]:pointer-events-none [&_svg]:shrink-0",
 ];
 
-function Menu({
-  onOpenChange,
-  onOpenChangeComplete,
-  onPayloadChange,
-  ...props
-}: ComponentProps<typeof MenuPrimitive>) {
-  const { keyed, handlers } = useKeyedPopup({
-    onOpenChange,
-    onOpenChangeComplete,
-    onPayloadChange,
-  });
-  return (
-    <KeyedPopup value={keyed}>
-      <MenuPrimitive {...props} {...handlers} />
-    </KeyedPopup>
-  );
-}
-
-function MenuTrigger(props: ComponentProps<typeof MenuTriggerPrimitive>) {
-  return <MenuTriggerPrimitive {...props} />;
-}
+const Menu = keyedRoot(MenuPrimitive);
 
 function MenuContent({
   className,
-  motion = "wgi",
   sideOffset = 6,
   ...props
-}: ComponentProps<typeof MenuContentPrimitive> & VariantProps<typeof menuVariants>) {
+}: ComponentProps<typeof MenuContentPrimitive>) {
   const instant = useInstant();
   return (
     <MenuContentPrimitive
       sideOffset={sideOffset}
-      className={cn(menuVariants({ motion }), className)}
+      className={cn(menuClasses, className)}
       {...instant}
       {...props}
     />
   );
 }
 
-function MenuGroup({ className, ...props }: ComponentProps<typeof MenuGroupPrimitive>) {
-  return <MenuGroupPrimitive className={cn("flex flex-col gap-0.5", className)} {...props} />;
-}
+const MenuGroup = classed(MenuGroupPrimitive, "flex flex-col gap-0.5");
 
-function MenuGroupLabel({ className, ...props }: ComponentProps<typeof MenuGroupLabelPrimitive>) {
-  return (
-    <MenuGroupLabelPrimitive
-      className={cn("px-2.5 pt-1.5 pb-1 text-[0.75rem] leading-4 text-muted-ink", className)}
-      {...props}
-    />
-  );
-}
+const MenuGroupLabel = classed(
+  MenuGroupLabelPrimitive,
+  "px-2.5 pt-1.5 pb-1 text-[0.75rem] leading-4 text-muted-ink",
+);
 
 const menuItemVariants = cva(itemClasses, {
   variants: {
@@ -188,14 +150,7 @@ function MenuCheckboxItem({
   );
 }
 
-function MenuRadioGroup<Value extends string = string>({
-  className,
-  ...props
-}: ComponentProps<typeof MenuRadioGroupPrimitive<Value>>) {
-  return (
-    <MenuRadioGroupPrimitive<Value> className={cn("flex flex-col gap-0.5", className)} {...props} />
-  );
-}
+const MenuRadioGroup = classed(MenuRadioGroupPrimitive, "flex flex-col gap-0.5");
 
 function MenuRadioItem({
   className,
@@ -213,11 +168,7 @@ function MenuRadioItem({
   );
 }
 
-function MenuSeparator({ className, ...props }: ComponentProps<typeof MenuSeparatorPrimitive>) {
-  return (
-    <MenuSeparatorPrimitive className={cn("h-px shrink-0 bg-slate-200", className)} {...props} />
-  );
-}
+const MenuSeparator = classed(MenuSeparatorPrimitive, "h-px shrink-0 bg-slate-200");
 
 export {
   Menu,

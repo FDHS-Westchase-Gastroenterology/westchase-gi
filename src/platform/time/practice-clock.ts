@@ -7,6 +7,7 @@ import { addDays, noon } from "./week-calendar";
 export const MINUTE_MS = 60_000;
 export const DAY_MINUTES = 1440;
 export const HOUR_MS = 60 * MINUTE_MS;
+export const DAY_MS = 24 * HOUR_MS;
 
 const wall = new Intl.DateTimeFormat("en-US", {
   timeZone: PRACTICE_TIME_ZONE,
@@ -39,7 +40,7 @@ function offsetAt(instant: number): number {
 /** An instant as records and answers carry it. */
 export const isoAt = (instant: number) => new Date(instant).toISOString();
 
-export interface WallTime {
+interface WallTime {
   readonly date: string;
   /** Minutes since the clock showed midnight. */
   readonly minute: number;

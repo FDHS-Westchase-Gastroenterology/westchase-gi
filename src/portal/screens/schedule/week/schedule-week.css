@@ -72,12 +72,7 @@
   align-items: center;
   gap: 8px;
   padding: 0 4px 0 0;
-  border: 0;
   border-radius: 8px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
   cursor: pointer;
   transition:
     background-color var(--motion-fast-duration) var(--motion-standard),
@@ -89,17 +84,12 @@
   background-color: var(--wgi-hover);
 }
 
-.wgi-week-trigger:active {
-  transform: scale(0.98);
-}
-
 .wgi-week-trigger-chevron {
   flex: none;
   color: var(--wgi-muted-ink);
 }
 
 .wgi-week-subtitle {
-  margin: 0;
   color: var(--wgi-muted-ink);
   font-size: 0.9375rem;
   line-height: normal;
@@ -113,7 +103,6 @@
 }
 
 .wgi-week-range {
-  margin: 0;
   color: var(--wgi-muted-ink);
   font-size: 1.125rem;
   font-weight: 600;
@@ -121,7 +110,6 @@
 }
 
 .wgi-schedule-message {
-  margin: 0;
   padding: 3rem 0;
   color: var(--wgi-muted-ink);
   text-align: center;
@@ -155,7 +143,6 @@
   z-index: 2;
   top: 0;
   height: var(--week-head);
-  box-sizing: border-box;
   flex: none;
   background: var(--wgi-surface);
 }
@@ -266,9 +253,7 @@
 
 .wgi-week-day-date:focus-visible {
   outline: none;
-  box-shadow:
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+  box-shadow: var(--portal-focus-ring);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -334,7 +319,6 @@
   display: inline-block;
   overflow: hidden;
   max-width: 100%;
-  box-sizing: border-box;
   margin: -4px 0;
   padding: 4px 6px;
   border-radius: 4px;
@@ -401,23 +385,15 @@
   left: 4px;
   display: flex;
   height: calc(var(--height) * var(--week-minute) - 4px);
-  box-sizing: border-box;
   overflow: hidden;
   padding: 0 8px;
-  border: 0;
   border-radius: 6px;
-  font: inherit;
   text-align: left;
   cursor: pointer;
   transition:
     background-color var(--motion-fast-duration) var(--motion-standard),
     border-color var(--motion-fast-duration) var(--motion-standard),
     transform var(--motion-fast-duration) var(--motion-standard);
-}
-
-.wgi-week-cell:active,
-.wgi-week-open:active {
-  transform: scale(0.98);
 }
 
 .wgi-week-grid[data-compare] :is(.wgi-week-cell, .wgi-week-open) {
@@ -580,23 +556,19 @@
 /* The portal's focus ring, on the cell's own corners. */
 .wgi-schedule :is(.wgi-week-cell, .wgi-week-open, .wgi-week-trigger):focus-visible {
   outline: none;
-  box-shadow:
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+  box-shadow: var(--portal-focus-ring);
 }
 
 .wgi-week-cell:is([data-state="upcoming"], [data-state="here"]):focus-visible {
   box-shadow:
     inset 3px 0 var(--color-navy-600),
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+    var(--portal-focus-ring);
 }
 
 .wgi-week-cell[data-state="here"]:focus-visible {
   box-shadow:
     inset 3px 0 var(--color-teal-600),
-    0 0 0 2px var(--portal-surface, #fff),
-    0 0 0 4px var(--color-teal);
+    var(--portal-focus-ring);
 }
 
 /* Open times: a dashed mint edge and a plus disc; pointed at, the edge
@@ -711,7 +683,6 @@
 .wgi-week-card {
   width: 21.25rem;
   max-width: calc(100vw - 1.5rem);
-  box-sizing: border-box;
   padding: 16px 18px;
   border-radius: 16px;
   background: #fff;
@@ -761,7 +732,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0;
   color: var(--wgi-muted-ink);
   font-size: 0.8125rem;
   line-height: normal;
@@ -772,8 +742,6 @@
   flex-direction: column;
   gap: 6px;
   margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
   color: var(--wgi-name-ink);
   font-size: 0.875rem;
   line-height: normal;
@@ -889,7 +857,6 @@
   height: 33px;
   place-items: center;
   margin-left: auto;
-  border: 0;
   border-radius: 8px;
   background: #fff;
   box-shadow: inset 0 0 0 1px var(--wgi-cmd-stroke);
@@ -902,10 +869,6 @@
 
 .wgi-week-card-more[data-open] {
   background: var(--color-slate-100);
-}
-
-.wgi-week-card-more:active {
-  transform: scale(0.98);
 }
 
 /* Open full record sits under a hairline that runs edge to edge: 16 below
@@ -930,7 +893,6 @@
   padding: 0;
   line-height: normal;
   border: 0;
-  background: none;
   color: var(--wgi-link-ink);
   font: inherit;
   font-size: 0.875rem;
@@ -966,19 +928,16 @@
 }
 
 .wgi-week-card-quiet {
-  margin: 0;
   color: var(--wgi-muted-ink);
   font-size: 0.8125rem;
 }
 
 .wgi-week-card-nofit {
-  margin: 0;
   color: var(--color-amber-800);
   font-size: 0.75rem;
 }
 
 .wgi-week-card-error {
-  margin: 0;
   color: var(--color-coral-700);
   font-size: 0.8125rem;
 }
@@ -997,7 +956,6 @@
 }
 
 .wgi-week-card-sub {
-  margin: 0;
   color: var(--wgi-muted-ink);
   font-size: 0.8125rem;
   line-height: normal;
@@ -1018,7 +976,6 @@
 .wgi-week-card-warn {
   display: flex;
   gap: 8px;
-  margin: 0;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--color-coral-100);
   color: var(--color-coral-700);
@@ -1166,11 +1123,6 @@
   font-weight: 600;
 }
 
-.wgi-week-card-time:active,
-.wgi-week-card-patient:active {
-  transform: scale(0.98);
-}
-
 /* The patient the arrows or the pointer rest on (ui/combobox). Focus
    stays in the search, so the row carries the visible mark: the hover
    tint, edged in teal ink. */
@@ -1206,7 +1158,6 @@
   flex-direction: column;
   gap: 4px;
   max-height: 12rem;
-  margin: 0;
   overflow-y: auto;
   padding: 2px;
 }
@@ -1230,7 +1181,6 @@
 }
 
 .wgi-week-card-chosen {
-  margin: 0;
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--wgi-band);

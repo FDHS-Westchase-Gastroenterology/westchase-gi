@@ -2,33 +2,68 @@ import { z } from "zod";
 
 import { appointmentStatusSchema } from "@/domains/scheduling/contract/commands";
 import { VISIT_COMMANDS } from "@/domains/scheduling/contract/read-contracts";
-import type { VisitRecord, VisitStatus } from "@/domains/scheduling/server/model";
 import { MedplumFailure } from "@/platform/medplum/failure";
-import {
-  booleanIn,
-  codeOf,
-  extBoolean,
-  extCode,
-  extensionOf,
-  extGroup,
-  extInstant,
-  extInteger,
-  extString,
-  idFrom,
-  instantIn,
-  integerIn,
-  otherExtensions,
-  refTo,
-  stringIn,
-} from "@/platform/medplum/fhir";
+import { idFrom, isoOf, refTo } from "@/platform/medplum/fhir";
 import type { Appointment, Stored } from "@/platform/medplum/fhir";
-import { extensionUrl } from "@/platform/medplum/names";
-import { authorIn, authorRef } from "@/platform/session/member";
+import {
+  code,
+  fields,
+  flag,
+  group,
+  instant,
+  integer,
+  native,
+  orNull,
+  text,
+  version,
+  whole,
+} from "@/platform/medplum/record-fields";
+import type { RecordOf } from "@/platform/medplum/record-fields";
+import { author } from "@/platform/session/member";
 
 import { serviceIn, serviceType } from "./scheduling-parameters";
 
 /* A visit as an `Appointment`. Every version says which command made it, so the server's own
    history is the visit's history and Undo can find the exact state before. */
+
+/** A visit, with the timing it was booked under. */
+const visitFields = fields({
+  patientId: native(z.string()),
+  providerId: native(z.string()),
+  officeId: native(z.string()),
+  typeId: native(z.string()),
+  status: native(appointmentStatusSchema),
+  startsAt: native(z.iso.datetime()),
+  endsAt: native(z.iso.datetime()),
+  createdAt: native(z.iso.datetime()),
+  durationMinutes: native(z.int().positive()),
+  bufferBeforeMinutes: integer("buffer-before", z.int().nonnegative()),
+  bufferAfterMinutes: integer("buffer-after", z.int().nonnegative()),
+  /** Why it was moved or cancelled. */
+  reason: orNull(text("visit-reason", z.string())),
+  /** The request it was booked from. */
+  requestId: native(z.string().nullable()),
+  /** Whether that request moves with it. Visits from before that rule leave theirs alone. */
+  requestManaged: flag("request-managed"),
+  version: version("record-version"),
+  /** The command that left it as it is. */
+  change: group(
+    "record-change",
+    fields({
+      /** The name its receipt goes by. */
+      id: text("id", z.uuid()),
+      command: code("command", z.enum(VISIT_COMMANDS)),
+      at: instant("at"),
+      by: author("by"),
+      /** The change this one undid. */
+      undoes: orNull(text("undoes", z.string())),
+      /** The version it gave the request it was booked from. */
+      requestVersion: orNull(integer("request-version", z.int())),
+    }),
+  ),
+});
+export type VisitRecord = RecordOf<typeof visitFields>;
+export type VisitStatus = VisitRecord["status"];
 
 export interface Visit extends VisitRecord {
   readonly id: string;
@@ -54,21 +89,12 @@ export const HELD_STATUSES = Object.entries(STATUSES)
 export const inStatuses = (statuses: readonly VisitStatus[]) =>
   statuses.map((status) => STATUSES[status]).join(",");
 
-const OWN = [
-  "buffer-before",
-  "buffer-after",
-  "visit-reason",
-  "request-managed",
-  "record-version",
-  "record-change",
-] as const;
-
 export function toAppointment(
   visit: VisitRecord,
   { serviceId, slotIds }: { readonly serviceId: string; readonly slotIds: readonly string[] },
   current?: Appointment,
 ): Appointment {
-  const { change, requestId, reason } = visit;
+  const { requestId, reason } = visit;
   const {
     slot: _slot,
     cancelationReason: _reason,
@@ -93,50 +119,10 @@ export function toAppointment(
       { actor: refTo("Practitioner", visit.providerId), status: "accepted" },
       { actor: refTo("Location", visit.officeId), status: "accepted" },
     ],
-    extension: [
-      ...otherExtensions(current, OWN),
-      ...extInteger("buffer-before", visit.bufferBeforeMinutes),
-      ...extInteger("buffer-after", visit.bufferAfterMinutes),
-      ...extString("visit-reason", isCancelled ? null : reason),
-      ...extBoolean("request-managed", visit.requestManaged ? true : null),
-      ...extInteger("record-version", visit.version),
-      extGroup("record-change", [
-        ...extString("id", change.id),
-        ...extCode("command", change.command),
-        ...extInstant("at", change.at),
-        { url: extensionUrl("by"), valueReference: authorRef(change.by) },
-        ...extString("undoes", change.undoes),
-        ...extInteger("request-version", change.requestVersion),
-      ]),
-    ],
+    // A cancelled visit gives its reason in FHIR's own element.
+    extension: visitFields.write({ ...visit, reason: isCancelled ? null : reason }, current),
   };
 }
-
-const visitSchema = z.object({
-  patientId: z.string(),
-  providerId: z.string(),
-  officeId: z.string(),
-  typeId: z.string(),
-  status: appointmentStatusSchema,
-  startsAt: z.iso.datetime(),
-  endsAt: z.iso.datetime(),
-  durationMinutes: z.int().positive(),
-  bufferBeforeMinutes: z.int().nonnegative(),
-  bufferAfterMinutes: z.int().nonnegative(),
-  version: z.int().positive(),
-  createdAt: z.iso.datetime(),
-  change: z.object({
-    id: z.uuid(),
-    command: z.enum(VISIT_COMMANDS),
-    at: z.iso.datetime(),
-    by: z.union([z.object({ id: z.string() }), z.object({ email: z.string() })]),
-    undoes: z.string().nullable(),
-    requestVersion: z.int().nullable(),
-  }),
-});
-
-const isoOf = (instant: string | undefined) =>
-  instant === undefined ? null : new Date(instant).toISOString();
 
 /** A visit's record once the request it was booked from is no longer its patient's. */
 export function withoutRequest({ resource }: Visit): Appointment {
@@ -149,8 +135,9 @@ export function fromAppointment(resource: Stored<Appointment>): Visit {
   const actor = (type: "Location" | "Patient" | "Practitioner") =>
     resource.participant.map((one) => idFrom(one.actor, type)).find((id) => id !== null);
   const service = resource.serviceType?.map((concept) => serviceIn(concept)).at(0) ?? null;
-  const change = extensionOf(resource, "record-change");
-  const parsed = visitSchema.safeParse({
+  const found = visitFields.read(resource);
+  const visit = whole(visitFields.schema, {
+    ...found,
     patientId: actor("Patient"),
     providerId: actor("Practitioner"),
     officeId: actor("Location"),
@@ -158,32 +145,18 @@ export function fromAppointment(resource: Stored<Appointment>): Visit {
     status: Object.entries(STATUSES).find(([, status]) => status === resource.status)?.[0],
     startsAt: isoOf(resource.start),
     endsAt: isoOf(resource.end),
-    durationMinutes: resource.minutesDuration,
-    bufferBeforeMinutes: integerIn(resource, "buffer-before"),
-    bufferAfterMinutes: integerIn(resource, "buffer-after"),
-    version: integerIn(resource, "record-version"),
     createdAt: isoOf(resource.created),
-    change: {
-      id: stringIn(change, "id"),
-      command: codeOf(change, "command"),
-      at: instantIn(change, "at"),
-      by: authorIn(extensionOf(change, "by")?.valueReference),
-      undoes: stringIn(change, "undoes"),
-      requestVersion: integerIn(change, "request-version"),
-    },
-  });
-  if (!parsed.success || service?.officeId !== parsed.data.officeId) {
-    throw new MedplumFailure("integrity");
-  }
-  const slotIds = (resource.slot ?? []).map((slot) => idFrom(slot, "Slot"));
-  return {
-    ...parsed.data,
-    id: resource.id,
-    reason: resource.cancelationReason?.text ?? stringIn(resource, "visit-reason"),
+    durationMinutes: resource.minutesDuration,
+    reason: resource.cancelationReason?.text ?? found.reason,
     requestId:
       resource.supportingInformation?.map((one) => idFrom(one, "Task")).find((id) => id !== null) ??
       null,
-    requestManaged: booleanIn(resource, "request-managed") === true,
+  });
+  if (service?.officeId !== visit.officeId) throw new MedplumFailure("integrity");
+  const slotIds = (resource.slot ?? []).map((slot) => idFrom(slot, "Slot"));
+  return {
+    ...visit,
+    id: resource.id,
     slotIds: slotIds.filter((id) => id !== null),
     resource,
   };

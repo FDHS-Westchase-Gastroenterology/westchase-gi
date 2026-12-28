@@ -11,7 +11,7 @@ import { readTechnicalRecord } from "@/domains/activity/server/technical-record"
 import { addRecipient } from "@/domains/notifications/server/recipients";
 import type { PatientCommandInput } from "@/domains/patients/contract";
 import { executePatientCommand } from "@/domains/patients/server/commands";
-import { addNote, executeRequestCommand } from "@/domains/requests/server/commands";
+import { addNote } from "@/domains/requests/server/commands";
 import type { SettingsCommand } from "@/domains/scheduling/contract/settings-contracts";
 import {
   executeDayHoursCommand,
@@ -27,6 +27,7 @@ import {
   phraseActivityRow,
 } from "@/portal/screens/activity/activity-model";
 
+import { failing } from "../../support/medplum";
 import type { TestStaff } from "../../support/medplum";
 import {
   addPatient,
@@ -38,7 +39,7 @@ import {
   visitCommand,
 } from "../../support/practice";
 import type { AppointmentCommand, TestPractice } from "../../support/practice";
-import { takeRequest } from "../../support/requests";
+import { decideRequest, NOT_ACTIONABLE, takeRequest } from "../../support/requests";
 
 /* One busy morning at a fictional practice, and what everybody on its staff can then read of it.
    Nothing here changes the morning, so every test reads the same log. */
@@ -212,13 +213,7 @@ void describe("the activity log", () => {
       note: "Fictional words nobody may find in the log",
     });
     next();
-    const closed = await executeRequestCommand(robin, {
-      requestId: request,
-      expectedVersion: "1",
-      idempotencyKey: randomUUID(),
-      command: { kind: "close_request", reason: "not_actionable" },
-    });
-    assert.ok(closed.ok, JSON.stringify(closed));
+    await decideRequest(robin, request, NOT_ACTIONABLE);
     await patientCommand({
       kind: "link_request",
       patientId: nunez,
@@ -535,11 +530,7 @@ void describe("the activity log", () => {
     assert.deepEqual(await asked({ limit: 0 }), invalid);
     assert.deepEqual(await asked({ filters: { from: "2027-01-05", to: "2027-01-04" } }), invalid);
     assert.deepEqual(await asked({ filters: { query: "a b c d e f g h i" } }), invalid);
-    practice.medplum.interfere(async (sent, forward) =>
-      sent.url.includes("/AuditEvent")
-        ? Response.json({ resourceType: "OperationOutcome" }, { status: 503 })
-        : forward(),
-    );
+    practice.medplum.interfere(failing(({ url }) => url.includes("/AuditEvent")));
     try {
       const unavailable = { ok: false, code: "unavailable" };
       assert.deepEqual(await asked({}), unavailable);

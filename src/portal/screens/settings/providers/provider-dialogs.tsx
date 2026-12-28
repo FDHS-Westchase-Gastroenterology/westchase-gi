@@ -4,13 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
-import {
-  Select,
-  SelectContent,
-  SelectOptions,
-  SelectTrigger,
-  SelectValue,
-} from "@/design/ui/select";
+import { OptionSelect } from "@/design/ui/select";
 import type {
   SettingsLocation,
   SettingsProvider,
@@ -19,9 +13,8 @@ import { hoursByDays, placeName, settingsFailureMessage } from "@/domains/schedu
 import { dayHref } from "@/portal/parts/shell/schedule-links";
 import { RetireDialog } from "@/portal/screens/settings/shared/retire-dialog";
 import {
+  EditorSheet,
   SettingsError,
-  SettingsSheet,
-  SheetActions,
   TextField,
 } from "@/portal/screens/settings/shared/settings-dialog";
 import { useLeaveAddress } from "@/portal/screens/settings/shared/settings-hooks";
@@ -43,46 +36,29 @@ export function AddProviderDialog({
   const [name, setName] = useState("");
   const [credentials, setCredentials] = useState("");
   const [locationId, setLocationId] = useState(() => locations.at(0)?.id ?? "");
-  const [pending, setPending] = useState(false);
   const location = locations.find((place) => place.id === locationId);
   const week = officeWeek(location);
   const valid = name.trim() !== "" && location !== undefined;
-  const places = locations.map((place) => ({ value: place.id, label: placeName(place) }));
 
   async function add() {
-    if (!valid) return;
-    setPending(true);
-    try {
-      const outcome = await send({
-        kind: "add_provider",
-        name: name.trim(),
-        credentials: credentials.trim() === "" ? null : credentials.trim(),
-        hours: week,
-      });
-      if (outcome.ok) leave({ provider: outcome.id });
-    } finally {
-      setPending(false);
-    }
+    const outcome = await send({
+      kind: "add_provider",
+      name: name.trim(),
+      credentials: credentials.trim() === "" ? null : credentials.trim(),
+      hours: week,
+    });
+    if (outcome.ok) leave({ provider: outcome.id });
   }
 
   return (
-    <SettingsSheet
+    <EditorSheet
       title="Add provider"
       testId="add-provider-dialog"
-      busy={pending}
-      onClose={() => {
-        leave();
-      }}
-      onSubmit={() => {
-        void add();
-      }}
-      footer={
-        <SheetActions
-          busy={pending}
-          valid={valid}
-          submitLabel={pending ? "Adding…" : "Add provider"}
-        />
-      }
+      valid={valid}
+      submitLabel="Add provider"
+      busyLabel="Adding…"
+      onClose={leave}
+      onSubmit={add}
     >
       <FieldGroup>
         <TextField
@@ -105,20 +81,11 @@ export function AddProviderDialog({
         />
         <Field>
           <FieldLabel>Works at</FieldLabel>
-          <Select
-            items={places}
+          <OptionSelect
+            items={locations.map((place) => ({ value: place.id, label: placeName(place) }))}
             value={locationId}
-            onValueChange={(next) => {
-              if (next !== null) setLocationId(next);
-            }}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectOptions items={places} />
-            </SelectContent>
-          </Select>
+            onChange={setLocationId}
+          />
           <FieldDescription>
             {week.length === 0
               ? "That office has no weekday hours, so they start with none."
@@ -126,7 +93,7 @@ export function AddProviderDialog({
           </FieldDescription>
         </Field>
       </FieldGroup>
-    </SettingsSheet>
+    </EditorSheet>
   );
 }
 
@@ -142,12 +109,9 @@ export function ProfileDialog({
   const [name, setName] = useState(provider.name);
   const [credentials, setCredentials] = useState(provider.credentials ?? "");
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const valid = name.trim() !== "";
 
   async function save() {
-    if (!valid) return;
-    setPending(true);
     setError(null);
     const command = {
       kind: "set_provider_profile",
@@ -155,41 +119,33 @@ export function ProfileDialog({
       expectedVersion: provider.profileVersion,
       bookable: provider.bookable,
     } as const;
-    try {
-      const outcome = await send(
-        {
-          ...command,
-          name: name.trim(),
-          credentials: credentials.trim() === "" ? null : credentials.trim(),
+    const outcome = await send(
+      {
+        ...command,
+        name: name.trim(),
+        credentials: credentials.trim() === "" ? null : credentials.trim(),
+      },
+      {
+        quiet: true,
+        undo: {
+          headline: `${name.trim()} saved`,
+          detail: null,
+          inverse: { ...command, name: provider.name, credentials: provider.credentials },
         },
-        {
-          quiet: true,
-          undo: {
-            headline: `${name.trim()} saved`,
-            detail: null,
-            inverse: { ...command, name: provider.name, credentials: provider.credentials },
-          },
-        },
-      );
-      if (outcome.ok) onClose();
-      else setError(settingsFailureMessage(outcome.code));
-    } finally {
-      setPending(false);
-    }
+      },
+    );
+    if (outcome.ok) onClose();
+    else setError(settingsFailureMessage(outcome.code));
   }
 
   return (
-    <SettingsSheet
+    <EditorSheet
       title="Name and credentials"
       testId="provider-profile-dialog"
-      busy={pending}
+      valid={valid}
+      submitLabel="Save"
       onClose={onClose}
-      onSubmit={() => {
-        void save();
-      }}
-      footer={
-        <SheetActions busy={pending} valid={valid} submitLabel={pending ? "Saving…" : "Save"} />
-      }
+      onSubmit={save}
     >
       <FieldGroup>
         <TextField
@@ -212,7 +168,7 @@ export function ProfileDialog({
         />
         <SettingsError message={error} />
       </FieldGroup>
-    </SettingsSheet>
+    </EditorSheet>
   );
 }
 

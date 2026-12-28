@@ -19,7 +19,8 @@ import { sendPortalEmail } from "@/platform/email/email-provider";
 import { portalUrl } from "@/platform/http/portal-url";
 import type { Json, JsonObject } from "@/platform/json";
 import { connectAs } from "@/platform/medplum/clients";
-import { answerCommand } from "@/platform/medplum/command";
+import { answerCommand, answerWithCode, refuse } from "@/platform/medplum/command";
+import { intentOf } from "@/platform/medplum/command-signature";
 import { FhirReader } from "@/platform/medplum/search";
 import { assertAdmin } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
@@ -99,41 +100,32 @@ async function changeList(
   action: { readonly name: string; readonly effect: "C" | "D" | "U"; readonly input: JsonObject },
   edit: (recipients: readonly StoredRecipient[], at: string) => Edit,
 ): Promise<Change> {
-  return answerCommand(
-    {
-      identity: "settings",
-      family: "recipients",
-      actor: { kind: "staff", id: actor.id },
-      key: randomUUID(),
-      intent: {
-        signing: { label: "recipient-command" },
-        fields: () => ({ actorId: actor.id, action: action.name, command: action.input }),
-      },
-      reply: changeSchema,
-      allow: (member) => member?.role === "admin",
-      refusals: {
-        forbidden: { ok: false, code: "unavailable" },
-        conflict: { ok: false, code: "unavailable" },
-      },
-      decide: async ({ reader, tx, now }) => {
-        const practice = await readPractice(reader);
-        const edited = edit(recipientsOf(practice), now.toISOString());
-        if ("refuse" in edited) return { refuse: { ok: false, code: edited.refuse } };
-        const { recipients, recipientId, details } = edited;
-        tx.update(practice, withRecipients(practice, recipients));
-        return {
-          answer: { ok: true, recipientId },
-          audit: {
-            action: action.name,
-            effect: action.effect,
-            about: [`Organization/${practice.id}`],
-            details: { recipient_id: recipientId, ...details },
-          },
-        };
-      },
+  return answerWithCode({
+    identity: "settings",
+    family: "recipients",
+    actor: { kind: "staff", id: actor.id },
+    key: randomUUID(),
+    intent: intentOf({ label: "recipient-command" }, actor, action.input, action.name),
+    reply: changeSchema,
+    allow: (member) => member?.role === "admin",
+    refusals: { forbidden: "unavailable", conflict: "unavailable" },
+    decide: async ({ reader, tx, now }) => {
+      const practice = await readPractice(reader);
+      const edited = edit(recipientsOf(practice), now.toISOString());
+      if ("refuse" in edited) return refuse(edited.refuse);
+      const { recipients, recipientId, details } = edited;
+      tx.update(practice, withRecipients(practice, recipients));
+      return {
+        answer: { ok: true, recipientId },
+        audit: {
+          action: action.name,
+          effect: action.effect,
+          about: [`Organization/${practice.id}`],
+          details: { recipient_id: recipientId, ...details },
+        },
+      };
     },
-    { pending: { ok: false, code: "pending" }, unavailable: { ok: false, code: "unavailable" } },
-  );
+  });
 }
 
 export async function addRecipient(actor: Actor, input: Json): Promise<AddRecipientResult> {
@@ -292,14 +284,12 @@ async function recordTest(actor: Actor, recipientIds: readonly string[]): Promis
       family: "recipient-test",
       actor: { kind: "staff", id: actor.id },
       key: randomUUID(),
-      intent: {
-        signing: { label: "recipient-command" },
-        fields: () => ({
-          actorId: actor.id,
-          action: AUDIT_ACTIONS.RECIPIENTS_TEST_SEND,
-          command: { recipientIds: [...recipientIds] },
-        }),
-      },
+      intent: intentOf(
+        { label: "recipient-command" },
+        actor,
+        { recipientIds: [...recipientIds] },
+        AUDIT_ACTIONS.RECIPIENTS_TEST_SEND,
+      ),
       reply: z.boolean(),
       allow: (member) => member?.role === "admin",
       refusals: { forbidden: false, conflict: false },

@@ -115,7 +115,7 @@ function RowDetail({ row }: Readonly<{ row: HistoryRow }>) {
   const { detail } = row;
   return (
     <>
-      <PopoverArrow className="wgi-history-arrow" />
+      <PopoverArrow />
       <PopoverTitle className="wgi-history-heading">
         <RowIcon icon={row.icon} />
         {detail.heading}

@@ -5,61 +5,55 @@ import { z } from "zod";
 import { patientRevisionCommandSchema } from "@/domains/patients/contract";
 import type { PatientSummary } from "@/domains/patients/contract";
 import { MedplumFailure } from "@/platform/medplum/failure";
-import {
-  codeOf,
-  extCode,
-  extensionOf,
-  extGroup,
-  extInstant,
-  extInteger,
-  extReference,
-  instantIn,
-  integerIn,
-  otherExtensions,
-  referenceIn,
-} from "@/platform/medplum/fhir";
 import type { Patient, Stored } from "@/platform/medplum/fhir";
-import { extensionUrl } from "@/platform/medplum/names";
+import {
+  code,
+  fields,
+  group,
+  instant,
+  native,
+  orNull,
+  reference,
+  version,
+  whole,
+} from "@/platform/medplum/record-fields";
+import type { RecordOf } from "@/platform/medplum/record-fields";
 import { nameForms, phoneForms, shown } from "@/platform/medplum/search-form";
-import { authorIn, authorRef } from "@/platform/session/member";
-import type { Author } from "@/platform/session/member";
+import { author } from "@/platform/session/member";
 
 /* A patient as a `Patient`. The record holds what staff wrote; every version of it says which
    command made it, by whom and when, so the server's own history is the record's history. */
 
-export interface PatientFields {
-  readonly name: string;
-  readonly dateOfBirth: string | null;
-  readonly phone: string | null;
-  readonly email: string | null;
-}
-
-export interface PatientChange {
-  readonly command: z.output<typeof patientRevisionCommandSchema>;
-  /** The appointment request it linked or unlinked. */
-  readonly requestId: string | null;
-  readonly by: Author;
-  readonly at: string;
-}
-
-export interface PatientRecord extends PatientFields {
-  readonly version: number;
-  readonly archivedAt: string | null;
-  readonly createdAt: string;
+const patientFields = fields({
+  name: native(z.string().min(1)),
+  dateOfBirth: native(z.string().nullable()),
+  phone: native(z.string().nullable()),
+  email: native(z.string().nullable()),
+  version: version("record-version"),
+  archivedAt: orNull(instant("archived-at")),
+  createdAt: instant("created-at"),
   /** What made this version. */
-  readonly change: PatientChange;
-}
+  change: group(
+    "record-change",
+    fields({
+      command: code("command", patientRevisionCommandSchema),
+      /** The appointment request it linked or unlinked. */
+      requestId: orNull(reference("request", "Task")),
+      at: instant("at"),
+      by: author("by"),
+    }),
+  ),
+});
+export type PatientRecord = RecordOf<typeof patientFields>;
 
 export interface StoredPatient extends PatientRecord {
   readonly id: string;
   readonly resource: Stored<Patient>;
 }
 
-const OWN = ["record-version", "archived-at", "created-at", "record-change"] as const;
-
 /** The Patient that holds a record, keeping whatever else its last version carried. */
 export function toPatient(record: PatientRecord, current?: Patient): Patient {
-  const { name, phone, email, dateOfBirth, change } = record;
+  const { name, phone, email, dateOfBirth } = record;
   const { birthDate: _birthDate, ...kept } = current ?? {};
   return {
     ...kept,
@@ -71,63 +65,24 @@ export function toPatient(record: PatientRecord, current?: Patient): Patient {
       ...(email === null ? [] : [{ system: "email" as const, value: email }]),
     ],
     ...(dateOfBirth === null ? {} : { birthDate: dateOfBirth }),
-    extension: [
-      ...otherExtensions(current, OWN),
-      ...extInteger("record-version", record.version),
-      ...extInstant("archived-at", record.archivedAt),
-      ...extInstant("created-at", record.createdAt),
-      extGroup("record-change", [
-        ...extCode("command", change.command),
-        ...extReference("request", "Task", change.requestId),
-        ...extInstant("at", change.at),
-        { url: extensionUrl("by"), valueReference: authorRef(change.by) },
-      ]),
-    ],
+    extension: patientFields.write(record, current),
   };
 }
-
-const recordSchema = z.object({
-  name: z.string().min(1),
-  version: z.int().positive(),
-  createdAt: z.iso.datetime(),
-  change: z.object({
-    command: patientRevisionCommandSchema,
-    requestId: z.string().nullable(),
-    at: z.iso.datetime(),
-    by: z.union([z.object({ id: z.string() }), z.object({ email: z.string() })]),
-  }),
-});
 
 /** The patient a record holds. One that does not read is an incident, never a patient left out. */
 export function fromPatient(patient: Stored<Patient>): StoredPatient {
   const contact = (system: "email" | "phone") =>
     shown(patient.telecom?.filter((point) => point.system === system))?.value ?? null;
-  const change = extensionOf(patient, "record-change");
-  const parsed = recordSchema.safeParse({
+  const record = whole(patientFields.schema, {
+    ...patientFields.read(patient),
     name: shown(patient.name)?.text,
-    version: integerIn(patient, "record-version"),
-    createdAt: instantIn(patient, "created-at"),
-    change: {
-      command: codeOf(change, "command"),
-      requestId: referenceIn(change, "request", "Task"),
-      at: instantIn(change, "at"),
-      by: authorIn(extensionOf(change, "by")?.valueReference),
-    },
-  });
-  const archivedAt = instantIn(patient, "archived-at");
-  // Search reads `active` and the app reads the date, so the two may never disagree.
-  if (!parsed.success || patient.active !== (archivedAt === null)) {
-    throw new MedplumFailure("integrity");
-  }
-  return {
-    ...parsed.data,
-    id: patient.id,
-    resource: patient,
     dateOfBirth: patient.birthDate ?? null,
     phone: contact("phone"),
     email: contact("email"),
-    archivedAt,
-  };
+  });
+  // Search reads `active` and the app reads the date, so the two may never disagree.
+  if (patient.active !== (record.archivedAt === null)) throw new MedplumFailure("integrity");
+  return { ...record, id: patient.id, resource: patient };
 }
 
 export const toSummary = (patient: StoredPatient): PatientSummary => ({

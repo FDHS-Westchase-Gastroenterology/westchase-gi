@@ -143,7 +143,7 @@ export const readSettings = (): Settings => settingsSchema.parse(readJsonFile("s
 
 export const readManifest = (): Manifest => manifestSchema.parse(readJsonFile("manifest.json"));
 
-export function readQuestionnaires(): readonly Questionnaire[] {
+function readQuestionnaires(): readonly Questionnaire[] {
   return z
     .array(z.unknown())
     .parse(readJsonFile("definitions/questionnaires.json"))
@@ -197,7 +197,7 @@ function valueElements(
   ];
 }
 
-export function toExtensionDefinition(rule: ExtensionRule): StructureDefinition {
+function toExtensionDefinition(rule: ExtensionRule): StructureDefinition {
   const { name, on, value, parts, means } = rule;
   const url = extensionUrl(name);
   return {
@@ -311,7 +311,7 @@ export function toProfile({ name, type, means, rules }: ProfileRule): StructureD
   };
 }
 
-export function toCodeSystem({ system, title, complete, codes }: Terminology): CodeSystem {
+function toCodeSystem({ system, title, complete, codes }: Terminology): CodeSystem {
   return {
     resourceType: "CodeSystem",
     url: wgi(system),

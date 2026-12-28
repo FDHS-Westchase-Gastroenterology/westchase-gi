@@ -3,18 +3,18 @@
 import {
   Select as SelectPrimitive,
   SelectContent as SelectContentPrimitive,
-  SelectGroup as SelectGroupPrimitive,
-  SelectItem as SelectItemPrimitive,
-  SelectItemIndicator as SelectItemIndicatorPrimitive,
-  SelectItemText as SelectItemTextPrimitive,
+  SelectGroup,
+  SelectItem,
+  SelectItemIndicator,
+  SelectItemText,
   SelectTrigger as SelectTriggerPrimitive,
   SelectValue as SelectValuePrimitive,
 } from "@ui-sdk/react/select";
-import { cva } from "class-variance-authority";
-import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import { Check, ChevronDown } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+
+import { classed } from "./classed";
 
 /* A field whose answer is one of a short list: the ui-sdk Select in the
    committed field recipe. Pass the root the list as `items`, so the trigger
@@ -32,37 +32,26 @@ function Select<Value = string>({
   return <SelectPrimitive<Value> presentation={presentation} {...props} />;
 }
 
-const triggerVariants = cva(
+const triggerClasses = [
   "flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-sm border-[1.5px] border-line-2 bg-white px-4 py-3 text-left text-base text-foreground outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive data-placeholder:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
-  {
-    variants: {
-      motion: {
-        wgi: "transition-[border-color,box-shadow] duration-(--motion-micro-duration) ease-(--motion-exit)",
-        none: "",
-      },
-    },
-    defaultVariants: { motion: "wgi" },
-  },
-);
+  // Motion
+  "transition-[border-color,box-shadow] duration-(--motion-micro-duration) ease-(--motion-exit)",
+];
 
 function SelectTrigger({
   className,
   children,
-  motion,
   ...props
-}: Omit<ComponentProps<typeof SelectTriggerPrimitive>, "children"> &
-  VariantProps<typeof triggerVariants> & { children?: ReactNode }) {
+}: Omit<ComponentProps<typeof SelectTriggerPrimitive>, "children"> & { children?: ReactNode }) {
   return (
-    <SelectTriggerPrimitive className={cn(triggerVariants({ motion }), className)} {...props}>
+    <SelectTriggerPrimitive className={cn(triggerClasses, className)} {...props}>
       {children}
       <ChevronDown aria-hidden="true" className="text-muted-foreground" />
     </SelectTriggerPrimitive>
   );
 }
 
-function SelectValue({ className, ...props }: ComponentProps<typeof SelectValuePrimitive>) {
-  return <SelectValuePrimitive className={cn("flex-1 truncate", className)} {...props} />;
-}
+const SelectValue = classed(SelectValuePrimitive, "flex-1 truncate");
 
 function SelectContent({
   className,
@@ -85,33 +74,6 @@ function SelectContent({
   );
 }
 
-function SelectGroup({ className, ...props }: ComponentProps<typeof SelectGroupPrimitive>) {
-  return <SelectGroupPrimitive className={cn("p-1", className)} {...props} />;
-}
-
-function SelectItem<Value = string>({
-  className,
-  children,
-  ...props
-}: Omit<ComponentProps<typeof SelectItemPrimitive<Value>>, "children"> & {
-  children?: ReactNode;
-}) {
-  return (
-    <SelectItemPrimitive<Value>
-      className={cn(
-        "relative flex min-h-11 cursor-default items-center gap-2 rounded-sm py-2 pr-9 pl-3 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground data-selected:font-semibold",
-        className,
-      )}
-      {...props}
-    >
-      <SelectItemTextPrimitive className="flex-1">{children}</SelectItemTextPrimitive>
-      <SelectItemIndicatorPrimitive className="absolute right-3 [&_svg]:size-4">
-        <Check />
-      </SelectItemIndicatorPrimitive>
-    </SelectItemPrimitive>
-  );
-}
-
 export interface SelectOption {
   readonly value: string;
   readonly label: string;
@@ -121,14 +83,53 @@ export interface SelectOption {
 /** The rows for the list the root was given as `items`. */
 function SelectOptions({ items }: { readonly items: readonly SelectOption[] }) {
   return (
-    <SelectGroup>
+    <SelectGroup className="p-1">
       {items.map((item) => (
-        <SelectItem key={item.value} value={item.value} disabled={item.disabled}>
-          {item.label}
+        <SelectItem
+          key={item.value}
+          value={item.value}
+          disabled={item.disabled}
+          className="relative flex min-h-11 cursor-default items-center gap-2 rounded-sm py-2 pr-9 pl-3 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground data-selected:font-semibold"
+        >
+          <SelectItemText className="flex-1">{item.label}</SelectItemText>
+          <SelectItemIndicator className="absolute right-3 [&_svg]:size-4">
+            <Check />
+          </SelectItemIndicator>
         </SelectItem>
       ))}
     </SelectGroup>
   );
 }
 
-export { Select, SelectContent, SelectOptions, SelectTrigger, SelectValue };
+/** One choice from `items`. Anything else it is given goes to the trigger. */
+function OptionSelect({
+  items,
+  value,
+  onChange,
+  disabled,
+  ...trigger
+}: Omit<ComponentProps<typeof SelectTrigger>, "children" | "onChange" | "value"> & {
+  items: readonly SelectOption[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Select
+      items={[...items]}
+      value={value}
+      disabled={disabled}
+      onValueChange={(next) => {
+        if (next !== null) onChange(next);
+      }}
+    >
+      <SelectTrigger {...trigger}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectOptions items={items} />
+      </SelectContent>
+    </Select>
+  );
+}
+
+export { OptionSelect, Select, SelectContent, SelectOptions, SelectTrigger, SelectValue };

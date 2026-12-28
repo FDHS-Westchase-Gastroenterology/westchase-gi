@@ -17,10 +17,10 @@ import type { SearchParams } from "./search";
 /** The pinned server refuses a transaction that updates more records than this. */
 export const MAX_UPDATES = 50;
 /** No supported command comes near this; one that does was planned wrong. */
-export const MAX_ENTRIES = 250;
+const MAX_ENTRIES = 250;
 
 /** What a guarded command may write. Everything else is refused before it is sent. */
-const WRITABLE = [
+export const WRITABLE = [
   "Account",
   "Appointment",
   "AuditEvent",
@@ -43,7 +43,7 @@ const WRITABLE = [
 ] as const;
 
 type WritableType = (typeof WRITABLE)[number];
-export type Writable = ResourceOf<WritableType>;
+type Writable = ResourceOf<WritableType>;
 
 /** Evidence: written once with its command, never changed by a later one. */
 const isEvidence = (type: WritableType) => type === "AuditEvent" || type === "Provenance";
@@ -53,9 +53,9 @@ export type Draft<Type extends WritableType = WritableType> = ResourceOf<Type> &
   readonly id?: undefined;
 };
 
-export type Reservation = Stored<ResourceOf<"Slot">>;
+type Reservation = Stored<ResourceOf<"Slot">>;
 
-export interface CommittedRecord {
+interface CommittedRecord {
   readonly resourceType: ResourceType;
   readonly id: string;
   readonly versionId: string;

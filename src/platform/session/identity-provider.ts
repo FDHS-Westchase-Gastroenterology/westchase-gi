@@ -39,7 +39,7 @@ export interface TokenPair {
   readonly memberId: string;
 }
 
-export interface Verifier {
+interface Verifier {
   readonly verifier: string;
   readonly challenge: string;
 }

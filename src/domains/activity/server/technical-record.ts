@@ -24,7 +24,7 @@ const PAGE_SIZE = 100;
 /** How far into one search the server counts. */
 const FARTHEST = 10_000;
 
-export interface TechnicalEntry {
+interface TechnicalEntry {
   readonly id: string;
   readonly at: string;
   readonly actor: string;
@@ -35,7 +35,7 @@ export interface TechnicalEntry {
   readonly outside: { readonly target: string; readonly outcome: string } | null;
 }
 
-export interface TechnicalRecordPage {
+interface TechnicalRecordPage {
   readonly ok: true;
   readonly entries: readonly TechnicalEntry[];
   /** Every stored action, not only this page's. */

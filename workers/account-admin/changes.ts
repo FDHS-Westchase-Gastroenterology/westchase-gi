@@ -12,6 +12,7 @@ import type { SendPortalEmail } from "@/platform/email/email";
 import { connectAs } from "@/platform/medplum/clients";
 import { answerCommand } from "@/platform/medplum/command";
 import type { AuditDraft, CommandState } from "@/platform/medplum/command";
+import { intentOf } from "@/platform/medplum/command-signature";
 import type { MedplumConnection } from "@/platform/medplum/connection";
 import { logFailure, MedplumFailure } from "@/platform/medplum/failure";
 import { FhirReader } from "@/platform/medplum/search";
@@ -160,10 +161,12 @@ async function record(
       family: "account-worker",
       actor: { kind: "service", name: "account-worker" },
       key: randomUUID(),
-      intent: {
-        signing: { label: "staff-command" },
-        fields: () => ({ actorId: "account-worker", action, command: { memberId, ...details } }),
-      },
+      intent: intentOf(
+        { label: "staff-command" },
+        { id: "account-worker" },
+        { memberId, ...details },
+        action,
+      ),
       reply: recordedSchema,
       allow: (member) => member === null,
       refusals: { forbidden: "unavailable", conflict: "unavailable" },

@@ -8,8 +8,10 @@ import { readAvailability } from "@/domains/scheduling/server/visits/availabilit
 
 import {
   addPatient,
+  addPlace,
   addProvider,
   addType,
+  bookEvery,
   bookingOf,
   bookVisit,
   startPractice,
@@ -151,12 +153,7 @@ void describe("open times", () => {
           closeMinute,
         })),
       });
-      await practice.change({
-        kind: "set_booking_interval",
-        id: practice.configurationId,
-        expectedVersion: "1",
-        minutes: interval,
-      });
+      await bookEvery(practice, interval);
       if (off !== undefined) {
         await practice.change({
           kind: "add_time_off",
@@ -221,12 +218,7 @@ void describe("open times", () => {
         closeMinute: 1440,
       })),
     });
-    await practice.change({
-      kind: "set_booking_interval",
-      id: practice.configurationId,
-      expectedVersion: "1",
-      minutes: 15,
-    });
+    await bookEvery(practice, 15);
     const month = await readMonthAvailability(
       practice.admin,
       { month: "2027-03", appointmentTypeId, location: "tampa", patientId: null },
@@ -239,8 +231,7 @@ void describe("open times", () => {
   });
 
   void it("are not shown at all when the calendar and Medplum disagree", async () => {
-    const appointmentTypeId = await addType(practice);
-    const providerId = await addProvider(practice, practice.tampaId);
+    const place = await addPlace(practice);
     practice.medplum.interfere(async (request, forward) => {
       const response = await forward();
       if (!request.url.includes("/$find")) return response;
@@ -249,13 +240,7 @@ void describe("open times", () => {
     });
     const read = await readAvailability(
       practice.admin,
-      {
-        providerId,
-        locationId: practice.tampaId,
-        date: "2027-01-06",
-        appointmentTypeId,
-        appointmentId: null,
-      },
+      { ...place, date: "2027-01-06", appointmentId: null },
       practice.reader,
     );
     practice.medplum.interfere(null);

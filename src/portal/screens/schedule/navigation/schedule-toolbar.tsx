@@ -171,7 +171,7 @@ export function ShortcutsList({
             <dl className="wgi-shortcuts-rows">
               {group.shortcuts.map((shortcut) => (
                 <div key={shortcut.does} className="wgi-shortcuts-row">
-                  <dt className="wgi-shortcuts-keys">
+                  <dt>
                     <span className="sr-only">{spokenKeys(shortcut.keys)}</span>
                     <KbdGroup aria-hidden="true">
                       {shortcut.keys.map((key) => (
@@ -218,27 +218,20 @@ function ScheduleArrow({
 
 /** Shared prev/next arrows and Today link for Day, Week, and Month headers. */
 export function ScheduleDateNav({
-  previous,
-  next,
-  todayHref,
+  targets,
   unit,
-}: Readonly<{
-  previous: string | null;
-  next: string | null;
-  todayHref: string;
-  unit: ScheduleView;
-}>) {
+}: Readonly<{ targets: ShortcutTargets; unit: ScheduleView }>) {
   return (
     <>
       <div className="wgi-schedule-arrows">
-        <ScheduleArrow href={previous} label={`Previous ${unit}`}>
+        <ScheduleArrow href={targets.previous} label={`Previous ${unit}`}>
           <ChevronLeft width={20} height={20} />
         </ScheduleArrow>
-        <ScheduleArrow href={next} label={`Next ${unit}`}>
+        <ScheduleArrow href={targets.next} label={`Next ${unit}`}>
           <ChevronRight width={20} height={20} />
         </ScheduleArrow>
       </div>
-      <Link href={todayHref} className="wgi-schedule-today">
+      <Link href={targets.today} className="wgi-schedule-today">
         Today
       </Link>
     </>

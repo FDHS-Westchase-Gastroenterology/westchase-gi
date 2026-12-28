@@ -41,13 +41,20 @@ function deviceClass(): DeviceClass {
 
 /** Map a pathname to its allowlisted route template, or null when the route
  * is outside the patient surface (admin, review, 404 catch-all, unknown). */
-export function routeTemplateFor(pathname: string): string | null {
+function routeTemplateFor(pathname: string): string | null {
+  if (pathname === "") return null;
   const withoutLocale = pathname.replace(/^\/(en|es|vi|ko|ar)(?=\/|$)/, "") || "/";
   return routeTemplateSet.has(withoutLocale) ? withoutLocale : null;
 }
 
-export function track(event: AnalyticsEvent, routeTemplate: string, locale: Locale) {
+function track(event: AnalyticsEvent, routeTemplate: string, locale: Locale) {
   postBeacon(JSON.stringify({ event, routeTemplate, locale, deviceClass: deviceClass() }));
+}
+
+/** Counts an event on the page at `pathname`; a page outside the patient surface counts none. */
+export function trackOn(event: AnalyticsEvent, pathname: string, locale: Locale) {
+  const template = routeTemplateFor(pathname);
+  if (template !== null) track(event, template, locale);
 }
 
 /** Channel taps, classified by destination so no chrome markup changes:
@@ -76,8 +83,8 @@ export function useFormViewTelemetry(formRef: React.RefObject<HTMLElement | null
   const pathname = usePathname();
   useEffect(() => {
     const form = formRef.current;
-    const template = pathname !== "" ? routeTemplateFor(pathname) : null;
-    if (template === null || template === "") return undefined;
+    const template = routeTemplateFor(pathname);
+    if (template === null) return undefined;
     const fire = () => {
       track("form_view", template, locale);
     };
@@ -101,16 +108,6 @@ export function useFormViewTelemetry(formRef: React.RefObject<HTMLElement | null
   }, [formRef, locale, pathname]);
 }
 
-/** The intake funnel's state-machine events, from the form's own flow. */
-export function trackFormEvent(
-  event: "form_submit" | "form_success" | "form_failure" | "form_unknown" | "form_throttled",
-  pathname: string | null,
-  locale: Locale,
-) {
-  const template = pathname !== null && pathname !== "" ? routeTemplateFor(pathname) : null;
-  if (template !== null && template !== "") track(event, template, locale);
-}
-
 /**
  * Layout-level reporter: one page_view per navigation, plus the delegated
  * click listener that turns `data-cta`, protocol links (tel:/sms:), and
@@ -118,14 +115,10 @@ export function trackFormEvent(
  * Mounted only under src/app/[locale] — /admin and /review never report.
  */
 export function TelemetryReporter({ locale }: Readonly<{ locale: Locale }>) {
-  const pathnameFromRouter = usePathname();
-  const pathname = pathnameFromRouter !== "" ? pathnameFromRouter : `/${locale}`;
+  const pathname = usePathname() || `/${locale}`;
 
   useEffect(() => {
-    const template = routeTemplateFor(pathname);
-    if (template !== null && template !== "") {
-      track("page_view", template, locale);
-    }
+    trackOn("page_view", pathname, locale);
   }, [pathname, locale]);
 
   useEffect(() => {
@@ -137,22 +130,14 @@ export function TelemetryReporter({ locale }: Readonly<{ locale: Locale }>) {
       if (!(anchor instanceof HTMLAnchorElement)) return;
 
       const customEvent = analyticsEventSchema.safeParse(anchor.dataset.telemetryEvent);
-      const customRoute = anchor.dataset.telemetryRoute;
-      if (
-        customEvent.success &&
-        customRoute !== undefined &&
-        customRoute !== "" &&
-        routeTemplateSet.has(customRoute)
-      ) {
+      const customRoute = anchor.dataset.telemetryRoute ?? "";
+      if (customEvent.success && routeTemplateSet.has(customRoute)) {
         track(customEvent.data, customRoute, locale);
         return;
       }
 
       const ctaEvent = ctaEventFor(anchor);
-      const template = routeTemplateFor(window.location.pathname);
-      if (ctaEvent !== null && template !== null && template !== "") {
-        track(ctaEvent, template, locale);
-      }
+      if (ctaEvent !== null) trackOn(ctaEvent, window.location.pathname, locale);
     }
 
     document.addEventListener("click", onClick, { capture: true });

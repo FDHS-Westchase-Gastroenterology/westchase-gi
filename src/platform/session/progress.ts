@@ -34,7 +34,7 @@ const progressSchema = z.discriminatedUnion("kind", [
     grant: z.object({ id: z.string(), secret: z.string() }),
   }),
 ]);
-export type Progress = z.output<typeof progressSchema>;
+type Progress = z.output<typeof progressSchema>;
 export type FactorProgress = Extract<Progress, { kind: "factor" }>;
 export type PasswordProgress = Extract<Progress, { kind: "password" }>;
 

@@ -1,19 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
-
 import { prefersText } from "@/domains/requests/contract/home-line";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
-import type { FullRecord } from "@/domains/requests/contract/record";
 import { presentationStatus } from "@/domains/requests/contract/workflow";
 import { LineStatusBadge } from "@/portal/parts/request-filters/badge";
 
 import { SheetBody } from "./full-record-sheet-body";
-import { attemptsLabel, phoneParts, recordSections } from "./record-sections";
-import type { RecordSections } from "./record-sections";
+import { attemptsLabel, phoneParts } from "./record-sections";
 import { RecordSheetFrame, SheetContactRow, SheetTitleRow } from "./record-sheet-frame";
 import { CARD_BUTTON } from "./sheet-coexistence";
 import { useRecordRead } from "./use-record-read";
+import type { RecordRead } from "./use-record-read";
 
 import "./request-record.css";
 
@@ -55,9 +52,7 @@ function Attempts({ count }: Readonly<{ count: number }>) {
 
 type RequestSheetHeadProps = Readonly<{
   line: Readonly<HomeLine>;
-  record: FullRecord | null;
-  sections: RecordSections | null;
-  loading: boolean;
+  read: RecordRead;
   /** Home's sheet says the preference under the queue line; the Schedule's
       request record says it where the appointment would be. */
   pref?: boolean;
@@ -69,13 +64,8 @@ type RequestSheetHeadProps = Readonly<{
    the email. The name, status and phone are the list's line until the
    record arrives, so a slow or failed read never hides them; the email
    waits for the record, a placeholder while it loads. */
-export function RequestSheetHead({
-  line,
-  record,
-  sections,
-  loading,
-  pref = true,
-}: RequestSheetHeadProps) {
+export function RequestSheetHead({ line, read, pref = true }: RequestSheetHeadProps) {
+  const record = read.loaded?.record ?? null;
   const phone =
     record === null ? { tel: line.tel, phoneDisplay: line.phoneDisplay } : phoneParts(record.phone);
   return (
@@ -87,14 +77,14 @@ export function RequestSheetHead({
           className="wgi-record-badge"
         />
         <span data-overdue={line.stamp === null ? undefined : true}>{line.timing}</span>
-        {sections === null ? null : <Attempts count={sections.attempts} />}
+        {read.loaded === null ? null : <Attempts count={read.loaded.sections.attempts} />}
       </p>
       {pref ? <p className="wgi-sheet-pref">{prefersText(line.pref)}</p> : null}
       <SheetContactRow
         tel={phone.tel}
         phoneDisplay={phone.phoneDisplay}
         email={record === null ? undefined : record.email}
-        loading={loading}
+        loading={read.outcome === null}
       />
     </header>
   );
@@ -113,15 +103,9 @@ export function FullRecordSheet({
   /** The exit has completed: the record is no longer being worked on. */
   onClosed: () => void;
 }>) {
-  /* The line stays rendered while the sheet leaves: the dashboard drops it
-     the moment the sheet closes, and the exit can only play on a sheet
-     that is still in the tree. The frame's exit lets go of it. */
-  const [shown, setShown] = useState(line);
-  if (line !== null && line !== shown) setShown(line);
-
+  const read = useRecordRead(line);
+  const { shown } = read;
   const shownId = shown?.id ?? null;
-  const { outcome, record, retry, release } = useRecordRead(line, shownId);
-  const sections = useMemo(() => (record === null ? null : recordSections(record)), [record]);
 
   return (
     <RecordSheetFrame
@@ -130,8 +114,7 @@ export function FullRecordSheet({
       instant={instant}
       onOpenChange={onOpenChange}
       onExited={() => {
-        setShown(null);
-        release();
+        read.release();
         onClosed();
       }}
       /* Focus goes back to the card's sheet toggle while that card is
@@ -145,13 +128,8 @@ export function FullRecordSheet({
     >
       {shown === null ? null : (
         <>
-          <RequestSheetHead
-            line={shown}
-            record={record}
-            sections={sections}
-            loading={outcome === null}
-          />
-          <SheetBody outcome={outcome} sections={sections} onRetry={retry} />
+          <RequestSheetHead line={shown} read={read} />
+          <SheetBody read={read} />
         </>
       )}
     </RecordSheetFrame>

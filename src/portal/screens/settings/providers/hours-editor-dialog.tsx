@@ -7,13 +7,7 @@ import { PlainButton } from "@/design/ui/button";
 import { DayCalendar } from "@/design/ui/calendar-pickers";
 import { Checkbox } from "@/design/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
-import {
-  Select,
-  SelectContent,
-  SelectOptions,
-  SelectTrigger,
-  SelectValue,
-} from "@/design/ui/select";
+import { OptionSelect } from "@/design/ui/select";
 import { Switch } from "@/design/ui/switch";
 import type {
   SchedulingSettings,
@@ -30,11 +24,7 @@ import {
 import { addDays, shortDate } from "@/platform/time/week-calendar";
 import { HoursSelects } from "@/portal/screens/settings/shared/hours-selects";
 import { ConflictList } from "@/portal/screens/settings/shared/needs-new-time";
-import {
-  SettingsError,
-  SettingsSheet,
-  SheetActions,
-} from "@/portal/screens/settings/shared/settings-dialog";
+import { EditorSheet, SettingsError } from "@/portal/screens/settings/shared/settings-dialog";
 import { QUARTERS, appointmentCount } from "@/portal/screens/settings/shared/settings-model";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
@@ -127,24 +117,16 @@ function BlockRow({
   });
   return (
     <div className="settings-hours-block">
-      <Select
+      <OptionSelect
+        aria-label={`${which}: office`}
+        className="settings-time-select settings-hours-office"
         items={offices}
         value={block.locationId}
-        onValueChange={(id) => {
+        onChange={(id) => {
           const next = locations.find((each) => each.id === id);
           if (next !== undefined) onChange(moveBlock(block, next));
         }}
-      >
-        <SelectTrigger
-          aria-label={`${which}: office`}
-          className="settings-time-select settings-hours-office"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectOptions items={offices} />
-        </SelectContent>
-      </Select>
+      />
       {block.followsOffice ? (
         <span className="settings-hours-office-times">{clockRange(openMinute, closeMinute)}</span>
       ) : (
@@ -197,23 +179,16 @@ function StartField({
   return (
     <Field>
       <FieldLabel>Starting</FieldLabel>
-      <Select
+      <OptionSelect
+        data-initial-focus
         items={starts}
         value={picking ? ANOTHER_DAY : startsOn}
-        onValueChange={(next) => {
-          if (next === null) return;
+        onChange={(next) => {
           const picked = next === ANOTHER_DAY;
           setPicking(picked);
           if (!picked) onChange(next);
         }}
-      >
-        <SelectTrigger data-initial-focus>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectOptions items={starts} />
-        </SelectContent>
-      </Select>
+      />
       {picking ? (
         <DayCalendar
           className="settings-span-calendar"
@@ -346,7 +321,6 @@ export function HoursEditorDialog({
   const [draft, setDraft] = useState<WeekDraft>(() => draftOf(week));
   const [conflicts, setConflicts] = useState<readonly SettingsConflict[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const next = weekOfDraft(draft);
   const problems = new Map(
     WEEK_ORDER.flatMap((weekday) => {
@@ -357,9 +331,8 @@ export function HoursEditorDialog({
   const before = weekOn(provider.hours, startsOn);
   const canSave = problems.size === 0 && !sameWeek(next, before);
 
-  async function save(keepBooked: boolean) {
-    if (!canSave) return;
-    setPending(true);
+  async function save() {
+    if (conflicts === null && !canSave) return;
     setError(null);
     const command = {
       kind: "set_provider_weekly_hours",
@@ -368,60 +341,46 @@ export function HoursEditorDialog({
       startsOn,
       dryRun: false,
     } as const;
-    const kept = keepBooked && conflicts !== null ? conflicts.length : 0;
-    try {
-      const outcome = await send(
-        { ...command, hours: next, keepBooked },
-        {
-          quiet: true,
-          undo: {
-            headline:
-              startsOn === today
-                ? `${provider.name}'s hours changed`
-                : `${provider.name}'s hours change on ${shortDate(startsOn)}`,
-            detail:
-              kept === 0
-                ? null
-                : `${appointmentCount(kept)} need${kept === 1 ? "s" : ""} a new time.`,
-            inverse: { ...command, hours: before, keepBooked: true },
-            slot: `hours:${provider.id}`,
-          },
+    const kept = conflicts?.length ?? 0;
+    const outcome = await send(
+      { ...command, hours: next, keepBooked: conflicts !== null },
+      {
+        quiet: true,
+        undo: {
+          headline:
+            startsOn === today
+              ? `${provider.name}'s hours changed`
+              : `${provider.name}'s hours change on ${shortDate(startsOn)}`,
+          detail:
+            kept === 0
+              ? null
+              : `${appointmentCount(kept)} need${kept === 1 ? "s" : ""} a new time.`,
+          inverse: { ...command, hours: before, keepBooked: true },
+          slot: `hours:${provider.id}`,
         },
-      );
-      if (outcome.ok) onClose();
-      else if (outcome.code === "schedule_in_use" && outcome.conflicts !== undefined)
-        setConflicts(outcome.conflicts);
-      else setError(settingsFailureMessage(outcome.code));
-    } finally {
-      setPending(false);
-    }
+      },
+    );
+    if (outcome.ok) onClose();
+    else if (outcome.code === "schedule_in_use" && outcome.conflicts !== undefined)
+      setConflicts(outcome.conflicts);
+    else setError(settingsFailureMessage(outcome.code));
   }
 
   return (
-    <SettingsSheet
+    <EditorSheet
       title={`${provider.name}'s hours`}
       testId="hours-editor-dialog"
       className="settings-hours-editor"
-      busy={pending}
+      valid={conflicts !== null || canSave}
+      submitLabel={conflicts === null ? "Save hours" : "Save and keep them booked"}
       onClose={onClose}
-      onSubmit={() => {
-        void save(conflicts !== null);
-      }}
-      footer={
-        <SheetActions
-          busy={pending}
-          valid={conflicts !== null || canSave}
-          submitLabel={
-            pending ? "Saving…" : conflicts === null ? "Save hours" : "Save and keep them booked"
-          }
-          onBack={
-            conflicts === null
-              ? undefined
-              : () => {
-                  setConflicts(null);
-                }
-          }
-        />
+      onSubmit={save}
+      onBack={
+        conflicts === null
+          ? undefined
+          : () => {
+              setConflicts(null);
+            }
       }
     >
       {conflicts === null ? (
@@ -467,6 +426,6 @@ export function HoursEditorDialog({
           </p>
         </div>
       )}
-    </SettingsSheet>
+    </EditorSheet>
   );
 }

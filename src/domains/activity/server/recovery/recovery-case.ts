@@ -6,21 +6,11 @@ import { z } from "zod";
 
 import { CASE_KINDS } from "@/domains/activity/contract/recovery";
 import type { CaseKind } from "@/domains/activity/contract/recovery";
-import {
-  codeOf,
-  extCode,
-  extensionsOf,
-  extInstant,
-  extString,
-  identifierIn,
-  idFrom,
-  instantIn,
-  recordCode,
-  refTo,
-  stringIn,
-} from "@/platform/medplum/fhir";
+import { extensionsOf, identifierIn, idFrom, recordCode, refTo } from "@/platform/medplum/fhir";
 import type { Basic, Stored } from "@/platform/medplum/fhir";
 import { extensionUrl, IDENTIFIER, RECORD, SYSTEM } from "@/platform/medplum/names";
+import { code, fields, instant, native, orNull, text } from "@/platform/medplum/record-fields";
+import type { Field, RecordOf } from "@/platform/medplum/record-fields";
 import { token } from "@/platform/medplum/search";
 import type { FhirReader } from "@/platform/medplum/search";
 
@@ -37,25 +27,36 @@ export interface Finding {
   readonly change?: { readonly handle: string; readonly family: string; readonly from: string };
 }
 
-const caseSchema = z.object({
-  kind: z.enum(CASE_KINDS),
-  about: z.array(z.string()).readonly(),
-  day: z.string().nullable(),
+const about: Field<readonly string[]> = {
+  names: ["case-about"],
+  schema: z.array(z.string()).readonly(),
+  write: (references) =>
+    references.map((one) => ({
+      url: extensionUrl("case-about"),
+      valueReference: { reference: one },
+    })),
+  read: (record) => extensionsOf(record, "case-about").map((one) => one.valueReference?.reference),
+};
+
+const caseFields = fields({
+  kind: code("case-kind", z.enum(CASE_KINDS)),
+  state: code("case-state", z.enum(["closed", "open"])),
+  about,
+  day: orNull(text("case-day", z.string())),
   /** The receipt the cut-off change would have left, itself a digest. */
-  handle: z.string().nullable(),
-  family: z.string().nullable(),
-  from: z.string().nullable(),
-  foundAt: z.iso.datetime(),
+  handle: orNull(text("case-handle", z.string())),
+  family: orNull(code("command-family", z.string())),
+  from: orNull(text("case-from", z.string())),
   /** Random, and all an alert may say about it. */
-  reference: z.string().min(1),
-  state: z.enum(["closed", "open"]),
-  closedAt: z.iso.datetime().nullable(),
+  reference: text("case-reference", z.string().min(1)),
+  foundAt: instant("found-at"),
+  closedAt: orNull(instant("closed-at")),
   /** The administrator who closed it; null while it is open, and when the job did. */
-  closedBy: z.string().nullable(),
+  closedBy: native(z.string().nullable()),
   /** What it is about, for finding it again. */
-  finding: z.string().min(1),
+  finding: native(z.string().min(1)),
 });
-export type RecoveryCase = Readonly<z.output<typeof caseSchema>>;
+type RecoveryCase = RecordOf<typeof caseFields>;
 export type StoredCase = RecoveryCase & { readonly id: string; readonly record: Stored<Basic> };
 
 /** The same trouble always has the same name, however often it is found. */
@@ -70,37 +71,14 @@ export const toCase = (found: RecoveryCase, current?: Stored<Basic>): Basic => (
   code: recordCode(RECORD.recoveryCase),
   identifier: [{ system: IDENTIFIER.finding, value: found.finding }],
   ...(found.closedBy === null ? {} : { author: refTo("Practitioner", found.closedBy) }),
-  extension: [
-    ...extCode("case-kind", found.kind),
-    ...extCode("case-state", found.state),
-    ...found.about.map((reference) => ({
-      url: extensionUrl("case-about"),
-      valueReference: { reference },
-    })),
-    ...extString("case-day", found.day),
-    ...extString("case-handle", found.handle),
-    ...extCode("command-family", found.family),
-    ...extString("case-from", found.from),
-    ...extString("case-reference", found.reference),
-    ...extInstant("found-at", found.foundAt),
-    ...extInstant("closed-at", found.closedAt),
-  ],
+  extension: caseFields.write(found, current),
 });
 
 export const fromCase = (record: Stored<Basic>): StoredCase => ({
   id: record.id,
   record,
-  ...caseSchema.parse({
-    kind: codeOf(record, "case-kind"),
-    state: codeOf(record, "case-state"),
-    about: extensionsOf(record, "case-about").map((one) => one.valueReference?.reference),
-    day: stringIn(record, "case-day"),
-    handle: stringIn(record, "case-handle"),
-    family: codeOf(record, "command-family"),
-    from: stringIn(record, "case-from"),
-    reference: stringIn(record, "case-reference"),
-    foundAt: instantIn(record, "found-at"),
-    closedAt: instantIn(record, "closed-at"),
+  ...caseFields.schema.parse({
+    ...caseFields.read(record),
     closedBy: idFrom(record.author, "Practitioner"),
     finding: identifierIn(record.identifier, IDENTIFIER.finding),
   }),

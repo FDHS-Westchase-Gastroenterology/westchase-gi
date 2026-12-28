@@ -4,19 +4,11 @@ import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
 import { MAINTAINER_OPERATIONS } from "@/domains/website/contract/maintainer-operation";
-import {
-  codeOf,
-  extCode,
-  extInstant,
-  extString,
-  idFrom,
-  instantIn,
-  recordCode,
-  refTo,
-  stringIn,
-} from "@/platform/medplum/fhir";
+import { extString, idFrom, recordCode, refTo, stringIn } from "@/platform/medplum/fhir";
 import type { Basic, Stored } from "@/platform/medplum/fhir";
 import { RECORD, SYSTEM } from "@/platform/medplum/names";
+import { code, fields, instant, native, orNull, text } from "@/platform/medplum/record-fields";
+import type { Field, RecordOf } from "@/platform/medplum/record-fields";
 import { token } from "@/platform/medplum/search";
 import type { FhirReader } from "@/platform/medplum/search";
 
@@ -24,20 +16,29 @@ import type { FhirReader } from "@/platform/medplum/search";
    outside every transaction, so an answer can be lost: the record then stays open, and is closed
    by what GitHub lists later, never by a guess. */
 
-const githubId = z.coerce.number().int().positive();
-
-const changeSchema = z.object({
-  operation: z.enum(MAINTAINER_OPERATIONS),
-  /** The GitHub account it is about. */
-  target: z.object({ userId: githubId, login: z.string().min(1) }),
-  /** The invitation that is cancelled. */
-  invitationId: githubId.nullable(),
-  state: z.enum(["pending", "succeeded", "failed", "unconfirmed"]),
-  /** The administrator who asked. */
-  requestedBy: z.string().min(1),
-  requestedAt: z.iso.datetime(),
+/** GitHub's own number for something. It may be past what an `integer` holds. */
+const githubId = (name: string): Field<number> => ({
+  names: [name],
+  schema: z.coerce.number().int().positive(),
+  write: (id) => extString(name, String(id)),
+  read: (record) => stringIn(record, name),
 });
-export type MaintainerChange = Readonly<z.output<typeof changeSchema>>;
+
+const changeFields = fields({
+  operation: code("change-kind", z.enum(MAINTAINER_OPERATIONS)),
+  state: code("change-state", z.enum(["pending", "succeeded", "failed", "unconfirmed"])),
+  /** The GitHub account it is about. */
+  target: fields({
+    login: text("target-login", z.string().min(1)),
+    userId: githubId("target-id"),
+  }),
+  /** The invitation that is cancelled. */
+  invitationId: orNull(githubId("invitation-id")),
+  requestedAt: instant("requested-at"),
+  /** The administrator who asked. */
+  requestedBy: native(z.string().min(1)),
+});
+export type MaintainerChange = RecordOf<typeof changeFields>;
 
 export type StoredChange = MaintainerChange & {
   readonly id: string;
@@ -51,34 +52,21 @@ export const CHANGE_ACTIONS = {
   revoke: AUDIT_ACTIONS.MAINTAINERS_REVOKE,
 } as const satisfies Record<MaintainerChange["operation"], string>;
 
-const textOf = (id: number | null) => (id === null ? null : String(id));
-
 export const toChange = (change: MaintainerChange, current?: Stored<Basic>): Basic => ({
   ...current,
   resourceType: "Basic",
   code: recordCode(RECORD.externalIntent),
   author: refTo("Practitioner", change.requestedBy),
-  extension: [
-    ...extCode("change-kind", change.operation),
-    ...extCode("change-state", change.state),
-    ...extString("target-login", change.target.login),
-    ...extString("target-id", textOf(change.target.userId)),
-    ...extString("invitation-id", textOf(change.invitationId)),
-    ...extInstant("requested-at", change.requestedAt),
-  ],
+  extension: changeFields.write(change, current),
 });
 
 /** What a record says, or an error for one that is not whole: nothing may be made of that. */
 export const fromChange = (record: Stored<Basic>): StoredChange => ({
   id: record.id,
   record,
-  ...changeSchema.parse({
-    operation: codeOf(record, "change-kind"),
-    target: { userId: stringIn(record, "target-id"), login: stringIn(record, "target-login") },
-    invitationId: stringIn(record, "invitation-id"),
-    state: codeOf(record, "change-state"),
+  ...changeFields.schema.parse({
+    ...changeFields.read(record),
     requestedBy: idFrom(record.author, "Practitioner"),
-    requestedAt: instantIn(record, "requested-at"),
   }),
 });
 

@@ -72,7 +72,7 @@ export const dayLabel = (ms) =>
   });
 
 /** Text seeds hash to a 32-bit integer so `--seed spring-demo` works as well as `--seed 42`. */
-export function seedNumber(seed) {
+function seedNumber(seed) {
   const text = String(seed);
   if (/^\d+$/.test(text)) return Number(text) | 0;
   let h = 2166136261;

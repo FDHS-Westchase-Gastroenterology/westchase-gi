@@ -14,9 +14,10 @@ import type { Person, Stored, Task } from "@/platform/medplum/fhir";
 import { RECORD, SYSTEM } from "@/platform/medplum/names";
 import { FhirReader } from "@/platform/medplum/search";
 
-import { addProvider, addType, setClock, startPractice, visitWith } from "../../support/practice";
+import { addPlace, cardBooking, setClock, startPractice, visitWith } from "../../support/practice";
 import type { TestPractice } from "../../support/practice";
 import {
+  decideRequest,
   listRecipients,
   PATIENT,
   receiveRequest,
@@ -38,37 +39,15 @@ void describe("the retention of requests", () => {
   });
 
   const admin = () => practice.admin.id;
-  const close = async (requestId: string) => {
-    const closed = await executeRequestCommand(practice.admin, {
-      requestId,
-      expectedVersion: "1",
-      idempotencyKey: randomUUID(),
-      command: { kind: "record_contact_and_close", outcome: "voicemail" },
+  const close = async (requestId: string) =>
+    decideRequest(practice.admin, requestId, {
+      kind: "record_contact_and_close",
+      outcome: "voicemail",
     });
-    assert.ok(closed.ok, JSON.stringify(closed));
-  };
   const book = async (requestId: string) => {
-    const appointmentTypeId = await addType(practice);
-    const providerId = await addProvider(practice, practice.tampaId);
-    const { types } = await practice.read();
-    const booked = await bookCard(
-      practice.admin,
-      {
-        idempotencyKey: randomUUID(),
-        command: {
-          patientId: null,
-          providerId,
-          locationId: practice.tampaId,
-          appointmentTypeId,
-          expectedTypeVersion: String(types[0].version),
-          start: { date: "2027-01-06", time: "09:00" },
-          sourceRequestId: requestId,
-          requestVersion: "1",
-        },
-      },
-      practice.reader,
-    );
-    assert.deepEqual(booked, { ok: true });
+    const place = await addPlace(practice);
+    const booking = await cardBooking(practice, place, requestId);
+    assert.deepEqual(await bookCard(practice.admin, booking, practice.reader), { ok: true });
   };
   /** What the rules apply to at some moment, read the way the routine worker reads. */
   const previewAt = async (moment: string) => {
@@ -185,7 +164,15 @@ void describe("the retention of requests", () => {
       ).map(async (type) => practice.medplum.records.all(type)),
     );
     const text = JSON.stringify(left);
-    for (const word of ["Maria", "Delgado", "0142", PATIENT.email, PATIENT.message]) {
+    for (const word of [
+      "Maria",
+      "Delgado",
+      PATIENT.phone,
+      "555-0142",
+      "5550142",
+      PATIENT.email,
+      PATIENT.message,
+    ]) {
       assert.ok(!text.includes(word), word);
     }
     assert.deepEqual(await readFullRecords(practice.reader, [requestId]), []);

@@ -134,28 +134,28 @@ export function settingsChanges(g, rows) {
     while (!OFFICE_DAYS.includes(weekday(day)) || isClosedDay(day)) day = addDays(day, -1);
     return ny(day, 9 * 60 + ri(0, 90)) + ri(0, 59) * 1000;
   }
-  const bump = (row, at) => {
+  /** Moves the entity to its next version and keeps what the change to it was. */
+  function record(entity, row, command, item, at) {
     const before = { version: row.version, updated_at: row.updated_at, updated_by: row.updated_by };
     Object.assign(row, { version: row.version + 1, updated_at: iso(at), updated_by: operator.id });
-    return before;
-  };
+    changes.push({
+      entity,
+      entity_id: row.id,
+      command,
+      item_id: item.id,
+      before_patch: before,
+      actor_id: operator.id,
+      actor_email: operator.email,
+      occurred_at: iso(at),
+    });
+  }
 
   const exception = rows.provider_time_exceptions[0];
   const provider = rows.scheduling_providers.find((p) => p.id === exception?.provider_id);
   if (exception && provider) {
     const at = when(nyDate(Date.parse(exception.starts_at)));
-    if (at > Date.parse(provider.created_at) + DAY) {
-      changes.push({
-        entity: "provider",
-        entity_id: provider.id,
-        command: "add_time_off",
-        item_id: exception.id,
-        before_patch: bump(provider, at),
-        actor_id: operator.id,
-        actor_email: operator.email,
-        occurred_at: iso(at),
-      });
-    }
+    if (at > Date.parse(provider.created_at) + DAY)
+      record("provider", provider, "add_time_off", exception, at);
   }
 
   for (const location of rows.scheduling_locations) {
@@ -167,16 +167,7 @@ export function settingsChanges(g, rows) {
     const at = when(closure.closed_on);
     if (at <= Date.parse(location.created_at) + DAY) continue;
     closure.created_at = iso(at);
-    changes.push({
-      entity: "location",
-      entity_id: location.id,
-      command: "add_location_closure",
-      item_id: closure.id,
-      before_patch: bump(location, at),
-      actor_id: operator.id,
-      actor_email: operator.email,
-      occurred_at: iso(at),
-    });
+    record("location", location, "add_location_closure", closure, at);
   }
   return changes;
 }

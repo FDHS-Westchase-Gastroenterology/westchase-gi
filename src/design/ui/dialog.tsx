@@ -3,31 +3,32 @@
 import {
   AlertDialog as AlertDialogPrimitive,
   AlertDialogBackdrop as AlertDialogBackdropPrimitive,
-  AlertDialogClose as AlertDialogClosePrimitive,
+  AlertDialogClose,
   AlertDialogContent as AlertDialogContentPrimitive,
-  AlertDialogDescription as AlertDialogDescriptionPrimitive,
-  AlertDialogTitle as AlertDialogTitlePrimitive,
+  AlertDialogDescription,
+  AlertDialogTitle,
 } from "@ui-sdk/react/alert-dialog";
 import {
   Dialog as DialogPrimitive,
   DialogBackdrop as DialogBackdropPrimitive,
-  DialogClose as DialogClosePrimitive,
+  DialogClose,
   DialogContent as DialogContentPrimitive,
-  DialogDescription as DialogDescriptionPrimitive,
-  DialogTitle as DialogTitlePrimitive,
-  DialogTrigger as DialogTriggerPrimitive,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
 } from "@ui-sdk/react/dialog";
 import {
   Drawer as DrawerPrimitive,
-  DrawerClose as DrawerClosePrimitive,
+  DrawerClose,
   DrawerContent as DrawerContentPrimitive,
-  DrawerTitle as DrawerTitlePrimitive,
-  DrawerTrigger as DrawerTriggerPrimitive,
+  DrawerTitle,
+  DrawerTrigger,
 } from "@ui-sdk/react/drawer";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
-import { KeyedPopup, useInstant, useKeyedPopup } from "./keyed-popup";
+import { useInstant } from "./keyed-popup";
+import { keyedRoot } from "./keyed-root";
 
 /*
  * The ui-sdk Dialog, Alert Dialog and Drawer. A dialog holds a task, an
@@ -45,26 +46,7 @@ import { KeyedPopup, useInstant, useKeyedPopup } from "./keyed-popup";
  * dialog that needs a lighter dim says so with a class.
  */
 
-function Dialog({
-  onOpenChange,
-  onOpenChangeComplete,
-  onPayloadChange,
-  ...props
-}: ComponentProps<typeof DialogPrimitive>) {
-  const { keyed, handlers } = useKeyedPopup(
-    { onOpenChange, onOpenChangeComplete, onPayloadChange },
-    { mountedOpen: props.open ?? props.defaultOpen ?? false },
-  );
-  return (
-    <KeyedPopup value={keyed}>
-      <DialogPrimitive {...props} {...handlers} />
-    </KeyedPopup>
-  );
-}
-
-function DialogTrigger(props: ComponentProps<typeof DialogTriggerPrimitive>) {
-  return <DialogTriggerPrimitive {...props} />;
-}
+const Dialog = keyedRoot(DialogPrimitive, { dialog: true });
 
 function DialogBackdrop({ className, ...props }: ComponentProps<typeof DialogBackdropPrimitive>) {
   const instant = useInstant();
@@ -88,34 +70,7 @@ function DialogContent<Payload = unknown>({
   );
 }
 
-function DialogTitle(props: ComponentProps<typeof DialogTitlePrimitive>) {
-  return <DialogTitlePrimitive {...props} />;
-}
-
-function DialogDescription(props: ComponentProps<typeof DialogDescriptionPrimitive>) {
-  return <DialogDescriptionPrimitive {...props} />;
-}
-
-function DialogClose(props: ComponentProps<typeof DialogClosePrimitive>) {
-  return <DialogClosePrimitive {...props} />;
-}
-
-function AlertDialog({
-  onOpenChange,
-  onOpenChangeComplete,
-  onPayloadChange,
-  ...props
-}: ComponentProps<typeof AlertDialogPrimitive>) {
-  const { keyed, handlers } = useKeyedPopup(
-    { onOpenChange, onOpenChangeComplete, onPayloadChange },
-    { mountedOpen: props.open ?? props.defaultOpen ?? false },
-  );
-  return (
-    <KeyedPopup value={keyed}>
-      <AlertDialogPrimitive {...props} {...handlers} />
-    </KeyedPopup>
-  );
-}
+const AlertDialog = keyedRoot(AlertDialogPrimitive, { dialog: true });
 
 function AlertDialogBackdrop({
   className,
@@ -145,52 +100,13 @@ function AlertDialogContent<Payload = unknown>({
   );
 }
 
-function AlertDialogTitle(props: ComponentProps<typeof AlertDialogTitlePrimitive>) {
-  return <AlertDialogTitlePrimitive {...props} />;
-}
-
-function AlertDialogDescription(props: ComponentProps<typeof AlertDialogDescriptionPrimitive>) {
-  return <AlertDialogDescriptionPrimitive {...props} />;
-}
-
-function AlertDialogClose(props: ComponentProps<typeof AlertDialogClosePrimitive>) {
-  return <AlertDialogClosePrimitive {...props} />;
-}
-
-function Drawer({
-  onOpenChange,
-  onOpenChangeComplete,
-  onPayloadChange,
-  ...props
-}: ComponentProps<typeof DrawerPrimitive>) {
-  const { keyed, handlers } = useKeyedPopup(
-    { onOpenChange, onOpenChangeComplete, onPayloadChange },
-    { mountedOpen: props.open ?? props.defaultOpen ?? false },
-  );
-  return (
-    <KeyedPopup value={keyed}>
-      <DrawerPrimitive {...props} {...handlers} />
-    </KeyedPopup>
-  );
-}
-
-function DrawerTrigger(props: ComponentProps<typeof DrawerTriggerPrimitive>) {
-  return <DrawerTriggerPrimitive {...props} />;
-}
+const Drawer = keyedRoot(DrawerPrimitive, { dialog: true });
 
 function DrawerContent<Payload = unknown>(
   props: ComponentProps<typeof DrawerContentPrimitive<Payload>>,
 ) {
   const instant = useInstant();
   return <DrawerContentPrimitive<Payload> {...instant} {...props} />;
-}
-
-function DrawerTitle(props: ComponentProps<typeof DrawerTitlePrimitive>) {
-  return <DrawerTitlePrimitive {...props} />;
-}
-
-function DrawerClose(props: ComponentProps<typeof DrawerClosePrimitive>) {
-  return <DrawerClosePrimitive {...props} />;
 }
 
 export {

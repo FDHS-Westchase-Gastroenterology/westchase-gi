@@ -6,7 +6,6 @@ import { HoursTable } from "@/site/components/locations/HoursTable";
 import { LocationCards } from "@/site/components/locations/LocationCards";
 import { LocationMaps } from "@/site/components/locations/LocationMaps";
 import { PageHero } from "@/site/components/patterns/PageHero";
-import { Reveal } from "@/site/components/patterns/Reveal";
 import { TextBand } from "@/site/components/patterns/TextBand";
 import { metadataFor, readPage } from "@/site/content/localized-page";
 import type { PageProps } from "@/site/content/localized-page";
@@ -50,13 +49,7 @@ export default async function ContactPage({ params }: Readonly<PageProps>) {
           label with live maps, not just address cards. */}
       <section className="border-t border-[var(--color-line)]">
         <div className="container-x section">
-          <Reveal>
-            <h2 className="h2 heading-tick">{dict.common.maps.heading}</h2>
-            <p className="lead measure-sm mt-3 text-[var(--color-body)]">{dict.common.maps.lead}</p>
-          </Reveal>
-          <div className="mt-9">
-            <LocationMaps locale={locale} dict={dict} />
-          </div>
+          <LocationMaps locale={locale} dict={dict} />
         </div>
       </section>
 

@@ -16,7 +16,7 @@ import type { ComponentProps, ReactNode } from "react";
  * control (ui/segmented-control.tsx), which has a name; this one has none.
  *
  * Variant is an axis on the group, and every item wears it:
- * - `default` / `outline`: toggles at three sizes.
+ * - `default`: toggles at two sizes.
  * - `time`: open start times to pick one from, three to a row. It brings the
  *   grid, tabular figures and the focus ring; the surface that holds it
  *   paints the chips, because each matches its own frame. Picking a time is
@@ -30,7 +30,6 @@ const toggleGroupVariants = cva("group/toggle-group", {
   variants: {
     variant: {
       default: "flex w-fit flex-row items-center gap-2 rounded-lg",
-      outline: "flex w-fit flex-row items-center gap-2 rounded-lg",
       time: "m-0 grid w-full grid-cols-3 gap-2 p-0",
     },
   },
@@ -46,7 +45,6 @@ const toggleVariants = cva(
     variants: {
       variant: {
         default: "bg-transparent",
-        outline: "border border-input bg-transparent hover:bg-muted",
         time: [
           "w-full font-[inherit] whitespace-nowrap tabular-nums",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-ink",
@@ -56,12 +54,11 @@ const toggleVariants = cva(
         default:
           "h-8 min-w-8 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
         sm: "h-7 min-w-7 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-9 min-w-9 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
       },
     },
     compoundVariants: [
       {
-        variant: ["default", "outline"],
+        variant: "default",
         className: [
           "group/toggle inline-flex items-center justify-center gap-1 rounded-lg text-sm font-medium whitespace-nowrap",
           "hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
@@ -71,7 +68,7 @@ const toggleVariants = cva(
           "duration-(--motion-micro-duration) ease-(--motion-exit)",
         ],
       },
-      { variant: "time", size: ["default", "sm", "lg"], className: "h-auto min-w-0 px-0" },
+      { variant: "time", className: "h-auto min-w-0 px-0" },
     ],
     defaultVariants: { variant: "default", size: "default" },
   },
@@ -118,9 +115,9 @@ function Toggle({ className, ...props }: ComponentProps<typeof TogglePrimitive>)
   );
 }
 
-/** The ui-sdk Toggle with no recipe, for a control its own screen's stylesheet paints. */
-function PlainToggle(props: ComponentProps<typeof TogglePrimitive>) {
-  return <TogglePrimitive {...props} />;
-}
-
-export { PlainToggle, Toggle, ToggleGroup };
+export {
+  /** The ui-sdk Toggle with no recipe, for a control its own screen's stylesheet paints. */
+  TogglePrimitive as PlainToggle,
+  Toggle,
+  ToggleGroup,
+};

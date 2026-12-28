@@ -13,7 +13,7 @@ import type { AppointmentCommandInput } from "@/domains/scheduling/contract/comm
 import { schedulingCommandOutcomeSchema } from "@/domains/scheduling/contract/commands";
 
 import type { Assignment } from "../support/other-process";
-import { addPatient, addProvider, addType, bookingOf, startPractice } from "../support/practice";
+import { addPatient, addPlace, bookingOf, startPractice } from "../support/practice";
 import type { TestPractice } from "../support/practice";
 
 /* The portal runs on more than one server, and a server can go away in the middle of a command.
@@ -41,16 +41,8 @@ void describe("several servers of the portal", () => {
 
   beforeEach(async () => {
     practice = await startPractice();
-    const appointmentTypeId = await addType(practice);
-    const providerId = await addProvider(practice, practice.tampaId);
-    bookingFor = async (patientId) =>
-      bookingOf(practice, {
-        patientId,
-        providerId,
-        locationId: practice.tampaId,
-        appointmentTypeId,
-        time: "09:00",
-      });
+    const place = await addPlace(practice);
+    bookingFor = async (patientId) => bookingOf(practice, { ...place, patientId, time: "09:00" });
   });
 
   const assign = (input: AppointmentCommandInput): Assignment => ({

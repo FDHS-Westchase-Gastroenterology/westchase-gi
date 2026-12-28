@@ -3,17 +3,19 @@
 import {
   Popover as PopoverPrimitive,
   PopoverArrow as PopoverArrowPrimitive,
-  PopoverClose as PopoverClosePrimitive,
+  PopoverClose,
   PopoverContent as PopoverContentPrimitive,
   PopoverTitle as PopoverTitlePrimitive,
-  PopoverTrigger as PopoverTriggerPrimitive,
+  PopoverTrigger,
 } from "@ui-sdk/react/popover";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
-import { KeyedPopup, useInstant, useKeyedPopup } from "./keyed-popup";
+import { classed } from "./classed";
+import { useInstant } from "./keyed-popup";
+import { keyedRoot } from "./keyed-root";
 
 /*
  * A popover: a panel read or used beside the control that opened it — the
@@ -75,27 +77,7 @@ const popoverVariants = cva(["overflow-visible outline-none"], {
   },
 });
 
-function Popover({
-  onOpenChange,
-  onOpenChangeComplete,
-  onPayloadChange,
-  ...props
-}: ComponentProps<typeof PopoverPrimitive>) {
-  const { keyed, handlers } = useKeyedPopup({
-    onOpenChange,
-    onOpenChangeComplete,
-    onPayloadChange,
-  });
-  return (
-    <KeyedPopup value={keyed}>
-      <PopoverPrimitive {...props} {...handlers} />
-    </KeyedPopup>
-  );
-}
-
-function PopoverTrigger(props: ComponentProps<typeof PopoverTriggerPrimitive>) {
-  return <PopoverTriggerPrimitive {...props} />;
-}
+const Popover = keyedRoot(PopoverPrimitive);
 
 /** `children` may read the payload of the trigger that opened a shared popover. */
 function PopoverContent<Payload = unknown>({
@@ -120,23 +102,21 @@ function PopoverContent<Payload = unknown>({
   );
 }
 
-/* The arrow points at the source; its shape and edge belong to the
-   consumer's frame, which draws it beside the popup's own hairline. */
-function PopoverArrow(props: ComponentProps<typeof PopoverArrowPrimitive>) {
-  return <PopoverArrowPrimitive {...props} />;
-}
+/* The arrow points at the source: a square on its point in the popup's own
+   fill and hairline, its inner half covering the popup's edge so the two
+   read as one. A frame that draws it larger sets --arrow-size. */
+const PopoverArrow = classed(PopoverArrowPrimitive, [
+  "size-(--arrow-size) rotate-45 border border-inherit bg-inherit",
+  "[--arrow-out:calc(-0.5*var(--arrow-size)-1px)] [--arrow-size:10px]",
+  "data-[side=bottom]:top-(--arrow-out) data-[side=bottom]:border-r-transparent data-[side=bottom]:border-b-transparent",
+  "data-[side=top]:bottom-(--arrow-out) data-[side=top]:border-t-transparent data-[side=top]:border-l-transparent",
+  "data-[side=right]:left-(--arrow-out) data-[side=right]:border-t-transparent data-[side=right]:border-r-transparent",
+  "data-[side=left]:right-(--arrow-out) data-[side=left]:border-b-transparent data-[side=left]:border-l-transparent",
+]);
 
-function PopoverTitle({ className, ...props }: ComponentProps<typeof PopoverTitlePrimitive>) {
-  return (
-    <PopoverTitlePrimitive
-      className={cn("m-0 font-sans text-[1rem] leading-[22px] font-bold text-ink", className)}
-      {...props}
-    />
-  );
-}
-
-function PopoverClose(props: ComponentProps<typeof PopoverClosePrimitive>) {
-  return <PopoverClosePrimitive {...props} />;
-}
+const PopoverTitle = classed(
+  PopoverTitlePrimitive,
+  "m-0 font-sans text-[1rem] leading-[22px] font-bold text-ink",
+);
 
 export { Popover, PopoverArrow, PopoverClose, PopoverContent, PopoverTitle, PopoverTrigger };

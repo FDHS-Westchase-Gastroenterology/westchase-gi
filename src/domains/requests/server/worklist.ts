@@ -108,7 +108,7 @@ export async function readRequestWorklist(
   return answerRead<WorklistAnswer>(actor, {
     action: "requests.list",
     reader,
-    shows: (answer) => (answer.ok ? { count: answer.items.length } : null),
+    shows: ({ items }) => ({ count: items.length }),
     assemble: async (fhir) => {
       const found = (
         await readRows(fhir, REQUEST_STATUSES, await readStaffDirectory(fhir), now)

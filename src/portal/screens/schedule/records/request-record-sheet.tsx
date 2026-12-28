@@ -1,12 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { Calendar, Plus } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { Popover, PopoverContent } from "@/design/ui/popover";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
-import type { FullRecord } from "@/domains/requests/contract/record";
 import { RequestSheetHead } from "@/portal/parts/request-record/full-record-sheet";
 import {
   LatestNoteBlock,
@@ -14,11 +13,10 @@ import {
 } from "@/portal/parts/request-record/full-record-sheet-body";
 import { RecordCard } from "@/portal/parts/request-record/record-card";
 import type { CardAnswer } from "@/portal/parts/request-record/record-card-model";
-import type { ReadOutcome, RecordSections } from "@/portal/parts/request-record/record-sections";
-import { recordSections } from "@/portal/parts/request-record/record-sections";
 import { RecordSheetFrame } from "@/portal/parts/request-record/record-sheet-frame";
 import { SHEET_FOOT } from "@/portal/parts/request-record/sheet-coexistence";
 import { useRecordRead } from "@/portal/parts/request-record/use-record-read";
+import type { RecordRead } from "@/portal/parts/request-record/use-record-read";
 
 import { notBookedText } from "./patient-record-model";
 import { RecordNoteComposer } from "./record-note-composer";
@@ -63,24 +61,16 @@ export function RequestRecordSheet({
   onChanged: (id: string) => void;
   returnFocus: () => HTMLElement | null;
 }>) {
-  /* The line stays rendered while the sheet leaves, so its exit plays on
-     the record it showed. */
-  const [shown, setShown] = useState(line);
-  if (line !== null && line !== shown) setShown(line);
-
-  const shownId = shown?.id ?? null;
-  const read = useRecordRead(line, shownId);
-  const { outcome, record } = read;
-  const sections = useMemo(() => (record === null ? null : recordSections(record)), [record]);
+  const read = useRecordRead(line);
+  const { shown } = read;
 
   return (
     <RecordSheetFrame
       open={line !== null}
-      contentKey={shownId}
+      contentKey={shown?.id ?? null}
       instant={instant}
       onOpenChange={onOpenChange}
       onExited={() => {
-        setShown(null);
         read.release();
         onClosed();
       }}
@@ -88,13 +78,7 @@ export function RequestRecordSheet({
     >
       {shown === null ? null : (
         <>
-          <RequestSheetHead
-            line={shown}
-            record={record}
-            sections={sections}
-            loading={outcome === null}
-            pref={false}
-          />
+          <RequestSheetHead line={shown} read={read} pref={false} />
           <div className="wgi-sheet-body">
             <section className="wgi-sheet-section" aria-labelledby="wgi-sheet-visits-label">
               <h3 id="wgi-sheet-visits-label" className="wgi-sheet-label">
@@ -105,12 +89,7 @@ export function RequestRecordSheet({
                 {notBookedText(shown.pref)}
               </p>
             </section>
-            <RequestRecordBody
-              outcome={outcome}
-              record={record}
-              sections={sections}
-              onRetry={read.retry}
-            />
+            <RequestRecordBody read={read} />
           </div>
           <RequestRecordFoot
             key={shown.id}
@@ -127,18 +106,9 @@ export function RequestRecordSheet({
 /* What the read produced: a skeleton while it is in flight, a state when
    the request is gone or could not be read, otherwise the latest note and
    their request. */
-type RequestRecordBodyProps = Readonly<{
-  /** Null while the read is in flight. */
-  outcome: ReadOutcome | null;
-  record: FullRecord | null;
-  sections: RecordSections | null;
-  onRetry: () => void;
-}>;
-
-function RequestRecordBody({ outcome, record, sections, onRetry }: RequestRecordBodyProps) {
-  if (record === null || sections === null) {
-    return <RequestUnread outcome={outcome} onRetry={onRetry} />;
-  }
+function RequestRecordBody({ read }: Readonly<{ read: RecordRead }>) {
+  if (read.loaded === null) return <RequestUnread read={read} />;
+  const { record, sections } = read.loaded;
   const message = record.message?.trim() ?? "";
   return (
     <>

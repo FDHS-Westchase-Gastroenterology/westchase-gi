@@ -7,8 +7,7 @@ import type { billingEntrySchema, BillingReadOutcome } from "@/domains/billing/c
 import { personIn, readStaffDirectory } from "@/domains/staff/server/staff-directory";
 import type { StaffDirectory } from "@/domains/staff/server/staff-directory";
 import type { FhirReader } from "@/platform/medplum/search";
-import { answerRead } from "@/platform/session/answer-read";
-import type { Actor } from "@/platform/session/auth";
+import { readerOf } from "@/platform/session/answer-read";
 
 import { readLedger } from "./ledger";
 import type { StoredEntry } from "./ledger";
@@ -68,17 +67,10 @@ async function assemble(
 }
 
 /** What a patient owes and the entries behind it, newest first. A patient without any owes nothing. */
-export async function readPatientBilling(
-  actor: Pick<Actor, "id">,
-  input: z.input<typeof billingReadInputSchema>,
-  reader?: FhirReader,
-): Promise<BillingReadOutcome> {
-  const parsed = billingReadInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
-  return answerRead<BillingReadOutcome>(actor, {
-    action: "billing.read",
-    reader,
-    assemble: async (fhir) => assemble(fhir, parsed.data),
-    shows: (answer) => (answer.ok ? { about: `Patient/${answer.patientId}` } : null),
-  });
-}
+export const readPatientBilling = readerOf({
+  action: "billing.read",
+  input: billingReadInputSchema,
+  invalid: { ok: false, code: "invalid_command" },
+  assemble,
+  shows: ({ patientId }) => ({ about: `Patient/${patientId}` }),
+});

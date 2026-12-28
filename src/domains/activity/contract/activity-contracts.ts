@@ -4,9 +4,8 @@
 
 import { z } from "zod";
 
+import { countSchema, timestampSchema } from "@/platform/contract";
 import { jsonObjectSchema, jsonSchema } from "@/platform/json";
-
-const timestampSchema = z.iso.datetime({ offset: true });
 
 /** What a row is about, as the log's chips name it. The server decides it and filters on it. */
 export const ACTIVITY_CATEGORIES = [
@@ -143,12 +142,12 @@ export type ActivityFailureCode = (typeof ACTIVITY_FAILURE_CODES)[number];
  * `hidden` is how many rows the viewer may see that the current filters leave out (0 when
  * nothing is filtered); later pages carry null.
  */
-export const activityPageSchema = z.union([
+const activityPageSchema = z.union([
   z.object({
     ok: z.literal(true),
     rows: z.array(activityRowSchema).readonly(),
     nextCursor: activityCursorSchema,
-    counts: z.object({ hidden: z.number().int().nonnegative() }).nullable(),
+    counts: z.object({ hidden: countSchema }).nullable(),
   }),
   z.object({ ok: z.literal(false), code: z.enum(ACTIVITY_FAILURE_CODES) }),
 ]);

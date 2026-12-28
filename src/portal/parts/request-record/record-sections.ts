@@ -370,13 +370,3 @@ export function detailsSummary(record: FullRecord): string {
   ];
   return parts.filter((part) => part !== null).join(" · ");
 }
-
-export type ReadOutcome =
-  | { readonly kind: "record"; readonly record: FullRecord }
-  | { readonly kind: "gone" }
-  | { readonly kind: "unavailable" };
-
-export interface ReadState {
-  readonly id: string;
-  readonly outcome: ReadOutcome;
-}

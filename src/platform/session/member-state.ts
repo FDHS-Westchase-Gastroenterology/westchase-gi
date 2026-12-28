@@ -2,39 +2,30 @@ import "server-only";
 
 import { z } from "zod";
 
-import {
-  codeOf,
-  extCode,
-  extensionsOf,
-  extGroup,
-  extInstant,
-  instantIn,
-  otherExtensions,
-  recordCode,
-  refTo,
-} from "@/platform/medplum/fhir";
+import { extensionsOf, instantIn, recordCode, refTo } from "@/platform/medplum/fhir";
 import type { Basic, Stored } from "@/platform/medplum/fhir";
 import { IDENTIFIER, RECORD } from "@/platform/medplum/names";
+import { code, fields, groups, instant, orNull } from "@/platform/medplum/record-fields";
+import type { RecordOf } from "@/platform/medplum/record-fields";
 import { token } from "@/platform/medplum/search";
 import type { FhirReader } from "@/platform/medplum/search";
 
 import { STAFF_TOUR_STATUSES, STAFF_TOURS } from "./tours";
-import type { StaffTour, StaffTourStatus } from "./tours";
 
 /* What the portal remembers about one staff member that is not about their access: when they last
    signed in, and the tours they have taken. It is one `Basic` for each person, made when there is
    first something to keep. */
 
-export interface StaffTourRecord {
-  readonly tour: StaffTour;
-  readonly status: StaffTourStatus;
-  readonly recordedAt: string;
-}
+const tour = fields({
+  tour: code("name", z.enum(STAFF_TOURS)),
+  status: code("status", z.enum(STAFF_TOUR_STATUSES)),
+  recordedAt: instant("at"),
+});
+export type StaffTourRecord = RecordOf<typeof tour>;
 
-const tourSchema = z.object({
-  tour: z.enum(STAFF_TOURS),
-  status: z.enum(STAFF_TOUR_STATUSES),
-  recordedAt: z.string(),
+const stateFields = fields({
+  lastSignInAt: orNull(instant("last-sign-in")),
+  tours: groups("tour", tour),
 });
 
 export const readMemberState = async (
@@ -45,12 +36,8 @@ export const readMemberState = async (
 
 export const toursIn = (state: Basic | null): readonly StaffTourRecord[] =>
   extensionsOf(state ?? undefined, "tour").flatMap((group) => {
-    const tour = tourSchema.safeParse({
-      tour: codeOf(group, "name"),
-      status: codeOf(group, "status"),
-      recordedAt: instantIn(group, "at"),
-    });
-    return tour.success ? [tour.data] : [];
+    const taken = tour.schema.safeParse(tour.read(group));
+    return taken.success ? [taken.data] : [];
   });
 
 export const lastSignInIn = (state: Basic | null): string | null =>
@@ -58,10 +45,7 @@ export const lastSignInIn = (state: Basic | null): string | null =>
 
 export const toMemberState = (
   memberId: string,
-  {
-    tours,
-    lastSignInAt,
-  }: { readonly tours: readonly StaffTourRecord[]; readonly lastSignInAt: string | null },
+  state: RecordOf<typeof stateFields>,
   current?: Basic,
 ): Basic => ({
   ...current,
@@ -69,15 +53,5 @@ export const toMemberState = (
   code: recordCode(RECORD.member),
   subject: refTo("Practitioner", memberId),
   identifier: [{ system: IDENTIFIER.member, value: memberId }],
-  extension: [
-    ...otherExtensions(current, ["last-sign-in", "tour"]),
-    ...extInstant("last-sign-in", lastSignInAt),
-    ...tours.map(({ tour, status, recordedAt }) =>
-      extGroup("tour", [
-        ...extCode("name", tour),
-        ...extCode("status", status),
-        ...extInstant("at", recordedAt),
-      ]),
-    ),
-  ],
+  extension: stateFields.write(state, current),
 });

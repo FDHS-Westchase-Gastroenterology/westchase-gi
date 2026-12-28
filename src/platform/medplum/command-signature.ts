@@ -12,7 +12,7 @@ import { setting } from "./settings";
    must keep producing the same bytes, which test/unit/medplum/command-signature.test.ts holds
    them to. */
 
-export interface CommandSigning {
+interface CommandSigning {
   /** Keeps one area's signatures from matching another's: `wgi:<label>:v1`. */
   readonly label: `${string}-command`;
   /** Fields of `command` that are signed only when they hold a value. They joined the contract
@@ -32,6 +32,25 @@ export interface CommandIntent {
    * `sign`, so that a receipt can never be tested against guesses of a note. */
   readonly fields: (sign: (text: string) => string) => IntentFields;
 }
+
+/**
+ * The intent of a command whose fields can all be signed as they are. Areas that give several
+ * kinds of command under one label tell them apart by `action`. Regardless of parameter order,
+ * the signed JSON field order is always `{ actorId, [action,] command }`.
+ */
+export const intentOf = (
+  signing: CommandSigning,
+  actor: { readonly id: string },
+  command: JsonObject,
+  action?: string,
+): CommandIntent => ({
+  signing,
+  fields: () => ({
+    actorId: actor.id,
+    ...(action === undefined ? {} : { action }),
+    command,
+  }),
+});
 
 export interface CommandSignature {
   /** Which key signed: a digest of the key, or `legacy` for receipts imported at the cutover. */

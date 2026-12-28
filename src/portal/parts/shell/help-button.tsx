@@ -93,13 +93,11 @@ function HelpAnswer({
 function HelpButton({
   topic: topicId,
   values,
-  className,
 }: Readonly<{
   /** A topic id from HELP_TOPICS. */
   topic: string;
   /** What the topic's `{name}` placeholders read on this screen. */
   values?: HelpValues;
-  className?: string;
 }>): ReactNode {
   const [open, setOpen] = useState(false);
   const topic = helpTopic(topicId);
@@ -118,7 +116,6 @@ function HelpButton({
             buttonVariants({ variant: "outline", size: "icon" }),
             "relative size-7 min-h-0 rounded-full p-0 text-[0.8125rem] text-navy-900",
             "after:absolute after:-inset-2",
-            className,
           )}
         >
           <span aria-hidden="true">?</span>

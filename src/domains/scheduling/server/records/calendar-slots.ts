@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { TIME_OFF_REASONS } from "@/domains/scheduling/contract/settings-contracts";
-import { reservationFor } from "@/domains/scheduling/server/hours-rules";
+import { reservationFor, visitAt } from "@/domains/scheduling/server/hours-rules";
 import type { Closure, Exception, Timing } from "@/domains/scheduling/server/model";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import {
@@ -25,7 +25,7 @@ import { atOffice } from "./scheduling-parameters";
 /* Everything on a calendar is a `Slot`: what a visit holds, and what single days add to or take
    from the weekly hours. Medplum reads the status; `serviceCategory` says what each one is. */
 
-export type SlotUse = "blocked" | "closure" | "extra" | "office" | "preparation" | "visit";
+type SlotUse = "blocked" | "closure" | "extra" | "office" | "preparation" | "visit";
 
 const slotOn = (
   schedule: Pick<Schedule, "id"> | string,
@@ -41,7 +41,7 @@ const slotOn = (
   end: new Date(until).toISOString(),
 });
 
-export const slotUse = (slot: Slot) => codeAmong(slot.serviceCategory, SYSTEM.slotUse);
+const slotUse = (slot: Slot) => codeAmong(slot.serviceCategory, SYSTEM.slotUse);
 
 export const spanOf = ({ start, end }: Slot): Span => ({
   from: Date.parse(start),
@@ -59,11 +59,7 @@ export function reservationSlots(
   timing: Timing,
 ): readonly Slot[] {
   const held = reservationFor(startsAt, timing);
-  const visit = reservationFor(startsAt, {
-    ...timing,
-    bufferBeforeMinutes: 0,
-    bufferAfterMinutes: 0,
-  });
+  const visit = visitAt(startsAt, timing);
   const preparation = (span: Span, comment: string) =>
     span.from === span.until
       ? []

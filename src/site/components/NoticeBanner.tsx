@@ -6,20 +6,12 @@ import { useCallback } from "react";
 
 import { X } from "@/design/icons";
 import { PlainButton } from "@/design/ui/button";
-import { BANNER_KEY } from "@/domains/practice/site";
+import { BANNER_KEY, localePath } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
-import { routeTemplateFor, track } from "@/site/telemetry/telemetry-client";
+import type { Dictionary } from "@/site/localization/i18n";
+import { trackOn } from "@/site/telemetry/telemetry-client";
 
 const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
-
-interface NoticeBannerProps {
-  locale: Locale;
-  headline: string;
-  body: string;
-  cta: string;
-  ctaHref: string;
-  dismissLabel: string;
-}
 
 /**
  * The practice's "accepting new patients" notice, rebuilt to show once per
@@ -31,12 +23,8 @@ interface NoticeBannerProps {
  */
 export function NoticeBanner({
   locale,
-  headline,
-  body,
-  cta,
-  ctaHref,
-  dismissLabel,
-}: Readonly<NoticeBannerProps>) {
+  t,
+}: Readonly<{ locale: Locale; t: Dictionary["common"]["banner"] }>) {
   const pathname = usePathname();
   const dismiss = useCallback(() => {
     document.documentElement.classList.add("banner-dismissed");
@@ -45,28 +33,25 @@ export function NoticeBanner({
     } catch {
       // Private mode: the banner simply returns next visit.
     }
-    const template = pathname !== "" ? routeTemplateFor(pathname) : null;
-    if (template !== null && template !== "") {
-      track("banner_dismissed", template, locale);
-    }
+    trackOn("banner_dismissed", pathname, locale);
   }, [locale, pathname]);
 
   return (
     <aside
       className="notice-banner border-b border-[color-mix(in_oklch,var(--color-amber)_45%,white)] bg-[var(--color-amber-soft)]"
-      aria-label={headline}
+      aria-label={t.headline}
     >
       <div className="container-x relative flex flex-wrap items-center gap-x-4 gap-y-1.5 py-2.5 pe-10 text-[0.95rem] leading-snug text-[var(--color-ink)] sm:pe-2">
         <p className="min-w-0">
-          <strong className="font-extrabold">{headline}</strong>{" "}
-          <span className="text-[var(--color-body)]">{body}</span>{" "}
-          <Link href={ctaHref} className="link-plain whitespace-nowrap">
-            {cta}
+          <strong className="font-extrabold">{t.headline}</strong>{" "}
+          <span className="text-[var(--color-body)]">{t.body}</span>{" "}
+          <Link href={localePath(locale, "/appointment")} className="link-plain whitespace-nowrap">
+            {t.cta}
           </Link>
         </p>
         <PlainButton
           onClick={dismiss}
-          aria-label={dismissLabel}
+          aria-label={t.dismiss}
           className="absolute end-3 mt-0.5 rounded-md p-1.5 text-[var(--color-muted-ink)] transition-colors hover:bg-[color-mix(in_oklch,var(--color-amber)_25%,transparent)] hover:text-[var(--color-ink)] sm:static sm:ms-auto"
         >
           <X className="h-4.5 w-4.5" />

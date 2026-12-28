@@ -1,11 +1,5 @@
 import { Field } from "@/design/ui/field";
-import {
-  Select,
-  SelectContent,
-  SelectOptions,
-  SelectTrigger,
-  SelectValue,
-} from "@/design/ui/select";
+import { OptionSelect } from "@/design/ui/select";
 import { clockOf } from "@/domains/scheduling/hours";
 
 import { QUARTERS } from "./settings-model";
@@ -23,23 +17,17 @@ function MinuteSelect({
   invalid?: boolean;
   onChange: (minute: number) => void;
 }>) {
-  const items = choices.map((minute) => ({ value: String(minute), label: clockOf(minute) }));
   return (
     <Field invalid={invalid} className="contents">
-      <Select
-        items={items}
+      <OptionSelect
+        aria-label={label}
+        className="settings-time-select"
+        items={choices.map((minute) => ({ value: String(minute), label: clockOf(minute) }))}
         value={String(value)}
-        onValueChange={(next) => {
-          if (next !== null) onChange(Number(next));
+        onChange={(next) => {
+          onChange(Number(next));
         }}
-      >
-        <SelectTrigger aria-label={label} className="settings-time-select">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectOptions items={items} />
-        </SelectContent>
-      </Select>
+      />
     </Field>
   );
 }

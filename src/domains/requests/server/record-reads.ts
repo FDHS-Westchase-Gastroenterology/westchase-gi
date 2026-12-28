@@ -21,8 +21,7 @@ import { staffReader } from "@/platform/session/reader";
 
 import { readAnswers, readRequesters } from "./request-intake";
 import { fromTask, inStates, isRequest, REQUEST_TASKS } from "./request-task";
-import type { Decision, StoredRequest } from "./request-task";
-import type { RequestWork } from "./workflow-rules";
+import type { Decision, RequestWork, StoredRequest } from "./request-task";
 
 /* Whole requests, for a read-only surface: what was sent, where it stands, and everything
    recorded about it. A record whose parts do not agree is a failed read, never a partial one. */

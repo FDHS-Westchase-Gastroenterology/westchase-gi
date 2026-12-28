@@ -10,7 +10,8 @@ import {
 } from "@/platform/time/practice-clock";
 import { addDays } from "@/platform/time/week-calendar";
 
-import type { Exception, Hours, HoursRow, OfficeDay, Timing } from "./model";
+import type { Exception, Hours, OfficeDay, Timing } from "./model";
+import type { HoursRow } from "./records/provider-record";
 
 /* When a provider works, from their weekly windows and what was changed for single days. */
 
@@ -27,6 +28,12 @@ export const windowOn = (
   date: string,
   { openMinute, closeMinute }: Pick<OfficeDay, "closeMinute" | "openMinute">,
 ): Span => ({ from: instantAt(date, openMinute), until: instantAt(date, closeMinute) });
+
+/** When a visit that starts at an instant takes place. */
+export const visitAt = (
+  startsAt: number,
+  { durationMinutes }: Pick<Timing, "durationMinutes">,
+): Span => ({ from: startsAt, until: startsAt + durationMinutes * MINUTE_MS });
 
 /** What a visit takes of its provider's time: itself, and what is kept clear around it. */
 export const reservationFor = (
@@ -70,7 +77,7 @@ export function allows(hours: Hours, officeId: string, reservation: Span): boole
 }
 
 /** One stretch of a day at an office, in minutes from its midnight. */
-export interface DayWindow {
+interface DayWindow {
   readonly officeId: string;
   readonly openMinute: number;
   readonly closeMinute: number;

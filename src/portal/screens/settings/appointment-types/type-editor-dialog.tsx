@@ -4,13 +4,7 @@ import { useState } from "react";
 
 import { Check } from "@/design/icons";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
-import {
-  Select,
-  SelectContent,
-  SelectOptions,
-  SelectTrigger,
-  SelectValue,
-} from "@/design/ui/select";
+import { OptionSelect } from "@/design/ui/select";
 import { Textarea } from "@/design/ui/textarea";
 import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import { APPOINTMENT_TYPE_ICONS } from "@/domains/scheduling/contract/commands";
@@ -20,11 +14,7 @@ import type {
   SettingsType,
 } from "@/domains/scheduling/contract/settings-contracts";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
-import {
-  SettingsSheet,
-  SheetActions,
-  TextField,
-} from "@/portal/screens/settings/shared/settings-dialog";
+import { EditorSheet, TextField } from "@/portal/screens/settings/shared/settings-dialog";
 import { useLeaveAddress } from "@/portal/screens/settings/shared/settings-hooks";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
@@ -36,8 +26,6 @@ import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings
 
 const LENGTHS = [10, 15, 20, 30, 40, 45, 60, 75, 90, 120] as const;
 const EXTRAS = [0, 5, 10, 15, 20, 30, 45, 60] as const;
-
-type Picker = "length" | "before" | "after";
 
 function withValue(choices: readonly number[], value: number): number[] {
   return choices.some((choice) => choice === value)
@@ -79,44 +67,31 @@ export function TypeEditorDialog({
       type?.providerIds ??
       providers.flatMap((provider) => (provider.bookable ? [provider.id] : [])),
   );
-  const [pending, setPending] = useState(false);
-  const valid = name.trim() !== "";
 
   function minutesField(
-    which: Picker,
     label: string,
     value: number,
     choices: readonly number[],
     onChange: (minutes: number) => void,
   ) {
-    const items = choices.map((minutes) => ({
-      value: String(minutes),
-      label: minutes === 0 && which !== "length" ? "None" : `${String(minutes)} min`,
-    }));
     return (
       <Field>
         <FieldLabel>{label}</FieldLabel>
-        <Select
-          items={items}
+        <OptionSelect
+          items={withValue(choices, value).map((minutes) => ({
+            value: String(minutes),
+            label: minutes === 0 ? "None" : `${String(minutes)} min`,
+          }))}
           value={String(value)}
-          onValueChange={(next) => {
-            if (next !== null) onChange(Number(next));
+          onChange={(next) => {
+            onChange(Number(next));
           }}
-        >
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectOptions items={items} />
-          </SelectContent>
-        </Select>
+        />
       </Field>
     );
   }
 
   async function save() {
-    if (!valid) return;
-    setPending(true);
     const values = {
       name: name.trim(),
       durationMinutes: length,
@@ -126,61 +101,47 @@ export function TypeEditorDialog({
       description: description.trim() === "" ? null : description.trim(),
       providerIds,
     };
-    try {
-      const outcome = await send(
-        {
-          kind: "save_appointment_type",
-          id: type?.id ?? null,
-          expectedVersion: type?.version ?? null,
-          ...values,
-        },
-        type === null
-          ? undefined
-          : {
-              undo: {
-                headline: `${values.name} saved`,
-                detail: null,
-                inverse: {
-                  kind: "save_appointment_type",
-                  id: type.id,
-                  expectedVersion: type.version,
-                  name: type.name,
-                  durationMinutes: type.durationMinutes,
-                  bufferBeforeMinutes: type.bufferBeforeMinutes,
-                  bufferAfterMinutes: type.bufferAfterMinutes,
-                  icon: type.icon,
-                  description: type.description,
-                  providerIds: type.providerIds,
-                },
-                slot: `type:${type.id}`,
+    const outcome = await send(
+      {
+        kind: "save_appointment_type",
+        id: type?.id ?? null,
+        expectedVersion: type?.version ?? null,
+        ...values,
+      },
+      type === null
+        ? undefined
+        : {
+            undo: {
+              headline: `${values.name} saved`,
+              detail: null,
+              inverse: {
+                kind: "save_appointment_type",
+                id: type.id,
+                expectedVersion: type.version,
+                name: type.name,
+                durationMinutes: type.durationMinutes,
+                bufferBeforeMinutes: type.bufferBeforeMinutes,
+                bufferAfterMinutes: type.bufferAfterMinutes,
+                icon: type.icon,
+                description: type.description,
+                providerIds: type.providerIds,
               },
+              slot: `type:${type.id}`,
             },
-      );
-      if (outcome.ok) leave();
-    } finally {
-      setPending(false);
-    }
+          },
+    );
+    if (outcome.ok) leave();
   }
 
   return (
-    <SettingsSheet
+    <EditorSheet
       title={type === null ? "Add type" : `Edit ${type.name}`}
       testId="type-editor-dialog"
       className="settings-type-editor"
-      busy={pending}
-      onClose={() => {
-        leave();
-      }}
-      onSubmit={() => {
-        void save();
-      }}
-      footer={
-        <SheetActions
-          busy={pending}
-          valid={valid}
-          submitLabel={pending ? "Saving…" : type === null ? "Add type" : "Save"}
-        />
-      }
+      valid={name.trim() !== ""}
+      submitLabel={type === null ? "Add type" : "Save"}
+      onClose={leave}
+      onSubmit={save}
     >
       <FieldGroup>
         <TextField
@@ -216,10 +177,10 @@ export function TypeEditorDialog({
             ))}
           </ToggleGroup>
         </Field>
-        {minutesField("length", "Length", length, withValue(LENGTHS, length), setLength)}
+        {minutesField("Length", length, LENGTHS, setLength)}
         <div className="settings-type-extras">
-          {minutesField("before", "Prep time before", before, withValue(EXTRAS, before), setBefore)}
-          {minutesField("after", "Clean-up time after", after, withValue(EXTRAS, after), setAfter)}
+          {minutesField("Prep time before", before, EXTRAS, setBefore)}
+          {minutesField("Clean-up time after", after, EXTRAS, setAfter)}
         </div>
         {before + after === 0 ? null : (
           <FieldDescription>
@@ -253,6 +214,6 @@ export function TypeEditorDialog({
           </ToggleGroup>
         </Field>
       </FieldGroup>
-    </SettingsSheet>
+    </EditorSheet>
   );
 }

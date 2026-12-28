@@ -4,16 +4,24 @@
 import { z } from "zod";
 
 import {
+  commandInput,
+  dateSchema,
+  outcome,
+  row,
+  rows,
+  timestampSchema,
+  versionSchema,
+} from "@/platform/contract";
+
+import {
   appointmentTypeIconSchema,
   closeMinuteSchema,
-  dateSchema,
   minuteSchema,
   openMinuteSchema,
   quarterMinuteSchema,
+  readAt,
   schedulingEntitySchema,
   schedulingFailureSchema,
-  schedulingTimestampSchema,
-  schedulingVersionSchema,
   visitTimingFields,
   weekdaySchema,
 } from "./commands";
@@ -84,7 +92,7 @@ const bookingIntervalSchema = quarterMinuteSchema.pipe(
 /* `expectedVersion` is the version of the part a command changes: a provider's profile, hours or
    types, an office's details, a type, or the practice. Time off and closed days are rows of
    their own and carry none. */
-const existing = { id: z.uuid(), expectedVersion: schedulingVersionSchema };
+const existing = { id: z.uuid(), expectedVersion: versionSchema };
 const settingsCommandSchema = z
   .discriminatedUnion("kind", [
     z.strictObject({
@@ -141,7 +149,7 @@ const settingsCommandSchema = z
       .strictObject({
         kind: z.literal("save_appointment_type"),
         id: z.uuid().nullable(),
-        expectedVersion: schedulingVersionSchema.nullable(),
+        expectedVersion: versionSchema.nullable(),
         name: nameSchema,
         durationMinutes: z.number().int().min(1).max(1440),
         bufferBeforeMinutes: z.number().int().min(0).max(720),
@@ -206,19 +214,16 @@ const settingsCommandSchema = z
   .readonly();
 export type SettingsCommand = z.input<typeof settingsCommandSchema>;
 
-export const schedulingSettingsCommandInputSchema = z.strictObject({
-  idempotencyKey: z.uuid(),
-  command: settingsCommandSchema,
-});
+export const schedulingSettingsCommandInputSchema = commandInput(settingsCommandSchema);
 export type SchedulingSettingsCommandInput = z.input<typeof schedulingSettingsCommandInputSchema>;
 
 /* A booked appointment a change would leave outside its provider's hours, on a closed day or in
    time off. No change cancels one: it stays booked until staff choose a new time. */
 const conflictFields = {
   id: z.uuid(),
-  version: schedulingVersionSchema,
-  startsAt: schedulingTimestampSchema,
-  endsAt: schedulingTimestampSchema,
+  version: versionSchema,
+  startsAt: timestampSchema,
+  endsAt: timestampSchema,
   date: dateSchema,
   appointmentType: z.string(),
   appointmentTypeIcon: appointmentTypeIconSchema,
@@ -227,50 +232,40 @@ const conflictFields = {
   patientName: z.string(),
   patientListName: z.string(),
 };
-export const settingsConflictSchema = z.object(conflictFields).readonly();
+export const settingsConflictSchema = row(conflictFields);
 export type SettingsConflict = z.output<typeof settingsConflictSchema>;
 
 /* Why an upcoming appointment needs a new time. */
 const NEW_TIME_REASONS = ["outside_hours", "time_off", "office_closed"] as const;
 export type NewTimeReason = (typeof NEW_TIME_REASONS)[number];
-const needsNewTimeSchema = z
-  .object({
-    ...conflictFields,
-    providerId: z.uuid(),
-    providerName: z.string(),
-    locationId: z.uuid(),
-    locationName: z.string(),
-    reason: z.enum(NEW_TIME_REASONS),
-  })
-  .readonly();
+const needsNewTimeSchema = row({
+  ...conflictFields,
+  providerId: z.uuid(),
+  providerName: z.string(),
+  locationId: z.uuid(),
+  locationName: z.string(),
+  reason: z.enum(NEW_TIME_REASONS),
+});
 export type NeedsNewTime = z.output<typeof needsNewTimeSchema>;
 
 /* The providers whose hours an office change moved, and on which weekdays. */
-const adjustedSchema = z
-  .array(
-    z
-      .object({
-        providerId: z.uuid(),
-        providerName: z.string(),
-        weekdays: z.array(weekdaySchema).readonly(),
-      })
-      .readonly(),
-  )
-  .readonly();
+const adjustedSchema = rows({
+  providerId: z.uuid(),
+  providerName: z.string(),
+  weekdays: z.array(weekdaySchema).readonly(),
+});
 export type SettingsAdjusted = z.output<typeof adjustedSchema>;
 
 export const settingsCommandOutcomeSchema = z.union([
-  z
-    .object({
-      ok: z.literal(true),
-      entity: z.enum([...schedulingEntitySchema.options, "practice"]),
-      id: z.uuid(),
-      version: schedulingVersionSchema,
-      dryRun: z.literal(true).optional(),
-      conflicts: z.array(settingsConflictSchema).readonly().optional(),
-      adjusted: adjustedSchema.optional(),
-    })
-    .readonly(),
+  row({
+    ok: z.literal(true),
+    entity: z.enum([...schedulingEntitySchema.options, "practice"]),
+    id: z.uuid(),
+    version: versionSchema,
+    dryRun: z.literal(true).optional(),
+    conflicts: z.array(settingsConflictSchema).readonly().optional(),
+    adjusted: adjustedSchema.optional(),
+  }),
   schedulingFailureSchema
     .extend({
       conflicts: z.array(settingsConflictSchema).readonly().optional(),
@@ -280,133 +275,83 @@ export const settingsCommandOutcomeSchema = z.union([
 ]);
 export type SettingsCommandOutcome = z.output<typeof settingsCommandOutcomeSchema>;
 
-const settingsProviderSchema = z
-  .object({
+const settingsProviderSchema = row({
+  id: z.uuid(),
+  name: z.string(),
+  credentials: z.string().nullable(),
+  bookable: z.boolean(),
+  version: versionSchema,
+  profileVersion: versionSchema,
+  hoursVersion: versionSchema,
+  typesVersion: versionSchema,
+  sortOrder: z.number().int(),
+  hours: rows({
+    id: z.uuid(),
+    locationId: z.uuid(),
+    weekday: weekdaySchema,
+    openMinute: minuteSchema,
+    closeMinute: minuteSchema,
+    validFrom: dateSchema,
+    validTo: dateSchema.nullable(),
+    followsOffice: z.boolean(),
+  }),
+  timeOff: rows({
+    id: z.uuid(),
+    startsAt: timestampSchema,
+    endsAt: timestampSchema,
+    locationId: z.uuid().nullable(),
+    reason: z.enum(TIME_OFF_REASONS).nullable(),
+    allDay: z.boolean(),
+  }),
+  typeIds: z.array(z.uuid()).readonly(),
+});
+const settingsTypeSchema = row({
+  id: z.uuid(),
+  name: z.string(),
+  icon: appointmentTypeIconSchema,
+  description: z.string().nullable(),
+  ...visitTimingFields,
+  active: z.boolean(),
+  version: versionSchema,
+  sortOrder: z.number().int(),
+  providerIds: z.array(z.uuid()).readonly(),
+  used: z.boolean(),
+});
+const settingsLocationSchema = row({
+  id: z.uuid(),
+  name: z.string(),
+  version: versionSchema,
+  detailsVersion: versionSchema,
+  street: z.string().nullable(),
+  city: z.string().nullable(),
+  region: z.string().nullable(),
+  postal: z.string().nullable(),
+  mapsQuery: z.string().nullable(),
+  requestLocation: z.enum(["tampa", "lutz"]).nullable(),
+  hours: rows({ weekday: weekdaySchema, openMinute: minuteSchema, closeMinute: minuteSchema }),
+  closures: rows({ id: z.uuid(), closedOn: dateSchema, note: z.string().nullable() }),
+  providerIds: z.array(z.uuid()).readonly(),
+});
+const schedulingSettingsOutcomeSchema = outcome(schedulingFailureSchema, {
+  ...readAt,
+  canEdit: z.boolean(),
+  practice: row({
+    id: z.uuid(),
+    bookingIntervalMinutes: bookingIntervalSchema,
+    version: versionSchema,
+  }),
+  providers: z.array(settingsProviderSchema).readonly(),
+  retiredProviders: rows({
     id: z.uuid(),
     name: z.string(),
     credentials: z.string().nullable(),
-    bookable: z.boolean(),
-    version: schedulingVersionSchema,
-    profileVersion: schedulingVersionSchema,
-    hoursVersion: schedulingVersionSchema,
-    typesVersion: schedulingVersionSchema,
-    sortOrder: z.number().int(),
-    hours: z
-      .array(
-        z
-          .object({
-            id: z.uuid(),
-            locationId: z.uuid(),
-            weekday: weekdaySchema,
-            openMinute: minuteSchema,
-            closeMinute: minuteSchema,
-            validFrom: dateSchema,
-            validTo: dateSchema.nullable(),
-            followsOffice: z.boolean(),
-          })
-          .readonly(),
-      )
-      .readonly(),
-    timeOff: z
-      .array(
-        z
-          .object({
-            id: z.uuid(),
-            startsAt: schedulingTimestampSchema,
-            endsAt: schedulingTimestampSchema,
-            locationId: z.uuid().nullable(),
-            reason: z.enum(TIME_OFF_REASONS).nullable(),
-            allDay: z.boolean(),
-          })
-          .readonly(),
-      )
-      .readonly(),
-    typeIds: z.array(z.uuid()).readonly(),
-  })
-  .readonly();
-const settingsTypeSchema = z
-  .object({
-    id: z.uuid(),
-    name: z.string(),
-    icon: appointmentTypeIconSchema,
-    description: z.string().nullable(),
-    ...visitTimingFields,
-    active: z.boolean(),
-    version: schedulingVersionSchema,
-    sortOrder: z.number().int(),
-    providerIds: z.array(z.uuid()).readonly(),
-    used: z.boolean(),
-  })
-  .readonly();
-const settingsLocationSchema = z
-  .object({
-    id: z.uuid(),
-    name: z.string(),
-    version: schedulingVersionSchema,
-    detailsVersion: schedulingVersionSchema,
-    street: z.string().nullable(),
-    city: z.string().nullable(),
-    region: z.string().nullable(),
-    postal: z.string().nullable(),
-    mapsQuery: z.string().nullable(),
-    requestLocation: z.enum(["tampa", "lutz"]).nullable(),
-    hours: z
-      .array(
-        z
-          .object({ weekday: weekdaySchema, openMinute: minuteSchema, closeMinute: minuteSchema })
-          .readonly(),
-      )
-      .readonly(),
-    closures: z
-      .array(
-        z.object({ id: z.uuid(), closedOn: dateSchema, note: z.string().nullable() }).readonly(),
-      )
-      .readonly(),
-    providerIds: z.array(z.uuid()).readonly(),
-  })
-  .readonly();
-export const schedulingSettingsOutcomeSchema = z.union([
-  z
-    .object({
-      ok: z.literal(true),
-      observedAt: schedulingTimestampSchema,
-      today: dateSchema,
-      timeZone: z.literal("America/New_York"),
-      canEdit: z.boolean(),
-      practice: z
-        .object({
-          id: z.uuid(),
-          bookingIntervalMinutes: bookingIntervalSchema,
-          version: schedulingVersionSchema,
-        })
-        .readonly(),
-      providers: z.array(settingsProviderSchema).readonly(),
-      retiredProviders: z
-        .array(
-          z
-            .object({
-              id: z.uuid(),
-              name: z.string(),
-              credentials: z.string().nullable(),
-              profileVersion: schedulingVersionSchema,
-            })
-            .readonly(),
-        )
-        .readonly(),
-      types: z.array(settingsTypeSchema).readonly(),
-      locations: z.array(settingsLocationSchema).readonly(),
-      retiredLocations: z
-        .array(
-          z
-            .object({ id: z.uuid(), name: z.string(), detailsVersion: schedulingVersionSchema })
-            .readonly(),
-        )
-        .readonly(),
-      needsNewTime: z.array(needsNewTimeSchema).readonly(),
-    })
-    .readonly(),
-  schedulingFailureSchema,
-]);
+    profileVersion: versionSchema,
+  }),
+  types: z.array(settingsTypeSchema).readonly(),
+  locations: z.array(settingsLocationSchema).readonly(),
+  retiredLocations: rows({ id: z.uuid(), name: z.string(), detailsVersion: versionSchema }),
+  needsNewTime: z.array(needsNewTimeSchema).readonly(),
+});
 export type SchedulingSettingsOutcome = z.output<typeof schedulingSettingsOutcomeSchema>;
 export type SettingsProvider = z.output<typeof settingsProviderSchema>;
 export type SettingsType = z.output<typeof settingsTypeSchema>;

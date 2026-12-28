@@ -10,6 +10,7 @@ import { useSchedulePeople } from "@/portal/screens/schedule/search/schedule-peo
 
 import { AppointmentCard } from "./week-appointment-card";
 import { useUndoLanded } from "./week-card-parts";
+import type { DoneHandler } from "./week-card-parts";
 import { OpenTimeCard } from "./week-open-card";
 
 import "@/portal/screens/schedule/week/schedule-week.css";
@@ -52,9 +53,9 @@ export function WeekCardPopover({
 }>) {
   const { openRecord } = useSchedulePeople();
   const landed = useUndoLanded();
-  const onDone = (change: Parameters<typeof landed>[0]) => {
+  const onDone: DoneHandler = (change, said) => {
     card.close();
-    landed(change);
+    landed(change, said);
   };
   return (
     <Popover
@@ -73,7 +74,7 @@ export function WeekCardPopover({
         {({ payload }) =>
           payload === undefined ? null : (
             <>
-              <PopoverArrow className="wgi-week-card-arrow" />
+              <PopoverArrow />
               {payload.kind === "appointment" ? (
                 <AppointmentCard
                   key={payload.cell.id}

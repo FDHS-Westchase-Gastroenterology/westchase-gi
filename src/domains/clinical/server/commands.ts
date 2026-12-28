@@ -7,9 +7,9 @@ import {
   clinicalCommandOutcomeSchema,
 } from "@/domains/clinical/contract";
 import type { ClinicalCommandInput, ClinicalCommandOutcome } from "@/domains/clinical/contract";
-import { answerCommand } from "@/platform/medplum/command";
+import { answerWithCode, failed, refuse } from "@/platform/medplum/command";
 import type { CommandState, Decision } from "@/platform/medplum/command";
-import type { CommandIntent } from "@/platform/medplum/command-signature";
+import { intentOf } from "@/platform/medplum/command-signature";
 import { codeable, extInteger, idFrom, refTo } from "@/platform/medplum/fhir";
 import { SYSTEM } from "@/platform/medplum/names";
 import type { FhirReader } from "@/platform/medplum/search";
@@ -27,26 +27,17 @@ type CommandOf<Kind extends Command["kind"]> = Extract<Command, { kind: Kind }>;
 type RecordChange = CommandOf<"amend" | "enter_in_error" | "sign" | "update_draft">;
 type Failure = Extract<ClinicalCommandOutcome, { ok: false }>;
 type Decided = Decision<ClinicalCommandOutcome>;
+interface Refusal {
+  readonly refuse: Failure;
+}
 /** The state of a command whose member is known to be there. */
 type State = CommandState & { readonly member: Member };
 
-const CLINICAL_SIGNING = { label: "clinical-command" } as const;
-
 /** What a clinical command promises to be. */
-export const clinicalIntent = (actor: Pick<Actor, "id">, command: Command): CommandIntent => ({
-  signing: CLINICAL_SIGNING,
-  fields: () => ({ actorId: actor.id, command }),
-});
+export const clinicalIntent = (actor: Pick<Actor, "id">, command: Command) =>
+  intentOf({ label: "clinical-command" }, actor, command);
 
-const refuse = (code: Failure["code"], currentVersion?: number) => ({
-  refuse: {
-    ok: false as const,
-    code,
-    ...(currentVersion === undefined ? {} : { currentVersion: String(currentVersion) }),
-  },
-});
-
-export async function readRecord(
+async function readRecord(
   reader: FhirReader,
   recordId: string,
 ): Promise<StoredClinicalRecord | null> {
@@ -233,7 +224,7 @@ async function amend(
 async function signRefusal(
   { reader, member }: State,
   { content, amends }: StoredClinicalRecord,
-): Promise<ReturnType<typeof refuse> | null> {
+): Promise<Refusal | null> {
   const [signer, parent] = await Promise.all([
     maySign(reader, member.id),
     amends === null ? null : readRecord(reader, amends.id),
@@ -250,7 +241,7 @@ async function changed(
   state: State,
   current: StoredClinicalRecord,
   command: Exclude<RecordChange, { kind: "amend" }>,
-): Promise<Partial<ClinicalRecord> | ReturnType<typeof refuse>> {
+): Promise<Partial<ClinicalRecord> | Refusal> {
   const { member, now, reader } = state;
   if (command.kind === "enter_in_error") {
     if (current.status === "entered_in_error") return refuse("already_entered_in_error");
@@ -297,19 +288,19 @@ async function recheck(
   { reader, member }: Pick<CommandState, "member" | "reader">,
   command: Command,
 ): Promise<Failure | null> {
-  if (member === null) return refuse("unauthorized").refuse;
+  if (member === null) return failed("unauthorized");
   if (command.kind === "set_signer") {
-    return member.role === "admin" ? null : refuse("forbidden").refuse;
+    return member.role === "admin" ? null : failed("forbidden");
   }
   if (command.kind === "sign") {
-    return (await maySign(reader, member.id)) ? null : refuse("signing_not_enabled").refuse;
+    return (await maySign(reader, member.id)) ? null : failed("signing_not_enabled");
   }
   if (command.kind !== "enter_in_error" || member.role === "admin") return null;
   const [record, signer] = await Promise.all([
     readRecord(reader, command.recordId),
     maySign(reader, member.id),
   ]);
-  return record !== null && mayWithdraw(record, member, signer) ? null : refuse("forbidden").refuse;
+  return record !== null && mayWithdraw(record, member, signer) ? null : failed("forbidden");
 }
 
 /**
@@ -321,24 +312,18 @@ export async function executeClinicalCommand(
   input: ClinicalCommandInput,
 ): Promise<ClinicalCommandOutcome> {
   const parsed = clinicalCommandInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
+  if (!parsed.success) return failed("invalid_command");
   const { idempotencyKey, command } = parsed.data;
-  return answerCommand(
-    {
-      identity: "clinical",
-      family: "clinical",
-      actor: { kind: "staff", id: actor.id },
-      key: idempotencyKey,
-      intent: clinicalIntent(actor, command),
-      reply: clinicalCommandOutcomeSchema,
-      allow: (member) => member !== null && member.onboardedAt !== null,
-      refusals: {
-        forbidden: { ok: false, code: "unauthorized" },
-        conflict: { ok: false, code: "idempotency_conflict" },
-      },
-      recheck: async (state) => recheck(state, command),
-      decide: async (state) => decide(state, command),
-    },
-    { pending: { ok: false, code: "pending" }, unavailable: { ok: false, code: "unavailable" } },
-  );
+  return answerWithCode({
+    identity: "clinical",
+    family: "clinical",
+    actor: { kind: "staff", id: actor.id },
+    key: idempotencyKey,
+    intent: clinicalIntent(actor, command),
+    reply: clinicalCommandOutcomeSchema,
+    allow: (member) => member !== null && member.onboardedAt !== null,
+    refusals: { forbidden: "unauthorized", conflict: "idempotency_conflict" },
+    recheck: async (state) => recheck(state, command),
+    decide: async (state) => decide(state, command),
+  });
 }

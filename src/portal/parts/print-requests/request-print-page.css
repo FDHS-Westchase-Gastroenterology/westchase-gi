@@ -14,7 +14,6 @@
   --paper-rule: #99a3ad;
 
   display: flex;
-  box-sizing: border-box;
   flex-direction: column;
   width: 8.5in;
   min-height: 11in;

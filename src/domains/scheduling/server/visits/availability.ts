@@ -7,10 +7,10 @@ import { canPlaceInputSchema } from "@/domains/scheduling/contract/grid-contract
 import type { canPlaceOutcomeSchema } from "@/domains/scheduling/contract/grid-contracts";
 import { appointmentAvailabilityInputSchema } from "@/domains/scheduling/contract/read-contracts";
 import type { appointmentAvailabilityOutcomeSchema } from "@/domains/scheduling/contract/read-contracts";
-import { clock, PRACTICE_ZONE, refused } from "@/domains/scheduling/server/calendar/grid-parts";
+import { clock, refused } from "@/domains/scheduling/server/calendar/grid-parts";
 import { queryFor } from "@/domains/scheduling/server/calendar/openings-read";
 import { openTimes } from "@/domains/scheduling/server/discovery";
-import { allows, reservationFor } from "@/domains/scheduling/server/hours-rules";
+import { allows, reservationFor, visitAt } from "@/domains/scheduling/server/hours-rules";
 import { DISPLAY_STEP } from "@/domains/scheduling/server/openings";
 import {
   closedDates,
@@ -21,10 +21,10 @@ import {
   visitsWith,
 } from "@/domains/scheduling/server/practice";
 import type { FhirReader } from "@/platform/medplum/search";
-import { answerRead } from "@/platform/session/answer-read";
-import type { Actor } from "@/platform/session/auth";
+import { readerOf } from "@/platform/session/answer-read";
 import { overlaps } from "@/platform/time/intervals";
-import { dayEnd, dayStart, isoAt, MINUTE_MS, wallTime } from "@/platform/time/practice-clock";
+import { dayEnd, dayStart, isoAt, wallTime } from "@/platform/time/practice-clock";
+import { PRACTICE_TIME_ZONE } from "@/platform/time/time";
 
 import { readClashes, visitSpan } from "./reservation";
 import { readVisit } from "./visit-history";
@@ -91,12 +91,11 @@ async function assembleAvailability(
     })
   ).flat();
   const elsewhere = ofPatient.filter(({ id }) => id !== moved?.id).map((visit) => visitSpan(visit));
-  const visitAt = (from: number) => ({ from, until: from + timing.durationMinutes * MINUTE_MS });
   return {
     ok: true,
     observedAt: now.toISOString(),
     date,
-    timeZone: PRACTICE_ZONE,
+    timeZone: PRACTICE_TIME_ZONE,
     appointmentTypeId: type.id,
     expectedTypeVersion: String(type.version),
     durationMinutes: timing.durationMinutes,
@@ -105,7 +104,7 @@ async function assembleAvailability(
     preservesBookedDuration: keeps,
     patientChecked: moved !== null,
     slots: starts
-      .map((startsAt) => visitAt(startsAt))
+      .map((startsAt) => visitAt(startsAt, timing))
       .filter((visit) => !elsewhere.some((span) => overlaps(span, visit)))
       .map(({ from, until }) => ({
         startsAt: isoAt(from),
@@ -116,23 +115,15 @@ async function assembleAvailability(
 }
 
 /** One day's open starts at a provider and office. */
-export async function readAvailability(
-  actor: Pick<Actor, "id">,
-  input: z.input<typeof appointmentAvailabilityInputSchema>,
-  reader?: FhirReader,
-): Promise<AvailabilityOutcome> {
-  const parsed = appointmentAvailabilityInputSchema.safeParse(input);
-  if (!parsed.success) return refused("invalid_command");
-  const { appointmentId } = parsed.data;
-  return answerRead<AvailabilityOutcome>(actor, {
-    action: "schedule.open_times",
-    reader,
-    assemble: async (fhir) => assembleAvailability(fhir, parsed.data),
-    // Which times suit the visit says when its patient is somewhere else.
-    shows: (answer) =>
-      answer.ok && appointmentId !== null ? { about: `Appointment/${appointmentId}` } : null,
-  });
-}
+export const readAvailability = readerOf({
+  action: "schedule.open_times",
+  input: appointmentAvailabilityInputSchema,
+  invalid: refused("invalid_command"),
+  assemble: assembleAvailability,
+  // Which times suit the visit says when its patient is somewhere else.
+  shows: (_answer, { appointmentId }) =>
+    appointmentId === null ? null : { about: `Appointment/${appointmentId}` },
+});
 
 const [FIRST_YEAR, LAST_YEAR] = [
   Date.parse("2000-01-01T00:00:00Z"),
@@ -170,6 +161,7 @@ async function assemblePlacement(
   if (start <= now) return cannot("in_past");
   const { date } = wallTime(start);
   const reservation = reservationFor(start, visit);
+  const span = visitAt(start, visit);
   const calendar = await readCalendar(
     reader,
     practice,
@@ -183,7 +175,7 @@ async function assemblePlacement(
   if (!allows(hoursOf(provider, calendar), office.id, reservation)) return cannot("outside_hours");
   const { provider: clash } = await readClashes(reader, provider, {
     reservation,
-    visit: { from: start, until: start + visit.durationMinutes * MINUTE_MS },
+    visit: span,
     patientId: null,
     movedId: visit.id,
   });
@@ -191,24 +183,17 @@ async function assemblePlacement(
   return {
     ok: true,
     placeable: true,
-    startsAt: isoAt(start),
-    endsAt: isoAt(start + visit.durationMinutes * MINUTE_MS),
+    startsAt: isoAt(span.from),
+    endsAt: isoAt(span.until),
   };
 }
 
 /** Whether an appointment can land on one provider, office and start. */
-export async function canPlaceAppointment(
-  actor: Pick<Actor, "id">,
-  input: z.input<typeof canPlaceInputSchema>,
-  reader?: FhirReader,
-): Promise<PlacementOutcome> {
-  const parsed = canPlaceInputSchema.safeParse(input);
-  if (!parsed.success) return refused("invalid_command");
-  return answerRead<PlacementOutcome>(actor, {
-    action: "schedule.placement",
-    reader,
-    assemble: async (fhir) => assemblePlacement(fhir, parsed.data),
-    // It answers yes or no about a time, and names nobody.
-    shows: () => null,
-  });
-}
+export const canPlaceAppointment = readerOf({
+  action: "schedule.placement",
+  input: canPlaceInputSchema,
+  invalid: refused("invalid_command"),
+  assemble: assemblePlacement,
+  // It answers yes or no about a time, and names nobody.
+  shows: () => null,
+});

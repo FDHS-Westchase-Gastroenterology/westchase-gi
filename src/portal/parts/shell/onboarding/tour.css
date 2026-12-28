@@ -8,11 +8,8 @@
 
 .wgi-tour-ring {
   position: fixed;
-  box-sizing: border-box;
   border: 2px solid var(--color-teal);
   border-radius: 12px;
-  margin: 0;
-  padding: 0;
   background: none;
   overflow: visible;
   pointer-events: none;
@@ -29,7 +26,6 @@
   display: grid;
   width: 23.625rem;
   max-width: calc(100vw - 2rem);
-  box-sizing: border-box;
   grid-template-columns: 2.5rem minmax(0, 1fr);
   gap: 0 0.875rem;
   padding: 1.25rem 1.25rem 1rem;
@@ -38,38 +34,6 @@
 .wgi-tour-tip:focus-visible {
   outline: 2px solid var(--color-teal);
   outline-offset: 2px;
-}
-
-.wgi-tour-arrow {
-  width: 12px;
-  height: 12px;
-  border: 1px solid var(--color-slate-200);
-  background: #fff;
-  transform: rotate(45deg);
-}
-
-.wgi-tour-arrow[data-side="bottom"] {
-  top: -7px;
-  border-right-color: transparent;
-  border-bottom-color: transparent;
-}
-
-.wgi-tour-arrow[data-side="top"] {
-  bottom: -7px;
-  border-top-color: transparent;
-  border-left-color: transparent;
-}
-
-.wgi-tour-arrow[data-side="right"] {
-  left: -7px;
-  border-top-color: transparent;
-  border-right-color: transparent;
-}
-
-.wgi-tour-arrow[data-side="left"] {
-  right: -7px;
-  border-bottom-color: transparent;
-  border-left-color: transparent;
 }
 
 .wgi-tour-icon {
@@ -88,7 +52,6 @@
 }
 
 .wgi-tour-eyebrow {
-  margin: 0;
   color: var(--color-muted-ink);
   font-size: 0.6875rem;
   font-weight: 700;

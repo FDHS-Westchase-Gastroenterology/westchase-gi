@@ -7,7 +7,7 @@
 // GitHub's list-files endpoint stops at this many files without saying so.
 const MAX_LISTED_FILES = 3000;
 
-function createFileScope({ flag, patterns, verb, matchPhrase, skipWhen }) {
+function createFileScope({ flag, patterns, verb, matchPhrase, skipWhen, report }) {
   const isInput = (file) => patterns.some((pattern) => pattern.test(file));
   const result = (value, reason) => ({ [flag]: value, reason });
 
@@ -41,8 +41,13 @@ function createFileScope({ flag, patterns, verb, matchPhrase, skipWhen }) {
       return result(true, `${context.eventName} runs always ${verb}`);
     }
     if (skipWhen !== undefined) {
-      const skippedReason = await skipWhen({ github, context });
-      if (skippedReason !== null) return result(false, skippedReason);
+      try {
+        const skippedReason = await skipWhen({ github, context });
+        if (skippedReason !== null) return result(false, skippedReason);
+      } catch (error) {
+        const status = error?.status ? ` (HTTP ${error.status})` : "";
+        return result(true, `skip eligibility could not be checked${status}`);
+      }
     }
     try {
       const { number, changed_files: expectedCount } = context.payload.pull_request;
@@ -59,7 +64,14 @@ function createFileScope({ flag, patterns, verb, matchPhrase, skipWhen }) {
     }
   }
 
-  return { isInput, scopeForFiles, resolveScope };
+  /** The workflow's step: decides, reports the decision, and returns it. */
+  async function run({ github, context, core }) {
+    const { [flag]: value, reason } = await resolveScope({ github, context });
+    await reportScope({ core, ...report, value, reason });
+    return value;
+  }
+
+  return { isInput, scopeForFiles, resolveScope, run };
 }
 
 async function reportScope({ core, outputName, value, reason, runHeading, skipHeading }) {

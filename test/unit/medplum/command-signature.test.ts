@@ -23,7 +23,12 @@ import { dayHoursIntent, dayHoursUndoIntent } from "@/domains/scheduling/server/
 import { appointmentIntent } from "@/domains/scheduling/server/visits/command";
 import { asJsonArray, asJsonObject, jsonObjectSchema } from "@/platform/json";
 import type { Json, JsonObject } from "@/platform/json";
-import { LEGACY_EPOCH, matchesSignature, signIntent } from "@/platform/medplum/command-signature";
+import {
+  intentOf as buildIntent,
+  LEGACY_EPOCH,
+  matchesSignature,
+  signIntent,
+} from "@/platform/medplum/command-signature";
 import type { CommandIntent } from "@/platform/medplum/command-signature";
 
 import recorded from "./command-signature-vectors.json" with { type: "json" };
@@ -163,5 +168,30 @@ void describe("command signatures", () => {
     assert.ok(matchesSignature(intent, first));
     process.env.WORKFLOW_COMMAND_HMAC_KEY = " ";
     assert.equal(signIntent(intent), null);
+  });
+
+  void it("orders intentOf fields consistently with and without action", () => {
+    const withoutAction = buildIntent({ label: "billing-command" }, { id: "staff-1" }, { a: 1 });
+    assert.deepEqual(Object.keys(withoutAction.fields(() => "")), ["actorId", "command"]);
+    assert.deepEqual(
+      withoutAction.fields(() => ""),
+      { actorId: "staff-1", command: { a: 1 } },
+    );
+
+    const withAction = buildIntent(
+      { label: "staff-command" },
+      { id: "staff-1" },
+      { a: 1 },
+      "invite",
+    );
+    assert.deepEqual(Object.keys(withAction.fields(() => "")), ["actorId", "action", "command"]);
+    assert.deepEqual(
+      withAction.fields(() => ""),
+      {
+        actorId: "staff-1",
+        action: "invite",
+        command: { a: 1 },
+      },
+    );
   });
 });

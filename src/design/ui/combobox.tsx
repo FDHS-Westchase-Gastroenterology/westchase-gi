@@ -1,16 +1,17 @@
 "use client";
 
 import {
-  Combobox as ComboboxPrimitive,
+  Combobox,
   ComboboxContent as ComboboxContentPrimitive,
   ComboboxInput as ComboboxInputPrimitive,
   ComboboxItem as ComboboxItemPrimitive,
   ComboboxList as ComboboxListPrimitive,
-  ComboboxStatus as ComboboxStatusPrimitive,
+  ComboboxStatus,
 } from "@ui-sdk/react/combobox";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
+import { classed } from "./classed";
 import { Input } from "./input";
 import type { InputMotion } from "./input-variants";
 
@@ -36,9 +37,6 @@ import type { InputMotion } from "./input-variants";
  * (data-highlighted); a surface whose rows have their own paint restates
  * the accent fill.
  */
-function Combobox<Value = string>(props: ComponentProps<typeof ComboboxPrimitive<Value>>) {
-  return <ComboboxPrimitive<Value> {...props} />;
-}
 
 function ComboboxInput({
   motion,
@@ -71,34 +69,15 @@ function ComboboxContent({
   );
 }
 
-function ComboboxList({ className, ...props }: ComponentProps<typeof ComboboxListPrimitive>) {
-  return (
-    <ComboboxListPrimitive
-      className={cn("scroll-py-1 overflow-y-auto overscroll-contain data-empty:hidden", className)}
-      {...props}
-    />
-  );
-}
+const ComboboxList = classed(
+  ComboboxListPrimitive,
+  "scroll-py-1 overflow-y-auto overscroll-contain data-empty:hidden",
+);
 
-function ComboboxItem<Value = string>({
-  className,
-  ...props
-}: ComponentProps<typeof ComboboxItemPrimitive<Value>>) {
-  return (
-    <ComboboxItemPrimitive<Value>
-      className={cn(
-        "relative flex w-full cursor-default items-center gap-2 outline-hidden select-none",
-        "data-highlighted:bg-accent data-highlighted:text-accent-foreground",
-        "data-disabled:pointer-events-none data-disabled:opacity-50",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function ComboboxStatus(props: ComponentProps<typeof ComboboxStatusPrimitive>) {
-  return <ComboboxStatusPrimitive {...props} />;
-}
+const ComboboxItem = classed(ComboboxItemPrimitive, [
+  "relative flex w-full cursor-default items-center gap-2 outline-hidden select-none",
+  "data-highlighted:bg-accent data-highlighted:text-accent-foreground",
+  "data-disabled:pointer-events-none data-disabled:opacity-50",
+]);
 
 export { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList, ComboboxStatus };

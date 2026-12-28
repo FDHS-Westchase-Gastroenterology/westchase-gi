@@ -1,6 +1,15 @@
 import { z } from "zod";
 
-import { versionSchema } from "@/platform/version";
+import {
+  commandInput,
+  countSchema,
+  dateSchema,
+  failureSchema,
+  outcome,
+  personSchema,
+  timestampSchema,
+  versionSchema,
+} from "@/platform/contract";
 
 export const centsSchema = z
   .number()
@@ -28,13 +37,13 @@ const optionalAssociation = {
   externalReference: referenceSchema,
 };
 
-export const billingCommandSchema = z.discriminatedUnion("kind", [
+const billingCommandSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("charge"),
     ...existingAccount,
     ...optionalAssociation,
     amountCents: positiveCentsSchema,
-    serviceDate: z.iso.date().refine((date) => !date.startsWith("0000-")),
+    serviceDate: dateSchema,
   }),
   z.strictObject({
     kind: z.literal("payment"),
@@ -59,10 +68,7 @@ export const billingCommandSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("reverse"), ...existingAccount, entryId: z.uuid() }),
 ]);
 
-export const billingCommandInputSchema = z.strictObject({
-  idempotencyKey: z.uuid(),
-  command: billingCommandSchema,
-});
+export const billingCommandInputSchema = commandInput(billingCommandSchema);
 export type BillingCommandInput = z.input<typeof billingCommandInputSchema>;
 
 export const billingReadInputSchema = z.strictObject({
@@ -70,7 +76,7 @@ export const billingReadInputSchema = z.strictObject({
   beforeVersion: versionSchema.nullable().default(null),
 });
 
-export const BILLING_FAILURE_CODES = [
+const BILLING_FAILURE_CODES = [
   "invalid_command",
   "unauthorized",
   "forbidden",
@@ -86,21 +92,13 @@ export const BILLING_FAILURE_CODES = [
   "unavailable",
   "pending",
 ] as const;
-export const billingFailureSchema = z.object({
-  ok: z.literal(false),
-  code: z.enum(BILLING_FAILURE_CODES),
-  currentVersion: versionSchema.optional(),
-});
+const billingFailureSchema = failureSchema(BILLING_FAILURE_CODES);
 
-export const billingCommandOutcomeSchema = z.union([
-  z.object({
-    ok: z.literal(true),
-    patientId: z.uuid(),
-    entryId: z.uuid(),
-    version: versionSchema,
-  }),
-  billingFailureSchema,
-]);
+export const billingCommandOutcomeSchema = outcome(billingFailureSchema, {
+  patientId: z.uuid(),
+  entryId: z.uuid(),
+  version: versionSchema,
+});
 
 export const entryKindSchema = z.enum(["charge", "payment", "refund", "adjustment", "reversal"]);
 export const billingEntrySchema = z.object({
@@ -118,25 +116,21 @@ export const billingEntrySchema = z.object({
   sourceEntryId: z.uuid().nullable(),
   reversedBy: z.uuid().nullable(),
   /** An entry from before the move to Medplum may name someone without an account. */
-  actor: z.object({ id: z.uuid().nullable(), email: z.string() }),
-  occurredAt: z.iso.datetime({ offset: true }),
+  actor: personSchema,
+  occurredAt: timestampSchema,
 });
 
-export const billingEntriesSchema = z.object({
+const billingEntriesSchema = z.object({
   items: z.array(billingEntrySchema),
-  total: z.number().int().nonnegative(),
+  total: countSchema,
   nextVersion: versionSchema.nullable(),
 });
-export const billingReadOutcomeSchema = z.union([
-  z.object({
-    ok: z.literal(true),
-    patientId: z.uuid(),
-    currency: z.literal("USD"),
-    balanceCents: centsSchema,
-    version: versionSchema,
-    entries: billingEntriesSchema,
-  }),
-  billingFailureSchema,
-]);
+const billingReadOutcomeSchema = outcome(billingFailureSchema, {
+  patientId: z.uuid(),
+  currency: z.literal("USD"),
+  balanceCents: centsSchema,
+  version: versionSchema,
+  entries: billingEntriesSchema,
+});
 export type BillingCommandOutcome = z.output<typeof billingCommandOutcomeSchema>;
 export type BillingReadOutcome = z.output<typeof billingReadOutcomeSchema>;

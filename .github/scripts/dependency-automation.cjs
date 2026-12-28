@@ -172,46 +172,46 @@ function evaluateGate(checkRuns, statuses, { production = false } = {}) {
   };
 }
 
-async function listAllCheckRuns(github, owner, repo, sha) {
-  const checkRuns = [];
-  for (let page = 1; ; page += 1) {
-    const response = await github.rest.checks.listForRef({
+const MAX_GATE_PAGES = 100;
+const hasNextLink = (headers) =>
+  typeof headers?.link === "string" && /;\s*rel="next"/u.test(headers.link);
+
+// Every page of what GitHub lists for a commit. Automerge itself posts many
+// Merge-next runs onto main; a single page can hide the quality/react-doctor/
+// Production gates that pause the queue.
+async function listAllPages(list, field, request) {
+  const found = [];
+  for (let page = 1; page <= MAX_GATE_PAGES; page += 1) {
+    const { data, headers } = await list({ ...request, per_page: 100, page });
+    const rows = data?.[field];
+    if (!Array.isArray(rows)) {
+      throw new Error(`Unexpected GitHub ${field} response on page ${page}`);
+    }
+    found.push(...rows);
+    if (headers && typeof headers.link === "string") {
+      if (!hasNextLink(headers)) return found;
+    } else if (rows.length < 100) {
+      return found;
+    }
+  }
+  throw new Error(`GitHub ${field} pagination exceeded ${MAX_GATE_PAGES} pages`);
+}
+
+const listAllCommitStatuses = (github, owner, repo, sha) =>
+  listAllPages((args) => github.rest.repos.getCombinedStatusForRef(args), "statuses", {
+    owner,
+    repo,
+    ref: sha,
+  });
+
+async function commitGate(github, owner, repo, sha, options) {
+  const [checkRuns, statuses] = await Promise.all([
+    listAllPages((args) => github.rest.checks.listForRef(args), "check_runs", {
       owner,
       repo,
       ref: sha,
       filter: "latest",
-      per_page: 100,
-      page,
-    });
-    const pageRuns = response.data.check_runs || [];
-    checkRuns.push(...pageRuns);
-    // Automerge itself posts many merge-next runs onto main; a single page can
-    // Hide the quality/react-doctor/production gates that pause the queue.
-    if (pageRuns.length < 100) break;
-  }
-  return checkRuns;
-}
-
-async function listAllCommitStatuses(github, owner, repo, sha) {
-  const statuses = [];
-  for (let page = 1; ; page += 1) {
-    const response = await github.rest.repos.getCombinedStatusForRef({
-      owner,
-      repo,
-      ref: sha,
-      per_page: 100,
-      page,
-    });
-    const pageStatuses = response.data.statuses || [];
-    statuses.push(...pageStatuses);
-    if (pageStatuses.length < 100) break;
-  }
-  return statuses;
-}
-
-async function commitGate(github, owner, repo, sha, options) {
-  const [checkRuns, statuses] = await Promise.all([
-    listAllCheckRuns(github, owner, repo, sha),
+    }),
     listAllCommitStatuses(github, owner, repo, sha),
   ]);
 

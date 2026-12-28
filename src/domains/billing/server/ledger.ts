@@ -6,56 +6,63 @@ import { centsSchema, entryKindSchema, paymentMethodSchema } from "@/domains/bil
 import { MedplumFailure } from "@/platform/medplum/failure";
 import {
   codeIn,
-  codeOf,
-  dateIn,
-  decimalIn,
-  extCode,
-  extDate,
-  extDecimal,
   extensionOf,
-  extInstant,
-  extInteger,
   extReference,
-  extString,
   idFrom,
-  instantIn,
-  integerIn,
   recordCode,
-  referenceIn,
   refTo,
-  stringIn,
 } from "@/platform/medplum/fhir";
 import type { Account, Basic, ChargeItem, Stored } from "@/platform/medplum/fhir";
 import { extensionUrl, IDENTIFIER, RECORD, SYSTEM } from "@/platform/medplum/names";
+import {
+  code,
+  day,
+  decimal,
+  fields,
+  instant,
+  native,
+  orNull,
+  reference,
+  text,
+  version,
+  whole,
+} from "@/platform/medplum/record-fields";
+import type { RecordOf } from "@/platform/medplum/record-fields";
 import { token } from "@/platform/medplum/search";
 import type { FhirReader } from "@/platform/medplum/search";
 import type { Draft, Transaction } from "@/platform/medplum/transaction";
-import { authorIn, authorRef } from "@/platform/session/member";
-import type { Author } from "@/platform/session/member";
+import { authorIn, authorRef, authorSchema } from "@/platform/session/member";
 
 /* What a patient owes, as the entries that made it so. A charge is a `ChargeItem`; a payment, a
    refund, an adjustment and a reversal are a `Basic` each. An entry is written once and never
    changed: a mistake is answered by an entry that takes it back. The `Account` holds the balance
    the last entry left, and every read adds the entries up again to prove it. */
 
-export interface LedgerEntry {
-  readonly patientId: string;
-  readonly appointmentId: string | null;
-  readonly kind: z.output<typeof entryKindSchema>;
-  /** What the entry did to the balance: a payment is below zero. */
-  readonly amountCents: number;
-  readonly balanceCents: number;
+/** What an account holds, and every entry again: where it left the balance. */
+const accountFacts = {
+  balanceCents: decimal("balance-cents", centsSchema),
   /** The place of the entry in its account, and the account's version once it was there. */
-  readonly version: number;
-  readonly description: string;
-  readonly serviceDate: string | null;
-  readonly method: z.output<typeof paymentMethodSchema> | null;
-  readonly externalReference: string | null;
+  version: version("record-version"),
+};
+const accountFields = fields(accountFacts);
+
+const entryFields = fields({
+  patientId: native(z.string()),
+  kind: native(entryKindSchema),
+  /** What the entry did to the balance: a payment is below zero. */
+  amountCents: decimal("amount-cents", centsSchema),
+  ...accountFacts,
+  at: instant("entered-at"),
+  serviceDate: orNull(day("service-date")),
+  method: orNull(code("payment-method", paymentMethodSchema)),
+  externalReference: orNull(text("external-reference", z.string())),
+  appointmentId: orNull(reference("appointment", "Appointment")),
   /** The payment a refund gives back, or the entry a reversal takes back. */
-  readonly sourceEntryId: string | null;
-  readonly by: Author;
-  readonly at: string;
-}
+  sourceEntryId: native(z.string().nullable()),
+  description: native(z.string().min(1)),
+  by: native(authorSchema),
+});
+export type LedgerEntry = RecordOf<typeof entryFields>;
 
 export interface StoredEntry extends LedgerEntry {
   readonly id: string;
@@ -82,25 +89,16 @@ interface Standing {
   readonly source: Pick<StoredEntry, "id" | "kind"> | null;
 }
 
-const extensionsFor = (entry: LedgerEntry, source: Standing["source"]) => [
-  ...extDecimal("amount-cents", entry.amountCents),
-  ...extDecimal("balance-cents", entry.balanceCents),
-  ...extInteger("record-version", entry.version),
-  ...extInstant("entered-at", entry.at),
-  ...extDate("service-date", entry.serviceDate),
-  ...extCode("payment-method", entry.method),
-  ...extString("external-reference", entry.externalReference),
-  ...extReference("appointment", "Appointment", entry.appointmentId),
-  ...(source === null ? [] : extReference("source-entry", holderOf(source.kind), source.id)),
-];
-
 /** The record that holds an entry. */
 export function toEntryRecord(
   entry: LedgerEntry,
   { account, source }: Standing,
 ): Draft<"Basic"> | Draft<"ChargeItem"> {
   const { kind, patientId, description, by, at } = entry;
-  const extension = extensionsFor(entry, source);
+  const extension = [
+    ...entryFields.write(entry),
+    ...(source === null ? [] : extReference("source-entry", holderOf(source.kind), source.id)),
+  ];
   if (kind === "charge") {
     return {
       resourceType: "ChargeItem",
@@ -130,45 +128,18 @@ export function toEntryRecord(
   };
 }
 
-const entrySchema = z.object({
-  id: z.string(),
-  patientId: z.string(),
-  appointmentId: z.string().nullable(),
-  kind: entryKindSchema,
-  amountCents: centsSchema,
-  balanceCents: centsSchema,
-  version: z.int().positive(),
-  description: z.string().min(1),
-  serviceDate: z.iso.date().nullable(),
-  method: paymentMethodSchema.nullable(),
-  externalReference: z.string().nullable(),
-  sourceEntryId: z.string().nullable(),
-  by: z.union([z.object({ id: z.string() }), z.object({ email: z.string() })]),
-  at: z.iso.datetime(),
-});
-
 function fromRecord(record: Stored<Basic> | Stored<ChargeItem>): StoredEntry {
   const source = extensionOf(record, "source-entry")?.valueReference;
-  const parsed = entrySchema.safeParse({
-    id: record.id,
+  const entry = whole(entryFields.schema, {
+    ...entryFields.read(record),
     patientId: idFrom(record.subject, "Patient"),
-    appointmentId: referenceIn(record, "appointment", "Appointment"),
     kind: codeIn(record.code, SYSTEM.ledgerKind),
-    amountCents: decimalIn(record, "amount-cents"),
-    balanceCents: decimalIn(record, "balance-cents"),
-    version: integerIn(record, "record-version"),
-    description: record.code.text,
-    serviceDate: dateIn(record, "service-date"),
-    method: codeOf(record, "payment-method"),
-    externalReference: stringIn(record, "external-reference"),
     sourceEntryId: idFrom(source, "Basic") ?? idFrom(source, "ChargeItem"),
+    description: record.code.text,
     by: authorIn(record.resourceType === "Basic" ? record.author : record.enterer),
-    at: instantIn(record, "entered-at"),
   });
-  if (!parsed.success || holderOf(parsed.data.kind) !== record.resourceType) {
-    throw new MedplumFailure("integrity");
-  }
-  return parsed.data;
+  if (holderOf(entry.kind) !== record.resourceType) throw new MedplumFailure("integrity");
+  return { ...entry, id: record.id };
 }
 
 /** Whether every entry follows from the one before it, and the account from the last. */
@@ -194,15 +165,11 @@ export async function readLedger(reader: FhirReader, patientId: string): Promise
   const entries = [...charges.matches, ...others.matches]
     .map((record) => fromRecord(record))
     .toSorted((a, b) => a.version - b.version);
-  const ledger = {
-    entries,
-    balanceCents: account === null ? 0 : decimalIn(account, "balance-cents"),
-    version: account === null ? 0 : integerIn(account, "record-version"),
-  };
-  const { balanceCents, version } = ledger;
-  if (balanceCents === null || version === null || !addsUp({ entries, balanceCents, version })) {
-    throw new MedplumFailure("integrity");
-  }
+  const { balanceCents, version } =
+    account === null
+      ? { balanceCents: 0, version: 0 }
+      : whole(accountFields.schema, accountFields.read(account));
+  if (!addsUp({ entries, balanceCents, version })) throw new MedplumFailure("integrity");
   return { entries, balanceCents, version, account };
 }
 
@@ -216,10 +183,7 @@ export const toAccount = (
   status: "active",
   identifier: [{ system: IDENTIFIER.account, value: entry.patientId }],
   subject: [refTo("Patient", entry.patientId)],
-  extension: [
-    ...extDecimal("balance-cents", entry.balanceCents),
-    ...extInteger("record-version", entry.version),
-  ],
+  extension: accountFields.write(entry, current ?? undefined),
 });
 
 /** Adds an entry and moves the account to the balance it leaves. */

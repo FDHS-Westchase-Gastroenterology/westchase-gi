@@ -13,8 +13,8 @@ import {
   addProvider,
   addType,
   bookVisit,
+  cancelVisit,
   startPractice,
-  visitCommand,
   visitWith,
 } from "../support/practice";
 import type { TestPractice } from "../support/practice";
@@ -133,12 +133,7 @@ void describe("Medplum's own scheduling operations", () => {
       false,
     );
     assert.equal((await bookNatively(proposed)).status, 400);
-    await visitCommand(practice, {
-      kind: "cancel",
-      id,
-      expectedVersion: "1",
-      reason: "No longer needed",
-    });
+    await cancelVisit(practice, id);
     assert.equal((await bookNatively(proposed)).status, 201);
   });
 });

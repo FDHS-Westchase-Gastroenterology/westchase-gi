@@ -1,5 +1,4 @@
-import { cn } from "cn";
-import type { ComponentProps } from "react";
+import { classedTag } from "./classed";
 
 /*
  * A keycap: one key a person can press, shown where the Schedule names its
@@ -10,24 +9,13 @@ import type { ComponentProps } from "react";
  * KbdGroup sets keys pressed together or in turn 4px apart. A keycap never
  * takes the pointer, so one inside a button leaves the press to the button.
  */
-const kbdClasses = [
+
+const Kbd = classedTag("kbd", "kbd", [
   "pointer-events-none inline-grid h-[22px] min-w-[22px] place-items-center px-[5px] select-none",
   "rounded-[4px] border border-slate-300 bg-white shadow-[0_1px_0_var(--color-slate-300)]",
   "font-sans text-[0.6875rem] leading-none font-bold text-ink",
-];
+]);
 
-function Kbd({ className, ...props }: ComponentProps<"kbd">) {
-  return <kbd data-slot="kbd" className={cn(kbdClasses, className)} {...props} />;
-}
-
-function KbdGroup({ className, ...props }: ComponentProps<"kbd">) {
-  return (
-    <kbd
-      data-slot="kbd-group"
-      className={cn("inline-flex gap-1 font-sans", className)}
-      {...props}
-    />
-  );
-}
+const KbdGroup = classedTag("kbd", "kbd-group", "inline-flex gap-1 font-sans");
 
 export { Kbd, KbdGroup };

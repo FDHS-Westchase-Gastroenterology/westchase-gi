@@ -28,7 +28,8 @@ import type { FhirReader } from "@/platform/medplum/search";
 import { answerRead } from "@/platform/session/answer-read";
 import type { Actor } from "@/platform/session/auth";
 import { overlaps } from "@/platform/time/intervals";
-import { dayStart, wallTime } from "@/platform/time/practice-clock";
+import { dayStart, isoAt, wallTime } from "@/platform/time/practice-clock";
+import { PRACTICE_TIME_ZONE } from "@/platform/time/time";
 import { addDays, practiceDate } from "@/platform/time/week-calendar";
 
 import { describe } from "./impact";
@@ -36,7 +37,6 @@ import { isTypeUsed } from "./type-changes";
 
 /* Everything the Settings window shows, and the visits that no longer fit what it shows. */
 
-const iso = (instant: number) => new Date(instant).toISOString();
 const isMidnight = (instant: number) => wallTime(instant).minute === 0;
 
 function toProvider(
@@ -81,8 +81,8 @@ function toProvider(
       .toSorted((a, b) => a.from - b.from || a.id.localeCompare(b.id))
       .map(({ id, from, until, officeId, reason }) => ({
         id,
-        startsAt: iso(from),
-        endsAt: iso(until),
+        startsAt: isoAt(from),
+        endsAt: isoAt(until),
         locationId: officeId,
         reason,
         allDay: isMidnight(from) && isMidnight(until),
@@ -212,7 +212,7 @@ async function assemble(reader: FhirReader, actor: Actor): Promise<SchedulingSet
     ok: true,
     observedAt: now.toISOString(),
     today,
-    timeZone: "America/New_York",
+    timeZone: PRACTICE_TIME_ZONE,
     canEdit: actor.role === "admin",
     practice: {
       id: configuration.id,
@@ -254,6 +254,5 @@ export const readSchedulingSettings = async (
     action: "schedule.settings",
     reader,
     assemble: async (fhir) => assemble(fhir, actor),
-    shows: (answer) =>
-      answer.ok && answer.needsNewTime.length > 0 ? { count: answer.needsNewTime.length } : null,
+    shows: ({ needsNewTime }) => (needsNewTime.length > 0 ? { count: needsNewTime.length } : null),
   });

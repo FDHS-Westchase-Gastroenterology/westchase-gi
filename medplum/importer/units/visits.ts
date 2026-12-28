@@ -1,10 +1,10 @@
 import { z } from "zod";
 
 import { VISIT_COMMANDS } from "@/domains/scheduling/contract/read-contracts";
-import type { VisitRecord } from "@/domains/scheduling/server/model";
 import { readPractice } from "@/domains/scheduling/server/practice";
 import type { Practice } from "@/domains/scheduling/server/practice";
 import { reservationSlots } from "@/domains/scheduling/server/records/calendar-slots";
+import type { VisitRecord } from "@/domains/scheduling/server/records/visit-record";
 import { toAppointment } from "@/domains/scheduling/server/records/visit-record";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import type { Appointment, Stored } from "@/platform/medplum/fhir";

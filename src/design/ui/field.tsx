@@ -2,7 +2,7 @@
 
 import {
   Field as FieldPrimitive,
-  FieldControl as FieldControlPrimitive,
+  FieldControl,
   FieldDescription as FieldDescriptionPrimitive,
   FieldError as FieldErrorPrimitive,
   FieldGroup as FieldGroupPrimitive,
@@ -15,8 +15,8 @@ import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
+import { classed } from "./classed";
 import { labelRecipe } from "./label-recipe";
-import { Separator } from "./separator";
 
 /*
  * The ui-sdk Field in the portal's type. A control inside a `Field` takes its
@@ -29,17 +29,10 @@ import { Separator } from "./separator";
  * body weight because a leading icon carries its emphasis.
  */
 
-function FieldSet({ className, ...props }: ComponentProps<typeof FieldSetPrimitive>) {
-  return (
-    <FieldSetPrimitive
-      className={cn(
-        "flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+const FieldSet = classed(
+  FieldSetPrimitive,
+  "flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
+);
 
 function FieldLegend({
   className,
@@ -58,86 +51,24 @@ function FieldLegend({
   );
 }
 
-function FieldGroup({ className, ...props }: ComponentProps<typeof FieldGroupPrimitive>) {
-  return (
-    <FieldGroupPrimitive
-      className={cn(
-        "group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+const FieldGroup = classed(
+  FieldGroupPrimitive,
+  "group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4",
+);
 
-const fieldVariants = cva("group/field flex w-full gap-2 data-invalid:text-destructive", {
-  variants: {
-    orientation: {
-      vertical: "flex-col *:w-full [&>.sr-only]:w-auto",
-      horizontal:
-        "flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
-      responsive:
-        "flex-col *:w-full @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
-    },
-  },
-  defaultVariants: {
-    orientation: "vertical",
-  },
-});
+const Field = classed(FieldPrimitive, [
+  "group/field flex w-full gap-2 data-invalid:text-destructive",
+  "flex-col *:w-full [&>.sr-only]:w-auto",
+]);
 
-function Field({
-  className,
-  orientation = "vertical",
-  ...props
-}: ComponentProps<typeof FieldPrimitive> & VariantProps<typeof fieldVariants>) {
-  return (
-    <FieldPrimitive
-      data-orientation={orientation}
-      className={cn(fieldVariants({ orientation }), className)}
-      {...props}
-    />
-  );
-}
-
-function FieldContent({ className, ...props }: ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="field-content"
-      className={cn("group/field-content flex flex-1 flex-col gap-0.5 leading-snug", className)}
-      {...props}
-    />
-  );
-}
-
-function FieldLabel({ className, ...props }: ComponentProps<typeof FieldLabelPrimitive>) {
-  return (
-    <FieldLabelPrimitive
-      className={cn(
-        labelRecipe,
-        "group/field-label peer/field-label w-fit leading-snug group-data-disabled/field:opacity-50",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function FieldTitle({ className, ...props }: ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="field-label"
-      className={cn(
-        "flex w-fit items-center gap-2 text-sm font-medium group-data-disabled/field:opacity-50",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+const FieldLabel = classed(FieldLabelPrimitive, [
+  labelRecipe,
+  "group/field-label peer/field-label w-fit leading-snug group-data-disabled/field:opacity-50",
+]);
 
 const fieldDescriptionVariants = cva(
   [
-    "text-left font-normal text-muted-foreground group-has-data-[orientation=horizontal]/field:text-balance [[data-variant=legend]+&]:-mt-1.5",
+    "text-left font-normal text-muted-foreground [[data-variant=legend]+&]:-mt-1.5",
     "last:mt-0 nth-last-2:-mt-1",
     "[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
   ],
@@ -154,11 +85,6 @@ const fieldDescriptionVariants = cva(
   },
 );
 
-/** A native control the kit has no part for, like a `<select>`. */
-function FieldControl(props: ComponentProps<typeof FieldControlPrimitive>) {
-  return <FieldControlPrimitive {...props} />;
-}
-
 function FieldDescription({
   className,
   size,
@@ -170,31 +96,6 @@ function FieldDescription({
       className={cn(fieldDescriptionVariants({ size }), className)}
       {...props}
     />
-  );
-}
-
-function FieldSeparator({ children, className, ...props }: ComponentProps<"div">) {
-  const hasContent = children !== undefined && children !== null;
-  return (
-    <div
-      data-slot="field-separator"
-      data-content={hasContent}
-      className={cn(
-        "relative -my-2 h-5 text-sm group-data-[variant=outline]/field-group:-mb-2",
-        className,
-      )}
-      {...props}
-    >
-      <Separator className="absolute inset-0 top-1/2" />
-      {hasContent ? (
-        <span
-          className="relative mx-auto block w-fit bg-background px-2 text-muted-foreground"
-          data-slot="field-separator-content"
-        >
-          {children}
-        </span>
-      ) : null}
-    </div>
   );
 }
 
@@ -231,6 +132,7 @@ function FieldError({
 }
 
 export {
+  /** A native control the kit has no part for, like a `<select>`. */
   FieldControl,
   Field,
   FieldLabel,
@@ -238,8 +140,5 @@ export {
   FieldError,
   FieldGroup,
   FieldLegend,
-  FieldSeparator,
   FieldSet,
-  FieldContent,
-  FieldTitle,
 };

@@ -7,9 +7,13 @@ import { CLOSURE_REASONS, parseContactOutcome } from "@/domains/requests/contrac
 import { saveRequest } from "@/domains/requests/server/commands";
 import { addAnswers } from "@/domains/requests/server/request-intake";
 import { fromTask, toTask } from "@/domains/requests/server/request-task";
-import type { Decision, EarlierCall, RequestNote } from "@/domains/requests/server/request-task";
+import type {
+  Decision,
+  EarlierCall,
+  RequestNote,
+  RequestWork,
+} from "@/domains/requests/server/request-task";
 import { toHold } from "@/domains/requests/server/retention";
-import type { RequestWork } from "@/domains/requests/server/workflow-rules";
 import { asJsonString } from "@/platform/json";
 
 import { legacyId } from "../crosswalk";

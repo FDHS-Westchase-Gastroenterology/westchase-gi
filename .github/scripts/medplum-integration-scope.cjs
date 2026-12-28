@@ -8,7 +8,7 @@
 // Request that ships a trunk does not when the trunk's own push run tests the
 // Same tree.
 
-const { createFileScope, reportScope } = require("./pr-scope.cjs");
+const { createFileScope } = require("./pr-scope.cjs");
 const { pushRunBuildsSameTree } = require("./trunk-push-scope.cjs");
 
 // What the suites load. The public site's pages and texts and the design
@@ -28,6 +28,7 @@ const {
   isInput: isTestInput,
   scopeForFiles,
   resolveScope,
+  run,
 } = createFileScope({
   flag: "shouldTest",
   patterns: TEST_INPUTS,
@@ -35,18 +36,11 @@ const {
   matchPhrase: "is part of what the suites test",
   skipWhen: async (args) =>
     (await pushRunBuildsSameTree(args)) ? "the push run for this commit tests the same tree" : null,
-});
-
-async function run({ github, context, core }) {
-  const { shouldTest, reason } = await resolveScope({ github, context });
-  await reportScope({
-    core,
+  report: {
     outputName: "should_test",
-    value: shouldTest,
-    reason,
     runHeading: "Every suite on the real servers",
     skipHeading: "Medplum suites skipped",
-  });
-}
+  },
+});
 
 module.exports = { isTestInput, resolveScope, run, scopeForFiles };

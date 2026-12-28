@@ -14,8 +14,8 @@ import {
   addProvider,
   addType,
   bookVisit,
+  cancelVisit,
   startPractice,
-  visitCommand,
 } from "../../support/practice";
 import type { TestPractice } from "../../support/practice";
 
@@ -133,12 +133,7 @@ void describe("one day's hours", () => {
     const id = await visitAt("13:00");
     const refused = await undo(changeId, version);
     assert.equal("code" in refused && refused.code, "schedule_in_use");
-    await visitCommand(practice, {
-      kind: "cancel",
-      id,
-      expectedVersion: "1",
-      reason: "No longer needed",
-    });
+    await cancelVisit(practice, id);
     assert.equal((await undo(changeId, version)).ok, true);
   });
 

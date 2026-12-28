@@ -5,20 +5,19 @@ import { beforeEach, describe, it } from "node:test";
 import { bookCard } from "@/domains/booking/server/book";
 import type { CardBooking } from "@/domains/booking/server/book";
 import { executePatientCommand } from "@/domains/patients/server/commands";
-import { executeRequestCommand } from "@/domains/requests/server/commands";
 import type { AppointmentCommandInput } from "@/domains/scheduling/contract/commands";
 import { readAppointment } from "@/domains/scheduling/server/visits/visit-read";
 
 import {
   addPatient,
-  addProvider,
-  addType,
+  addPlace,
+  cardBooking,
   startPractice,
   visitCommand,
   visitWith,
 } from "../../support/practice";
 import type { TestPractice } from "../../support/practice";
-import { requestWith, takeRequest } from "../../support/requests";
+import { decideRequest, NOT_ACTIONABLE, requestWith, takeRequest } from "../../support/requests";
 
 /* A request and the visit booked for it are one thing to staff: they change together or not at
    all, whichever of the two somebody starts from. */
@@ -33,27 +32,9 @@ void describe("visits booked from a request", () => {
 
   beforeEach(async () => {
     practice = await startPractice();
-    const typeId = await addType(practice);
-    const providerId = await addProvider(practice, practice.tampaId);
+    const place = await addPlace(practice);
     requestId = await takeRequest(practice.admin);
-    booking = {
-      idempotencyKey: randomUUID(),
-      command: {
-        patientId: null,
-        providerId,
-        locationId: practice.tampaId,
-        appointmentTypeId: typeId,
-        expectedTypeVersion: "1",
-        start: { date: "2027-01-06", time: "09:00" },
-        sourceRequestId: requestId,
-        requestVersion: "1",
-      },
-    };
-    const { types } = await practice.read();
-    booking = {
-      ...booking,
-      command: { ...booking.command, expectedTypeVersion: String(types[0].version) },
-    };
+    booking = await cardBooking(practice, place, requestId);
   });
 
   const request = async () => requestWith(practice.medplum, requestId);
@@ -119,15 +100,10 @@ void describe("visits booked from a request", () => {
   });
 
   void it("refuses a request somebody changed since the card was opened", async () => {
-    await executeRequestCommand(practice.admin, {
-      requestId,
-      expectedVersion: "1",
-      idempotencyKey: randomUUID(),
-      command: {
-        kind: "record_contact_attempt",
-        outcome: "voicemail",
-        callAgain: { kind: "tomorrow_morning" },
-      },
+    await decideRequest(practice.admin, requestId, {
+      kind: "record_contact_attempt",
+      outcome: "voicemail",
+      callAgain: { kind: "tomorrow_morning" },
     });
     assert.deepEqual(await card(), { ok: false, code: "request_stale_version" });
     assert.deepEqual([(await patients()).length, (await visits()).length], [0, 0]);
@@ -153,9 +129,8 @@ void describe("visits booked from a request", () => {
     assert.equal(after.version, 3);
   });
 
-  void it("puts the request back on the call list when the visit is cancelled", async () => {
-    const id = await booked();
-    const cancelled = await send({
+  const cancelAndCallAgain = async (id: string) =>
+    send({
       kind: "cancel",
       id,
       expectedVersion: "1",
@@ -164,6 +139,10 @@ void describe("visits booked from a request", () => {
       requestOutcome: "call_again",
       callAgainOn: "2027-01-07",
     });
+
+  void it("puts the request back on the call list when the visit is cancelled", async () => {
+    const id = await booked();
+    const cancelled = await cancelAndCallAgain(id);
     assert.equal(cancelled.ok, true);
     const { work, appointmentId } = await request();
     assert.deepEqual(
@@ -214,22 +193,8 @@ void describe("visits booked from a request", () => {
 
   void it("does not undo a visit whose request somebody worked since", async () => {
     const id = await booked();
-    await send({
-      kind: "cancel",
-      id,
-      expectedVersion: "1",
-      reason: "Cannot make it",
-      requestVersion: "2",
-      requestOutcome: "call_again",
-      callAgainOn: "2027-01-07",
-    });
-    const worked = await executeRequestCommand(practice.admin, {
-      requestId,
-      expectedVersion: "3",
-      idempotencyKey: randomUUID(),
-      command: { kind: "close_request", reason: "not_actionable" },
-    });
-    assert.equal(worked.ok, true);
+    await cancelAndCallAgain(id);
+    await decideRequest(practice.admin, requestId, NOT_ACTIONABLE, { expectedVersion: "3" });
     const undone = await send({ kind: "undo", id, expectedVersion: "2", requestVersion: "4" });
     assert.equal("code" in undone && undone.code, "request_undo_unavailable");
     assert.equal((await visitWith(practice, id)).status, "cancelled");

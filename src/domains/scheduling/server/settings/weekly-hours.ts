@@ -1,14 +1,16 @@
 import { randomUUID } from "node:crypto";
 
 import { sameWeek } from "@/domains/scheduling/server/hours-rules";
-import type { HoursRow, OfficeDay, OfficeRecord } from "@/domains/scheduling/server/model";
+import type { OfficeDay } from "@/domains/scheduling/server/model";
 import type { Practice } from "@/domains/scheduling/server/practice";
+import type { OfficeRecord } from "@/domains/scheduling/server/records/office-record";
+import type { HoursRow } from "@/domains/scheduling/server/records/provider-record";
 import { addDays } from "@/platform/time/week-calendar";
 
 /* A provider's weekly hours as a change leaves them. Days that have passed keep the hours they
    had: a window that began earlier ends the day before the change. */
 
-export interface AskedDay extends OfficeDay {
+interface AskedDay extends OfficeDay {
   readonly locationId: string;
   readonly followsOffice?: boolean | undefined;
 }
@@ -18,7 +20,7 @@ const officeDay = ({ hours }: Pick<OfficeRecord, "hours">, weekday: number) =>
   hours.find((day) => day.weekday === weekday);
 
 /** Whether an office is open for a whole window. One with no hours of its own sets no limit. */
-export const officeAllows = (
+const officeAllows = (
   office: Pick<OfficeRecord, "hours">,
   { weekday, openMinute, closeMinute }: OfficeDay,
 ): boolean => {

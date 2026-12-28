@@ -4,9 +4,9 @@ import { describe, it } from "node:test";
 
 import { WORKFLOW_COMMAND_KINDS } from "@/domains/requests/contract/workflow";
 import { fromTask, toTask, withDecision, withNote } from "@/domains/requests/server/request-task";
-import type { RequestRecord } from "@/domains/requests/server/request-task";
+import type { RequestRecord, RequestWork } from "@/domains/requests/server/request-task";
 import { isWhole, NEW_WORK, workAfter } from "@/domains/requests/server/workflow-rules";
-import type { RequestChange, RequestWork } from "@/domains/requests/server/workflow-rules";
+import type { RequestChange } from "@/domains/requests/server/workflow-rules";
 import { MedplumFailure } from "@/platform/medplum/failure";
 
 const AT = "2027-03-01T15:00:00.000Z";

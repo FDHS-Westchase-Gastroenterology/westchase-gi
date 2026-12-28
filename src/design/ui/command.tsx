@@ -1,15 +1,15 @@
 "use client";
 
 import {
-  Command as CommandPrimitive,
+  Command,
   CommandInput as CommandInputPrimitive,
   CommandItem as CommandItemPrimitive,
   CommandList as CommandListPrimitive,
-  CommandStatus as CommandStatusPrimitive,
+  CommandStatus,
 } from "@ui-sdk/react/command";
-import { cn } from "cn";
 import type { ComponentProps } from "react";
 
+import { classed } from "./classed";
 import { Input } from "./input";
 
 /*
@@ -26,34 +26,13 @@ import { Input } from "./input";
  * - Status is the polite live region that announces the list's state. It
  *   stays mounted; its children change.
  */
-function Command(props: ComponentProps<typeof CommandPrimitive>) {
-  return <CommandPrimitive {...props} />;
-}
 
 function CommandInput(props: ComponentProps<typeof CommandInputPrimitive>) {
   return <CommandInputPrimitive render={<Input />} {...props} />;
 }
 
-function CommandList({ className, ...props }: ComponentProps<typeof CommandListPrimitive>) {
-  return (
-    <CommandListPrimitive
-      className={cn("overflow-y-auto overscroll-contain", className)}
-      {...props}
-    />
-  );
-}
+const CommandList = classed(CommandListPrimitive, "overflow-y-auto overscroll-contain");
 
-function CommandItem({ className, ...props }: ComponentProps<typeof CommandItemPrimitive>) {
-  return (
-    <CommandItemPrimitive
-      className={cn("cursor-default outline-hidden select-none", className)}
-      {...props}
-    />
-  );
-}
-
-function CommandStatus(props: ComponentProps<typeof CommandStatusPrimitive>) {
-  return <CommandStatusPrimitive {...props} />;
-}
+const CommandItem = classed(CommandItemPrimitive, "cursor-default outline-hidden select-none");
 
 export { Command, CommandInput, CommandItem, CommandList, CommandStatus };

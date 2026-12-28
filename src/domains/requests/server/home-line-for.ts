@@ -15,6 +15,7 @@ import type { FhirReader } from "@/platform/medplum/search";
 import type { Actor } from "@/platform/session/auth";
 import { staffReader } from "@/platform/session/reader";
 import { practiceDayNumber } from "@/platform/time/business-time";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "@/platform/time/practice-clock";
 import { cardDay, monthDay } from "@/platform/time/week-calendar";
 
 import { readWorkedRow } from "./queue";
@@ -24,10 +25,6 @@ import type { WorkedQueueRow } from "./queue";
    single clock on the server, so SSR and hydration agree. Home builds its
    list with it, and the schedule builds the one line the full-record sheet
    opens with from an appointment's request. */
-
-const MINUTE_MS = 60_000;
-const HOUR_MS = 3_600_000;
-const DAY_MS = 86_400_000;
 
 /** "37m" under an hour, "5h" under a day, then "12d" — the reference's rhythm. */
 function rel(ms: number, nowMs: number): string {

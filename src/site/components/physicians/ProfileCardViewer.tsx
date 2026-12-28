@@ -21,6 +21,7 @@ import {
   ZoomPaneReset,
 } from "@/design/ui/zoom-pane";
 import { useMediaQuery } from "@/design/use-media-query";
+import type { Dictionary } from "@/site/localization/i18n";
 
 interface CardImage {
   src: string;
@@ -28,18 +29,7 @@ interface CardImage {
   height: number;
 }
 
-interface CardStrings {
-  readonly label: string;
-  readonly hint: string;
-  readonly zoomIn: string;
-  readonly zoomOut: string;
-  readonly zoomReset: string;
-  readonly download: string;
-  readonly loading: string;
-  readonly hintTouch: string;
-  readonly hintPointer: string;
-  readonly close: string;
-}
+type CardStrings = Dictionary["physicians"]["card"] & { readonly close: string };
 
 interface ProfileCardViewerProps {
   image: CardImage;

@@ -6,8 +6,7 @@ import type {
   rememberWeekProviderOutcomeSchema,
   WeekProviderOutcome,
 } from "@/domains/scheduling/contract/grid-contracts";
-import { inOrder, readPractice } from "@/domains/scheduling/server/practice";
-import type { Practice } from "@/domains/scheduling/server/practice";
+import { bookableProviders, readPractice } from "@/domains/scheduling/server/practice";
 import { connectAs } from "@/platform/medplum/clients";
 import type { MedplumConnection } from "@/platform/medplum/connection";
 import { isOutage, logFailure, MedplumFailure } from "@/platform/medplum/failure";
@@ -55,10 +54,6 @@ export const toPreference = (staffId: string, providerId: string, current?: Basi
   ],
 });
 
-/** The providers whose week can be opened, in the order staff gave them. */
-const offered = ({ providers }: Practice) =>
-  inOrder(providers.filter(({ active, bookable }) => active && bookable));
-
 /** The provider a staff member last opened, or the first one while they have none. */
 export async function readWeekProvider(
   actor: Pick<Actor, "id">,
@@ -72,7 +67,7 @@ export async function readWeekProvider(
         readPractice(fhir),
         connectAs("members").then(async (members) => readPreference(members, actor.id)),
       ]);
-      const providers = offered(practice);
+      const providers = bookableProviders(practice);
       const wanted = rememberedIn(preference);
       const isRemembered = providers.some(({ id }) => id === wanted);
       return {
@@ -124,7 +119,7 @@ export async function saveWeekProvider(
     action: "schedule.week_provider",
     reader,
     assemble: async (fhir) =>
-      offered(await readPractice(fhir)).some(({ id }) => id === providerId)
+      bookableProviders(await readPractice(fhir)).some(({ id }) => id === providerId)
         ? { ok: true, providerId }
         : refused("provider_unavailable"),
     shows: () => null,

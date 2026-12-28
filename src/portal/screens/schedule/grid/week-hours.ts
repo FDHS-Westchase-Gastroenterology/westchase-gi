@@ -12,12 +12,19 @@ export interface WeekSpan {
 
 type Hours = Pick<WeekDay, "working" | "appointments">;
 
-const DEFAULT_HOURS = { start: 8 * 60, end: 17 * 60 } as const;
-
-export function hourBounds(days: readonly Hours[]): {
+interface HourBounds {
   readonly start: number;
   readonly end: number;
-} {
+}
+
+/** A grid's first and last minute, and a mark on each hour, in minutes from its top. */
+export interface GridHours extends HourBounds {
+  readonly hours: readonly { readonly minute: number; readonly label: string }[];
+}
+
+const DEFAULT_HOURS = { start: 8 * 60, end: 17 * 60 } as const;
+
+function hourBounds(days: readonly Hours[]): HourBounds {
   let start = Infinity;
   let end = -Infinity;
   for (const day of days) {
@@ -34,10 +41,18 @@ export function hourBounds(days: readonly Hours[]): {
   return { start: Math.floor(start / 60) * 60, end: Math.min(24 * 60, Math.ceil(end / 60) * 60) };
 }
 
-export function hourLabel(minute: number): string {
+function hourLabel(minute: number): string {
   const hour = Math.floor(minute / 60) % 24;
   const suffix = hour < 12 ? "AM" : "PM";
   return `${hour % 12 === 0 ? 12 : hour % 12} ${suffix}`;
+}
+
+export function gridHours(days: readonly Hours[]): GridHours {
+  const { start, end } = hourBounds(days);
+  const hours: { minute: number; label: string }[] = [];
+  for (let minute = start; minute <= end; minute += 60)
+    hours.push({ minute: minute - start, label: hourLabel(minute) });
+  return { start, end, hours };
 }
 
 export function minutesBetween(startsAt: string, endsAt: string): number {
@@ -51,8 +66,7 @@ export function minuteClock(minute: number): string {
 
 export function shadesFor(
   day: Readonly<Pick<Hours, "working">>,
-  start: number,
-  end: number,
+  { start, end }: HourBounds,
 ): WeekSpan[] {
   const working = day.working
     .map((range) => ({ from: practiceMinute(range.from), until: endMinute(range.until) }))
@@ -69,7 +83,7 @@ export function shadesFor(
 }
 
 /** A cell's top and height, clipped to the grid and never under 15 minutes. */
-export function place(startsAt: string, endsAt: string, start: number, end: number) {
+export function place(startsAt: string, endsAt: string, { start, end }: HourBounds) {
   const from = Math.max(start, practiceMinute(startsAt));
   const until = Math.min(end, endMinute(endsAt));
   return { top: from - start, height: Math.max(until - from, 15) };

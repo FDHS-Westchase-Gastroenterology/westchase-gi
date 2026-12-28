@@ -31,13 +31,9 @@ import {
 import { useMediaQuery } from "@/design/use-media-query";
 import { site, localePath, locales, localeNames, pathInLocale } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
-import type { Dictionary } from "@/site/localization/i18n";
+import { ContactButton } from "@/site/components/patterns/ContactButton";
+import type { Dictionary, LocaleProps } from "@/site/localization/i18n";
 import { LANGUAGE_TRIGGER_ID, rememberLocale } from "@/site/localization/locale-preference";
-
-interface HeaderProps {
-  locale: Locale;
-  dict: Dictionary;
-}
 
 interface NavChild {
   label: string;
@@ -167,7 +163,7 @@ function LanguageMenu({ locale, label }: Readonly<{ locale: Locale; label: strin
   );
 }
 
-export function Header({ locale, dict }: Readonly<HeaderProps>) {
+export function Header({ locale, dict }: LocaleProps) {
   const pathname = usePathname() || `/${locale}`;
   const nav = buildNav(locale, dict);
   const [open, setOpen] = useState<string | null>(null);
@@ -380,20 +376,8 @@ export function Header({ locale, dict }: Readonly<HeaderProps>) {
                   >
                     {c.requestAppointment}
                   </Link>
-                  <a
-                    href={site.phone.href}
-                    data-slot="button"
-                    className={buttonVariants({ variant: "outline" })}
-                  >
-                    <Phone className="h-4 w-4" /> {c.callUs}
-                  </a>
-                  <a
-                    href={site.textLine.href}
-                    data-slot="button"
-                    className={buttonVariants({ variant: "outline" })}
-                  >
-                    <MessageSquare className="h-4 w-4" /> {c.textUs}
-                  </a>
+                  <ContactButton channel="call" label={c.callUs} variant="outline" />
+                  <ContactButton channel="text" label={c.textUs} variant="outline" />
                 </div>
               </nav>
             </DrawerContent>

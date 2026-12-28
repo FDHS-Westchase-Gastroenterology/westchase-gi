@@ -7,6 +7,8 @@ import {
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
+import { classed } from "./classed";
+
 /*
  * The ui-sdk Avatar: a person's initials in a disc, navy-900 bold on navy-100,
  * the portal's people tint. The small size sets its initials at 10px so two
@@ -32,16 +34,9 @@ function Avatar({
   );
 }
 
-function AvatarFallback({ className, ...props }: ComponentProps<typeof AvatarFallbackPrimitive>) {
-  return (
-    <AvatarFallbackPrimitive
-      className={cn(
-        "flex size-full items-center justify-center rounded-full bg-navy-100 text-sm font-bold text-navy-900 group-data-[size=sm]/avatar:text-[0.625rem]",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+const AvatarFallback = classed(
+  AvatarFallbackPrimitive,
+  "flex size-full items-center justify-center rounded-full bg-navy-100 text-sm font-bold text-navy-900 group-data-[size=sm]/avatar:text-[0.625rem]",
+);
 
 export { Avatar, AvatarFallback };

@@ -10,7 +10,7 @@ import type {
   RequestCommandOutcome,
 } from "@/domains/requests/contract/command";
 import { COMMAND_REJECTIONS } from "@/domains/requests/contract/workflow";
-import { answerCommand } from "@/platform/medplum/command";
+import { answerCommand, answerWithCode, failed, refuse } from "@/platform/medplum/command";
 import type { CommandIntent } from "@/platform/medplum/command-signature";
 import type { FhirReader } from "@/platform/medplum/search";
 import type { Transaction } from "@/platform/medplum/transaction";
@@ -78,10 +78,6 @@ const outcomeSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(false), code: z.enum(COMMAND_REJECTIONS) }),
 ]);
 
-const refuse = (code: (typeof COMMAND_REJECTIONS)[number]) => ({
-  refuse: { ok: false as const, code },
-});
-
 /**
  * Carries out one staff command on a request. A key sent twice answers with the first result, and
  * a version staff did not see, or a request the command does not fit, is refused with nothing
@@ -92,7 +88,7 @@ export async function executeRequestCommand(
   { requestId, expectedVersion, idempotencyKey, command, note }: RequestCommandInput,
   now?: Date,
 ): Promise<RequestCommandOutcome> {
-  return answerCommand(
+  return answerWithCode(
     {
       identity: "requests",
       family: "request",
@@ -101,13 +97,10 @@ export async function executeRequestCommand(
       intent: requestIntent({ requestId, command, note }),
       reply: outcomeSchema,
       allow: (member) => member !== null,
-      refusals: {
-        forbidden: { ok: false, code: "unauthorized" },
-        conflict: { ok: false, code: "idempotency_conflict" },
-      },
+      refusals: { forbidden: "unauthorized", conflict: "idempotency_conflict" },
       // What was once answered about a request goes with the request.
       recheck: async ({ reader }) =>
-        (await readRequest(reader, requestId)) === null ? { ok: false, code: "not_found" } : null,
+        (await readRequest(reader, requestId)) === null ? failed("not_found") : null,
       decide: async ({ reader, tx, now: moment }) => {
         const request = await readRequest(reader, requestId);
         if (request === null) return refuse("not_found");
@@ -141,7 +134,6 @@ export async function executeRequestCommand(
         };
       },
     },
-    { pending: { ok: false, code: "pending" }, unavailable: { ok: false, code: "unavailable" } },
     now === undefined ? {} : { now: () => now },
   );
 }

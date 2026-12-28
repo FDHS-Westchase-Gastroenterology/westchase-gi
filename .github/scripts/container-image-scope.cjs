@@ -8,8 +8,8 @@
 // Request that ships a trunk does not when the trunk's own push run builds the
 // Same tree.
 
-const { MAX_LISTED_FILES, createFileScope, reportScope } = require("./pr-scope.cjs");
-const { PUSH_BUILT_BRANCHES, pushRunBuildsSameTree } = require("./trunk-push-scope.cjs");
+const { createFileScope } = require("./pr-scope.cjs");
+const { pushRunBuildsSameTree } = require("./trunk-push-scope.cjs");
 
 // Files the image, its build or its scans read. The build also type-checks the
 // TypeScript under medplum/, workers/, test/ and scripts/, which never reaches
@@ -43,6 +43,7 @@ const {
   isInput: isBuildInput,
   scopeForFiles,
   resolveScope,
+  run,
 } = createFileScope({
   flag: "shouldBuild",
   patterns: BUILD_INPUTS,
@@ -52,25 +53,11 @@ const {
     (await pushRunBuildsSameTree(args))
       ? "the push run for this commit builds the same tree"
       : null,
-});
-
-async function run({ github, context, core }) {
-  const { shouldBuild, reason } = await resolveScope({ github, context });
-  await reportScope({
-    core,
+  report: {
     outputName: "should_build",
-    value: shouldBuild,
-    reason,
     runHeading: "Full build, route checks and scans",
     skipHeading: "Image build skipped",
-  });
-}
+  },
+});
 
-module.exports = {
-  MAX_LISTED_FILES,
-  PUSH_BUILT_BRANCHES,
-  isBuildInput,
-  resolveScope,
-  run,
-  scopeForFiles,
-};
+module.exports = { isBuildInput, resolveScope, run, scopeForFiles };

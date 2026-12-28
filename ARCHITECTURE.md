@@ -609,7 +609,8 @@ practice of 12 providers with two periods each and 12 visit types fits
 
 ### How a screen reads
 
-`answerRead` in `platform/session/answer-read.ts` is how the portal's screens read. It reads with
+`answerRead` in `platform/session/answer-read.ts` is how the portal's screens read. A read that is
+asked something is declared with `readerOf`, which checks the question first. `answerRead` reads with
 the token of the person who asks, so their own access policy has a say. When the revision moved
 between its first read and its last, it reads again, so a page never pairs a visit from before a
 command with its request from after it. Before anything about a patient is shown, it stores who saw
@@ -906,6 +907,11 @@ removes appointments or scheduling configuration; their retention requires a sep
 Medplum holds the practice's records as FHIR resources, one project per environment. DynamoDB holds
 what the portal needs to run and nobody needs to keep. The names, systems, and codes the portal adds
 to FHIR live in `platform/medplum/names.ts` and are defined in `medplum/definitions/`.
+
+What a record keeps in the practice's own extensions is one table in the file that maps it, built
+with `platform/medplum/record-fields.ts`. The record's type, its check, and both directions of the
+mapping come from that table, so a new fact is one new row. Only facts that FHIR has an element for
+are mapped by hand.
 
 | Concern | Source of truth | Main access path |
 | --- | --- | --- |
@@ -1369,6 +1375,8 @@ the adapter or the stored records. The matching change-type check matrix is
   when the portal cannot work without it.
 - **JSON boundary decoding:** `platform/json.ts` owns the `Json` value type and the Zod helpers
   used before route or domain code branches on untrusted data.
+- **What a domain's contract is written with:** `platform/contract.ts` owns the version, date and
+  count schemas, the envelope of a command, and the shape of an outcome and a failure.
 - **Design and shared UI:** `app/globals.css`, `design/ui/`, `design/icons/`, `design/fonts/`, and
   the affected `ui-reference/` capture surfaces (generated on demand).
 - **Component behavior:** the pinned `@ui-sdk/core` and `@ui-sdk/react`, wrapped in `design/ui/`;

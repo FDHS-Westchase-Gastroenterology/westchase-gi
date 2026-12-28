@@ -16,8 +16,7 @@ import {
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
 import { literal } from "@/platform/medplum/search";
 import type { FhirReader, SearchParams } from "@/platform/medplum/search";
-import { answerRead } from "@/platform/session/answer-read";
-import type { Actor } from "@/platform/session/auth";
+import { readerOf } from "@/platform/session/answer-read";
 import { digitsOf, nameKey, phoneQuery, startsWords } from "@/platform/text/search-key";
 import { dayStart } from "@/platform/time/practice-clock";
 import { practiceDate } from "@/platform/time/week-calendar";
@@ -257,18 +256,10 @@ async function assemble(
 
 /** People whose name has a word starting with each word typed, or whose phone holds the digits
  * typed. When any part cannot be read there is no answer: a short list would look complete. */
-export async function findPeople(
-  actor: Pick<Actor, "id">,
-  input: z.input<typeof findPeopleInputSchema>,
-  reader?: FhirReader,
-): Promise<FindPeopleOutcome> {
-  const parsed = findPeopleInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
-  return answerRead<FindPeopleOutcome>(actor, {
-    action: "people.search",
-    reader,
-    assemble: async (fhir) => assemble(fhir, parsed.data),
-    shows: (answer) =>
-      answer.ok && answer.people.length > 0 ? { count: answer.people.length } : null,
-  });
-}
+export const findPeople = readerOf({
+  action: "people.search",
+  input: findPeopleInputSchema,
+  invalid: { ok: false, code: "invalid_command" },
+  assemble,
+  shows: ({ people }) => (people.length > 0 ? { count: people.length } : null),
+});

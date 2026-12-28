@@ -2,22 +2,12 @@ import { isDeepStrictEqual } from "node:util";
 
 import { z } from "zod";
 
-import type { VisitTypeRecord } from "@/domains/scheduling/server/model";
 import { MedplumFailure } from "@/platform/medplum/failure";
-import {
-  booleanIn,
-  extBoolean,
-  extensionsOf,
-  extInstant,
-  extInteger,
-  identifierIn,
-  instantIn,
-  integerIn,
-  otherExtensions,
-  refTo,
-} from "@/platform/medplum/fhir";
+import { extensionsOf, identifierIn, refTo } from "@/platform/medplum/fhir";
 import type { Extension, HealthcareService, Stored } from "@/platform/medplum/fhir";
 import { IDENTIFIER, MEDPLUM, SYSTEM } from "@/platform/medplum/names";
+import { fields, flag, instant, native, version, whole } from "@/platform/medplum/record-fields";
+import type { RecordOf } from "@/platform/medplum/record-fields";
 
 import type { Configuration } from "./configuration-record";
 import { atOffice, minutes, schedulingParameters, serviceCode } from "./scheduling-parameters";
@@ -26,31 +16,29 @@ import { atOffice, minutes, schedulingParameters, serviceCode } from "./scheduli
    at one office and not at another. They share the type's id and must say the same; the type's
    place in the booking order and its icon are the practice's. */
 
+const serviceFields = fields({
+  name: native(z.string().min(1)),
+  description: native(z.string().nullable()),
+  durationMinutes: native(z.int().positive()),
+  bufferBeforeMinutes: native(z.int().nonnegative()),
+  bufferAfterMinutes: native(z.int().nonnegative()),
+  bookingInterval: native(z.int().positive()),
+  active: native(z.boolean()),
+  version: version("record-version"),
+  createdAt: instant("created-at"),
+  /** A deleted type keeps its name for the changes that mention it. */
+  archived: flag("archived"),
+});
+type ServiceRecord = RecordOf<typeof serviceFields>;
+
+export type VisitTypeRecord = Omit<ServiceRecord, "bookingInterval"> &
+  Omit<Configuration["types"][number], "id">;
+
 export interface VisitType extends VisitTypeRecord {
   readonly id: string;
   /** By office. */
   readonly services: ReadonlyMap<string, Stored<HealthcareService>>;
 }
-
-const typeSchema = z.object({
-  name: z.string().min(1),
-  description: z.string().nullable(),
-  durationMinutes: z.int().positive(),
-  bufferBeforeMinutes: z.int().nonnegative(),
-  bufferAfterMinutes: z.int().nonnegative(),
-  bookingInterval: z.int().positive(),
-  active: z.boolean(),
-  archived: z.boolean(),
-  version: z.int().positive(),
-  createdAt: z.iso.datetime(),
-});
-type ServiceFields = z.output<typeof typeSchema>;
-
-const OWN = ["record-version", "created-at", "archived"] as const;
-
-export type ServiceRecord = Omit<VisitTypeRecord, "icon" | "position"> & {
-  readonly bookingInterval: number;
-};
 
 export const toHealthcareService = (
   type: ServiceRecord,
@@ -73,10 +61,9 @@ export const toHealthcareService = (
     // Offers no time of its own, so a schedule that says nothing about it cannot be booked for it.
     availableTime: [{ allDay: false }],
     extension: [
-      ...otherExtensions(current, OWN).filter(({ url }) => url !== MEDPLUM.schedulingParameters),
-      ...extInteger("record-version", type.version),
-      ...extInstant("created-at", type.createdAt),
-      ...extBoolean("archived", type.archived ? true : null),
+      ...serviceFields
+        .write(type, current)
+        .filter(({ url }) => url !== MEDPLUM.schedulingParameters),
       schedulingParameters([
         minutes("duration", type.durationMinutes),
         minutes("bufferBefore", type.bufferBeforeMinutes),
@@ -91,9 +78,11 @@ export const toHealthcareService = (
 const minutesIn = (parameters: Extension | undefined, url: string) =>
   parameters?.extension?.find((member) => member.url === url)?.valueDuration?.value ?? null;
 
-function fieldsOf(service: Stored<HealthcareService>): ServiceFields {
+function fieldsOf(service: Stored<HealthcareService>): ServiceRecord {
   const parameters = service.extension?.find(({ url }) => url === MEDPLUM.schedulingParameters);
-  const parsed = typeSchema.safeParse({
+  if (extensionsOf(service, "record-version").length !== 1) throw new MedplumFailure("integrity");
+  return whole(serviceFields.schema, {
+    ...serviceFields.read(service),
     name: service.name,
     description: service.comment ?? null,
     durationMinutes: minutesIn(parameters, "duration"),
@@ -101,14 +90,7 @@ function fieldsOf(service: Stored<HealthcareService>): ServiceFields {
     bufferAfterMinutes: minutesIn(parameters, "bufferAfter"),
     bookingInterval: minutesIn(parameters, "alignmentInterval"),
     active: service.active,
-    archived: booleanIn(service, "archived") === true,
-    version: integerIn(service, "record-version"),
-    createdAt: instantIn(service, "created-at"),
   });
-  if (!parsed.success || extensionsOf(service, "record-version").length !== 1) {
-    throw new MedplumFailure("integrity");
-  }
-  return parsed.data;
 }
 
 /** The practice's visit types, from the services of every office. */
@@ -142,7 +124,7 @@ export function fromServices(
     ) {
       throw new MedplumFailure("integrity");
     }
-    const { bookingInterval: _interval, ...fields } = first;
-    return { ...fields, id, icon: placed.icon, position: placed.position, services: byOffice };
+    const { bookingInterval: _interval, ...type } = first;
+    return { ...type, id, icon: placed.icon, position: placed.position, services: byOffice };
   });
 }

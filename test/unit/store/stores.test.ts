@@ -7,25 +7,12 @@ import { memoryTable } from "@/platform/store/memory-table";
 import { operationLedger } from "@/platform/store/operations";
 import { claimRateLimit, clientAddress, gatePublicRateLimit } from "@/platform/store/rate-limits";
 import { open, seal } from "@/platform/store/sealed";
-import { StoreUnavailable } from "@/platform/store/table";
-import type { ItemTable } from "@/platform/store/table";
 import { countEvent } from "@/platform/store/telemetry";
+
+import { SILENT } from "../../support/tables";
 
 const NOW = Date.parse("2027-01-06T15:00:00Z");
 const saved = { ...process.env };
-
-const silent = (): ItemTable => {
-  const refuse = async () => Promise.reject(new StoreUnavailable());
-  return {
-    get: refuse,
-    create: refuse,
-    replace: refuse,
-    remove: refuse,
-    consume: refuse,
-    add: refuse,
-    list: refuse,
-  };
-};
 
 beforeEach(() => {
   process.env.RATE_LIMIT_HMAC_KEY = "fictional-rate-limit-key";
@@ -61,7 +48,7 @@ void describe("a rate limit", () => {
   });
 
   void it("can't be checked while the store is silent", async () => {
-    assert.equal(await claimRateLimit(limit, "a", { buckets: silent(), now: NOW }), null);
+    assert.equal(await claimRateLimit(limit, "a", { buckets: SILENT, now: NOW }), null);
   });
 
   void it("refuses a public caller when it can't be checked, and logs only a code", async () => {

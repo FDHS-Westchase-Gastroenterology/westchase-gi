@@ -30,7 +30,7 @@ export interface SignerGrant {
   readonly configuredAt: string;
 }
 
-export interface StoredSignerGrant extends SignerGrant {
+interface StoredSignerGrant extends SignerGrant {
   readonly resource: Stored<Basic>;
 }
 

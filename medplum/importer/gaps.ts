@@ -134,63 +134,42 @@ function wrongBalances({ rows }: Source): readonly string[] {
 
 export function findGaps(source: Source): readonly Finding[] {
   const { rows } = source;
+  const histories = [
+    {
+      what: "patients",
+      records: rows("patients"),
+      history: rows("patient_revisions").map((row) => ({
+        id: row.patient_id,
+        version: row.version,
+        after: row.after_record,
+      })),
+      facts: PATIENT_FACTS,
+    },
+    {
+      what: "visits",
+      records: rows("appointments"),
+      history: rows("scheduling_changes")
+        .filter(({ entity }) => entity === "appointment")
+        .map((row) => ({ id: row.entity_id, version: row.version, after: row.after_record })),
+      facts: VISIT_FACTS,
+    },
+    {
+      what: "clinical records",
+      records: rows("patient_clinical_records"),
+      history: rows("patient_clinical_revisions").map((row) => ({
+        id: row.record_id,
+        version: row.version,
+        after: row.after_record,
+      })),
+      facts: CLINICAL_FACTS,
+    },
+  ];
   return [
-    none(
-      "patients that differ from their history",
-      strayRecords(
-        rows("patients"),
-        rows("patient_revisions").map((row) => ({
-          id: row.patient_id,
-          version: row.version,
-          after: row.after_record,
-        })),
-        PATIENT_FACTS,
-      ),
+    ...histories.map(({ what, records, history, facts }) =>
+      none(`${what} that differ from their history`, strayRecords(records, history, facts)),
     ),
-    none(
-      "visits that differ from their history",
-      strayRecords(
-        rows("appointments"),
-        rows("scheduling_changes")
-          .filter(({ entity }) => entity === "appointment")
-          .map((row) => ({ id: row.entity_id, version: row.version, after: row.after_record })),
-        VISIT_FACTS,
-      ),
-    ),
-    none(
-      "clinical records that differ from their history",
-      strayRecords(
-        rows("patient_clinical_records"),
-        rows("patient_clinical_revisions").map((row) => ({
-          id: row.record_id,
-          version: row.version,
-          after: row.after_record,
-        })),
-        CLINICAL_FACTS,
-      ),
-    ),
-    none(
-      "patients without a whole history",
-      brokenHistories(
-        rows("patients"),
-        rows("patient_revisions").map(({ patient_id: id, version }) => ({ id, version })),
-      ),
-    ),
-    none(
-      "visits without a whole history",
-      brokenHistories(
-        rows("appointments"),
-        rows("scheduling_changes")
-          .filter(({ entity }) => entity === "appointment")
-          .map(({ entity_id: id, version }) => ({ id, version })),
-      ),
-    ),
-    none(
-      "clinical records without a whole history",
-      brokenHistories(
-        rows("patient_clinical_records"),
-        rows("patient_clinical_revisions").map(({ record_id: id, version }) => ({ id, version })),
-      ),
+    ...histories.map(({ what, records, history }) =>
+      none(`${what} without a whole history`, brokenHistories(records, history)),
     ),
     none(
       "ledgers without a whole history",

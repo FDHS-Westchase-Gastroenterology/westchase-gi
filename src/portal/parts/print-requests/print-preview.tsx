@@ -5,7 +5,8 @@ import { startTransition, useEffect, useRef, useState } from "react";
 import { PlainButton } from "@/design/ui/button";
 import { readFullRecord } from "@/domains/requests/actions";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
-import type { FullRecord } from "@/domains/requests/contract/record";
+import { readOutcome } from "@/portal/parts/request-record/use-record-read";
+import type { ReadOutcome } from "@/portal/parts/request-record/use-record-read";
 
 import { RequestPrintPage } from "./request-print-page";
 
@@ -16,11 +17,6 @@ import "@/portal/parts/request-filters/request-filters.css";
    page exactly as the print route renders it, scaled onto a tinted pane.
    HIG Split views: the highlighted row drives the detail pane. */
 
-type PreviewRead =
-  | { readonly kind: "record"; readonly record: FullRecord }
-  | { readonly kind: "gone" }
-  | { readonly kind: "unavailable" };
-
 /* Arrow keys can cross a dozen rows in a second, and server actions run one
    at a time, so a row is read once the highlight rests on it this long. */
 const SETTLE_MS = 90;
@@ -30,7 +26,7 @@ const SETTLE_MS = 90;
     row is one arrow key away. */
 interface PreviewReadState {
   /** Null while the highlighted row's record is being read. */
-  readonly read: PreviewRead | null;
+  readonly read: ReadOutcome | null;
   /** Forget a failed read so the row is read again. */
   readonly retry: () => void;
 }
@@ -38,7 +34,7 @@ interface PreviewReadState {
 export function usePreviewRead(line: Readonly<HomeLine> | null): PreviewReadState {
   const id = line?.id ?? null;
   const key = line === null ? null : `${line.id}:${line.version}`;
-  const [reads, setReads] = useState<ReadonlyMap<string, PreviewRead>>(() => new Map());
+  const [reads, setReads] = useState<ReadonlyMap<string, ReadOutcome>>(() => new Map());
   const inFlight = useRef(new Set<string>());
   const cached = key === null ? false : reads.has(key);
 
@@ -49,15 +45,7 @@ export function usePreviewRead(line: Readonly<HomeLine> | null): PreviewReadStat
     const timer = setTimeout(() => {
       inFlight.current.add(key);
       startTransition(async () => {
-        let read: PreviewRead;
-        try {
-          const result = await readFullRecord(id);
-          read = result.ok
-            ? { kind: "record", record: result.record }
-            : { kind: result.code === "not_found" ? "gone" : "unavailable" };
-        } catch {
-          read = { kind: "unavailable" };
-        }
+        const read = readOutcome(await readFullRecord(id).catch(() => null));
         inFlight.current.delete(key);
         setReads((current) => new Map(current).set(key, read));
       });
@@ -90,7 +78,7 @@ export function PrintPreview({
   onRetry,
 }: Readonly<{
   line: Readonly<HomeLine> | null;
-  read: PreviewRead | null;
+  read: ReadOutcome | null;
   /** The row's page in the packet; a left-out row shows the page it would be. */
   page: number;
   total: number;

@@ -2,18 +2,11 @@ import Link from "next/link";
 
 import { ArrowRight, Download, FileText, MessageSquare } from "@/design/icons";
 import { site, localePath } from "@/domains/practice/site";
-import type { Locale } from "@/domains/practice/site";
 import { documentsByCategory } from "@/site/content/documents";
 import type { DocCategory } from "@/site/content/documents";
 import { topicForDocument } from "@/site/content/education";
 import { prepForDocument } from "@/site/content/preps";
-import type { Dictionary } from "@/site/localization/i18n";
-
-interface DocumentListProps {
-  category: DocCategory;
-  locale: Locale;
-  dict: Dictionary;
-}
+import type { LocaleProps } from "@/site/localization/i18n";
 
 /**
  * Slot-aware document list. Replaces the old site's 33 dead PDF links:
@@ -22,7 +15,11 @@ interface DocumentListProps {
  * instructions link to their on-site (printable) instruction page, and
  * anything not yet readable on-site offers the staffed text line instead.
  */
-export function DocumentList({ category, locale, dict }: Readonly<DocumentListProps>) {
+export function DocumentList({
+  category,
+  locale,
+  dict,
+}: LocaleProps & { readonly category: DocCategory }) {
   const docs = documentsByCategory(category);
   const d = dict.common.docs;
   return (

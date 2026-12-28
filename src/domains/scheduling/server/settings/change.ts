@@ -1,17 +1,17 @@
-import type { z } from "zod";
-
-import type { schedulingFailureSchema } from "@/domains/scheduling/contract/commands";
 import type {
   SettingsAdjusted,
   SettingsCommand,
   SettingsCommandOutcome,
   SettingsConflict,
 } from "@/domains/scheduling/contract/settings-contracts";
-import type { Exception, ProviderRecord } from "@/domains/scheduling/server/model";
+import type { Exception } from "@/domains/scheduling/server/model";
 import type { Practice } from "@/domains/scheduling/server/practice";
+import type { ProviderRecord } from "@/domains/scheduling/server/records/provider-record";
 import { asJsonArray, asJsonObject } from "@/platform/json";
 import type { Json, JsonObject } from "@/platform/json";
+import { refuse } from "@/platform/medplum/command";
 import type { CommandState } from "@/platform/medplum/command";
+import { isoAt } from "@/platform/time/practice-clock";
 
 /* What every change to the settings has in common: what it is decided from, and what it leaves for
    its answer, its receipt and the activity log. */
@@ -52,24 +52,52 @@ export interface Applied {
   readonly moved?: readonly Moved[];
 }
 
-export interface Refusal {
+interface Refusal {
   readonly refuse: SettingsCommandOutcome;
 }
 
 export type Settled = Applied | Refusal;
 
-type Failure = z.output<typeof schedulingFailureSchema>;
+/**
+ * The record a change names. A change that says which version it was made from gives the part it
+ * read as well, and is refused once somebody has changed that part since.
+ */
+export function find<T extends { readonly id: string }>(
+  records: readonly T[],
+  command: { readonly id: string | null },
+): Refusal | T;
+export function find<
+  T extends { readonly id: string } & Readonly<Record<Part, number>>,
+  Part extends string,
+>(
+  records: readonly T[],
+  command: { readonly id: string | null; readonly expectedVersion: string | null },
+  part: Part,
+): Refusal | T;
+export function find<
+  T extends { readonly id: string } & Readonly<Record<Part, number>>,
+  Part extends string = never,
+>(
+  records: readonly T[],
+  command: { readonly id: string | null; readonly expectedVersion?: string | null },
+  part?: Part,
+): Refusal | T {
+  const current = records.find(({ id }) => id === command.id);
+  if (current === undefined) return refuse("not_found");
+  return part === undefined || String(current[part]) === command.expectedVersion
+    ? current
+    : refuse("stale_version", current[part]);
+}
 
-export const refuse = (
-  code: Failure["code"],
-  details: {
-    readonly conflicts?: readonly SettingsConflict[];
-    readonly adjusted?: SettingsAdjusted;
-  } = {},
-): Refusal => ({ refuse: { ok: false, code, ...details } });
+/** What a change to somebody's hours runs into, and the hours it would take with it. */
+interface Found {
+  readonly conflicts: readonly SettingsConflict[];
+  readonly adjusted?: SettingsAdjusted;
+}
 
-export const stale = (version: number): Refusal => ({
-  refuse: { ok: false, code: "stale_version", currentVersion: String(version) },
+/** Refuses a change that would leave visits outside the hours. */
+export const inUse = (found: Found): Refusal => ({
+  refuse: { ok: false, code: "schedule_in_use", ...found },
 });
 
 /** What a change would do, without doing it. */
@@ -77,22 +105,17 @@ export const preview = (
   entity: Applied["entity"],
   id: string,
   version: number,
-  found: {
-    readonly conflicts: readonly SettingsConflict[];
-    readonly adjusted?: SettingsAdjusted;
-  },
+  found: Found,
 ): Refusal => ({
   refuse: { ok: true, dryRun: true, entity, id, version: String(version), ...found },
 });
-
-const iso = (instant: number) => new Date(instant).toISOString();
 
 const exceptionFacts = ({ id, officeId, kind, from, until, reason }: Exception): JsonObject => ({
   id,
   locationId: officeId,
   kind,
-  startsAt: iso(from),
-  endsAt: iso(until),
+  startsAt: isoAt(from),
+  endsAt: isoAt(until),
   reason,
 });
 

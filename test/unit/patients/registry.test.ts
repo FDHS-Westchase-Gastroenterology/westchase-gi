@@ -6,12 +6,11 @@ import type { PatientCommandInput } from "@/domains/patients/contract";
 import { executePatientCommand } from "@/domains/patients/server/commands";
 import { findPeople } from "@/domains/patients/server/find-people";
 import { readPatient, searchPatients } from "@/domains/patients/server/reads";
-import { executeRequestCommand } from "@/domains/requests/server/commands";
 import { SYSTEM } from "@/platform/medplum/names";
 
-import { addPatient, addProvider, addType, bookVisit, startPractice } from "../../support/practice";
+import { addPatient, addPlace, bookVisit, startPractice } from "../../support/practice";
 import type { TestPractice } from "../../support/practice";
-import { requestWith, takeRequest } from "../../support/requests";
+import { decideRequest, NOT_ACTIONABLE, requestWith, takeRequest } from "../../support/requests";
 
 void describe("the patient registry", () => {
   let practice: TestPractice;
@@ -171,17 +170,9 @@ void describe("the patient registry", () => {
   });
 
   void it("finds people by where they stand today", async () => {
-    const typeId = await addType(practice);
-    const providerId = await addProvider(practice, practice.tampaId);
+    const place = await addPlace(practice);
     const book = async (patientId: string, date: string, time: string) =>
-      bookVisit(practice, {
-        patientId,
-        providerId,
-        locationId: practice.tampaId,
-        appointmentTypeId: typeId,
-        date,
-        time,
-      });
+      bookVisit(practice, { ...place, patientId, date, time });
     const today = await addPatient(practice, "Tess Delgado", { phone: "813-555-0190" });
     const later = await addPatient(practice, "Ana Delgado");
     await addPatient(practice, "Nora Delgado");
@@ -190,12 +181,7 @@ void describe("the patient registry", () => {
     await book(later, "2027-01-06", "09:00");
     const open = await takeRequest(practice.admin, "Maria Delgado");
     const closed = await takeRequest(practice.admin, "Zoe Delgado");
-    await executeRequestCommand(practice.admin, {
-      requestId: closed,
-      expectedVersion: "1",
-      idempotencyKey: randomUUID(),
-      command: { kind: "close_request", reason: "not_actionable" },
-    });
+    await decideRequest(practice.admin, closed, NOT_ACTIONABLE);
     const find = async (query: string) => {
       const answer = await findPeople(practice.admin, { query }, practice.reader);
       assert.ok(answer.ok);

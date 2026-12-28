@@ -11,7 +11,7 @@ const RETAINED_SECONDS = 90 * 24 * 60 * 60;
 
 const keyOf = (job: string) => ({ sessionId: `checkpoint#${job}` });
 
-export interface Checkpoints {
+interface Checkpoints {
   readonly read: (job: string) => Promise<number | null>;
   readonly write: (job: string, at: number) => Promise<void>;
 }

@@ -3,10 +3,11 @@ import "server-only";
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
+import { refuse } from "@/platform/medplum/command";
 import { readMembers } from "@/platform/session/member";
 import { ADDRESS_PATTERN } from "@/platform/text/mailbox";
 
-import { changeStaff, OPERATOR, refuse } from "./staff-command";
+import { changeStaff, OPERATOR } from "./staff-command";
 import type { Changed } from "./staff-command";
 import { invitePerson, resetPerson } from "./staff-steps";
 

@@ -4,29 +4,26 @@ import { z } from "zod";
 
 import { periodsFrom } from "@/domains/scheduling/server/hours-rules";
 import type { HoursPeriod } from "@/domains/scheduling/server/hours-rules";
-import type { HoursRow, ProviderRecord } from "@/domains/scheduling/server/model";
 import { MedplumFailure } from "@/platform/medplum/failure";
-import {
-  booleanIn,
-  codeable,
-  extBoolean,
-  extDate,
-  extensionsOf,
-  extGroup,
-  extInstant,
-  extInteger,
-  extReference,
-  extString,
-  instantIn,
-  integerIn,
-  dateIn,
-  otherExtensions,
-  referenceIn,
-  refTo,
-  stringIn,
-} from "@/platform/medplum/fhir";
-import type { Extension, Practitioner, Schedule, Stored } from "@/platform/medplum/fhir";
+import { codeable, otherExtensions, refTo } from "@/platform/medplum/fhir";
+import type { Practitioner, Schedule, Stored } from "@/platform/medplum/fhir";
 import { IDENTIFIER, MEDPLUM, SYSTEM } from "@/platform/medplum/names";
+import {
+  boolean,
+  day,
+  fields,
+  flag,
+  groups,
+  instant,
+  integer,
+  native,
+  orNull,
+  reference,
+  text,
+  version,
+  whole,
+} from "@/platform/medplum/record-fields";
+import type { RecordOf } from "@/platform/medplum/record-fields";
 import type { Transaction } from "@/platform/medplum/transaction";
 import { dayStart } from "@/platform/time/practice-clock";
 
@@ -53,6 +50,39 @@ import type { Service } from "./scheduling-parameters";
 
    Time can be booked where the hours or the extras are open and the calendar is free. */
 
+const weeklyWindow = fields({
+  id: text("id", z.uuid()),
+  officeId: reference("office", "Location"),
+  weekday: integer("weekday", z.int().min(0).max(6)),
+  openMinute: integer("open-minute", z.int()),
+  closeMinute: integer("close-minute", z.int()),
+  validFrom: day("valid-from"),
+  validTo: orNull(day("valid-to")),
+  /** Takes the office's own hours for the day, whatever they become. */
+  followsOffice: flag("follows-office"),
+});
+export type HoursRow = RecordOf<typeof weeklyWindow>;
+
+/** What the calendar holds of a provider, beside the name and credentials of the person. */
+const providerFields = fields({
+  name: native(z.string().min(1)),
+  credentials: native(z.string().nullable()),
+  /** A retired provider keeps their hours and types for a return. */
+  active: native(z.boolean()),
+  bookable: boolean("bookable"),
+  position: integer("position", z.int()),
+  createdAt: instant("created-at"),
+  /** Moves on with every change; the others with changes to their own part. */
+  version: version("record-version"),
+  profileVersion: version("profile-version"),
+  hoursVersion: version("hours-version"),
+  typesVersion: version("types-version"),
+  /** Every weekly window the provider has or had. */
+  hours: groups("weekly-window", weeklyWindow),
+  typeIds: native<readonly string[]>(z.array(z.string())),
+});
+export type ProviderRecord = RecordOf<typeof providerFields>;
+
 export interface Provider extends ProviderRecord {
   readonly id: string;
   readonly practitioner: Stored<Practitioner>;
@@ -62,66 +92,9 @@ export interface Provider extends ProviderRecord {
   readonly periods: readonly Stored<Schedule>[];
 }
 
-export type ScheduleUse = "calendar" | "extras" | "hours" | "office";
+type ScheduleUse = "calendar" | "extras" | "hours" | "office";
 
-const OWN = [
-  "bookable",
-  "position",
-  "created-at",
-  "record-version",
-  "profile-version",
-  "hours-version",
-  "types-version",
-  "weekly-window",
-] as const;
-
-const providerSchema = z.object({
-  name: z.string().min(1),
-  bookable: z.boolean(),
-  position: z.int(),
-  createdAt: z.iso.datetime(),
-  version: z.int().positive(),
-  profileVersion: z.int().positive(),
-  hoursVersion: z.int().positive(),
-  typesVersion: z.int().positive(),
-  hours: z.array(
-    z.object({
-      id: z.uuid(),
-      officeId: z.string(),
-      weekday: z.int().min(0).max(6),
-      openMinute: z.int(),
-      closeMinute: z.int(),
-      validFrom: z.iso.date(),
-      validTo: z.iso.date().nullable(),
-      followsOffice: z.boolean(),
-    }),
-  ),
-});
-
-const windowExtension = (row: HoursRow): Extension =>
-  extGroup("weekly-window", [
-    ...extString("id", row.id),
-    ...extReference("office", "Location", row.officeId),
-    ...extInteger("weekday", row.weekday),
-    ...extInteger("open-minute", row.openMinute),
-    ...extInteger("close-minute", row.closeMinute),
-    ...extDate("valid-from", row.validFrom),
-    ...extDate("valid-to", row.validTo),
-    ...extBoolean("follows-office", row.followsOffice ? true : null),
-  ]);
-
-const windowIn = (group: Extension) => ({
-  id: stringIn(group, "id"),
-  officeId: referenceIn(group, "office", "Location"),
-  weekday: integerIn(group, "weekday"),
-  openMinute: integerIn(group, "open-minute"),
-  closeMinute: integerIn(group, "close-minute"),
-  validFrom: dateIn(group, "valid-from"),
-  validTo: dateIn(group, "valid-to"),
-  followsOffice: booleanIn(group, "follows-office") === true,
-});
-
-export function toPractitioner(
+function toPractitioner(
   { name, credentials, active }: Pick<ProviderRecord, "active" | "credentials" | "name">,
   { providerKey, current }: { readonly providerKey: string; readonly current?: Practitioner },
 ): Practitioner {
@@ -145,7 +118,7 @@ const usedFor = (use: ScheduleUse) => ({ serviceCategory: [codeable(SYSTEM.sched
 const withoutParameters = (schedule: Schedule | undefined, own: readonly string[]) =>
   otherExtensions(schedule, own).filter(({ url }) => url !== MEDPLUM.schedulingParameters);
 
-export function toCalendar(
+function toCalendar(
   provider: ProviderRecord,
   { providerId, services }: { readonly providerId: string; readonly services: readonly Service[] },
   current?: Schedule,
@@ -161,23 +134,16 @@ export function toCalendar(
       : { serviceType: services.map((service) => serviceType(service)) }),
     actor: [refTo("Practitioner", providerId)],
     extension: [
-      ...withoutParameters(current, OWN),
+      ...withoutParameters(current, providerFields.names),
       ...(services.length === 0
         ? []
         : [schedulingParameters([...services.map((service) => forService(service)), always])]),
-      ...extBoolean("bookable", provider.bookable),
-      ...extInteger("position", provider.position),
-      ...extInstant("created-at", provider.createdAt),
-      ...extInteger("record-version", provider.version),
-      ...extInteger("profile-version", provider.profileVersion),
-      ...extInteger("hours-version", provider.hoursVersion),
-      ...extInteger("types-version", provider.typesVersion),
-      ...provider.hours.map((row) => windowExtension(row)),
+      ...providerFields.write(provider),
     ],
   };
 }
 
-export const toExtras = (providerId: string): Schedule => ({
+const toExtras = (providerId: string): Schedule => ({
   resourceType: "Schedule",
   active: true,
   ...usedFor("extras"),
@@ -238,7 +204,7 @@ interface Offer {
 }
 
 /** Brings the schedules of a provider's weekly hours in line, touching only those that differ. */
-export function savePeriods(
+function savePeriods(
   tx: Transaction,
   { providerId, periods }: { readonly providerId: string; readonly periods: Provider["periods"] },
   rows: readonly HoursRow[],
@@ -329,25 +295,16 @@ export function fromPractitioner(
   // Two calendars could each hold a visit at the same time.
   if (calendars.length !== 1 || extras.length !== 1) throw new MedplumFailure("integrity");
   const [calendar] = calendars;
-  const parsed = providerSchema.safeParse({
-    name: practitioner.name?.at(0)?.text,
-    bookable: booleanIn(calendar, "bookable"),
-    position: integerIn(calendar, "position"),
-    createdAt: instantIn(calendar, "created-at"),
-    version: integerIn(calendar, "record-version"),
-    profileVersion: integerIn(calendar, "profile-version"),
-    hoursVersion: integerIn(calendar, "hours-version"),
-    typesVersion: integerIn(calendar, "types-version"),
-    hours: extensionsOf(calendar, "weekly-window").map((group) => windowIn(group)),
-  });
-  if (!parsed.success) throw new MedplumFailure("integrity");
   const services = (calendar.serviceType ?? []).map((concept) => serviceIn(concept)?.typeId);
   return {
-    ...parsed.data,
+    ...whole(providerFields.schema, {
+      ...providerFields.read(calendar),
+      name: practitioner.name?.at(0)?.text,
+      credentials: practitioner.qualification?.at(0)?.code.text ?? null,
+      active: practitioner.active === true,
+      typeIds: [...new Set(services.filter((typeId) => typeId !== undefined))],
+    }),
     id: practitioner.id,
-    credentials: practitioner.qualification?.at(0)?.code.text ?? null,
-    active: practitioner.active === true,
-    typeIds: [...new Set(services.filter((typeId) => typeId !== undefined))],
     practitioner,
     calendar,
     extras: extras[0],

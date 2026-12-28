@@ -3,8 +3,7 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, it } from "node:test";
 
 import { deliver } from "@/domains/notifications/server/deliveries";
-import type { RequestCommand } from "@/domains/requests/contract/command";
-import { addNote, executeRequestCommand } from "@/domains/requests/server/commands";
+import { addNote } from "@/domains/requests/server/commands";
 import { readFullRecord } from "@/domains/requests/server/record-reads";
 import {
   prepareIdRequestPrintPacket,
@@ -12,24 +11,21 @@ import {
 } from "@/domains/requests/server/request-print";
 import type { FhirReader } from "@/platform/medplum/search";
 
-import { startMedplum } from "../../support/medplum";
+import { failing, startMedplum } from "../../support/medplum";
 import type { TestMedplum, TestStaff } from "../../support/medplum";
-import { listRecipients, PATIENT, receiveRequest, takeRequest } from "../../support/requests";
+import {
+  decideRequest,
+  listRecipients,
+  NOT_ACTIONABLE,
+  PATIENT,
+  receiveRequest,
+  takeRequest,
+} from "../../support/requests";
 import { openMailbox } from "../../support/staff";
 
 let medplum: TestMedplum;
 let robin: TestStaff;
 let reader: FhirReader;
-
-const decide = async (requestId: string, command: RequestCommand, expectedVersion = "1") => {
-  const outcome = await executeRequestCommand(robin, {
-    requestId,
-    expectedVersion,
-    idempotencyKey: randomUUID(),
-    command,
-  });
-  assert.equal(outcome.ok, true);
-};
 
 beforeEach(async () => {
   medplum = await startMedplum();
@@ -44,13 +40,18 @@ void describe("a full record", () => {
       { sendEmail: openMailbox().send, portalUrl: "https://portal.example.test/admin" },
       { requestId: id },
     );
-    await decide(id, {
+    await decideRequest(robin, id, {
       kind: "record_contact_attempt",
       outcome: "reached_follow_up",
       callAgain: { kind: "tomorrow_morning" },
     });
     await addNote(robin, { requestId: id, note: "Fictional note" });
-    await decide(id, { kind: "record_contact_and_close", outcome: "no_answer" }, "2");
+    await decideRequest(
+      robin,
+      id,
+      { kind: "record_contact_and_close", outcome: "no_answer" },
+      { expectedVersion: "2" },
+    );
 
     const record = await readFullRecord(robin, id, reader);
     assert.ok(record !== null);
@@ -114,18 +115,14 @@ void describe("a print packet", () => {
 
   void it("takes every request in the chosen statuses", async () => {
     const [open, closed] = [await takeRequest(robin, "Open Example"), await takeRequest(robin)];
-    await decide(closed, { kind: "close_request", reason: "not_actionable" });
+    await decideRequest(robin, closed, NOT_ACTIONABLE);
     const packet = await prepareStatusRequestPrintPacket(["new"], reader);
     assert.ok(packet.ok);
     assert.deepEqual(
       packet.records.map(({ id }) => id),
       [open],
     );
-    medplum.interfere(async (request, forward) =>
-      request.url.includes("/QuestionnaireResponse")
-        ? Response.json({ resourceType: "OperationOutcome" }, { status: 503 })
-        : forward(),
-    );
+    medplum.interfere(failing(({ url }) => url.includes("/QuestionnaireResponse")));
     assert.deepEqual(await prepareStatusRequestPrintPacket(["new"], reader), {
       ok: false,
       reason: "unavailable",

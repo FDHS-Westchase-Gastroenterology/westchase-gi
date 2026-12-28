@@ -67,8 +67,7 @@ function BookingSelect({
 
 function BookingStrip({ booking, locked }: Readonly<{ booking: RecordBooking; locked: boolean }>) {
   const { draft, month, strip: line, pick, onStripAction } = booking;
-  const roster = month.availability ?? month.roster;
-  const options = roster === null ? [] : squeezeOptions(roster);
+  const options = month.roster === null ? [] : squeezeOptions(month.roster);
   const picked = draft.providerId === "" ? "" : `${draft.providerId}:${draft.locationId}`;
 
   return (
@@ -159,7 +158,6 @@ export function RecordBookingMain({
   last: string;
   locked: boolean;
 }>) {
-  const { draft, month, popover, pick } = booking;
   return (
     <div
       className="wgi-record-main"
@@ -167,29 +165,7 @@ export function RecordBookingMain({
       inert={booking.book.pending || undefined}
     >
       <div className="wgi-record-cal">
-        <BookingCalendar
-          month={draft.month}
-          day={draft.day}
-          today={today}
-          last={last}
-          availability={month.availability}
-          status={month.status}
-          taken={draft.taken}
-          locked={locked}
-          popover={popover}
-          onMonth={booking.showMonth}
-          onDay={(day) => {
-            pick({ type: "day", day });
-          }}
-          actions={{
-            onPickOpen: (start) => {
-              pick({ type: "open", ...start });
-            },
-            onSqueeze: (day) => {
-              pick({ type: "squeeze", day });
-            },
-          }}
-        />
+        <BookingCalendar booking={booking} today={today} last={last} locked={locked} />
       </div>
       <BookingStrip booking={booking} locked={locked} />
     </div>

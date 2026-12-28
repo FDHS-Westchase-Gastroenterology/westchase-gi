@@ -441,7 +441,7 @@ function TourTip({ state }: Readonly<{ state: TourState }>) {
             }
           }}
         >
-          <PopoverArrow className="wgi-tour-arrow" />
+          <PopoverArrow className="[--arrow-size:12px]" />
           <span className="wgi-tour-icon" aria-hidden="true">
             <Icon width={20} height={20} />
           </span>

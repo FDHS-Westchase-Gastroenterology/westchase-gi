@@ -1,20 +1,19 @@
 import { z } from "zod";
 
-import type { OfficeRecord } from "@/domains/scheduling/server/model";
-import { MedplumFailure } from "@/platform/medplum/failure";
-import {
-  codeable,
-  codeOf,
-  extCode,
-  extInteger,
-  extString,
-  integerIn,
-  otherExtensions,
-  refTo,
-  stringIn,
-} from "@/platform/medplum/fhir";
+import type { OfficeDay } from "@/domains/scheduling/server/model";
+import { codeable, otherExtensions, refTo } from "@/platform/medplum/fhir";
 import type { Location, Schedule, Stored } from "@/platform/medplum/fhir";
 import { MEDPLUM, SYSTEM } from "@/platform/medplum/names";
+import {
+  code,
+  fields,
+  native,
+  orNull,
+  text,
+  version,
+  whole,
+} from "@/platform/medplum/record-fields";
+import type { RecordOf } from "@/platform/medplum/record-fields";
 import { DAY_MINUTES } from "@/platform/time/practice-clock";
 
 import {
@@ -35,6 +34,27 @@ import type { Service } from "./scheduling-parameters";
    It takes far more visits at a time than there are providers, and holds no preparation, so
    nobody's preparation can keep the building busy. */
 
+const officeFields = fields({
+  name: native(z.string().min(1)),
+  active: native(z.boolean()),
+  street: native(z.string().nullable()),
+  city: native(z.string().nullable()),
+  region: native(z.string().nullable()),
+  postal: native(z.string().nullable()),
+  mapsQuery: orNull(text("maps-query", z.string())),
+  /** The office a request form means by this name. */
+  requestLocation: orNull(code("request-location", z.enum(["tampa", "lutz"]))),
+  version: version("record-version"),
+  detailsVersion: version("details-version"),
+  /** One window at most for each weekday; none at all means the office sets no limit. */
+  hours: native<readonly OfficeDay[]>(
+    z.array(
+      z.object({ weekday: z.int().min(0).max(6), openMinute: z.int(), closeMinute: z.int() }),
+    ),
+  ),
+});
+export type OfficeRecord = RecordOf<typeof officeFields>;
+
 export interface Office extends OfficeRecord {
   readonly id: string;
   readonly resource: Stored<Location>;
@@ -43,18 +63,6 @@ export interface Office extends OfficeRecord {
 
 /** More visits at once than the practice will ever have providers. */
 export const OFFICE_CAPACITY = 100;
-
-const officeSchema = z.object({
-  name: z.string().min(1),
-  requestLocation: z.enum(["tampa", "lutz"]).nullable(),
-  version: z.int().positive(),
-  detailsVersion: z.int().positive(),
-  hours: z.array(
-    z.object({ weekday: z.int().min(0).max(6), openMinute: z.int(), closeMinute: z.int() }),
-  ),
-});
-
-const OWN = ["maps-query", "request-location", "record-version", "details-version"] as const;
 
 export function toLocation(office: OfficeRecord, current?: Location): Location {
   const { street, city, region, postal, hours } = office;
@@ -84,12 +92,9 @@ export function toLocation(office: OfficeRecord, current?: Location): Location {
             })),
         }),
     extension: [
-      ...otherExtensions(current, OWN).filter(({ url }) => url !== MEDPLUM.timezone),
+      ...otherExtensions(current, officeFields.names).filter(({ url }) => url !== MEDPLUM.timezone),
       timezone,
-      ...extString("maps-query", office.mapsQuery),
-      ...extCode("request-location", office.requestLocation),
-      ...extInteger("record-version", office.version),
-      ...extInteger("details-version", office.detailsVersion),
+      ...officeFields.write(office),
     ],
   };
 }
@@ -127,32 +132,26 @@ export const toOfficeSchedule = (
 };
 
 export function fromLocation(resource: Stored<Location>, schedule: Stored<Schedule>): Office {
-  const parsed = officeSchema.safeParse({
-    name: resource.name,
-    requestLocation: codeOf(resource, "request-location"),
-    version: integerIn(resource, "record-version"),
-    detailsVersion: integerIn(resource, "details-version"),
-    hours: (resource.hoursOfOperation ?? []).map((day) => {
-      const openMinute = fromTime(day.openingTime);
-      const closeMinute = fromTime(day.closingTime);
-      return {
-        weekday: WEEKDAY_CODES.findIndex((code) => code === day.daysOfWeek?.at(0)),
-        openMinute,
-        closeMinute: closeMinute === 0 ? DAY_MINUTES : closeMinute,
-      };
-    }),
-  });
-  if (!parsed.success) throw new MedplumFailure("integrity");
   const { address } = resource;
   return {
-    ...parsed.data,
+    ...whole(officeFields.schema, {
+      ...officeFields.read(resource),
+      name: resource.name,
+      active: resource.status === "active",
+      street: address?.line?.at(0) ?? null,
+      city: address?.city ?? null,
+      region: address?.state ?? null,
+      postal: address?.postalCode ?? null,
+      hours: (resource.hoursOfOperation ?? []).map((day) => {
+        const closeMinute = fromTime(day.closingTime);
+        return {
+          weekday: WEEKDAY_CODES.findIndex((one) => one === day.daysOfWeek?.at(0)),
+          openMinute: fromTime(day.openingTime),
+          closeMinute: closeMinute === 0 ? DAY_MINUTES : closeMinute,
+        };
+      }),
+    }),
     id: resource.id,
-    active: resource.status === "active",
-    street: address?.line?.at(0) ?? null,
-    city: address?.city ?? null,
-    region: address?.state ?? null,
-    postal: address?.postalCode ?? null,
-    mapsQuery: stringIn(resource, "maps-query"),
     resource,
     schedule,
   };

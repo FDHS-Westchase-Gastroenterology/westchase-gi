@@ -1,12 +1,10 @@
 "use client";
 
-import { cn } from "cn";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { Calendar, ChevronRight } from "@/design/icons";
 import { readWhileLive } from "@/design/live-read";
-import { Badge } from "@/design/ui/badge";
 import { Button } from "@/design/ui/button";
 import { Tabs, TabsPanel, TabsList, TabsTab } from "@/design/ui/tabs";
 import { readSchedulePatient } from "@/domains/patients/actions";
@@ -17,12 +15,13 @@ import type {
 } from "@/domains/patients/actions";
 import type { PatientVisit } from "@/domains/patients/contract";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
+import { cardDay, practiceDate } from "@/platform/time/week-calendar";
 import { LineStatusBadge } from "@/portal/parts/request-filters/badge";
 import {
   LatestNoteBlock,
   PatientMessage,
 } from "@/portal/parts/request-record/full-record-sheet-body";
-import { phoneParts, recordSections } from "@/portal/parts/request-record/record-sections";
+import { phoneParts } from "@/portal/parts/request-record/record-sections";
 import {
   RecordSheetFrame,
   SheetContactRow,
@@ -30,7 +29,7 @@ import {
 } from "@/portal/parts/request-record/record-sheet-frame";
 import { useRecordRead } from "@/portal/parts/request-record/use-record-read";
 import { dayHref } from "@/portal/parts/shell/schedule-links";
-import { BADGE_PAINT } from "@/portal/screens/schedule/appointments/week-card-model";
+import { VisitBadge } from "@/portal/screens/schedule/appointments/visit-badge";
 import type { RecordHint } from "@/portal/screens/schedule/appointments/week-card-parts";
 
 import { PatientRecordFoot } from "./patient-booking-card";
@@ -38,7 +37,7 @@ import {
   birthLabel,
   dateLabel,
   isToday,
-  patientStanding,
+  nextVisit,
   sinceLabel,
   visitDate,
   visitGroups,
@@ -51,7 +50,6 @@ import { RequestOrigin, RequestUnread } from "./request-read";
 
 import "@/portal/parts/request-record/request-record.css";
 import "./patient-record.css";
-import "@/portal/parts/request-filters/request-filters.css";
 
 /* The Schedule's patient record (issue #356; Figma Ypf9ohpRcGWF5C9T9bSvWW,
    section 13, P2): Home's right sheet, undimmed and non-modal, so the
@@ -234,7 +232,8 @@ function PatientRecordContent({
   onChanged: () => void;
 }>) {
   const { patient, visits, requestLine } = record;
-  const groups = useMemo(() => visitGroups(visits), [visits]);
+  const [today] = useState(() => practiceDate(new Date()));
+  const groups = useMemo(() => visitGroups(visits, today), [visits, today]);
   const [tab, setTab] = useState<RecordTab>(visits.length > 0 ? "visits" : "request");
   const phone = phoneParts(patient.phone);
 
@@ -248,7 +247,7 @@ function PatientRecordContent({
     >
       <header className="wgi-sheet-head wgi-sheet-head-tabbed">
         <SheetTitleRow name={patient.name} />
-        <Standing groups={groups} line={requestLine} />
+        <Standing groups={groups} line={requestLine} today={today} />
         <SheetContactRow tel={phone.tel} phoneDisplay={phone.phoneDisplay} email={patient.email} />
         <TabsList className="wgi-sheet-tabs" aria-label="Patient record">
           <TabsTab value="request">Request</TabsTab>
@@ -267,7 +266,7 @@ function PatientRecordContent({
           )}
         </TabsPanel>
         <TabsPanel value="visits">
-          <VisitsTab groups={groups} patientId={patient.id} />
+          <VisitsTab groups={groups} patientId={patient.id} today={today} />
         </TabsPanel>
         <TabsPanel value="clinical">
           <ClinicalTab list={record.notes} noun="clinical notes" />
@@ -301,23 +300,18 @@ function PatientRecordContent({
 function Standing({
   groups,
   line,
-}: Readonly<{ groups: VisitGroups; line: Readonly<HomeLine> | null }>) {
-  const standing = patientStanding(groups, line !== null);
-  if (standing.kind === "visit") {
-    const { badge } = standing;
+  today,
+}: Readonly<{ groups: VisitGroups; line: Readonly<HomeLine> | null; today: string }>) {
+  const next = groups.upcoming.at(0);
+  if (next !== undefined) {
     return (
       <p className="wgi-record-queue wgi-sheet-queue">
-        <Badge
-          variant={badge.variant}
-          className={cn("wgi-badge wgi-record-badge", BADGE_PAINT[badge.variant])}
-        >
-          {badge.label}
-        </Badge>
-        <span>{standing.text}</span>
+        <VisitBadge status={next.status} className="wgi-record-badge" />
+        <span>{nextVisit(next, today)}</span>
       </p>
     );
   }
-  if (standing.kind === "request" && line !== null) {
+  if (line !== null) {
     return (
       <p className="wgi-record-queue wgi-sheet-queue">
         <LineStatusBadge status={line.status} className="wgi-record-badge" />
@@ -325,17 +319,18 @@ function Standing({
       </p>
     );
   }
+  const last = groups.earlier.at(0);
   return (
-    <p className="wgi-sheet-pref">{standing.kind === "quiet" ? standing.text : "No visits yet"}</p>
+    <p className="wgi-sheet-pref">
+      {last === undefined ? "No visits yet" : `Last visit · ${cardDay(last.startsAt)}`}
+    </p>
   );
 }
 
 function RequestTab({ line }: Readonly<{ line: Readonly<HomeLine> }>) {
-  const { outcome, record, retry } = useRecordRead(line, line.id);
-  const sections = useMemo(() => (record === null ? null : recordSections(record)), [record]);
-  if (record === null || sections === null) {
-    return <RequestUnread outcome={outcome} onRetry={retry} />;
-  }
+  const read = useRecordRead(line);
+  if (read.loaded === null) return <RequestUnread read={read} />;
+  const { record, sections } = read.loaded;
   return (
     <>
       <PatientMessage message={record.message?.trim() ?? ""} />
@@ -345,14 +340,18 @@ function RequestTab({ line }: Readonly<{ line: Readonly<HomeLine> }>) {
   );
 }
 
-function VisitsTab({ groups, patientId }: Readonly<{ groups: VisitGroups; patientId: string }>) {
+function VisitsTab({
+  groups,
+  patientId,
+  today,
+}: Readonly<{ groups: VisitGroups; patientId: string; today: string }>) {
   if (groups.upcoming.length === 0 && groups.earlier.length === 0) {
     return <p className="wgi-sheet-empty">No visits yet.</p>;
   }
   return (
     <div className="flex flex-col gap-2">
-      <VisitGroup label="Upcoming" visits={groups.upcoming} patientId={patientId} />
-      <VisitGroup label="Earlier" visits={groups.earlier} patientId={patientId} />
+      <VisitGroup label="Upcoming" visits={groups.upcoming} patientId={patientId} today={today} />
+      <VisitGroup label="Earlier" visits={groups.earlier} patientId={patientId} today={today} />
     </div>
   );
 }
@@ -361,7 +360,13 @@ function VisitGroup({
   label,
   visits,
   patientId,
-}: Readonly<{ label: string; visits: readonly PatientVisit[]; patientId: string }>) {
+  today,
+}: Readonly<{
+  label: string;
+  visits: readonly PatientVisit[];
+  patientId: string;
+  today: string;
+}>) {
   if (visits.length === 0) return null;
   return (
     <section className="wgi-visit-group" aria-label={label}>
@@ -369,7 +374,7 @@ function VisitGroup({
       <ul className="wgi-visit-list">
         {visits.map((visit) => (
           <li key={visit.id}>
-            <VisitCard visit={visit} patientId={patientId} />
+            <VisitCard visit={visit} patientId={patientId} today={today} />
           </li>
         ))}
       </ul>
@@ -381,19 +386,20 @@ function VisitGroup({
 function VisitCard({
   visit,
   patientId,
-}: Readonly<{ visit: Readonly<PatientVisit>; patientId: string }>) {
-  const today = isToday(visit);
-  const word = visitWord(visit);
+  today,
+}: Readonly<{ visit: Readonly<PatientVisit>; patientId: string; today: string }>) {
+  const onToday = isToday(visit, today);
+  const word = visitWord(visit, today);
   return (
     <Link
       href={`${dayHref(visitDate(visit))}&patient=${patientId}`}
       scroll={false}
       className="wgi-visit"
-      data-today={today || undefined}
+      data-today={onToday || undefined}
     >
       <Calendar className="wgi-visit-icon" aria-hidden="true" />
       <span className="wgi-visit-text">
-        <span className="wgi-visit-when">{visitWhen(visit)}</span>
+        <span className="wgi-visit-when">{visitWhen(visit, today)}</span>
         <span className="wgi-visit-with">{visitWith(visit)}</span>
       </span>
       <span className="wgi-visit-word">

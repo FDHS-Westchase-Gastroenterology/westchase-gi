@@ -2,18 +2,12 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 
-import {
-  ArrowRight,
-  ClipboardCheck,
-  ExternalLink,
-  Heart,
-  MessageSquare,
-  Phone,
-} from "@/design/icons";
+import { ArrowRight, ClipboardCheck, ExternalLink, Heart, MessageSquare } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { physicians, nursePractitioners, infusionNurse } from "@/domains/practice/providers";
 import { site, localePath } from "@/domains/practice/site";
 import { LocationCards } from "@/site/components/locations/LocationCards";
+import { ContactButton } from "@/site/components/patterns/ContactButton";
 import { Reveal } from "@/site/components/patterns/Reveal";
 import { revealDelay } from "@/site/components/patterns/reveal-delay";
 import { TextBand } from "@/site/components/patterns/TextBand";
@@ -88,13 +82,13 @@ export default async function HomePage({ params }: Readonly<PageProps>) {
               >
                 {dict.common.requestAppointment}
               </Link>
-              <a
-                href={site.phone.href}
-                data-slot="button"
-                className={buttonVariants({ variant: "ghost-light", size: "lg" })}
-              >
-                <Phone className="h-4.5 w-4.5" /> {dict.common.callUs}
-              </a>
+              <ContactButton
+                channel="call"
+                label={dict.common.callUs}
+                variant="ghost-light"
+                size="lg"
+                iconClassName="h-4.5 w-4.5"
+              />
             </div>
             {/* Icon + one wrapping text run (not sibling flex items): raw text
                 runs as flex items shrink and break mid-phrase on narrow

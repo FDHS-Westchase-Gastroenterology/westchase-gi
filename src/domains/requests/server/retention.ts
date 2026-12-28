@@ -5,8 +5,9 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { fromAppointment, withoutRequest } from "@/domains/scheduling/server/records/visit-record";
-import { answerCommand } from "@/platform/medplum/command";
+import { answerWithCode, failed } from "@/platform/medplum/command";
 import type { CommandState, Decision } from "@/platform/medplum/command";
+import { intentOf } from "@/platform/medplum/command-signature";
 import type { CommandIntent } from "@/platform/medplum/command-signature";
 import {
   codeable,
@@ -58,8 +59,6 @@ const resultSchema = z.discriminatedUnion("ok", [
   }),
 ]);
 
-const failed = (code: Extract<RetentionResult, { ok: false }>["code"]) =>
-  ({ ok: false, code }) as const;
 const UNCHANGED = { ok: true, changed: false } as const;
 const CHANGED = { ok: true, changed: true } as const;
 
@@ -70,23 +69,17 @@ const custodianCommand = async (
   command: ReturnType<CommandIntent["fields"]>["command"],
   decide: (state: CommandState) => Promise<Decision<RetentionResult>>,
 ): Promise<RetentionResult> =>
-  answerCommand<RetentionResult>(
-    {
-      identity: "records-custodian",
-      family: "retention",
-      actor: { kind: "staff", id: administratorId },
-      key,
-      intent: {
-        signing: { label: "retention-command" },
-        fields: () => ({ actorId: administratorId, command }),
-      },
-      reply: resultSchema,
-      allow: (member) => member?.role === "admin",
-      refusals: { forbidden: failed("forbidden"), conflict: failed("invalid_command") },
-      decide,
-    },
-    { pending: failed("pending"), unavailable: failed("unavailable") },
-  );
+  answerWithCode({
+    identity: "records-custodian",
+    family: "retention",
+    actor: { kind: "staff", id: administratorId },
+    key,
+    intent: intentOf({ label: "retention-command" }, { id: administratorId }, command),
+    reply: resultSchema,
+    allow: (member) => member?.role === "admin",
+    refusals: { forbidden: "forbidden", conflict: "invalid_command" },
+    decide,
+  });
 
 /** One side of a hold: who placed or released it, when and why. */
 const holdStep = (name: "hold-placed" | "hold-released", by: Author, at: string, reason: string) =>

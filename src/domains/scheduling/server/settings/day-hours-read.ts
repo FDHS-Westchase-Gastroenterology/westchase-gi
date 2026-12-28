@@ -1,6 +1,5 @@
 import "server-only";
 
-import { dateSchema } from "@/domains/scheduling/contract/commands";
 import type {
   DayHoursBooking,
   DayHoursLocation,
@@ -8,12 +7,12 @@ import type {
   DayHoursProvider,
 } from "@/domains/scheduling/contract/day-hours-contracts";
 import { dayLayer, isValidOn, rowsOn } from "@/domains/scheduling/server/hours-rules";
-import type { Hours, HoursRow } from "@/domains/scheduling/server/model";
+import type { Hours } from "@/domains/scheduling/server/model";
 import {
+  bookableProviders,
   closedDates,
   hoursOf,
   inNameOrder,
-  inOrder,
   listNameOf,
   readCalendar,
   readPatientNames,
@@ -21,8 +20,9 @@ import {
 } from "@/domains/scheduling/server/practice";
 import type { Changes } from "@/domains/scheduling/server/practice";
 import type { Office } from "@/domains/scheduling/server/records/office-record";
-import type { Provider } from "@/domains/scheduling/server/records/provider-record";
+import type { HoursRow, Provider } from "@/domains/scheduling/server/records/provider-record";
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
+import { dateSchema } from "@/platform/contract";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import type { FhirReader } from "@/platform/medplum/search";
 import { answerRead } from "@/platform/session/answer-read";
@@ -128,9 +128,7 @@ async function assemble(reader: FhirReader, date: string): Promise<DayHoursOutco
   const now = new Date();
   const practice = await readPractice(reader);
   const calendar = await readCalendar(reader, practice, { first: date, last: date });
-  const providers = inOrder(
-    practice.providers.filter(({ active, bookable }) => active && bookable),
-  );
+  const providers = bookableProviders(practice);
   const visits = calendar.visits.filter(
     (visit) =>
       wallTime(Date.parse(visit.startsAt)).date === date &&
@@ -171,9 +169,8 @@ export async function readDayHours(
     action: "schedule.day_hours",
     reader,
     assemble: async (fhir) => assemble(fhir, date),
-    shows: (answer) =>
-      answer.ok
-        ? { count: answer.providers.reduce((sum, { bookings }) => sum + bookings.length, 0) }
-        : null,
+    shows: ({ providers }) => ({
+      count: providers.reduce((sum, { bookings }) => sum + bookings.length, 0),
+    }),
   });
 }

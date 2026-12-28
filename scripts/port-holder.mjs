@@ -24,7 +24,7 @@ function fieldLines(output, prefix) {
 }
 
 /** The checkout a directory belongs to; the directory itself when it is outside git. */
-export function checkoutOf(directory) {
+function checkoutOf(directory) {
   const top = run("git", ["-C", directory, "rev-parse", "--show-toplevel"]).trim();
   return top === "" ? directory : top;
 }

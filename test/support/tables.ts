@@ -18,20 +18,23 @@ export function resetTables(): void {
   );
 }
 
-const silent = async (): Promise<never> => Promise.reject(new StoreUnavailable());
+const refuse = async (): Promise<never> => Promise.reject(new StoreUnavailable());
 
-/** A table that answers nothing, until `resetTables`. */
+/** A table that answers nothing. */
+export const SILENT: ItemTable = {
+  get: refuse,
+  create: refuse,
+  replace: refuse,
+  remove: refuse,
+  consume: refuse,
+  add: refuse,
+  list: refuse,
+};
+
+/** Silences one of the app's tables, until `resetTables`. */
 export function silence(name: Name): () => void {
   const working = holder.wgiLocalTables?.get(name);
-  holder.wgiLocalTables?.set(name, {
-    get: silent,
-    create: silent,
-    replace: silent,
-    remove: silent,
-    consume: silent,
-    add: silent,
-    list: silent,
-  });
+  holder.wgiLocalTables?.set(name, SILENT);
   return () => {
     if (working !== undefined) holder.wgiLocalTables?.set(name, working);
   };

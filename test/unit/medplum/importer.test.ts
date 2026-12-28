@@ -21,6 +21,7 @@ import {
   startCutover,
 } from "../../support/former-practice";
 import type { Cutover } from "../../support/former-practice";
+import { isCommit } from "../../support/medplum";
 
 /* The move from the former portal, on an export of its own database (test/support/former-portal):
    what comes over, and what stops it. What staff can do afterwards is in `cutover.test.ts`. */
@@ -141,9 +142,6 @@ const counts = async () =>
   );
 
 const isVerified = async () => instantIn(await cutover.revision(), "import-verified-at") !== null;
-
-const isCommit = (request: Request) =>
-  request.method === "POST" && /^\/fhir\/R4\/?$/u.test(new URL(request.url).pathname);
 
 void describe("an import", () => {
   void it("brings over everything the former portal held, once", async () => {

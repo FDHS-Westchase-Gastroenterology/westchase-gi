@@ -30,9 +30,9 @@ import { NEW_WORK } from "./workflow-rules";
    (a `QuestionnaireResponse` nobody edits), and the work to do about it (a `Task`). A patient
    record is a separate thing that staff link later. */
 
-export const REQUEST_FORM = wgi("Questionnaire/appointment-request");
+const REQUEST_FORM = wgi("Questionnaire/appointment-request");
 
-export type Answers =
+type Answers =
   | (z.output<typeof requestInputSchema> & { readonly takenBy: null })
   | (z.output<typeof staffRequestInputSchema> & {
       readonly locale: Locale;

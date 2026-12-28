@@ -10,7 +10,7 @@ import { SYSTEM } from "@/platform/medplum/names";
 
 import { openMailSink } from "../../support/mail-sink";
 import type { MailSink } from "../../support/mail-sink";
-import { startMedplum } from "../../support/medplum";
+import { failing, isCommit, startMedplum } from "../../support/medplum";
 import type { TestMedplum } from "../../support/medplum";
 import {
   formWith,
@@ -27,9 +27,6 @@ const DESK = "desk@mock.com";
 let medplum: TestMedplum;
 let sink: MailSink;
 let logged: string[] = [];
-
-const isCommit = (request: Request) =>
-  request.method === "POST" && /^\/fhir\/R4\/?$/u.test(new URL(request.url).pathname);
 
 async function deliveries() {
   const messages = await medplum.records.all("Communication");
@@ -116,11 +113,7 @@ void describe("a form sent from the website", () => {
   });
 
   void it("schedules nothing and reports no success when the commit fails", async () => {
-    medplum.interfere(async (request, forward) =>
-      isCommit(request)
-        ? Response.json({ resourceType: "OperationOutcome" }, { status: 400 })
-        : forward(),
-    );
+    medplum.interfere(failing(isCommit, 400));
     const work = heldWork();
     const result = await processIntake(formWith(), visitor(), true, work.defer);
     assert.deepEqual(result.response, { ok: false, code: "unavailable" });

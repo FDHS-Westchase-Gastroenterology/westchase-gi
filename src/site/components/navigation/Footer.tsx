@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import {
   ArrowRight,
@@ -14,15 +15,34 @@ import {
 } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { site, localePath, directionsUrl, formatOfficeHours } from "@/domains/practice/site";
-import type { Locale } from "@/domains/practice/site";
-import type { Dictionary } from "@/site/localization/i18n";
+import type { LocaleProps } from "@/site/localization/i18n";
 
-interface FooterProps {
-  locale: Locale;
-  dict: Dictionary;
+/** One column of page links; `children` are the rows that lead elsewhere. */
+function FooterNav({
+  heading,
+  links,
+  children,
+}: Readonly<{ heading: string; links: { label: string; href: string }[]; children?: ReactNode }>) {
+  return (
+    <nav aria-label={heading}>
+      <h2 className="text-[0.85rem] font-extrabold tracking-wide text-[var(--color-amber)] uppercase">
+        {heading}
+      </h2>
+      <ul className="mt-4 grid gap-2.5 font-semibold">
+        {links.map((l) => (
+          <li key={l.href}>
+            <Link href={l.href} className="transition-colors hover:text-[var(--color-on-dark)]">
+              {l.label}
+            </Link>
+          </li>
+        ))}
+        {children}
+      </ul>
+    </nav>
+  );
 }
 
-export function Footer({ locale, dict }: Readonly<FooterProps>) {
+export function Footer({ locale, dict }: LocaleProps) {
   const c = dict.common;
   const p = (path: string) => localePath(locale, path);
   const year = new Date().getFullYear();
@@ -72,48 +92,20 @@ export function Footer({ locale, dict }: Readonly<FooterProps>) {
           </p>
         </div>
 
-        {/* Explore */}
-        <nav aria-label={c.footer.exploreHeading}>
-          <h2 className="text-[0.85rem] font-extrabold tracking-wide text-[var(--color-amber)] uppercase">
-            {c.footer.exploreHeading}
-          </h2>
-          <ul className="mt-4 grid gap-2.5 font-semibold">
-            {explore.map((l) => (
-              <li key={l.href}>
-                <Link href={l.href} className="transition-colors hover:text-[var(--color-on-dark)]">
-                  {l.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-
-        {/* For patients */}
-        <nav aria-label={c.footer.patientsHeading}>
-          <h2 className="text-[0.85rem] font-extrabold tracking-wide text-[var(--color-amber)] uppercase">
-            {c.footer.patientsHeading}
-          </h2>
-          <ul className="mt-4 grid gap-2.5 font-semibold">
-            {patients.map((l) => (
-              <li key={l.href}>
-                <Link href={l.href} className="transition-colors hover:text-[var(--color-on-dark)]">
-                  {l.label}
-                </Link>
-              </li>
-            ))}
-            <li>
-              <a
-                href={site.links.portal}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--color-on-dark)]"
-              >
-                {c.patientPortal}
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            </li>
-          </ul>
-        </nav>
+        <FooterNav heading={c.footer.exploreHeading} links={explore} />
+        <FooterNav heading={c.footer.patientsHeading} links={patients}>
+          <li>
+            <a
+              href={site.links.portal}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--color-on-dark)]"
+            >
+              {c.patientPortal}
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </li>
+        </FooterNav>
 
         {/* Locations + contact */}
         <div>

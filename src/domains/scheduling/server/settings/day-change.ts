@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import type { DayHoursCommandInput } from "@/domains/scheduling/contract/day-hours-contracts";
 import { rowsOn, windowOn } from "@/domains/scheduling/server/hours-rules";
-import type { Exception, Hours, HoursRow } from "@/domains/scheduling/server/model";
+import type { Exception, Hours } from "@/domains/scheduling/server/model";
+import type { HoursRow } from "@/domains/scheduling/server/records/provider-record";
 import { holds, joined, overlaps, without } from "@/platform/time/intervals";
 import { daySpan, weekdayOf } from "@/platform/time/practice-clock";
 
@@ -10,7 +11,7 @@ import { endedBefore } from "./weekly-hours";
 
 /* What setting one day's hours does to the weekly windows and to the one-off hours around it. */
 
-export type DayHoursCommand = DayHoursCommandInput["command"];
+type DayHoursCommand = DayHoursCommandInput["command"];
 
 export interface DayChange<Known extends Exception = Exception> {
   readonly rows: readonly HoursRow[];

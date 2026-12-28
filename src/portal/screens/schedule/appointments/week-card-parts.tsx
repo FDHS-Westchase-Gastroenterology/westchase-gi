@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 import { showUndoToast } from "@/design/ui/undo-toast";
 import { undoAppointmentChange } from "@/domains/scheduling/actions";
-import type { WeekCommandOutcome, WeekCommandRequest } from "@/domains/scheduling/actions";
+import type { WeekCommandOutcome } from "@/domains/scheduling/actions";
 import { confirmSave } from "@/portal/parts/shell/feedback/confirm-save";
 
 import { failureMessage } from "./week-card-model";
@@ -17,30 +17,20 @@ import "@/portal/screens/schedule/week/schedule-week.css";
    failure line, one command in flight at a time, and the undo toast a
    landed command raises on the week and the day. */
 
+/** What a landed command names: the appointment and its new version, and the
+   request it moved. Undo sends both versions back. */
+type Landed = Extract<WeekCommandOutcome, { ok: true }>;
+
 /** The words a command's toast says once it lands. */
 export interface Said {
-  readonly headline: string;
-  /** The line under the headline. */
-  readonly detail: string | null;
-  /** A cancel's line depends on where the server moved its request, so it
-     is read from the landed request and takes the place of `detail`. */
-  readonly detailAfter?: (request: WeekCommandRequest | null) => string;
-}
-
-/** What a landed command names: the appointment and its new version, which
-   Undo sends back, and the toast's words. */
-interface Landed {
-  readonly id: string;
-  readonly version: string;
   /** "James Okonkwo is booked": the toast, over its detail. */
   readonly headline: string;
-  readonly detail: string | null;
-  /** The request the command moved with the appointment; its Undo sends
-     the request's new version back. */
-  readonly request: WeekCommandRequest | null;
+  /** The line under the headline. One that depends on the landing, as a
+     cancel's does on where its request went, is worked out from it. */
+  readonly detail: string | null | ((landed: Landed) => string);
 }
 
-export type DoneHandler = (landed: Landed) => void;
+export type DoneHandler = (landed: Landed, said: Said) => void;
 
 /** Who a record opens on before it is read: its header is never empty. */
 export interface RecordHint {
@@ -77,13 +67,7 @@ export function useCommand(onDone: DoneHandler) {
       try {
         const outcome = await confirmSave(attempt);
         if (outcome.ok) {
-          onDone({
-            id: outcome.id,
-            version: outcome.version,
-            headline: said.headline,
-            detail: said.detailAfter?.(outcome.request) ?? said.detail,
-            request: outcome.request,
-          });
+          onDone(outcome, said);
           return;
         }
         setError(failureMessage(outcome.code));
@@ -108,12 +92,12 @@ export function useCommand(onDone: DoneHandler) {
 /** Says a landed change with Undo, and re-reads the page. Undo sends the
    appointment's new version, and the request's when the change moved one,
    so the server can tell the change is still the latest. */
-export function useUndoLanded() {
+export function useUndoLanded(): DoneHandler {
   const router = useRouter();
-  return function landed(change: Readonly<Landed>) {
+  return function landed(change, { headline, detail }) {
     showUndoToast({
-      headline: change.headline,
-      detail: change.detail,
+      headline,
+      detail: typeof detail === "function" ? detail(change) : detail,
       undo: async () => {
         const outcome = await confirmSave(async (idempotencyKey) =>
           undoAppointmentChange({

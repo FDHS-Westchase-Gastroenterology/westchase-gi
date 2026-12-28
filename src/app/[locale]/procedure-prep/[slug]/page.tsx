@@ -1,37 +1,22 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { MessageSquare, Phone } from "@/design/icons";
-import { buttonVariants } from "@/design/ui/button-variants";
-import { localePath, locales, site } from "@/domains/practice/site";
+import { localePath, site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 import { PrepBody } from "@/site/components/content/PrepBody";
 import { PrintButton } from "@/site/components/content/PrintButton";
+import { ContactButton } from "@/site/components/patterns/ContactButton";
 import { TextBand } from "@/site/components/patterns/TextBand";
-import { readPage } from "@/site/content/localized-page";
-import { pageMetadata } from "@/site/content/metadata";
+import { entryMetadataFor, readPage, staticParamsFor } from "@/site/content/localized-page";
+import type { EntryPageProps } from "@/site/content/localized-page";
 import { getPrep, prepDocs } from "@/site/content/preps";
 
-interface PageProps {
-  params: Promise<{ locale: string; slug: string }>;
-}
-
-export function generateStaticParams() {
-  return locales.flatMap((locale) => prepDocs.map((d) => ({ locale, slug: d.slug })));
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale, slug } = await readPage(params);
-  const doc = getPrep(slug);
-  if (!doc) return {};
-  return pageMetadata(
-    locale,
-    `/procedure-prep/${doc.slug}`,
-    doc.title[locale],
-    doc.summary[locale],
-  );
-}
+export const generateStaticParams = staticParamsFor(prepDocs);
+export const generateMetadata = entryMetadataFor(
+  "/procedure-prep",
+  getPrep,
+  (prep) => prep.summary,
+);
 
 /** Print-only letterhead so the printed page reads as a practice handout,
  *  not a webpage. Practice name + both offices + the numbers patients need. */
@@ -62,7 +47,7 @@ function PrintLetterhead({
   );
 }
 
-export default async function PrepDetailPage({ params }: Readonly<PageProps>) {
+export default async function PrepDetailPage({ params }: Readonly<EntryPageProps>) {
   const { locale, slug, dict } = await readPage(params);
   const t = dict.procedurePrep;
   const doc = getPrep(slug);
@@ -105,16 +90,17 @@ export default async function PrepDetailPage({ params }: Readonly<PageProps>) {
               {t.questionsBody}
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-              <a href={site.textLine.href} data-slot="button" className={buttonVariants()}>
-                <MessageSquare className="h-4.5 w-4.5" /> {dict.common.textUs}
-              </a>
-              <a
-                href={site.phone.href}
-                data-slot="button"
-                className={buttonVariants({ variant: "outline" })}
-              >
-                <Phone className="h-4.5 w-4.5" /> {dict.common.callUs}
-              </a>
+              <ContactButton
+                channel="text"
+                label={dict.common.textUs}
+                iconClassName="h-4.5 w-4.5"
+              />
+              <ContactButton
+                channel="call"
+                label={dict.common.callUs}
+                variant="outline"
+                iconClassName="h-4.5 w-4.5"
+              />
             </div>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
               <PrintButton label={t.print} />

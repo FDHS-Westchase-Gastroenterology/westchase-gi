@@ -20,7 +20,8 @@ import {
 import type { StaffDirectory } from "@/domains/staff/server/staff-directory";
 import { fromIntent } from "@/domains/staff/server/staff-intent";
 import { isLeftOpen, readOpenChanges } from "@/domains/website/server/maintainer-change";
-import { answerCommand } from "@/platform/medplum/command";
+import { answerWithCode, failed, refuse } from "@/platform/medplum/command";
+import { intentOf } from "@/platform/medplum/command-signature";
 import { logFailure, MedplumFailure } from "@/platform/medplum/failure";
 import { RECORD, SYSTEM } from "@/platform/medplum/names";
 import { token } from "@/platform/medplum/search";
@@ -28,7 +29,7 @@ import type { FhirReader } from "@/platform/medplum/search";
 import { answerRead } from "@/platform/session/answer-read";
 import { assertAdmin } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
-import { MINUTE_MS } from "@/platform/time/practice-clock";
+import { DAY_MS, MINUTE_MS } from "@/platform/time/practice-clock";
 
 import { fromCase, readCases, toCase } from "./recovery-case";
 import type { StoredCase } from "./recovery-case";
@@ -39,7 +40,7 @@ import type { StoredCase } from "./recovery-case";
 /** The account worker runs every minute, so a change this old is not on its way any more. */
 const OVERDUE_MS = 10 * MINUTE_MS;
 /** How long a closed case is still shown. */
-const SHOWN_MS = 30 * 24 * 60 * MINUTE_MS;
+const SHOWN_MS = 30 * DAY_MS;
 
 const LINKS: Readonly<Partial<Record<string, RecoveryLink["to"]>>> = {
   Task: "request",
@@ -157,8 +158,6 @@ const resultSchema = z.union([
     code: z.enum(["forbidden", "not_found", "pending", "unavailable"]),
   }),
 ]);
-const refused = (code: Extract<ReviewResult, { ok: false }>["code"]) =>
-  ({ ok: false, code }) as const;
 
 /** Closes a case nothing can put right any more, once an administrator has dealt with it. */
 export async function reviewCase(
@@ -166,43 +165,37 @@ export async function reviewCase(
   input: z.input<typeof reviewSchema>,
 ): Promise<ReviewResult> {
   const parsed = reviewSchema.safeParse(input);
-  if (!parsed.success) return refused("not_found");
+  if (!parsed.success) return failed("not_found");
   const { caseId } = parsed.data;
-  return answerCommand<ReviewResult>(
-    {
-      identity: "settings",
-      family: "recovery",
-      actor: { kind: "staff", id: actor.id },
-      key: randomUUID(),
-      intent: {
-        signing: { label: "recovery-command" },
-        fields: () => ({ actorId: actor.id, command: { kind: "review", caseId } }),
-      },
-      reply: resultSchema,
-      allow: (member) => member?.role === "admin",
-      refusals: { forbidden: refused("forbidden"), conflict: refused("unavailable") },
-      decide: async ({ reader, tx, now }) => {
-        const record = await reader.read("Basic", caseId);
-        const found = record === null ? null : fromCase(record);
-        if (found === null || !isReviewed(found.kind)) return { refuse: refused("not_found") };
-        if (found.state === "closed") return { refuse: { ok: true } };
-        const closed = {
-          state: "closed",
-          closedAt: now.toISOString(),
-          closedBy: actor.id,
-        } as const;
-        tx.update(found.record, toCase({ ...found, ...closed }, found.record));
-        return {
-          answer: { ok: true },
-          audit: {
-            action: AUDIT_ACTIONS.RECOVERY_REVIEW,
-            effect: "U",
-            about: [`Basic/${caseId}`],
-            details: { kind: found.kind },
-          },
-        };
-      },
+  return answerWithCode({
+    identity: "settings",
+    family: "recovery",
+    actor: { kind: "staff", id: actor.id },
+    key: randomUUID(),
+    intent: intentOf({ label: "recovery-command" }, actor, { kind: "review", caseId }),
+    reply: resultSchema,
+    allow: (member) => member?.role === "admin",
+    refusals: { forbidden: "forbidden", conflict: "unavailable" },
+    decide: async ({ reader, tx, now }) => {
+      const record = await reader.read("Basic", caseId);
+      const found = record === null ? null : fromCase(record);
+      if (found === null || !isReviewed(found.kind)) return refuse("not_found");
+      if (found.state === "closed") return { refuse: { ok: true } };
+      const closed = {
+        state: "closed",
+        closedAt: now.toISOString(),
+        closedBy: actor.id,
+      } as const;
+      tx.update(found.record, toCase({ ...found, ...closed }, found.record));
+      return {
+        answer: { ok: true },
+        audit: {
+          action: AUDIT_ACTIONS.RECOVERY_REVIEW,
+          effect: "U",
+          about: [`Basic/${caseId}`],
+          details: { kind: found.kind },
+        },
+      };
     },
-    { pending: refused("pending"), unavailable: refused("unavailable") },
-  );
+  });
 }

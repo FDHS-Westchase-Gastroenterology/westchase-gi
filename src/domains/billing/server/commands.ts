@@ -4,9 +4,9 @@ import type { z } from "zod";
 
 import { billingCommandInputSchema, billingCommandOutcomeSchema } from "@/domains/billing/contract";
 import type { BillingCommandInput, BillingCommandOutcome } from "@/domains/billing/contract";
-import { answerCommand } from "@/platform/medplum/command";
+import { answerWithCode, failed, refuse } from "@/platform/medplum/command";
 import type { CommandState, Decision } from "@/platform/medplum/command";
-import type { CommandIntent } from "@/platform/medplum/command-signature";
+import { intentOf } from "@/platform/medplum/command-signature";
 import { idFrom } from "@/platform/medplum/fhir";
 import type { FhirReader } from "@/platform/medplum/search";
 import type { Actor } from "@/platform/session/auth";
@@ -18,22 +18,14 @@ import type { Ledger, LedgerEntry, StoredEntry } from "./ledger";
 type Command = z.output<typeof billingCommandInputSchema>["command"];
 type Failure = Extract<BillingCommandOutcome, { ok: false }>;
 
-const BILLING_SIGNING = { label: "billing-command" } as const;
-
 /** What a billing command promises to be. */
-export const billingIntent = (actor: Pick<Actor, "id">, command: Command): CommandIntent => ({
-  signing: BILLING_SIGNING,
-  fields: () => ({ actorId: actor.id, command }),
-});
+export const billingIntent = (actor: Pick<Actor, "id">, command: Command) =>
+  intentOf({ label: "billing-command" }, actor, command);
 
-const refuse = (code: Failure["code"], currentVersion?: number) => ({
-  refuse: {
-    ok: false as const,
-    code,
-    ...(currentVersion === undefined ? {} : { currentVersion: String(currentVersion) }),
-  },
-});
-type Refusal = ReturnType<typeof refuse>;
+/** Why a command makes no entry. */
+interface Refusal {
+  readonly refuse: Failure;
+}
 
 /** Anyone on the staff may record a charge or a payment; what undoes one takes an administrator. */
 const mayPost = (command: Command, member: Member | null) =>
@@ -176,26 +168,20 @@ export async function executeBillingCommand(
   input: BillingCommandInput,
 ): Promise<BillingCommandOutcome> {
   const parsed = billingCommandInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
+  if (!parsed.success) return failed("invalid_command");
   const { idempotencyKey, command } = parsed.data;
-  return answerCommand(
-    {
-      identity: "billing",
-      family: "billing",
-      actor: { kind: "staff", id: actor.id },
-      key: idempotencyKey,
-      intent: billingIntent(actor, command),
-      reply: billingCommandOutcomeSchema,
-      allow: (member) => member !== null && member.onboardedAt !== null,
-      refusals: {
-        forbidden: { ok: false, code: "unauthorized" },
-        conflict: { ok: false, code: "idempotency_conflict" },
-      },
-      // Someone who may no longer do this may not have it repeated to them either.
-      recheck: async ({ member }) =>
-        Promise.resolve(mayPost(command, member) ? null : refuse("forbidden").refuse),
-      decide: async (state) => decide(state, command),
-    },
-    { pending: { ok: false, code: "pending" }, unavailable: { ok: false, code: "unavailable" } },
-  );
+  return answerWithCode({
+    identity: "billing",
+    family: "billing",
+    actor: { kind: "staff", id: actor.id },
+    key: idempotencyKey,
+    intent: billingIntent(actor, command),
+    reply: billingCommandOutcomeSchema,
+    allow: (member) => member !== null && member.onboardedAt !== null,
+    refusals: { forbidden: "unauthorized", conflict: "idempotency_conflict" },
+    // Someone who may no longer do this may not have it repeated to them either.
+    recheck: async ({ member }) =>
+      Promise.resolve(mayPost(command, member) ? null : failed("forbidden")),
+    decide: async (state) => decide(state, command),
+  });
 }

@@ -5,8 +5,9 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import type { JsonObject } from "@/platform/json";
-import { answerCommand } from "@/platform/medplum/command";
+import { answerWithCode } from "@/platform/medplum/command";
 import type { AuditDraft, CommandState } from "@/platform/medplum/command";
+import { intentOf } from "@/platform/medplum/command-signature";
 import type { FhirReader } from "@/platform/medplum/search";
 import type { Transaction } from "@/platform/medplum/transaction";
 import type { Actor } from "@/platform/session/auth";
@@ -21,7 +22,6 @@ import type { StoredIntent } from "./staff-intent";
    account worker for the part that only Medplum's account system can do. */
 
 const REFUSALS = ["busy", "conflict", "forbidden", "not_found", "onboarded", "pending"] as const;
-type Refusal = (typeof REFUSALS)[number] | "unavailable";
 
 const changedSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), applied: z.boolean() }),
@@ -29,7 +29,6 @@ const changedSchema = z.discriminatedUnion("ok", [
 ]);
 export type Changed = z.output<typeof changedSchema>;
 
-export const refuse = (code: Refusal) => ({ refuse: { ok: false, code } }) as const;
 /** Nothing to do: the account already is what was asked for. */
 export const alreadySo = { refuse: { ok: true, applied: true } } as const;
 
@@ -51,36 +50,27 @@ export async function changeStaff(
   input: JsonObject,
   decide: (state: CommandState) => Promise<Decided>,
 ): Promise<Changed> {
-  return answerCommand(
-    {
-      identity: "members",
-      family: "staff",
-      actor:
-        actor === OPERATOR ? { kind: "service", name: actor } : { kind: "staff", id: actor.id },
-      key: randomUUID(),
-      intent: {
-        signing: { label: "staff-command" },
-        fields: () => ({
-          actorId: actor === OPERATOR ? actor : actor.id,
-          action,
-          command: input,
-        }),
-      },
-      reply: changedSchema,
-      allow: (member) => (actor === OPERATOR ? member === null : member?.role === "admin"),
-      refusals: {
-        forbidden: { ok: false, code: "forbidden" },
-        conflict: { ok: false, code: "unavailable" },
-      },
-      decide: async (state) => {
-        const decided = await decide(state);
-        return "refuse" in decided
-          ? decided
-          : { answer: { ok: true, applied: decided.applied }, audit: decided.audit };
-      },
+  return answerWithCode({
+    identity: "members",
+    family: "staff",
+    actor: actor === OPERATOR ? { kind: "service", name: actor } : { kind: "staff", id: actor.id },
+    key: randomUUID(),
+    intent: intentOf(
+      { label: "staff-command" },
+      actor === OPERATOR ? { id: actor } : actor,
+      input,
+      action,
+    ),
+    reply: changedSchema,
+    allow: (member) => (actor === OPERATOR ? member === null : member?.role === "admin"),
+    refusals: { forbidden: "forbidden", conflict: "unavailable" },
+    decide: async (state) => {
+      const decided = await decide(state);
+      return "refuse" in decided
+        ? decided
+        : { answer: { ok: true, applied: decided.applied }, audit: decided.audit };
     },
-    { pending: { ok: false, code: "pending" }, unavailable: { ok: false, code: "unavailable" } },
-  );
+  });
 }
 
 /** The open change of a person, as its own record says. */
@@ -108,7 +98,7 @@ export function saveAccess(
   tx.update(member.access, toStaffAccess(member.id, state, member.access));
 }
 
-export interface AccountOrder {
+interface AccountOrder {
   readonly kind: AccountChangeKind;
   readonly requestedBy: string | null;
   readonly now: Date;

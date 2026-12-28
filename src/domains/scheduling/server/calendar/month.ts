@@ -14,13 +14,13 @@ import type {
   monthSummaryOutcomeSchema,
 } from "@/domains/scheduling/contract/read-contracts";
 import { openTimes } from "@/domains/scheduling/server/discovery";
-import { givenAt, workingAt } from "@/domains/scheduling/server/hours-rules";
+import { givenAt, visitAt, workingAt } from "@/domains/scheduling/server/hours-rules";
 import { inTurn } from "@/domains/scheduling/server/openings";
 import {
+  bookableProviders,
   closedDates,
   hoursOf,
   inNameOrder,
-  inOrder,
   readCalendar,
   readPractice,
   readVisits,
@@ -32,23 +32,14 @@ import type { Provider } from "@/domains/scheduling/server/records/provider-reco
 import type { VisitType } from "@/domains/scheduling/server/records/visit-type-record";
 import { visitSpan } from "@/domains/scheduling/server/visits/reservation";
 import type { FhirReader } from "@/platform/medplum/search";
-import { answerRead } from "@/platform/session/answer-read";
-import type { Actor } from "@/platform/session/auth";
+import { readerOf } from "@/platform/session/answer-read";
 import { joined, overlaps } from "@/platform/time/intervals";
 import type { Span } from "@/platform/time/intervals";
-import { datesBetween, dayEnd, dayStart, isoAt, MINUTE_MS } from "@/platform/time/practice-clock";
+import { datesBetween, dayEnd, dayStart, isoAt } from "@/platform/time/practice-clock";
+import { PRACTICE_TIME_ZONE } from "@/platform/time/time";
 import { addDays, practiceDate } from "@/platform/time/week-calendar";
 
-import {
-  clock,
-  dateOf,
-  PRACTICE_ZONE,
-  refused,
-  summaryOf,
-  visitDate,
-  wasSeen,
-  workedOn,
-} from "./grid-parts";
+import { clock, dateOf, refused, summaryOf, visitDate, wasSeen, workedOn } from "./grid-parts";
 import { isAt, queryFor, readOpenings } from "./openings-read";
 import type { Dates, Openings } from "./openings-read";
 
@@ -133,9 +124,7 @@ async function assembleSummary(reader: FhirReader, month: string): Promise<Summa
   if (reference === null) return refused("type_unavailable");
   const dates = datesOf(month);
   const calendar = await readCalendar(reader, practice, dates);
-  const providers = inOrder(
-    practice.providers.filter(({ active, bookable }) => active && bookable),
-  );
+  const providers = bookableProviders(practice);
   const openings = await readOpenings(reader, practice, calendar, {
     providers,
     dates,
@@ -146,7 +135,7 @@ async function assembleSummary(reader: FhirReader, month: string): Promise<Summa
     observedAt: now.toISOString(),
     today,
     month,
-    timeZone: PRACTICE_ZONE,
+    timeZone: PRACTICE_TIME_ZONE,
     referenceType: timed(reference),
     days: datesBetween(dates.first, dates.last).map((date) =>
       summarize(practice, calendar, { date, today, providers, openings }),
@@ -155,20 +144,14 @@ async function assembleSummary(reader: FhirReader, month: string): Promise<Summa
 }
 
 /** The month view: how many visits each practice day still has open. */
-export async function readMonthSummary(
-  actor: Pick<Actor, "id">,
-  month: string,
-  reader?: FhirReader,
-): Promise<SummaryOutcome> {
-  if (!monthSchema.safeParse(month).success) return refused("invalid_command");
-  return answerRead<SummaryOutcome>(actor, {
-    action: "schedule.month",
-    reader,
-    assemble: async (fhir) => assembleSummary(fhir, month),
-    // Counts alone show nobody.
-    shows: () => null,
-  });
-}
+export const readMonthSummary = readerOf({
+  action: "schedule.month",
+  input: monthSchema,
+  invalid: refused("invalid_command"),
+  assemble: assembleSummary,
+  // Counts alone show nobody.
+  shows: () => null,
+});
 
 /* Where a visit could go. */
 
@@ -271,14 +254,10 @@ async function assembleAvailability(
   if (offices.length === 0) return refused("location_unavailable");
 
   const calendar = await readCalendar(reader, practice, dates);
-  const chosen = inOrder(
-    practice.providers.filter(
-      (provider) =>
-        provider.active &&
-        provider.bookable &&
-        provider.typeIds.includes(type.id) &&
-        offices.some(({ office }) => isAt(provider, office, calendar, dates)),
-    ),
+  const chosen = bookableProviders(practice).filter(
+    (provider) =>
+      provider.typeIds.includes(type.id) &&
+      offices.some(({ office }) => isAt(provider, office, calendar, dates)),
   );
   const queries = chosen.flatMap((provider) =>
     offices
@@ -291,10 +270,8 @@ async function assembleAvailability(
     bookingInterval,
     now: now.getTime(),
   });
-  const isFree = (startsAt: number) => {
-    const visit = { from: startsAt, until: startsAt + type.durationMinutes * MINUTE_MS };
-    return !held.some((span) => overlaps(span, visit));
-  };
+  const isFree = (startsAt: number) =>
+    !held.some((span) => overlaps(span, visitAt(startsAt, type)));
   const choice: Choice = {
     practice,
     calendar,
@@ -330,7 +307,7 @@ async function assembleAvailability(
     observedAt: now.toISOString(),
     today,
     month,
-    timeZone: PRACTICE_ZONE,
+    timeZone: PRACTICE_TIME_ZONE,
     appointmentType: timed(type),
     locations: offices.map(({ office: { id, name }, requestLocation }) => ({
       id,
@@ -351,21 +328,12 @@ async function assembleAvailability(
 }
 
 /** The month a patient can be booked into: one type's open starts, per provider and day. */
-export async function readMonthAvailability(
-  actor: Pick<Actor, "id">,
-  input: z.input<typeof monthAvailabilityInputSchema>,
-  reader?: FhirReader,
-): Promise<AvailabilityOutcome> {
-  const parsed = monthAvailabilityInputSchema.safeParse(input);
-  if (!parsed.success) return refused("invalid_command");
-  return answerRead<AvailabilityOutcome>(actor, {
-    action: "schedule.availability",
-    reader,
-    assemble: async (fhir) => assembleAvailability(fhir, parsed.data),
-    // Which times suit a patient says when they are somewhere else.
-    shows: (answer) =>
-      answer.ok && parsed.data.patientId !== null
-        ? { about: `Patient/${parsed.data.patientId}` }
-        : null,
-  });
-}
+export const readMonthAvailability = readerOf({
+  action: "schedule.availability",
+  input: monthAvailabilityInputSchema,
+  invalid: refused("invalid_command"),
+  assemble: assembleAvailability,
+  // Which times suit a patient says when they are somewhere else.
+  shows: (_answer, { patientId }) =>
+    patientId === null ? null : { about: `Patient/${patientId}` },
+});

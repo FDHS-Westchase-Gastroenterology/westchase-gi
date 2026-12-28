@@ -122,7 +122,7 @@ Production (`main`) stays on its existing Supabase path untouched until Phase 5 
 | Component | Use |
 | --- | --- |
 | `@medplum/core` and `@medplum/fhirtypes` | Server transport, authentication, FHIR types and supported helpers. Map to WGI contracts before crossing a server boundary. |
-| `@medplum/mock` | Deterministic local tests. A real server supplies release evidence for authorization, persistence and concurrency. |
+| `medplum/local/` | Deterministic local tests, on Medplum's own FHIR code in the test's process. A real server supplies release evidence for authorization, persistence and concurrency. |
 | `medplum/medplum-server` | Pin version and digest with compatible PostgreSQL and Valkey. Medplum Cloud is outside this architecture. Hosting, upgrades and operations live in [AWS.md](../AWS.md). |
 | Medplum App | Private, audited operator inspection only. Keep routine staff and direct writes out. |
 | `@medplum/react`, hooks, scheduling UI, Mantine | Exclude from the application. Appendix E explains the boundary. |
@@ -268,7 +268,7 @@ Keep reviewed policy files, profiles, extensions, Questionnaires, terminology, r
 
 ### 5.5 Local development and tests
 
-- **Local execution (no Docker, `$0` AWS):** Do not install Docker on this machine and do not provision AWS resources. Run all TypeScript unit, domain, contract, mapper, security-guard, and importer tests locally via `npm run gates` using `@medplum/mock`, contract-tested in-memory DynamoDB store fakes, an email capture sink, and local GitHub transport mocks.
+- **Local execution (no Docker, `$0` AWS):** Do not install Docker on this machine and do not provision AWS resources. Run all TypeScript unit, domain, contract, mapper, security-guard, and importer tests locally via `npm run gates` using `medplum/local/`, contract-tested in-memory DynamoDB store fakes, an email capture sink, and local GitHub transport mocks.
 - **Local UI development & visual verification (`npm run dev` / `npm run ui:reference`):** Because this workstation has no Docker/Medplum server and Supabase is removed, provide a strictly non-production local fixture/mock runtime mode for `npm run dev` and UI screenshot verification that **fails closed** whenever `APP_ENV === "production"` (preserving `dev-sign-in.ts`'s fail-closed invariant so mock/fixture auth or stores can never activate in staging or production).
 - **Isolated real-server CI (authored in this PR):** Deliver `.github/workflows/medplum-integration.yml` (plus any supporting compose/service definition) booting pinned `medplum/medplum-server` 5.3.1 (pinned digest), disposable PostgreSQL, `valkey:8`, DynamoDB Local, and an outbound email capture sink on GitHub Actions runners to execute the full real-server evidence suite (§8.7: G1–G6, API denials, concurrency races, scheduling compatibility, and importer round-trips). Keep environments, projects, keys and synthetic datasets separate. No credentials or fixtures from Production. No AWS resources or registrar access needed.
 
@@ -628,7 +628,7 @@ Keep Next.js, ui-sdk, design, accessible interface patterns, site content, five 
 
 ### 9.3 Add
 
-Add the pinned Medplum server adapters (`@medplum/core`, `@medplum/fhirtypes`, `@medplum/mock` in dev/test), narrow AWS SDK v3 server adapters (`@aws-sdk/client-dynamodb` for isolated WGI state, `@aws-sdk/client-ses` for HIPAA-eligible email delivery, `@aws-sdk/client-lambda` for the non-VPC GitHub custody bridge), reviewed Medplum definitions, restricted job entry points, transactional command tests, importer, reconciliation reports and self-hosted release checks. Include only the server code needed to satisfy the parity matrix. Track each extension with the native behavior tested, the missing guarantee, its owning test and the condition for removing it. AWS infrastructure setup is tracked under [AWS.md](../AWS.md).
+Add the pinned Medplum server adapters (`@medplum/core`, `@medplum/fhirtypes`), narrow AWS SDK v3 server adapters (`@aws-sdk/client-dynamodb` for isolated WGI state, `@aws-sdk/client-ses` for HIPAA-eligible email delivery, `@aws-sdk/client-lambda` for the non-VPC GitHub custody bridge), reviewed Medplum definitions, restricted job entry points, transactional command tests, importer, reconciliation reports and self-hosted release checks. Include only the server code needed to satisfy the parity matrix. Track each extension with the native behavior tested, the missing guarantee, its owning test and the condition for removing it. AWS infrastructure setup is tracked under [AWS.md](../AWS.md).
 
 ## 10. Growth after parity
 

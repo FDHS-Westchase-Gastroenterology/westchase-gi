@@ -1,12 +1,13 @@
 import "server-only";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
+import { refuse } from "@/platform/medplum/command";
 import type { CommandState } from "@/platform/medplum/command";
 import { accessStateOf, readMember, readMembers, toStaffAccess } from "@/platform/session/member";
 import type { Member } from "@/platform/session/member";
 import type { StaffRole } from "@/platform/session/roles";
 
-import { order, readOpenIntent, refuse, saveAccess, withdraw } from "./staff-command";
+import { order, readOpenIntent, saveAccess, withdraw } from "./staff-command";
 import type { Decided } from "./staff-command";
 
 /* The two steps that give somebody a way in, which an administrator takes in Settings and the

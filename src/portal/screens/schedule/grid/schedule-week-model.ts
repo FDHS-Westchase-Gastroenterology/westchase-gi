@@ -14,10 +14,12 @@ import {
   timeRange,
   weekRange,
 } from "@/platform/time/week-calendar";
-import { weekHref } from "@/portal/parts/shell/schedule-links";
+import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
+import { monthHref } from "@/portal/screens/schedule/month/schedule-model";
+import type { ShortcutTargets } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 
-import { hourBounds, hourLabel, minutesBetween, openUntil, place, shadesFor } from "./week-hours";
-import type { WeekSpan } from "./week-hours";
+import { gridHours, minutesBetween, openUntil, place, shadesFor } from "./week-hours";
+import type { GridHours, WeekSpan } from "./week-hours";
 
 /* The Schedule's week view model (issue #345; Figma section 08, W1–W2) and
    URL provider-param parsing. Server-safe and pure. */
@@ -88,17 +90,14 @@ export interface WeekAppointmentCell extends AppointmentCell {
   readonly tooltip: readonly [string, string];
 }
 
-export interface WeekOpenCell extends Placed {
+type OpenTime = WeekDay["open"][number];
+
+export interface WeekOpenCell extends Placed, OpenTime {
   readonly kind: "open";
   readonly key: string;
-  readonly startsAt: string;
-  readonly endsAt: string;
   readonly date: string;
   readonly time: string;
-  readonly locationId: string;
-  readonly locationName: string;
   readonly providerName: string;
-  readonly type: WeekSchedule["referenceType"];
 }
 
 export type WeekCell = WeekAppointmentCell | WeekOpenCell;
@@ -141,7 +140,7 @@ export interface WeekProviderChoice {
   readonly initials: string;
 }
 
-export interface ScheduleWeek {
+export interface ScheduleWeek extends GridHours {
   readonly weekStart: string;
   readonly compare: boolean;
   readonly providers: readonly WeekProviderChoice[];
@@ -149,13 +148,7 @@ export interface ScheduleWeek {
   readonly subtitle: string | null;
   readonly triggerLabel: string;
   readonly range: string;
-  readonly previous: string | null;
-  readonly next: string | null;
-  readonly todayHref: string;
-  readonly monthHref: string;
-  readonly start: number;
-  readonly end: number;
-  readonly hours: readonly { readonly minute: number; readonly label: string }[];
+  readonly targets: ShortcutTargets;
   readonly columns: readonly WeekColumn[];
   readonly activeProviderCount: number;
 }
@@ -218,16 +211,21 @@ export function countFor(
   return total === 0 ? { value: null, word: "Full" } : { value: String(total), word: "open" };
 }
 
+/** A count as the end of a label: ": 3 open", ": full", or nothing without one. */
+export function countPhrase(count: Readonly<WeekCount> | null, lead: string): string {
+  if (count === null) return "";
+  return count.value === null
+    ? `${lead}${count.word.toLowerCase()}`
+    : `${lead}${count.value} ${count.word}`;
+}
+
 export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek {
   const { weekStart, today, observedAt } = schedule;
   const observed = Date.parse(observedAt);
   const compare = schedule.providers.length > 1;
   const providers = schedule.providers.map((provider) => providerChoice(provider));
   const ids = providers.map((provider) => provider.id);
-  const { start, end } = hourBounds(schedule.providers.flatMap((provider) => provider.days));
-  const hours: { minute: number; label: string }[] = [];
-  for (let minute = start; minute <= end; minute += 60)
-    hours.push({ minute: minute - start, label: hourLabel(minute) });
+  const grid = gridHours(schedule.providers.flatMap((provider) => provider.days));
 
   const columns = Array.from({ length: 7 }, (_, index): WeekColumn => {
     const date = addDays(weekStart, index);
@@ -256,7 +254,7 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
         surname: providers[lane].surname,
         off,
         offLabel: `${provider.name} is off ${weekdayName}`,
-        shades: off ? [] : shadesFor(day, start, end),
+        shades: off ? [] : shadesFor(day, grid),
       };
     });
 
@@ -271,7 +269,7 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
         cells.push({
           kind: "appointment",
           id: appointment.id,
-          ...place(appointment.startsAt, appointment.endsAt, start, end),
+          ...place(appointment.startsAt, appointment.endsAt, grid),
           lane,
           providerId: provider.id,
           state,
@@ -289,21 +287,16 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
       }
       for (const open of day.open) {
         const time = practiceTime(open.startsAt);
-        const until = openUntil(open, day);
         cells.push({
+          ...open,
+          ...place(open.startsAt, openUntil(open, day), grid),
           kind: "open",
           key: `${provider.id}:${open.startsAt}`,
-          ...place(open.startsAt, until, start, end),
           lane,
           providerId: provider.id,
           providerName: provider.name,
-          startsAt: open.startsAt,
-          endsAt: open.endsAt,
           date,
           time,
-          locationId: open.locationId,
-          locationName: open.locationName,
-          type: open.type,
           label: `Open, ${time}, ${minutesBetween(open.startsAt, open.endsAt)} minutes${who}`,
         });
       }
@@ -311,12 +304,6 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
     cells.sort((a, b) => a.top - b.top || a.lane - b.lane);
 
     const count = countFor(days);
-    const countWord =
-      count === null
-        ? ""
-        : count.value === null
-          ? `: ${count.word.toLowerCase()}`
-          : `: ${count.value} ${count.word}`;
     const offNote = lanes.reduce(
       (note, lane) => (lane.off ? `${note}. ${lane.offLabel}` : note),
       "",
@@ -327,7 +314,7 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
       count,
       lanes,
       cells,
-      label: `${heading}${countWord}${compare ? offNote : ""}`,
+      label: `${heading}${countPhrase(count, ": ")}${compare ? offNote : ""}`,
     };
   });
 
@@ -346,13 +333,20 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
       ? `Comparing ${listJoin(names)}, providers, change`
       : `${names[0]} provider, change`,
     range: weekRange(weekStart),
-    previous: shiftHref(-1),
-    next: shiftHref(1),
-    todayHref: weekHref(null, ids),
-    monthHref: `/admin/schedule?month=${monthOfWeek(weekStart)}`,
-    start,
-    end,
-    hours,
+    targets: {
+      today: weekHref(null, ids),
+      next: shiftHref(1),
+      previous: shiftHref(-1),
+      /* Today when this week holds it, else the week's first day with hours. */
+      day: dayHref(
+        columns.some((column) => column.today)
+          ? null
+          : (columns.find((column) => column.kind === "day")?.date ?? weekStart),
+      ),
+      week: null,
+      month: monthHref(monthOfWeek(weekStart)),
+    },
+    ...grid,
     columns,
     activeProviderCount: schedule.activeProviderCount,
   };
