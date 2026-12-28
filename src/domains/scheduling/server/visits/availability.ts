@@ -7,8 +7,7 @@ import { canPlaceInputSchema } from "@/domains/scheduling/contract/grid-contract
 import type { CanPlaceOutcome } from "@/domains/scheduling/contract/grid-contracts";
 import { appointmentAvailabilityInputSchema } from "@/domains/scheduling/contract/read-contracts";
 import type { AppointmentAvailabilityOutcome } from "@/domains/scheduling/contract/read-contracts";
-import { clock, refused } from "@/domains/scheduling/server/calendar/grid-parts";
-import { queryFor } from "@/domains/scheduling/server/calendar/openings-read";
+import { clock, queryFor } from "@/domains/scheduling/server/calendar/grid-parts";
 import { openTimes } from "@/domains/scheduling/server/discovery";
 import { allows, reservationFor, visitAt } from "@/domains/scheduling/server/hours-rules";
 import { DISPLAY_STEP } from "@/domains/scheduling/server/openings";
@@ -20,6 +19,7 @@ import {
   readVisits,
   visitsWith,
 } from "@/domains/scheduling/server/practice";
+import { failed } from "@/platform/medplum/command";
 import type { FhirReader } from "@/platform/medplum/search";
 import { readerOf } from "@/platform/session/answer-read";
 import { overlaps } from "@/platform/time/intervals";
@@ -27,7 +27,7 @@ import { dayEnd, dayStart, isoAt, wallTime } from "@/platform/time/practice-cloc
 import { PRACTICE_TIME_ZONE } from "@/platform/time/time";
 
 import { readClashes, visitSpan } from "./reservation";
-import { readVisit } from "./visit-history";
+import { readVisit } from "./visit-read";
 
 /* When a visit could be, asked before anything is chosen. Neither answer holds the time: the
    command checks everything again when it saves. */
@@ -50,22 +50,22 @@ async function assembleAvailability(
     readPractice(reader),
     appointmentId === null ? null : readVisit(reader, appointmentId),
   ]);
-  if (appointmentId !== null && moved === null) return refused("not_found");
+  if (appointmentId !== null && moved === null) return failed("not_found");
   if (moved !== null) {
-    if (moved.status !== "scheduled") return refused("illegal_transition");
+    if (moved.status !== "scheduled") return failed("illegal_transition");
     const patient = await reader.read("Patient", moved.patientId);
-    if (patient === null) return refused("patient_not_found");
-    if (fromPatient(patient).archivedAt !== null) return refused("patient_archived");
+    if (patient === null) return failed("patient_not_found");
+    if (fromPatient(patient).archivedAt !== null) return failed("patient_archived");
   }
   const typeId = appointmentTypeId ?? moved?.typeId;
   const type = practice.types.find(({ id }) => id === typeId);
-  if (type?.active !== true) return refused("type_unavailable");
+  if (type?.active !== true) return failed("type_unavailable");
   const provider = practice.providers.find(({ id }) => id === providerId);
-  if (provider?.active !== true) return refused("provider_unavailable");
-  if (!provider.bookable) return refused("provider_not_bookable");
-  if (!provider.typeIds.includes(type.id)) return refused("provider_not_eligible");
+  if (provider?.active !== true) return failed("provider_unavailable");
+  if (!provider.bookable) return failed("provider_not_bookable");
+  if (!provider.typeIds.includes(type.id)) return failed("provider_not_eligible");
   const office = practice.offices.find(({ id }) => id === locationId);
-  if (office?.active !== true) return refused("location_unavailable");
+  if (office?.active !== true) return failed("location_unavailable");
 
   const dates = { first: date, last: date };
   const [calendar, ofPatient] = await Promise.all([
@@ -118,7 +118,7 @@ async function assembleAvailability(
 export const readAvailability = readerOf({
   action: "schedule.open_times",
   input: appointmentAvailabilityInputSchema,
-  invalid: refused("invalid_command"),
+  invalid: failed("invalid_command"),
   assemble: assembleAvailability,
   // Which times suit the visit says when its patient is somewhere else.
   shows: (_answer, { appointmentId }) =>
@@ -136,18 +136,18 @@ async function assemblePlacement(
 ): Promise<PlacementOutcome> {
   const now = Date.now();
   const start = Date.parse(startsAt);
-  if (start < FIRST_YEAR || start >= LAST_YEAR) return refused("invalid_command");
+  if (start < FIRST_YEAR || start >= LAST_YEAR) return failed("invalid_command");
   const [practice, visit] = await Promise.all([
     readPractice(reader),
     readVisit(reader, appointmentId),
   ]);
-  if (visit === null) return refused("not_found");
+  if (visit === null) return failed("not_found");
   if (visit.status !== "scheduled" || Date.parse(visit.startsAt) <= now) {
-    return refused("illegal_transition");
+    return failed("illegal_transition");
   }
   const provider = practice.providers.find(({ id }) => id === providerId);
   const office = practice.offices.find(({ id }) => id === locationId);
-  if (provider?.active !== true || office?.active !== true) return refused("not_found");
+  if (provider?.active !== true || office?.active !== true) return failed("not_found");
 
   const cannot = (
     refusal: Extract<PlacementOutcome, { placeable: false }>["refusal"],
@@ -192,7 +192,7 @@ async function assemblePlacement(
 export const canPlaceAppointment = readerOf({
   action: "schedule.placement",
   input: canPlaceInputSchema,
-  invalid: refused("invalid_command"),
+  invalid: failed("invalid_command"),
   assemble: assemblePlacement,
   // It answers yes or no about a time, and names nobody.
   shows: () => null,

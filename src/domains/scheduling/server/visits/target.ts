@@ -1,41 +1,79 @@
+import type { z } from "zod";
+
+import type {
+  appointmentCommandInputSchema,
+  SchedulingFailure,
+} from "@/domains/scheduling/contract/commands";
 import type { Visit, VisitRecord } from "@/domains/scheduling/server/records/visit-record";
 import { refuse } from "@/platform/medplum/command";
+import { MINUTE_MS } from "@/platform/time/practice-clock";
+import { resolveAppointmentStart } from "@/platform/time/time";
 import { practiceDate } from "@/platform/time/week-calendar";
 
-import type { Refusal, VisitCommand } from "./visit-command";
-import { undoUntil } from "./visit-history";
+/* Visit commands with resolved instants, and where each command leaves a visit. */
 
-/* Where a command would leave a visit. Whether the time is free, and what becomes of the request
-   the visit was booked from, is decided from this. */
+export type VisitIntent = z.output<typeof appointmentCommandInputSchema>["command"];
+type IntentOf<Kind extends VisitIntent["kind"]> = Extract<VisitIntent, { kind: Kind }>;
+type Starting<Intent> = Omit<Intent, "start"> & { readonly startsAt: string };
+export type Booking = Starting<IntentOf<"book">>;
+export type VisitCommand =
+  | Booking
+  | (Omit<IntentOf<"cancel">, "callAgainOn"> & { readonly callAgainAt: string | null })
+  | IntentOf<"check_in" | "complete" | "no_show" | "undo">
+  | Starting<IntentOf<"reschedule">>;
 
-/** A visit after a command, before it is known who made the change and under which version. */
+export interface Refusal {
+  readonly refuse: SchedulingFailure;
+}
+
+/** A command with its times resolved; null when the practice's clock never shows one, or twice. */
+export function resolved(intent: VisitIntent): VisitCommand | null {
+  switch (intent.kind) {
+    case "book":
+    case "reschedule": {
+      const { start, ...fields } = intent;
+      const startsAt = resolveAppointmentStart(start);
+      return startsAt === null ? null : { ...fields, startsAt };
+    }
+    case "cancel": {
+      const { callAgainOn, ...fields } = intent;
+      if (callAgainOn === null) return { ...fields, callAgainAt: null };
+      const callAgainAt = resolveAppointmentStart({ date: callAgainOn, time: "08:00" });
+      return callAgainAt === null ? null : { ...fields, callAgainAt };
+    }
+    case "check_in":
+    case "complete":
+    case "no_show":
+    case "undo":
+      return intent;
+    default:
+      return intent satisfies never;
+  }
+}
+
+const UNDO_MS = 15 * MINUTE_MS;
+
+/** Until when the last change can be taken back; null when it cannot. An undo is final. */
+export function undoUntil({ change }: Pick<Visit, "change">, now: number): number | null {
+  const until = Date.parse(change.at) + UNDO_MS;
+  return change.command === "undo" || now > until ? null : until;
+}
+
 export type Target = Omit<VisitRecord, "change" | "endsAt" | "version">;
 
-const targetOf = (visit: Visit): Target => ({
-  patientId: visit.patientId,
-  providerId: visit.providerId,
-  officeId: visit.officeId,
-  typeId: visit.typeId,
-  status: visit.status,
-  startsAt: visit.startsAt,
-  durationMinutes: visit.durationMinutes,
-  bufferBeforeMinutes: visit.bufferBeforeMinutes,
-  bufferAfterMinutes: visit.bufferAfterMinutes,
-  reason: visit.reason,
-  requestId: visit.requestId,
-  requestManaged: visit.requestManaged,
-  createdAt: visit.createdAt,
-});
+const targetOf = ({
+  id: _id,
+  resource: _resource,
+  slotIds: _slotIds,
+  change: _change,
+  endsAt: _endsAt,
+  version: _version,
+  ...rest
+}: Visit): Target => rest;
 
-/** Its timing is the visit type's, which is only known once the type is read. */
 const UNTIMED = { durationMinutes: 0, bufferBeforeMinutes: 0, bufferAfterMinutes: 0 };
 
-type Existing = Exclude<VisitCommand, { kind: "book" }>;
-
-export function booked(
-  command: Extract<VisitCommand, { kind: "book" }>,
-  now: Date,
-): Refusal | Target {
+export function booked(command: Booking, now: Date): Refusal | Target {
   if (Date.parse(command.startsAt) <= now.getTime()) return refuse("appointment_in_past");
   return {
     ...UNTIMED,
@@ -52,19 +90,17 @@ export function booked(
   };
 }
 
-/** The visit as it was before its last change. A booking has no before: undone, it is cancelled. */
 function restored(visit: Visit, before: Visit | null, now: Date): Refusal | Target {
   if (undoUntil(visit, now.getTime()) === null) return refuse("undo_unavailable");
   if (before === null) {
     return { ...targetOf(visit), status: "cancelled", reason: "Booking undone" };
   }
-  // A request taken off the visit since stays off it.
   return { ...targetOf(before), requestId: visit.requestId };
 }
 
 export function changed(
   visit: Visit,
-  command: Existing,
+  command: Exclude<VisitCommand, Booking>,
   { before, now }: { readonly before: Visit | null; readonly now: Date },
 ): Refusal | Target {
   const current = targetOf(visit);

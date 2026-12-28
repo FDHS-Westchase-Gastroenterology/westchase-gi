@@ -18,11 +18,10 @@ import { DAY_MINUTES } from "@/platform/time/practice-clock";
 
 import {
   always,
-  forService,
+  forServices,
   fromTime,
   minutes,
-  schedulingParameters,
-  serviceType,
+  serviceTypes,
   timezone,
   toTime,
   WEEKDAY_CODES,
@@ -110,23 +109,16 @@ export const toOfficeSchedule = (
     resourceType: "Schedule",
     active: true,
     serviceCategory: [codeable(SYSTEM.scheduleUse, "office")],
-    ...(services.length === 0
-      ? {}
-      : { serviceType: services.map((service) => serviceType(service)) }),
+    ...serviceTypes(services),
     actor: [refTo("Location", officeId)],
     extension: [
       ...(current?.extension?.filter(({ url }) => url !== MEDPLUM.schedulingParameters) ?? []),
-      ...(services.length === 0
-        ? []
-        : [
-            schedulingParameters([
-              ...services.map((service) => forService(service)),
-              always,
-              minutes("bufferBefore", 0),
-              minutes("bufferAfter", 0),
-              { url: "slotCapacity", valuePositiveInt: OFFICE_CAPACITY },
-            ]),
-          ]),
+      ...forServices(services, [
+        always,
+        minutes("bufferBefore", 0),
+        minutes("bufferAfter", 0),
+        { url: "slotCapacity", valuePositiveInt: OFFICE_CAPACITY },
+      ]),
     ],
   };
 };

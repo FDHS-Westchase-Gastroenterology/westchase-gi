@@ -10,11 +10,11 @@ import type {
   SchedulingSettingsCommandInput,
   SettingsCommandOutcome,
 } from "@/domains/scheduling/contract/settings-contracts";
-import { readPractice } from "@/domains/scheduling/server/practice";
-import { SCHEDULING_SIGNING } from "@/domains/scheduling/server/signing";
-import { answerWithCode } from "@/platform/medplum/command";
+import { readPractice, SCHEDULING_SIGNING } from "@/domains/scheduling/server/practice";
+import { answerCommand, failed } from "@/platform/medplum/command";
 import type { CommandState, Decision } from "@/platform/medplum/command";
 import { intentOf } from "@/platform/medplum/command-signature";
+import type { CommandIntent } from "@/platform/medplum/command-signature";
 import type { Actor } from "@/platform/session/auth";
 import { practiceDate } from "@/platform/time/week-calendar";
 
@@ -38,7 +38,6 @@ type Command = z.output<typeof schedulingSettingsCommandInputSchema>["command"];
 export const settingsIntent = (actor: Pick<Actor, "id">, command: Command) =>
   intentOf(SCHEDULING_SIGNING, actor, command, "settings_command");
 
-/** Puts one change into the transaction, or says why it cannot be made. */
 function settle(state: SettingsState, command: Command): Promise<Settled> | Settled {
   switch (command.kind) {
     case "add_provider":
@@ -107,11 +106,9 @@ async function decide(
         before: loggedFacts(before),
         after: loggedFacts(after),
         ...(moved.length === 0 ? {} : { moved: moved.map(({ providerId }) => providerId) }),
-        // A visit type is several records, so the log names it by the id they share.
         ...(entity === "appointment_type" ? { type_id: id } : {}),
       },
     },
-    // A new record has no id until it is saved; the log takes it from what the change is about.
     facts: {
       entity,
       ...(before === null ? {} : { id }),
@@ -123,23 +120,57 @@ async function decide(
   };
 }
 
+interface AdminFailure {
+  readonly ok: false;
+  readonly code:
+    | "forbidden"
+    | "idempotency_conflict"
+    | "invalid_command"
+    | "pending"
+    | "unavailable";
+}
+
+/** Runs an admin-only scheduling command after schema validation. */
+export async function runAdminSchedulingCommand<
+  Input extends { readonly idempotencyKey: string },
+  Answer,
+>(
+  actor: Actor,
+  raw: unknown,
+  spec: {
+    readonly schema: z.ZodType<Input>;
+    readonly reply: z.ZodType<Answer>;
+    readonly intent: (parsed: Input) => CommandIntent;
+    readonly decide: (state: CommandState, parsed: Input) => Promise<Decision<Answer>>;
+  },
+): Promise<Answer | AdminFailure> {
+  const parsed = spec.schema.safeParse(raw);
+  if (!parsed.success) return failed("invalid_command");
+  return answerCommand<Answer | AdminFailure>(
+    {
+      identity: "scheduling",
+      family: "scheduling",
+      actor: { kind: "staff", id: actor.id },
+      key: parsed.data.idempotencyKey,
+      intent: spec.intent(parsed.data),
+      reply: spec.reply,
+      allow: (member) => member?.role === "admin",
+      refusals: { forbidden: failed("forbidden"), conflict: failed("idempotency_conflict") },
+      decide: async (state) => spec.decide(state, parsed.data),
+    },
+    { pending: failed("pending"), unavailable: failed("unavailable") },
+  );
+}
+
 /** Carries out one change to the practice's scheduling settings. Administrators only. */
 export async function executeSchedulingSettingsCommand(
   actor: Actor,
   input: Readonly<SchedulingSettingsCommandInput>,
 ): Promise<SettingsCommandOutcome> {
-  const parsed = schedulingSettingsCommandInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
-  const { idempotencyKey, command } = parsed.data;
-  return answerWithCode({
-    identity: "scheduling",
-    family: "scheduling",
-    actor: { kind: "staff", id: actor.id },
-    key: idempotencyKey,
-    intent: settingsIntent(actor, command),
+  return runAdminSchedulingCommand(actor, input, {
+    schema: schedulingSettingsCommandInputSchema,
     reply: settingsCommandOutcomeSchema,
-    allow: (member) => member?.role === "admin",
-    refusals: { forbidden: "forbidden", conflict: "idempotency_conflict" },
-    decide: async (state) => decide(state, command),
+    intent: ({ command }) => settingsIntent(actor, command),
+    decide: async (state, { command }) => decide(state, command),
   });
 }

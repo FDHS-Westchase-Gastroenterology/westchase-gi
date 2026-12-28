@@ -1,6 +1,10 @@
-import type { z } from "zod";
-
-import type { AppointmentCommandInput, appointmentStatusSchema } from "./commands";
+import type {
+  AppointmentCommandInput,
+  AppointmentStatus,
+  Named,
+  ScheduleReferenceType,
+} from "./commands";
+import type { AppointmentReadOutcome } from "./read-contracts";
 
 /* The week view's two click cards (issue #345; Figma section 08, H3 and
    H4): the appointment card, which reads one appointment and offers the
@@ -21,44 +25,40 @@ export type WeekBookCommand = Omit<
   "kind" | "requestVersion" | "sourceRequestId"
 >;
 
-export type WeekAppointmentStatus = z.output<typeof appointmentStatusSchema>;
+export type WeekAppointmentStatus = AppointmentStatus;
 
-export interface WeekAppointmentDetail {
+type ReadAppointment = Extract<AppointmentReadOutcome, { ok: true }>["appointment"];
+
+export type WeekAppointmentDetail = Pick<
+  ReadAppointment,
+  | "appointmentTypeId"
+  | "appointmentTypeName"
+  | "endsAt"
+  | "id"
+  | "locationId"
+  | "locationName"
+  | "patientId"
+  | "patientName"
+  | "patientPhone"
+  | "providerId"
+  | "providerName"
+  | "sourceRequestId"
+  | "startsAt"
+  | "status"
+  | "version"
+> & {
   readonly observedAt: string;
-  readonly id: string;
-  readonly version: string;
-  readonly patientId: string;
-  readonly providerId: string;
-  readonly locationId: string;
-  readonly appointmentTypeId: string;
-  /** The request it was booked from; the full-record sheet opens on it. */
-  readonly sourceRequestId: string | null;
-  readonly startsAt: string;
-  readonly endsAt: string;
-  readonly status: WeekAppointmentStatus;
-  readonly patientName: string;
-  readonly providerName: string;
-  readonly locationName: string;
-  readonly appointmentTypeName: string;
-  readonly patientPhone: string | null;
   /** Set while the request workflow manages the appointment: a reschedule
      or cancel then moves the request with it. */
   readonly requestVersion: string | null;
-}
+};
 
-export interface WeekPatient {
-  readonly id: string;
-  readonly name: string;
+export interface WeekPatient extends Named {
   readonly dateOfBirth: string | null;
 }
 
 /** A visit type the open-time card can book at a provider's open time. */
-export interface OpenTimeType {
-  readonly id: string;
-  readonly name: string;
-  readonly durationMinutes: number;
-  readonly version: string;
-}
+export type OpenTimeType = ScheduleReferenceType;
 
 export interface WeekRescheduleTimes {
   readonly date: string;

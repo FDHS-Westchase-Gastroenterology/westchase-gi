@@ -9,6 +9,7 @@ import type {
   AppointmentStatus,
   Named,
   ReadAt,
+  ScheduleReferenceType,
   SchedulingFailure,
   SchedulingReadOutcome,
   schedulingRequestSchema,
@@ -108,15 +109,9 @@ export type AppointmentAvailabilityOutcome = SchedulingReadOutcome<
 
 export const monthSchema = z.string().regex(/^2[01]\d{2}-(0[1-9]|1[0-2])$/);
 
-interface AppointmentTypeSummary extends VisitTiming {
-  readonly id: string;
-  readonly name: string;
-  readonly version: string;
-}
+type AppointmentTypeSummary = ScheduleReferenceType & VisitTiming;
 
-interface MonthSummaryProvider {
-  readonly id: string;
-  readonly name: string;
+interface MonthSummaryProvider extends Named {
   readonly locations: readonly string[];
   readonly open: number;
   readonly firstOpen: readonly string[];
@@ -189,16 +184,12 @@ export interface MonthAvailability extends ReadAt {
   readonly ok: true;
   readonly month: string;
   readonly appointmentType: AppointmentTypeSummary;
-  readonly locations: readonly {
-    readonly id: string;
-    readonly name: string;
+  readonly locations: readonly (Named & {
     readonly requestLocation: "tampa" | "lutz";
-  }[];
-  readonly providers: readonly {
-    readonly id: string;
-    readonly name: string;
+  })[];
+  readonly providers: readonly (Named & {
     readonly locations: readonly Named[];
-  }[];
+  })[];
   readonly days: readonly MonthAvailabilityDay[];
 }
 export type MonthAvailabilityOutcome = MonthAvailability | SchedulingFailure;

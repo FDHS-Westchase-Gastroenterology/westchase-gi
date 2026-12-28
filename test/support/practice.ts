@@ -9,7 +9,7 @@ import { readPractice } from "@/domains/scheduling/server/practice";
 import type { Practice } from "@/domains/scheduling/server/practice";
 import { executeSchedulingSettingsCommand } from "@/domains/scheduling/server/settings/command";
 import { executeAppointmentCommand } from "@/domains/scheduling/server/visits/command";
-import { readVisit } from "@/domains/scheduling/server/visits/visit-history";
+import { readVisit } from "@/domains/scheduling/server/visits/visit-read";
 import type { FhirReader } from "@/platform/medplum/search";
 
 import { seedScheduling, workweek } from "../../medplum/seeds/practice";

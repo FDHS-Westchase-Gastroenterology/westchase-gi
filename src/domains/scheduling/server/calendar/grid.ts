@@ -21,6 +21,7 @@ import {
   referenceType,
   visitsWith,
 } from "@/domains/scheduling/server/practice";
+import { failed } from "@/platform/medplum/command";
 import type { FhirReader } from "@/platform/medplum/search";
 import { readerOf } from "@/platform/session/answer-read";
 import { joined } from "@/platform/time/intervals";
@@ -28,8 +29,15 @@ import { datesBetween, isoAt } from "@/platform/time/practice-clock";
 import { PRACTICE_TIME_ZONE } from "@/platform/time/time";
 import { addDays, practiceDate } from "@/platform/time/week-calendar";
 
-import { blockOf, countsFor, openOn, refused, summaryOf, visitDate, workedOn } from "./grid-parts";
-import { readOpenings } from "./openings-read";
+import {
+  blockOf,
+  countsFor,
+  openOn,
+  readOpenings,
+  summaryOf,
+  visitDate,
+  workedOn,
+} from "./grid-parts";
 
 /* The Schedule's day and week: who works, who comes, and what is still open. */
 
@@ -46,9 +54,9 @@ async function assembleWeek(
   const providers = providerIds.flatMap((id) =>
     practice.providers.filter((provider) => provider.id === id && provider.active),
   );
-  if (providers.length !== providerIds.length) return refused("provider_unavailable");
+  if (providers.length !== providerIds.length) return failed("provider_unavailable");
   const reference = referenceType(practice.types);
-  if (reference === null) return refused("type_unavailable");
+  if (reference === null) return failed("type_unavailable");
   const dates = { first: weekStart, last: addDays(weekStart, 6) };
   const calendar = await readCalendar(reader, practice, dates, visitsWith(providerIds));
   const shown = calendar.visits.filter((visit) => {
@@ -97,7 +105,7 @@ async function assembleWeek(
 export const readWeek = readerOf({
   action: "schedule.week",
   input: weekScheduleInputSchema,
-  invalid: refused("invalid_command"),
+  invalid: failed("invalid_command"),
   assemble: assembleWeek,
   shows: ({ providers }) => ({
     count: providers
@@ -111,7 +119,7 @@ async function assembleDay(reader: FhirReader, date: string): Promise<DayOutcome
   const today = practiceDate(now);
   const practice = await readPractice(reader);
   const reference = referenceType(practice.types);
-  if (reference === null) return refused("type_unavailable");
+  if (reference === null) return failed("type_unavailable");
   const dates = { first: date, last: date };
   const calendar = await readCalendar(reader, practice, dates);
   const visits = calendar.visits.filter((visit) => visitDate(visit) === date);
@@ -167,7 +175,7 @@ async function assembleDay(reader: FhirReader, date: string): Promise<DayOutcome
 export const readDay = readerOf({
   action: "schedule.day",
   input: dayScheduleDateSchema,
-  invalid: refused("invalid_command"),
+  invalid: failed("invalid_command"),
   assemble: assembleDay,
   shows: ({ providers }) => ({
     count: providers.reduce((sum, { appointments }) => sum + appointments.length, 0),

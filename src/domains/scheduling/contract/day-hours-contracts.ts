@@ -6,7 +6,7 @@ import { z } from "zod";
 import { commandInput, countSchema, dateSchema, row, versionSchema } from "@/platform/contract";
 
 import { closeMinuteSchema, openMinuteSchema, schedulingFailureSchema } from "./commands";
-import type { AppointmentStatus, SchedulingFailure } from "./commands";
+import type { AppointmentStatus, DayWindow, Named, SchedulingFailure } from "./commands";
 import { settingsConflictSchema } from "./settings-contracts";
 import type { SettingsConflict } from "./settings-contracts";
 
@@ -18,7 +18,6 @@ const dayWindowSchema = z
   })
   .refine((window) => window.closeMinute > window.openMinute)
   .readonly();
-type DayWindow = z.output<typeof dayWindowSchema>;
 
 function windowsClash(windows: readonly DayWindow[]) {
   return windows.some((a, i) =>
@@ -93,15 +92,7 @@ export const dayHoursUndoOutcomeSchema = z.union([
 ]);
 export type DayHoursUndoOutcome = z.output<typeof dayHoursUndoOutcomeSchema>;
 
-interface DayHoursWindow {
-  readonly locationId: string;
-  readonly openMinute: number;
-  readonly closeMinute: number;
-}
-
-export interface DayHoursLocation {
-  readonly id: string;
-  readonly name: string;
+export interface DayHoursLocation extends Named {
   readonly openMinute: number | null;
   readonly closeMinute: number | null;
   readonly closed: boolean;
@@ -117,12 +108,10 @@ export interface DayHoursBooking {
   readonly patientListName: string | null;
 }
 
-export interface DayHoursProvider {
-  readonly id: string;
-  readonly name: string;
+export interface DayHoursProvider extends Named {
   readonly version: string;
-  readonly windows: readonly DayHoursWindow[];
-  readonly weekly: readonly DayHoursWindow[];
+  readonly windows: readonly DayWindow[];
+  readonly weekly: readonly DayWindow[];
   readonly homeLocationId: string | null;
   readonly usualWeekdays: readonly number[];
   readonly timeOff: readonly {

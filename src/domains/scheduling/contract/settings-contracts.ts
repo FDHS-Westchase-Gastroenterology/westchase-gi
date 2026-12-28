@@ -21,7 +21,15 @@ import {
   schedulingFailureSchema,
   weekdaySchema,
 } from "./commands";
-import type { AppointmentTypeIcon, ReadAt, SchedulingFailure, VisitTiming } from "./commands";
+import type {
+  AppointmentTypeIcon,
+  DayWindow,
+  Named,
+  ReadAt,
+  SchedulingFailure,
+  VisitTiming,
+  WeekdayWindow,
+} from "./commands";
 
 export const TIME_OFF_REASONS = ["personal", "conference", "holiday"] as const;
 export type TimeOffReason = (typeof TIME_OFF_REASONS)[number];
@@ -268,9 +276,7 @@ export const settingsCommandOutcomeSchema = z.union([
 ]);
 export type SettingsCommandOutcome = z.output<typeof settingsCommandOutcomeSchema>;
 
-export interface SettingsProvider {
-  readonly id: string;
-  readonly name: string;
+export interface SettingsProvider extends Named {
   readonly credentials: string | null;
   readonly bookable: boolean;
   readonly version: string;
@@ -278,16 +284,13 @@ export interface SettingsProvider {
   readonly hoursVersion: string;
   readonly typesVersion: string;
   readonly sortOrder: number;
-  readonly hours: readonly {
+  readonly hours: readonly (DayWindow & {
     readonly id: string;
-    readonly locationId: string;
     readonly weekday: number;
-    readonly openMinute: number;
-    readonly closeMinute: number;
     readonly validFrom: string;
     readonly validTo: string | null;
     readonly followsOffice: boolean;
-  }[];
+  })[];
   readonly timeOff: readonly {
     readonly id: string;
     readonly startsAt: string;
@@ -299,9 +302,7 @@ export interface SettingsProvider {
   readonly typeIds: readonly string[];
 }
 
-export interface SettingsType extends VisitTiming {
-  readonly id: string;
-  readonly name: string;
+export interface SettingsType extends Named, VisitTiming {
   readonly icon: AppointmentTypeIcon;
   readonly description: string | null;
   readonly active: boolean;
@@ -311,9 +312,7 @@ export interface SettingsType extends VisitTiming {
   readonly used: boolean;
 }
 
-export interface SettingsLocation {
-  readonly id: string;
-  readonly name: string;
+export interface SettingsLocation extends Named {
   readonly version: string;
   readonly detailsVersion: string;
   readonly street: string | null;
@@ -322,11 +321,7 @@ export interface SettingsLocation {
   readonly postal: string | null;
   readonly mapsQuery: string | null;
   readonly requestLocation: "tampa" | "lutz" | null;
-  readonly hours: readonly {
-    readonly weekday: number;
-    readonly openMinute: number;
-    readonly closeMinute: number;
-  }[];
+  readonly hours: readonly WeekdayWindow[];
   readonly closures: readonly {
     readonly id: string;
     readonly closedOn: string;
@@ -344,19 +339,15 @@ export interface SchedulingSettings extends ReadAt {
     readonly version: string;
   };
   readonly providers: readonly SettingsProvider[];
-  readonly retiredProviders: readonly {
-    readonly id: string;
-    readonly name: string;
+  readonly retiredProviders: readonly (Named & {
     readonly credentials: string | null;
     readonly profileVersion: string;
-  }[];
+  })[];
   readonly types: readonly SettingsType[];
   readonly locations: readonly SettingsLocation[];
-  readonly retiredLocations: readonly {
-    readonly id: string;
-    readonly name: string;
+  readonly retiredLocations: readonly (Named & {
     readonly detailsVersion: string;
-  }[];
+  })[];
   readonly needsNewTime: readonly NeedsNewTime[];
 }
 

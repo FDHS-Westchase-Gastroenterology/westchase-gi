@@ -9,16 +9,10 @@ import type {
   AppointmentTypeIcon,
   Named,
   ReadAt,
+  ScheduleReferenceType,
   SchedulingFailure,
   SchedulingReadOutcome,
 } from "./commands";
-
-interface ScheduleReferenceType {
-  readonly id: string;
-  readonly name: string;
-  readonly durationMinutes: number;
-  readonly version: string;
-}
 
 interface WeekAppointment {
   readonly id: string;
@@ -53,9 +47,7 @@ export interface WeekDay {
   readonly openCount: number | null;
 }
 
-interface WeekProvider {
-  readonly id: string;
-  readonly name: string;
+interface WeekProvider extends Named {
   readonly days: readonly WeekDay[];
 }
 
@@ -86,9 +78,7 @@ export type WeekProviderOutcome = SchedulingReadOutcome<{
 }>;
 export type RememberWeekProviderOutcome = SchedulingReadOutcome<{ readonly providerId: string }>;
 
-export interface DayProvider {
-  readonly id: string;
-  readonly name: string;
+export interface DayProvider extends Named {
   readonly bookable: boolean;
   readonly working: readonly (WeekRange & {
     readonly locationId: string;

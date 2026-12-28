@@ -96,6 +96,14 @@ export const serviceType = (service: Service): CodeableConcept => ({
   ],
 });
 
+export const serviceTypes = (services: readonly Service[]) =>
+  services.length === 0 ? {} : { serviceType: services.map((service) => serviceType(service)) };
+
+export const forServices = (services: readonly Service[], extra: readonly Extension[]) =>
+  services.length === 0
+    ? []
+    : [schedulingParameters([...services.map((service) => forService(service)), ...extra])];
+
 /** The type and office a service's code names, or null for the code an office's services share. */
 export function serviceIn(
   concept: CodeableConcept,

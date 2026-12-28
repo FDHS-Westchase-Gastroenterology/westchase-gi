@@ -27,6 +27,23 @@ export interface Named {
   readonly name: string;
 }
 
+export interface ScheduleReferenceType extends Named {
+  readonly durationMinutes: number;
+  readonly version: string;
+}
+
+export interface DayWindow {
+  readonly locationId: string;
+  readonly openMinute: number;
+  readonly closeMinute: number;
+}
+
+export interface WeekdayWindow {
+  readonly weekday: number;
+  readonly openMinute: number;
+  readonly closeMinute: number;
+}
+
 /** When a read of the calendar was made, by the practice's clock. */
 export interface ReadAt {
   readonly observedAt: string;

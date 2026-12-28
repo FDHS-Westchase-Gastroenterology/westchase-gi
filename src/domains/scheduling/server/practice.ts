@@ -1,11 +1,15 @@
 import "server-only";
 
+import type { OpenTimeType } from "@/domains/scheduling/contract/appointment-card";
+import type { Named, SchedulingReadOutcome } from "@/domains/scheduling/contract/commands";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import type { Location, Patient, Practitioner, Schedule, Stored } from "@/platform/medplum/fhir";
 import { idFrom } from "@/platform/medplum/fhir";
 import { IDENTIFIER, PRACTICE, SYSTEM } from "@/platform/medplum/names";
 import { token } from "@/platform/medplum/search";
 import type { FhirReader, SearchParams } from "@/platform/medplum/search";
+import { answerRead } from "@/platform/session/answer-read";
+import type { Actor } from "@/platform/session/auth";
 import { DAY_MS, dayEnd, dayStart, isoAt, MINUTE_MS } from "@/platform/time/practice-clock";
 
 import type { Hours } from "./model";
@@ -275,3 +279,64 @@ function shownName(patient: Stored<Patient>): string {
   if (text === undefined) throw new MedplumFailure("integrity");
   return text;
 }
+
+/** Every scheduling command signs under one label and tells its kind apart by `action`. */
+export const SCHEDULING_SIGNING = { label: "scheduling-command" } as const;
+
+const readPracticeAs = async <Result extends object>(
+  actor: Pick<Actor, "id">,
+  action: string,
+  project: (practice: Practice) => Result,
+  reader?: FhirReader,
+): Promise<SchedulingReadOutcome<Result>> =>
+  answerRead(actor, {
+    action,
+    reader,
+    assemble: async (fhir) => ({ ok: true, ...project(await readPractice(fhir)) }),
+    shows: () => null,
+  });
+
+const toChoices = (items: readonly Named[]) => items.map(({ id, name }) => ({ id, name }));
+
+export const readProviderChoices = async (actor: Pick<Actor, "id">, reader?: FhirReader) =>
+  readPracticeAs(
+    actor,
+    "schedule.providers",
+    ({ providers }) => ({
+      items: toChoices(inNameOrder(providers.filter(({ active }) => active))),
+    }),
+    reader,
+  );
+
+export const readTypeChoices = async (actor: Pick<Actor, "id">, reader?: FhirReader) =>
+  readPracticeAs(
+    actor,
+    "schedule.types",
+    ({ types }) => ({ items: toChoices(inOrder(types.filter(({ active }) => active))) }),
+    reader,
+  );
+
+/** Active visit types a provider offers, for the open-time booking card (no PHI or visit reads). */
+export const readProviderTypes = async (
+  actor: Pick<Actor, "id">,
+  providerId: string,
+  reader?: FhirReader,
+): Promise<SchedulingReadOutcome<{ readonly types: readonly OpenTimeType[] }>> =>
+  readPracticeAs(
+    actor,
+    "schedule.provider_types",
+    ({ providers, types }) => {
+      const offered = new Set(providers.find(({ id }) => id === providerId)?.typeIds ?? []);
+      return {
+        types: inOrder(
+          types.filter(({ id, active, archived }) => active && !archived && offered.has(id)),
+        ).map(({ id, name, durationMinutes, version }) => ({
+          id,
+          name,
+          durationMinutes,
+          version: String(version),
+        })),
+      };
+    },
+    reader,
+  );

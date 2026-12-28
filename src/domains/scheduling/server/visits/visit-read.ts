@@ -7,12 +7,13 @@ import type {
   Appointment,
   AppointmentReadOutcome,
 } from "@/domains/scheduling/contract/read-contracts";
-import { refused } from "@/domains/scheduling/server/calendar/grid-parts";
 import { heldBy } from "@/domains/scheduling/server/discovery";
 import { known, readPractice } from "@/domains/scheduling/server/practice";
+import { fromAppointment } from "@/domains/scheduling/server/records/visit-record";
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
 import { authorEmail, readStaffDirectory } from "@/domains/staff/server/staff-directory";
 import type { StaffDirectory } from "@/domains/staff/server/staff-directory";
+import { failed } from "@/platform/medplum/command";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import type { FhirReader } from "@/platform/medplum/search";
 import { answerRead } from "@/platform/session/answer-read";
@@ -20,7 +21,24 @@ import type { Actor } from "@/platform/session/auth";
 import { isoAt } from "@/platform/time/practice-clock";
 
 import { requestAnswer } from "./coordination";
-import { readVisit, readVisitChanges, undoUntil } from "./visit-history";
+import { undoUntil } from "./target";
+
+/** One visit as it is now, or null when there is none with this id. */
+export async function readVisit(reader: FhirReader, id: string): Promise<Visit | null> {
+  const appointment = await reader.read("Appointment", id);
+  return appointment === null ? null : fromAppointment(appointment);
+}
+
+/** What each command on a visit left, newest first (first record of each version is the change). */
+export async function readVisitChanges(reader: FhirReader, id: string): Promise<readonly Visit[]> {
+  const records = await reader.history("Appointment", id);
+  const changes = new Map<number, Visit>();
+  for (const record of records) {
+    const visit = fromAppointment(record);
+    changes.set(visit.version, visit);
+  }
+  return [...changes.values()].toSorted((a, b) => b.version - a.version);
+}
 
 /* One visit as its card shows it: what it is, what was done to it, and whether the last of that
    can still be taken back. */
@@ -108,7 +126,7 @@ function undoFor(visit: Visit, request: StoredRequest | null, now: number): Answ
 async function assemble(reader: FhirReader, id: string): Promise<AppointmentReadOutcome> {
   const now = new Date();
   const visit = await readVisit(reader, id);
-  if (visit === null) return refused("not_found");
+  if (visit === null) return failed("not_found");
   const [practice, stored, request, changes, staff] = await Promise.all([
     readPractice(reader),
     reader.read("Patient", visit.patientId),

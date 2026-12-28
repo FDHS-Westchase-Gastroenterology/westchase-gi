@@ -11,12 +11,11 @@ import type {
   SchedulingCommandOutcome,
 } from "@/domains/scheduling/contract/commands";
 import { heldBy } from "@/domains/scheduling/server/discovery";
-import { readPractice } from "@/domains/scheduling/server/practice";
+import { readPractice, SCHEDULING_SIGNING } from "@/domains/scheduling/server/practice";
 import type { Practice } from "@/domains/scheduling/server/practice";
 import { reservationSlots } from "@/domains/scheduling/server/records/calendar-slots";
 import type { Visit, VisitRecord } from "@/domains/scheduling/server/records/visit-record";
 import { toAppointment } from "@/domains/scheduling/server/records/visit-record";
-import { SCHEDULING_SIGNING } from "@/domains/scheduling/server/signing";
 import { asJsonObject, asJsonString } from "@/platform/json";
 import type { JsonObject } from "@/platform/json";
 import { connectAs } from "@/platform/medplum/clients";
@@ -34,11 +33,9 @@ import { coordinate, coordinateUndo, requestAfter, requestAnswer } from "./coord
 import type { Coordination, MovedRequest } from "./coordination";
 import { reserve } from "./reservation";
 import type { Reservation } from "./reservation";
-import { booked, changed } from "./target";
-import type { Target } from "./target";
-import { resolved } from "./visit-command";
-import type { Booking, VisitCommand, VisitIntent } from "./visit-command";
-import { readVisit, readVisitChanges } from "./visit-history";
+import { booked, changed, resolved } from "./target";
+import type { Booking, Target, VisitCommand, VisitIntent } from "./target";
+import { readVisit, readVisitChanges } from "./visit-read";
 
 /* Everything staff do to a visit. The visit, the time it holds, the request it was booked from,
    the receipt and the audit event are saved together or not at all. */

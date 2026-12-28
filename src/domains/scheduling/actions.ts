@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requireRole } from "@/platform/session/auth";
+import type { Actor } from "@/platform/session/auth";
 
 import type {
   OpenTimeType,
@@ -25,10 +26,10 @@ import type {
   SettingsCommandOutcome,
 } from "./contract/settings-contracts";
 import { saveWeekProvider } from "./server/calendar/week-provider";
+import { readProviderTypes } from "./server/practice";
 import { executeSchedulingSettingsCommand } from "./server/settings/command";
 import { executeDayHoursCommand, undoDayHoursChange } from "./server/settings/day-hours";
 import { readDayHours } from "./server/settings/day-hours-read";
-import { readSchedulingSettings } from "./server/settings/settings-read";
 import {
   canPlaceAppointment as checkPlacement,
   readAvailability,
@@ -36,33 +37,48 @@ import {
 import { executeAppointmentCommand } from "./server/visits/command";
 import { readAppointment } from "./server/visits/visit-read";
 
-/* The Schedule's server side: the remembered provider, the appointment
-   card's read and commands, the open-time card's booking, Reschedule's day
-   of starts (issue #345), one day's hours, and the scheduling settings
-   (issue #352). Each returns an outcome rather than throwing, so a throw on
-   the client is only ever the transport. Every one goes through the
-   scheduling service, which checks the actor and re-checks every start. A command
-   whose answer was lost comes back as `pending`: sending it again under the same key is safe and
-   answers what became of it. */
+/* The Schedule's server actions: every action checks the actor via requireRole and returns a
+   typed outcome rather than throwing. */
 
 interface Failure {
   readonly ok: false;
   readonly code: SchedulingFailureCode;
 }
 
+const withStaff = async <Answer>(run: (session: Actor) => Promise<Answer>): Promise<Answer> =>
+  run(await requireRole("staff", { unauthenticated: "throw" }));
+
+const withAdmin = async <Answer>(
+  run: (session: Actor) => Promise<Answer>,
+): Promise<Answer | Failure> =>
+  withStaff(async (session) =>
+    session.role === "admin" ? run(session) : { ok: false, code: "forbidden" },
+  );
+
+const withAdminWrite = async <Answer extends { readonly ok: boolean; readonly dryRun?: boolean }>(
+  run: (session: Actor) => Promise<Answer>,
+): Promise<Answer | Failure> =>
+  withAdmin(async (session) => {
+    const outcome = await run(session);
+    if (outcome.ok && outcome.dryRun !== true) {
+      revalidatePath("/admin/settings", "layout");
+      changed();
+    }
+    return outcome;
+  });
+
 function changed() {
   revalidatePath("/admin/schedule");
   revalidatePath("/admin");
 }
 
-/** Remember the single provider staff last picked. A failed write never
-   blocks the view: the next visit falls back to the first active one. */
 export async function rememberWeekProvider(
   providerId: string,
 ): Promise<{ readonly ok: true } | Failure> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
-  const outcome = await saveWeekProvider(session, providerId);
-  return outcome.ok ? { ok: true } : { ok: false, code: outcome.code };
+  return withStaff(async (session) => {
+    const outcome = await saveWeekProvider(session, providerId);
+    return outcome.ok ? { ok: true } : { ok: false, code: outcome.code };
+  });
 }
 
 export type WeekAppointmentOutcome =
@@ -70,47 +86,41 @@ export type WeekAppointmentOutcome =
   | Failure;
 
 export async function readWeekAppointment(id: string): Promise<WeekAppointmentOutcome> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
-  const read = await readAppointment(session, id);
-  if (!read.ok) return { ok: false, code: read.code };
-  const { appointment, request } = read;
-  return {
-    ok: true,
-    detail: {
-      observedAt: read.observedAt,
-      id: appointment.id,
-      version: appointment.version,
-      patientId: appointment.patientId,
-      providerId: appointment.providerId,
-      locationId: appointment.locationId,
-      appointmentTypeId: appointment.appointmentTypeId,
-      sourceRequestId: appointment.sourceRequestId,
-      startsAt: appointment.startsAt,
-      endsAt: appointment.endsAt,
-      status: appointment.status,
-      patientName: appointment.patientName,
-      providerName: appointment.providerName,
-      locationName: appointment.locationName,
-      appointmentTypeName: appointment.appointmentTypeName,
-      patientPhone: appointment.patientPhone,
-      /* The request moves with the appointment only while the workflow
-         manages it; then a reschedule or cancel carries its version. */
-      requestVersion:
-        appointment.requestWorkflowManaged && request !== null ? request.version : null,
-    },
-  };
+  return withStaff(async (session) => {
+    const read = await readAppointment(session, id);
+    if (!read.ok) return { ok: false, code: read.code };
+    const { appointment: a, request } = read;
+    return {
+      ok: true,
+      detail: {
+        observedAt: read.observedAt,
+        id: a.id,
+        version: a.version,
+        patientId: a.patientId,
+        providerId: a.providerId,
+        locationId: a.locationId,
+        appointmentTypeId: a.appointmentTypeId,
+        sourceRequestId: a.sourceRequestId,
+        startsAt: a.startsAt,
+        endsAt: a.endsAt,
+        status: a.status,
+        patientName: a.patientName,
+        providerName: a.providerName,
+        locationName: a.locationName,
+        appointmentTypeName: a.appointmentTypeName,
+        patientPhone: a.patientPhone,
+        requestVersion: a.requestWorkflowManaged && request !== null ? request.version : null,
+      },
+    };
+  });
 }
 
-/** The request a request-linked command moved: where it went, which the
-   cancel toast says, and its new version, which that command's Undo sends. */
-export interface WeekCommandRequest {
+interface WeekCommandRequest {
   readonly state: string;
   readonly version: string;
   readonly callAgainAt: string | null;
 }
 
-/** A command that lands names the appointment and its new version, which
-   is what Undo sends back. */
 export type WeekCommandOutcome =
   | {
       readonly ok: true;
@@ -135,13 +145,13 @@ function landed(outcome: SchedulingCommandOutcome): WeekCommandOutcome {
   };
 }
 
-async function runAppointmentCommand(
+const runAppointmentCommand = async (
   idempotencyKey: string,
   command: Parameters<typeof executeAppointmentCommand>[1]["command"],
-): Promise<WeekCommandOutcome> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
-  return landed(await executeAppointmentCommand(session, { idempotencyKey, command }));
-}
+): Promise<WeekCommandOutcome> =>
+  withStaff(async (session) =>
+    landed(await executeAppointmentCommand(session, { idempotencyKey, command })),
+  );
 
 export async function weekAppointmentCommand(
   input: Readonly<{ idempotencyKey: string; command: WeekAppointmentCommand }>,
@@ -151,51 +161,28 @@ export async function weekAppointmentCommand(
 
 type WeekRescheduleOutcome = { readonly ok: true; readonly times: WeekRescheduleTimes } | Failure;
 
-/** One day's open starts for moving an appointment: its own provider and
-   office, keeping its booked duration. */
 export async function readRescheduleTimes(
   input: Readonly<{ appointmentId: string; providerId: string; locationId: string; date: string }>,
 ): Promise<WeekRescheduleOutcome> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
-  const read = await readAvailability(session, {
-    providerId: input.providerId,
-    locationId: input.locationId,
-    date: input.date,
-    appointmentTypeId: null,
-    appointmentId: input.appointmentId,
+  return withStaff(async (session) => {
+    const read = await readAvailability(session, { ...input, appointmentTypeId: null });
+    if (!read.ok) return { ok: false, code: read.code };
+    return {
+      ok: true,
+      times: {
+        date: read.date,
+        slots: read.slots.map(({ startsAt, time }) => ({ startsAt, time })),
+      },
+    };
   });
-  if (!read.ok) return { ok: false, code: read.code };
-  return {
-    ok: true,
-    times: {
-      date: read.date,
-      slots: read.slots.map((slot) => ({ startsAt: slot.startsAt, time: slot.time })),
-    },
-  };
 }
 
 type OpenTimeTypesOutcome =
   | { readonly ok: true; readonly types: readonly OpenTimeType[] }
   | Failure;
 
-/** The visit types a provider takes, for the open-time card's choice. Only
-   the types leave the settings read: it also carries patient names. */
 export async function readOpenTimeTypes(providerId: string): Promise<OpenTimeTypesOutcome> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
-  const settings = await readSchedulingSettings(session);
-  if (!settings.ok) return { ok: false, code: settings.code };
-  return {
-    ok: true,
-    types: settings.types
-      .filter((type) => type.active && type.providerIds.includes(providerId))
-      .toSorted((a, b) => a.sortOrder - b.sortOrder)
-      .map((type) => ({
-        id: type.id,
-        name: type.name,
-        durationMinutes: type.durationMinutes,
-        version: type.version,
-      })),
-  };
+  return withStaff(async (session) => readProviderTypes(session, providerId));
 }
 
 export type OpenTimeFitOutcome =
@@ -208,8 +195,6 @@ export type OpenTimeFitOutcome =
     }
   | Failure;
 
-/** Whether one open start still fits a chosen visit type, and when it
-   ends; when it does not, the next start that does. */
 export async function readOpenTimeFit(
   input: Readonly<{
     providerId: string;
@@ -219,25 +204,20 @@ export async function readOpenTimeFit(
     startsAt: string;
   }>,
 ): Promise<OpenTimeFitOutcome> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
-  const read = await readAvailability(session, {
-    providerId: input.providerId,
-    locationId: input.locationId,
-    date: input.date,
-    appointmentTypeId: input.appointmentTypeId,
-    appointmentId: null,
+  return withStaff(async (session) => {
+    const read = await readAvailability(session, { ...input, appointmentId: null });
+    if (!read.ok) return { ok: false, code: read.code };
+    const at = Date.parse(input.startsAt);
+    const match = read.slots.find((slot) => Date.parse(slot.startsAt) === at);
+    const next = read.slots.find((slot) => Date.parse(slot.startsAt) > at);
+    return {
+      ok: true,
+      fits: match !== undefined,
+      endsAt: match?.endsAt ?? null,
+      expectedTypeVersion: read.expectedTypeVersion,
+      next: next === undefined ? null : { startsAt: next.startsAt, time: next.time },
+    };
   });
-  if (!read.ok) return { ok: false, code: read.code };
-  const at = Date.parse(input.startsAt);
-  const match = read.slots.find((slot) => Date.parse(slot.startsAt) === at);
-  const next = read.slots.find((slot) => Date.parse(slot.startsAt) > at);
-  return {
-    ok: true,
-    fits: match !== undefined,
-    endsAt: match?.endsAt ?? null,
-    expectedTypeVersion: read.expectedTypeVersion,
-    next: next === undefined ? null : { startsAt: next.startsAt, time: next.time },
-  };
 }
 
 export async function bookOpenTime(
@@ -251,9 +231,6 @@ export async function bookOpenTime(
   });
 }
 
-/** Undo the appointment's latest change: the server reverts it only while
-   it is still the latest and under 15 minutes old, and otherwise refuses
-   with undo_unavailable. */
 export async function undoAppointmentChange(
   input: Readonly<{
     idempotencyKey: string;
@@ -276,14 +253,10 @@ type CanPlaceAnswer =
       readonly ok: true;
       readonly placeable: false;
       readonly refusal: PlacementRefusal;
-      /** The appointment already holding the time, when the refusal is slot_booked. */
       readonly conflictId: string | null;
     }
   | Failure;
 
-/** Whether a dragged appointment can land on one provider, location and
-   start. The Day view asks once per destination while the card is over it;
-   Reschedule still checks every rule when the card drops. */
 export async function canPlaceAppointment(
   input: Readonly<{
     appointmentId: string;
@@ -292,59 +265,33 @@ export async function canPlaceAppointment(
     startsAt: string;
   }>,
 ): Promise<CanPlaceAnswer> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
-  const read = await checkPlacement(session, input);
-  if (!read.ok) return { ok: false, code: read.code };
-  return read.placeable
-    ? { ok: true, placeable: true }
-    : { ok: true, placeable: false, refusal: read.refusal, conflictId: read.conflictId ?? null };
-}
-
-/* The Settings window's Schedule group (issue #352) applies each change as it is made. One
-   action carries every granular command: the settings command validates and signs it, and applies
-   the admin gate, the version check and the conflict scan as it saves. A staff member who reaches
-   this endpoint is refused here and again there. */
-
-function settingsChanged() {
-  revalidatePath("/admin/settings", "layout");
-  revalidatePath("/admin/schedule");
-  revalidatePath("/admin");
+  return withStaff(async (session) => {
+    const read = await checkPlacement(session, input);
+    if (!read.ok) return { ok: false, code: read.code };
+    return read.placeable
+      ? { ok: true, placeable: true }
+      : { ok: true, placeable: false, refusal: read.refusal, conflictId: read.conflictId ?? null };
+  });
 }
 
 export async function applySettingsCommand(
   input: Readonly<SchedulingSettingsCommandInput>,
 ): Promise<SettingsCommandOutcome> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
-  if (session.role !== "admin") return { ok: false, code: "forbidden" };
-  const outcome = await executeSchedulingSettingsCommand(session, input);
-  // A dry run only reads the bookings a change would cover.
-  if (outcome.ok && outcome.dryRun !== true) settingsChanged();
-  return outcome;
+  return withAdminWrite(async (session) => executeSchedulingSettingsCommand(session, input));
 }
 
 export async function readDayHoursFor(date: string): Promise<DayHoursOutcome> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
-  if (session.role !== "admin") return { ok: false, code: "forbidden" };
-  return readDayHours(session, date);
+  return withAdmin(async (session) => readDayHours(session, date));
 }
 
 export async function setDayHours(
   input: Readonly<DayHoursCommandInput>,
 ): Promise<DayHoursCommandOutcome> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
-  if (session.role !== "admin") return { ok: false, code: "forbidden" };
-  const outcome = await executeDayHoursCommand(session, input);
-  // A dry run only answers what the change would do.
-  if (outcome.ok && !outcome.dryRun) settingsChanged();
-  return outcome;
+  return withAdminWrite(async (session) => executeDayHoursCommand(session, input));
 }
 
 export async function undoDayHours(
   input: Readonly<DayHoursUndoInput>,
 ): Promise<DayHoursUndoOutcome> {
-  const session = await requireRole("staff", { unauthenticated: "throw" });
-  if (session.role !== "admin") return { ok: false, code: "forbidden" };
-  const outcome = await undoDayHoursChange(session, input);
-  if (outcome.ok) settingsChanged();
-  return outcome;
+  return withAdminWrite(async (session) => undoDayHoursChange(session, input));
 }
