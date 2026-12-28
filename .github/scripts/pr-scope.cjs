@@ -41,8 +41,13 @@ function createFileScope({ flag, patterns, verb, matchPhrase, skipWhen, report }
       return result(true, `${context.eventName} runs always ${verb}`);
     }
     if (skipWhen !== undefined) {
-      const skippedReason = await skipWhen({ github, context });
-      if (skippedReason !== null) return result(false, skippedReason);
+      try {
+        const skippedReason = await skipWhen({ github, context });
+        if (skippedReason !== null) return result(false, skippedReason);
+      } catch (error) {
+        const status = error?.status ? ` (HTTP ${error.status})` : "";
+        return result(true, `skip eligibility could not be checked${status}`);
+      }
     }
     try {
       const { number, changed_files: expectedCount } = context.payload.pull_request;

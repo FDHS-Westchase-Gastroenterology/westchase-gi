@@ -251,9 +251,9 @@ export function generateDemoData({ seed, now, staff: identities, profile = "full
       updated_at: iso(a.updated_at),
     })),
     patient_billing_entries: entries.map(({ at, ...e }) => ({
-      service_date: null,
-      payment_method: null,
       ...e,
+      service_date: e.service_date ?? null,
+      payment_method: e.payment_method ?? null,
       actor_id: operator.id,
       actor_email: operator.email,
       occurred_at: iso(at),

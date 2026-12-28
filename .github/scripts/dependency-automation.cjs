@@ -172,17 +172,29 @@ function evaluateGate(checkRuns, statuses, { production = false } = {}) {
   };
 }
 
+const MAX_GATE_PAGES = 100;
+const hasNextLink = (headers) =>
+  typeof headers?.link === "string" && /;\s*rel="next"/u.test(headers.link);
+
 // Every page of what GitHub lists for a commit. Automerge itself posts many
 // Merge-next runs onto main; a single page can hide the quality/react-doctor/
 // Production gates that pause the queue.
 async function listAllPages(list, field, request) {
   const found = [];
-  for (let page = 1; ; page += 1) {
-    const { data } = await list({ ...request, per_page: 100, page });
-    const rows = data[field] || [];
+  for (let page = 1; page <= MAX_GATE_PAGES; page += 1) {
+    const { data, headers } = await list({ ...request, per_page: 100, page });
+    const rows = data?.[field];
+    if (!Array.isArray(rows)) {
+      throw new Error(`Unexpected GitHub ${field} response on page ${page}`);
+    }
     found.push(...rows);
-    if (rows.length < 100) return found;
+    if (headers && typeof headers.link === "string") {
+      if (!hasNextLink(headers)) return found;
+    } else if (rows.length < 100) {
+      return found;
+    }
   }
+  throw new Error(`GitHub ${field} pagination exceeded ${MAX_GATE_PAGES} pages`);
 }
 
 const listAllCommitStatuses = (github, owner, repo, sha) =>

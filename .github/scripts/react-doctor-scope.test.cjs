@@ -86,6 +86,14 @@ test("a fast-passed pull request posts a Skipped React Doctor commit status", as
   assert.equal(request.statuses[0].sha, "abc123");
 });
 
+test("a scanned pull request does not post a Skipped React Doctor commit status", async () => {
+  const { core, written } = fakeCore();
+  const request = pullRequest(listed("src/app/page.tsx"));
+  await run({ ...request, core });
+  assert.deepEqual(written.outputs, { should_scan: "true" });
+  assert.equal(request.statuses.length, 0);
+});
+
 test("the workflow keeps react-doctor always reporting with no path filter", () => {
   const triggers = section(workflow, "on");
   assert.doesNotMatch(triggers, /paths(?:-ignore)?:/u);

@@ -90,6 +90,12 @@ function fakeGitHub({ pulls = [], mainChecks, onSleep = () => {}, mergeError } =
       calls.push({ name, ...args });
       return { data: effect(args) };
     };
+  const boundRecord = (receiver, name, effect = () => ({})) =>
+    async function (args) {
+      assert.equal(this, receiver, `${name} must be called as a method on its Octokit client`);
+      calls.push({ name, ...args });
+      return { data: effect(args) };
+    };
   const read = (name) => record(name);
   const pageOf = (list = [], { per_page: size, page }) =>
     list.slice((page - 1) * size, page * size);
@@ -99,6 +105,25 @@ function fakeGitHub({ pulls = [], mainChecks, onSleep = () => {}, mergeError } =
     listCommits: ({ pull_number: number }) => find(number).commits,
   };
   const listMethods = Object.fromEntries(Object.keys(lists).map((name) => [name, read(name)]));
+  const checksApi = {};
+  checksApi.listForRef = boundRecord(checksApi, "listChecks", (args) => ({
+    check_runs: pageOf(world.checks[args.ref], args),
+  }));
+  const reposApi = {
+    getBranch: record("getMain", () => ({ commit: { sha: world.mainSha } })),
+    compareCommitsWithBasehead: record("compare", ({ basehead }) => ({
+      ahead_by: pulls.find(({ head }) => basehead.startsWith(`${head.sha}...`)).behind ? 1 : 0,
+    })),
+    createCommitStatus: record("status", ({ sha, context, state, description }) => {
+      world.statuses[sha] = [
+        ...(world.statuses[sha] || []).filter((status) => status.context !== context),
+        { context, state, description },
+      ];
+    }),
+  };
+  reposApi.getCombinedStatusForRef = boundRecord(reposApi, "listStatuses", (args) => ({
+    statuses: pageOf(world.statuses[args.ref], args),
+  }));
 
   world.github = {
     paginate: async (method, args) => {
@@ -108,11 +133,7 @@ function fakeGitHub({ pulls = [], mainChecks, onSleep = () => {}, mergeError } =
     },
     rest: {
       actions: { createWorkflowDispatch: record("dispatch") },
-      checks: {
-        listForRef: record("listChecks", (args) => ({
-          check_runs: pageOf(world.checks[args.ref], args),
-        })),
-      },
+      checks: checksApi,
       issues: {
         addLabels: record("addLabels", ({ issue_number: number, labels }) => {
           find(number).labels.push(...labels.map((name) => ({ name })));
@@ -138,21 +159,7 @@ function fakeGitHub({ pulls = [], mainChecks, onSleep = () => {}, mergeError } =
           return { merged: true, sha: world.mainSha };
         }),
       },
-      repos: {
-        getBranch: record("getMain", () => ({ commit: { sha: world.mainSha } })),
-        getCombinedStatusForRef: record("listStatuses", (args) => ({
-          statuses: pageOf(world.statuses[args.ref], args),
-        })),
-        compareCommitsWithBasehead: record("compare", ({ basehead }) => ({
-          ahead_by: pulls.find(({ head }) => basehead.startsWith(`${head.sha}...`)).behind ? 1 : 0,
-        })),
-        createCommitStatus: record("status", ({ sha, context, state, description }) => {
-          world.statuses[sha] = [
-            ...(world.statuses[sha] || []).filter((status) => status.context !== context),
-            { context, state, description },
-          ];
-        }),
-      },
+      repos: reposApi,
     },
   };
   world.clock = {
@@ -376,6 +383,56 @@ test("a failure on the second page of checks or statuses still stops the merge",
         world.messages,
       );
   }
+});
+
+test("gate pagination handles exact-100 boundaries, Link headers, page-2 errors, and malformed pages", async () => {
+  // Exact 100 items on page 1 followed by empty page 2 terminates cleanly and merges.
+  const exact100 = [
+    ...passingChecks(HEAD_CHECKS),
+    ...passingChecks(Array.from({ length: 100 - HEAD_CHECKS.length }, (_, i) => `run-${i}`)),
+  ];
+  const boundary = fakeGitHub({ pulls: [update(1, { checks: exact100 })] });
+  await boundary.run();
+  assert.equal(boundary.named("merge").length, 1);
+  assert.equal(boundary.named("listChecks").filter((call) => call.ref === "head-1").length, 2);
+
+  // A short non-final page with a Link rel="next" header still reads page 2 and sees its failure.
+  const linked = fakeGitHub({ pulls: [update(1)] });
+  const failedCheck = { name: "quality", status: "completed", conclusion: "failure", app: ACTIONS };
+  const others = passingChecks(HEAD_CHECKS.filter((name) => name !== "quality"));
+  linked.github.rest.checks.listForRef = async ({ ref, page }) => {
+    if (ref !== "head-1") return { data: { check_runs: linked.checks[ref] } };
+    return page === 1
+      ? {
+          data: { check_runs: others },
+          headers: { link: '<https://api.github.com/next?page=2>; rel="next"' },
+        }
+      : {
+          data: { check_runs: [failedCheck] },
+          headers: { link: '<https://api.github.com/prev?page=1>; rel="prev"' },
+        };
+  };
+  await linked.run();
+  assert.equal(linked.named("merge").length, 0);
+  assert.ok(linked.messages.some((text) => /quality=failure/u.test(text)));
+
+  // An API failure on page 2 rejects instead of treating page 1 as complete.
+  const page2Error = fakeGitHub({ pulls: [update(1, { checks: exact100 })] });
+  const baseList = page2Error.github.rest.checks.listForRef;
+  page2Error.github.rest.checks.listForRef = async function (args) {
+    if (args.ref === "head-1" && args.page === 2) {
+      throw Object.assign(new Error("rate limited"), { status: 429 });
+    }
+    return baseList.call(this, args);
+  };
+  await assert.rejects(() => page2Error.run(), /rate limited/u);
+  assert.equal(page2Error.named("merge").length, 0);
+
+  // A malformed response without the expected array fails closed.
+  const malformed = fakeGitHub({ pulls: [update(1)] });
+  malformed.github.rest.checks.listForRef = async () => ({ data: {} });
+  await assert.rejects(() => malformed.run(), /Unexpected GitHub check_runs response/u);
+  assert.equal(malformed.named("merge").length, 0);
 });
 
 test("a required check counts only when GitHub Actions ran it", async (t) => {

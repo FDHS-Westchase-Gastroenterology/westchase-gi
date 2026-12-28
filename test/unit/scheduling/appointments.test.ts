@@ -213,7 +213,12 @@ void describe("visits", () => {
     );
     assert.equal((await slots()).length, 3);
     assert.equal((await book({ ...first, patientId: sam })).ok, true);
-    const stale = await cancelVisit(practice, id);
+    const stale = await send({
+      kind: "cancel",
+      id,
+      expectedVersion: "1",
+      reason: "No longer needed",
+    });
     assert.deepEqual(stale, { ok: false, code: "stale_version", currentVersion: "2" });
   });
 

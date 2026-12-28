@@ -121,16 +121,20 @@ export async function addPlace(practice: Pick<TestPractice, "change" | "tampaId"
 /** What a request's record card sends to book its visit, for nine o'clock on Wednesday. */
 export async function cardBooking(
   { read }: Pick<TestPractice, "read">,
-  place: Awaited<ReturnType<typeof addPlace>>,
+  { locationId, appointmentTypeId, providerId }: Awaited<ReturnType<typeof addPlace>>,
   requestId: string,
 ): Promise<CardBooking> {
   const { types } = await read();
+  const type = types.find(({ id }) => id === appointmentTypeId);
+  if (type === undefined) throw new Error(`Unknown appointment type: ${appointmentTypeId}`);
   return {
     idempotencyKey: randomUUID(),
     command: {
-      ...place,
+      locationId,
+      appointmentTypeId,
+      providerId,
       patientId: null,
-      expectedTypeVersion: String(types[0].version),
+      expectedTypeVersion: String(type.version),
       start: { date: "2027-01-06", time: "09:00" },
       sourceRequestId: requestId,
       requestVersion: "1",
@@ -142,7 +146,8 @@ export async function cardBooking(
 export const bookEvery = async (
   { change, configurationId: id }: Pick<TestPractice, "change" | "configurationId">,
   minutes: number,
-) => change({ kind: "set_booking_interval", id, expectedVersion: "1", minutes });
+  expectedVersion = "1",
+) => change({ kind: "set_booking_interval", id, expectedVersion, minutes });
 
 /** Registers a patient and returns their id. */
 export async function addPatient(
@@ -195,8 +200,16 @@ export async function bookVisit(practice: TestPractice, wanted: Wanted): Promise
 }
 
 /** Cancels a visit nobody has changed since it was booked. */
-export const cancelVisit = async (practice: Pick<TestPractice, "admin">, id: string) =>
-  visitCommand(practice, { kind: "cancel", id, expectedVersion: "1", reason: "No longer needed" });
+export async function cancelVisit(practice: Pick<TestPractice, "admin">, id: string) {
+  const saved = await visitCommand(practice, {
+    kind: "cancel",
+    id,
+    expectedVersion: "1",
+    reason: "No longer needed",
+  });
+  if (!saved.ok) throw new Error(`The visit was not cancelled: ${saved.code}`);
+  return saved;
+}
 
 /** A visit as it is stored. */
 export async function visitWith({ reader }: Pick<TestPractice, "reader">, id: string) {

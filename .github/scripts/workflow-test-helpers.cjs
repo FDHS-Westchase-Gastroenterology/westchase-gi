@@ -91,10 +91,11 @@ function pullRequest(files, changedFiles = files.length) {
 /** The pull request that ships a trunk, `behind` commits short of its base. */
 function trunkPullRequest({
   behind = 0,
+  files = listed("src/proxy.ts"),
   headRepo = "owner/repo",
   ref = PUSH_BUILT_BRANCHES[0],
 } = {}) {
-  const request = pullRequest(listed("src/proxy.ts"));
+  const request = pullRequest(files);
   const compared = [];
   request.context.payload.pull_request.head = {
     ref,
