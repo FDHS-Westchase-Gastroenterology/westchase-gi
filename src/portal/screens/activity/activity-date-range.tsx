@@ -6,7 +6,7 @@ import { Check, ChevronDown } from "@/design/icons";
 import { RangeCalendar } from "@/design/ui/calendar-pickers";
 import { Popover, PopoverContent, PopoverTrigger } from "@/design/ui/popover";
 import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
-import { addDays, calendarFormat, shortDate } from "@/platform/time/week-calendar";
+import { addDays, calendarFormat, noon, shortDate } from "@/platform/time/week-calendar";
 
 /* The Activity log's date filter (issue #357; Figma 511:8877): a pull-down
    whose popover holds the common spans on the left and a month on the
@@ -19,19 +19,11 @@ import { addDays, calendarFormat, shortDate } from "@/platform/time/week-calenda
 
 type Range = Readonly<{ from?: string; to?: string }>;
 
-function dayToUtc(day: string): Date {
-  return new Date(`${day}T00:00:00Z`);
-}
-
-function utcToDay(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 function lastMonth(today: string): Range {
-  const date = dayToUtc(today);
+  const date = noon(today);
   const first = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - 1, 1));
   const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 0));
-  return { from: utcToDay(first), to: utcToDay(last) };
+  return { from: first.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10) };
 }
 
 const PRESETS: readonly (readonly [id: string, label: string, range: (today: string) => Range])[] =
@@ -65,7 +57,7 @@ function activityRangeLabel(range: Range, today: string): string {
   if (from === undefined || to === undefined) return "Any date";
   if (from === to) return monthDay(from);
   if (from.slice(0, 7) === to.slice(0, 7)) {
-    return `${monthDay(from)} – ${String(dayToUtc(to).getUTCDate())}`;
+    return `${monthDay(from)} – ${String(noon(to).getUTCDate())}`;
   }
   return `${monthDay(from)} – ${monthDay(to)}`;
 }
@@ -73,8 +65,7 @@ function activityRangeLabel(range: Range, today: string): string {
 /** The popover's footer: "Mon, Sep 14 – Wed, Sep 16 · 3 days". */
 function rangeReadout(range: Range): string {
   if (range.from === undefined || range.to === undefined) return "Every day the log holds";
-  const days =
-    Math.round((dayToUtc(range.to).getTime() - dayToUtc(range.from).getTime()) / 86_400_000) + 1;
+  const days = Math.round((noon(range.to).getTime() - noon(range.from).getTime()) / 86_400_000) + 1;
   const from = shortDate(range.from);
   if (days === 1) return `${from} · 1 day`;
   return `${from} – ${shortDate(range.to)} · ${String(days)} days`;

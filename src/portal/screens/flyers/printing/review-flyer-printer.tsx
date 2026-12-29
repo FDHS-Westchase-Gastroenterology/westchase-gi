@@ -2,10 +2,6 @@
 
 import Image from "next/image";
 
-import {
-  PortalFeedbackMessage,
-  PortalFeedbackProvider,
-} from "@/portal/parts/shell/feedback/portal-feedback";
 import { FlyerCard } from "@/portal/screens/flyers/cards/flyer-card";
 import { assetUrl, flyerCodeFile } from "@/portal/screens/flyers/review-flyers";
 import type {
@@ -14,7 +10,7 @@ import type {
   ReviewTargetKey,
 } from "@/portal/screens/flyers/review-flyers";
 
-import { FEEDBACK_SOURCE, usePrintMarks } from "./flyer-output";
+import { FlyerFeedbackMessage, FlyerFeedbackProvider, usePrintMarks } from "./flyer-output";
 import { PrintSeveralMenu } from "./print-several-menu";
 
 import "@/portal/screens/flyers/review-flyers.css";
@@ -117,7 +113,7 @@ function ReviewFlyerPrinterBody({
           <PrintSeveralMenu flyers={printable.map(({ flyer }) => flyer)} />
         </header>
 
-        <PortalFeedbackMessage source={FEEDBACK_SOURCE} testId="review-flyer-output-feedback" />
+        <FlyerFeedbackMessage />
 
         <section className="wgi-flyers-grid" aria-label="Review flyers">
           {flyers.map((flyer) => (
@@ -140,8 +136,8 @@ export function ReviewFlyerPrinter({
   files,
 }: Readonly<{ flyers: readonly ReviewFlyer[]; files: ReviewFlyerFiles }>) {
   return (
-    <PortalFeedbackProvider>
+    <FlyerFeedbackProvider>
       <ReviewFlyerPrinterBody flyers={flyers} files={files} />
-    </PortalFeedbackProvider>
+    </FlyerFeedbackProvider>
   );
 }

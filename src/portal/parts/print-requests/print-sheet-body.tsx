@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, RefObject } from "react";
 
+import { fast } from "@/design/motion";
 import { Button } from "@/design/ui/button";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { Checkbox, CheckboxGroup } from "@/design/ui/checkbox";
@@ -25,17 +26,59 @@ import {
 import { useFilterEditing } from "@/portal/parts/request-filters/use-filter-editing";
 
 import { PrintPreview, usePreviewRead } from "./print-preview";
-import { chosenBefore, isPrintable, oldestFirst, useShownRows } from "./print-rows";
 
 import "./print-requests.css";
 import "@/portal/parts/request-filters/request-filters.css";
 
 /* What the Print sheet holds: its own filters over Home's lines, the table
    of what will print, the highlighted row's page, and the footer that
-   prints it (issue #332, P1–P4). Mounted fresh on every open, so every
-   open starts from Home's filters and remembers nothing. */
+   prints it (issue #332, P1–P4). */
 
 type Line = Readonly<HomeLine>;
+
+const LEAVE_MS = fast.duration * 1000;
+const isPrintable = (chosen: number) => chosen > 0 && chosen <= PRINT_ID_LIMIT;
+const oldestFirst = (a: Line, b: Line) => a.createdAtMs - b.createdAtMs || a.id.localeCompare(b.id);
+const chosenBefore = (chosen: readonly Line[], line: Line) =>
+  chosen.filter((other) => oldestFirst(other, line) < 0).length;
+
+function useShownRows(rows: readonly Line[]) {
+  const [shown, setShown] = useState<{
+    readonly rows: readonly Line[];
+    readonly arriving: ReadonlySet<string>;
+    readonly leaving: readonly Line[];
+  }>({ rows, arriving: new Set(), leaving: [] });
+  if (shown.rows !== rows) {
+    const next = new Set(rows.map((line) => line.id));
+    const before = new Set(shown.rows.map((line) => line.id));
+    const gone = new Map<string, Line>();
+    for (const line of [...shown.leaving, ...shown.rows]) {
+      if (!next.has(line.id)) gone.set(line.id, line);
+    }
+    setShown({
+      rows,
+      arriving: new Set(rows.filter((line) => !before.has(line.id)).map((line) => line.id)),
+      leaving: [...gone.values()],
+    });
+  }
+  const hasLeavers = shown.leaving.length > 0;
+  useEffect(() => {
+    if (!hasLeavers) return undefined;
+    const timer = setTimeout(() => {
+      setShown((current) => ({ ...current, leaving: [] }));
+    }, LEAVE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [hasLeavers, shown.rows]);
+
+  const display = useMemo(
+    () => [...shown.rows, ...shown.leaving].toSorted(oldestFirst),
+    [shown.rows, shown.leaving],
+  );
+  const leaving = useMemo(() => new Set(shown.leaving.map((line) => line.id)), [shown.leaving]);
+  return { display, arriving: shown.arriving, leaving };
+}
 
 /* Keys belong to the sheet everywhere but where they already mean
    something: the filter bar and its popovers, and anything typed into. */

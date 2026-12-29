@@ -8,7 +8,6 @@ import { formatStatusList } from "@/domains/requests/contract/print-selection";
 import type { PacketChoice } from "@/domains/requests/contract/print-selection";
 import type { FullRecord } from "@/domains/requests/contract/record";
 import { practiceFormat } from "@/platform/time/week-calendar";
-import { PortalFeedbackProvider } from "@/portal/parts/shell/feedback/portal-feedback";
 import { PortalPageHeader } from "@/portal/parts/shell/portal-page-header";
 
 import { PrintPacketControls } from "./print-controls";
@@ -163,7 +162,7 @@ export function PrintPacket({
   }
 
   return (
-    <PortalFeedbackProvider>
+    <>
       <div className="print-hide">
         <PortalPageHeader
           back={{ href: "/admin", label: "Back to Home" }}
@@ -211,6 +210,6 @@ export function PrintPacket({
         </p>
         <PacketQueueLink newOnly={newOnly} />
       </div>
-    </PortalFeedbackProvider>
+    </>
   );
 }

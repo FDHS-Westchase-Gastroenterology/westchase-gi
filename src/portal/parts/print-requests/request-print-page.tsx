@@ -1,7 +1,6 @@
 import { STATUS_WORDS } from "@/domains/requests/contract/filters";
 import {
   CLOSURE_REASON_LABELS,
-  CONTACT_OUTCOME_LABELS,
   formatPhoneForDisplay,
   localeLabel,
   LOCATION_LABELS,
@@ -12,33 +11,14 @@ import type { FullRecord } from "@/domains/requests/contract/record";
 import { presentationStatus } from "@/domains/requests/contract/workflow";
 import { cardDay } from "@/platform/time/week-calendar";
 import {
-  actorLabel,
   exactTimeLabel,
-  historyEvent,
   originLabel,
-  undoneAttemptIds,
+  recordSections,
 } from "@/portal/parts/request-record/record-sections";
 
 import "./request-print-page.css";
 
-/* One printed request: a US Letter call sheet drawn from the full record.
-   The print route stacks one per request, the record's own print button
-   prints one, and the Print sheet previews one, so there is one paper.
-   No hooks and no client directive: it renders wherever it is imported. */
-
-interface PrintedNote {
-  readonly id: string;
-  readonly text: string;
-  readonly byline: string;
-}
-
-interface PrintedHistoryRow {
-  readonly id: string;
-  readonly day: string;
-  readonly event: string;
-  readonly who: string | null;
-  readonly undone: boolean;
-}
+/* One printed request: a US Letter call sheet drawn from the full record. */
 
 const THIS_CALL_OUTCOMES = [
   OUTCOME_HISTORY_LABELS.booked,
@@ -94,52 +74,7 @@ function standingLine(record: FullRecord, attempts: number): string {
 }
 
 function printedPage(record: FullRecord) {
-  const isUndoneAttempt = undoneAttemptIds(record.history);
-  let attempts = 0;
-  const notes: PrintedNote[] = [];
-  const history: PrintedHistoryRow[] = [];
-
-  for (const entry of record.history) {
-    if (entry.kind === "note") {
-      const text = entry.text.trim();
-      if (text !== "") {
-        notes.push({
-          id: entry.id,
-          text,
-          byline: `${actorLabel(record.actorNames, entry.actor)} · ${exactTimeLabel(entry.at)}`,
-        });
-      }
-      continue;
-    }
-    if (entry.kind === "contact_attempt") {
-      const undone = isUndoneAttempt(entry.id);
-      if (!undone) attempts += 1;
-      const next =
-        entry.callAgainAt !== null && entry.callAgainAt !== ""
-          ? ` · call again ${cardDay(entry.callAgainAt)}`
-          : " · no call-again day";
-      history.push({
-        id: entry.id,
-        day: cardDay(entry.at),
-        event: `${CONTACT_OUTCOME_LABELS[entry.outcome]}${next}`,
-        who: actorLabel(record.actorNames, entry.actor),
-        undone,
-      });
-      continue;
-    }
-    if (entry.kind !== "contact_completed" && entry.kind !== "transition" && entry.kind !== "undo")
-      continue;
-    const event = historyEvent(entry);
-    if (event === null) continue;
-    history.push({
-      id: entry.id,
-      day: cardDay(entry.at),
-      event: event.text,
-      who: actorLabel(record.actorNames, entry.actor),
-      undone: "undone" in entry && entry.undone,
-    });
-  }
-
+  const { attempts, notes, printedHistory: history } = recordSections(record);
   const email = record.email?.trim() ?? "";
   const message = record.message?.trim() ?? "";
   return {

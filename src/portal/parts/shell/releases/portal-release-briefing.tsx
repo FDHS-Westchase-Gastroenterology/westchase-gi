@@ -2,17 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  createContext,
-  startTransition,
-  use,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import type { ComponentProps } from "react";
+import { createContext, startTransition, use, useEffect, useMemo, useRef, useState } from "react";
+import type { ComponentProps, CSSProperties, ReactNode, RefObject } from "react";
 
 import { ArrowRight, ChevronDown, X } from "@/design/icons";
 import { Button, PlainButton } from "@/design/ui/button";
@@ -30,28 +21,18 @@ import { PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract";
 import type { PortalReleaseState as PortalReleaseViewState } from "@/domains/releases/contract";
 import type { PortalReleaseStep } from "@/domains/releases/server/release-briefing";
 
-interface PortalNavigator {
-  push: (href: string) => void;
-}
-
 interface PortalReleaseContextValue {
-  available: boolean;
-  announcementVisible: boolean;
-  homeOpen: boolean;
-  quickOpen: boolean;
-  quickMotion: boolean;
-  firstOpenMotion: boolean;
-  actionPending: boolean;
-  guidePending: boolean;
-  actionError: string | null;
-  quickButtonRef: React.RefObject<HTMLButtonElement | null>;
-  openHome: (animate: boolean) => void;
-  /** `refocus` when the summary was closed from inside it, so focus needs somewhere to go. */
-  dismiss: (refocus: boolean) => void;
-  acknowledge: () => void;
-  hide: () => void;
-  openQuick: (animate: boolean) => void;
-  openGuide: (navigator: Readonly<PortalNavigator>) => void;
+  readonly available: boolean;
+  readonly announcementVisible: boolean;
+  readonly panel: Readonly<{ kind: "home" | "quick"; animate: boolean }> | null;
+  readonly busy: "action" | "guide" | null;
+  readonly actionError: string | null;
+  readonly quickButtonRef: RefObject<HTMLButtonElement | null>;
+  readonly openPanel: (kind: "home" | "quick", animate: boolean) => void;
+  readonly dismiss: (refocus: boolean) => void;
+  readonly acknowledge: () => void;
+  readonly hide: () => void;
+  readonly openGuide: () => void;
 }
 
 const OPEN_NOT_SAVED =
@@ -61,9 +42,7 @@ const PortalReleaseContext = createContext<PortalReleaseContextValue | null>(nul
 
 function usePortalRelease(): PortalReleaseContextValue {
   const context = use(PortalReleaseContext);
-  if (!context) {
-    throw new Error("Portal release briefing must be rendered inside its provider.");
-  }
+  if (!context) throw new Error("Portal release briefing must be rendered inside its provider.");
   return context;
 }
 
@@ -72,24 +51,21 @@ export function PortalReleaseProvider({
   eligible,
   initialState,
 }: Readonly<{
-  children: React.ReactNode;
+  children: ReactNode;
   eligible: boolean;
   initialState: PortalReleaseViewState;
 }>) {
   const pathname = usePathname();
+  const router = useRouter();
   const [available, setAvailable] = useState(initialState.status === "available");
-  const [homeOpen, setHomeOpen] = useState(false);
-  const [quickOpen, setQuickOpen] = useState(false);
-  const [quickMotion, setQuickMotion] = useState(true);
-  const [firstOpenMotion, setFirstOpenMotion] = useState(true);
+  const [panel, setPanel] = useState<PortalReleaseContextValue["panel"]>(null);
   const [hidden, setHidden] = useState(
-    initialState.status === "hidden" ||
+    !eligible ||
+      initialState.status === "hidden" ||
       initialState.status === "expired" ||
-      initialState.status === "unavailable" ||
-      !eligible,
+      initialState.status === "unavailable",
   );
-  const [actionPending, setActionPending] = useState(false);
-  const [guidePending, setGuidePending] = useState(false);
+  const [busy, setBusy] = useState<"action" | "guide" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const quickButtonRef = useRef<HTMLButtonElement>(null);
   const previousPathname = useRef(pathname);
@@ -98,151 +74,94 @@ export function PortalReleaseProvider({
     if (previousPathname.current === pathname) return undefined;
     previousPathname.current = pathname;
     const frame = requestAnimationFrame(() => {
-      setQuickOpen(false);
-      if (pathname !== "/admin") setHomeOpen(false);
+      setPanel((current) =>
+        current === null || current.kind === "quick" || pathname !== "/admin" ? null : current,
+      );
     });
     return () => {
       cancelAnimationFrame(frame);
     };
   }, [pathname]);
 
-  const runAction = useCallback(
-    (step: PortalReleaseStep, failureMessage: string, settled?: (ok: boolean) => void) => {
+  const value = useMemo<PortalReleaseContextValue>(() => {
+    function runAction(
+      step: PortalReleaseStep,
+      failureMessage: string,
+      settled?: (ok: boolean) => void,
+    ) {
       setActionError(null);
       startTransition(async () => {
-        let ok = false;
-        try {
-          ok = (await recordPortalReleaseAction(step, PORTAL_RELEASE_BRIEFING.id)).ok;
-        } catch {
-          ok = false;
-        }
+        const ok = await recordPortalReleaseAction(step, PORTAL_RELEASE_BRIEFING.id).then(
+          (result) => result.ok,
+          () => false,
+        );
         setActionError(ok ? null : failureMessage);
         settled?.(ok);
       });
-    },
-    [],
-  );
+    }
 
-  const closePanels = useCallback(() => {
-    setHomeOpen(false);
-    setQuickOpen(false);
-  }, []);
-
-  const dismiss = useCallback(
-    (refocus: boolean) => {
-      closePanels();
-      runAction("dismiss", "The summary closed, but the portal could not record that dismissal.");
-      if (refocus) requestAnimationFrame(() => quickButtonRef.current?.focus());
-    },
-    [closePanels, runAction],
-  );
-
-  const commitPreference = useCallback(
-    (step: PortalReleaseStep, failureMessage: string, onSuccess: () => void) => {
-      setActionPending(true);
+    function commitPreference(
+      step: PortalReleaseStep,
+      failureMessage: string,
+      onSuccess: () => void,
+    ) {
+      setBusy("action");
       runAction(step, failureMessage, (ok) => {
-        setActionPending(false);
+        setBusy(null);
         if (!ok) return;
-        closePanels();
+        setPanel(null);
         onSuccess();
       });
-    },
-    [closePanels, runAction],
-  );
+    }
 
-  const openHome = useCallback(
-    (animate: boolean) => {
-      setFirstOpenMotion(animate);
-      setAvailable(true);
-      setHomeOpen(true);
-      runAction("open", OPEN_NOT_SAVED);
-    },
-    [runAction],
-  );
-
-  const acknowledge = useCallback(() => {
-    commitPreference(
-      "acknowledge",
-      "The portal could not save that preference. The update will stay available so nothing is lost.",
-      () => {
-        requestAnimationFrame(() => quickButtonRef.current?.focus());
-      },
-    );
-  }, [commitPreference]);
-
-  const hide = useCallback(() => {
-    commitPreference(
-      "hide",
-      "The portal could not hide the update. It will remain available so the preference is not misrepresented.",
-      () => {
-        setHidden(true);
-      },
-    );
-  }, [commitPreference]);
-
-  const openQuick = useCallback(
-    (animate: boolean) => {
-      setQuickMotion(animate);
-      setQuickOpen(true);
-      runAction("open", OPEN_NOT_SAVED);
-    },
-    [runAction],
-  );
-
-  const openGuide = useCallback(
-    (navigator: Readonly<PortalNavigator>) => {
-      setGuidePending(true);
-      runAction(
-        "guide",
-        "The guide is opening, but the portal could not record that selection.",
-        () => {
-          setGuidePending(false);
-          navigator.push(PORTAL_RELEASE_BRIEFING.guideHref);
-        },
-      );
-    },
-    [runAction],
-  );
-
-  const value = useMemo<PortalReleaseContextValue>(
-    () => ({
+    return {
       available: available && !hidden,
       announcementVisible: eligible && initialState.status === "unseen" && !available && !hidden,
-      homeOpen,
-      quickOpen,
-      quickMotion,
-      firstOpenMotion,
-      actionPending,
-      guidePending,
+      panel,
+      busy,
       actionError,
       quickButtonRef,
-      openHome,
-      dismiss,
-      acknowledge,
-      hide,
-      openQuick,
-      openGuide,
-    }),
-    [
-      acknowledge,
-      actionError,
-      actionPending,
-      available,
-      dismiss,
-      eligible,
-      firstOpenMotion,
-      guidePending,
-      hidden,
-      hide,
-      homeOpen,
-      initialState.status,
-      openGuide,
-      openHome,
-      openQuick,
-      quickMotion,
-      quickOpen,
-    ],
-  );
+      openPanel(kind, animate) {
+        if (kind === "home") setAvailable(true);
+        setPanel({ kind, animate });
+        runAction("open", OPEN_NOT_SAVED);
+      },
+      dismiss(refocus) {
+        setPanel(null);
+        runAction("dismiss", "The summary closed, but the portal could not record that dismissal.");
+        if (refocus) requestAnimationFrame(() => quickButtonRef.current?.focus());
+      },
+      acknowledge() {
+        commitPreference(
+          "acknowledge",
+          "The portal could not save that preference. The update will stay available so nothing is lost.",
+          () => {
+            requestAnimationFrame(() => quickButtonRef.current?.focus());
+          },
+        );
+      },
+      hide() {
+        commitPreference(
+          "hide",
+          "The portal could not hide the update. It will remain available so the preference is not misrepresented.",
+          () => {
+            setHidden(true);
+          },
+        );
+      },
+      openGuide() {
+        setBusy("guide");
+        runAction(
+          "guide",
+          "The guide is opening, but the portal could not record that selection.",
+          () => {
+            setBusy(null);
+            router.push(PORTAL_RELEASE_BRIEFING.guideHref);
+          },
+        );
+      },
+    };
+  }, [actionError, available, busy, eligible, hidden, initialState.status, panel, router]);
 
   return (
     <PortalReleaseContext value={value}>
@@ -290,14 +209,13 @@ const RELEASE_HIGHLIGHTS = [
   ["Work from the top.", "New requests and due call-agains rise. Scheduled requests stay visible."],
 ] as const;
 
-/* The summary itself, laid over the page from `anchor` so the queue never moves. */
 function ReleaseSummary({
   anchor,
   finalFocus,
 }: Readonly<Pick<ComponentProps<typeof PopoverContent>, "anchor" | "finalFocus">>) {
-  const router = useRouter();
-  const { acknowledge, actionError, actionPending, guidePending, hide, openGuide } =
-    usePortalRelease();
+  const { acknowledge, actionError, busy, hide, openGuide } = usePortalRelease();
+  const actionPending = busy === "action";
+  const guidePending = busy === "guide";
 
   return (
     <PopoverContent
@@ -325,13 +243,14 @@ function ReleaseSummary({
 
       <dl className="mt-5 divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
         {RELEASE_HIGHLIGHTS.map(([term, detail], index) => {
-          const releaseRowStyle: React.CSSProperties = {};
-          Object.assign(releaseRowStyle, { "--release-row": String(index) });
+          const style: CSSProperties & Record<`--${string}`, string> = {
+            "--release-row": String(index),
+          };
           return (
             <div
               key={term}
               className="release-summary__row grid gap-1 py-3 sm:grid-cols-[10rem_1fr] sm:gap-4"
-              style={releaseRowStyle}
+              style={style}
             >
               <dt className="font-black text-[var(--color-ink)]">{term}</dt>
               <dd className="text-[0.92rem] leading-relaxed text-[var(--color-body)]">{detail}</dd>
@@ -359,14 +278,7 @@ function ReleaseSummary({
           Open Home
           <ArrowRight className="h-4 w-4" />
         </Link>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            openGuide(router);
-          }}
-          disabled={guidePending}
-        >
+        <Button type="button" variant="outline" onClick={openGuide} disabled={guidePending}>
           {guidePending ? "Opening guide…" : "See the 2-minute guide"}
         </Button>
         <PlainButton
@@ -389,14 +301,12 @@ function ReleaseSummary({
   );
 }
 
-/** Closing by pressing or moving elsewhere leaves focus where the person put it. */
-function wasClosedFromInside(details: Readonly<ChangeDetails<PopoverOpenChangeReason>>): boolean {
-  return details.reason !== "outside-press" && details.reason !== "focus-out";
-}
+const wasClosedFromInside = (details: Readonly<ChangeDetails<PopoverOpenChangeReason>>) =>
+  details.reason !== "outside-press" && details.reason !== "focus-out";
 
 export function PortalReleaseHomeAnnouncement() {
-  const { dismiss, firstOpenMotion, homeOpen, openHome, announcementVisible } = usePortalRelease();
-
+  const { dismiss, openPanel, panel, announcementVisible } = usePortalRelease();
+  const homeOpen = panel?.kind === "home";
   if (!announcementVisible && !homeOpen) return null;
 
   return (
@@ -420,15 +330,14 @@ export function PortalReleaseHomeAnnouncement() {
         <Popover
           open={homeOpen}
           onOpenChange={(open, details) => {
-            if (open) openHome(details.source !== "keyboard");
+            if (open) openPanel("home", details.source !== "keyboard");
             else dismiss(wasClosedFromInside(details));
           }}
         >
           <PopoverTrigger className="release-open-button min-h-12">
-            <ReleaseSignal animate={firstOpenMotion} resolved={homeOpen} />
+            <ReleaseSignal animate={panel?.animate ?? true} resolved={homeOpen} />
             <span>See what changed</span>
           </PopoverTrigger>
-          {/* The announcement goes with its summary; `dismiss` sends focus to the quick reference. */}
           <ReleaseSummary anchor=".portal-release-home" finalFocus="none" />
         </Popover>
       </div>
@@ -437,11 +346,10 @@ export function PortalReleaseHomeAnnouncement() {
 }
 
 export function PortalReleaseUtility() {
-  const { available, dismiss, homeOpen, quickMotion, quickButtonRef, quickOpen, openQuick } =
-    usePortalRelease();
+  const { available, dismiss, openPanel, panel, quickButtonRef } = usePortalRelease();
   const pathname = usePathname();
-
-  if (!available || (pathname === "/admin" && homeOpen)) return null;
+  const quickOpen = panel?.kind === "quick";
+  if (!available || (pathname === "/admin" && panel?.kind === "home")) return null;
 
   return (
     <aside
@@ -453,13 +361,13 @@ export function PortalReleaseUtility() {
         <Popover
           open={quickOpen}
           onOpenChange={(open, details) => {
-            if (open) openQuick(details.source !== "keyboard");
+            if (open) openPanel("quick", details.source !== "keyboard");
             else dismiss(wasClosedFromInside(details));
           }}
         >
           <PopoverTrigger
             ref={quickButtonRef}
-            data-animate={quickMotion}
+            data-animate={quickOpen ? panel.animate : true}
             className="release-quick-button"
           >
             <ReleaseSignal animate={false} resolved compact />

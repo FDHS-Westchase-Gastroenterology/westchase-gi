@@ -195,9 +195,19 @@ export interface LatestNote {
   readonly byline: string;
 }
 
+export interface PrintedHistoryRow {
+  readonly id: string;
+  readonly day: string;
+  readonly event: string;
+  readonly who: string | null;
+  readonly undone: boolean;
+}
+
 export interface RecordSections {
   readonly attempts: number;
   readonly latestNote: LatestNote | null;
+  readonly notes: readonly LatestNote[];
+  readonly printedHistory: readonly PrintedHistoryRow[];
   readonly days: readonly HistoryDay[];
   readonly rowCount: number;
 }
@@ -330,19 +340,51 @@ export function undoneAttemptIds(history: readonly HistoryEntry[]): (id: string)
 
 export function recordSections(record: FullRecord): RecordSections {
   let attempts = 0;
-  let latestNote: LatestNote | null = null;
+  const notes: LatestNote[] = [];
+  const printedHistory: PrintedHistoryRow[] = [];
   const days: { key: string; label: string; rows: HistoryRow[] }[] = [];
   let rowCount = 0;
   const isUndoneAttempt = undoneAttemptIds(record.history);
 
   for (const entry of record.history) {
-    if (entry.kind === "contact_attempt" && !isUndoneAttempt(entry.id)) attempts += 1;
-    if (entry.kind === "note" && latestNote === null) {
-      latestNote = {
+    if (entry.kind === "note") {
+      const text = entry.text.trim();
+      if (text !== "") {
+        notes.push({
+          id: entry.id,
+          text,
+          byline: byline(record.actorNames, entry.actor, entry.at),
+        });
+      }
+    } else if (entry.kind === "contact_attempt") {
+      const undone = isUndoneAttempt(entry.id);
+      if (!undone) attempts += 1;
+      const next =
+        entry.callAgainAt !== null && entry.callAgainAt !== ""
+          ? ` · call again ${cardDay(entry.callAgainAt)}`
+          : " · no call-again day";
+      printedHistory.push({
         id: entry.id,
-        text: entry.text.trim(),
-        byline: byline(record.actorNames, entry.actor, entry.at),
-      };
+        day: cardDay(entry.at),
+        event: `${CONTACT_OUTCOME_LABELS[entry.outcome]}${next}`,
+        who: actorLabel(record.actorNames, entry.actor),
+        undone,
+      });
+    } else if (
+      entry.kind === "contact_completed" ||
+      entry.kind === "transition" ||
+      entry.kind === "undo"
+    ) {
+      const event = historyEvent(entry);
+      if (event !== null) {
+        printedHistory.push({
+          id: entry.id,
+          day: cardDay(entry.at),
+          event: event.text,
+          who: actorLabel(record.actorNames, entry.actor),
+          undone: "undone" in entry && entry.undone,
+        });
+      }
     }
     const row = rowFor(entry, record, isUndoneAttempt);
     if (row === null) continue;
@@ -353,7 +395,7 @@ export function recordSections(record: FullRecord): RecordSections {
     rowCount += 1;
   }
 
-  return { attempts, latestNote, days, rowCount };
+  return { attempts, latestNote: notes.at(0) ?? null, notes, printedHistory, days, rowCount };
 }
 
 export function attemptsLabel(attempts: number): string | null {

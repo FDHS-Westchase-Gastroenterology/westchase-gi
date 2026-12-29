@@ -1,6 +1,4 @@
-/* The audit record's sentences (issue #357): one audited action as the plain words the Activity
-   log reads after the actor's name. activity-model.ts phrases every log row and hands audit rows
-   here. Storage codes stay in the Technical record. Browser-safe. */
+/* The audit record's sentences (issue #357): one audited action as plain words after the actor's name. Browser-safe. */
 
 import type { ActivityRow } from "@/domains/activity/contract/activity-contracts";
 import {
@@ -9,6 +7,7 @@ import {
   followUpShortLabel,
   stateLabel,
 } from "@/domains/requests/contract/format";
+import { requestCount } from "@/domains/requests/contract/home-line";
 import {
   formatStatusList,
   parsePrintStatusSelection,
@@ -19,43 +18,45 @@ import { asJsonBoolean, asJsonNumber, asJsonString } from "@/platform/json";
 import type { JsonObject } from "@/platform/json";
 import { parseStaffTour } from "@/platform/session/tours";
 
-/** What an audit row's words are built from. A name that is missing reads as a plain noun. */
 interface AuditFacts {
   readonly detail: JsonObject;
-  /** The notification recipient's email; a removed recipient has none left to name. */
   readonly recipient: string;
-  /** The display name of the staff member the row is about. */
   readonly colleague: string;
-  /** Whether they did it to their own account. */
   readonly isOwn: boolean;
   readonly now: Date;
 }
 
-/** An action's words, or null when this row has none. */
 type Phrase = (facts: AuditFacts) => string | null;
 
-function isCallOutcomeId(value: string): value is keyof typeof OUTCOME_HISTORY_LABELS {
-  return Object.hasOwn(OUTCOME_HISTORY_LABELS, value);
-}
+const isCallOutcomeId = (value: string): value is keyof typeof OUTCOME_HISTORY_LABELS =>
+  Object.hasOwn(OUTCOME_HISTORY_LABELS, value);
 
-/** "front desk tour" or "admin tour" from a role tour's audit detail; null for the old tour. */
 function tourName(detail: JsonObject): string | null {
   const tour = parseStaffTour(asJsonString(detail.tour) ?? "");
   return tour === null ? null : TOUR_LABELS[tour].toLowerCase();
 }
 
-function maintainer(detail: JsonObject): string {
-  return asJsonString(detail.target_login) ?? "a maintainer";
-}
+const maintainer = (detail: JsonObject) => asJsonString(detail.target_login) ?? "a maintainer";
 
 function statusChange({ detail }: AuditFacts): string {
   const to = asJsonString(detail.to) ?? "";
-  if (to === "closed" && detail.legacy_unclassified_close === true) {
+  if (to === "closed" && detail.legacy_unclassified_close === true)
     return "closed a request without an outcome";
-  }
   const status = parseRequestStatus(to);
   return `marked a request ${status === null ? to : STATUS_LABELS[status]}`;
 }
+
+const CALL_OUTCOMES: ReadonlyMap<string, (followUp: string) => string> = new Map<
+  string,
+  (followUp: string) => string
+>([
+  ["reached_follow_up", (f) => `reached the patient on a request${f}`],
+  ["voicemail", (f) => `left a voicemail on a request${f}`],
+  ["no_answer", (f) => `got no answer on a request${f}`],
+  ["wont_schedule", () => "closed a request — patient won't schedule"],
+  ["not_actionable", () => "closed a request — duplicate or not actionable"],
+  ["scheduled_transferred", () => "finished a request — appointment was booked"],
+]);
 
 function callOutcome({ detail, now }: AuditFacts): string {
   const outcome = asJsonString(detail.outcome) ?? "";
@@ -64,83 +65,50 @@ function callOutcome({ detail, now }: AuditFacts): string {
     followUpAt !== null && followUpAt !== ""
       ? ` — call again ${followUpShortLabel(followUpAt, now)}`
       : "";
-  switch (outcome) {
-    case "reached_follow_up":
-      return `reached the patient on a request${followUp}`;
-    case "voicemail":
-      return `left a voicemail on a request${followUp}`;
-    case "no_answer":
-      return `got no answer on a request${followUp}`;
-    case "wont_schedule":
-      return "closed a request — patient won't schedule";
-    case "not_actionable":
-      return "closed a request — duplicate or not actionable";
-    case "scheduled_transferred":
-      return "finished a request — appointment was booked";
-    default:
-      return `recorded an outcome on a request${
-        isCallOutcomeId(outcome) ? ` — ${OUTCOME_HISTORY_LABELS[outcome]}` : ""
-      }`;
-  }
-}
-
-function requestCount(count: number): string {
-  return `${count} ${count === 1 ? "request" : "requests"}`;
-}
-
-function listExport({ detail }: AuditFacts): string {
-  const count = asJsonNumber(detail.row_count);
-  return `exported the request list${count === null ? "" : ` (${requestCount(count)})`}`;
+  return (
+    CALL_OUTCOMES.get(outcome)?.(followUp) ??
+    `recorded an outcome on a request${isCallOutcomeId(outcome) ? ` — ${OUTCOME_HISTORY_LABELS[outcome]}` : ""}`
+  );
 }
 
 function printPacketSentence({ detail }: AuditFacts): string {
   const count = asJsonNumber(detail.row_count);
   const filter = asJsonString(detail.status_filter);
-  if (filter === null && Array.isArray(detail.request_ids)) {
+  if (filter === null && Array.isArray(detail.request_ids))
     return `prepared a print packet of ${requestCount(count ?? detail.request_ids.length)}`;
-  }
   const countText = count === null ? "" : ` (${requestCount(count)})`;
   const selection = parsePrintStatusSelection(filter ?? undefined);
   if (
     selection === "default" ||
     (Array.isArray(selection) && selection.length === 1 && selection[0] === "new")
-  ) {
+  )
     return `prepared the New-request print packet${countText}`;
-  }
-  if (Array.isArray(selection)) {
+  if (Array.isArray(selection))
     return `prepared a print packet of ${formatStatusList(selection, STATUS_LABELS)}${countText}`;
-  }
   return `prepared a request print packet${countText}`;
 }
 
+const WORKFLOW_COMMANDS: ReadonlyMap<string, string> = new Map([
+  ["record_contact_attempt", "recorded a contact attempt on a request"],
+  ["confirm_booking_handoff", "marked a request Scheduled"],
+  ["record_contact_and_close", "recorded a contact attempt and closed a request"],
+  ["close_request", "closed a request"],
+  ["reopen_request", "reopened a request"],
+  ["set_call_again", "corrected the call-again time on a request"],
+  ["classify_legacy_closure", "classified a closed request"],
+]);
+
 function workflowCommand({ detail }: AuditFacts): string | null {
-  switch (asJsonString(detail.command) ?? "") {
-    case "record_contact_attempt":
-      return "recorded a contact attempt on a request";
-    case "confirm_booking_handoff":
-      return "marked a request Scheduled";
-    case "record_contact_and_close":
-      return "recorded a contact attempt and closed a request";
-    case "close_request":
-      return "closed a request";
-    case "reopen_request":
-      return "reopened a request";
-    case "set_call_again":
-      return "corrected the call-again time on a request";
-    case "undo_latest_transition": {
-      const restored = normalizeRequestState(asJsonString(detail.to) ?? "");
-      return restored === null
-        ? "undid the last change on a request"
-        : `undid the last change on a request — back to ${stateLabel(restored)}`;
-    }
-    case "classify_legacy_closure":
-      return "classified a closed request";
-    default:
-      return null;
+  const command = asJsonString(detail.command) ?? "";
+  if (command === "undo_latest_transition") {
+    const restored = normalizeRequestState(asJsonString(detail.to) ?? "");
+    return restored === null
+      ? "undid the last change on a request"
+      : `undid the last change on a request — back to ${stateLabel(restored)}`;
   }
+  return WORKFLOW_COMMANDS.get(command) ?? null;
 }
 
-/** Each audit action's words. A Map, so an action named like an object's own method finds none. */
 const PHRASES: ReadonlyMap<string, Phrase> = new Map<string, Phrase>([
   ["auth.sign_in", () => "signed in"],
   ["request.create", () => "added an appointment request"],
@@ -148,9 +116,7 @@ const PHRASES: ReadonlyMap<string, Phrase> = new Map<string, Phrase>([
   [
     "request.close",
     ({ detail }) =>
-      `closed a request — ${
-        detail.disposition === "converted" ? "appointment booked" : "no appointment booked"
-      }`,
+      `closed a request — ${detail.disposition === "converted" ? "appointment booked" : "no appointment booked"}`,
   ],
   ["request.call_outcome", callOutcome],
   ["request.note", () => "added a note to a request"],
@@ -162,7 +128,13 @@ const PHRASES: ReadonlyMap<string, Phrase> = new Map<string, Phrase>([
       `${asJsonBoolean(detail.held) === false ? "released" : "placed"} a legal hold on a request`,
   ],
   ["request.workflow_command", workflowCommand],
-  ["requests.export", listExport],
+  [
+    "requests.export",
+    ({ detail }) => {
+      const count = asJsonNumber(detail.row_count);
+      return `exported the request list${count === null ? "" : ` (${requestCount(count)})`}`;
+    },
+  ],
   ["requests.print_new", printPacketSentence],
   ["recipients.add", ({ recipient }) => `added ${recipient} to notification emails`],
   ["recipients.remove", ({ recipient }) => `removed ${recipient} from notification emails`],
@@ -186,8 +158,6 @@ const PHRASES: ReadonlyMap<string, Phrase> = new Map<string, Phrase>([
   [
     "staff.tour_dismiss",
     ({ detail }) => {
-      // A role tour's skip names the tour. The old single tour's dismissal paired with a
-      // Completion row on finish, so it stays in the Technical record.
       const tour = tourName(detail);
       return tour === null ? "dismissed the portal tour nudge" : `skipped the ${tour}`;
     },
@@ -208,9 +178,7 @@ const PHRASES: ReadonlyMap<string, Phrase> = new Map<string, Phrase>([
   ["maintainers.revoke", ({ detail }) => `removed ${maintainer(detail)}'s website access`],
 ]);
 
-/** One audit row as a plain sentence; a row with no words reads as its stored action. */
 export function auditSentence(row: Readonly<ActivityRow>, now: Date): string {
-  // A row that points at no one names no one, whatever else it carries.
   const named = row.entityId !== null && row.entityId !== "";
   const words = PHRASES.get(row.action)?.({
     detail: row.detail ?? {},
@@ -219,6 +187,5 @@ export function auditSentence(row: Readonly<ActivityRow>, now: Date): string {
     isOwn: named && row.subjectStaffName !== null && row.subjectStaffName === row.actorName,
     now,
   });
-  const about = row.entity === "request" ? "on a request" : `(${row.entity})`;
-  return words ?? `${row.action} ${about}`;
+  return words ?? `${row.action} ${row.entity === "request" ? "on a request" : `(${row.entity})`}`;
 }

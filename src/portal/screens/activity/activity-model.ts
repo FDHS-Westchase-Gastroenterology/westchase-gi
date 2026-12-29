@@ -1,7 +1,5 @@
 /* The Activity log's words (issue #357): one plain sentence per row, read after the actor's
-   name ("Maria Lopez moved Dana Walsh to Thu, Sep 17 at 2:00 PM with Dr. Awad"). Audit rows are
-   phrased by auditSentence in audit-sentences.ts, so every sentence the log already wrote reads
-   the same. Browser-safe: the page and its rows both import it. */
+   name. Browser-safe: the page and its rows both import it. */
 
 import type {
   ActivityRow,
@@ -32,49 +30,31 @@ import {
 
 import { auditSentence } from "./audit-sentences";
 
-function isCalendarDate(date: string): boolean {
-  return !Number.isNaN(noon(date).getTime());
-}
-
-/** "Thu, Nov 26" for a calendar date; a value that is no date reads as it was stored. */
-function calendarDayLabel(date: string): string {
-  return isCalendarDate(date) ? shortDate(date) : date;
-}
-
+const isCalendarDate = (date: string) => !Number.isNaN(noon(date).getTime());
+const calendarDayLabel = (date: string) => (isCalendarDate(date) ? shortDate(date) : date);
 const weekdayName = calendarFormat({ weekday: "long" });
+const weekdayOf = (date: string) => (isCalendarDate(date) ? weekdayName(date) : "weekday");
+const objectOf = (value: Json | null | undefined): JsonObject =>
+  value === null || value === undefined ? {} : (asJsonObject(value) ?? {});
+const possessive = (name: string) => `${name}'s`;
+const patientOf = (row: Readonly<ActivityRow>) => row.patientName ?? "a patient";
+const recordName = (record: JsonObject) =>
+  asJsonString(objectOf(record.provider).name) ?? asJsonString(record.name);
 
-/** "Wednesday" for 2026-10-07. */
-function weekdayOf(date: string): string {
-  return isCalendarDate(date) ? weekdayName(date) : "weekday";
-}
-
-function isPracticeMidnight(at: Date): boolean {
-  return practiceMinute(at) === 0;
-}
-
-/** A time-off span: whole days read as days, anything else with its times. */
 function spanLabel(startsAt: string, endsAt: string): string {
   const start = new Date(startsAt);
   const end = new Date(endsAt);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return "";
-  if (isPracticeMidnight(start) && isPracticeMidnight(end)) {
-    // The end is the midnight after the last day off.
-    const last = new Date(end.getTime() - 12 * 3_600_000);
+  if (practiceMinute(start) === 0 && practiceMinute(end) === 0) {
     const first = cardDay(start);
-    const final = cardDay(last);
+    const final = cardDay(new Date(end.getTime() - 12 * 3_600_000));
     return first === final ? first : `${first} – ${final}`;
   }
-  const sameDay = cardDay(start) === cardDay(end);
-  return sameDay
+  return cardDay(start) === cardDay(end)
     ? `${cardDay(start)}, ${practiceTime(start)} – ${practiceTime(end)}`
     : `${appointmentAt(startsAt)} – ${appointmentAt(endsAt)}`;
 }
 
-function objectOf(value: Json | null | undefined): JsonObject {
-  return value === null || value === undefined ? {} : (asJsonObject(value) ?? {});
-}
-
-/** Entries added to (or removed from) `list` between `before` and `after`, matched by id or value. */
 function diffItems(
   before: JsonObject,
   after: JsonObject,
@@ -82,22 +62,11 @@ function diffItems(
   added: boolean,
 ): JsonObject[] {
   const [from, to] = added ? [before, after] : [after, before];
-  const key = (item: Json): string => asJsonString(objectOf(item).id) ?? JSON.stringify(item);
+  const key = (item: Json) => asJsonString(objectOf(item).id) ?? JSON.stringify(item);
   const had = new Set((asJsonArray(from[list]) ?? []).map(key));
-  const out: JsonObject[] = [];
-  for (const item of asJsonArray(to[list]) ?? []) {
-    if (!had.has(key(item))) out.push(objectOf(item));
-  }
-  return out;
-}
-
-function possessive(name: string): string {
-  return `${name}'s`;
-}
-
-/** The person the row is about; a missing name falls back to a plain noun. */
-function patientOf(row: Readonly<ActivityRow>): string {
-  return row.patientName ?? "a patient";
+  return (asJsonArray(to[list]) ?? []).flatMap((item) =>
+    had.has(key(item)) ? [] : [objectOf(item)],
+  );
 }
 
 function appointmentSentence(row: Readonly<ActivityRow>, action: AppointmentAction): string {
@@ -107,168 +76,174 @@ function appointmentSentence(row: Readonly<ActivityRow>, action: AppointmentActi
   const withWhom = row.providerName === null ? "" : ` with ${row.providerName}`;
   const visit = slot === null ? "" : `${slot} `;
   if (row.via === "undo") {
-    const undone = {
-      booked: `undid booking ${patient}${when}`,
-      moved: `undid moving ${patient}${slot === null ? "" : ` — back to ${slot}`}${withWhom}`,
-      cancelled: `undid cancelling ${possessive(patient)} ${visit}appointment`,
-      checked_in: `undid checking in ${patient}${when}`,
-      no_show: `undid marking ${patient} a no-show${when}`,
-      completed: `undid completing ${possessive(patient)} ${visit}visit`,
-    } satisfies Record<AppointmentAction, string>;
-    return undone[action];
+    return (
+      {
+        booked: `undid booking ${patient}${when}`,
+        moved: `undid moving ${patient}${slot === null ? "" : ` — back to ${slot}`}${withWhom}`,
+        cancelled: `undid cancelling ${possessive(patient)} ${visit}appointment`,
+        checked_in: `undid checking in ${patient}${when}`,
+        no_show: `undid marking ${patient} a no-show${when}`,
+        completed: `undid completing ${possessive(patient)} ${visit}visit`,
+      } satisfies Record<AppointmentAction, string>
+    )[action];
   }
-  const done = {
-    booked: `booked ${patient}${when}${withWhom}`,
-    moved: `moved ${patient}${slot === null ? "" : ` to ${slot}`}${withWhom}`,
-    cancelled: `cancelled ${possessive(patient)} ${visit}appointment${withWhom}`,
-    checked_in: `checked in ${patient}${when}${withWhom}`,
-    no_show: `marked ${patient} a no-show${when}${withWhom}`,
-    completed: `completed ${possessive(patient)} ${visit}visit${withWhom}`,
-  } satisfies Record<AppointmentAction, string>;
-  return done[action];
+  return (
+    {
+      booked: `booked ${patient}${when}${withWhom}`,
+      moved: `moved ${patient}${slot === null ? "" : ` to ${slot}`}${withWhom}`,
+      cancelled: `cancelled ${possessive(patient)} ${visit}appointment${withWhom}`,
+      checked_in: `checked in ${patient}${when}${withWhom}`,
+      no_show: `marked ${patient} a no-show${when}${withWhom}`,
+      completed: `completed ${possessive(patient)} ${visit}visit${withWhom}`,
+    } satisfies Record<AppointmentAction, string>
+  )[action];
 }
 
-function recordName(record: JsonObject): string | null {
-  return asJsonString(objectOf(record.provider).name) ?? asJsonString(record.name);
+interface ScheduleFacts {
+  readonly row: Readonly<ActivityRow>;
+  readonly before: JsonObject;
+  readonly after: JsonObject;
+  readonly provider: string;
+  readonly location: string;
+  readonly theType: string;
 }
 
-/** "Schedule and hours": providers, their hours and time off, appointment types and locations. */
-function scheduleSentence(row: Readonly<ActivityRow>): string {
-  const before = objectOf(row.before);
-  const after = objectOf(row.after);
-  const provider = row.providerName ?? recordName(after) ?? recordName(before) ?? "a provider";
-  const location = row.locationName ?? recordName(after) ?? recordName(before) ?? "an office";
-  const type = row.appointmentTypeName ?? recordName(after) ?? recordName(before);
-  const theType = type === null ? "an appointment type" : `the ${type} appointment type`;
-  switch (row.action) {
-    case "add_provider":
-      return `added ${provider} to the schedule`;
-    case "set_provider_profile":
-      return `updated ${possessive(provider)} profile`;
-    case "retire_provider":
-      return `retired ${provider}`;
-    case "restore_provider":
-      return `restored ${provider} to the schedule`;
-    case "set_provider_weekly_hours":
-      return `changed ${possessive(provider)} weekly hours`;
-    case "save_provider":
-      return `updated ${possessive(provider)} hours and time off`;
-    case "add_time_off":
-    case "remove_time_off": {
-      const adding = row.action === "add_time_off";
-      const span = diffItems(before, after, "exceptions", adding).at(0);
-      const label =
-        span === undefined
-          ? ""
-          : spanLabel(asJsonString(span.startsAt) ?? "", asJsonString(span.endsAt) ?? "");
-      return `${adding ? "added" : "removed"} time off for ${provider}${label === "" ? "" : `, ${label}`}`;
-    }
-    case "set_provider_types":
-      return `changed which appointment types ${provider} sees`;
-    case "save_appointment_type":
-      return row.before === null ? `added ${theType}` : `changed ${theType}`;
-    case "reorder_appointment_types":
-      return `moved ${theType} in the booking order`;
-    case "set_appointment_type_active":
-      return `turned ${asJsonBoolean(after.active) === false ? "off" : "on"} ${theType}`;
-    case "delete_appointment_type":
-      return `deleted ${theType}`;
-    case "save_location":
-    case "save_location_details":
-      // A provider row records the hours the office change moved.
-      return row.entity === "provider"
-        ? `moved ${possessive(provider)} hours to match new office hours`
-        : `updated ${possessive(location)} details and hours`;
-    case "retire_location":
-      return row.entity === "provider"
+const timeOffSentence = ({ row, before, after, provider }: ScheduleFacts) => {
+  const adding = row.action === "add_time_off";
+  const span = diffItems(before, after, "exceptions", adding).at(0);
+  const label =
+    span === undefined
+      ? ""
+      : spanLabel(asJsonString(span.startsAt) ?? "", asJsonString(span.endsAt) ?? "");
+  return `${adding ? "added" : "removed"} time off for ${provider}${label === "" ? "" : `, ${label}`}`;
+};
+
+const closureSentence = ({ row, before, after, location }: ScheduleFacts) => {
+  const adding = row.action === "add_location_closure";
+  const days = diffItems(before, after, "closures", adding)
+    .flatMap((closure) => {
+      const day = asJsonString(closure.closedOn);
+      return day === null ? [] : [day];
+    })
+    .toSorted();
+  const first = days.at(0);
+  const last = days.at(-1);
+  const on =
+    first === undefined || last === undefined
+      ? ""
+      : first === last
+        ? ` on ${calendarDayLabel(first)}`
+        : ` from ${calendarDayLabel(first)} to ${calendarDayLabel(last)}`;
+  return `${adding ? "closed" : "reopened"} ${location}${on}`;
+};
+
+const locationSaveSentence = ({ row, provider, location }: ScheduleFacts) =>
+  row.entity === "provider"
+    ? `moved ${possessive(provider)} hours to match new office hours`
+    : `updated ${possessive(location)} details and hours`;
+
+const SCHEDULE_PHRASES: ReadonlyMap<string, (facts: ScheduleFacts) => string> = new Map([
+  ["add_provider", ({ provider }) => `added ${provider} to the schedule`],
+  ["set_provider_profile", ({ provider }) => `updated ${possessive(provider)} profile`],
+  ["retire_provider", ({ provider }) => `retired ${provider}`],
+  ["restore_provider", ({ provider }) => `restored ${provider} to the schedule`],
+  ["set_provider_weekly_hours", ({ provider }) => `changed ${possessive(provider)} weekly hours`],
+  ["save_provider", ({ provider }) => `updated ${possessive(provider)} hours and time off`],
+  ["add_time_off", timeOffSentence],
+  ["remove_time_off", timeOffSentence],
+  ["set_provider_types", ({ provider }) => `changed which appointment types ${provider} sees`],
+  [
+    "save_appointment_type",
+    ({ row, theType }) => `${row.before === null ? "added" : "changed"} ${theType}`,
+  ],
+  ["reorder_appointment_types", ({ theType }) => `moved ${theType} in the booking order`],
+  [
+    "set_appointment_type_active",
+    ({ after, theType }) =>
+      `turned ${asJsonBoolean(after.active) === false ? "off" : "on"} ${theType}`,
+  ],
+  ["delete_appointment_type", ({ theType }) => `deleted ${theType}`],
+  ["save_location", locationSaveSentence],
+  ["save_location_details", locationSaveSentence],
+  [
+    "retire_location",
+    ({ row, provider, location }) =>
+      row.entity === "provider"
         ? `ended ${possessive(provider)} hours at a retired office`
-        : `retired ${location}`;
-    case "restore_location":
-      return `restored ${location}`;
-    case "add_location_closure":
-    case "remove_location_closure": {
-      // A run of closed days changes in one command: name its first and last day.
-      const adding = row.action === "add_location_closure";
-      const days = diffItems(before, after, "closures", adding)
-        .flatMap((closure) => {
-          const day = asJsonString(closure.closedOn);
-          return day === null ? [] : [day];
-        })
-        .toSorted();
-      const first = days.at(0);
-      const last = days.at(-1);
-      const on =
-        first === undefined || last === undefined
-          ? ""
-          : first === last
-            ? ` on ${calendarDayLabel(first)}`
-            : ` from ${calendarDayLabel(first)} to ${calendarDayLabel(last)}`;
-      return `${adding ? "closed" : "reopened"} ${location}${on}`;
-    }
-    case "set_provider_day_hours": {
-      // The Day view's Hours sheet (#353): one day, or that weekday from the day on.
+        : `retired ${location}`,
+  ],
+  ["restore_location", ({ location }) => `restored ${location}`],
+  ["add_location_closure", closureSentence],
+  ["remove_location_closure", closureSentence],
+  [
+    "set_provider_day_hours",
+    ({ after, provider }) => {
       const dayHours = objectOf(after.dayHours);
       const date = asJsonString(dayHours.date);
       if (date === null) return `changed ${possessive(provider)} hours`;
       return asJsonString(dayHours.scope) === "weekday_from"
         ? `changed ${possessive(provider)} ${weekdayOf(date)} hours from ${calendarDayLabel(date)}`
         : `changed ${possessive(provider)} hours for ${calendarDayLabel(date)}`;
-    }
-    case "set_booking_interval": {
+    },
+  ],
+  [
+    "set_booking_interval",
+    ({ after }) => {
       const minutes = asJsonNumber(after.bookingIntervalMinutes);
       return minutes === null
         ? "changed when openings start"
         : `set openings to start ${clockMarks(minutes)}`;
-    }
-    case "undo":
-      return `undid a change to ${possessive(provider)} hours`;
-    default:
-      return `${row.action} (${row.entity})`;
-  }
+    },
+  ],
+  ["undo", ({ provider }) => `undid a change to ${possessive(provider)} hours`],
+]);
+
+function scheduleSentence(row: Readonly<ActivityRow>): string {
+  const before = objectOf(row.before);
+  const after = objectOf(row.after);
+  const named = recordName(after) ?? recordName(before);
+  const type = row.appointmentTypeName ?? named;
+  return (
+    SCHEDULE_PHRASES.get(row.action)?.({
+      row,
+      before,
+      after,
+      provider: row.providerName ?? named ?? "a provider",
+      location: row.locationName ?? named ?? "an office",
+      theType: type === null ? "an appointment type" : `the ${type} appointment type`,
+    }) ?? `${row.action} (${row.entity})`
+  );
 }
 
-function patientSentence(row: Readonly<ActivityRow>): string {
-  const patient = patientOf(row);
-  switch (row.action) {
-    case "create":
-      return `added ${patient} as a patient`;
-    case "update":
-      return `updated ${possessive(patient)} details`;
-    case "set_archived": {
-      const archived = asJsonString(objectOf(row.after).archived_at) !== null;
-      return `${archived ? "archived" : "restored"} ${patient}`;
-    }
-    case "link_request":
-      return `linked a request to ${patient}`;
-    case "unlink_request":
-      return `unlinked a request from ${patient}`;
-    default:
-      return `${row.action} (patient)`;
-  }
-}
+const PATIENT_PHRASES: ReadonlyMap<
+  string,
+  (row: Readonly<ActivityRow>, patient: string) => string
+> = new Map([
+  ["create", (_, patient) => `added ${patient} as a patient`],
+  ["update", (_, patient) => `updated ${possessive(patient)} details`],
+  [
+    "set_archived",
+    (row, patient) =>
+      `${asJsonString(objectOf(row.after).archived_at) !== null ? "archived" : "restored"} ${patient}`,
+  ],
+  ["link_request", (_, patient) => `linked a request to ${patient}`],
+  ["unlink_request", (_, patient) => `unlinked a request from ${patient}`],
+]);
 
-/**
- * The row's sentence, read after `activityActor(row)`. A row the log has no words for, which
- * the database already leaves out, reads as its stored action.
- */
 export function phraseActivityRow(row: Readonly<ActivityRow>, now: Date): string {
-  if (row.source === "scheduling") {
+  if (row.source === "scheduling")
     return row.appointmentAction === null
       ? scheduleSentence(row)
       : appointmentSentence(row, row.appointmentAction);
-  }
-  if (row.source === "patient") return patientSentence(row);
+  if (row.source === "patient")
+    return PATIENT_PHRASES.get(row.action)?.(row, patientOf(row)) ?? `${row.action} (patient)`;
   return auditSentence(row, now);
 }
 
-/** Who did it: the staff member's display name, else the email the row recorded. */
 export function activityActor(row: Readonly<ActivityRow>): string {
   return row.actorName !== null && row.actorName !== "" ? row.actorName : row.actorEmail;
 }
 
-// ---- The row's frame: its day band, its time, and what opens beneath it ----
-
-/** A day band: "Today · Wednesday, September 16", "Yesterday · …", or the day alone. */
 export function activityDayBand(iso: string, now: Date): string {
   const day = practiceDate(iso);
   const long = fullDay(iso);
@@ -277,7 +252,6 @@ export function activityDayBand(iso: string, now: Date): string {
   return long;
 }
 
-/** Two letters for the actor's avatar: the first and last word's initials. */
 export function activityInitials(name: string): string {
   const words = name
     .replace(/@.*$/, "")
@@ -288,7 +262,6 @@ export function activityInitials(name: string): string {
   return `${first}${last}`.toUpperCase() || "?";
 }
 
-/** The expanded row's line about the change itself: who, when, and how it was made. */
 export function activityMeta(row: Readonly<ActivityRow>): string {
   const how =
     row.via === "undo" ? " · Undid an earlier change" : row.via === "system" ? " · Automatic" : "";
@@ -302,12 +275,6 @@ const APPOINTMENT_STATUS_LABELS: Readonly<Record<string, string>> = {
   no_show: "No-show",
   cancelled: "Cancelled",
 };
-
-/** What a row changed, as two short lines: how it stood before and after. */
-interface ActivityChange {
-  readonly before: string;
-  readonly after: string;
-}
 
 function appointmentState(record: JsonObject, provider: string | null): string {
   const startsAt = asJsonString(record.starts_at);
@@ -331,12 +298,9 @@ function patientFieldValue(record: JsonObject, field: string): string {
   return field === "date_of_birth" ? calendarDayLabel(value) : value;
 }
 
-/**
- * Before and after for the rows whose change reads as a state: an appointment's time, provider
- * and status; a patient's changed details or archive; a request's status. Null for the rest,
- * whose sentence already says everything the change holds.
- */
-export function activityChange(row: Readonly<ActivityRow>): ActivityChange | null {
+export function activityChange(
+  row: Readonly<ActivityRow>,
+): Readonly<{ before: string; after: string }> | null {
   if (row.source === "scheduling" && row.appointmentAction !== null) {
     const before = asJsonObject(row.before ?? null);
     const after = asJsonObject(row.after ?? null);
@@ -366,7 +330,7 @@ export function activityChange(row: Readonly<ActivityRow>): ActivityChange | nul
     return { before: read(before), after: read(after) };
   }
   if (row.action === "request.status_change" && row.detail !== null) {
-    const label = (raw: string | null): string | null => {
+    const label = (raw: string | null) => {
       if (raw === null) return null;
       const status = parseRequestStatus(raw);
       return status === null ? raw : STATUS_LABELS[status];
@@ -378,12 +342,8 @@ export function activityChange(row: Readonly<ActivityRow>): ActivityChange | nul
   return null;
 }
 
-// ---- The Technical record's address ----
-
-/** The Technical record's results summary, which paging moves focus to. */
 export const TECHNICAL_RECORD_SUMMARY_ID = "audit-page-summary";
 
-/** `/admin/audit?…&page=N#audit-page-summary`, keeping the log's filters. */
 export function technicalRecordHref(baseHref: string, page: number): string {
   const [path = "/admin/audit", query = ""] = baseHref.split("?");
   const params = new URLSearchParams(query);

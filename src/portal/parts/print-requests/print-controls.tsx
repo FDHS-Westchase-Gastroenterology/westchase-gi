@@ -1,17 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Printer } from "@/design/icons";
 import { useOutputGuard } from "@/design/output-feedback";
 import { Button } from "@/design/ui/button";
-import {
-  PortalFeedbackMessage,
-  usePortalFeedback,
-} from "@/portal/parts/shell/feedback/portal-feedback";
 
 async function afterNextPaint(): Promise<void> {
-  return new Promise((resolve) => {
+  return new Promise<void>((resolve) => {
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         resolve();
@@ -25,38 +21,27 @@ export function PrintPacketControls({
   count,
 }: Readonly<{ autoStart: boolean; count: number }>) {
   const started = useRef(false);
-  const { publish } = usePortalFeedback();
+  const [message, setMessage] = useState<string | null>(null);
   const { begin, locked } = useOutputGuard({ releaseOnAfterPrint: true });
 
   const printPacket = useCallback((): void => {
     if (!begin()) return;
     started.current = true;
-    publish({
-      source: "print-packet",
-      tone: "status",
-      message: "Print dialog is opening for this packet.",
-    });
+    setMessage("Print dialog is opening for this packet.");
     window.requestAnimationFrame(() => {
       window.print();
     });
-  }, [begin, publish]);
+  }, [begin]);
 
   useEffect(() => {
+    if (!autoStart || started.current) return undefined;
     let cancelled = false;
-
     async function openPrintDialog() {
-      if ("fonts" in document) {
-        await document.fonts.ready.catch(() => undefined);
-      }
+      if ("fonts" in document) await document.fonts.ready.catch(() => undefined);
       await afterNextPaint();
-      if (cancelled || started.current) return;
-      printPacket();
+      if (!cancelled && !started.current) printPacket();
     }
-
-    if (autoStart && !started.current) {
-      void openPrintDialog();
-    }
-
+    void openPrintDialog();
     return () => {
       cancelled = true;
     };
@@ -67,15 +52,22 @@ export function PrintPacketControls({
       <Button
         type="button"
         aria-disabled={locked || undefined}
-        onClick={() => {
-          printPacket();
-        }}
+        onClick={printPacket}
         className="aria-disabled:pointer-events-none aria-disabled:opacity-60"
       >
         <Printer className="h-[1.05rem] w-[1.05rem]" />
         Print {count} {count === 1 ? "request" : "requests"}
       </Button>
-      <PortalFeedbackMessage source="print-packet" testId="print-packet-feedback" />
+      {message === null ? null : (
+        <p
+          role="status"
+          aria-atomic="true"
+          data-testid="print-packet-feedback"
+          className="portal-output-feedback"
+        >
+          {message}
+        </p>
+      )}
       <p>
         Printing creates a paper copy only. It does not mark any appointment request as contacted or
         assign it to a staff member.

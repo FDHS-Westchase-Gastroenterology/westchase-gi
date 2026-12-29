@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { FocusEvent, ReactNode } from "react";
+import type { FocusEvent } from "react";
 
 import { CircleAlert } from "@/design/icons";
 import {
@@ -30,11 +30,6 @@ import type {
   RequestTime,
   StaffRequestDraft,
 } from "@/domains/requests/contract/intake";
-
-/* The Add sheet's field parts and per-field validation. The server's schema
-   (actions.ts) stays the authority; the sheet runs the same schema when a
-   field loses focus so the fix appears before Add request is pressed, and
-   each field keeps one note line under it for its hint or its fix. */
 
 const FIELD_FALLBACK = {
   name: "Enter the patient’s name.",
@@ -73,10 +68,8 @@ function serverErrorFor(
   field: IntakeField,
   state: Readonly<CreateStaffRequestResult> | null,
 ): string | null {
-  if (state === null || state.ok) return null;
-  const code = state.fieldErrors?.[field];
-  if (code === undefined) return null;
-  return VALIDATION_COPY.get(code) ?? FIELD_FALLBACK[field];
+  const code = state !== null && !state.ok ? state.fieldErrors?.[field] : undefined;
+  return code === undefined ? null : (VALIDATION_COPY.get(code) ?? FIELD_FALLBACK[field]);
 }
 
 interface FieldChecks {
@@ -96,18 +89,15 @@ export function useFieldChecks(
   }>(() => ({ for: state, errors: NO_CHECKS }));
   const own = checks.for === state ? checks.errors : NO_CHECKS;
 
-  function errorOf(field: CheckedField): string | null {
-    const error = own[field];
-    return error === undefined ? serverErrorFor(field, state) : error;
-  }
-
-  function record(field: CheckedField, value: string) {
+  const errorOf = (field: CheckedField) =>
+    own[field] ?? (own[field] === null ? null : serverErrorFor(field, state));
+  const record = (field: CheckedField, value: string) => {
     const error = checkField(field, value);
     setChecks((current) => ({
       for: state,
       errors: { ...(current.for === state ? current.errors : NO_CHECKS), [field]: error },
     }));
-  }
+  };
 
   return {
     errorOf,
@@ -119,12 +109,8 @@ export function useFieldChecks(
       if (errorOf(field) !== null) record(field, value);
     },
     checkAll(draft) {
-      const found = {
-        name: checkField("name", draft.name),
-        phone: checkField("phone", draft.phone),
-        email: checkField("email", draft.email),
-        message: checkField("message", draft.message),
-      } satisfies Record<CheckedField, string | null>;
+      const found: Partial<Record<CheckedField, string | null>> = {};
+      for (const field of CHECKED_FIELDS) found[field] = checkField(field, draft[field]);
       const firstInvalid = CHECKED_FIELDS.find((field) => found[field] !== null);
       if (firstInvalid !== undefined) setChecks({ for: state, errors: found });
       return firstInvalid;
@@ -132,49 +118,70 @@ export function useFieldChecks(
   };
 }
 
-/** True when focus is leaving for the sheet's own way out: Cancel, or the
-    discard question. A fix shown then would flash under a sheet that is
-    closing, so the check waits for the next blur or the submit. */
-function leavingForExit(event: FocusEvent<HTMLElement>): boolean {
-  const next = event.relatedTarget;
-  return next instanceof Element && next.closest("[data-request-exit]") !== null;
-}
+const leavingForExit = (event: FocusEvent<HTMLElement>) =>
+  event.relatedTarget instanceof Element &&
+  event.relatedTarget.closest("[data-request-exit]") !== null;
 
-interface TextFieldProps {
-  readonly name: string;
-  readonly label: string;
-  readonly optional?: boolean;
-  readonly hint?: string | null;
-  readonly error: string | null;
-  readonly value: string;
-  readonly maxLength: number;
-  readonly readOnly: boolean;
-  readonly onValueChange: (value: string) => void;
-  readonly onCheck: (value: string) => void;
-}
-
-function RequestFieldShell({
+function RequestField({
   name,
   label,
   optional = false,
   hint = null,
   error,
-  children,
+  value,
+  maxLength,
+  readOnly,
+  onValueChange,
+  onCheck,
+  type = "text",
+  inputMode,
+  autoFocus = false,
+  multiline = false,
+  placeholder,
 }: Readonly<{
   name: string;
   label: string;
   optional?: boolean;
   hint?: string | null;
   error: string | null;
-  children: ReactNode;
+  value: string;
+  maxLength: number;
+  readOnly: boolean;
+  onValueChange: (value: string) => void;
+  onCheck: (value: string) => void;
+  type?: "text" | "tel" | "email";
+  inputMode?: "text" | "tel" | "email";
+  autoFocus?: boolean;
+  multiline?: boolean;
+  placeholder?: string;
 }>) {
+  const shared = {
+    maxLength,
+    value,
+    readOnly,
+    onValueChange,
+    onBlur: (event: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (!leavingForExit(event)) onCheck(event.target.value);
+    },
+  };
   return (
     <Field name={name} invalid={error !== null} className="portal-request-field">
       <FieldLabel>
         {label}
         {optional ? <span className="portal-request-field-optional">Optional</span> : null}
       </FieldLabel>
-      {children}
+      {multiline ? (
+        <Textarea rows={3} placeholder={placeholder} className="min-h-24 resize-y" {...shared} />
+      ) : (
+        <Input
+          type={type}
+          inputMode={inputMode}
+          autoComplete="off"
+          // react-doctor-disable-next-line react-doctor/no-autofocus -- focus lands in the just-opened add-request dialog
+          autoFocus={autoFocus}
+          {...shared}
+        />
+      )}
       {hint === null && error === null ? null : (
         <div className="portal-request-field-note">
           {error === null ? (
@@ -190,58 +197,6 @@ function RequestFieldShell({
         </div>
       )}
     </Field>
-  );
-}
-
-function controlProps({ value, maxLength, readOnly, onValueChange, onCheck }: TextFieldProps) {
-  return {
-    maxLength,
-    value,
-    readOnly,
-    onValueChange,
-    onBlur: (event: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      if (!leavingForExit(event)) onCheck(event.target.value);
-    },
-  };
-}
-
-function RequestTextField({
-  type = "text",
-  inputMode,
-  autoFocus = false,
-  ...props
-}: TextFieldProps &
-  Readonly<{
-    type?: "text" | "tel" | "email";
-    inputMode?: "text" | "tel" | "email";
-    autoFocus?: boolean;
-  }>) {
-  return (
-    <RequestFieldShell {...props}>
-      <Input
-        type={type}
-        inputMode={inputMode}
-        autoComplete="off"
-        autoFocus={autoFocus}
-        {...controlProps(props)}
-      />
-    </RequestFieldShell>
-  );
-}
-
-function RequestNoteField({
-  placeholder,
-  ...props
-}: TextFieldProps & Readonly<{ placeholder: string }>) {
-  return (
-    <RequestFieldShell {...props} optional>
-      <Textarea
-        rows={3}
-        placeholder={placeholder}
-        className="min-h-24 resize-y"
-        {...controlProps(props)}
-      />
-    </RequestFieldShell>
   );
 }
 
@@ -282,7 +237,6 @@ const LOCATION_OPTIONS = REQUEST_LOCATIONS.map((value) => ({
 }));
 const TIME_OPTIONS = REQUEST_TIMES.map((value) => ({ value, label: TIME_CHOICES[value] }));
 
-/** The request's fields, in the order staff hear them on a call. */
 export function StaffRequestFields({
   draft,
   readOnly,
@@ -294,44 +248,34 @@ export function StaffRequestFields({
   checks: FieldChecks;
   onChange: (patch: Readonly<Partial<StaffRequestDraft>>) => void;
 }>) {
-  function checked(field: CheckedField) {
-    return {
-      name: field,
-      error: checks.errorOf(field),
-      value: draft[field],
-      maxLength: REQUEST_FIELD_LIMITS[field],
-      readOnly,
-      onValueChange(value: string) {
-        onChange({ [field]: value });
-        checks.recheck(field, value);
-      },
-      onCheck(value: string) {
-        checks.checkOnBlur(field, value);
-      },
-    };
-  }
+  const checked = (field: CheckedField) => ({
+    name: field,
+    error: checks.errorOf(field),
+    value: draft[field],
+    maxLength: REQUEST_FIELD_LIMITS[field],
+    readOnly,
+    onValueChange(value: string) {
+      onChange({ [field]: value });
+      checks.recheck(field, value);
+    },
+    onCheck(value: string) {
+      checks.checkOnBlur(field, value);
+    },
+  });
 
   return (
     <>
-      <RequestTextField label="Patient name" autoFocus {...checked("name")} />
-
+      <RequestField label="Patient name" autoFocus {...checked("name")} />
       <div className="portal-request-form-pair">
-        <RequestTextField
+        <RequestField
           label="Phone"
           type="tel"
           inputMode="tel"
           hint="Include the area code."
           {...checked("phone")}
         />
-        <RequestTextField
-          label="Email"
-          optional
-          type="email"
-          inputMode="email"
-          {...checked("email")}
-        />
+        <RequestField label="Email" optional type="email" inputMode="email" {...checked("email")} />
       </div>
-
       <div className="portal-request-form-pair">
         <RequestChoiceField<RequestLocation>
           name="location"
@@ -339,8 +283,8 @@ export function StaffRequestFields({
           options={LOCATION_OPTIONS}
           value={REQUEST_LOCATIONS.find((value) => value === draft.location) ?? "any"}
           readOnly={readOnly}
-          onValueChange={(value) => {
-            onChange({ location: value });
+          onValueChange={(location) => {
+            onChange({ location });
           }}
         />
         <RequestChoiceField<RequestTime>
@@ -349,12 +293,11 @@ export function StaffRequestFields({
           options={TIME_OPTIONS}
           value={REQUEST_TIMES.find((value) => value === draft.time) ?? "any"}
           readOnly={readOnly}
-          onValueChange={(value) => {
-            onChange({ time: value });
+          onValueChange={(time) => {
+            onChange({ time });
           }}
         />
       </div>
-
       <div className="portal-request-form-boundary">
         <strong>Keep this to scheduling.</strong>
         <p>
@@ -362,9 +305,10 @@ export function StaffRequestFields({
           clinical record instead.
         </p>
       </div>
-
-      <RequestNoteField
+      <RequestField
         label="Scheduling note"
+        optional
+        multiline
         placeholder="For example: referred by Dr. Smith; afternoons work best."
         {...checked("message")}
       />
