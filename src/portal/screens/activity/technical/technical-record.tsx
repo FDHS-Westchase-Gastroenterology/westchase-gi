@@ -2,14 +2,13 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/design/ui/table";
-import { activityHref } from "@/domains/activity/contract/activity-contracts";
+import { activityHref, technicalRecordHref } from "@/domains/activity/contract/activity-contracts";
 import type { ActivityUrlFilters } from "@/domains/activity/contract/activity-contracts";
 import { readTechnicalRecord } from "@/domains/activity/server/technical-record";
 import { PORTAL_RELEASE_BRIEFING } from "@/domains/releases/contract";
 import { getPortalReleaseEngagement } from "@/domains/releases/server/release-briefing";
 import { formatReceived } from "@/domains/requests/contract/format";
 import type { Actor } from "@/platform/session/auth";
-import { technicalRecordHref } from "@/portal/screens/activity/activity-model";
 import { ReleaseEngagementSection } from "@/portal/screens/activity/releases/release-engagement";
 
 import { TechnicalRecordPager, TechnicalRecordSummary } from "./technical-record-pager";

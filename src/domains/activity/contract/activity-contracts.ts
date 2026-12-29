@@ -5,7 +5,6 @@
 import { z } from "zod";
 
 import { timestampSchema } from "@/platform/contract";
-import type { Json, JsonObject } from "@/platform/json";
 
 /** What a row is about, as the log's chips name it. The server decides it and filters on it. */
 export const ACTIVITY_CATEGORIES = [
@@ -44,6 +43,17 @@ export const APPOINTMENT_ACTION_LABELS = {
   no_show: "No-show",
   completed: "Completed",
 } as const satisfies Record<AppointmentAction, string>;
+
+export type ActivityIcon =
+  | AppointmentAction
+  | "activity"
+  | "mail"
+  | "phone"
+  | "request"
+  | "schedule"
+  | "settings"
+  | "staff"
+  | "user";
 
 export const ACTIVITY_PAGE_SIZE = 50;
 export const ACTIVITY_QUERY_MAX = 200;
@@ -84,38 +94,20 @@ export const activityCursorSchema = z
   .nullable();
 export type ActivityCursor = z.output<typeof activityCursorSchema>;
 
+/** One formatted row of the Activity log, ready to render without shipping raw audit blobs. */
 export interface ActivityRow {
-  readonly source: "audit" | "scheduling" | "patient";
   readonly id: string;
   readonly occurredAt: string;
   readonly category: ActivityCategory;
-  readonly action: string;
-  readonly appointmentAction: AppointmentAction | null;
+  readonly actor: string;
   readonly via: "undo" | "system" | null;
-  readonly actorEmail: string;
-  readonly actorName: string | null;
-  readonly patientId: string | null;
-  readonly patientName: string | null;
-  readonly requestId: string | null;
-  readonly requestName: string | null;
-  readonly appointmentId: string | null;
-  readonly providerId: string | null;
-  readonly providerName: string | null;
-  readonly priorProviderId: string | null;
-  readonly priorProviderName: string | null;
-  readonly locationId: string | null;
-  readonly locationName: string | null;
-  readonly appointmentTypeId: string | null;
-  readonly appointmentTypeName: string | null;
-  readonly appointmentStart: string | null;
-  readonly priorAppointmentStart: string | null;
-  readonly subjectStaffName: string | null;
-  readonly recipientEmail: string | null;
-  readonly entity: string;
-  readonly entityId: string | null;
-  readonly detail: JsonObject | null;
-  readonly before: Json | null;
-  readonly after: Json | null;
+  readonly icon: ActivityIcon;
+  readonly sentence: string;
+  /** Patient and provider names to emphasize in bold inside `sentence`. */
+  readonly bold: readonly string[];
+  readonly change: Readonly<{ before: string; after: string }> | null;
+  readonly recordHref: string | null;
+  readonly scheduleHref: string | null;
 }
 
 export type ActivityFailureCode = "unauthorized" | "invalid_command" | "unavailable";
@@ -194,4 +186,15 @@ export function activityHref(filters: ActivityUrlFilters): string {
   if (filters.to !== undefined) params.set("to", filters.to);
   const query = params.toString().replaceAll("%2C", ",");
   return `/admin/audit${query === "" ? "" : `?${query}`}`;
+}
+
+export const TECHNICAL_RECORD_SUMMARY_ID = "audit-page-summary";
+
+export function technicalRecordHref(baseHref: string, page: number): string {
+  const [path = "/admin/audit", query = ""] = baseHref.split("?");
+  const params = new URLSearchParams(query);
+  params.delete("page");
+  if (page > 1) params.set("page", String(page));
+  const search = params.toString().replaceAll("%2C", ",");
+  return `${path}${search === "" ? "" : `?${search}`}#${TECHNICAL_RECORD_SUMMARY_ID}`;
 }

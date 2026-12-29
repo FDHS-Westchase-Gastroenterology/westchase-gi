@@ -22,59 +22,54 @@ import {
 import { Avatar, AvatarFallback } from "@/design/ui/avatar";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/design/ui/collapsible";
-import type {
-  ActivityRow,
-  AppointmentAction,
-} from "@/domains/activity/contract/activity-contracts";
-import { practiceDate, practiceTime } from "@/platform/time/week-calendar";
+import type { ActivityIcon, ActivityRow } from "@/domains/activity/contract/activity-contracts";
+import { appointmentAt, practiceTime } from "@/platform/time/week-calendar";
 
-import {
-  activityActor,
-  activityChange,
-  activityInitials,
-  activityMeta,
-  phraseActivityRow,
-} from "./activity-model";
-
-/* One row of the Activity log (issue #357; Figma section 14): an icon for
-   what happened, the sentence with its people in bold, and the time. The
-   whole row is a disclosure (HIG Disclosure controls): it opens in place
-   to how things stood before and after, who made the change and when, and
-   the way to the record or the day on the Schedule. Closed rows stay
-   closed when the list grows; each row keeps its own state. */
+/* One row of the Activity log (issue #357; Figma section 14): an icon for what happened,
+   the pre-formatted sentence with its people in bold, and the time. */
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
-const APPOINTMENT_ICONS = {
+const ICONS: Readonly<Record<ActivityIcon, Icon>> = {
   booked: CalendarCheck,
   moved: Clock,
   cancelled: X,
   checked_in: Check,
   no_show: CircleAlert,
   completed: ClipboardCheck,
-} as const satisfies Record<AppointmentAction, Icon>;
+  schedule: Calendar,
+  settings: Settings,
+  user: User,
+  mail: Mail,
+  phone: Phone,
+  request: ClipboardCheck,
+  staff: Users,
+  activity: Activity,
+};
 
-function iconFor(row: Readonly<ActivityRow>): Icon {
-  if (row.appointmentAction !== null) return APPOINTMENT_ICONS[row.appointmentAction];
-  if (row.category === "schedule") return Calendar;
-  if (row.category === "settings") return Settings;
-  if (row.source === "patient" || row.action === "auth.sign_in") return User;
-  if (row.action === "request.create") return Mail;
-  if (row.action === "request.call_outcome") return Phone;
-  if (row.category === "requests") return ClipboardCheck;
-  if (row.entity.startsWith("staff")) return Users;
-  return Activity;
+function actorInitials(name: string): string {
+  const words = name
+    .replace(/@.*$/, "")
+    .split(/[\s._-]+/)
+    .filter((word) => word !== "" && !/^dr\.?$/i.test(word));
+  const first = words.at(0)?.at(0) ?? "";
+  const last = words.length > 1 ? (words.at(-1)?.at(0) ?? "") : "";
+  return `${first}${last}`.toUpperCase() || "?";
+}
+
+function rowMeta(row: Readonly<ActivityRow>): string {
+  const how =
+    row.via === "undo" ? " · Undid an earlier change" : row.via === "system" ? " · Automatic" : "";
+  return `${row.actor} · ${appointmentAt(row.occurredAt)}${how}`;
 }
 
 /** The sentence with the patient and provider set in bold where it names them. */
-function emphasize(sentence: string, names: readonly (string | null)[]): ReactNode[] {
+function emphasize(sentence: string, names: readonly string[]): ReactNode[] {
   const present = [...new Set(names)]
-    .filter((name): name is string => name !== null && name !== "" && sentence.includes(name))
+    .filter((name) => name !== "" && sentence.includes(name))
     .toSorted((a, b) => b.length - a.length);
   if (present.length === 0) return [sentence];
   const escaped = present.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  // The capture group puts every name at an odd place in the split, so no lookup is needed;
-  // Each bold part is keyed by where it starts in the sentence.
   const parts = sentence.split(new RegExp(`(${escaped.join("|")})`));
   let offset = 0;
   return parts.map((part, place) => {
@@ -84,25 +79,10 @@ function emphasize(sentence: string, names: readonly (string | null)[]): ReactNo
   });
 }
 
-function recordHref(row: Readonly<ActivityRow>): string | null {
-  if (row.patientId !== null) return `/admin/schedule?patient=${row.patientId}`;
-  if (row.requestId !== null) return `/admin/schedule?request=${row.requestId}`;
-  return null;
-}
-
-function scheduleHref(row: Readonly<ActivityRow>): string | null {
-  if (row.appointmentStart === null) return null;
-  return `/admin/schedule?view=day&date=${practiceDate(row.appointmentStart)}`;
-}
-
-export function ActivityLogRow({ row, now }: Readonly<{ row: ActivityRow; now: Date }>) {
-  const actor = activityActor(row);
-  const sentence = phraseActivityRow(row, now);
-  const Glyph = iconFor(row);
-  const tone = row.appointmentAction === "cancelled" ? "coral" : "plain";
-  const change = activityChange(row);
-  const record = recordHref(row);
-  const schedule = scheduleHref(row);
+export function ActivityLogRow({ row }: Readonly<{ row: ActivityRow }>) {
+  const Glyph = ICONS[row.icon];
+  const tone = row.icon === "cancelled" ? "coral" : "plain";
+  const { change, recordHref, scheduleHref } = row;
 
   return (
     <li className="wgi-activity-row" data-activity-row={row.id} data-category={row.category}>
@@ -120,7 +100,7 @@ export function ActivityLogRow({ row, now }: Readonly<{ row: ActivityRow; now: D
             <Glyph width={16} height={16} />
           </span>
           <span className="min-w-0 text-[0.9375rem] leading-[1.4] [&_strong]:font-bold">
-            <strong>{actor}</strong> {emphasize(sentence, [row.patientName, row.providerName])}
+            <strong>{row.actor}</strong> {emphasize(row.sentence, row.bold)}
           </span>
           <time
             className="text-[0.8125rem] whitespace-nowrap text-wgi-muted tabular-nums max-[47.99rem]:col-start-2 max-[47.99rem]:row-start-2"
@@ -157,22 +137,22 @@ export function ActivityLogRow({ row, now }: Readonly<{ row: ActivityRow; now: D
             )}
             <p className="flex items-center gap-2 text-[0.8125rem] text-wgi-muted">
               <Avatar aria-hidden="true">
-                <AvatarFallback>{activityInitials(actor)}</AvatarFallback>
+                <AvatarFallback>{actorInitials(row.actor)}</AvatarFallback>
               </Avatar>
-              {activityMeta(row)}
+              {rowMeta(row)}
             </p>
-            {record === null && schedule === null ? null : (
+            {recordHref === null && scheduleHref === null ? null : (
               <div className="wgi-activity-links flex flex-wrap gap-2">
-                {record === null ? null : (
+                {recordHref === null ? null : (
                   <Link
-                    href={record}
+                    href={recordHref}
                     className={buttonVariants({ variant: "outline", size: "sm" })}
                   >
                     Open record
                   </Link>
                 )}
-                {schedule === null ? null : (
-                  <Link href={schedule} className={buttonVariants({ size: "sm" })}>
+                {scheduleHref === null ? null : (
+                  <Link href={scheduleHref} className={buttonVariants({ size: "sm" })}>
                     Show on schedule
                   </Link>
                 )}

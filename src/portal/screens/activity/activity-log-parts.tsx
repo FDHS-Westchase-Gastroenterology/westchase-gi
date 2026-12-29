@@ -37,11 +37,10 @@ import type {
   ActivityUrlFilters,
   AppointmentAction,
 } from "@/domains/activity/contract/activity-contracts";
-import { practiceDate } from "@/platform/time/week-calendar";
+import { fullDay, practiceDate } from "@/platform/time/week-calendar";
 
 import { ActivityDateRange } from "./activity-date-range";
 import { ActivityLogRow } from "./activity-log-row";
-import { activityDayBand } from "./activity-model";
 import { hasFilters } from "./activity-reader";
 import type { ActivityReader } from "./activity-reader";
 
@@ -57,6 +56,14 @@ export interface ActivityProvider {
 
 const EVERYTHING = "everything";
 const ANY_PROVIDER = "";
+
+function activityDayBand(iso: string, now: Date): string {
+  const day = practiceDate(iso);
+  const long = fullDay(iso);
+  if (day === practiceDate(now)) return `Today · ${long}`;
+  if (day === practiceDate(now.getTime() - 86_400_000)) return `Yesterday · ${long}`;
+  return long;
+}
 
 /** Rows grouped under their practice-local day, in the order they came. */
 function byDay(rows: readonly ActivityRow[]): { day: string; rows: ActivityRow[] }[] {
@@ -326,7 +333,7 @@ function ActivityDays({
           </h2>
           <ol>
             {group.rows.map((row) => (
-              <ActivityLogRow key={`${row.source}:${row.id}`} row={row} now={at} />
+              <ActivityLogRow key={row.id} row={row} />
             ))}
           </ol>
         </section>

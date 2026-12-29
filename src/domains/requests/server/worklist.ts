@@ -10,8 +10,8 @@ import type { FhirReader } from "@/platform/medplum/search";
 import { answerRead } from "@/platform/session/answer-read";
 import type { Actor } from "@/platform/session/auth";
 
-import { readRows } from "./queue";
-import type { WorkedQueueRow } from "./queue";
+import { readRows } from "./home-list";
+import type { WorkedQueueRow } from "./home-list";
 
 /* The whole worklist, one page at a time, in the order Home shows it: both read the same rows
    through `readRows`, so they cannot disagree. */

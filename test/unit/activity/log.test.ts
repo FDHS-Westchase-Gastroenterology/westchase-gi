@@ -21,11 +21,6 @@ import { readDayHours } from "@/domains/scheduling/server/settings/day-hours-rea
 import { recordSignIn, setStaffTour } from "@/domains/staff/server/own-account";
 import { recordAccess } from "@/platform/medplum/access-evidence";
 import type { FhirReader } from "@/platform/medplum/search";
-import {
-  activityActor,
-  activityChange,
-  phraseActivityRow,
-} from "@/portal/screens/activity/activity-model";
 
 import { auditEvents, failing } from "../../support/medplum";
 import type { TestStaff } from "../../support/medplum";
@@ -98,13 +93,14 @@ async function page(
     viewer,
     { filters, cursor: null, ...over },
     viewer.role === "admin" ? asAdmin : asStaff,
+    NOW,
   );
   assert.ok(read.ok, JSON.stringify(read));
   return read;
 }
 
 const said = ({ rows }: { readonly rows: readonly ActivityRow[] }) =>
-  rows.map((row) => `${activityActor(row)} ${phraseActivityRow(row, NOW)}`);
+  rows.map((row) => `${row.actor} ${row.sentence}`);
 
 const patientCommand = async (command: PatientCommandInput["command"]) => {
   next();
@@ -271,8 +267,8 @@ void describe("the activity log", () => {
   void it("shows staff the work of the practice, but not its settings or who else signed in", async () => {
     const [own, everything] = [await page(robin), await page(alex)];
     const kept = everything.rows.filter(
-      ({ category, actorName }) =>
-        category !== "settings" && (category !== "sign_ins" || actorName === "Robin Example"),
+      ({ category, actor }) =>
+        category !== "settings" && (category !== "sign_ins" || actor === "Robin Example"),
     );
     assert.deepEqual(own.rows, kept);
     // What they may not see is not counted as hidden by their filters either.
@@ -285,20 +281,28 @@ void describe("the activity log", () => {
     const { rows } = await page(alex, { categories: ["appointments"] });
     const [undone, , moved, booked] = rows;
     assert.deepEqual(
-      [undone.appointmentAction, undone.via, undone.appointmentId, undone.patientId],
-      ["cancelled", "undo", visit, nunez],
+      [undone.icon, undone.via, undone.recordHref, undone.scheduleHref],
+      [
+        "cancelled",
+        "undo",
+        `/admin/schedule?patient=${nunez}`,
+        "/admin/schedule?view=day&date=2027-01-06",
+      ],
     );
-    assert.deepEqual(
-      [moved.providerId, moved.priorProviderId, moved.priorAppointmentStart],
-      [riley, morgan, "2027-01-06T14:00:00.000Z"],
-    );
-    assert.deepEqual([booked.priorProviderId, booked.priorAppointmentStart], [null, null]);
+    assert.deepEqual(moved.change, {
+      before: "Wed, Jan 6 at 9:00 AM with Morgan Sample",
+      after: "Wed, Jan 6 at 10:00 AM with Riley Sample",
+    });
+    assert.deepEqual(booked.change, {
+      before: "No appointment",
+      after: "Wed, Jan 6 at 9:00 AM with Morgan Sample",
+    });
   });
 
   void it("shows what a patient's record said before and after a correction", async () => {
     const { rows } = await page(alex, { categories: ["requests"], query: "update" });
     assert.deepEqual(
-      rows.map((row) => activityChange(row)),
+      rows.map((row) => row.change),
       [{ before: "Phone 813-555-0101", after: "Phone 813-555-0199" }],
     );
   });
@@ -315,13 +319,13 @@ void describe("the activity log", () => {
         (action) =>
           [
             { appointmentActions: [action] },
-            (row: ActivityRow) =>
-              row.category !== "appointments" || row.appointmentAction === action,
+            (row: ActivityRow) => row.category !== "appointments" || row.icon === action,
           ] as const,
       ),
       [
         { providerId: morgan },
-        ({ providerId, priorProviderId }) => providerId === morgan || priorProviderId === morgan,
+        ({ sentence, change }) =>
+          sentence.includes("Morgan Sample") || (change?.before.includes("Morgan Sample") ?? false),
       ],
       [{ from: day, to: day }, () => true],
       [{ from: "2027-01-05" }, () => false],
@@ -342,7 +346,7 @@ void describe("the activity log", () => {
           providerId: morgan,
           from: day,
         },
-        ({ appointmentAction }) => appointmentAction === "moved",
+        ({ icon }) => icon === "moved",
       ],
     ];
     for (const [filter, matches] of filters) {
@@ -387,7 +391,10 @@ void describe("the activity log", () => {
       assert.deepEqual(said(await page(alex, { query })), expected, query);
     }
     const found = await page(alex, { query: "zoe" });
-    assert.deepEqual(new Set(found.rows.map(({ patientId }) => patientId)), new Set([nunez]));
+    assert.deepEqual(
+      new Set(found.rows.map(({ recordHref }) => recordHref)),
+      new Set([`/admin/schedule?patient=${nunez}`]),
+    );
     assert.deepEqual(found.counts, { hidden: whole.rows.length - 2 - found.rows.length });
   });
 

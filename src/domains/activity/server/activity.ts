@@ -33,7 +33,7 @@ import {
 } from "./activity-query";
 import type { Viewer } from "./activity-query";
 import { readPatientChanges, toRows } from "./activity-rows";
-import type { Names } from "./activity-rows";
+import type { Names, PreparedRow } from "./activity-rows";
 import { fromAuditEvent } from "./business-event";
 import type { BusinessEvent } from "./business-event";
 
@@ -65,13 +65,14 @@ interface Reading {
   readonly cursor: ActivityCursor;
   readonly limit: number;
   readonly batch: number;
-  readonly wants: (row: ActivityRow, event: BusinessEvent) => boolean;
+  readonly now: Date;
+  readonly wants: (row: PreparedRow) => boolean;
 }
 
 /** Reads on from the cursor until a page is full, the log ends, or it has read enough for once. */
 async function readRows(
   reader: FhirReader,
-  { search, names, cursor, limit, batch, wants }: Reading,
+  { search, names, cursor, limit, batch, now, wants }: Reading,
 ): Promise<{ readonly rows: readonly ActivityRow[]; readonly nextCursor: ActivityCursor }> {
   const rows: ActivityRow[] = [];
   const shown: BusinessEvent[] = [];
@@ -87,22 +88,25 @@ async function readRows(
     );
     const place = last;
     const events = found.map((event) => fromAuditEvent(event)).filter((one) => isAfter(one, place));
-    const listed = await toRows(reader, events, names);
+    const listed = await toRows(reader, events, names, now);
     isMore = found.length === batch;
     for (const { event, rows: own } of listed) {
       if (rows.length >= limit) {
         isMore = true;
         break;
       }
-      const wanted = own.filter((row) => wants(row, event));
+      const wanted = own.filter((prepared) => wants(prepared));
       if (wanted.length > 0) shown.push(event);
-      rows.push(...wanted);
+      rows.push(...wanted.map(({ row }) => row));
       last = { occurredAt: event.occurredAt, id: event.id };
     }
   }
   const changes = await readPatientChanges(reader, shown);
   return {
-    rows: rows.map((row) => ({ ...row, ...changes.get(row.id) })),
+    rows: rows.map((row) => {
+      const change = changes.get(row.id);
+      return change === undefined ? row : { ...row, change };
+    }),
     nextCursor: isMore ? last : null,
   };
 }
@@ -121,6 +125,7 @@ export async function readActivity(
   viewer: Viewer,
   request: z.input<typeof inputSchema>,
   reader?: FhirReader,
+  now: Date = new Date(),
 ): Promise<ActivityPage> {
   const parsed = inputSchema.safeParse(request);
   if (!parsed.success) return { ok: false, code: "invalid_command" };
@@ -148,11 +153,10 @@ export async function readActivity(
               cursor,
               limit,
               batch: isPartial ? SCAN : limit + SPARE,
-              wants: (row, event) =>
-                (providerId === undefined ||
-                  row.providerId === providerId ||
-                  row.priorProviderId === providerId) &&
-                rowHas(row, event, words),
+              now,
+              wants: (prepared) =>
+                (providerId === undefined || prepared.providerIds.includes(providerId)) &&
+                rowHas(prepared, words),
             }),
         cursor === null && isFiltered && all !== null ? countOf(fhir, all) : 0,
         cursor === null && isFiltered && search !== null ? countOf(fhir, search) : 0,
@@ -165,7 +169,7 @@ export async function readActivity(
       };
     },
     shows: ({ rows }) => {
-      const count = rows.filter((row) => row.patientId !== null || row.requestId !== null).length;
+      const count = rows.filter((row) => row.recordHref !== null).length;
       return count === 0 ? null : { count };
     },
   });
