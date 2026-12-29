@@ -126,22 +126,19 @@ const manifestSchema = z.strictObject({
 });
 type Manifest = z.infer<typeof manifestSchema>;
 
+const readParsed = <T>(path: string, schema: z.ZodType<T>): T => schema.parse(readJsonFile(path));
+
 export const readExtensions = (): readonly ExtensionRule[] =>
-  z.array(extensionSchema).parse(readJsonFile("definitions/extensions.json"));
-
+  readParsed("definitions/extensions.json", z.array(extensionSchema));
 export const readTerminology = (): readonly Terminology[] =>
-  z.array(terminologySchema).parse(readJsonFile("definitions/terminology.json"));
-
+  readParsed("definitions/terminology.json", z.array(terminologySchema));
 export const readProfiles = (): readonly ProfileRule[] =>
-  z.array(profileSchema).parse(readJsonFile("definitions/profiles.json"));
-
+  readParsed("definitions/profiles.json", z.array(profileSchema));
 /** The search parameters this app relies on, by type. Each one is the server's own. */
 export const readSearches = (): Readonly<Record<string, readonly string[]>> =>
-  z.record(z.string(), z.array(z.string())).parse(readJsonFile("definitions/searches.json"));
-
-export const readSettings = (): Settings => settingsSchema.parse(readJsonFile("settings.json"));
-
-export const readManifest = (): Manifest => manifestSchema.parse(readJsonFile("manifest.json"));
+  readParsed("definitions/searches.json", z.record(z.string(), z.array(z.string())));
+export const readSettings = (): Settings => readParsed("settings.json", settingsSchema);
+export const readManifest = (): Manifest => readParsed("manifest.json", manifestSchema);
 
 function readQuestionnaires(): readonly Questionnaire[] {
   return z
@@ -181,6 +178,8 @@ export function definitionsDigest(): string {
 }
 
 const definedHere = { status: "active", publisher: "Westchase Gastroenterology" } as const;
+const pascalCase = (name: string) =>
+  name.replaceAll(/(?:^|-)([a-z0-9])/gu, (_match, letter: string) => letter.toUpperCase());
 
 function valueElements(
   path: string,
@@ -203,7 +202,7 @@ function toExtensionDefinition(rule: ExtensionRule): StructureDefinition {
   return {
     resourceType: "StructureDefinition",
     url,
-    name: name.replaceAll(/(?:^|-)([a-z0-9])/gu, (_match, letter: string) => letter.toUpperCase()),
+    name: pascalCase(name),
     ...definedHere,
     description: means,
     fhirVersion: FHIR_VERSION,
@@ -294,7 +293,7 @@ export function toProfile({ name, type, means, rules }: ProfileRule): StructureD
   return {
     resourceType: "StructureDefinition",
     url,
-    name: name.replaceAll(/(?:^|-)([a-z0-9])/gu, (_match, letter: string) => letter.toUpperCase()),
+    name: pascalCase(name),
     ...definedHere,
     description: means,
     fhirVersion: FHIR_VERSION,
@@ -317,7 +316,7 @@ function toCodeSystem({ system, title, complete, codes }: Terminology): CodeSyst
   return {
     resourceType: "CodeSystem",
     url: wgi(system),
-    name: system.replaceAll(/(?:^|-)([a-z])/gu, (_match, letter: string) => letter.toUpperCase()),
+    name: pascalCase(system),
     title,
     ...definedHere,
     content: complete ? "complete" : "not-present",

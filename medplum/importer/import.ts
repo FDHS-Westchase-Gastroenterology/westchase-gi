@@ -7,9 +7,12 @@ import { takeOverTotal } from "@/platform/store/telemetry";
 
 import { compareEvidence } from "./checks/evidence";
 import { comparePatientRecords } from "./checks/patients";
-import { comparePeople } from "./checks/people";
-import { comparePractice } from "./checks/practice";
-import { compareDeliveries, compareRequests } from "./checks/requests";
+import {
+  compareDeliveries,
+  comparePeople,
+  comparePractice,
+  compareRequests,
+} from "./checks/written";
 import { agrees, none } from "./compare";
 import type { Finding } from "./compare";
 import { Crosswalk } from "./crosswalk";

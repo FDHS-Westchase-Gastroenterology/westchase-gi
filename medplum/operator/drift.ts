@@ -1,6 +1,6 @@
 import { setTimeout } from "node:timers/promises";
 
-import type { ProjectMembership } from "@medplum/fhirtypes";
+import type { AccessPolicy, ProjectMembership, Resource } from "@medplum/fhirtypes";
 import { z } from "zod";
 
 import { ADMINISTRATORS } from "@/platform/medplum/clients";
@@ -9,7 +9,6 @@ import { idFrom, instantIn, recordCode, stringIn } from "@/platform/medplum/fhir
 import { RECORD } from "@/platform/medplum/names";
 
 import {
-  allDefinitions,
   canonicalJson,
   essence,
   readManifest,
@@ -18,6 +17,7 @@ import {
   readSettings,
 } from "./definitions";
 import {
+  ALL_IDENTITIES,
   findRevision,
   heldSince,
   isCurrent,
@@ -28,6 +28,7 @@ import {
   projectSettings,
   readDefinitions,
   STANDING,
+  wantedDefinitions,
 } from "./deploy";
 import type { OperatorServer, StoredResource } from "./server";
 
@@ -46,36 +47,43 @@ export type Findings = readonly string[];
 const differs = (actual: unknown, wanted: unknown) =>
   canonicalJson(actual ?? null) !== canonicalJson(wanted);
 
-async function checkDefinitions(server: OperatorServer): Promise<Findings> {
-  const found = await readDefinitions(server);
-  const wanted = new Map(allDefinitions().map((definition) => [definition.url ?? "", definition]));
-  const missing = [...wanted].flatMap(([url, definition]) => {
-    const same = found.get(url) ?? [];
+function diffNamed<T extends Resource>(
+  kind: string,
+  wanted: ReadonlyMap<string, T>,
+  byKey: ReadonlyMap<string, readonly StoredResource<T>[]>,
+  unknowns: readonly string[],
+): Findings {
+  const checked = [...wanted].flatMap(([key, expected]) => {
+    const same = byKey.get(key) ?? [];
     const first = same.at(0);
-    if (first === undefined) return [`missing definition ${url}`];
-    if (same.length > 1) return [`more than one definition ${url}`];
-    return essence(first) === essence(definition) ? [] : [`changed definition ${url}`];
+    if (first === undefined) return [`missing ${kind} ${key}`];
+    if (same.length > 1) return [`more than one ${kind} ${key}`];
+    return essence(first) === essence(expected) ? [] : [`changed ${kind} ${key}`];
   });
-  const unknown = [...found.keys()].filter((url) => !wanted.has(url));
-  return [...missing, ...unknown.map((url) => `unknown definition ${url}`)];
+  return [...checked, ...unknowns.map((label) => `unknown ${kind} ${label}`)];
 }
 
-type Policies = readonly StoredResource<
-  Extract<Parameters<typeof essence>[0], { resourceType: "AccessPolicy" }>
->[];
+async function checkDefinitions(server: OperatorServer): Promise<Findings> {
+  const found = await readDefinitions(server);
+  const wanted = wantedDefinitions();
+  return diffNamed(
+    "definition",
+    wanted,
+    found,
+    [...found.keys()].filter((url) => !wanted.has(url)),
+  );
+}
+
+type Policies = readonly StoredResource<AccessPolicy>[];
 
 function checkPolicies(found: Policies): Findings {
   const wanted = readPolicies();
-  const byName = Map.groupBy(found, ({ name }) => name ?? "");
-  const missing = [...wanted].flatMap(([name, policy]) => {
-    const same = byName.get(name) ?? [];
-    const first = same.at(0);
-    if (first === undefined) return [`missing policy ${name}`];
-    if (same.length > 1) return [`more than one policy ${name}`];
-    return essence(first) === essence(policy) ? [] : [`changed policy ${name}`];
-  });
-  const unknown = found.filter(({ name }) => !wanted.has(name ?? ""));
-  return [...missing, ...unknown.map(({ id }) => `unknown policy ${id}`)];
+  return diffNamed(
+    "policy",
+    wanted,
+    Map.groupBy(found, ({ name }) => name ?? ""),
+    found.filter(({ name }) => !wanted.has(name ?? "")).map(({ id }) => id),
+  );
 }
 
 async function checkProject(server: OperatorServer, projectId: string, policies: Policies) {
@@ -92,7 +100,7 @@ async function checkProject(server: OperatorServer, projectId: string, policies:
 }
 
 const isKnown = (name: string): name is Identity =>
-  [...STANDING, ...ON_CALL].some((identity) => identity === name);
+  ALL_IDENTITIES.some((identity) => identity === name);
 
 /** Everybody who may enter, against the list of who should. */
 async function checkMembers(
@@ -130,7 +138,7 @@ async function checkMembers(
         (admin === true) === ADMINISTRATORS.has(name) &&
         user.reference === profile.reference;
       if (!isBound) findings.push(`changed membership of ${name}`);
-      const since = Date.parse(meta.lastUpdated ?? "");
+      const since = Date.parse(meta.lastUpdated);
       if (ON_CALL.includes(name) && !(now.getTime() - since < ON_CALL_MS)) {
         findings.push(`${name} was let in more than a day ago`);
       }

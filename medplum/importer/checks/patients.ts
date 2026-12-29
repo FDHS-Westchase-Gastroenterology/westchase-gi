@@ -1,7 +1,6 @@
 import { readLedger } from "@/domains/billing/server/ledger";
 import type { ClinicalContent } from "@/domains/clinical/contract";
 import { fromDocument } from "@/domains/clinical/server/clinical-record";
-import { readSignerGrants } from "@/domains/clinical/server/signers";
 import { fromPatient } from "@/domains/patients/server/patient-record";
 import { spanOf } from "@/domains/scheduling/server/records/calendar-slots";
 import { fromAppointment } from "@/domains/scheduling/server/records/visit-record";
@@ -16,6 +15,7 @@ import { byId, compare, inOneOrder, none } from "../compare";
 import type { Finding } from "../compare";
 import { inSteps } from "../engine";
 import type { Move } from "../engine";
+import { compareSigners } from "./written";
 
 /* Patients and what hangs on them: their visits, clinical records and ledgers. */
 
@@ -269,11 +269,9 @@ const formerContent = (record: JsonObject): Json =>
     : ["title", "service_date", "document_source", "document_reference", "document_sha256"]
   ).map((name) => textIn(record, name));
 
-async function compareClinical({ source, reader, ids, people }: Move): Promise<readonly Finding[]> {
-  const [{ matches }, grants] = await Promise.all([
-    reader.all("DocumentReference"),
-    readSignerGrants(reader),
-  ]);
+async function compareClinical(move: Move): Promise<readonly Finding[]> {
+  const { source, reader, ids, people } = move;
+  const { matches } = await reader.all("DocumentReference");
   const records = matches.map((document) => fromDocument(document));
   const chains = await readHistoryChains(
     reader,
@@ -337,32 +335,7 @@ async function compareClinical({ source, reader, ids, people }: Move): Promise<r
         chain: chains.get(r.id) ?? null,
       })),
     ),
-    compare(
-      "clinical signers",
-      source.rows("clinical_signers").flatMap((r) => {
-        const id = people.idOf(r.user_id);
-        return id === null
-          ? []
-          : [
-              {
-                former: r.user_id,
-                id,
-                facts: {
-                  enabled: r.enabled,
-                  version: r.version,
-                  at: r.configured_at,
-                  by: { ...people.author(r.configured_by, null) },
-                },
-              },
-            ];
-      }),
-      new Map(
-        grants.map(({ userId, enabled, version, configuredAt: at, configuredBy }) => [
-          userId,
-          { enabled, version, at, by: { ...configuredBy } },
-        ]),
-      ),
-    ),
+    await compareSigners(move),
   ];
 }
 

@@ -15,16 +15,7 @@ import { medplumBaseUrl, requiredSetting, setting } from "@/platform/medplum/set
 import { importExport, inspectExport, reconcileExport } from "../importer/move";
 import { runCanary } from "./canary";
 import { definitionsDigest, readManifest, readSettings } from "./definitions";
-import {
-  deploy,
-  grant,
-  holdWrites,
-  ON_CALL,
-  openWrites,
-  rehearse,
-  revoke,
-  STANDING,
-} from "./deploy";
+import { ALL_IDENTITIES, deploy, grant, holdWrites, openWrites, rehearse, revoke } from "./deploy";
 import type { Keep, Outcome } from "./deploy";
 import { checkConfiguration, findDrift, probeAuditing, probeServer } from "./drift";
 import type { Findings } from "./drift";
@@ -217,9 +208,9 @@ async function open({ values, print }: Request): Promise<boolean> {
 }
 
 async function grantAccess({ subject, values, print }: Request): Promise<boolean> {
-  const identity = [...STANDING, ...ON_CALL].find((name) => name === subject);
+  const identity = ALL_IDENTITIES.find((name) => name === subject);
   if (identity === undefined) {
-    throw new Misuse(`Name one of ${[...STANDING, ...ON_CALL].join(", ")}`);
+    throw new Misuse(`Name one of ${ALL_IDENTITIES.join(", ")}`);
   }
   const keep = credentialFile(needed(values.credentials, "--credentials"));
   await asOperator(async (server) => grant({ server, projectId: projectId(), keep }, identity));

@@ -1,5 +1,3 @@
-import { fromAuditEvent } from "@/domains/activity/server/business-event";
-import type { JsonObject } from "@/platform/json";
 import { LEGACY_EPOCH } from "@/platform/medplum/command-signature";
 import { identifierIn, stringIn } from "@/platform/medplum/fhir";
 import type { Identifier } from "@/platform/medplum/fhir";
@@ -7,9 +5,8 @@ import { IDENTIFIER, RECORD, SYSTEM } from "@/platform/medplum/names";
 import { fromReceipt } from "@/platform/medplum/receipt";
 import { WRITABLE } from "@/platform/medplum/transaction";
 
-import { compare, inOneOrder, none } from "../compare";
+import { none } from "../compare";
 import type { Finding } from "../compare";
-import { auditIdsBy } from "../engine";
 import type { Move } from "../engine";
 import { events } from "../units/events";
 import { patientEvents } from "../units/patients";
@@ -33,49 +30,12 @@ const twiceIn = <Item>(items: readonly Item[], nameOf: (item: Item) => string): 
 };
 
 async function compareEvents(move: Move): Promise<readonly Finding[]> {
-  const { source, reader, people } = move;
-  const audit = source.rows("audit_log");
-  const visits = auditIdsBy(audit, "appointments");
-  const settings = auditIdsBy(audit, "scheduling");
-  const patients = auditIdsBy(audit, "patients");
-  // A change without an audit row is told under its own id.
-  const untold = [
-    ...source.rows("scheduling_changes").flatMap((row) => {
-      const find = row.entity === "appointment" ? visits : settings;
-      const action = `${row.entity === "appointment" ? "appointment" : "scheduling"}.${row.command}`;
-      return find(row.entity_id, row.version) === null
-        ? [{ ...row, action, at: row.occurred_at }]
-        : [];
-    }),
-    ...source
-      .rows("patient_revisions")
-      .flatMap((row) =>
-        patients(row.patient_id, row.version) === null
-          ? [{ ...row, action: `patient.${row.command}`, at: row.occurred_at }]
-          : [],
-      ),
-  ];
-  const { matches } = await reader.all("AuditEvent", BUSINESS);
-  const told = matches.flatMap((record) => {
+  const { matches } = await move.reader.all("AuditEvent", BUSINESS);
+  const ids = matches.flatMap((record) => {
     const id = stringIn(record, "legacy-id");
-    if (id === null) return [];
-    const { occurredAt: at, action, actor } = fromAuditEvent(record);
-    return [{ id, facts: { at, action, by: { ...actor } } }];
+    return id === null ? [] : [id];
   });
-  const actorOf = (address: string): JsonObject => {
-    const actor = people.actor(null, address);
-    return actor.kind === "staff" ? { id: actor.id } : { service: actor.name };
-  };
   return [
-    compare(
-      "events",
-      [...audit, ...untold].map(({ id, at, action, actor_email: address }) => ({
-        former: id,
-        id,
-        facts: { at, action, by: actorOf(address) },
-      })),
-      new Map(told.map(({ id, facts }) => [id, facts])),
-    ),
     await compareWritten(
       "what events say",
       {
@@ -91,55 +51,17 @@ async function compareEvents(move: Move): Promise<readonly Finding[]> {
     ),
     none(
       "events told twice",
-      twiceIn(told, ({ id }) => id).map(({ id }) => id),
+      twiceIn(ids, (id) => id),
     ),
   ];
 }
 
-const FAMILIES = {
-  scheduling: "scheduling_command_receipts",
-  patient: "patient_command_receipts",
-  clinical: "clinical_command_receipts",
-  billing: "patient_billing_receipts",
-  request: "request_command_receipts",
-} as const;
-
 async function compareReceipts(move: Move): Promise<readonly Finding[]> {
-  const { source, reader } = move;
-  const { matches } = await reader.all("Basic", { code: `${SYSTEM.record}|${RECORD.receipt}` });
+  const { matches } = await move.reader.all("Basic", {
+    code: `${SYSTEM.record}|${RECORD.receipt}`,
+  });
   const former = matches.filter((record) => fromReceipt(record).signature.epoch === LEGACY_EPOCH);
-  const kept = former.map((record) => fromReceipt(record));
-  const expected = [
-    ...Object.entries(FAMILIES).map(([family, table]) => ({
-      family,
-      digests: source.rows(table).map((row) => row.fingerprint),
-    })),
-    {
-      family: "staff-request",
-      digests: source.rows("staff_request_receipts").map((row) => row.payload_fingerprint),
-    },
-  ];
-  const byFamily = compare(
-    "command receipts",
-    expected
-      .filter(({ digests }) => digests.length > 0)
-      .map(({ family, digests }) => ({
-        former: family,
-        id: family,
-        facts: { count: digests.length, digests: inOneOrder(digests) },
-      })),
-    new Map(
-      [...Map.groupBy(kept, ({ family }) => family)].map(([family, own]) => [
-        family,
-        {
-          count: own.length,
-          digests: inOneOrder(own.map(({ signature }) => signature.digest)),
-        },
-      ]),
-    ),
-  );
   return [
-    byFamily,
     await compareWritten(
       "what receipts say",
       {

@@ -18,7 +18,7 @@ import { asJsonString } from "@/platform/json";
 
 import { legacyId } from "../crosswalk";
 import { inSteps, inTimeOrder } from "../engine";
-import type { Step, Unit } from "../engine";
+import type { Move, Step, Unit } from "../engine";
 import { authorOf } from "../people";
 import type { People } from "../people";
 import { instant, requestState } from "../schema";
@@ -113,91 +113,119 @@ const toWork = (row: RequestRow): RequestWork => ({
   legacyReviewRequired: row.legacy_review_required,
 });
 
+function linkMaps(source: Move["source"]) {
+  return {
+    booked: new Map(
+      source
+        .rows("appointments")
+        .filter((visit) => visit.status !== "cancelled" && visit.request_workflow_managed)
+        .map((visit) => [visit.source_request_id, visit.id]),
+    ),
+    links: new Map(source.rows("patient_request_links").map((row) => [row.request_id, row])),
+  };
+}
+
+function requestSteps({ source, ids, people }: Move, includeLinks: boolean): readonly Step[] {
+  const { booked, links } = includeLinks
+    ? linkMaps(source)
+    : {
+        booked: new Map<string | null, string>(),
+        links: new Map<string, Row<"patient_request_links">>(),
+      };
+  const transitions = Map.groupBy(
+    source
+      .rows("request_transitions")
+      .toSorted((a, b) => a.resulting_version - b.resulting_version),
+    (row) => row.request_id,
+  );
+  const events = Map.groupBy(
+    source.rows("request_events").toSorted(
+      inTimeOrder(
+        (row) => row.created_at,
+        (row) => row.id,
+      ),
+    ),
+    (row) => row.request_id,
+  );
+  const takers = new Map(
+    source
+      .rows("audit_log")
+      .filter(({ action, entity_id: id }) => action === "request.create" && id !== null)
+      .map((row) => [row.entity_id, row.actor_email]),
+  );
+
+  return inSteps(source.rows("requests"), 40).map((rows): Step => (tx) => {
+    for (const row of rows) {
+      const own = events.get(row.id) ?? [];
+      const isStaffs = own.some(({ type, meta }) => type === "created" && meta.origin === "staff");
+      const takenBy = isStaffs ? people.author(null, takers.get(row.id) ?? null) : null;
+      const answers = {
+        name: row.name,
+        phone: row.phone,
+        email: row.email ?? "",
+        location: row.location,
+        time: row.preferred_time,
+        message: row.message ?? undefined,
+        locale: row.locale,
+        sourcePath: row.source_path,
+        takenBy,
+      };
+      // Both were written at once, so the attempts are in the same order on either side.
+      const attempts = own.filter(({ type }) => type === "contact_attempt").values();
+      const decisions = (transitions.get(row.id) ?? []).map((one) =>
+        toDecision(one, one.command === ATTEMPT ? attempts.next().value : undefined, people),
+      );
+      const notes = own.filter(({ type }) => type === "note").map((one) => toNote(one, people));
+      const earlierCalls = own
+        .filter(({ type }) => type === "call_outcome")
+        .flatMap((one) => toEarlierCall(one, people));
+      const [latest = null] = [...decisions, ...notes, ...earlierCalls].toSorted((a, b) =>
+        b.at.localeCompare(a.at),
+      );
+      const link = links.get(row.id);
+      const task = toTask({
+        version: row.version,
+        work: toWork(row),
+        decisions,
+        notes,
+        earlierCalls,
+        receivedAt: row.created_at,
+        ...addAnswers(tx, answers, row.created_at),
+        locale: row.locale,
+        location: row.location,
+        preferredTime: row.preferred_time,
+        patientId: link === undefined ? null : ids.get("Patient", link.patient_id),
+        link:
+          link === undefined
+            ? null
+            : { at: link.linked_at, by: people.author(link.linked_by, null) },
+        appointmentId: includeLinks ? ids.find("Appointment", booked.get(row.id) ?? null) : null,
+        activity: latest ?? (takenBy === null ? null : { at: row.created_at, by: takenBy }),
+        heldAt: row.retention_hold_at,
+      });
+      const reference = tx.create({ ...task, identifier: [legacyId(row.id)], id: undefined });
+      ids.promise("Task", row.id, reference);
+      if (row.retention_hold_at !== null) {
+        const hold = toHold(reference, {
+          by: people.author(null, row.retention_hold_by),
+          at: row.retention_hold_at,
+          reason: row.retention_hold_reason ?? "",
+        });
+        tx.create({ ...hold, id: undefined });
+      }
+    }
+  });
+}
+
 export const requests: Unit = {
   name: "requests",
-  steps: ({ source, ids, people }) => {
-    const transitions = Map.groupBy(
-      source
-        .rows("request_transitions")
-        .toSorted((a, b) => a.resulting_version - b.resulting_version),
-      (row) => row.request_id,
-    );
-    const events = Map.groupBy(
-      source.rows("request_events").toSorted(
-        inTimeOrder(
-          (row) => row.created_at,
-          (row) => row.id,
-        ),
-      ),
-      (row) => row.request_id,
-    );
-    const takers = new Map(
-      source
-        .rows("audit_log")
-        .filter(({ action, entity_id: id }) => action === "request.create" && id !== null)
-        .map((row) => [row.entity_id, row.actor_email]),
-    );
+  steps: (move) => requestSteps(move, false),
+};
 
-    return inSteps(source.rows("requests"), 40).map((rows): Step => (tx) => {
-      for (const row of rows) {
-        const own = events.get(row.id) ?? [];
-        const isStaffs = own.some(
-          ({ type, meta }) => type === "created" && meta.origin === "staff",
-        );
-        const takenBy = isStaffs ? people.author(null, takers.get(row.id) ?? null) : null;
-        const answers = {
-          name: row.name,
-          phone: row.phone,
-          email: row.email ?? "",
-          location: row.location,
-          time: row.preferred_time,
-          message: row.message ?? undefined,
-          locale: row.locale,
-          sourcePath: row.source_path,
-          takenBy,
-        };
-        // Both were written at once, so the attempts are in the same order on either side.
-        const attempts = own.filter(({ type }) => type === "contact_attempt").values();
-        const decisions = (transitions.get(row.id) ?? []).map((one) =>
-          toDecision(one, one.command === ATTEMPT ? attempts.next().value : undefined, people),
-        );
-        const notes = own.filter(({ type }) => type === "note").map((one) => toNote(one, people));
-        const earlierCalls = own
-          .filter(({ type }) => type === "call_outcome")
-          .flatMap((one) => toEarlierCall(one, people));
-        const [latest = null] = [...decisions, ...notes, ...earlierCalls].toSorted((a, b) =>
-          b.at.localeCompare(a.at),
-        );
-        const task = toTask({
-          version: row.version,
-          work: toWork(row),
-          decisions,
-          notes,
-          earlierCalls,
-          receivedAt: row.created_at,
-          ...addAnswers(tx, answers, row.created_at),
-          locale: row.locale,
-          location: row.location,
-          preferredTime: row.preferred_time,
-          patientId: null,
-          link: null,
-          appointmentId: null,
-          activity: latest ?? (takenBy === null ? null : { at: row.created_at, by: takenBy }),
-          heldAt: row.retention_hold_at,
-        });
-        const reference = tx.create({ ...task, identifier: [legacyId(row.id)], id: undefined });
-        ids.promise("Task", row.id, reference);
-        if (row.retention_hold_at !== null) {
-          const hold = toHold(reference, {
-            by: people.author(null, row.retention_hold_by),
-            at: row.retention_hold_at,
-            reason: row.retention_hold_reason ?? "",
-          });
-          tx.create({ ...hold, id: undefined });
-        }
-      }
-    });
-  },
+/** Final post-link request state, used during reconcile to dry-run requests and links in one pass. */
+export const linkedRequests: Unit = {
+  name: "requests",
+  steps: (move) => requestSteps(move, true),
 };
 
 /** What was only known once patients and visits were there: whose request it is, and the visit it
@@ -205,13 +233,7 @@ export const requests: Unit = {
 export const requestLinks: Unit = {
   name: "request links",
   steps: ({ source, reader, ids, people }) => {
-    const booked = new Map(
-      source
-        .rows("appointments")
-        .filter((visit) => visit.status !== "cancelled" && visit.request_workflow_managed)
-        .map((visit) => [visit.source_request_id, visit.id]),
-    );
-    const links = new Map(source.rows("patient_request_links").map((row) => [row.request_id, row]));
+    const { booked, links } = linkMaps(source);
     const linked = source
       .rows("requests")
       .filter(({ id }) => links.has(id) || booked.has(id))
