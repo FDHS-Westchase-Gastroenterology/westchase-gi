@@ -6,8 +6,6 @@ import type { Locale } from "@/domains/practice/site";
 import { ContactButton } from "@/site/components/patterns/ContactButton";
 import { PageHero } from "@/site/components/patterns/PageHero";
 import { Reveal } from "@/site/components/patterns/Reveal";
-import { revealDelay } from "@/site/components/patterns/reveal-delay";
-import type { RevealDelay } from "@/site/components/patterns/reveal-delay";
 import { TextBand } from "@/site/components/patterns/TextBand";
 import { metadataFor, readPage } from "@/site/content/localized-page";
 import type { PageProps } from "@/site/content/localized-page";
@@ -48,7 +46,7 @@ function GroupBlock({
 }: Readonly<{
   group: PrepGroup;
   locale: Locale;
-  delay?: RevealDelay;
+  delay?: number;
 }>) {
   return (
     <Reveal delay={delay}>
@@ -84,12 +82,7 @@ export default async function ProcedurePrepPage({ params }: Readonly<PageProps>)
           <GroupBlock group={colonoscopy} locale={locale} />
           <div className="grid gap-y-12">
             {rest.map((group, i) => (
-              <GroupBlock
-                key={group.id}
-                group={group}
-                locale={locale}
-                delay={revealDelay(Math.min(i + 1, 4))}
-              />
+              <GroupBlock key={group.id} group={group} locale={locale} delay={i + 1} />
             ))}
           </div>
         </div>

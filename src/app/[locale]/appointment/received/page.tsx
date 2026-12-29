@@ -1,60 +1,38 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 
-import { Check, MessageSquare, Phone } from "@/design/icons";
-import { buttonVariants } from "@/design/ui/button-variants";
-import { site } from "@/domains/practice/site";
+import { Check, Phone } from "@/design/icons";
 import { consumeRequestReceipt } from "@/domains/requests/server/intake";
-import { getDictionary, isLocale } from "@/site/localization/i18n";
+import { ContactButton } from "@/site/components/patterns/ContactButton";
+import { readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
+import type { Dictionary } from "@/site/localization/i18n";
 
 export const runtime = "nodejs";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
+interface ReceiptPageProps extends PageProps {
   searchParams: Promise<{
     failure?: string | string[];
     receipt?: string | string[];
   }>;
 }
 
-type Dict = ReturnType<typeof getDictionary>;
-
 /** What the page says. Without a receipt or a stated failure, nobody knows how the send ended. */
-function wordsFor(dict: Readonly<Dict>, failure: string | null): readonly [string, string] {
+function wordsFor(dict: Readonly<Dictionary>, failure: string | null): readonly [string, string] {
   const { form } = dict.appointment;
-  const receipt = dict.requestReceipt;
-  switch (failure) {
-    case "1":
-      return [receipt.failureHeading, receipt.failureBody];
-    case "expired":
-      return [form.expiredHeading, form.expiredBody];
-    case "conflict":
-      return [form.conflictHeading, form.conflictBody];
-    case null:
-    default:
-      return [form.unknownHeading, receipt.unknownBody];
-  }
-}
-
-async function receiptState({ params, searchParams }: Readonly<PageProps>) {
-  await connection();
-  const [{ locale: rawLocale }, query] = await Promise.all([params, searchParams]);
-  const locale = isLocale(rawLocale) ? rawLocale : "en";
-  const dict = getDictionary(locale);
-  const { receipt, failure } = query;
-  const successful = typeof receipt === "string" && (await consumeRequestReceipt(receipt, locale));
-  const { successHeading, successBody } = dict.requestReceipt;
-  const [heading, body] = successful
-    ? [successHeading, successBody]
-    : wordsFor(dict, receipt === undefined && typeof failure === "string" ? failure : null);
-  return { dict, successful, heading, body };
+  const r = dict.requestReceipt;
+  const byFailure: Record<string, readonly [string, string]> = {
+    "1": [r.failureHeading, r.failureBody],
+    expired: [form.expiredHeading, form.expiredBody],
+    conflict: [form.conflictHeading, form.conflictBody],
+  };
+  return (
+    (failure !== null ? byFailure[failure] : undefined) ?? [form.unknownHeading, r.unknownBody]
+  );
 }
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: rawLocale } = await params;
-  const locale = isLocale(rawLocale) ? rawLocale : "en";
-  const dict = getDictionary(locale);
-
+  const { dict } = await readPage(params);
   return {
     title: dict.appointment.title,
     referrer: "no-referrer",
@@ -62,8 +40,19 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
   };
 }
 
-export default async function RequestReceiptPage(props: Readonly<PageProps>) {
-  const { dict, successful, heading, body } = await receiptState(props);
+export default async function RequestReceiptPage({
+  params,
+  searchParams,
+}: Readonly<ReceiptPageProps>) {
+  await connection();
+  const [{ locale, dict }, { receipt, failure }] = await Promise.all([
+    readPage(params),
+    searchParams,
+  ]);
+  const successful = typeof receipt === "string" && (await consumeRequestReceipt(receipt, locale));
+  const [heading, body] = successful
+    ? [dict.requestReceipt.successHeading, dict.requestReceipt.successBody]
+    : wordsFor(dict, receipt === undefined && typeof failure === "string" ? failure : null);
   const StatusIcon = successful ? Check : Phone;
 
   return (
@@ -86,18 +75,8 @@ export default async function RequestReceiptPage(props: Readonly<PageProps>) {
             {dict.requestReceipt.contactLine}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-3">
-            <a href={site.phone.href} data-slot="button" className={buttonVariants()}>
-              <Phone className="h-4 w-4" />
-              {dict.common.callUs}
-            </a>
-            <a
-              href={site.textLine.href}
-              data-slot="button"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              <MessageSquare className="h-4 w-4" />
-              {dict.common.textUs}
-            </a>
+            <ContactButton channel="call" label={dict.common.callUs} />
+            <ContactButton channel="text" label={dict.common.textUs} variant="outline" />
           </div>
         </div>
       </div>

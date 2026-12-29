@@ -6,6 +6,7 @@ import { localePath, site } from "@/domains/practice/site";
 import type { BlogPost } from "@/domains/practice/types";
 import { ArticleBody } from "@/site/components/content/ArticleBody";
 import { JsonLd } from "@/site/components/JsonLd";
+import { PageHero } from "@/site/components/patterns/PageHero";
 import { Reveal } from "@/site/components/patterns/Reveal";
 import { TextBand } from "@/site/components/patterns/TextBand";
 import { blogPosts, formatPosted, getPost } from "@/site/content/blog";
@@ -42,20 +43,14 @@ export default async function BlogPostPage({ params }: Readonly<EntryPageProps>)
     <>
       <PostSchema post={post} />
 
-      <section className="border-b border-[var(--color-line)] bg-[var(--color-mint)]">
-        <div className="container-tight section-sm">
-          <Link href={localePath(locale, "/blog")} className="link-line text-[0.95rem]">
-            <span aria-hidden className="inline-block rtl:-scale-x-100">
-              ←
-            </span>{" "}
-            {t.backToBlog}
-          </Link>
-          <h1 className="h1 heading-tick mt-6">{post.title[locale]}</h1>
-          <p className="mt-4 text-[0.95rem] font-bold text-[var(--color-muted-ink)]">
-            {t.postedLabel}: {formatPosted(post.posted, locale)}
-          </p>
-        </div>
-      </section>
+      <PageHero
+        title={post.title[locale]}
+        back={{ href: localePath(locale, "/blog"), label: t.backToBlog }}
+      >
+        <p className="mt-4 text-[0.95rem] font-bold text-[var(--color-muted-ink)]">
+          {t.postedLabel}: {formatPosted(post.posted, locale)}
+        </p>
+      </PageHero>
 
       <article className="section-sm">
         <div className="container-tight">

@@ -1,12 +1,47 @@
 import type { Metadata } from "next";
 
-import { locales } from "@/domains/practice/site";
+import { localePath, locales, site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 import type { Bi } from "@/domains/practice/types";
 import type { Dictionary } from "@/site/localization/dictionaries/en";
 import { getDictionary, isLocale } from "@/site/localization/i18n";
 
-import { pageMetadata } from "./metadata";
+const OG_LOCALE = {
+  en: "en_US",
+  es: "es_US",
+  vi: "vi_VN",
+  ko: "ko_KR",
+  ar: "ar_AR",
+} as const satisfies Record<Locale, string>;
+
+/** Per-page metadata with canonical + full hreflang set. */
+export function pageMetadata(
+  locale: Locale,
+  path: string,
+  title: string,
+  description: string,
+): Metadata {
+  const canonical = localePath(locale, path);
+  return {
+    title,
+    description,
+    alternates: {
+      canonical,
+      languages: {
+        ...Object.fromEntries(locales.map((l) => [l, localePath(l, path)])),
+        "x-default": localePath("en", path),
+      },
+    },
+    openGraph: {
+      title,
+      description,
+      url: canonical,
+      siteName: site.name,
+      locale: OG_LOCALE[locale],
+      type: "website",
+    },
+  };
+}
 
 export interface PageProps {
   params: Promise<{ locale: string }>;

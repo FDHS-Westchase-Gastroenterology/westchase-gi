@@ -6,6 +6,7 @@ import { buttonVariants } from "@/design/ui/button-variants";
 import { localePath } from "@/domains/practice/site";
 import { ArticleBody } from "@/site/components/content/ArticleBody";
 import { ContactButton } from "@/site/components/patterns/ContactButton";
+import { PageHero } from "@/site/components/patterns/PageHero";
 import { TextBand } from "@/site/components/patterns/TextBand";
 import { documents } from "@/site/content/documents";
 import { educationTopics, getTopic } from "@/site/content/education";
@@ -33,21 +34,11 @@ export default async function EducationTopicPage({ params }: Readonly<EntryPageP
 
   return (
     <>
-      <section className="border-b border-[var(--color-line)] bg-[var(--color-mint)]">
-        <div className="container-tight section-sm">
-          <Link
-            href={localePath(locale, "/patient-education")}
-            className="link-line text-[0.95rem]"
-          >
-            <span aria-hidden className="inline-block rtl:-scale-x-100">
-              ←
-            </span>{" "}
-            {t.backToLibrary}
-          </Link>
-          <h1 className="h1 heading-tick mt-6">{topic.title[locale]}</h1>
-          <p className="lead measure mt-4 text-[var(--color-body)]">{topic.summary[locale]}</p>
-        </div>
-      </section>
+      <PageHero
+        title={topic.title[locale]}
+        lead={topic.summary[locale]}
+        back={{ href: localePath(locale, "/patient-education"), label: t.backToLibrary }}
+      />
 
       <article className="section-sm">
         <div className="container-tight">

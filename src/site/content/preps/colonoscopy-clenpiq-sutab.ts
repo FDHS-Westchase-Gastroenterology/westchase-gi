@@ -3,9 +3,114 @@
 // Bodies are faithful translations (no Spanish originals exist for these).
 // VI/KO/AR bodies are machine translations of the EN passages (2026-07-08), pending native-speaker verification by clinic staff.
 
+import type { Locale } from "@/domains/practice/site";
+
 import { colonoscopySheet, column, p, schedule } from "./builders";
+import type { Flavor } from "./builders";
 import { EN, ES_T, VI, KO, AR } from "./common";
-import type { PrepDoc } from "./types";
+import type { PrepDoc, PrepSection } from "./types";
+
+const REGIMEN_SHARED = {
+  en: {
+    flavor: EN,
+    span: "There has to be a **six (6) hour time span between each regimen.**",
+    clenpiqStepA: "A. Take as instructed.",
+    clenpiqStepB: "B. Repeat step A.",
+    clenpiqFive:
+      "Drink five (5) 8-ounce glasses of clear liquids before your second dose of Clenpiq.",
+    // Source wording (verified against the scan 2026-07-07): also appears in split-dose morning column.
+    clenpiqThree: "Drink three (3) 8-ounce glasses of clear liquids before bedtime.",
+    clenpiqDulcolax:
+      "**One hour** after completing the **second regimen**, take two (2) tablets of Dulcolax (Bisacodyl) 5 mg by mouth.",
+  },
+  es: {
+    flavor: ES_T,
+    span: "Debe haber un intervalo de **seis (6) horas entre cada régimen.**",
+    clenpiqStepA: "A. Tómelo según las instrucciones.",
+    clenpiqStepB: "B. Repita el paso A.",
+    clenpiqFive:
+      "Tome cinco (5) vasos de 8 onzas de líquidos claros antes de su segunda dosis de Clenpiq.",
+    clenpiqThree: "Tome tres (3) vasos de 8 onzas de líquidos claros antes de acostarse.",
+    clenpiqDulcolax:
+      "**Una hora** después de completar el **segundo régimen**, tome dos (2) tabletas de Dulcolax (Bisacodyl) de 5 mg por vía oral.",
+  },
+  vi: {
+    flavor: VI,
+    span: "Phải có khoảng thời gian **sáu (6) giờ giữa mỗi liệu trình.**",
+    clenpiqStepA: "A. Dùng theo hướng dẫn.",
+    clenpiqStepB: "B. Lặp lại bước A.",
+    clenpiqFive:
+      "Uống năm (5) ly chất lỏng trong loại 8 ounce trước liều Clenpiq thứ hai của quý vị.",
+    clenpiqThree: "Uống ba (3) ly chất lỏng trong loại 8 ounce trước khi đi ngủ.",
+    clenpiqDulcolax:
+      "**Một giờ** sau khi hoàn tất **liệu trình thứ hai**, dùng hai (2) viên Dulcolax (Bisacodyl) 5 mg bằng đường uống.",
+  },
+  ko: {
+    flavor: KO,
+    span: "각 복용 일정 사이에는 반드시 **여섯 (6) 시간 간격**이 있어야 합니다.",
+    clenpiqStepA: "A. 안내에 따라 복용하십시오.",
+    clenpiqStepB: "B. A 단계를 반복하십시오.",
+    clenpiqFive: "두 번째 Clenpiq 복용 전에 맑은 액체 8온스 다섯 (5) 잔을 드십시오.",
+    clenpiqThree: "취침 전에 맑은 액체 8온스 세 (3) 잔을 드십시오.",
+    clenpiqDulcolax:
+      "**두 번째 복용 일정**을 마친 **1시간 후**, Dulcolax (Bisacodyl) 5 mg 2정을 경구로 복용하십시오.",
+  },
+  ar: {
+    flavor: AR,
+    span: "يجب أن يكون هناك فارق زمني قدره **ست (6) ساعات بين كل نظام.**",
+    clenpiqStepA: "أ. تناوله حسب التعليمات.",
+    clenpiqStepB: "ب. كرر الخطوة أ.",
+    clenpiqFive:
+      "اشرب خمسة (5) أكواب سعة 8 أونصات من السوائل الصافية قبل الجرعة الثانية من Clenpiq.",
+    clenpiqThree: "اشرب ثلاثة (3) أكواب سعة 8 أونصات من السوائل الصافية قبل وقت النوم.",
+    clenpiqDulcolax:
+      "بعد **ساعة واحدة** من إكمال **النظام الثاني**، تناول قرصين (2) من Dulcolax (Bisacodyl) عيار 5 mg عن طريق الفم.",
+  },
+} as const satisfies Record<Locale, { flavor: Flavor; [k: string]: unknown }>;
+
+function clenpiqSheet(
+  locale: Locale,
+  intro: string,
+  col1Title: string,
+  col2Title: string,
+  prefix?: readonly [string, string],
+): PrepSection[] {
+  const s = REGIMEN_SHARED[locale];
+  const stepA = prefix ? `${prefix[0]} ${s.clenpiqStepA}` : s.clenpiqStepA;
+  const stepB = prefix ? `${prefix[1]} ${s.clenpiqStepB}` : s.clenpiqStepB;
+  return colonoscopySheet(s.flavor, "Clenpiq", [
+    p(intro),
+    schedule(
+      [column(col1Title, [stepA, s.clenpiqFive]), column(col2Title, [stepB, s.clenpiqThree])],
+      s.span,
+    ),
+    p(s.clenpiqDulcolax),
+  ]);
+}
+
+function sutabSheet(
+  locale: Locale,
+  intro: string,
+  colTitles: readonly [string, string],
+  labels: readonly [string, string, string, string, string, string],
+  stepsCopy: readonly [string, string, string, string, string],
+): PrepSection[] {
+  const s = REGIMEN_SHARED[locale];
+  const [a, b, c, d, e, f] = labels;
+  const [step1, step2, step3, step4, extra] = stepsCopy;
+  return colonoscopySheet(s.flavor, "Sutab", [
+    p(intro),
+    schedule(
+      [
+        column(colTitles[0], [`${a} ${step1}`, `${b} ${step2}`, `${c} ${step3}`, extra]),
+        column(colTitles[1], [`${d} ${step4}`, `${e} ${step2}`, `${f} ${step3}`, extra]),
+      ],
+      s.span,
+    ),
+  ]);
+}
+
+const LATIN_SUTAB_LABELS = ["A.", "B.", "C.", "D.", "E.", "F."] as const;
 
 /* ------------------------------------------------------------------ *
    Clenpiq split-dose (scan pp. 4–5)
@@ -39,108 +144,44 @@ const clenpiqSplit: PrepDoc = {
   sourcePages: "4–5",
   sourceLangs: ["en"],
   sections: {
-    en: colonoscopySheet(EN, "Clenpiq", [
-      p(
-        "Clenpiq preparation consists of two (2) regimens taken with the clear liquid of your choice.",
-      ),
-      schedule(
-        [
-          column("Night before your procedure ___", [
-            "**First regimen — take at 4 PM.** A. Take as instructed.",
-            "Drink five (5) 8-ounce glasses of clear liquids before your second dose of Clenpiq.",
-          ]),
-          column("Morning of your procedure ___", [
-            "**Second regimen — take at ___ AM.** B. Repeat step A.",
-            // Source wording (verified against the scan 2026-07-07):
-            // The morning-of column says "before bedtime".
-            "Drink three (3) 8-ounce glasses of clear liquids before bedtime.",
-          ]),
-        ],
-        "There has to be a **six (6) hour time span between each regimen.**",
-      ),
-      p(
-        "**One hour** after completing the **second regimen**, take two (2) tablets of Dulcolax (Bisacodyl) 5 mg by mouth.",
-      ),
-    ]),
-    es: colonoscopySheet(ES_T, "Clenpiq", [
-      p(
-        "La preparación con Clenpiq consiste en dos (2) regímenes, tomados con el líquido claro de su preferencia.",
-      ),
-      schedule(
-        [
-          column("La noche antes de su procedimiento ___", [
-            "**Primer régimen — tome a las 4 PM.** A. Tómelo según las instrucciones.",
-            "Tome cinco (5) vasos de 8 onzas de líquidos claros antes de su segunda dosis de Clenpiq.",
-          ]),
-          column("La mañana de su procedimiento ___", [
-            "**Segundo régimen — tome a las ___ AM.** B. Repita el paso A.",
-            // Reproduces the English original's "before bedtime" wording.
-            "Tome tres (3) vasos de 8 onzas de líquidos claros antes de acostarse.",
-          ]),
-        ],
-        "Debe haber un intervalo de **seis (6) horas entre cada régimen.**",
-      ),
-      p(
-        "**Una hora** después de completar el **segundo régimen**, tome dos (2) tabletas de Dulcolax (Bisacodyl) de 5 mg por vía oral.",
-      ),
-    ]),
-    vi: colonoscopySheet(VI, "Clenpiq", [
-      p("Chuẩn bị Clenpiq gồm hai (2) liệu trình, dùng với loại chất lỏng trong mà quý vị chọn."),
-      schedule(
-        [
-          column("Đêm trước ngày làm thủ thuật của quý vị ___", [
-            "**Liệu trình thứ nhất — dùng lúc 4 PM.** A. Dùng theo hướng dẫn.",
-            "Uống năm (5) ly chất lỏng trong loại 8 ounce trước liều Clenpiq thứ hai của quý vị.",
-          ]),
-          column("Buổi sáng ngày làm thủ thuật của quý vị ___", [
-            "**Liệu trình thứ hai — dùng lúc ___ AM.** B. Lặp lại bước A.",
-            "Uống ba (3) ly chất lỏng trong loại 8 ounce trước khi đi ngủ.",
-          ]),
-        ],
-        "Phải có khoảng thời gian **sáu (6) giờ giữa mỗi liệu trình.**",
-      ),
-      p(
-        "**Một giờ** sau khi hoàn tất **liệu trình thứ hai**, dùng hai (2) viên Dulcolax (Bisacodyl) 5 mg bằng đường uống.",
-      ),
-    ]),
-    ko: colonoscopySheet(KO, "Clenpiq", [
-      p("Clenpiq 준비는 선택하신 맑은 액체와 함께 복용하는 두 (2) 회 복용 일정으로 구성됩니다."),
-      schedule(
-        [
-          column("시술 전날 밤 ___", [
-            "**첫 번째 복용 일정 — 4 PM에 복용하십시오.** A. 안내에 따라 복용하십시오.",
-            "두 번째 Clenpiq 복용 전에 맑은 액체 8온스 다섯 (5) 잔을 드십시오.",
-          ]),
-          column("시술 당일 아침 ___", [
-            "**두 번째 복용 일정 — ___ AM에 복용하십시오.** B. A 단계를 반복하십시오.",
-            "취침 전에 맑은 액체 8온스 세 (3) 잔을 드십시오.",
-          ]),
-        ],
-        "각 복용 일정 사이에는 반드시 **여섯 (6) 시간 간격**이 있어야 합니다.",
-      ),
-      p(
-        "**두 번째 복용 일정**을 마친 **1시간 후**, Dulcolax (Bisacodyl) 5 mg 2정을 경구로 복용하십시오.",
-      ),
-    ]),
-    ar: colonoscopySheet(AR, "Clenpiq", [
-      p("يتكوّن تحضير Clenpiq من نظامين (2) يتم تناولهما مع السائل الصافي الذي تختاره."),
-      schedule(
-        [
-          column("ليلة ما قبل الإجراء ___", [
-            "**النظام الأول — تناوله الساعة 4 PM.** أ. تناوله حسب التعليمات.",
-            "اشرب خمسة (5) أكواب سعة 8 أونصات من السوائل الصافية قبل الجرعة الثانية من Clenpiq.",
-          ]),
-          column("صباح يوم الإجراء ___", [
-            "**النظام الثاني — تناوله الساعة ___ AM.** ب. كرر الخطوة أ.",
-            "اشرب ثلاثة (3) أكواب سعة 8 أونصات من السوائل الصافية قبل وقت النوم.",
-          ]),
-        ],
-        "يجب أن يكون هناك فارق زمني قدره **ست (6) ساعات بين كل نظام.**",
-      ),
-      p(
-        "بعد **ساعة واحدة** من إكمال **النظام الثاني**، تناول قرصين (2) من Dulcolax (Bisacodyl) عيار 5 mg عن طريق الفم.",
-      ),
-    ]),
+    en: clenpiqSheet(
+      "en",
+      "Clenpiq preparation consists of two (2) regimens taken with the clear liquid of your choice.",
+      "Night before your procedure ___",
+      "Morning of your procedure ___",
+      ["**First regimen — take at 4 PM.**", "**Second regimen — take at ___ AM.**"],
+    ),
+    es: clenpiqSheet(
+      "es",
+      "La preparación con Clenpiq consiste en dos (2) regímenes, tomados con el líquido claro de su preferencia.",
+      "La noche antes de su procedimiento ___",
+      "La mañana de su procedimiento ___",
+      ["**Primer régimen — tome a las 4 PM.**", "**Segundo régimen — tome a las ___ AM.**"],
+    ),
+    vi: clenpiqSheet(
+      "vi",
+      "Chuẩn bị Clenpiq gồm hai (2) liệu trình, dùng với loại chất lỏng trong mà quý vị chọn.",
+      "Đêm trước ngày làm thủ thuật của quý vị ___",
+      "Buổi sáng ngày làm thủ thuật của quý vị ___",
+      ["**Liệu trình thứ nhất — dùng lúc 4 PM.**", "**Liệu trình thứ hai — dùng lúc ___ AM.**"],
+    ),
+    ko: clenpiqSheet(
+      "ko",
+      "Clenpiq 준비는 선택하신 맑은 액체와 함께 복용하는 두 (2) 회 복용 일정으로 구성됩니다.",
+      "시술 전날 밤 ___",
+      "시술 당일 아침 ___",
+      [
+        "**첫 번째 복용 일정 — 4 PM에 복용하십시오.**",
+        "**두 번째 복용 일정 — ___ AM에 복용하십시오.**",
+      ],
+    ),
+    ar: clenpiqSheet(
+      "ar",
+      "يتكوّن تحضير Clenpiq من نظامين (2) يتم تناولهما مع السائل الصافي الذي تختاره.",
+      "ليلة ما قبل الإجراء ___",
+      "صباح يوم الإجراء ___",
+      ["**النظام الأول — تناوله الساعة 4 PM.**", "**النظام الثاني — تناوله الساعة ___ AM.**"],
+    ),
   },
 };
 
@@ -176,111 +217,36 @@ const clenpiq: PrepDoc = {
   sourcePages: "6–7",
   sourceLangs: ["en"],
   sections: {
-    en: colonoscopySheet(EN, "Clenpiq", [
-      p(
-        "Clenpiq preparation consists of two (2) regimens taken with the clear liquid of your choice — both on the day before your procedure.",
-      ),
-      schedule(
-        [
-          column("First regimen — take at 4 PM", [
-            "A. Take as instructed.",
-            "Drink five (5) 8-ounce glasses of clear liquids before your second dose of Clenpiq.",
-          ]),
-          column("Second regimen — take at 10 PM", [
-            "B. Repeat step A.",
-            "Drink three (3) 8-ounce glasses of clear liquids before bedtime.",
-          ]),
-        ],
-        "There has to be a **six (6) hour time span between each regimen.**",
-      ),
-      p(
-        "**One hour** after completing the **second regimen**, take two (2) tablets of Dulcolax (Bisacodyl) 5 mg by mouth.",
-      ),
-    ]),
-    es: colonoscopySheet(ES_T, "Clenpiq", [
-      p(
-        "La preparación con Clenpiq consiste en dos (2) regímenes, tomados con el líquido claro de su preferencia — ambos el día anterior a su procedimiento.",
-      ),
-      schedule(
-        [
-          column("Primer régimen — tome a las 4 PM", [
-            "A. Tómelo según las instrucciones.",
-            "Tome cinco (5) vasos de 8 onzas de líquidos claros antes de su segunda dosis de Clenpiq.",
-          ]),
-          column("Segundo régimen — tome a las 10 PM", [
-            "B. Repita el paso A.",
-            "Tome tres (3) vasos de 8 onzas de líquidos claros antes de acostarse.",
-          ]),
-        ],
-        "Debe haber un intervalo de **seis (6) horas entre cada régimen.**",
-      ),
-      p(
-        "**Una hora** después de completar el **segundo régimen**, tome dos (2) tabletas de Dulcolax (Bisacodyl) de 5 mg por vía oral.",
-      ),
-    ]),
-    vi: colonoscopySheet(VI, "Clenpiq", [
-      p(
-        "Chuẩn bị Clenpiq gồm hai (2) liệu trình, dùng với loại chất lỏng trong mà quý vị chọn — cả hai đều vào ngày trước thủ thuật của quý vị.",
-      ),
-      schedule(
-        [
-          column("Liệu trình thứ nhất — dùng lúc 4 PM", [
-            "A. Dùng theo hướng dẫn.",
-            "Uống năm (5) ly chất lỏng trong loại 8 ounce trước liều Clenpiq thứ hai của quý vị.",
-          ]),
-          column("Liệu trình thứ hai — dùng lúc 10 PM", [
-            "B. Lặp lại bước A.",
-            "Uống ba (3) ly chất lỏng trong loại 8 ounce trước khi đi ngủ.",
-          ]),
-        ],
-        "Phải có khoảng thời gian **sáu (6) giờ giữa mỗi liệu trình.**",
-      ),
-      p(
-        "**Một giờ** sau khi hoàn tất **liệu trình thứ hai**, dùng hai (2) viên Dulcolax (Bisacodyl) 5 mg bằng đường uống.",
-      ),
-    ]),
-    ko: colonoscopySheet(KO, "Clenpiq", [
-      p(
-        "Clenpiq 준비는 선택하신 맑은 액체와 함께 복용하는 두 (2) 회 복용 일정으로 구성되며, 두 번 모두 시술 전날에 진행합니다.",
-      ),
-      schedule(
-        [
-          column("첫 번째 복용 일정 — 4 PM에 복용하십시오", [
-            "A. 안내에 따라 복용하십시오.",
-            "두 번째 Clenpiq 복용 전에 맑은 액체 8온스 다섯 (5) 잔을 드십시오.",
-          ]),
-          column("두 번째 복용 일정 — 10 PM에 복용하십시오", [
-            "B. A 단계를 반복하십시오.",
-            "취침 전에 맑은 액체 8온스 세 (3) 잔을 드십시오.",
-          ]),
-        ],
-        "각 복용 일정 사이에는 반드시 **여섯 (6) 시간 간격**이 있어야 합니다.",
-      ),
-      p(
-        "**두 번째 복용 일정**을 마친 **1시간 후**, Dulcolax (Bisacodyl) 5 mg 2정을 경구로 복용하십시오.",
-      ),
-    ]),
-    ar: colonoscopySheet(AR, "Clenpiq", [
-      p(
-        "يتكوّن تحضير Clenpiq من نظامين (2) يتم تناولهما مع السائل الصافي الذي تختاره — وكلاهما في اليوم السابق لإجرائك.",
-      ),
-      schedule(
-        [
-          column("النظام الأول — تناوله الساعة 4 PM", [
-            "أ. تناوله حسب التعليمات.",
-            "اشرب خمسة (5) أكواب سعة 8 أونصات من السوائل الصافية قبل الجرعة الثانية من Clenpiq.",
-          ]),
-          column("النظام الثاني — تناوله الساعة 10 PM", [
-            "ب. كرر الخطوة أ.",
-            "اشرب ثلاثة (3) أكواب سعة 8 أونصات من السوائل الصافية قبل وقت النوم.",
-          ]),
-        ],
-        "يجب أن يكون هناك فارق زمني قدره **ست (6) ساعات بين كل نظام.**",
-      ),
-      p(
-        "بعد **ساعة واحدة** من إكمال **النظام الثاني**، تناول قرصين (2) من Dulcolax (Bisacodyl) عيار 5 mg عن طريق الفم.",
-      ),
-    ]),
+    en: clenpiqSheet(
+      "en",
+      "Clenpiq preparation consists of two (2) regimens taken with the clear liquid of your choice — both on the day before your procedure.",
+      "First regimen — take at 4 PM",
+      "Second regimen — take at 10 PM",
+    ),
+    es: clenpiqSheet(
+      "es",
+      "La preparación con Clenpiq consiste en dos (2) regímenes, tomados con el líquido claro de su preferencia — ambos el día anterior a su procedimiento.",
+      "Primer régimen — tome a las 4 PM",
+      "Segundo régimen — tome a las 10 PM",
+    ),
+    vi: clenpiqSheet(
+      "vi",
+      "Chuẩn bị Clenpiq gồm hai (2) liệu trình, dùng với loại chất lỏng trong mà quý vị chọn — cả hai đều vào ngày trước thủ thuật của quý vị.",
+      "Liệu trình thứ nhất — dùng lúc 4 PM",
+      "Liệu trình thứ hai — dùng lúc 10 PM",
+    ),
+    ko: clenpiqSheet(
+      "ko",
+      "Clenpiq 준비는 선택하신 맑은 액체와 함께 복용하는 두 (2) 회 복용 일정으로 구성되며, 두 번 모두 시술 전날에 진행합니다.",
+      "첫 번째 복용 일정 — 4 PM에 복용하십시오",
+      "두 번째 복용 일정 — 10 PM에 복용하십시오",
+    ),
+    ar: clenpiqSheet(
+      "ar",
+      "يتكوّن تحضير Clenpiq من نظامين (2) يتم تناولهما مع السائل الصافي الذي تختاره — وكلاهما في اليوم السابق لإجرائك.",
+      "النظام الأول — تناوله الساعة 4 PM",
+      "النظام الثاني — تناوله الساعة 10 PM",
+    ),
   },
 };
 
@@ -316,106 +282,71 @@ const sutab: PrepDoc = {
   sourcePages: "8–9",
   sourceLangs: ["en"],
   sections: {
-    en: colonoscopySheet(EN, "Sutab", [
-      p("**Sutab preparation consists of two (2) regimens.**"),
-      schedule(
-        [
-          column("First regimen — take at 2 PM", [
-            "A. Fill the container with 16 ounces of water (up to the fill line). Swallow each tablet with a sip of water within 20 minutes.",
-            "B. Approximately 1 hour after the last tablet is swallowed, fill the provided container to the fill line and drink the entire amount over 30 minutes.",
-            "C. Approximately 30 minutes after finishing the second container of water, fill the provided container to the fill line and drink the entire amount over 30 minutes.",
-            "Drink two (2) additional containers filled to the 16-ounce line with water over the next hour.",
-          ]),
-          column("Second regimen — take at 8 PM", [
-            "D. After six (6) hours of the first dosing, fill the container with 16 ounces of water (up to the fill line). Swallow each tablet with a sip of water within 20 minutes.",
-            "E. Approximately 1 hour after the last tablet is swallowed, fill the provided container to the fill line and drink the entire amount over 30 minutes.",
-            "F. Approximately 30 minutes after finishing the second container of water, fill the provided container to the fill line and drink the entire amount over 30 minutes.",
-            "Drink two (2) additional containers filled to the 16-ounce line with water over the next hour.",
-          ]),
-        ],
-        "There has to be a **six (6) hour time span between each regimen.**",
-      ),
-    ]),
-    es: colonoscopySheet(ES_T, "Sutab", [
-      p("**La preparación con Sutab consiste en dos (2) regímenes.**"),
-      schedule(
-        [
-          column("Primer régimen — tome a las 2 PM", [
-            "A. Llene el envase con 16 onzas de agua (hasta la línea). Trague cada tableta con un sorbo de agua, dentro de un período de 20 minutos.",
-            "B. Aproximadamente 1 hora después de tragar la última tableta, llene el envase provisto hasta la línea y beba todo el contenido en 30 minutos.",
-            "C. Aproximadamente 30 minutos después de terminar el segundo envase de agua, llene el envase provisto hasta la línea y beba todo el contenido en 30 minutos.",
-            "Tome dos (2) envases adicionales llenos de agua hasta la línea de 16 onzas durante la siguiente hora.",
-          ]),
-          column("Segundo régimen — tome a las 8 PM", [
-            "D. Seis (6) horas después de la primera dosis, llene el envase con 16 onzas de agua (hasta la línea). Trague cada tableta con un sorbo de agua, dentro de un período de 20 minutos.",
-            "E. Aproximadamente 1 hora después de tragar la última tableta, llene el envase provisto hasta la línea y beba todo el contenido en 30 minutos.",
-            "F. Aproximadamente 30 minutos después de terminar el segundo envase de agua, llene el envase provisto hasta la línea y beba todo el contenido en 30 minutos.",
-            "Tome dos (2) envases adicionales llenos de agua hasta la línea de 16 onzas durante la siguiente hora.",
-          ]),
-        ],
-        "Debe haber un intervalo de **seis (6) horas entre cada régimen.**",
-      ),
-    ]),
-    vi: colonoscopySheet(VI, "Sutab", [
-      p("**Chuẩn bị Sutab gồm hai (2) liệu trình.**"),
-      schedule(
-        [
-          column("Liệu trình thứ nhất — dùng lúc 2 PM", [
-            "A. Đổ 16 ounce nước vào bình (đến vạch châm đầy). Nuốt từng viên thuốc với một ngụm nước, trong vòng 20 phút.",
-            "B. Khoảng 1 giờ sau khi nuốt viên cuối cùng, đổ nước vào bình được cấp đến vạch châm đầy và uống hết toàn bộ trong 30 phút.",
-            "C. Khoảng 30 phút sau khi uống xong bình nước thứ hai, đổ nước vào bình được cấp đến vạch châm đầy và uống hết toàn bộ trong 30 phút.",
-            "Uống thêm hai (2) bình nước nữa, mỗi bình đổ nước đến vạch 16 ounce, trong một giờ tiếp theo.",
-          ]),
-          column("Liệu trình thứ hai — dùng lúc 8 PM", [
-            "D. Sau sáu (6) giờ kể từ lần dùng thuốc đầu tiên, đổ 16 ounce nước vào bình (đến vạch châm đầy). Nuốt từng viên thuốc với một ngụm nước, trong vòng 20 phút.",
-            "E. Khoảng 1 giờ sau khi nuốt viên cuối cùng, đổ nước vào bình được cấp đến vạch châm đầy và uống hết toàn bộ trong 30 phút.",
-            "F. Khoảng 30 phút sau khi uống xong bình nước thứ hai, đổ nước vào bình được cấp đến vạch châm đầy và uống hết toàn bộ trong 30 phút.",
-            "Uống thêm hai (2) bình nước nữa, mỗi bình đổ nước đến vạch 16 ounce, trong một giờ tiếp theo.",
-          ]),
-        ],
-        "Phải có khoảng thời gian **sáu (6) giờ giữa mỗi liệu trình.**",
-      ),
-    ]),
-    ko: colonoscopySheet(KO, "Sutab", [
-      p("**Sutab 준비는 두 (2) 회 복용 일정으로 구성됩니다.**"),
-      schedule(
-        [
-          column("첫 번째 복용 일정 — 2 PM에 복용하십시오", [
-            "A. 용기에 16온스 표시선까지 물을 채우십시오. 20분 이내에 물 한 모금과 함께 각 정제를 삼키십시오.",
-            "B. 마지막 정제를 삼킨 약 1시간 후, 제공된 용기를 표시선까지 채운 다음 30분에 걸쳐 전량을 마시십시오.",
-            "C. 두 번째 물 용기를 마친 약 30분 후, 제공된 용기를 표시선까지 채운 다음 30분에 걸쳐 전량을 마시십시오.",
-            "다음 1시간 동안 16온스 표시선까지 채운 물 용기 두 (2) 개를 추가로 마시십시오.",
-          ]),
-          column("두 번째 복용 일정 — 8 PM에 복용하십시오", [
-            "D. 첫 번째 복용 후 여섯 (6) 시간이 지나면, 용기에 16온스 표시선까지 물을 채우십시오. 20분 이내에 물 한 모금과 함께 각 정제를 삼키십시오.",
-            "E. 마지막 정제를 삼킨 약 1시간 후, 제공된 용기를 표시선까지 채운 다음 30분에 걸쳐 전량을 마시십시오.",
-            "F. 두 번째 물 용기를 마친 약 30분 후, 제공된 용기를 표시선까지 채운 다음 30분에 걸쳐 전량을 마시십시오.",
-            "다음 1시간 동안 16온스 표시선까지 채운 물 용기 두 (2) 개를 추가로 마시십시오.",
-          ]),
-        ],
-        "각 복용 일정 사이에는 반드시 **여섯 (6) 시간 간격**이 있어야 합니다.",
-      ),
-    ]),
-    ar: colonoscopySheet(AR, "Sutab", [
-      p("**يتكوّن تحضير Sutab من نظامين (2).**"),
-      schedule(
-        [
-          column("النظام الأول — تناوله الساعة 2 PM", [
-            "أ. املأ الوعاء بالماء حتى خط 16 أونصة. ابتلع كل قرص مع رشفة ماء خلال 20 دقيقة.",
-            "ب. بعد حوالي 1 ساعة من ابتلاع آخر قرص، املأ الوعاء المرفق حتى خط التعبئة واشرب الكمية كاملة خلال 30 دقيقة.",
-            "ج. بعد حوالي 30 دقيقة من إنهاء الوعاء الثاني من الماء، املأ الوعاء المرفق حتى خط التعبئة واشرب الكمية كاملة خلال 30 دقيقة.",
-            "اشرب وعاءين (2) إضافيين مملوءين بالماء حتى خط 16 أونصة خلال الساعة التالية.",
-          ]),
-          column("النظام الثاني — تناوله الساعة 8 PM", [
-            "د. بعد ست (6) ساعات من الجرعة الأولى، املأ الوعاء بالماء حتى خط 16 أونصة. ابتلع كل قرص مع رشفة ماء خلال 20 دقيقة.",
-            "هـ. بعد حوالي 1 ساعة من ابتلاع آخر قرص، املأ الوعاء المرفق حتى خط التعبئة واشرب الكمية كاملة خلال 30 دقيقة.",
-            "و. بعد حوالي 30 دقيقة من إنهاء الوعاء الثاني من الماء، املأ الوعاء المرفق حتى خط التعبئة واشرب الكمية كاملة خلال 30 دقيقة.",
-            "اشرب وعاءين (2) إضافيين مملوءين بالماء حتى خط 16 أونصة خلال الساعة التالية.",
-          ]),
-        ],
-        "يجب أن يكون هناك فارق زمني قدره **ست (6) ساعات بين كل نظام.**",
-      ),
-    ]),
+    en: sutabSheet(
+      "en",
+      "**Sutab preparation consists of two (2) regimens.**",
+      ["First regimen — take at 2 PM", "Second regimen — take at 8 PM"],
+      LATIN_SUTAB_LABELS,
+      [
+        "Fill the container with 16 ounces of water (up to the fill line). Swallow each tablet with a sip of water within 20 minutes.",
+        "Approximately 1 hour after the last tablet is swallowed, fill the provided container to the fill line and drink the entire amount over 30 minutes.",
+        "Approximately 30 minutes after finishing the second container of water, fill the provided container to the fill line and drink the entire amount over 30 minutes.",
+        "After six (6) hours of the first dosing, fill the container with 16 ounces of water (up to the fill line). Swallow each tablet with a sip of water within 20 minutes.",
+        "Drink two (2) additional containers filled to the 16-ounce line with water over the next hour.",
+      ],
+    ),
+    es: sutabSheet(
+      "es",
+      "**La preparación con Sutab consiste en dos (2) regímenes.**",
+      ["Primer régimen — tome a las 2 PM", "Segundo régimen — tome a las 8 PM"],
+      LATIN_SUTAB_LABELS,
+      [
+        "Llene el envase con 16 onzas de agua (hasta la línea). Trague cada tableta con un sorbo de agua, dentro de un período de 20 minutos.",
+        "Aproximadamente 1 hora después de tragar la última tableta, llene el envase provisto hasta la línea y beba todo el contenido en 30 minutos.",
+        "Aproximadamente 30 minutos después de terminar el segundo envase de agua, llene el envase provisto hasta la línea y beba todo el contenido en 30 minutos.",
+        "Seis (6) horas después de la primera dosis, llene el envase con 16 onzas de agua (hasta la línea). Trague cada tableta con un sorbo de agua, dentro de un período de 20 minutos.",
+        "Tome dos (2) envases adicionales llenos de agua hasta la línea de 16 onzas durante la siguiente hora.",
+      ],
+    ),
+    vi: sutabSheet(
+      "vi",
+      "**Chuẩn bị Sutab gồm hai (2) liệu trình.**",
+      ["Liệu trình thứ nhất — dùng lúc 2 PM", "Liệu trình thứ hai — dùng lúc 8 PM"],
+      LATIN_SUTAB_LABELS,
+      [
+        "Đổ 16 ounce nước vào bình (đến vạch châm đầy). Nuốt từng viên thuốc với một ngụm nước, trong vòng 20 phút.",
+        "Khoảng 1 giờ sau khi nuốt viên cuối cùng, đổ nước vào bình được cấp đến vạch châm đầy và uống hết toàn bộ trong 30 phút.",
+        "Khoảng 30 phút sau khi uống xong bình nước thứ hai, đổ nước vào bình được cấp đến vạch châm đầy và uống hết toàn bộ trong 30 phút.",
+        "Sau sáu (6) giờ kể từ lần dùng thuốc đầu tiên, đổ 16 ounce nước vào bình (đến vạch châm đầy). Nuốt từng viên thuốc với một ngụm nước, trong vòng 20 phút.",
+        "Uống thêm hai (2) bình nước nữa, mỗi bình đổ nước đến vạch 16 ounce, trong một giờ tiếp theo.",
+      ],
+    ),
+    ko: sutabSheet(
+      "ko",
+      "**Sutab 준비는 두 (2) 회 복용 일정으로 구성됩니다.**",
+      ["첫 번째 복용 일정 — 2 PM에 복용하십시오", "두 번째 복용 일정 — 8 PM에 복용하십시오"],
+      LATIN_SUTAB_LABELS,
+      [
+        "용기에 16온스 표시선까지 물을 채우십시오. 20분 이내에 물 한 모금과 함께 각 정제를 삼키십시오.",
+        "마지막 정제를 삼킨 약 1시간 후, 제공된 용기를 표시선까지 채운 다음 30분에 걸쳐 전량을 마시십시오.",
+        "두 번째 물 용기를 마친 약 30분 후, 제공된 용기를 표시선까지 채운 다음 30분에 걸쳐 전량을 마시십시오.",
+        "첫 번째 복용 후 여섯 (6) 시간이 지나면, 용기에 16온스 표시선까지 물을 채우십시오. 20분 이내에 물 한 모금과 함께 각 정제를 삼키십시오.",
+        "다음 1시간 동안 16온스 표시선까지 채운 물 용기 두 (2) 개를 추가로 마시십시오.",
+      ],
+    ),
+    ar: sutabSheet(
+      "ar",
+      "**يتكوّن تحضير Sutab من نظامين (2).**",
+      ["النظام الأول — تناوله الساعة 2 PM", "النظام الثاني — تناوله الساعة 8 PM"],
+      ["أ.", "ب.", "ج.", "د.", "هـ.", "و."],
+      [
+        "املأ الوعاء بالماء حتى خط 16 أونصة. ابتلع كل قرص مع رشفة ماء خلال 20 دقيقة.",
+        "بعد حوالي 1 ساعة من ابتلاع آخر قرص، املأ الوعاء المرفق حتى خط التعبئة واشرب الكمية كاملة خلال 30 دقيقة.",
+        "بعد حوالي 30 دقيقة من إنهاء الوعاء الثاني من الماء، املأ الوعاء المرفق حتى خط التعبئة واشرب الكمية كاملة خلال 30 دقيقة.",
+        "بعد ست (6) ساعات من الجرعة الأولى، املأ الوعاء بالماء حتى خط 16 أونصة. ابتلع كل قرص مع رشفة ماء خلال 20 دقيقة.",
+        "اشرب وعاءين (2) إضافيين مملوءين بالماء حتى خط 16 أونصة خلال الساعة التالية.",
+      ],
+    ),
   },
 };
 
