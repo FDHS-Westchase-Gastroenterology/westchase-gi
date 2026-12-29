@@ -4,12 +4,12 @@ import { cn } from "cn";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 
-import { Button } from "@/design/ui/button";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { confirmAuthLinkAction } from "@/domains/staff/sign-in-actions";
 import { parsePasswordAuthFlow } from "@/platform/session/password-flow";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 
+import { AuthAlert, AuthSubmit } from "./auth-card";
 import { PasswordForm } from "./password-form";
 
 interface AuthLink {
@@ -66,12 +66,9 @@ export function ConfirmAuthForm() {
   if (link === "invalid") {
     return (
       <div className="mt-6">
-        <p
-          role="alert"
-          className="rounded-[var(--radius)] bg-[var(--color-amber-soft)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]"
-        >
+        <AuthAlert>
           This link is incomplete or no longer valid. Request a new link to continue.
-        </p>
+        </AuthAlert>
         <Link
           href="/admin/forgot-password"
           data-slot="button"
@@ -90,21 +87,8 @@ export function ConfirmAuthForm() {
   return (
     <form action={formAction} className="mt-7 space-y-5">
       <input type="hidden" name="token" value={link.token} />
-      {state !== null ? (
-        <p
-          role="alert"
-          className="rounded-[var(--radius)] bg-[var(--color-amber-soft)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]"
-        >
-          {state.error}
-        </p>
-      ) : null}
-      <Button
-        type="submit"
-        disabled={pending}
-        className="min-h-11 w-full disabled:cursor-wait disabled:opacity-65"
-      >
-        {pending ? "Verifying…" : "Continue"}
-      </Button>
+      {state !== null ? <AuthAlert>{state.error}</AuthAlert> : null}
+      <AuthSubmit pending={pending} pendingLabel="Verifying…" label="Continue" />
     </form>
   );
 }

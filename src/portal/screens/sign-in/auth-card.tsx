@@ -1,11 +1,43 @@
+import { cn } from "cn";
+import type { ReactNode } from "react";
+
+import { Button } from "@/design/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/design/ui/card";
 
-/* The staff-portal auth surface on ui/card. The
-   className overrides keep exact parity with the committed recipe:
-   brand radius-lg + shadow-card elevation (never paired with the Card's
-   default ring), white paper, and the portal's inherited type scale
-   instead of the Card's text-sm. The title stays a real <h1> — it is the
-   document heading. */
+export const AUTH_ALERT_CLASS =
+  "rounded-[var(--radius)] bg-[var(--color-amber-soft)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]";
+
+export const AUTH_TEXT_ACTION_CLASS =
+  "inline-flex min-h-11 items-center justify-center py-2 text-sm font-bold text-[var(--color-teal-ink)] underline underline-offset-2";
+
+export function AuthAlert({
+  className,
+  children,
+}: Readonly<{ className?: string; children: ReactNode }>) {
+  return (
+    <p role="alert" className={cn(AUTH_ALERT_CLASS, className)}>
+      {children}
+    </p>
+  );
+}
+
+export function AuthSubmit({
+  pending,
+  disabled = false,
+  pendingLabel,
+  label,
+}: Readonly<{ pending: boolean; disabled?: boolean; pendingLabel: string; label: string }>) {
+  return (
+    <Button
+      type="submit"
+      disabled={pending || disabled}
+      className="min-h-11 w-full disabled:cursor-wait disabled:opacity-65"
+    >
+      {pending ? pendingLabel : label}
+    </Button>
+  );
+}
+
 export function AuthCard({
   title,
   description,
@@ -14,8 +46,8 @@ export function AuthCard({
 }: Readonly<{
   title: string;
   description: string;
-  children: React.ReactNode;
-  footer?: React.ReactNode;
+  children: ReactNode;
+  footer?: ReactNode;
 }>) {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-[var(--portal-canvas)] px-5 py-10">
@@ -23,9 +55,6 @@ export function AuthCard({
         <Card className="grid gap-0 rounded-[var(--radius-lg)] bg-white py-0 text-base leading-[1.55] shadow-[var(--shadow-card)] ring-0 sm:grid-cols-[0.85fr_1.4fr]">
           <div className="flex min-h-36 flex-col justify-between bg-[var(--color-navy)] px-7 py-7 text-[var(--color-on-dark)] sm:min-h-full sm:px-8 sm:py-9">
             <div>
-              {/* One amber glint sweeps the wordmark on arrival (once,
-                  then done). Rare-tier motion; the utility
-                  disables itself under prefers-reduced-motion. */}
               <p className="shimmer text-[1.15rem] leading-snug shimmer-color-amber shimmer-duration-2400 shimmer-once">
                 Westchase Gastroenterology
               </p>

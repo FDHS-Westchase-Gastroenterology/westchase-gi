@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useActionState, useLayoutEffect } from "react";
 import type { ReactNode } from "react";
 
-import { Button } from "@/design/ui/button";
 import {
   Field,
   FieldDescription,
@@ -21,6 +20,8 @@ import {
 } from "@/design/ui/password-input";
 import { recoverPasswordAction, setPasswordAction } from "@/domains/staff/sign-in-actions";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
+
+import { AUTH_ALERT_CLASS, AuthSubmit } from "./auth-card";
 
 function PasswordField({
   name,
@@ -81,9 +82,7 @@ export function PasswordForm({
           <PasswordField name="password" label="New password" invalid={hasError} />
           <PasswordField name="passwordConfirmation" label="Confirm password" invalid={hasError}>
             {hasError ? (
-              <FieldError className="mt-3 rounded-[var(--radius)] bg-[var(--color-amber-soft)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]">
-                {state.error}
-              </FieldError>
+              <FieldError className={`mt-3 ${AUTH_ALERT_CLASS}`}>{state.error}</FieldError>
             ) : null}
           </PasswordField>
         </FieldSet>
@@ -97,20 +96,13 @@ export function PasswordForm({
               Sign in with the new password
             </Link>
           </div>
-        ) : null}
-        {!changeCommitted ? (
-          <Button
-            type="submit"
-            disabled={pending}
-            className="min-h-11 w-full disabled:cursor-wait disabled:opacity-65"
-          >
-            {pending
-              ? "Saving…"
-              : mode === "recovery"
-                ? "Set password and continue"
-                : "Set password"}
-          </Button>
-        ) : null}
+        ) : (
+          <AuthSubmit
+            pending={pending}
+            pendingLabel="Saving…"
+            label={mode === "recovery" ? "Set password and continue" : "Set password"}
+          />
+        )}
       </FieldGroup>
     </form>
   );
