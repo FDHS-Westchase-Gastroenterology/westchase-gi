@@ -9,9 +9,9 @@ import { WRITABLE } from "@/platform/medplum/transaction";
 
 import { compare, inOneOrder, none } from "../compare";
 import type { Finding } from "../compare";
+import { auditIdsBy } from "../engine";
 import type { Move } from "../engine";
 import { events } from "../units/events";
-import { auditIdsBy } from "../units/former-audit";
 import { patientEvents } from "../units/patients";
 import { receipts } from "../units/receipts";
 import { compareWritten } from "./written";

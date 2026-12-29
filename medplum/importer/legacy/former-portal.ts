@@ -7,8 +7,8 @@ import { z } from "zod";
 
 import { addDays } from "@/platform/time/week-calendar";
 
-import { generateDemoData } from "../../../scripts/demo-data/generate.mjs";
 import { exportTables } from "../../../scripts/demo-data/history.mjs";
+import { FRONT_DESK, generatePractice } from "../../../scripts/demo-data/practice.mjs";
 import { clinicianRoster } from "../../../scripts/demo-data/roster.mjs";
 
 /* Builds the former portal once more, from the commit that last had its database, in a disposable
@@ -64,7 +64,7 @@ function build(): void {
   for (const path of migrations.trim().split("\n")) run(fromBaseline(path));
 }
 
-const ADMIN = { id: "00000000-0000-4000-8000-000000000000", email: "front.desk@mock.com" };
+const ADMIN = { id: "00000000-0000-4000-8000-000000000000", email: FRONT_DESK };
 /** Somebody whose profile is gone by the time of the move. */
 const LEFT = { id: "00000000-0000-4000-8000-0000000000f1", email: "dana.former@mock.com" };
 
@@ -75,26 +75,10 @@ const rowsSchema = z.record(z.string(), z.array(z.record(z.string(), z.unknown()
 
 /** The practice as the demo data has it: staff, offices, providers, visit types and requests. */
 function settle() {
-  const roster: readonly {
-    readonly key: string;
-    readonly name: string;
-    readonly email: string;
-  }[] = clinicianRoster();
-  const data = generateDemoData({
-    seed: "former portal",
-    now: Date.now(),
-    staff: {
-      operator: ADMIN,
-      clinicians: Object.fromEntries(
-        roster.map(({ key }, index) => [
-          key,
-          `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
-        ]),
-      ),
-    },
-    profile: "intake",
-  });
-  let written = JSON.stringify(exportTables(data));
+  const roster: readonly { readonly name: string; readonly email: string }[] = clinicianRoster();
+  let written = JSON.stringify(
+    exportTables(generatePractice({ seed: "former portal", now: Date.now(), profile: "intake" })),
+  );
   for (const [index, { name, email }] of roster.entries()) {
     const surname = `Sample${index + 1}`;
     const real = name.replace(/^Dr\. |, .+$/gu, "");

@@ -8,6 +8,7 @@ import { fromAppointment } from "@/domains/scheduling/server/records/visit-recor
 import { asJsonString } from "@/platform/json";
 import type { Json, JsonObject } from "@/platform/json";
 import { MedplumFailure } from "@/platform/medplum/failure";
+import type { ResourceOf, Stored } from "@/platform/medplum/fhir";
 import type { FhirReader } from "@/platform/medplum/search";
 import { isoAt } from "@/platform/time/practice-clock";
 
@@ -18,14 +19,12 @@ import type { Move } from "../engine";
 
 /* Patients and what hangs on them: their visits, clinical records and ledgers. */
 
-/** What has to be read once for every record, by id. */
 async function readEach<Item>(
   ids: readonly string[],
   read: (id: string) => Promise<Item>,
 ): Promise<ReadonlyMap<string, Item>> {
   const found = new Map<string, Item>();
   for (const some of inSteps(ids, 20)) {
-    // A few at a time, so that a long list does not arrive at the server all at once.
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
     const items = await Promise.all(some.map(async (id) => [id, await read(id)] as const));
     for (const [id, item] of items) found.set(id, item);
@@ -33,75 +32,78 @@ async function readEach<Item>(
   return found;
 }
 
-/** The versions of a record, each once. A visit that was taken off its request has two records of
- * the same version. */
 const chainOf = (versions: readonly Json[]): Json => {
   const chain = inOneOrder(versions);
   return Array.isArray(chain) ? [...new Set<Json>(chain)] : chain;
 };
 
-/** What every version of these records says, by id. */
-const readChains = async (
+const readHistoryChains = async <
+  Type extends "Appointment" | "DocumentReference" | "Patient",
+  Parsed,
+>(
+  reader: FhirReader,
+  type: Type,
   ids: readonly string[],
-  read: (id: string) => Promise<readonly Json[]>,
-): Promise<ReadonlyMap<string, Json>> => readEach(ids, async (id) => chainOf(await read(id)));
+  parse: (record: Stored<ResourceOf<Type>>) => Parsed,
+  shape: (record: Parsed) => Json,
+): Promise<ReadonlyMap<string, Json>> =>
+  readEach(ids, async (id) =>
+    chainOf((await reader.history(type, id)).map((version) => shape(parse(version)))),
+  );
 
 const textIn = (record: JsonObject, name: string) => asJsonString(record[name]);
 
 async function comparePatients({ source, reader, ids, people }: Move): Promise<Finding> {
-  const { matches } = await reader.all("Patient");
-  const patients = matches.map((patient) => fromPatient(patient));
-  const chains = await readChains(
+  const patients = (await reader.all("Patient")).matches.map((patient) => fromPatient(patient));
+  const chains = await readHistoryChains(
+    reader,
+    "Patient",
     patients.map(({ id }) => id),
-    async (id) =>
-      (await reader.history("Patient", id))
-        .map((version) => fromPatient(version))
-        .map(({ version, change, name, phone, email, dateOfBirth }) => ({
-          version,
-          command: change.command,
-          at: change.at,
-          by: { ...change.by },
-          requestId: change.requestId,
-          fields: [name, phone, email, dateOfBirth],
-        })),
+    fromPatient,
+    ({ version, change, name, phone, email, dateOfBirth }) => [
+      version,
+      change.command,
+      change.at,
+      { ...change.by },
+      change.requestId,
+      [name, phone, email, dateOfBirth],
+    ],
   );
   const revisions = Map.groupBy(source.rows("patient_revisions"), (row) => row.patient_id);
   return compare(
     "patients",
-    source.rows("patients").map((row) => ({
-      former: row.id,
-      id: ids.find("Patient", row.id),
+    source.rows("patients").map((r) => ({
+      former: r.id,
+      id: ids.find("Patient", r.id),
       facts: {
-        name: row.name,
-        phone: row.phone,
-        email: row.email,
-        dateOfBirth: row.date_of_birth,
-        archivedAt: row.archived_at,
-        createdAt: row.created_at,
-        version: row.version,
+        name: r.name,
+        phone: r.phone,
+        email: r.email,
+        dateOfBirth: r.date_of_birth,
+        archivedAt: r.archived_at,
+        createdAt: r.created_at,
+        version: r.version,
         chain: chainOf(
-          (revisions.get(row.id) ?? []).map(({ version, command, occurred_at: at, ...change }) => ({
+          (revisions.get(r.id) ?? []).map(({ version, command, occurred_at: at, ...c }) => [
             version,
             command,
             at,
-            by: { ...people.author(change.actor_id, change.actor_email) },
-            requestId: ids.find("Task", change.request_id),
-            fields: ["name", "phone", "email", "date_of_birth"].map((name) =>
-              textIn(change.after_record, name),
-            ),
-          })),
+            { ...people.author(c.actor_id, c.actor_email) },
+            ids.find("Task", c.request_id),
+            ["name", "phone", "email", "date_of_birth"].map((name) => textIn(c.after_record, name)),
+          ]),
         ),
       },
     })),
-    byId(patients, (patient) => ({
-      name: patient.name,
-      phone: patient.phone,
-      email: patient.email,
-      dateOfBirth: patient.dateOfBirth,
-      archivedAt: patient.archivedAt,
-      createdAt: patient.createdAt,
-      version: patient.version,
-      chain: chains.get(patient.id) ?? null,
+    byId(patients, (p) => ({
+      name: p.name,
+      phone: p.phone,
+      email: p.email,
+      dateOfBirth: p.dateOfBirth,
+      archivedAt: p.archivedAt,
+      createdAt: p.createdAt,
+      version: p.version,
+      chain: chains.get(p.id) ?? null,
     })),
   );
 }
@@ -112,14 +114,15 @@ interface Taken {
   readonly until: number;
 }
 
-/** Visits that take time somebody or something else already has, by whose time it is. */
 function clashesIn(byOwner: ReadonlyMap<string, readonly Taken[]>): readonly string[] {
   return [...byOwner.values()].flatMap((taken) => {
-    const inOrder = taken.toSorted((a, b) => a.from - b.from);
-    return inOrder.flatMap(({ id, from }, index) => {
-      const before = inOrder.slice(0, index);
-      return before.some(({ until }) => until > from) ? [id] : [];
-    });
+    let latestUntil = -Infinity;
+    const clashes: string[] = [];
+    for (const { id, from, until } of taken.toSorted((a, b) => a.from - b.from)) {
+      if (latestUntil > from) clashes.push(id);
+      if (until > latestUntil) latestUntil = until;
+    }
+    return clashes;
   });
 }
 
@@ -129,22 +132,22 @@ async function compareVisits({ source, reader, ids, people }: Move): Promise<rea
     reader.all("Slot"),
   ]);
   const visits = matches.map((visit) => fromAppointment(visit));
-  const chains = await readChains(
+  const chains = await readHistoryChains(
+    reader,
+    "Appointment",
     visits.map(({ id }) => id),
-    async (id) =>
-      (await reader.history("Appointment", id))
-        .map((version) => fromAppointment(version))
-        .map(({ version, change, startsAt, status }) => ({
-          version,
-          change: change.id,
-          command: change.command,
-          at: change.at,
-          by: { ...change.by },
-          undoes: change.undoes,
-          requestVersion: change.requestVersion,
-          startsAt,
-          status,
-        })),
+    fromAppointment,
+    ({ version, change, startsAt, status }) => [
+      version,
+      change.id,
+      change.command,
+      change.at,
+      { ...change.by },
+      change.undoes,
+      change.requestVersion,
+      startsAt,
+      status,
+    ],
   );
   const spans = new Map(slots.map((slot) => [slot.id, spanOf(slot)]));
   const held = new Map(
@@ -174,55 +177,55 @@ async function compareVisits({ source, reader, ids, people }: Move): Promise<rea
   return [
     compare(
       "visits",
-      source.rows("appointments").map((row) => ({
-        former: row.id,
-        id: ids.find("Appointment", row.id),
+      source.rows("appointments").map((r) => ({
+        former: r.id,
+        id: ids.find("Appointment", r.id),
         facts: {
-          patientId: ids.find("Patient", row.patient_id),
-          providerId: ids.find("Practitioner", row.provider_id),
-          officeId: ids.find("Location", row.location_id),
-          typeId: row.appointment_type_id,
-          requestId: ids.find("Task", row.source_request_id),
-          requestManaged: row.request_workflow_managed,
-          status: row.status,
-          startsAt: row.starts_at,
-          endsAt: row.ends_at,
-          timing: [row.duration_minutes, row.buffer_before_minutes, row.buffer_after_minutes],
-          reason: row.reason,
-          createdAt: row.created_at,
-          version: row.version,
-          held: row.status === "cancelled" ? null : [row.reserved_from, row.reserved_until],
+          patientId: ids.find("Patient", r.patient_id),
+          providerId: ids.find("Practitioner", r.provider_id),
+          officeId: ids.find("Location", r.location_id),
+          typeId: r.appointment_type_id,
+          requestId: ids.find("Task", r.source_request_id),
+          requestManaged: r.request_workflow_managed,
+          status: r.status,
+          startsAt: r.starts_at,
+          endsAt: r.ends_at,
+          timing: [r.duration_minutes, r.buffer_before_minutes, r.buffer_after_minutes],
+          reason: r.reason,
+          createdAt: r.created_at,
+          version: r.version,
+          held: r.status === "cancelled" ? null : [r.reserved_from, r.reserved_until],
           chain: chainOf(
-            (changes.get(row.id) ?? []).map((change) => ({
-              version: change.version,
-              change: change.id,
-              command: change.command,
-              at: change.occurred_at,
-              by: { ...people.author(change.actor_id, change.actor_email) },
-              undoes: change.compensates_change_id,
-              requestVersion: change.request_after_version,
-              startsAt: new Date(textIn(change.after_record, "starts_at") ?? "").toISOString(),
-              status: textIn(change.after_record, "status"),
-            })),
+            (changes.get(r.id) ?? []).map((c) => [
+              c.version,
+              c.id,
+              c.command,
+              c.occurred_at,
+              { ...people.author(c.actor_id, c.actor_email) },
+              c.compensates_change_id,
+              c.request_after_version,
+              new Date(textIn(c.after_record, "starts_at") ?? "").toISOString(),
+              textIn(c.after_record, "status"),
+            ]),
           ),
         },
       })),
-      byId(visits, (visit) => ({
-        patientId: visit.patientId,
-        providerId: visit.providerId,
-        officeId: visit.officeId,
-        typeId: visit.typeId,
-        requestId: visit.requestId,
-        requestManaged: visit.requestManaged,
-        status: visit.status,
-        startsAt: visit.startsAt,
-        endsAt: visit.endsAt,
-        timing: [visit.durationMinutes, visit.bufferBeforeMinutes, visit.bufferAfterMinutes],
-        reason: visit.reason,
-        createdAt: visit.createdAt,
-        version: visit.version,
-        held: heldBy(visit.id),
-        chain: chains.get(visit.id) ?? null,
+      byId(visits, (v) => ({
+        patientId: v.patientId,
+        providerId: v.providerId,
+        officeId: v.officeId,
+        typeId: v.typeId,
+        requestId: v.requestId,
+        requestManaged: v.requestManaged,
+        status: v.status,
+        startsAt: v.startsAt,
+        endsAt: v.endsAt,
+        timing: [v.durationMinutes, v.bufferBeforeMinutes, v.bufferAfterMinutes],
+        reason: v.reason,
+        createdAt: v.createdAt,
+        version: v.version,
+        held: heldBy(v.id),
+        chain: chains.get(v.id) ?? null,
       })),
     ),
     none(
@@ -256,26 +259,15 @@ async function compareVisits({ source, reader, ids, people }: Move): Promise<rea
   ];
 }
 
-const contentFacts = (content: ClinicalContent): Json =>
-  content.kind === "note"
-    ? [content.title, content.serviceDate, content.noteText]
-    : [
-        content.title,
-        content.serviceDate,
-        content.documentSource,
-        content.documentReference,
-        content.documentSha256,
-      ];
+const contentFacts = (c: ClinicalContent): Json =>
+  c.kind === "note"
+    ? [c.title, c.serviceDate, c.noteText]
+    : [c.title, c.serviceDate, c.documentSource, c.documentReference, c.documentSha256];
 const formerContent = (record: JsonObject): Json =>
-  record.record_kind === "note"
-    ? [textIn(record, "title"), textIn(record, "service_date"), textIn(record, "note_text")]
-    : [
-        textIn(record, "title"),
-        textIn(record, "service_date"),
-        textIn(record, "document_source"),
-        textIn(record, "document_reference"),
-        textIn(record, "document_sha256"),
-      ];
+  (record.record_kind === "note"
+    ? ["title", "service_date", "note_text"]
+    : ["title", "service_date", "document_source", "document_reference", "document_sha256"]
+  ).map((name) => textIn(record, name));
 
 async function compareClinical({ source, reader, ids, people }: Move): Promise<readonly Finding[]> {
   const [{ matches }, grants] = await Promise.all([
@@ -283,82 +275,86 @@ async function compareClinical({ source, reader, ids, people }: Move): Promise<r
     readSignerGrants(reader),
   ]);
   const records = matches.map((document) => fromDocument(document));
-  const chains = await readChains(
+  const chains = await readHistoryChains(
+    reader,
+    "DocumentReference",
     records.map(({ id }) => id),
-    async (id) =>
-      (await reader.history("DocumentReference", id))
-        .map((version) => fromDocument(version))
-        .map(({ version, change, content, status }) => ({
-          version,
-          command: change.command,
-          at: change.at,
-          by: { ...change.by },
-          status,
-          content: contentFacts(content),
-        })),
+    fromDocument,
+    ({ version, change, content, status }) => [
+      version,
+      change.command,
+      change.at,
+      { ...change.by },
+      status,
+      contentFacts(content),
+    ],
   );
   const revisions = Map.groupBy(source.rows("patient_clinical_revisions"), (row) => row.record_id);
   return [
     compare(
       "clinical records",
-      source.rows("patient_clinical_records").map((row) => ({
-        former: row.id,
-        id: ids.find("DocumentReference", row.id),
+      source.rows("patient_clinical_records").map((r) => ({
+        former: r.id,
+        id: ids.find("DocumentReference", r.id),
         facts: {
-          patientId: ids.find("Patient", row.patient_id),
-          appointmentId: ids.find("Appointment", row.appointment_id),
-          status: row.status,
-          version: row.version,
+          patientId: ids.find("Patient", r.patient_id),
+          appointmentId: ids.find("Appointment", r.appointment_id),
+          status: r.status,
+          version: r.version,
           amends:
-            row.amends_id === null
+            r.amends_id === null
               ? null
-              : [ids.find("DocumentReference", row.amends_id), row.amends_version],
-          author: { ...people.author(row.author_id, row.author_email) },
+              : [ids.find("DocumentReference", r.amends_id), r.amends_version],
+          author: { ...people.author(r.author_id, r.author_email) },
           signature:
-            row.signed_at === null
+            r.signed_at === null
               ? null
-              : { at: row.signed_at, by: { ...people.author(row.signed_by, row.signed_by_email) } },
-          errorReason: row.error_reason,
-          createdAt: row.created_at,
+              : [r.signed_at, { ...people.author(r.signed_by, r.signed_by_email) }],
+          errorReason: r.error_reason,
+          createdAt: r.created_at,
           chain: chainOf(
-            (revisions.get(row.id) ?? []).map((revision) => ({
-              version: revision.version,
-              command: revision.command,
-              at: revision.occurred_at,
-              by: { ...people.author(revision.actor_id, revision.actor_email) },
-              status: textIn(revision.after_record, "status"),
-              content: formerContent(revision.after_record),
-            })),
+            (revisions.get(r.id) ?? []).map((rev) => [
+              rev.version,
+              rev.command,
+              rev.occurred_at,
+              { ...people.author(rev.actor_id, rev.actor_email) },
+              textIn(rev.after_record, "status"),
+              formerContent(rev.after_record),
+            ]),
           ),
         },
       })),
-      byId(records, (record) => ({
-        patientId: record.patientId,
-        appointmentId: record.appointmentId,
-        status: record.status,
-        version: record.version,
-        amends: record.amends === null ? null : [record.amends.id, record.amends.version],
-        author: { ...record.author },
-        signature:
-          record.signature === null
-            ? null
-            : { at: record.signature.at, by: { ...record.signature.by } },
-        errorReason: record.errorReason,
-        createdAt: record.createdAt,
-        chain: chains.get(record.id) ?? null,
+      byId(records, (r) => ({
+        patientId: r.patientId,
+        appointmentId: r.appointmentId,
+        status: r.status,
+        version: r.version,
+        amends: r.amends === null ? null : [r.amends.id, r.amends.version],
+        author: { ...r.author },
+        signature: r.signature === null ? null : [r.signature.at, { ...r.signature.by }],
+        errorReason: r.errorReason,
+        createdAt: r.createdAt,
+        chain: chains.get(r.id) ?? null,
       })),
     ),
     compare(
       "clinical signers",
-      source.rows("clinical_signers").flatMap((row) => {
-        const id = people.idOf(row.user_id);
-        const facts = {
-          enabled: row.enabled,
-          version: row.version,
-          at: row.configured_at,
-          by: { ...people.author(row.configured_by, null) },
-        };
-        return id === null ? [] : [{ former: row.user_id, id, facts }];
+      source.rows("clinical_signers").flatMap((r) => {
+        const id = people.idOf(r.user_id);
+        return id === null
+          ? []
+          : [
+              {
+                former: r.user_id,
+                id,
+                facts: {
+                  enabled: r.enabled,
+                  version: r.version,
+                  at: r.configured_at,
+                  by: { ...people.author(r.configured_by, null) },
+                },
+              },
+            ];
       }),
       new Map(
         grants.map(({ userId, enabled, version, configuredAt: at, configuredBy }) => [
@@ -370,8 +366,6 @@ async function compareClinical({ source, reader, ids, people }: Move): Promise<r
   ];
 }
 
-/** A patient's ledger. Adding it up again is part of reading it, and one that doesn't add up has
- * nothing to say. */
 async function wholeLedger(reader: FhirReader, patientId: string) {
   try {
     return await readLedger(reader, patientId);
@@ -382,7 +376,6 @@ async function wholeLedger(reader: FhirReader, patientId: string) {
 }
 
 async function compareLedgers({ source, reader, ids, people }: Move): Promise<readonly Finding[]> {
-  const accounts = source.rows("patient_billing_accounts");
   const { matches } = await reader.all("Account");
   const owners = matches.flatMap(
     ({ subject }) => subject?.at(0)?.reference?.split("/").at(1) ?? [],
@@ -391,13 +384,13 @@ async function compareLedgers({ source, reader, ids, people }: Move): Promise<re
   return [
     compare(
       "ledger balances",
-      // An account nothing was ever entered in has nothing to keep.
-      accounts
+      source
+        .rows("patient_billing_accounts")
         .filter(({ version }) => version > 0)
-        .map((row) => ({
-          former: row.patient_id,
-          id: ids.find("Patient", row.patient_id),
-          facts: { balanceCents: row.balance_cents, version: row.version },
+        .map((r) => ({
+          former: r.patient_id,
+          id: ids.find("Patient", r.patient_id),
+          facts: { balanceCents: r.balance_cents, version: r.version },
         })),
       new Map(
         [...ledgers].map(([id, ledger]) => [
@@ -408,43 +401,39 @@ async function compareLedgers({ source, reader, ids, people }: Move): Promise<re
     ),
     compare(
       "ledger entries",
-      source.rows("patient_billing_entries").map((row) => {
-        const holder = row.kind === "charge" ? "ChargeItem" : "Basic";
-        return {
-          former: row.id,
-          id: ids.find(holder, row.id),
-          facts: {
-            patientId: ids.find("Patient", row.patient_id),
-            appointmentId: ids.find("Appointment", row.appointment_id),
-            kind: row.kind,
-            amounts: [row.amount_cents, row.resulting_balance_cents],
-            version: row.version,
-            description: row.description,
-            serviceDate: row.service_date,
-            method: row.payment_method,
-            externalReference: row.external_reference,
-            source:
-              ids.find("ChargeItem", row.source_entry_id) ?? ids.find("Basic", row.source_entry_id),
-            at: row.occurred_at,
-            by: { ...people.author(row.actor_id, row.actor_email) },
-          },
-        };
-      }),
+      source.rows("patient_billing_entries").map((r) => ({
+        former: r.id,
+        id: ids.find(r.kind === "charge" ? "ChargeItem" : "Basic", r.id),
+        facts: {
+          patientId: ids.find("Patient", r.patient_id),
+          appointmentId: ids.find("Appointment", r.appointment_id),
+          kind: r.kind,
+          amounts: [r.amount_cents, r.resulting_balance_cents],
+          version: r.version,
+          description: r.description,
+          serviceDate: r.service_date,
+          method: r.payment_method,
+          externalReference: r.external_reference,
+          source: ids.find("ChargeItem", r.source_entry_id) ?? ids.find("Basic", r.source_entry_id),
+          at: r.occurred_at,
+          by: { ...people.author(r.actor_id, r.actor_email) },
+        },
+      })),
       byId(
         [...ledgers.values()].flatMap((ledger) => ledger?.entries ?? []),
-        (entry) => ({
-          patientId: entry.patientId,
-          appointmentId: entry.appointmentId,
-          kind: entry.kind,
-          amounts: [entry.amountCents, entry.balanceCents],
-          version: entry.version,
-          description: entry.description,
-          serviceDate: entry.serviceDate,
-          method: entry.method,
-          externalReference: entry.externalReference,
-          source: entry.sourceEntryId,
-          at: entry.at,
-          by: { ...entry.by },
+        (e) => ({
+          patientId: e.patientId,
+          appointmentId: e.appointmentId,
+          kind: e.kind,
+          amounts: [e.amountCents, e.balanceCents],
+          version: e.version,
+          description: e.description,
+          serviceDate: e.serviceDate,
+          method: e.method,
+          externalReference: e.externalReference,
+          source: e.sourceEntryId,
+          at: e.at,
+          by: { ...e.by },
         }),
       ),
     ),

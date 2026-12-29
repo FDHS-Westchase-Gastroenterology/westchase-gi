@@ -6,12 +6,10 @@ import type { Patient, Stored } from "@/platform/medplum/fhir";
 import type { Transaction } from "@/platform/medplum/transaction";
 
 import { legacyId } from "../crosswalk";
-import { inSteps, toFormerEvent } from "../engine";
-import type { Move, Step, Unit } from "../engine";
-import { inGenerations } from "../generations";
+import { auditIdsBy, batched, inGenerations, toFormerEvent } from "../engine";
+import type { Move, Unit } from "../engine";
 import { TABLES } from "../schema";
 import type { Row } from "../schema";
-import { auditIdsBy } from "./former-audit";
 
 /* Patients, every version of them. The event of a change is written together with the version it
    made: the log finds what a correction changed by the mark both carry. */
@@ -55,21 +53,22 @@ function teller({ source, ids, people }: Move) {
   const audited = auditIdsBy(source.rows("audit_log"), "patients");
   return (tx: Transaction, reference: string, row: Revision, record: PatientRecord): void => {
     const { requestId } = record.change;
-    const event = toFormerEvent(audited(row.patient_id, row.version) ?? row.id, {
-      actor: people.actor(row.actor_id, row.actor_email),
-      audit: {
-        action: `patient.${row.command}`,
-        effect: row.version === 1 ? "C" : "U",
-        about: [reference, ...(requestId === null ? [] : [`Task/${requestId}`])],
-        details: {
-          version: row.version,
-          ...(row.command === "set_archived" ? { archived: record.archivedAt !== null } : {}),
+    tx.create(
+      toFormerEvent(audited(row.patient_id, row.version) ?? row.id, {
+        actor: people.actor(row.actor_id, row.actor_email),
+        audit: {
+          action: `patient.${row.command}`,
+          effect: row.version === 1 ? "C" : "U",
+          about: [reference, ...(requestId === null ? [] : [`Task/${requestId}`])],
+          details: {
+            version: row.version,
+            ...(row.command === "set_archived" ? { archived: record.archivedAt !== null } : {}),
+          },
+          patientId: ids.get("Patient", row.patient_id),
         },
-        patientId: ids.get("Patient", row.patient_id),
-      },
-      at: row.occurred_at,
-    });
-    tx.create(event);
+        at: row.occurred_at,
+      }),
+    );
   };
 }
 
@@ -78,10 +77,8 @@ export const patientEvents: Unit = {
   name: "patients' events",
   steps: (move) => {
     const tell = teller(move);
-    return inSteps(move.source.rows("patient_revisions"), 200).map((rows): Step => (tx) => {
-      for (const row of rows) {
-        tell(tx, `Patient/${move.ids.get("Patient", row.patient_id)}`, row, toRecord(row, move));
-      }
+    return batched(move.source.rows("patient_revisions"), 200, (tx, row) => {
+      tell(tx, `Patient/${move.ids.get("Patient", row.patient_id)}`, row, toRecord(row, move));
     });
   },
 };
@@ -89,7 +86,7 @@ export const patientEvents: Unit = {
 export const patients: Unit = {
   name: "patients",
   steps: (move) => {
-    const { source, reader, ids } = move;
+    const { source, ids } = move;
     const tell = teller(move);
     const revisions = Map.groupBy(
       source.rows("patient_revisions").toSorted((a, b) => a.version - b.version),
@@ -101,9 +98,12 @@ export const patients: Unit = {
         formerId: id,
         first: (tx: Transaction) => {
           const record = toRecord(begun, move);
-          const draft = { ...toPatient(record), identifier: [legacyId(id)], id: undefined };
-          const reference = tx.create(draft);
           // Known at once, because the event names the patient too.
+          const reference = tx.create({
+            ...toPatient(record),
+            identifier: [legacyId(id)],
+            id: undefined,
+          });
           ids.promise("Patient", id, reference);
           tell(tx, reference, begun, record);
           return reference;
@@ -115,7 +115,7 @@ export const patients: Unit = {
       };
     });
     return inGenerations<Patient>("Patient", lineages, {
-      read: async (wanted) => reader.many("Patient", wanted),
+      read: async (wanted) => move.reader.many("Patient", wanted),
       ids,
       size: 45,
     });

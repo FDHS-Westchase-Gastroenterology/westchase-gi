@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 
+import { asJsonArray, asJsonObject } from "@/platform/json";
+import type { Json, JsonObject } from "@/platform/json";
 import { toAuditEvent } from "@/platform/medplum/command";
 import type { AuditDraft, CommandActor } from "@/platform/medplum/command";
 import type { MedplumConnection } from "@/platform/medplum/connection";
@@ -11,7 +13,14 @@ import {
   otherExtensions,
   stringIn,
 } from "@/platform/medplum/fhir";
-import type { Basic, Extension, Stored } from "@/platform/medplum/fhir";
+import type {
+  Appointment,
+  Basic,
+  DocumentReference,
+  Extension,
+  Patient,
+  Stored,
+} from "@/platform/medplum/fhir";
 import { IDENTIFIER } from "@/platform/medplum/names";
 import { receiptName, toReceipt } from "@/platform/medplum/receipt";
 import type { CommandScope } from "@/platform/medplum/receipt";
@@ -22,6 +31,7 @@ import { Transaction } from "@/platform/medplum/transaction";
 import { readManifest } from "../operator/definitions";
 import type { Crosswalk } from "./crosswalk";
 import type { People } from "./people";
+import type { Row } from "./schema";
 import type { Source } from "./source";
 
 /* Moves an export into an empty project, step by step. Each step is one transaction that also
@@ -34,21 +44,16 @@ export interface Move {
   readonly reader: FhirReader;
   readonly ids: Crosswalk;
   readonly people: People;
-  /** When this run began, for what has to be done from now on. */
   readonly now: Date;
 }
 
-/** Puts one step's records into its transaction. */
 export type Step = (tx: Transaction) => Promise<void> | void;
 
-/** One part of the move. Its steps are the same each time they are worked out from the same
- * export, which is what lets a second run know them by their numbers. */
 export interface Unit {
   readonly name: string;
   readonly steps: (move: Move) => Promise<readonly Step[]> | readonly Step[];
 }
 
-/** Why an import does not begin or go on. Its message is for the operator. */
 export class ImportRefused extends Error {
   override readonly name = "ImportRefused";
 }
@@ -56,14 +61,11 @@ export class ImportRefused extends Error {
 const FAMILY = "import";
 const IDENTITY = "importer";
 const ATTEMPTS = 4;
-/** The step that says the records were compared with the export and agree. Each comparison that
- * changes this says so in a step of its own. */
 const VERIFIED = "verified";
 const DISPUTED = "disputed";
 
 const scopeOf = (key: string): CommandScope => ({ family: FAMILY, actor: IDENTITY, key });
 
-/** Something the former portal recorded, as the portal writes its own events. */
 export function toFormerEvent(
   formerId: string,
   {
@@ -76,7 +78,6 @@ export function toFormerEvent(
   return { ...event, extension: [...(event.extension ?? []), ...extString("legacy-id", formerId)] };
 }
 
-/** Reads the revision and makes sure that this import, and nothing else, may write now. */
 export async function openRevision(reader: FhirReader, source: Source): Promise<Stored<Basic>> {
   const revision = await readRevision(reader);
   if (instantIn(revision, "writes-held-at") === null) {
@@ -101,14 +102,6 @@ const movedOn = (revision: Stored<Basic>, more: readonly Extension[]): Basic => 
   ],
 });
 
-async function isDone(reader: FhirReader, key: string): Promise<boolean> {
-  const receipt = await reader.only("Basic", {
-    identifier: token(IDENTIFIER.receipt, receiptName(scopeOf(key))),
-  });
-  return receipt !== null;
-}
-
-/** Carries out one step, or finds that an earlier run already did. */
 async function carryOut(
   connection: MedplumConnection,
   { source, reader, ids }: Move,
@@ -116,12 +109,13 @@ async function carryOut(
   step: Step,
 ): Promise<"done" | "known"> {
   for (let attempt = 1; ; attempt += 1) {
-    /* Read before the receipt is looked for: a step whose answer was lost can then no longer land
-       beside this one, because both would replace the same revision. */
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
     const revision = await openRevision(reader, source);
-    if (await isDone(reader, key)) {
-      // The records are there under ids this run has not seen.
+    const done =
+      (await reader.only("Basic", {
+        identifier: token(IDENTIFIER.receipt, receiptName(scopeOf(key))),
+      })) !== null;
+    if (done) {
       if (attempt > 1) await ids.load(reader);
       return "known";
     }
@@ -179,7 +173,6 @@ async function carryOut(
   }
 }
 
-/** Carries out every step of these units that is not done yet, one after the other. */
 export async function carryOutUnits(
   connection: MedplumConnection,
   move: Move,
@@ -187,7 +180,6 @@ export async function carryOutUnits(
   tell: (line: string) => void,
 ): Promise<void> {
   for (const { name, steps } of units) {
-    // Each unit builds on the records of the ones before it.
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
     const plan = await steps(move);
     let known = 0;
@@ -199,7 +191,6 @@ export async function carryOutUnits(
   }
 }
 
-/** Writes down whether the project agrees with its export. Writes can be opened only when it does. */
 export async function markCompared(
   connection: MedplumConnection,
   move: Move,
@@ -211,16 +202,96 @@ export async function markCompared(
   await carryOut(connection, move, key, () => undefined);
 }
 
-/** Cuts a list into steps of this many. */
 export const inSteps = <Item>(items: readonly Item[], size: number): readonly (readonly Item[])[] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
     items.slice(index * size, (index + 1) * size),
   );
 
+export const batched = <Item>(
+  items: readonly Item[],
+  size: number,
+  write: (tx: Transaction, item: Item) => void,
+): readonly Step[] =>
+  inSteps(items, size).map((batch): Step => (tx) => {
+    for (const item of batch) write(tx, item);
+  });
+
+export function requireById<Item extends { readonly id: string }>(
+  items: readonly Item[],
+  id: string,
+): Item {
+  const item = items.find((one) => one.id === id);
+  if (item === undefined) throw new MedplumFailure("integrity");
+  return item;
+}
+
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Oldest first, and by id among those of one moment. */
 export const inTimeOrder =
   <Item>(at: (item: Item) => string, id: (item: Item) => string) =>
   (a: Item, b: Item) =>
     byText(at(a), at(b)) || byText(id(a), id(b));
+
+export const jsonObjects = (value: Json | undefined): readonly JsonObject[] =>
+  (asJsonArray(value) ?? []).map((item) => asJsonObject(item) ?? {});
+
+export function auditIdsBy(
+  rows: readonly Row<"audit_log">[],
+  entity: string,
+): (entityId: string, version: number) => string | null {
+  const byChange = new Map(
+    rows.flatMap((row) =>
+      row.entity === entity && row.entity_id !== null && typeof row.detail.version === "number"
+        ? [[`${row.entity_id}/${row.detail.version}`, row.id] as const]
+        : [],
+    ),
+  );
+  const find = (entityId: string, version: number): string | null =>
+    byChange.get(`${entityId}/${version}`) ?? null;
+  return find;
+}
+
+type Kept = Appointment | DocumentReference | Patient;
+
+interface Lineage<Item extends Kept> {
+  readonly formerId: string;
+  readonly first: (tx: Transaction) => string;
+  readonly later: readonly ((tx: Transaction, current: Stored<Item>) => void)[];
+}
+
+export function inGenerations<Item extends Kept>(
+  type: Item["resourceType"],
+  lineages: readonly Lineage<Item>[],
+  {
+    read,
+    ids,
+    size,
+  }: {
+    readonly read: (ids: readonly string[]) => Promise<readonly Stored<Item>[]>;
+    readonly ids: Crosswalk;
+    readonly size: number;
+  },
+): readonly Step[] {
+  const begin = batched(lineages, size, (tx, { formerId, first }) => {
+    ids.promise(type, formerId, first(tx));
+  });
+  const longest = Math.max(0, ...lineages.map(({ later }) => later.length));
+  const go = Array.from({ length: longest }, (_, place) =>
+    inSteps(
+      lineages.flatMap(({ formerId, later }) => {
+        const write = later.at(place);
+        return write === undefined ? [] : [{ formerId, write }];
+      }),
+      size,
+    ).map((members): Step => async (tx) => {
+      const records = await read(members.map(({ formerId }) => ids.get(type, formerId)));
+      const byId = new Map(records.map((record) => [record.id, record]));
+      for (const { formerId, write } of members) {
+        const current = byId.get(ids.get(type, formerId));
+        if (current === undefined) throw new MedplumFailure("integrity");
+        write(tx, current);
+      }
+    }),
+  );
+  return [...begin, ...go.flat()];
+}

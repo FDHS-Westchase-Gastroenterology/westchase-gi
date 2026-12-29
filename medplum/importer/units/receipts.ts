@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
 
-import { asJsonArray, asJsonObject } from "@/platform/json";
+import { asJsonObject } from "@/platform/json";
 import type { Json, JsonObject } from "@/platform/json";
 import { LEGACY_EPOCH } from "@/platform/medplum/command-signature";
 import { toReceipt } from "@/platform/medplum/receipt";
 import type { Effect } from "@/platform/medplum/receipt";
 
 import type { Crosswalk } from "../crosswalk";
-import { inSteps } from "../engine";
-import type { Move, Step, Unit } from "../engine";
+import { batched, jsonObjects } from "../engine";
+import type { Move, Unit } from "../engine";
 import { instant } from "../schema";
 import type { Row } from "../schema";
 
@@ -19,7 +19,6 @@ import type { Row } from "../schema";
 
 interface FormerReceipt {
   readonly family: string;
-  /** Who gave the command, by account or by address. */
   readonly account: string | null;
   readonly address: string | null;
   readonly key: string;
@@ -34,16 +33,10 @@ interface FormerReceipt {
 
 /** A change id for a command the former portal gave none: the same one in every run. */
 function changeIdOf({ family, key }: Pick<FormerReceipt, "family" | "key">): string {
-  const digest = createHash("sha256").update(`${family}/${key}`).digest("hex");
-  const variant = ["4", digest.slice(13, 16), "8", digest.slice(17, 20)];
-  const [version, middle, reserved, more] = variant;
-  return `${digest.slice(0, 8)}-${digest.slice(8, 12)}-${version}${middle}-${reserved}${more}-${digest.slice(20, 32)}`;
+  const d = createHash("sha256").update(`${family}/${key}`).digest("hex");
+  return `${d.slice(0, 8)}-${d.slice(8, 12)}-4${d.slice(13, 16)}-8${d.slice(17, 20)}-${d.slice(20, 32)}`;
 }
 
-const DAY_HOURS = "set_provider_day_hours";
-
-const listOf = (value: Json | undefined): readonly JsonObject[] =>
-  (asJsonArray(value) ?? []).map((item) => asJsonObject(item) ?? {});
 const officeOf = ({ locationId }: JsonObject, ids: Crosswalk): string | null =>
   typeof locationId === "string" ? ids.get("Location", locationId) : null;
 const idOf = ({ id }: JsonObject): string => (typeof id === "string" ? id : "");
@@ -57,8 +50,8 @@ function dayHours(
   const following = new Set(
     source.rows("provider_hours").flatMap((row) => (row.follows_office ? [row.id] : [])),
   );
-  const former = new Map(listOf(before?.exceptions).map((item) => [idOf(item), item]));
-  const kept = new Set(listOf(after.exceptions).map((item) => idOf(item)));
+  const former = new Map(jsonObjects(before?.exceptions).map((item) => [idOf(item), item]));
+  const kept = new Set(jsonObjects(after.exceptions).map((item) => idOf(item)));
   const day = asJsonObject(after.dayHours);
   return {
     facts: {
@@ -66,7 +59,7 @@ function dayHours(
       id: ids.get("Practitioner", change.entity_id),
       version: change.version,
       before: {
-        hours: listOf(before?.hours).map((row) => ({
+        hours: jsonObjects(before?.hours).map((row) => ({
           ...row,
           locationId: officeOf(row, ids),
           followsOffice: following.has(idOf(row)),
@@ -119,7 +112,7 @@ function collect(move: Move): readonly FormerReceipt[] {
         action: `${change?.entity === "appointment" ? "appointment" : "scheduling"}.${command}`,
         changeId: row.change_id,
         undoes: change?.compensates_change_id ?? null,
-        ...(change?.command === DAY_HOURS ? dayHours(change, move) : {}),
+        ...(change?.command === "set_provider_day_hours" ? dayHours(change, move) : {}),
       };
     }),
     ...source
@@ -157,8 +150,10 @@ function collect(move: Move): readonly FormerReceipt[] {
 export const receipts: Unit = {
   name: "receipts",
   steps: (move) =>
-    inSteps(collect(move), 200).map((batch): Step => (tx) => {
-      for (const { family, account, address, key, fingerprint, ...receipt } of batch) {
+    batched(
+      collect(move),
+      200,
+      (tx, { family, account, address, key, fingerprint, ...receipt }) => {
         const author = move.people.idOf(account) ?? move.people.idOf(address);
         tx.create(
           toReceipt({
@@ -175,6 +170,6 @@ export const receipts: Unit = {
             at: receipt.at,
           }),
         );
-      }
-    }),
+      },
+    ),
 };

@@ -4,16 +4,16 @@ import { VISIT_COMMANDS } from "@/domains/scheduling/contract/read-contracts";
 import { readPractice } from "@/domains/scheduling/server/practice";
 import type { Practice } from "@/domains/scheduling/server/practice";
 import { reservationSlots } from "@/domains/scheduling/server/records/calendar-slots";
-import type { VisitRecord } from "@/domains/scheduling/server/records/visit-record";
 import { toAppointment } from "@/domains/scheduling/server/records/visit-record";
+import type { VisitRecord } from "@/domains/scheduling/server/records/visit-record";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import type { Appointment, Stored } from "@/platform/medplum/fhir";
 import type { Transaction } from "@/platform/medplum/transaction";
 
 import { legacyId } from "../crosswalk";
 import type { Crosswalk } from "../crosswalk";
+import { inGenerations, requireById } from "../engine";
 import type { Move, Unit } from "../engine";
-import { inGenerations } from "../generations";
 import { TABLES } from "../schema";
 import type { Row } from "../schema";
 
@@ -68,7 +68,7 @@ export function serviceFor(
   { types }: Practice,
   { typeId, officeId }: Pick<VisitRecord, "officeId" | "typeId">,
 ): string {
-  const service = types.find(({ id }) => id === typeId)?.services.get(officeId);
+  const service = requireById(types, typeId).services.get(officeId);
   if (service === undefined) throw new MedplumFailure("integrity");
   return service.id;
 }
@@ -76,9 +76,8 @@ export function serviceFor(
 /** Puts the time a visit takes on the calendars. */
 function hold(tx: Transaction, practice: Practice, visit: VisitRecord): readonly string[] {
   if (visit.status === "cancelled") return [];
-  const provider = practice.providers.find(({ id }) => id === visit.providerId);
-  const office = practice.offices.find(({ id }) => id === visit.officeId);
-  if (provider === undefined || office === undefined) throw new MedplumFailure("integrity");
+  const provider = requireById(practice.providers, visit.providerId);
+  const office = requireById(practice.offices, visit.officeId);
   return reservationSlots(provider, office, Date.parse(visit.startsAt), visit).map((slot) =>
     tx.create({ ...slot, id: undefined }),
   );
@@ -103,7 +102,7 @@ const toRecord = (
 export const visits: Unit = {
   name: "visits",
   steps: async (move) => {
-    const { source, reader, ids } = move;
+    const { source, reader } = move;
     const rows = source.rows("appointments");
     if (rows.length === 0) return [];
     const practice = await readPractice(reader);
@@ -144,7 +143,7 @@ export const visits: Unit = {
     });
     return inGenerations<Appointment>("Appointment", lineages, {
       read: async (wanted) => reader.many("Appointment", wanted),
-      ids,
+      ids: move.ids,
       size: 40,
     });
   },

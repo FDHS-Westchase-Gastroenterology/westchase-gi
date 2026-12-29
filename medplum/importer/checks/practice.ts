@@ -2,7 +2,6 @@ import {
   readPractice as readOrganization,
   recipientsOf,
 } from "@/domains/notifications/server/practice-recipients";
-import type { OfficeDay } from "@/domains/scheduling/server/model";
 import { readPractice } from "@/domains/scheduling/server/practice";
 import {
   fromClosureSlot,
@@ -19,12 +18,6 @@ import type { Move } from "../engine";
 
 /* The practice as its settings describe it. */
 
-const dayFacts = ({ weekday, openMinute, closeMinute }: OfficeDay) => ({
-  weekday,
-  openMinute,
-  closeMinute,
-});
-
 export async function comparePractice({ source, reader, ids }: Move): Promise<readonly Finding[]> {
   const [practice, organization, { matches: slots }] = await Promise.all([
     readPractice(reader),
@@ -37,6 +30,7 @@ export async function comparePractice({ source, reader, ids }: Move): Promise<re
   const archived = new Set(
     source.rows("appointment_types").flatMap((row) => (row.archived_at === null ? [] : [row.id])),
   );
+  const officeCount = source.rows("scheduling_locations").length;
   const officeOf = new Map(practice.offices.map(({ id, schedule }) => [schedule.id, id]));
   const providerOf = new Map(
     practice.providers.flatMap(({ id, calendar, extras }) => [
@@ -44,89 +38,82 @@ export async function comparePractice({ source, reader, ids }: Move): Promise<re
       [extras.id, id],
     ]),
   );
-  const days = slots.map((slot): { readonly id: string; readonly facts: JsonObject } => {
-    const scheduleId = idFrom(slot.schedule, "Schedule") ?? "";
-    const officeId = officeOf.get(scheduleId);
-    if (officeId !== undefined) {
-      const closure = fromClosureSlot(slot, officeId);
-      return {
-        id: slot.id,
-        facts: { officeId, date: closure?.date ?? null, note: closure?.note ?? null },
-      };
-    }
-    const exception = fromExceptionSlot(slot);
-    return {
-      id: slot.id,
-      facts: {
-        providerId: providerOf.get(scheduleId) ?? null,
-        kind: exception?.kind ?? null,
-        officeId: exception?.officeId ?? null,
-        reason: exception?.reason ?? null,
-        from: exception === null ? null : isoAt(exception.from),
-        until: exception === null ? null : isoAt(exception.until),
-      },
-    };
-  });
+  const days = new Map<string, JsonObject>(
+    slots.map((slot) => {
+      const scheduleId = idFrom(slot.schedule, "Schedule") ?? "";
+      const officeId = officeOf.get(scheduleId);
+      if (officeId !== undefined) {
+        const closure = fromClosureSlot(slot, officeId);
+        return [slot.id, { officeId, date: closure?.date ?? null, note: closure?.note ?? null }];
+      }
+      const exception = fromExceptionSlot(slot);
+      return [
+        slot.id,
+        {
+          providerId: providerOf.get(scheduleId) ?? null,
+          kind: exception?.kind ?? null,
+          officeId: exception?.officeId ?? null,
+          reason: exception?.reason ?? null,
+          from: exception === null ? null : isoAt(exception.from),
+          until: exception === null ? null : isoAt(exception.until),
+        },
+      ];
+    }),
+  );
 
   return [
     compare(
       "offices",
-      source.rows("scheduling_locations").map((row) => ({
-        former: row.id,
-        id: ids.find("Location", row.id),
+      source.rows("scheduling_locations").map((r) => ({
+        former: r.id,
+        id: ids.find("Location", r.id),
         facts: {
-          name: row.name,
-          active: row.active,
-          address: [row.street, row.city, row.region, row.postal, row.maps_query],
-          requestLocation: row.request_location,
-          versions: [row.version, row.details_version],
+          name: r.name,
+          active: r.active,
+          address: [r.street, r.city, r.region, r.postal, r.maps_query],
+          requestLocation: r.request_location,
+          versions: [r.version, r.details_version],
           hours: inOneOrder(
-            (officeHours.get(row.id) ?? []).map((day) =>
-              dayFacts({
-                weekday: day.weekday,
-                openMinute: day.open_minute,
-                closeMinute: day.close_minute,
-              }),
-            ),
+            (officeHours.get(r.id) ?? []).map((d) => [d.weekday, d.open_minute, d.close_minute]),
           ),
         },
       })),
-      byId(practice.offices, (office) => ({
-        name: office.name,
-        active: office.active,
-        address: [office.street, office.city, office.region, office.postal, office.mapsQuery],
-        requestLocation: office.requestLocation,
-        versions: [office.version, office.detailsVersion],
-        hours: inOneOrder(office.hours.map((day) => dayFacts(day))),
+      byId(practice.offices, (o) => ({
+        name: o.name,
+        active: o.active,
+        address: [o.street, o.city, o.region, o.postal, o.mapsQuery],
+        requestLocation: o.requestLocation,
+        versions: [o.version, o.detailsVersion],
+        hours: inOneOrder(o.hours.map((d) => [d.weekday, d.openMinute, d.closeMinute])),
       })),
     ),
     compare(
       "visit types",
-      source.rows("appointment_types").map((row) => ({
-        former: row.id,
-        id: row.id,
+      source.rows("appointment_types").map((r) => ({
+        former: r.id,
+        id: r.id,
         facts: {
-          name: row.name,
-          description: row.description,
-          timing: [row.duration_minutes, row.buffer_before_minutes, row.buffer_after_minutes],
-          active: row.active,
-          archived: row.archived_at !== null,
-          icon: row.icon,
-          position: row.sort_order,
-          version: row.version,
-          offices: source.rows("scheduling_locations").length,
+          name: r.name,
+          description: r.description,
+          timing: [r.duration_minutes, r.buffer_before_minutes, r.buffer_after_minutes],
+          active: r.active,
+          archived: r.archived_at !== null,
+          icon: r.icon,
+          position: r.sort_order,
+          version: r.version,
+          offices: officeCount,
         },
       })),
-      byId(practice.types, (type) => ({
-        name: type.name,
-        description: type.description,
-        timing: [type.durationMinutes, type.bufferBeforeMinutes, type.bufferAfterMinutes],
-        active: type.active,
-        archived: type.archived,
-        icon: type.icon,
-        position: type.position,
-        version: type.version,
-        offices: type.services.size,
+      byId(practice.types, (t) => ({
+        name: t.name,
+        description: t.description,
+        timing: [t.durationMinutes, t.bufferBeforeMinutes, t.bufferAfterMinutes],
+        active: t.active,
+        archived: t.archived,
+        icon: t.icon,
+        position: t.position,
+        version: t.version,
+        offices: t.services.size,
       })),
     ),
     compare(
@@ -136,56 +123,62 @@ export async function comparePractice({ source, reader, ids }: Move): Promise<re
         id: practice.configuration.id,
         facts: { interval: row.booking_interval_minutes, version: row.version },
       })),
-      byId([practice.configuration], ({ bookingInterval, version }) => ({
-        interval: bookingInterval,
+      byId([practice.configuration], ({ bookingInterval: interval, version }) => ({
+        interval,
         version,
       })),
     ),
     compare(
       "providers",
-      source.rows("scheduling_providers").map((row) => ({
-        former: row.id,
-        id: ids.find("Practitioner", row.id),
+      source.rows("scheduling_providers").map((r) => ({
+        former: r.id,
+        id: ids.find("Practitioner", r.id),
         facts: {
-          name: row.name,
-          credentials: row.credentials,
-          active: row.active,
-          bookable: row.bookable,
-          position: row.sort_order,
-          versions: [row.version, row.profile_version, row.hours_version, row.types_version],
+          name: r.name,
+          credentials: r.credentials,
+          active: r.active,
+          bookable: r.bookable,
+          position: r.sort_order,
+          versions: [r.version, r.profile_version, r.hours_version, r.types_version],
           types: inOneOrder(
-            (pairs.get(row.id) ?? [])
+            (pairs.get(r.id) ?? [])
               .map((pair) => pair.appointment_type_id)
               .filter((typeId) => !archived.has(typeId)),
           ),
           hours: inOneOrder(
-            (providerHours.get(row.id) ?? []).map((day) => ({
-              id: day.id,
-              officeId: ids.find("Location", day.location_id),
-              weekday: day.weekday,
-              openMinute: day.open_minute,
-              closeMinute: day.close_minute,
-              validFrom: day.valid_from,
-              validTo: day.valid_to,
-              followsOffice: day.follows_office,
-            })),
+            (providerHours.get(r.id) ?? []).map((d) => [
+              d.id,
+              ids.find("Location", d.location_id),
+              d.weekday,
+              d.open_minute,
+              d.close_minute,
+              d.valid_from,
+              d.valid_to,
+              d.follows_office,
+            ]),
           ),
         },
       })),
-      byId(practice.providers, (provider) => ({
-        name: provider.name,
-        credentials: provider.credentials,
-        active: provider.active,
-        bookable: provider.bookable,
-        position: provider.position,
-        versions: [
-          provider.version,
-          provider.profileVersion,
-          provider.hoursVersion,
-          provider.typesVersion,
-        ],
-        types: inOneOrder(provider.typeIds),
-        hours: inOneOrder(provider.hours.map((day) => ({ ...day }))),
+      byId(practice.providers, (p) => ({
+        name: p.name,
+        credentials: p.credentials,
+        active: p.active,
+        bookable: p.bookable,
+        position: p.position,
+        versions: [p.version, p.profileVersion, p.hoursVersion, p.typesVersion],
+        types: inOneOrder(p.typeIds),
+        hours: inOneOrder(
+          p.hours.map((d) => [
+            d.id,
+            d.officeId,
+            d.weekday,
+            d.openMinute,
+            d.closeMinute,
+            d.validFrom,
+            d.validTo,
+            d.followsOffice,
+          ]),
+        ),
       })),
     ),
     compare(
@@ -213,14 +206,14 @@ export async function comparePractice({ source, reader, ids }: Move): Promise<re
           },
         })),
       ],
-      new Map(days.map(({ id, facts }) => [id, facts])),
+      days,
     ),
     compare(
       "notification recipients",
-      source.rows("notification_recipients").map((row) => ({
-        former: row.id,
-        id: row.id,
-        facts: { email: row.email, label: row.label, active: row.active },
+      source.rows("notification_recipients").map(({ id, email, label, active }) => ({
+        former: id,
+        id,
+        facts: { email, label, active },
       })),
       byId(recipientsOf(organization), ({ email, label, active }) => ({ email, label, active })),
     ),
