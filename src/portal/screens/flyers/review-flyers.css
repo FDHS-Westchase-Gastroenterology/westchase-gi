@@ -37,25 +37,23 @@
   box-shadow: inset 0 0 0 1px var(--wgi-chip-stroke);
   color: var(--wgi-name-ink);
   font-size: 0.875rem;
+
+  &[data-open] {
+    background: var(--color-navy-100);
+    box-shadow: inset 0 0 0 1px var(--color-navy-800);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: var(--color-navy-100);
+      box-shadow: inset 0 0 0 1px var(--color-navy-800);
+    }
+  }
 }
 
 .wgi-flyer-download {
   --btn-px: 1rem;
   background: var(--color-navy-50);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .wgi-flyers-several:hover,
-  .wgi-flyer-download:hover {
-    background: var(--color-navy-100);
-    box-shadow: inset 0 0 0 1px var(--color-navy-800);
-  }
-}
-
-.wgi-flyers-several[data-open],
-.wgi-flyer-download[data-open] {
-  background: var(--color-navy-100);
-  box-shadow: inset 0 0 0 1px var(--color-navy-800);
 }
 
 /* ---------- The grid of cards ---------- */
@@ -78,12 +76,9 @@
   min-width: 0;
   flex-direction: column;
   overflow: clip;
-  border: 1px solid var(--wgi-rule);
-  border-radius: 1rem;
-  background: #fff;
   transition:
-    border-color var(--motion-fast-duration) var(--motion-standard),
-    box-shadow var(--motion-fast-duration) var(--motion-standard);
+    border-color var(--t-fast),
+    box-shadow var(--t-fast);
 }
 
 /* The preview: a small sheet of the printed flyer, standing on the tint. */
@@ -216,8 +211,8 @@
     opacity: 0;
     transform: translate(-50%, 4px);
     transition:
-      opacity var(--motion-fast-duration) var(--motion-standard),
-      transform var(--motion-fast-duration) var(--motion-standard);
+      opacity var(--t-fast),
+      transform var(--t-fast);
   }
 
   .wgi-flyer:hover .wgi-flyer-actions,

@@ -60,10 +60,10 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    border-color var(--motion-fast-duration) var(--motion-standard),
-    color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    border-color var(--t-fast),
+    color var(--t-fast),
+    transform var(--t-fast);
 }
 
 .wgi-activity-chip[data-pressed] {
@@ -111,10 +111,7 @@
 
 .wgi-activity-feed {
   overflow: hidden;
-  border: 1px solid var(--wgi-rule);
-  border-radius: 16px;
-  background: #fff;
-  transition: opacity var(--motion-fast-duration) var(--motion-standard);
+  transition: opacity var(--t-fast);
 }
 
 .wgi-activity-feed[data-loading] {
@@ -129,13 +126,8 @@
   padding: 0.6875rem 1.25rem;
   border-bottom: 1px solid var(--wgi-rule);
   background: var(--wgi-band);
-  color: var(--wgi-label-ink);
   font-family: var(--font-body), Arial, sans-serif;
-  font-size: 0.6875rem;
-  font-weight: 700;
   letter-spacing: 0.66px;
-  line-height: 1.2;
-  text-transform: uppercase;
 }
 
 .wgi-activity-row + .wgi-activity-row {
@@ -157,7 +149,7 @@
   color: var(--wgi-name-ink);
   text-align: start;
   cursor: pointer;
-  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+  transition: background-color var(--t-fast);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -202,7 +194,7 @@
   width: 0.875rem;
   height: 0.875rem;
   color: var(--color-navy-500);
-  transition: transform var(--motion-fast-duration) var(--motion-standard);
+  transition: transform var(--t-fast);
 }
 
 [data-open] > .wgi-activity-chevron {
@@ -240,11 +232,7 @@
 .wgi-activity-change dt {
   width: 3.25rem;
   flex: none;
-  color: var(--wgi-label-ink);
-  font-size: 0.6875rem;
-  font-weight: 700;
   letter-spacing: 0.66px;
-  text-transform: uppercase;
 }
 
 .wgi-activity-change dd {
@@ -375,7 +363,7 @@
   font-size: 0.875rem;
   font-weight: 400;
   text-align: start;
-  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+  transition: background-color var(--t-fast);
 }
 
 .wgi-activity-preset[data-pressed] {

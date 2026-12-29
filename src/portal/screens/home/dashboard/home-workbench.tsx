@@ -10,7 +10,6 @@ import { PrintRequestsSheet } from "@/portal/parts/print-requests/print-requests
 import { HomeDashboard } from "./home-dashboard";
 
 import "@/portal/screens/home/home.css";
-import "@/portal/parts/shell/header-commands.css";
 
 /* THESIS: Home is a working list under the header it already has. The header
    — greeting as small print, the date as the headline, Print requests

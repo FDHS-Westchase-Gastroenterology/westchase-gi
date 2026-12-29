@@ -72,13 +72,6 @@
   .wgi-record-card[data-side="bottom"] {
     max-height: calc(var(--available-height, 40rem) - 5.5rem);
   }
-
-  .wgi-record-foot {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    background: var(--wgi-surface);
-  }
 }
 
 /* The name makes room for the close; the lines under it run the column's
@@ -106,8 +99,8 @@
   color: var(--wgi-muted-ink);
   cursor: pointer;
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    transform var(--t-fast);
 }
 
 .wgi-record-close::before {
@@ -149,14 +142,6 @@
   color: var(--wgi-attention-ink);
 }
 
-/* The status badge, card size. */
-.wgi-badge.wgi-record-badge {
-  height: 1.425rem;
-  border-radius: 6px;
-  padding: 0 0.53rem;
-  font-size: 0.7125rem;
-}
-
 .wgi-record-pref {
   color: var(--wgi-muted-ink);
   font-size: var(--pt-xs);
@@ -178,8 +163,8 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    transform var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -197,12 +182,8 @@
    CALL BACK / APPOINTMENT beside the month. */
 .wgi-record-label {
   margin: 1.375rem 0.9375rem 0.25rem;
-  color: var(--wgi-label-ink);
   font-size: var(--pt-2xs);
-  font-weight: 700;
   letter-spacing: 0.08em;
-  line-height: 1.2;
-  text-transform: uppercase;
 }
 
 /* The answers: what happened, in the queue's own words and nothing after
@@ -233,7 +214,7 @@
   font-weight: 400;
   cursor: pointer;
   text-align: start;
-  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+  transition: background-color var(--t-fast);
 }
 
 .wgi-answer[data-closes] {
@@ -308,11 +289,11 @@
   /* Name the properties that move and read the motion registry's curve,
      the button recipe's way. */
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    border-color var(--motion-fast-duration) var(--motion-standard),
-    box-shadow var(--motion-fast-duration) var(--motion-standard),
-    color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    border-color var(--t-fast),
+    box-shadow var(--t-fast),
+    color var(--t-fast),
+    transform var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -374,7 +355,7 @@
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+  transition: background-color var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -397,7 +378,7 @@
    motion drops the transition and keeps the flip. */
 .wgi-record-full > svg {
   flex: none;
-  transition: transform var(--motion-fast-duration) var(--motion-standard);
+  transition: transform var(--t-fast);
 }
 
 .wgi-record-full[aria-expanded="true"] > svg {
@@ -477,7 +458,7 @@
 
 .wgi-sheet-head,
 .wgi-sheet-body {
-  animation: wgi-sheet-settle var(--motion-base-duration) var(--motion-standard) both;
+  animation: wgi-sheet-settle var(--t-base) both;
 }
 
 .wgi-sheet-body {
@@ -512,12 +493,8 @@
 
 /* The small uppercase label every section's heading carries. */
 .wgi-sheet-label {
-  color: var(--wgi-label-ink);
-  font-size: 0.6875rem;
-  font-weight: 700;
   letter-spacing: 0.88px;
   line-height: 0.875rem;
-  text-transform: uppercase;
 }
 
 .wgi-sheet-close {
@@ -531,8 +508,8 @@
   color: var(--wgi-muted-ink);
   cursor: pointer;
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    transform var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -595,7 +572,7 @@
   text-decoration: underline;
   text-decoration-color: var(--wgi-chip-stroke);
   text-underline-offset: 0.15em;
-  transition: text-decoration-color var(--motion-fast-duration) var(--motion-standard);
+  transition: text-decoration-color var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -608,13 +585,9 @@
 /* Until the read lands, a bar holds the email's place on the list
    skeleton's sweep, so the header keeps its height. */
 .wgi-sheet-placeholder {
-  display: block;
   height: 0.85rem;
   width: 11rem;
   max-width: 100%;
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklch, var(--color-line-2) 72%, white);
-  animation: wgi-skeleton 1.6s ease-in-out infinite;
 }
 
 /* The body: sections 28px apart, no rules. A column so the history can
@@ -680,7 +653,7 @@
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 0.15em;
-  transition: text-decoration-color var(--motion-fast-duration) var(--motion-standard);
+  transition: text-decoration-color var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -755,7 +728,7 @@
   background: linear-gradient(to bottom, transparent, var(--wgi-surface));
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--motion-fast-duration) var(--motion-standard);
+  transition: opacity var(--t-fast);
 }
 
 .wgi-history-scroll[data-overflow-y]:not([data-at-end])::after {
@@ -769,7 +742,7 @@
   width: 0.625rem;
   padding: 0.125rem 0.1875rem;
   opacity: 0;
-  transition: opacity var(--motion-fast-duration) var(--motion-standard);
+  transition: opacity var(--t-fast);
 }
 
 .wgi-history-bar[data-scrolling],
@@ -854,7 +827,7 @@
   line-height: 1.25rem;
   text-align: left;
   cursor: default;
-  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+  transition: background-color var(--t-fast);
 }
 
 .wgi-history-row::before {
@@ -903,7 +876,7 @@
   justify-content: center;
   background: var(--wgi-row-fill);
   color: var(--wgi-name-ink);
-  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+  transition: background-color var(--t-fast);
 }
 
 .wgi-history-dot {
@@ -911,12 +884,6 @@
   height: 6px;
   border-radius: 50%;
   background: var(--wgi-icon-ink);
-}
-
-.wgi-history-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* A note reads in full, its line breaks folded, up to two lines. Clipped
@@ -980,12 +947,8 @@
   align-items: center;
   gap: 0.5rem;
   margin: 0 0 0.375rem;
-  color: var(--wgi-label-ink);
-  font-size: 0.6875rem;
-  font-weight: 700;
   letter-spacing: 0.88px;
   line-height: 0.875rem;
-  text-transform: uppercase;
 }
 
 .wgi-history-heading > .wgi-history-icon {
@@ -1070,7 +1033,7 @@
   padding: 0.375rem 0.5rem 0.375rem 0.125rem;
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+  transition: background-color var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -1089,7 +1052,7 @@
   width: 1.5rem;
   justify-content: center;
   color: var(--wgi-muted-ink);
-  transition: transform var(--motion-fast-duration) var(--motion-standard);
+  transition: transform var(--t-fast);
 }
 
 .wgi-disclosure-trigger[data-open] .wgi-disclosure-chevron {
@@ -1112,8 +1075,8 @@
   font-size: 0.875rem;
   line-height: 1.25rem;
   transition:
-    opacity var(--motion-fast-duration) var(--motion-standard),
-    grid-template-rows var(--motion-base-duration) var(--motion-standard);
+    opacity var(--t-fast),
+    grid-template-rows var(--t-base);
 }
 
 .wgi-disclosure-summary > span {
@@ -1122,7 +1085,7 @@
   padding-top: 0.1875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: padding-top var(--motion-base-duration) var(--motion-standard);
+  transition: padding-top var(--t-base);
 }
 
 .wgi-disclosure-trigger[data-open] .wgi-disclosure-summary {
@@ -1172,12 +1135,8 @@
 }
 
 .wgi-sheet-skeleton > i {
-  display: block;
   height: 0.85rem;
   width: 100%;
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklch, var(--color-line-2) 72%, white);
-  animation: wgi-skeleton 1.6s ease-in-out infinite;
 }
 
 .wgi-sheet-skeleton > i[data-stands-for="section-title"] {

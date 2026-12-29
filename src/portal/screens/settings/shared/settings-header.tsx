@@ -38,7 +38,7 @@ export function SettingsPane({
               scroll={action.scroll ?? false}
               data-testid={action.testId}
               data-tour={action.tour}
-              className="wgi-settings-command"
+              className="wgi-cmd wgi-settings-command"
             >
               <Plus aria-hidden="true" className="size-4" />
               {action.label}

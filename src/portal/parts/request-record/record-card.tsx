@@ -266,7 +266,7 @@ export function RecordCard({
             {line.name}
           </p>
           <p className="wgi-record-queue">
-            <LineStatusBadge status={line.status} className="wgi-record-badge" />
+            <LineStatusBadge status={line.status} size="card" />
             <span data-overdue={line.stamp === null ? undefined : true}>{line.timing}</span>
           </p>
           <p className="wgi-record-pref">{prefersText(line.pref)}</p>

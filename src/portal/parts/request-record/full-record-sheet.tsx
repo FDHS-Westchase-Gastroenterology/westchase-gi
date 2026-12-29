@@ -74,7 +74,7 @@ export function RequestSheetHead({ line, read, pref = true }: RequestSheetHeadPr
       <p className="wgi-record-queue wgi-sheet-queue">
         <LineStatusBadge
           status={record === null ? line.status : presentationStatus(record.state)}
-          className="wgi-record-badge"
+          size="card"
         />
         <span data-overdue={line.stamp === null ? undefined : true}>{line.timing}</span>
         {read.loaded === null ? null : <Attempts count={read.loaded.sections.attempts} />}

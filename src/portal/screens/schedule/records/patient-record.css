@@ -51,7 +51,7 @@
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 0.15em;
-  transition: text-decoration-color var(--motion-fast-duration) var(--motion-standard);
+  transition: text-decoration-color var(--t-fast);
 }
 
 .wgi-sheet-history-link > svg {
@@ -96,8 +96,8 @@
   color: var(--wgi-name-ink);
   text-decoration: none;
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    transform var(--t-fast);
 }
 
 .wgi-visit[data-today] {
@@ -139,12 +139,9 @@
 }
 
 .wgi-visit-with {
-  overflow: hidden;
   color: var(--wgi-muted-ink);
   font-size: 0.8125rem;
   line-height: 1.125rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .wgi-visit-word {

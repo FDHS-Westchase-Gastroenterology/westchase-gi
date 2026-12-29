@@ -1,8 +1,162 @@
+@layer base {
+  /* Portal reduced-motion charter: cross-fades survive (no travel) while
+     outranking globals.css's @layer base blanket reset via source order. */
+  @media (prefers-reduced-motion: reduce) {
+    .portal-confirm-dialog,
+    .portal-dialog-backdrop,
+    .portal-request-field-note > [data-slot="field-error"],
+    .portal-request-form-alert,
+    .portal-request-discard,
+    [data-slot="segmented-control-item"],
+    [data-slot="popover-content"][data-motion="wgi"]:not([data-instant]),
+    .wgi-sheet:not([data-instant]),
+    .wgi-list-row,
+    .wgi-list-head th,
+    .wgi-list-foot,
+    .wgi-list-rail,
+    .wgi-print-row,
+    .wgi-print-paper,
+    .wgi-print-paper-scale,
+    .wgi-list-row[data-landed],
+    .wgi-list-row[data-landed="leaving"] > td,
+    .release-summary,
+    .release-summary[data-ending-style] {
+      transition-duration: var(--pm-reduced-duration, 120ms) !important;
+    }
+
+    .wgi-sheet:not([data-instant]) :is(.wgi-sheet-head, .wgi-sheet-body) {
+      animation-duration: var(--pm-reduced-duration, 120ms) !important;
+      animation-delay: 0ms !important;
+    }
+
+    [data-slot="toast"] {
+      transition-duration: 0s, 0s, var(--pm-reduced-duration, 120ms) !important;
+    }
+
+    .release-signal :where(.release-signal__list, .release-signal__row, .release-signal__check) {
+      transition-duration: 100ms !important;
+    }
+
+    .wgi-list-skeleton td > span,
+    .wgi-loading-head > :is(span, i),
+    .wgi-sheet-skeleton > i,
+    .wgi-sheet-placeholder {
+      animation-duration: 3.2s !important;
+      animation-iteration-count: infinite !important;
+    }
+  }
+}
+
 @layer components {
-  /* The Front Desk Ledger shell: a persistent desktop index that becomes the
-     same four thumb-reachable destinations on narrow screens. */
+  /* ---- Staff portal tokens & Display P3 palette (scoped to body.portal-scope) ---- */
   .portal-scope {
+    --portal-canvas: #f6f9fa;
+    --portal-surface: oklch(0.995 0.002 220);
+    --portal-surface-muted: oklch(0.975 0.006 220);
+    --portal-focus-ring: 0 0 0 2px var(--portal-surface), 0 0 0 4px var(--color-teal);
+    --portal-attention-ink: var(--color-amber-700);
+    --portal-nav-current: rgb(80 168 165 / 20%);
+
+    /* Fixed rem type scale & 4px spacing scale */
+    --pt-2xs: 0.6875rem;
+    --pt-xs: 0.8125rem;
+    --pt-sm: 0.9375rem;
+    --pt-base: 1.0625rem;
+    --pt-lg: 1.25rem;
+    --pt-xl: 1.75rem;
+    --ps-1: 0.25rem;
+    --ps-2: 0.5rem;
+    --ps-3: 0.75rem;
+    --ps-4: 1rem;
+    --ps-6: 1.5rem;
+    --ps-8: 2rem;
+    --ps-12: 3rem;
+
+    /* Motion registry & timing shorthands */
+    --pm-spring: var(--motion-spring);
+    --pm-spring-duration: var(--motion-spring-duration);
+    --pm-exit: var(--motion-exit);
+    --pm-exit-duration: var(--motion-exit-duration);
+    --pm-reduced-duration: 120ms;
+    --pm-scrim-duration: 220ms;
+    --t-fast: var(--motion-fast-duration) var(--motion-standard);
+    --t-base: var(--motion-base-duration) var(--motion-standard);
+    --t-micro: var(--motion-micro-duration) var(--motion-exit);
+
+    /* Interaction & Button temperament knobs */
+    --color-mint-hover: var(--color-mint);
+    --color-mint-press: color-mix(in oklch, var(--color-mint-2) 90%, var(--color-navy));
+    --color-teal-strong: var(--color-teal-ink);
+    --btn-radius: 0.5rem;
+    --btn-px: 1.2rem;
+    --btn-py: 0.8rem;
+    --btn-lift: 0px;
+    --btn-hover-shadow: 0 0 #0000;
+    --btn-active-scale: 0.98;
+    --btn-duration: var(--motion-exit-duration);
+    --btn-ease: var(--motion-exit);
+
+    /* Figma staff portal paints (shared across all screens, sheets, and top-layer popovers) */
+    --wgi-surface: #fcfdfe;
+    --wgi-card-shadow: 0 7px 20px rgba(36, 68, 94, 0.18);
+    --wgi-sheet-shadow:
+      0 1px 2px rgb(16 20 58 / 0.14), 0 12px 24px rgb(16 20 58 / 0.18),
+      0 32px 72px -8px rgb(16 20 58 / 0.3);
+    --wgi-rule: #dfe6ef;
+    --wgi-band: #eaf1f7;
+    --wgi-hover: #e3efed;
+    --wgi-open: #dbe9ea;
+    --wgi-row-radius: 12px;
+    --wgi-name-ink: #10143a;
+    --wgi-muted-ink: #576883;
+    --wgi-icon-ink: #94a8c3;
+    --wgi-track: #e3e8f0;
+    --wgi-thumb: #9ca8ba;
+    --wgi-chip-stroke: #c4d5e5;
+    --wgi-cmd-fill: #ffffff;
+    --wgi-cmd-fill-end: var(--color-slate-50);
+    --wgi-cmd-stroke: var(--color-slate-300);
+    --wgi-cmd-primary: #173758;
+    --wgi-cmd-radius: 6px;
+    --wgi-pill-fill: var(--color-navy-50);
+    --wgi-pill-fill-end: var(--color-navy-100);
+    --wgi-pill-stroke: var(--color-navy-800);
+    --wgi-pill-highlight: rgb(255 255 255 / 0.8);
+    --wgi-pill-key-ink: var(--color-navy-700);
+    --wgi-pill-value-ink: var(--color-slate-950);
+    --wgi-attention-fill: #fdefdb;
+    --wgi-attention-ink: #95500c;
+    --wgi-label-ink: #647493;
+    --wgi-outside-day: var(--wgi-chip-stroke);
+    --wgi-link-ink: #294f60;
+
+    /* Glass sheet material inks */
+    --wgi-glass-top: #fafcfd;
+    --wgi-glass-bottom: #eef3f7;
+    --wgi-glass-solid: #eef2f5;
+    --wgi-glass-shadow: #1b2a3a;
+    --wgi-glass-scrim: #14202d;
+
+    background: var(--portal-canvas);
+    font-size: 1rem;
     font-synthesis: none;
+    line-height: 1.55;
+    accent-color: var(--color-navy);
+    caret-color: var(--color-teal-ink);
+    scrollbar-color: var(--color-line-2) transparent;
+  }
+
+  .portal-scope main {
+    background: var(--portal-canvas);
+  }
+
+  .portal-scope :where(h2, h3, h4, h5) {
+    font-family: var(--font-body);
+    letter-spacing: 0;
+  }
+
+  .portal-scope :where(input, select, textarea) {
+    scroll-margin-block: 6rem;
   }
 
   .portal-scope ::selection {
@@ -15,17 +169,423 @@
     outline-offset: 3px;
   }
 
-  .portal-workspace {
-    min-height: 100dvh;
-    --portal-surface-muted: oklch(0.975 0.006 220);
-    background: var(--portal-canvas);
+  /* Unified Display P3 layer for all portal ramps, workbench, Figma paints, and glass inks. */
+  @media (color-gamut: p3) {
+    .portal-scope {
+      --color-paper: color(display-p3 0.961 0.976 0.984);
+      --color-mint: color(display-p3 0.906 0.953 0.953);
+      --color-mint-2: color(display-p3 0.859 0.925 0.929);
+      --color-navy: color(display-p3 0.173 0.29 0.404);
+      --color-navy-2: color(display-p3 0.122 0.216 0.306);
+      --color-teal: color(display-p3 0.325 0.533 0.639);
+      --color-teal-ink: color(display-p3 0.204 0.365 0.459);
+      --color-amber: color(display-p3 0.91 0.667 0.306);
+      --color-amber-soft: color(display-p3 0.965 0.902 0.78);
+      --color-amber-deep: color(display-p3 0.69 0.475 0.196);
+      --color-ink: color(display-p3 0.086 0.137 0.184);
+      --color-body: color(display-p3 0.176 0.235 0.286);
+      --color-muted-ink: color(display-p3 0.306 0.365 0.408);
+      --color-on-dark: color(display-p3 0.941 0.965 0.976);
+      --color-on-dark-muted: color(display-p3 0.757 0.831 0.871);
+      --color-line: color(display-p3 0.839 0.878 0.894);
+      --color-line-2: color(display-p3 0.725 0.78 0.808);
+      --color-line-3: color(display-p3 0.447 0.514 0.553);
+      --color-line-dark: color(display-p3 0.263 0.369 0.459);
+      --color-navy-50: color(display-p3 0.949 0.969 0.992);
+      --color-navy-100: color(display-p3 0.902 0.933 0.965);
+      --color-navy-200: color(display-p3 0.812 0.871 0.929);
+      --color-navy-300: color(display-p3 0.706 0.792 0.878);
+      --color-navy-400: color(display-p3 0.58 0.698 0.808);
+      --color-navy-500: color(display-p3 0.459 0.596 0.725);
+      --color-navy-600: color(display-p3 0.337 0.49 0.631);
+      --color-navy-700: color(display-p3 0.235 0.392 0.537);
+      --color-navy-800: var(--color-navy);
+      --color-navy-900: var(--color-navy-2);
+      --color-navy-950: color(display-p3 0.024 0.137 0.235);
+      --color-teal-50: color(display-p3 0.941 0.973 0.992);
+      --color-teal-100: color(display-p3 0.878 0.941 0.973);
+      --color-teal-200: color(display-p3 0.769 0.886 0.949);
+      --color-teal-300: color(display-p3 0.639 0.812 0.902);
+      --color-teal-400: color(display-p3 0.494 0.718 0.835);
+      --color-teal-500: color(display-p3 0.361 0.616 0.745);
+      --color-teal-600: var(--color-teal);
+      --color-teal-700: var(--color-teal-ink);
+      --color-teal-800: color(display-p3 0.082 0.306 0.404);
+      --color-teal-900: color(display-p3 0 0.22 0.306);
+      --color-teal-950: color(display-p3 0.004 0.145 0.208);
+      --color-mint-50: var(--color-mint);
+      --color-mint-100: var(--color-mint-2);
+      --color-mint-200: color(display-p3 0.769 0.894 0.882);
+      --color-mint-300: color(display-p3 0.635 0.824 0.808);
+      --color-mint-400: color(display-p3 0.49 0.733 0.718);
+      --color-mint-500: color(display-p3 0.353 0.635 0.62);
+      --color-mint-600: color(display-p3 0.239 0.529 0.51);
+      --color-mint-700: color(display-p3 0.161 0.427 0.412);
+      --color-mint-800: color(display-p3 0.067 0.322 0.31);
+      --color-mint-900: color(display-p3 0.012 0.231 0.224);
+      --color-mint-950: color(display-p3 0 0.157 0.149);
+      --color-amber-50: color(display-p3 0.992 0.965 0.925);
+      --color-amber-100: var(--color-amber-soft);
+      --color-amber-200: color(display-p3 0.996 0.835 0.612);
+      --color-amber-300: color(display-p3 0.965 0.733 0.4);
+      --color-amber-400: var(--color-amber);
+      --color-amber-500: color(display-p3 0.796 0.573 0.22);
+      --color-amber-600: var(--color-amber-deep);
+      --color-amber-700: color(display-p3 0.51 0.341 0.016);
+      --color-amber-800: color(display-p3 0.384 0.251 0);
+      --color-amber-900: color(display-p3 0.278 0.176 0);
+      --color-amber-950: color(display-p3 0.188 0.114 0.004);
+      --color-coral-50: color(display-p3 0.996 0.957 0.949);
+      --color-coral-100: color(display-p3 0.996 0.906 0.886);
+      --color-coral-200: color(display-p3 0.996 0.816 0.78);
+      --color-coral-300: color(display-p3 0.996 0.694 0.631);
+      --color-coral-400: color(display-p3 0.965 0.549 0.471);
+      --color-coral-500: color(display-p3 0.875 0.427 0.341);
+      --color-coral-600: color(display-p3 0.749 0.322 0.247);
+      --color-coral-700: color(display-p3 0.62 0.235 0.169);
+      --color-coral-800: color(display-p3 0.49 0.145 0.09);
+      --color-coral-900: color(display-p3 0.376 0.067 0.02);
+      --color-coral-950: color(display-p3 0.271 0.02 0);
+      --color-slate-50: var(--color-paper);
+      --color-slate-100: color(display-p3 0.914 0.929 0.941);
+      --color-slate-200: var(--color-line);
+      --color-slate-300: var(--color-line-2);
+      --color-slate-400: color(display-p3 0.639 0.69 0.729);
+      --color-slate-500: color(display-p3 0.525 0.588 0.635);
+      --color-slate-600: var(--color-line-3);
+      --color-slate-700: var(--color-muted-ink);
+      --color-slate-800: color(display-p3 0.235 0.29 0.329);
+      --color-slate-900: var(--color-body);
+      --color-slate-950: var(--color-ink);
+      --portal-canvas: color(display-p3 0.965 0.976 0.98);
+      --portal-surface: color(display-p3 0.988 0.996 0.996);
+      --portal-surface-muted: color(display-p3 0.953 0.973 0.98);
+      --portal-nav-current: color(display-p3 0.314 0.659 0.647 / 20%);
+      --wgi-surface: color(display-p3 0.988 0.992 0.996);
+      --wgi-rule: color(display-p3 0.875 0.902 0.937);
+      --wgi-band: color(display-p3 0.918 0.945 0.969);
+      --wgi-hover: color(display-p3 0.89 0.937 0.929);
+      --wgi-open: color(display-p3 0.859 0.914 0.918);
+      --wgi-name-ink: color(display-p3 0.063 0.078 0.227);
+      --wgi-muted-ink: color(display-p3 0.341 0.408 0.514);
+      --wgi-icon-ink: color(display-p3 0.58 0.659 0.765);
+      --wgi-track: color(display-p3 0.89 0.91 0.941);
+      --wgi-thumb: color(display-p3 0.612 0.659 0.729);
+      --wgi-chip-stroke: color(display-p3 0.769 0.835 0.898);
+      --wgi-attention-fill: color(display-p3 0.992 0.937 0.859);
+      --wgi-attention-ink: color(display-p3 0.584 0.314 0.047);
+      --wgi-cmd-primary: color(display-p3 0.09 0.216 0.345);
+      --wgi-label-ink: color(display-p3 0.392 0.455 0.576);
+      --wgi-link-ink: color(display-p3 0.161 0.31 0.376);
+      --wgi-glass-top: color(display-p3 0.98 0.988 0.992);
+      --wgi-glass-bottom: color(display-p3 0.933 0.953 0.969);
+      --wgi-glass-solid: color(display-p3 0.933 0.949 0.961);
+      --wgi-glass-shadow: color(display-p3 0.106 0.165 0.227);
+      --wgi-glass-scrim: color(display-p3 0.078 0.125 0.176);
+    }
   }
 
-  /* The Display P3 layer (issue #327; globals.css beside .portal-scope). */
-  @media (color-gamut: p3) {
-    .portal-workspace {
-      --portal-surface-muted: color(display-p3 0.953 0.973 0.98);
+  /* ---- Auth sign-in card & release briefing ---- */
+  .portal-auth-title {
+    font-family: var(--font-body);
+    font-weight: 900;
+    letter-spacing: -0.025em;
+  }
+
+  .portal-submit-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    opacity: 1;
+    filter: blur(0);
+    transition:
+      opacity 180ms var(--motion-exit),
+      filter 180ms var(--motion-exit);
+  }
+
+  @starting-style {
+    .portal-submit-label {
+      opacity: 0.55;
+      filter: blur(2px);
     }
+  }
+
+  .release-open-button,
+  .release-quick-button,
+  .release-icon-button {
+    touch-action: manipulation;
+    transition:
+      transform 120ms var(--motion-exit),
+      background-color 160ms var(--motion-exit),
+      color 160ms var(--motion-exit);
+
+    &:active {
+      transform: scale(0.97);
+    }
+  }
+
+  .release-open-button {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 0.7rem;
+    border-radius: var(--radius);
+    padding: 0.25rem 0.75rem 0.25rem 0.25rem;
+    background: color-mix(in oklch, white 68%, var(--color-amber-soft));
+    color: var(--color-navy-2);
+    font-size: 0.9rem;
+    font-weight: 900;
+  }
+
+  .release-icon-button {
+    display: grid;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    flex: none;
+    place-items: center;
+    border-radius: var(--radius-sm);
+    color: var(--color-muted-ink);
+  }
+
+  /* Sized in em so data-compact scales the whole icon cleanly with one font-size. */
+  .release-signal {
+    position: relative;
+    display: grid;
+    font-size: 1rem;
+    width: 2.75em;
+    height: 2.75em;
+    flex: none;
+    overflow: hidden;
+    place-items: center;
+    border: 1px solid color-mix(in oklch, var(--color-navy-2) 78%, white);
+    border-radius: calc(var(--radius-sm) + 0.1rem);
+    background: var(--color-navy-2);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.16),
+      0 5px 12px -7px oklch(0.22 0.05 248 / 0.65);
+
+    &[data-compact="true"] {
+      font-size: 0.7273rem;
+      border-radius: calc(var(--radius-sm) - 0.05rem);
+    }
+
+    &[data-resolved="true"] .release-signal__list {
+      opacity: 0;
+      transform: translate3d(0, -3px, 0) scale(0.97);
+    }
+
+    &[data-resolved="true"] .release-signal__row {
+      opacity: 0;
+      transform: translate3d(5px, 0, 0);
+
+      &:nth-child(2) {
+        transition-delay: 25ms;
+      }
+
+      &:nth-child(3) {
+        transition-delay: 50ms;
+      }
+    }
+
+    &[data-resolved="true"] .release-signal__check {
+      opacity: 1;
+      transform: none;
+      transition-delay: 70ms;
+    }
+
+    &[data-animate="false"]
+      :where(.release-signal__list, .release-signal__row, .release-signal__check) {
+      transition: none;
+    }
+  }
+
+  .release-signal__list,
+  .release-signal__check {
+    position: absolute;
+    transition:
+      opacity 120ms var(--motion-exit),
+      transform 180ms var(--motion-exit);
+  }
+
+  .release-signal__list {
+    inset: 0.72em 0.62em;
+    display: grid;
+    align-content: center;
+    gap: 0.22em;
+  }
+
+  .release-signal__row {
+    display: flex;
+    align-items: center;
+    gap: 0.24em;
+    transform: none;
+    transition:
+      opacity 110ms var(--motion-exit),
+      transform 180ms var(--motion-exit);
+  }
+
+  .release-signal__dot {
+    width: 0.2em;
+    height: 0.2em;
+    flex: none;
+    border-radius: 999px;
+    background: var(--color-amber);
+  }
+
+  .release-signal__line {
+    height: 0.13em;
+    border-radius: 999px;
+    background: color-mix(in oklch, white 86%, var(--color-mint));
+  }
+
+  .release-signal__line--long {
+    width: 0.9em;
+  }
+
+  .release-signal__line--medium {
+    width: 0.72em;
+  }
+
+  .release-signal__line--short {
+    width: 0.52em;
+  }
+
+  .release-signal__check {
+    inset: 0.58em;
+    fill: none;
+    stroke: white;
+    stroke-width: 2.35;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    transform: scale(0.94) translate3d(0, 2px, 0);
+  }
+
+  .release-summary {
+    width: min(42rem, var(--anchor-width), calc(100vw - 2.5rem));
+    max-height: min(70dvh, 38rem, var(--available-height));
+    padding: clamp(1.25rem, 3vw, 1.75rem);
+    color: var(--color-body);
+    font: inherit;
+    transform-origin: top right;
+    transition:
+      opacity var(--motion-exit-duration) var(--motion-exit),
+      transform var(--motion-base-duration) var(--motion-exit);
+
+    &:is([data-starting-style], [data-ending-style]) {
+      opacity: 0;
+      transform: translate3d(0, -8px, 0) scaleY(0.96);
+    }
+
+    &[data-ending-style] {
+      transition-duration: var(--motion-exit-duration);
+    }
+
+    &[data-starting-style] .release-summary__row {
+      opacity: 0;
+      transform: translate3d(0, -5px, 0);
+    }
+
+    &[data-instant],
+    &[data-instant] .release-summary__row {
+      transition: none;
+    }
+  }
+
+  .release-summary__row {
+    transition:
+      opacity var(--motion-exit-duration) var(--motion-exit),
+      transform var(--motion-exit-duration) var(--motion-exit);
+    transition-delay: calc(var(--release-row) * 35ms + 70ms);
+  }
+
+  .portal-release-utility {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-dropdown);
+    border-bottom: 1px solid color-mix(in oklch, var(--color-amber) 30%, white);
+    background: color-mix(in oklch, var(--color-amber-soft) 72%, var(--color-paper));
+  }
+
+  .release-quick-button {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.55rem;
+    border-radius: var(--radius);
+    padding-inline: 0.35rem 0.6rem;
+    color: var(--color-ink);
+    font-size: 0.86rem;
+
+    &[data-open] .release-quick-chevron {
+      transform: rotate(180deg);
+    }
+
+    &[data-animate="false"] .release-quick-chevron {
+      transition: none;
+    }
+  }
+
+  .release-quick-chevron {
+    transition: transform 160ms var(--motion-exit);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :is(.release-open-button, .release-quick-button, .release-icon-button):hover {
+      background: color-mix(in oklch, white 82%, var(--color-amber-soft));
+      color: var(--color-ink);
+    }
+  }
+
+  @media (max-width: 639px) {
+    .release-open-button {
+      align-self: stretch;
+      justify-content: center;
+    }
+
+    .portal-release-utility .container-x {
+      justify-content: stretch;
+    }
+
+    .release-quick-button {
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    .release-summary {
+      transform-origin: top center;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .release-summary,
+    .release-summary:is([data-starting-style], [data-ending-style]),
+    .release-signal :where(.release-signal__list, .release-signal__row, .release-signal__check) {
+      transform: none;
+      transition-property: opacity;
+    }
+
+    .release-summary__row,
+    .release-summary[data-starting-style] .release-summary__row {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+
+    :is(.release-open-button, .release-quick-button, .release-icon-button):active {
+      transform: none;
+    }
+
+    .release-quick-chevron {
+      transition: none;
+    }
+  }
+
+  /* The Front Desk Ledger shell: a persistent desktop index that becomes the
+     same thumb-reachable destinations on narrow screens. */
+  .portal-workspace {
+    min-height: 100dvh;
+    background: var(--portal-canvas);
   }
 
   .portal-stage {
@@ -501,8 +1061,8 @@
       font-weight: 600;
       letter-spacing: -0.015em;
       transition:
-        background-color var(--motion-micro-duration) var(--motion-exit),
-        transform var(--motion-micro-duration) var(--motion-exit);
+        background-color var(--t-micro),
+        transform var(--t-micro);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -648,8 +1208,8 @@
       overflow: clip auto;
       overscroll-behavior: contain;
       transition:
-        width var(--motion-fast-duration) var(--motion-standard),
-        box-shadow var(--motion-fast-duration) var(--motion-standard);
+        width var(--t-fast),
+        box-shadow var(--t-fast);
     }
 
     .portal-sidebar[data-expanded] {
@@ -698,9 +1258,9 @@
       border-radius: 0.65rem;
       color: var(--color-on-dark-muted);
       transition:
-        background-color var(--motion-fast-duration) var(--motion-standard),
-        color var(--motion-fast-duration) var(--motion-standard),
-        transform var(--motion-fast-duration) var(--motion-standard);
+        background-color var(--t-fast),
+        color var(--t-fast),
+        transform var(--t-fast);
     }
 
     .portal-sidebar-toggle:hover {
@@ -806,23 +1366,15 @@
   }
 
   /* ---- Home: The Line ----
-     The practice's daily call sheet: its title block, the stamp, the notice
-     for a read that failed, and the operational alerts. The line list lives
-     with the screen in home.css, which restyles this title block under
-     .wgi-home; the filter bar, its empty state and the record card live with
-     their parts in request-filters.css and request-record.css. */
+     Authoritative header, failed-read notice, and operational alerts. */
   .portal-sheet {
-    max-width: 68rem;
+    max-width: 76rem;
   }
 
-  /* Title block on a form, not a hero: identity as small print, the day set
-     large, the print command opposite, and a rule that closes the header. */
   .portal-sheet-head {
     display: flex;
     flex-direction: column;
     gap: var(--ps-4);
-    border-block-end: 2px solid var(--color-navy);
-    padding-block-end: var(--ps-4);
   }
 
   .portal-sheet-title {
@@ -832,25 +1384,27 @@
   }
 
   .portal-sheet-greeting {
-    color: var(--color-muted-ink);
-    font-size: var(--pt-sm);
-    font-weight: 400;
+    color: var(--wgi-name-ink);
+    font-family: var(--font-body), Arial, sans-serif;
+    font-size: var(--pt-base);
+    font-weight: 500;
     line-height: 1.3;
   }
 
   .portal-sheet-day {
-    color: var(--color-ink);
-    font-size: var(--pt-xl);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
+    color: var(--wgi-name-ink);
+    font-family: var(--font-body), Arial, sans-serif;
+    font-size: var(--wgi-day-size, var(--pt-xl));
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.1;
   }
 
   .portal-sheet-commands {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--ps-2);
+    gap: 0.75rem;
   }
 
   /* A read that failed is not an empty day, so it reads differently: plain
@@ -926,6 +1480,7 @@
 
   .portal-request-form {
     display: flex;
+    flex: 1 1 auto;
     min-height: 0;
     flex-direction: column;
   }
@@ -934,10 +1489,6 @@
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
-    border: 1px solid var(--color-line-2);
-    border-radius: var(--radius-lg);
-    background: var(--portal-surface);
-    padding: 1.25rem;
   }
 
   .portal-request-form-pair {
@@ -972,7 +1523,7 @@
   .portal-request-field-note {
     display: grid;
     grid-template-rows: 1fr;
-    transition: grid-template-rows var(--motion-base-duration) var(--motion-standard);
+    transition: grid-template-rows var(--t-base);
   }
 
   /* Only a line born with a fix opens; a hint is simply there when the
@@ -990,7 +1541,7 @@
 
   .portal-request-field-note > [data-slot="field-error"] {
     opacity: 1;
-    transition: opacity var(--motion-fast-duration) var(--motion-standard);
+    transition: opacity var(--t-fast);
   }
 
   @starting-style {
@@ -1027,7 +1578,7 @@
   .portal-request-form-alert-reveal {
     display: grid;
     grid-template-rows: 1fr;
-    transition: grid-template-rows var(--motion-base-duration) var(--motion-standard);
+    transition: grid-template-rows var(--t-base);
   }
 
   @starting-style {
@@ -1051,7 +1602,7 @@
     font-size: 0.8125rem;
     line-height: 1.5;
     opacity: 1;
-    transition: opacity var(--motion-fast-duration) var(--motion-standard);
+    transition: opacity var(--t-fast);
   }
 
   @starting-style {
@@ -1080,27 +1631,28 @@
 
   .portal-request-form-footer {
     display: flex;
+    flex: none;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: 0.75rem;
-    padding-block-start: 1rem;
+    padding: 14px 16px 16px;
   }
 
-  /* A5: the discard question, asked in place of the footer on solid coral
-     paper. It crossfades in on the fast beat. */
+  /* A5: the discard question, asked in place of the footer on solid coral paper. */
   .portal-request-discard {
     display: flex;
+    flex: none;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem 1rem;
-    margin-block-start: 0.75rem;
-    border-radius: 1rem;
+    margin: 12px;
+    border-radius: 16px;
     background: var(--color-coral-50);
     padding: 0.75rem 0.75rem 0.75rem 1rem;
     opacity: 1;
-    transition: opacity var(--motion-fast-duration) var(--motion-standard);
+    transition: opacity var(--t-fast);
   }
 
   @starting-style {
@@ -1483,43 +2035,7 @@
 
 /* ---------- Glass sheets (issue #332, section 1) ----------
    Add request, Print requests and the Settings editors wear the confirm
-   dialog's motion grammar (above) and this material: a lit,
-   frosted slab rather than paper. The slab runs glass-top at 76% to
-   glass-bottom at 66% under a 36px frost, a 1px rim brightest at the top,
-   and two shadows in the navy-slate it floats over. Everything a person
-   reads closely (fields, rows, alerts) sits on the solid well, so a patient
-   name is never on glass; the header and footer sit on the glass, aligned
-   with the well's content (12px inset + 16px padding = 28px). Scoped here,
-   not on .portal-confirm-dialog, because the recipients manager keeps its
-   paper and 48% scrim. The frost is
-   one surface, briefly open: never reuse it on a large or long-lived one. */
-/* The glass inks: the slab runs top to
-   bottom under the frost; solid is its Reduce Transparency stand-in; the
-   shadow and scrim are the navy-slate the sheet floats over. Declared on the
-   backdrop too, which is a sibling of its sheet. */
-.wgi-glass-sheet,
-.wgi-glass-backdrop {
-  --wgi-glass-top: #fafcfd;
-  --wgi-glass-bottom: #eef3f7;
-  --wgi-glass-solid: #eef2f5;
-  --wgi-glass-shadow: #1b2a3a;
-  --wgi-glass-scrim: #14202d;
-}
-
-@media (color-gamut: p3) {
-  .wgi-glass-sheet,
-  .wgi-glass-backdrop {
-    --wgi-glass-top: color(display-p3 0.98 0.988 0.992);
-    --wgi-glass-bottom: color(display-p3 0.933 0.953 0.969);
-    --wgi-glass-solid: color(display-p3 0.933 0.949 0.961);
-    --wgi-glass-shadow: color(display-p3 0.106 0.165 0.227);
-    --wgi-glass-scrim: color(display-p3 0.078 0.125 0.176);
-  }
-}
-
-/* The frost forms on the same spring as the rise, so the sheet reads as a
-   material arriving rather than a pane fading in, and it leaves with the
-   sheet's own fade. */
+   dialog's motion grammar and a frosted glass slab over a solid well. */
 .wgi-glass-sheet {
   --wgi-glass-frost: blur(36px) saturate(185%) brightness(106%);
   --wgi-glass-edge:
@@ -1578,7 +2094,6 @@
   pointer-events: none;
 }
 
-/* A light dim, no blur: the frost is the sheet's, never the scrim's. */
 .wgi-glass-backdrop {
   background: color-mix(in srgb, var(--wgi-glass-scrim) 18%, transparent);
 }
@@ -1603,14 +2118,6 @@
   line-height: 1.4;
 }
 
-/* The well: solid surface, 12px in from the slab, 16px corners. It is the
-   one part that scrolls, so a short window keeps the header and footer in
-   place. */
-.wgi-glass-sheet .portal-request-form {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
 .wgi-glass-sheet :is(.portal-request-form-well, .wgi-glass-well) {
   flex: 0 1 auto;
   min-height: 0;
@@ -1624,25 +2131,11 @@
   box-shadow: 0 1px 3px color-mix(in srgb, var(--wgi-glass-shadow) 8%, transparent);
 }
 
-/* The footer sits on the glass under the well: no rule above it, the
-   well's edge separates them. */
-.wgi-glass-sheet :is(.portal-request-form-footer, .wgi-glass-footer) {
+.wgi-glass-sheet .wgi-glass-footer {
   flex: none;
   padding: 14px 16px 16px;
 }
 
-/* A5: the question replaces the footer on a solid coral panel inset under
-   the well, with the well's corners. */
-.wgi-glass-sheet .portal-request-discard {
-  flex: none;
-  margin: 12px;
-  border-radius: 16px;
-}
-
-/* Capsules on the glass (section 1, "Buttons"). The footer's buttons name
-   their role and the sheet paints them. This file outranks
-   the recipe's utilities, so the lift and hover shadow are off and each
-   paint restates the focus ring beside its own shadow. */
 .wgi-glass-sheet [data-glass] {
   --wgi-glass-button-edge: none;
   min-height: 2.75rem;
@@ -1651,26 +2144,26 @@
   font-weight: 600;
   box-shadow: var(--wgi-glass-button-edge);
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    box-shadow var(--motion-fast-duration) var(--motion-standard),
-    opacity var(--motion-fast-duration) var(--motion-standard),
-    scale var(--motion-fast-duration) var(--motion-standard);
-}
+    background-color var(--t-fast),
+    box-shadow var(--t-fast),
+    opacity var(--t-fast),
+    scale var(--t-fast);
 
-.wgi-glass-sheet [data-glass]:focus-visible {
-  outline: none;
-  box-shadow: var(--wgi-glass-button-edge), var(--portal-focus-ring);
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--wgi-glass-button-edge), var(--portal-focus-ring);
+  }
 }
 
 .wgi-glass-sheet [data-glass="secondary"] {
   --wgi-glass-button-edge: inset 0 0 0 1px rgb(255 255 255 / 0.95), 0 1px 2px rgb(27 42 58 / 0.08);
   background: rgb(255 255 255 / 0.72);
   color: var(--color-slate-950);
-}
 
-@media (hover: hover) {
-  .wgi-glass-sheet [data-glass="secondary"]:hover {
-    background: rgb(255 255 255 / 0.92);
+  @media (hover: hover) {
+    &:hover {
+      background: rgb(255 255 255 / 0.92);
+    }
   }
 }
 
@@ -1680,22 +2173,21 @@
     0 4px 12px -4px rgb(6 35 60 / 0.45);
   background: linear-gradient(var(--color-navy-800), var(--color-navy-900));
   color: var(--color-on-dark);
-}
 
-@media (hover: hover) {
-  .wgi-glass-sheet [data-glass="primary"]:hover:not(:disabled, [aria-disabled="true"]) {
-    background: linear-gradient(var(--color-navy-700), var(--color-navy-800));
+  @media (hover: hover) {
+    &:hover:not(:disabled, [aria-disabled="true"]) {
+      background: linear-gradient(var(--color-navy-700), var(--color-navy-800));
+    }
   }
-}
 
-.wgi-glass-sheet [data-glass="primary"]:active:not(:disabled) {
-  background: linear-gradient(var(--color-navy-900), var(--color-navy-950));
-}
+  &:active:not(:disabled) {
+    background: linear-gradient(var(--color-navy-900), var(--color-navy-950));
+  }
 
-/* A dimmed primary casts no lift shadow: it cannot be pressed. */
-.wgi-glass-sheet [data-glass="primary"]:is(:disabled, [aria-disabled="true"]) {
-  --wgi-glass-button-edge:
-    inset 0 0 0 1px var(--color-navy-950), inset 0 2px 0 -1px rgb(255 255 255 / 0.16);
+  &:is(:disabled, [aria-disabled="true"]) {
+    --wgi-glass-button-edge:
+      inset 0 0 0 1px var(--color-navy-950), inset 0 2px 0 -1px rgb(255 255 255 / 0.16);
+  }
 }
 
 .wgi-glass-sheet [data-glass="destructive"] {
@@ -1704,15 +2196,14 @@
     0 4px 12px -4px rgb(125 37 23 / 0.4);
   background: linear-gradient(var(--color-coral-600), var(--color-coral-700));
   color: #fff;
-}
 
-@media (hover: hover) {
-  .wgi-glass-sheet [data-glass="destructive"]:hover {
-    background: linear-gradient(var(--color-coral-700), var(--color-coral-800));
+  @media (hover: hover) {
+    &:hover {
+      background: linear-gradient(var(--color-coral-700), var(--color-coral-800));
+    }
   }
 }
 
-/* Reduce Transparency: the same slab and rim, solid, no frost. */
 @media (prefers-reduced-transparency: reduce) {
   .wgi-glass-sheet,
   .wgi-glass-sheet[data-starting-style] {
@@ -1726,7 +2217,6 @@
   }
 }
 
-/* Increase Contrast: the rim becomes a solid chip-stroke border. */
 @media (prefers-contrast: more) {
   .wgi-glass-sheet::before {
     background: var(--wgi-chip-stroke);
@@ -1746,5 +2236,230 @@
 
   .wgi-glass-sheet [data-glass]:active {
     scale: none;
+  }
+}
+
+/* ---------- Portal print pages (request detail + review flyers) ---------- */
+@page request-detail {
+  size: letter;
+  margin: 0.55in;
+}
+
+@page review-flyer {
+  size: letter;
+  margin: 0.45in;
+}
+
+.review-flyer {
+  display: none;
+}
+
+@media print {
+  :is(body.portal-scope:has(.printed-page), body[data-review-flyer-print]) {
+    & .portal-release-utility {
+      display: none !important;
+    }
+
+    & main {
+      padding: 0 !important;
+    }
+
+    & main > .container-x {
+      max-width: none;
+      padding: 0;
+    }
+  }
+
+  body[data-review-flyer-print] {
+    background: #fff;
+    page: review-flyer;
+
+    & :is(header, footer, .review-flyer-screen) {
+      display: none !important;
+    }
+
+    & .review-flyer {
+      display: none;
+    }
+  }
+
+  body[data-review-flyer-print="master"] [data-review-flyer="master"],
+  body[data-review-flyer-print="practice"] [data-review-flyer="practice"],
+  body[data-review-flyer-print="awad"] [data-review-flyer="awad"],
+  body[data-review-flyer-print="chang"] [data-review-flyer="chang"],
+  body[data-review-flyer-print="mendoza"] [data-review-flyer="mendoza"],
+  body[data-review-flyer-print="taylor"] [data-review-flyer="taylor"],
+  body[data-review-flyer-print="all"] .review-flyer,
+  body[data-review-flyer-print="several"] [data-review-flyer-chosen] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    height: 10in;
+    overflow: hidden;
+    color: #22354a;
+    text-align: center;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body[data-review-flyer-print="all"] .review-flyer:not(:last-child) {
+    break-after: page;
+  }
+
+  body[data-review-flyer-print="several"] [data-review-flyer-chosen] ~ [data-review-flyer-chosen] {
+    break-before: page;
+  }
+
+  :is(
+    .review-flyer-clinic,
+    .review-flyer-ask,
+    .review-flyer-scan,
+    .review-flyer-langs,
+    .review-flyer-provider,
+    .review-flyer-thanks
+  ) {
+    margin: 0;
+  }
+
+  .review-flyer-band {
+    width: 100%;
+    padding: 0.3in 0.4in 0.34in;
+    border-radius: 14pt;
+    background: #2e4a61;
+    color: #fff;
+  }
+
+  .review-flyer-brand {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 0.12in;
+
+    & img {
+      width: auto;
+      height: 0.62in;
+      padding: 4pt 9pt;
+      border-radius: 6pt;
+      background: #fff;
+    }
+  }
+
+  .review-flyer-clinic {
+    color: #fff !important;
+    font-size: 13.5pt;
+    font-weight: 900;
+    letter-spacing: 0.045em;
+    text-transform: uppercase;
+
+    & small {
+      display: block;
+      margin-top: 3pt;
+      color: #c8d6e2;
+      font-size: 9.5pt;
+      font-weight: 400;
+      letter-spacing: 0.06em;
+    }
+  }
+
+  .review-flyer-tick {
+    display: block;
+    width: 44pt;
+    height: 4pt;
+    margin: 0.14in auto;
+    border-radius: 999px;
+    background: #eaa84a;
+  }
+
+  .review-flyer-ask {
+    color: #fff !important;
+    font-family: var(--font-display);
+    font-size: 29pt;
+    font-weight: 400;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  .review-flyer-ask-es {
+    margin: 6pt 0 0;
+    color: #c8d6e2 !important;
+    font-size: 14pt;
+    font-style: italic;
+  }
+
+  .review-flyer-qr-card {
+    padding: 0.16in;
+    border: 1.5pt solid #d6dee6;
+    border-radius: 14pt;
+    background: #fff;
+    line-height: 0;
+
+    & img {
+      display: block;
+      width: 3.9in;
+      height: 3.9in;
+    }
+  }
+
+  .review-flyer-scan {
+    max-width: 6.4in;
+    color: #22354a !important;
+    font-size: 13pt;
+    font-weight: 700;
+
+    & em {
+      display: block;
+      margin-top: 4pt;
+      color: #3c5068;
+      font-size: 11.5pt;
+      font-weight: 400;
+      font-style: italic;
+    }
+  }
+
+  .review-flyer-langs {
+    color: #2e4a61 !important;
+    font-size: 11pt;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+
+  .review-flyer-provider {
+    color: #2e4a61 !important;
+    font-size: 16pt;
+    font-weight: 900;
+
+    & small {
+      display: block;
+      margin-top: 3pt;
+      color: #3c5068;
+      font-size: 10.5pt;
+      font-weight: 400;
+      letter-spacing: 0.02em;
+    }
+  }
+
+  .review-flyer-foot {
+    width: 100%;
+    padding-top: 0.12in;
+    border-top: 1pt solid #d6dee6;
+  }
+
+  .review-flyer-thanks {
+    color: #22354a !important;
+    font-size: 10.5pt;
+    font-weight: 700;
+
+    & em {
+      color: #3c5068;
+      font-weight: 400;
+      font-style: italic;
+    }
+  }
+
+  .review-flyer-practice-line {
+    margin: 4pt 0 0;
+    color: #4c839f !important;
+    font-size: 9.5pt;
+    letter-spacing: 0.02em;
   }
 }

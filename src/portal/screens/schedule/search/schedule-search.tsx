@@ -28,7 +28,6 @@ import {
 } from "./schedule-search-model";
 
 import "@/portal/screens/schedule/schedule.css";
-import "@/portal/parts/shell/header-commands.css";
 
 /* The Schedule's search (issue #356), in the toolbar on Day, Week and
    Month; / focuses it. From the second character it lists the people

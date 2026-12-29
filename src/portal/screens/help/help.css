@@ -55,20 +55,12 @@
 }
 
 .wgi-help-band {
-  color: var(--wgi-label-ink);
   font-family: var(--font-body), Arial, sans-serif;
-  font-size: 0.6875rem;
-  font-weight: 700;
   letter-spacing: 0.66px;
-  line-height: 1.2;
-  text-transform: uppercase;
 }
 
 .wgi-help-list {
   overflow: hidden;
-  border: 1px solid var(--wgi-rule);
-  border-radius: 16px;
-  background: #fff;
 }
 
 .wgi-help-topic {
@@ -96,7 +88,7 @@
   font-weight: 500;
   text-align: start;
   cursor: pointer;
-  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+  transition: background-color var(--t-fast);
 }
 
 .wgi-help-summary[data-open] {
@@ -121,7 +113,7 @@
   flex: none;
   color: var(--color-navy-500);
   transform: rotate(-90deg);
-  transition: transform var(--motion-fast-duration) var(--motion-standard);
+  transition: transform var(--t-fast);
 }
 
 [data-open] > .wgi-help-chevron {
@@ -155,12 +147,6 @@
   .wgi-help-link:hover {
     text-decoration: underline;
   }
-}
-
-.wgi-help-empty {
-  border: 1px solid var(--wgi-rule);
-  border-radius: 16px;
-  background: #fff;
 }
 
 /* ---------- Samples: small, in the screens' own paint ---------- */
@@ -292,10 +278,7 @@
 /* ---------- The cards beside the topics ---------- */
 
 .wgi-help-eyebrow {
-  font-size: 0.6875rem;
-  font-weight: 700;
   letter-spacing: 0.66px;
-  text-transform: uppercase;
 }
 
 .wgi-help-tour {
@@ -365,9 +348,6 @@
   gap: 0.5rem;
   padding: 1.375rem;
   scroll-margin-top: 1.5rem;
-  border: 1px solid var(--wgi-rule);
-  border-radius: 16px;
-  background: #fff;
   color: var(--wgi-muted-ink);
   font-size: 0.875rem;
   line-height: 1.45;

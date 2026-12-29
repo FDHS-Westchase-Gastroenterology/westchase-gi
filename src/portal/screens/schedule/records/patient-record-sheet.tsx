@@ -228,7 +228,7 @@ function Standing({
   if (next !== undefined) {
     return (
       <p className="wgi-record-queue wgi-sheet-queue">
-        <VisitBadge status={next.status} className="wgi-record-badge" />
+        <VisitBadge status={next.status} size="card" />
         <span>{nextVisit(next, today)}</span>
       </p>
     );
@@ -236,7 +236,7 @@ function Standing({
   if (line !== null) {
     return (
       <p className="wgi-record-queue wgi-sheet-queue">
-        <LineStatusBadge status={line.status} className="wgi-record-badge" />
+        <LineStatusBadge status={line.status} size="card" />
         <span data-overdue={line.stamp === null ? undefined : true}>{line.timing}</span>
       </p>
     );

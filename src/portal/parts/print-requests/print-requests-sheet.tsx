@@ -10,7 +10,6 @@ import { PortalDialogContent } from "@/portal/parts/shell/portal-dialog";
 
 import { PrintSheetBody, PrintSheetUnavailable } from "./print-sheet-body";
 
-import "@/portal/parts/shell/header-commands.css";
 import "./print-requests.css";
 
 /* Print requests, opened from Home's header (issue #332, P1–P4). A modal
