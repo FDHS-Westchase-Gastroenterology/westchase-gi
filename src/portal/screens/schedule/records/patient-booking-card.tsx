@@ -33,7 +33,7 @@ export function PatientRecordFoot({
   };
 
   return (
-    <footer className="wgi-sheet-foot">
+    <footer className="wgi-sheet-foot flex flex-none flex-wrap gap-2 border-t border-wgi-rule px-6 py-4 empty:hidden">
       <Button
         ref={button}
         type="button"

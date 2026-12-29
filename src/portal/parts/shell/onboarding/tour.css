@@ -1,10 +1,4 @@
-/* The first-sign-in tours' ring and tip (issue #358; Figma section 15,
-   T-front-desk and T-admin). The tip is a ui/popover on the `paper` paint
-   and the recipe's `wgi` motion: it grows from the ring it points at on
-   the staff home's base beat and leaves on the fast one. The ring tracks
-   its control 1:1, so its position never transitions; a new step's ring
-   fades in on the same base beat and curve. Reduced motion: the blanket
-   reset in globals.css leaves the fade as a cross-fade. */
+/* The first-sign-in tours' ring, tip focus ring, progress dots, and button knobs. */
 
 .wgi-tour-ring {
   position: fixed;
@@ -29,83 +23,29 @@
   grid-template-columns: 2.5rem minmax(0, 1fr);
   gap: 0 0.875rem;
   padding: 1.25rem 1.25rem 1rem;
-}
 
-.wgi-tour-tip:focus-visible {
-  outline: 2px solid var(--color-teal);
-  outline-offset: 2px;
-}
-
-.wgi-tour-icon {
-  display: grid;
-  width: 2.5rem;
-  height: 2.5rem;
-  place-items: center;
-  border-radius: 10px;
-  background: var(--color-slate-100);
-  color: var(--color-navy-800);
-}
-
-.wgi-tour-text {
-  min-width: 0;
-  padding-right: 1.5rem;
-}
-
-.wgi-tour-eyebrow {
-  color: var(--color-muted-ink);
-  letter-spacing: 0.66px;
-}
-
-.wgi-tour-tip .wgi-tour-title {
-  margin-top: 0.25rem;
-  color: var(--color-navy-900);
-  font-size: 1.0625rem;
-  line-height: 1.4;
-}
-
-.wgi-tour-body {
-  margin: 0.375rem 0 0;
-  color: var(--color-muted-ink);
-  font-size: 0.875rem;
-  line-height: 1.45;
-}
-
-.wgi-tour-close {
-  position: absolute;
-  top: 0.625rem;
-  right: 0.625rem;
-  width: 2rem;
-  height: 2rem;
-  min-height: 0;
-  color: var(--color-muted-ink);
-}
-
-.wgi-tour-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  grid-column: 1 / -1;
-  margin-top: 1rem;
+  &:focus-visible {
+    outline: 2px solid var(--color-teal);
+    outline-offset: 2px;
+  }
 }
 
 .wgi-tour-dots {
   display: flex;
   gap: 6px;
+
+  & > span {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--color-slate-300);
+
+    &[data-current] {
+      background: var(--color-navy-800);
+    }
+  }
 }
 
-.wgi-tour-dots > span {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--color-slate-300);
-}
-
-.wgi-tour-dots > span[data-current] {
-  background: var(--color-navy-800);
-}
-
-/* The tip's buttons are ui/button pills: the knobs, not the recipe, change. */
 .wgi-tour-actions {
   --btn-radius: 999px;
   --btn-lift: 0px;

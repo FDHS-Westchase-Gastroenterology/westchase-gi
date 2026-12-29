@@ -123,9 +123,9 @@ export function ProvidersScreen({
     <SettingsPane
       title="Providers"
       action={settings.canEdit ? { href: "?add=1", label: "Add provider" } : undefined}
-      className="settings-split"
+      className="grid grid-cols-[17rem_minmax(0,1fr)] overflow-clip rounded-2xl bg-wgi-surface"
     >
-      <nav aria-label="Providers" className="settings-list">
+      <nav aria-label="Providers" className="flex flex-col gap-0.5 border-r border-wgi-rule p-3">
         {providers.map((provider) =>
           row(
             provider.id,
@@ -168,7 +168,10 @@ function RetiredDetail({
 }: Readonly<{ provider: Retired; canEdit: boolean; send: SettingsSend }>) {
   const [pending, setPending] = useState(false);
   return (
-    <section aria-labelledby="provider-name" className="settings-detail">
+    <section
+      aria-labelledby="provider-name"
+      className="flex min-w-0 flex-col gap-[1.375rem] px-8 py-7"
+    >
       <ProviderHeader
         name={provider.name}
         subtitle={provider.credentials === null ? "Retired" : `${provider.credentials} · Retired`}
@@ -277,7 +280,10 @@ function ProviderDetail({
   }
 
   return (
-    <section aria-labelledby="provider-name" className="settings-detail">
+    <section
+      aria-labelledby="provider-name"
+      className="flex min-w-0 flex-col gap-[1.375rem] px-8 py-7"
+    >
       <ProviderHeader name={provider.name} subtitle={provider.credentials}>
         <label className="flex items-center gap-3 text-[0.8125rem] font-semibold text-(--wgi-name-ink)">
           Takes appointments

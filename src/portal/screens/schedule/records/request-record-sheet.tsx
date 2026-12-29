@@ -82,8 +82,8 @@ export function RequestRecordSheet({
               <h3 id="wgi-sheet-visits-label" className="wgi-sheet-label">
                 Appointments
               </h3>
-              <p className="wgi-sheet-unbooked">
-                <Calendar aria-hidden="true" />
+              <p className="flex items-center gap-2.5 rounded-lg border border-dashed border-line-2 px-3.5 py-3 text-[0.875rem] leading-5 text-wgi-muted">
+                <Calendar className="size-4 flex-none text-wgi-icon" aria-hidden="true" />
                 {notBookedText(shown.pref)}
               </p>
             </section>
@@ -140,7 +140,10 @@ function RequestRecordFoot({
   };
 
   return (
-    <footer ref={foot} className="wgi-sheet-foot">
+    <footer
+      ref={foot}
+      className="wgi-sheet-foot flex flex-none flex-wrap gap-2 border-t border-wgi-rule px-6 py-4 empty:hidden"
+    >
       <Button
         type="button"
         className="wgi-sheet-foot-command"

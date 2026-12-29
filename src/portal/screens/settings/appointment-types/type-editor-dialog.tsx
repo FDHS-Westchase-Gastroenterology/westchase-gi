@@ -176,7 +176,7 @@ export function TypeEditorDialog({
           </ToggleGroup>
         </Field>
         {minutesField("Length", length, LENGTHS, setLength)}
-        <div className="settings-type-extras">
+        <div className="grid grid-cols-2 gap-3">
           {minutesField("Prep time before", before, EXTRAS, setBefore)}
           {minutesField("Clean-up time after", after, EXTRAS, setAfter)}
         </div>

@@ -56,18 +56,20 @@ function WeekTable({
   const working = WEEK_ORDER.filter((day) => week.some((window) => window.weekday === day));
   const rest = WEEK_ORDER.filter((day) => !week.some((window) => window.weekday === day));
   return (
-    <dl className="settings-week">
+    <dl className="grid grid-cols-[3.5rem_minmax(0,1fr)_minmax(8rem,14rem)] gap-x-4 divide-y divide-wgi-rule">
       {working.map((weekday) => {
         const windows = dayWindows(week, weekday);
         return (
-          <div key={weekday} className="settings-week-row">
-            <dt className="settings-week-day">{shortDay(weekday)}</dt>
-            <dd className="settings-week-hours">{dayLine(windows, locations)}</dd>
-            <dd aria-hidden="true" className="settings-week-track">
+          <div key={weekday} className="col-span-full grid min-h-10 grid-cols-subgrid items-center">
+            <dt className="text-[0.875rem] font-bold text-wgi-name">{shortDay(weekday)}</dt>
+            <dd className="text-[0.875rem] text-wgi-name tabular-nums">
+              {dayLine(windows, locations)}
+            </dd>
+            <dd aria-hidden="true" className="relative h-2.5 rounded-full bg-slate-100">
               {windows.map((window) => (
                 <span
                   key={`${window.locationId}-${String(window.openMinute)}`}
-                  className="settings-week-bar"
+                  className="absolute inset-y-0 rounded-full bg-mint-500"
                   style={rulerBarStyle(span, window.openMinute, window.closeMinute)}
                 />
               ))}
@@ -76,9 +78,9 @@ function WeekTable({
         );
       })}
       {rest.length === 0 ? null : (
-        <div className="settings-week-row is-rest">
-          <dt className="settings-week-day">{dayRuns(rest)}</dt>
-          <dd className="settings-week-hours">Not working</dd>
+        <div className="col-span-full grid min-h-10 grid-cols-subgrid items-center text-[0.875rem] text-wgi-muted">
+          <dt>{dayRuns(rest)}</dt>
+          <dd className="tabular-nums">Not working</dd>
         </div>
       )}
     </dl>
@@ -164,10 +166,12 @@ export function WeeklyHours({
         <section
           key={plan.from}
           aria-label={`Hours from ${shortDate(plan.from)}`}
-          className="settings-planned"
+          className="mt-2 flex flex-col gap-1 rounded-xl bg-slate-50 px-3.5 pt-2.5 pb-2"
         >
           <div className="flex items-center justify-between gap-3">
-            <h4 className="settings-planned-title">Changes on {shortDate(plan.from)}</h4>
+            <h4 className="text-[0.875rem] font-bold text-wgi-name">
+              Changes on {shortDate(plan.from)}
+            </h4>
             {canEdit ? (
               <MoreMenu
                 label={`More for the change on ${shortDate(plan.from)}`}

@@ -139,7 +139,7 @@ export function DateSpanPopover<Draft extends DateSpan>({
             </p>
           ) : null}
         </div>
-        <div className="settings-popover-actions">
+        <div className="flex justify-end gap-2 border-t border-wgi-rule px-[1.125rem] py-3">
           <Button
             type="button"
             variant="outline"

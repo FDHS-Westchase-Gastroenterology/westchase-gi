@@ -108,39 +108,61 @@ export function ActivityLogRow({ row, now }: Readonly<{ row: ActivityRow; now: D
     <li className="wgi-activity-row" data-activity-row={row.id} data-category={row.category}>
       <Collapsible>
         <CollapsibleTrigger className="wgi-activity-summary" data-testid="activity-row-summary">
-          <span className="wgi-activity-icon" data-tone={tone} aria-hidden="true">
+          <span
+            className={
+              tone === "coral"
+                ? "grid size-8 place-items-center rounded-full bg-coral-50 text-coral-700"
+                : "grid size-8 place-items-center rounded-full bg-slate-100 text-navy-800"
+            }
+            data-tone={tone}
+            aria-hidden="true"
+          >
             <Glyph width={16} height={16} />
           </span>
-          <span className="wgi-activity-sentence">
+          <span className="min-w-0 text-[0.9375rem] leading-[1.4] [&_strong]:font-bold">
             <strong>{actor}</strong> {emphasize(sentence, [row.patientName, row.providerName])}
           </span>
-          <time className="wgi-activity-time" dateTime={row.occurredAt}>
+          <time
+            className="text-[0.8125rem] whitespace-nowrap text-wgi-muted tabular-nums max-[47.99rem]:col-start-2 max-[47.99rem]:row-start-2"
+            dateTime={row.occurredAt}
+          >
             {practiceTime(row.occurredAt)}
           </time>
           <ChevronRight className="wgi-activity-chevron" aria-hidden="true" />
         </CollapsibleTrigger>
         <CollapsiblePanel>
-          <div className="wgi-activity-detail" data-testid="activity-row-detail">
+          <div
+            className="flex flex-col items-start gap-3 pr-5 pb-[1.125rem] pl-[4.25rem] max-[47.99rem]:pl-5"
+            data-testid="activity-row-detail"
+          >
             {change === null ? null : (
-              <dl className="wgi-activity-change">
-                <div>
-                  <dt>Before</dt>
-                  <dd data-side="before">{change.before}</dd>
+              <dl className="w-[min(35rem,100%)] divide-y divide-wgi-rule rounded-xl border border-wgi-rule bg-white">
+                <div className="flex items-baseline gap-3 px-3.5 py-[0.6875rem]">
+                  <dt className="w-[3.25rem] flex-none text-[0.6875rem] leading-[1.2] font-bold tracking-[0.66px] text-wgi-label uppercase">
+                    Before
+                  </dt>
+                  <dd data-side="before" className="text-[0.875rem] text-wgi-muted line-through">
+                    {change.before}
+                  </dd>
                 </div>
-                <div>
-                  <dt>After</dt>
-                  <dd data-side="after">{change.after}</dd>
+                <div className="flex items-baseline gap-3 px-3.5 py-[0.6875rem]">
+                  <dt className="w-[3.25rem] flex-none text-[0.6875rem] leading-[1.2] font-bold tracking-[0.66px] text-wgi-label uppercase">
+                    After
+                  </dt>
+                  <dd data-side="after" className="text-[0.875rem] font-semibold text-wgi-name">
+                    {change.after}
+                  </dd>
                 </div>
               </dl>
             )}
-            <p className="wgi-activity-meta">
+            <p className="flex items-center gap-2 text-[0.8125rem] text-wgi-muted">
               <Avatar aria-hidden="true">
                 <AvatarFallback>{activityInitials(actor)}</AvatarFallback>
               </Avatar>
               {activityMeta(row)}
             </p>
             {record === null && schedule === null ? null : (
-              <div className="wgi-activity-links">
+              <div className="wgi-activity-links flex flex-wrap gap-2">
                 {record === null ? null : (
                   <Link
                     href={record}

@@ -398,15 +398,15 @@ function HoursSheet({
   return (
     <Dialog dismissible={!saving} closeOnOutsidePress={false} {...editor.dialog}>
       <PortalDialogContent className="wgi-hours-sheet">
-        <header className="wgi-hours-head">
-          <DialogTitle className="portal-confirm-dialog-title">
+        <header className="px-7 pt-6 max-[47.99rem]:px-5">
+          <DialogTitle className="portal-confirm-dialog-title m-0 text-[1.25rem]">
             Hours for {shortDate(hours.date).split(",").at(0)}, {longDate(hours.date)}
           </DialogTitle>
-          <p className="wgi-hours-subtitle" aria-live="polite">
+          <p className="mt-1 text-[0.875rem] text-wgi-muted" aria-live="polite">
             {subtitle}
           </p>
         </header>
-        <div className="wgi-hours-scope">
+        <div className="mx-7 mt-4 flex items-center gap-4 border-b border-wgi-rule pb-3.5 max-[47.99rem]:mx-5 max-[47.99rem]:flex-col max-[47.99rem]:items-stretch max-[47.99rem]:gap-2">
           <SegmentedControl<DayHoursScope>
             aria-label="Which days"
             options={[
@@ -419,15 +419,17 @@ function HoursSheet({
             ]}
             value={scope}
             disabled={saving}
-            className="wgi-hours-scope-switch"
+            className="w-[22rem] flex-none max-[47.99rem]:w-auto"
             onValueChange={editor.chooseScope}
           />
-          <p className="wgi-hours-scope-line">
-            {line.lead === "" ? null : <strong>{line.lead}</strong>}
+          <p className="min-w-0 text-[0.8125rem] leading-[1.35] text-wgi-muted">
+            {line.lead === "" ? null : (
+              <strong className="me-[0.25em] font-bold text-wgi-name">{line.lead}</strong>
+            )}
             {line.rest}
           </p>
         </div>
-        <div className="wgi-hours-rows">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-7 pb-3 max-[47.99rem]:px-5">
           <div aria-hidden="true" className="wgi-hours-ruler">
             <span className="wgi-hours-ruler-marks">
               {rulerLabels(span.open + 60, span.close).map(({ minute, label }) => (
@@ -444,9 +446,11 @@ function HoursSheet({
             </span>
           </div>
           {groups.map(({ place, rows: own, working }) => (
-            <section key={place.id} className="wgi-hours-group" aria-label={placeName(place)}>
-              <h3 className="wgi-hours-group-head">
-                <span className="wgi-hours-group-name">{placeName(place)}</span>
+            <section key={place.id} aria-label={placeName(place)}>
+              <h3 className="flex items-baseline gap-2.5 pt-3.5 pb-1 text-[0.75rem] font-semibold text-wgi-muted">
+                <span className="leading-[1.2] font-bold tracking-[0.06em] text-wgi-label uppercase">
+                  {placeName(place)}
+                </span>
                 {`${String(working)} of ${String(own.length)} working`}
               </h3>
               {own.map((row) => (
@@ -455,7 +459,7 @@ function HoursSheet({
             </section>
           ))}
         </div>
-        <footer className="wgi-hours-foot">
+        <footer className="flex flex-none flex-wrap items-center gap-x-4 gap-y-3 border-t border-wgi-rule bg-wgi-band px-7 py-3.5 max-[47.99rem]:px-5">
           <HelpButton
             topic="changing-hours-one-day"
             values={{ date: shortDate(hours.date), weekday }}
@@ -469,11 +473,11 @@ function HoursSheet({
             </Link>
           )}
           {error === null ? null : (
-            <p className="wgi-hours-error" role="alert">
+            <p className="order-3 basis-full text-[0.8125rem] text-coral-700" role="alert">
               {error}
             </p>
           )}
-          <div className="wgi-hours-actions">
+          <div className="ml-auto flex gap-2">
             <DialogClose disabled={saving} render={<Button variant="outline" />}>
               Cancel
             </DialogClose>
@@ -530,10 +534,15 @@ function HoursTrack({
   return (
     <div ref={trackRef} className="wgi-hours-track" style={rulerGridStyle(span)}>
       {now !== null && now > span.open ? (
-        <span className="wgi-hours-past" style={rulerBarStyle(span, span.open, now)} />
+        <span
+          className="pointer-events-none absolute inset-y-0 bg-slate-100/80 shadow-[inset_-2px_0_0_var(--color-coral-500)]"
+          style={rulerBarStyle(span, span.open, now)}
+        />
       ) : null}
       {draft.length === 0 && away === undefined ? (
-        <span className="wgi-hours-off">{offText(scope, hours.weekday)}</span>
+        <span className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-2 text-[0.75rem] text-wgi-muted">
+          {offText(scope, hours.weekday)}
+        </span>
       ) : null}
       {settled.map((window) => (
         <span
@@ -558,7 +567,11 @@ function HoursTrack({
         />
       ))}
       {pill === null ? null : (
-        <span aria-hidden="true" className="wgi-hours-pill-time" style={{ left: pill.left }}>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-3.5 z-2 -translate-x-1/2 rounded-full bg-navy-800 px-2 py-[0.0625rem] text-[0.6875rem] font-semibold whitespace-nowrap text-white"
+          style={{ left: pill.left }}
+        >
           {pill.text}
         </span>
       )}
@@ -632,14 +645,16 @@ function HoursRow({ row, editor }: Readonly<{ row: HoursRowView; editor: HoursEd
         data-added={row.isAdded ? "" : undefined}
         data-conflict={conflict === null ? undefined : ""}
       >
-        <div className="wgi-hours-who">
+        <div className="flex min-w-0 flex-col items-start gap-px">
           <span id={nameId} className="wgi-hours-name">
             {provider.name}
           </span>
           {row.isAdded ? (
             <OfficePicker row={row} editor={editor} />
           ) : (
-            <span className="wgi-hours-sub">{subLine(row, scope)}</span>
+            <span className="max-w-full truncate text-[0.75rem] text-wgi-muted">
+              {subLine(row, scope)}
+            </span>
           )}
         </div>
         <HoursTrack row={row} editor={editor} hasConflict={conflict !== null} trackRef={track} />
@@ -673,7 +688,7 @@ function HoursRow({ row, editor }: Readonly<{ row: HoursRowView; editor: HoursEd
         />
       )}
       {check?.state === "refused" ? (
-        <p className="wgi-hours-refused" role="alert">
+        <p className="mt-1 mb-1.5 text-[0.8125rem] text-coral-700" role="alert">
           {check.message}
         </p>
       ) : null}
@@ -754,16 +769,19 @@ function ConflictBanner({
       : `${monthDay(first.date)} at ${practiceTime(first.startsAt)}`;
 
   return (
-    <div className="wgi-hours-banner" role="alert">
+    <div
+      className="my-1.5 flex items-center gap-4 rounded-[10px] border border-[color-mix(in_srgb,var(--wgi-attention-ink)_30%,transparent)] bg-(--wgi-attention-fill) px-3.5 py-2.5 text-[0.8125rem] leading-[1.4] text-wgi-name"
+      role="alert"
+    >
       {conflicts.length === 1 ? (
-        <p className="wgi-hours-banner-text">
+        <p className="m-0 min-w-0 flex-1">
           <Patient>{first.patientName}</Patient> is booked {when} with {doctor}. Move{" "}
           <Patient>{firstName(first.patientName)}</Patient> first, or {keep.phrase}.
         </p>
       ) : (
-        <div className="wgi-hours-banner-text">
-          <p>{`${String(conflicts.length)} visits with ${doctor} fall outside these hours. Move them first, or ${keep.phrase}.`}</p>
-          <ul className="wgi-hours-banner-list">
+        <div className="min-w-0 flex-1">
+          <p className="m-0">{`${String(conflicts.length)} visits with ${doctor} fall outside these hours. Move them first, or ${keep.phrase}.`}</p>
+          <ul className="mt-1 mb-0 list-disc pl-[1.125rem]">
             {shown.map((conflict) => (
               <li key={conflict.id}>
                 <Patient>{conflict.patientName}</Patient> · {shortDate(conflict.date)},{" "}
@@ -774,7 +792,7 @@ function ConflictBanner({
           </ul>
         </div>
       )}
-      <div className="wgi-hours-banner-actions">
+      <div className="flex flex-none items-center gap-3">
         <Button variant="outline" size="sm" className="bg-white" onClick={onKeep}>
           {keep.button}
         </Button>

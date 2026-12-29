@@ -174,7 +174,7 @@ function PatientRecordContent({
         <SheetTitleRow name={patient.name} />
         <Standing groups={groups} line={requestLine} today={today} />
         <SheetContactRow tel={phone.tel} phoneDisplay={phone.phoneDisplay} email={patient.email} />
-        <TabsList className="wgi-sheet-tabs" aria-label="Patient record">
+        <TabsList className="mt-4" aria-label="Patient record">
           <TabsTab value="request">Request</TabsTab>
           <TabsTab value="visits">Visits</TabsTab>
           <TabsTab value="clinical">Clinical</TabsTab>
@@ -273,11 +273,11 @@ function VisitsTab({
   ].filter((section) => section.visits.length > 0);
   if (sections.length === 0) return <p className="wgi-sheet-empty">No visits yet.</p>;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-4">
       {sections.map(({ label, visits }) => (
-        <section key={label} className="wgi-visit-group" aria-label={label}>
+        <section key={label} className="flex flex-col gap-2" aria-label={label}>
           <h3 className="wgi-sheet-label">{label}</h3>
-          <ul className="wgi-visit-list">
+          <ul className="flex flex-col gap-2">
             {visits.map((visit) => {
               const word = visitWord(visit, today);
               return (
@@ -289,9 +289,13 @@ function VisitsTab({
                     data-today={isToday(visit, today) || undefined}
                   >
                     <Calendar className="wgi-visit-icon" aria-hidden="true" />
-                    <span className="wgi-visit-text">
-                      <span className="wgi-visit-when">{visitWhen(visit, today)}</span>
-                      <span className="wgi-visit-with">{visitWith(visit)}</span>
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="text-[0.9375rem] leading-5 font-bold">
+                        {visitWhen(visit, today)}
+                      </span>
+                      <span className="truncate text-[0.8125rem] leading-[1.125rem] text-wgi-muted">
+                        {visitWith(visit)}
+                      </span>
                     </span>
                     <span className="wgi-visit-word">
                       {word ?? (
@@ -333,13 +337,19 @@ function ClinicalTab({
   }
   if (list.items.length === 0) return <p className="wgi-sheet-empty">No {noun} yet.</p>;
   return (
-    <ul className="wgi-clinical-list">
+    <ul className="flex flex-col">
       {list.items.map((item) => (
-        <li key={item.id} className="wgi-clinical-item">
-          <span className="wgi-clinical-title" data-ui-redact="staff-note">
+        <li
+          key={item.id}
+          className="flex items-baseline justify-between gap-4 border-b border-wgi-rule py-2.5 text-[0.875rem] leading-5 first:pt-0"
+        >
+          <span
+            className="min-w-0 [overflow-wrap:anywhere] text-wgi-name"
+            data-ui-redact="staff-note"
+          >
             {item.title}
           </span>
-          <span className="wgi-clinical-meta">
+          <span className="flex-none text-[0.8125rem] text-wgi-muted">
             {item.serviceDate === null ? null : `${dateLabel(item.serviceDate)} · `}
             {CLINICAL_STATUS[item.status]}
           </span>

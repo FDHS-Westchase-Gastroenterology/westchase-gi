@@ -153,7 +153,7 @@ export function AppointmentTypesScreen({
           label={(id) => byId.get(id)?.name}
           message={moveMessage}
           aria-label="Appointment types, in booking order"
-          className="settings-types-list"
+          className="flex flex-col"
         >
           {({ order: shown }) =>
             shown.map((id) => {
@@ -242,7 +242,7 @@ function TypeRow({
       data-testid="appointment-type-row"
       className={cn("settings-type-row", !active && "is-off")}
     >
-      <span className="settings-type-grip-cell">
+      <span className="flex justify-center">
         {canEdit ? (
           <ReorderHandle
             value={type.id}

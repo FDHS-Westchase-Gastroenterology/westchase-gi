@@ -57,20 +57,26 @@ function HelpTopicRow({
       value={topic.id}
       onOpenChange={onOpenChange}
       render={<li id={topic.id} />}
-      className="wgi-help-topic"
+      className="scroll-mt-6"
       data-testid="help-topic"
     >
-      <AccordionHeader className="wgi-help-topic-heading">
+      <AccordionHeader className="[font:inherit]">
         <AccordionTrigger className="wgi-help-summary" data-help-trigger={topic.id}>
           <span>{topic.title}</span>
           <ChevronDown className="wgi-help-chevron" aria-hidden="true" />
         </AccordionTrigger>
       </AccordionHeader>
       <AccordionPanel>
-        <div className="wgi-help-detail" data-testid="help-topic-detail">
-          <HelpAnswer topic={topic} className="wgi-help-answer" />
+        <div
+          className="flex flex-col items-start gap-3 px-[1.125rem] pb-[1.125rem] text-[0.875rem] leading-[1.45] text-wgi-name"
+          data-testid="help-topic-detail"
+        >
+          <HelpAnswer topic={topic} className="max-w-[44rem]" />
           <HelpSample sample={topic.sample} />
-          <Link href={topic.show.href} className="wgi-help-link">
+          <Link
+            href={topic.show.href}
+            className="rounded-[4px] text-[0.875rem] font-medium text-wgi-link underline-offset-[2px] hover:underline"
+          >
             {topic.show.label} ›
           </Link>
         </div>
@@ -169,10 +175,10 @@ export function HelpContent({
       <p className="sr-only" role="status" aria-live="polite">
         {announcement}
       </p>
-      <div className="wgi-help-layout">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
         {groups.length === 0 ? (
-          <div className="wgi-help-topics">
-            <Empty className="wgi-help-empty" data-testid="help-empty">
+          <div className="flex min-w-0 flex-col gap-4">
+            <Empty className="rounded-2xl border border-wgi-rule bg-white" data-testid="help-empty">
               <EmptyHeader>
                 <EmptyTitle>No topics match</EmptyTitle>
                 <EmptyDescription>
@@ -195,7 +201,7 @@ export function HelpContent({
           </div>
         ) : (
           <Accordion
-            className="wgi-help-topics"
+            className="flex min-w-0 flex-col gap-4"
             multiple
             hiddenUntilFound
             value={open}
@@ -204,14 +210,14 @@ export function HelpContent({
             {groups.map(({ group, topics }) => (
               <section
                 key={group.id}
-                className="wgi-help-group"
+                className="flex flex-col gap-2"
                 aria-labelledby={`help-group-${group.id}`}
                 data-help-group={group.id}
               >
                 <h2 id={`help-group-${group.id}`} className="wgi-help-band">
                   {group.label}
                 </h2>
-                <ul className="wgi-help-list">
+                <ul className="divide-y divide-wgi-rule overflow-hidden rounded-2xl border border-wgi-rule bg-white">
                   {topics.map((topic) => (
                     <HelpTopicRow
                       key={topic.id}
@@ -226,7 +232,7 @@ export function HelpContent({
             ))}
           </Accordion>
         )}
-        <aside className="wgi-help-aside" aria-label="More help">
+        <aside className="flex min-w-0 flex-col gap-4" aria-label="More help">
           {children}
         </aside>
       </div>

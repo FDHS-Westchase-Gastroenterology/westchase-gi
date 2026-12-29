@@ -75,7 +75,7 @@ export function RecordNoteComposer({
       >
         Add a note
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="wgi-note-popover">
+      <PopoverContent side="top" align="start" className="w-[22rem] p-0">
         <form action={formAction} className="flex flex-col gap-3 p-4">
           <PopoverTitle>Add a note</PopoverTitle>
           <input type="hidden" name="requestId" value={requestId} />
@@ -92,11 +92,13 @@ export function RecordNoteComposer({
               data-ui-redact="staff-note"
               onValueChange={rewrite}
             />
-            <FieldDescription className="wgi-note-guidance">
+            <FieldDescription className="m-0 text-[0.78125rem] leading-[1.125rem] text-wgi-muted">
               Keep medical details in the clinical record.
             </FieldDescription>
             {failure !== null ? (
-              <FieldError className="wgi-note-error font-normal">{failure.message}</FieldError>
+              <FieldError className="m-0 text-[0.8125rem] leading-[1.125rem] font-normal text-coral-700">
+                {failure.message}
+              </FieldError>
             ) : null}
           </Field>
           <div className="flex justify-end gap-2">

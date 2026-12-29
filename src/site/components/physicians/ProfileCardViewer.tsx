@@ -52,6 +52,10 @@ function useViewer() {
 }
 
 const FULL_SIZE = "64rem";
+const TOP_BTN =
+  "inline-flex flex-none items-center gap-[0.45rem] rounded-full bg-white/10 px-[0.8rem] py-[0.55rem] text-[0.88rem] font-bold text-[oklch(0.9_0.01_248)] transition-[background-color,color] duration-200 ease-out hover:bg-white/20 hover:text-white";
+const TOOL_BTN =
+  "inline-flex min-h-[2.6rem] min-w-[2.6rem] items-center justify-center rounded-full text-body transition-[background-color,color] duration-200 ease-out hover:bg-mint hover:text-ink";
 
 /** Starts the full-size picture on its way, before the press that opens it. */
 function warm({ src, width, height }: CardImage) {
@@ -71,7 +75,7 @@ function ProfileCardStatus({
   const coarse = useMediaQuery("(pointer: coarse)");
   if (!loaded)
     return (
-      <div className="pc-loading" role="status">
+      <div className="pointer-events-none absolute inset-0" role="status">
         <span className="pc-progress" aria-hidden="true">
           <span />
         </span>
@@ -114,7 +118,7 @@ function ProfileCardStage({
 
   return (
     <ZoomPane
-      className="pc-stage"
+      className="relative min-h-0 flex-1 touch-none overscroll-contain"
       onPercentChange={() => {
         setHinting(false);
       }}
@@ -138,18 +142,18 @@ function ProfileCardStage({
 
       <ProfileCardStatus loaded={loaded} hinting={hinting} t={t} />
 
-      <div className="pc-toolbar">
-        <ZoomPaneOut aria-label={t.zoomOut} className="pc-tool">
+      <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-[0.15rem] rounded-full bg-white p-[0.3rem] shadow-(--shadow-card)">
+        <ZoomPaneOut aria-label={t.zoomOut} className={TOOL_BTN}>
           <ZoomOut className="h-4.5 w-4.5" />
         </ZoomPaneOut>
         <ZoomPaneReset
           aria-label={t.zoomReset}
           title={t.zoomReset}
-          className="pc-tool px-2 text-[0.88rem] font-bold"
+          className={`${TOOL_BTN} px-2 text-[0.88rem] font-bold`}
         >
           {({ percent }) => <span className="min-w-12 text-center tabular-nums">{percent}%</span>}
         </ZoomPaneReset>
-        <ZoomPaneIn aria-label={t.zoomIn} className="pc-tool">
+        <ZoomPaneIn aria-label={t.zoomIn} className={TOOL_BTN}>
           <ZoomIn className="h-4.5 w-4.5" />
         </ZoomPaneIn>
       </div>
@@ -235,14 +239,14 @@ export function ProfileCardViewer({
         initialFocus=".pc-frame"
         className="pc-shell h-dvh w-full sm:h-[92dvh] sm:w-[min(94vw,68rem)]"
       >
-        <header className="pc-top">
+        <header className="flex items-center gap-2 bg-[oklch(0.26_0.04_248)] py-[0.6rem] pr-3 pl-4">
           <p className="min-w-0 flex-1 truncate text-[0.95rem] font-bold text-white">{subject}</p>
-          <a href={image.src} download className="pc-top-btn" title={t.download}>
+          <a href={image.src} download className={TOP_BTN} title={t.download}>
             <Download className="h-4.5 w-4.5 flex-none" />
             <span className="hidden sm:inline">{t.download}</span>
             <span className="sr-only sm:hidden">{t.download}</span>
           </a>
-          <DialogClose aria-label={t.close} className="pc-top-btn">
+          <DialogClose aria-label={t.close} className={TOP_BTN}>
             <X className="h-4.5 w-4.5" />
           </DialogClose>
         </header>

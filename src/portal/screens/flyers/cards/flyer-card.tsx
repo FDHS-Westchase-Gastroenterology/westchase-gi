@@ -62,7 +62,6 @@ function FlyerDownloadItem({
           {children}
         </a>
       }
-      className="wgi-flyer-menu-item"
       data-review-download={kind}
       onClick={(event) => {
         started(event, message);
@@ -101,7 +100,7 @@ function FlyerDownloadMenu({ flyer, files }: Readonly<{ flyer: ReviewFlyer; file
                 <span className="wgi-flyer-tag" data-kind={kind} aria-hidden="true">
                   {tag}
                 </span>
-                <span className="wgi-flyer-menu-text">
+                <span className="min-w-0">
                   <span className="sr-only">{tag}: </span>
                   {use}
                 </span>
@@ -121,7 +120,7 @@ function FlyerDownloadMenu({ flyer, files }: Readonly<{ flyer: ReviewFlyer; file
               <span className="wgi-flyer-tag" data-kind="zip" aria-hidden="true">
                 <Archive width={14} height={14} />
               </span>
-              <span className="wgi-flyer-menu-text">All three, as one .zip</span>
+              <span className="min-w-0">All three, as one .zip</span>
             </FlyerDownloadItem>
           </>
         ) : null}
@@ -136,16 +135,21 @@ export function FlyerCard({ flyer, files }: Readonly<{ flyer: ReviewFlyer; files
 
   return (
     <article className="wgi-flyer" data-review-target={flyer.key} aria-labelledby={titleId}>
-      <div className="wgi-flyer-preview" aria-hidden="true">
-        <div className="wgi-flyer-paper">
-          <span className="wgi-flyer-mark">W</span>
-          <p className="wgi-flyer-ask">{flyer.askEn}</p>
+      <div
+        className="flex h-[11.125rem] items-end justify-center bg-navy-50 pt-[1.125rem]"
+        aria-hidden="true"
+      >
+        <div className="flex h-40 w-[7.75rem] flex-col items-center gap-2 rounded-t-[6px] bg-white px-3 pt-3 text-center shadow-(--wgi-card-shadow)">
+          <span className="grid size-4 flex-none place-items-center rounded-[4px] bg-navy-900 text-[9px] leading-none font-bold text-amber-300">
+            W
+          </span>
+          <p className="text-[8px] leading-[1.25] font-bold text-wgi-name">{flyer.askEn}</p>
           {code === null ? (
-            <span className="wgi-flyer-code wgi-flyer-code-missing" />
+            <span className="size-[66px] flex-none rounded-[4px] border border-dashed border-wgi-chip" />
           ) : (
             // Keep the protected asset request in the authenticated browser.
             <Image
-              className="wgi-flyer-code"
+              className="size-[66px] flex-none"
               src={assetUrl(code)}
               alt=""
               width={66}
@@ -153,17 +157,17 @@ export function FlyerCard({ flyer, files }: Readonly<{ flyer: ReviewFlyer; files
               unoptimized
             />
           )}
-          <p className="wgi-flyer-scan">Scan with your phone camera</p>
+          <p className="text-[6px] leading-[1.3] text-wgi-muted">Scan with your phone camera</p>
         </div>
       </div>
-      <div className="wgi-flyer-info">
-        <h2 id={titleId} className="wgi-flyer-title">
+      <div className="flex flex-col gap-1 px-[1.125rem] pt-3.5 pb-4">
+        <h2 id={titleId} className="text-[0.9375rem] leading-[1.3] font-bold text-wgi-name">
           {flyer.title}
         </h2>
         {flyer.credentials !== null && flyer.credentials !== "" ? (
-          <p className="wgi-flyer-credentials">{flyer.credentials}</p>
+          <p className="text-[0.8125rem] font-semibold text-wgi-name">{flyer.credentials}</p>
         ) : null}
-        <p className="wgi-flyer-description">{flyer.description}</p>
+        <p className="text-[0.8125rem] leading-[1.45] text-wgi-muted">{flyer.description}</p>
       </div>
       <div
         className="wgi-flyer-actions"

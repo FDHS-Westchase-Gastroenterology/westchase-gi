@@ -201,7 +201,10 @@ function RecipientList({
 }>) {
   if (recipients.length === 0) {
     return (
-      <Empty className="settings-empty" data-tour="recipients">
+      <Empty
+        className="rounded-2xl border border-dashed border-wgi-rule bg-white"
+        data-tour="recipients"
+      >
         <EmptyHeader>
           <EmptyMedia aria-hidden="true">
             <Mail />
@@ -275,26 +278,34 @@ function EmailPreviewSection({
   }
 
   return (
-    <section aria-labelledby="email-preview-title" className="settings-email">
-      <div className="settings-email-preview" data-testid="notification-preview">
-        <dl className="settings-email-fields">
-          <div>
-            <dt>From</dt>
-            <dd>{preview.from}</dd>
+    <section
+      aria-labelledby="email-preview-title"
+      className="grid grid-cols-[minmax(0,26.25rem)_minmax(0,1fr)] items-center gap-7 rounded-2xl border border-wgi-rule bg-white p-5 max-md:grid-cols-1 max-md:gap-5"
+    >
+      <div
+        className="overflow-clip rounded-xl border border-wgi-rule bg-white shadow-(--wgi-card-shadow)"
+        data-testid="notification-preview"
+      >
+        <dl className="grid gap-1 border-b border-wgi-rule bg-wgi-surface px-4 py-3 text-[0.75rem] leading-4">
+          <div className="grid grid-cols-[3.375rem_minmax(0,1fr)]">
+            <dt className="text-wgi-muted">From</dt>
+            <dd className="truncate text-navy-800">{preview.from}</dd>
           </div>
-          <div>
-            <dt>To</dt>
-            <dd data-ui-redact>
+          <div className="grid grid-cols-[3.375rem_minmax(0,1fr)]">
+            <dt className="text-wgi-muted">To</dt>
+            <dd className="truncate text-navy-800" data-ui-redact>
               {firstOn?.email ??
                 (recipients.length === 0 ? "No address yet" : "Every address is paused")}
             </dd>
           </div>
-          <div>
-            <dt>Subject</dt>
-            <dd className="font-bold text-(--wgi-name-ink)">{preview.subject}</dd>
+          <div className="grid grid-cols-[3.375rem_minmax(0,1fr)]">
+            <dt className="text-wgi-muted">Subject</dt>
+            <dd className="truncate font-bold text-wgi-name">{preview.subject}</dd>
           </div>
         </dl>
-        <p className="settings-email-body">{preview.body}</p>
+        <p className="px-4 pt-3.5 pb-4 text-[0.8125rem] leading-6 [overflow-wrap:anywhere] whitespace-pre-line text-wgi-name">
+          {preview.body}
+        </p>
       </div>
       <div className="flex flex-col gap-3">
         <h2 id="email-preview-title" className="settings-section-title">

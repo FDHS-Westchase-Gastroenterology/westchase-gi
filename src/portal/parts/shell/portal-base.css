@@ -259,13 +259,9 @@
   .wgi-record-readout-label,
   .wgi-sheet-label,
   .wgi-history-heading,
-  .wgi-tour-eyebrow,
   .wgi-week-card-caps,
-  .wgi-hours-group-name,
   .wgi-activity-band,
-  .wgi-activity-change dt,
   .wgi-help-band,
-  .wgi-help-eyebrow,
   .settings-list-label,
   .settings-types-head,
   .settings-table-head
@@ -280,17 +276,11 @@
 
 :is(
   .wgi-activity-feed,
-  .wgi-help-list,
-  .wgi-help-empty,
-  .wgi-help-card,
   .wgi-dayview-empty,
   .wgi-flyer,
-  .settings-interval,
-  .settings-location,
   .settings-types,
   .settings-table,
-  .settings-software,
-  .settings-email
+  .settings-software
 ) {
   border: 1px solid var(--wgi-rule);
   border-radius: 16px;
@@ -308,12 +298,9 @@
   .wgi-dayview-block-line,
   .wgi-dayview-off,
   .wgi-hours-name,
-  .wgi-hours-sub,
   .wgi-booking-detail,
   .wgi-history-text,
-  .wgi-visit-with,
-  .wgi-editor-readout,
-  .settings-email-fields dd
+  .wgi-editor-readout
 ) {
   overflow: hidden;
   text-overflow: ellipsis;

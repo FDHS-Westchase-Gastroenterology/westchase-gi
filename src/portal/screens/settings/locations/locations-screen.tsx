@@ -77,16 +77,24 @@ function LocationCard({
   const titleId = `location-${location.id}`;
 
   return (
-    <article aria-labelledby={titleId} className="settings-location">
-      <header className="settings-location-head">
-        <span aria-hidden="true" className="settings-location-pin">
+    <article
+      aria-labelledby={titleId}
+      className="flex min-w-0 flex-1 flex-col overflow-clip rounded-2xl border border-wgi-rule bg-white"
+    >
+      <header className="flex items-center gap-3 px-5 pt-[1.125rem] pb-4">
+        <span
+          aria-hidden="true"
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-teal-50 text-teal-700"
+        >
           <MapPin className="size-[1.125rem]" />
         </span>
         <div className="flex min-w-0 grow flex-col gap-0.5">
-          <h2 id={titleId} className="settings-location-name">
+          <h2 id={titleId} className="text-[1.125rem] leading-6 font-bold text-wgi-name">
             {placeName(location)}
           </h2>
-          <p className="settings-location-address-line">{addressOf(location)}</p>
+          <p className="text-[0.8125rem] leading-[1.125rem] text-wgi-muted">
+            {addressOf(location)}
+          </p>
         </div>
         {canEdit ? (
           <>
@@ -94,7 +102,7 @@ function LocationCard({
               href={`?edit=${location.id}`}
               scroll={false}
               aria-label={`Edit ${location.name}`}
-              className="settings-text-command settings-location-edit"
+              className="settings-text-command text-[0.875rem]"
             >
               Edit
             </Link>
@@ -122,7 +130,7 @@ function LocationCard({
               alt=""
               width={518}
               height={140}
-              className="settings-location-map-picture"
+              className="h-[140px] w-full object-cover"
             />
           )}
           <span aria-hidden="true" className="settings-location-maps-chip">
@@ -131,16 +139,16 @@ function LocationCard({
           </span>
         </a>
       )}
-      <div className="settings-location-row">
-        <span className="settings-location-label">Office hours</span>
-        <span className="settings-location-value">
+      <div className="flex min-h-12 items-center gap-3 border-t border-wgi-rule px-5 py-2 text-[0.875rem]">
+        <span className="me-auto shrink-0 text-wgi-muted">Office hours</span>
+        <span className="text-end font-semibold text-wgi-name">
           {location.hours.length === 0 ? "Not set" : hoursByDays(location.hours, " · ")}
         </span>
       </div>
-      <div className="settings-location-row">
-        <span className="settings-location-label">Providers here</span>
+      <div className="flex min-h-12 items-center gap-3 border-t border-wgi-rule px-5 py-2 text-[0.875rem]">
+        <span className="me-auto shrink-0 text-wgi-muted">Providers here</span>
         {staff.length === 0 ? (
-          <span className="settings-location-value">None yet</span>
+          <span className="text-end font-semibold text-wgi-name">None yet</span>
         ) : (
           <span className="flex min-w-0 items-center justify-end gap-2.5">
             <AvatarStack items={staff} className="settings-location-avatar" />
@@ -152,7 +160,7 @@ function LocationCard({
       </div>
       <ClosedDays location={location} today={today} canEdit={canEdit} send={send} />
       {waiting.length === 0 ? null : (
-        <div className="settings-location-needs">
+        <div className="px-5 pb-4">
           <NeedsNewTime entries={waiting} withProvider />
         </div>
       )}
@@ -173,7 +181,7 @@ export function LocationsScreen({
 
   return (
     <SettingsPane title="Locations" className="flex flex-col gap-3.5">
-      <div className="settings-locations">
+      <div className="flex items-start gap-4">
         {locations.map((location) => (
           <LocationCard
             key={location.id}
@@ -190,7 +198,7 @@ export function LocationsScreen({
         <p className="text-[0.8125rem] text-(--wgi-muted-ink)">No offices yet.</p>
       ) : null}
       {retiredLocations.length === 0 ? null : (
-        <section aria-labelledby="retired-offices" className="settings-retired">
+        <section aria-labelledby="retired-offices" className="mt-2 flex flex-col gap-2">
           <h2 id="retired-offices" className="settings-section-title">
             Retired offices
           </h2>

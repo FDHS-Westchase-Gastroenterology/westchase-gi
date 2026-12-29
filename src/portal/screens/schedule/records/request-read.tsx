@@ -75,7 +75,7 @@ export function RequestOrigin({
       <h3 id="wgi-sheet-origin-label" className="wgi-sheet-label">
         {title}
       </h3>
-      <p className="wgi-sheet-origin">
+      <p className="flex items-baseline justify-between gap-4 text-[0.875rem] leading-5 text-wgi-name">
         <span>{cameToUs(record)}</span>
         <Link href={`/admin?request=${record.id}`} className="wgi-sheet-history-link">
           History · {rowCount}

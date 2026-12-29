@@ -99,11 +99,11 @@ export function ActivityDateRange({
         aria-label="Dates"
         data-testid="activity-date-popover"
       >
-        <div className="wgi-activity-dates-body">
-          <div className="wgi-activity-presets">
+        <div className="flex max-[47.99rem]:flex-col">
+          <div className="flex flex-none flex-col gap-0.5 border-r border-wgi-rule px-2 py-3 max-[47.99rem]:border-r-0 max-[47.99rem]:border-b">
             <ToggleGroup
               orientation="vertical"
-              className="wgi-activity-preset-list"
+              className="flex flex-col gap-0.5"
               aria-label="Common spans"
               value={preset === null ? [] : [preset[0]]}
               onValueChange={([value]) => {
@@ -138,8 +138,10 @@ export function ActivityDateRange({
             }}
           />
         </div>
-        <footer className="wgi-activity-dates-foot">
-          <span data-testid="activity-date-readout">{rangeReadout(range)}</span>
+        <footer className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-wgi-rule px-5 py-3 text-[0.8125rem] text-wgi-muted">
+          <span className="font-semibold text-wgi-name" data-testid="activity-date-readout">
+            {rangeReadout(range)}
+          </span>
           <span>Nothing is logged after today</span>
         </footer>
       </PopoverContent>

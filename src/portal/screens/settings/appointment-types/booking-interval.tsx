@@ -69,7 +69,10 @@ export function BookingIntervalBand({
   }
 
   return (
-    <section aria-labelledby="booking-interval-title" className="settings-interval">
+    <section
+      aria-labelledby="booking-interval-title"
+      className="flex items-center justify-between gap-6 rounded-2xl border border-wgi-rule bg-white px-5 py-4 max-[47.99rem]:flex-col max-[47.99rem]:items-stretch"
+    >
       <div className="min-w-0">
         <h2 id="booking-interval-title" className="settings-section-title">
           Appointment start times
@@ -82,14 +85,14 @@ export function BookingIntervalBand({
           separately below. Existing bookings stay as they are.
         </p>
       </div>
-      <div className="settings-interval-form">
+      <div className="shrink-0">
         <SegmentedControl<string>
           aria-labelledby="booking-interval-title"
           aria-describedby="booking-interval-line"
           options={optionsFor(saved)}
           value={String(saved)}
           readOnly={!canEdit}
-          className="settings-interval-clock"
+          className="w-[22rem] max-[47.99rem]:w-full"
           onValueChange={(value) => {
             choose(Number(value));
           }}

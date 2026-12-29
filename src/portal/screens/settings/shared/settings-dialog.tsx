@@ -183,7 +183,9 @@ export function FormDialog({
         <div className="portal-confirm-dialog-heading">
           <div>
             <DialogTitle className="portal-confirm-dialog-title">{title}</DialogTitle>
-            <DialogDescription className="settings-dialog-lead">{lead}</DialogDescription>
+            <DialogDescription className="mt-1 text-[0.875rem] leading-5 text-wgi-muted">
+              {lead}
+            </DialogDescription>
           </div>
           <DialogClose disabled={busy} className="portal-confirm-dialog-close">
             Close
