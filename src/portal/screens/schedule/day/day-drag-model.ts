@@ -1,21 +1,20 @@
 import type { PlacementRefusal } from "@/domains/scheduling/contract/grid-contracts";
 import { QUARTER_HOUR } from "@/domains/scheduling/hours";
+import { evaluatePlacement, reservationFor } from "@/domains/scheduling/placement";
+import { MINUTE_MS } from "@/platform/time/practice-clock";
 import { resolveAppointmentStart } from "@/platform/time/time";
 import { practiceTime, timeRange } from "@/platform/time/week-calendar";
 import { minuteClock, minutesBetween } from "@/portal/screens/schedule/grid/week-hours";
 
 import type { DayAppointmentCell, DayCell, ScheduleDay } from "./schedule-day-model";
 
-/* Moving a visit by dragging it on the Day view (issue #354; Figma
-   Ypf9ohpRcGWF5C9T9bSvWW, page 02, Ap3): where a drag would land, what the
-   grid already knows about that time, and the words the readout says. The
-   server answers what the grid cannot see (the provider's types, a closed
-   office, buffers) and checks every rule again when the card drops. */
+/* Moving a visit by dragging it on the Day view (issue #354; Figma Ypf9ohpRcGWF5C9T9bSvWW, page
+   02, Ap3): evaluates drop placement locally against the grid's hours, types, and buffers using
+   the shared placement rules; the server still verifies every rule atomically on drop. */
 
 /** What the grid says about a time while the card is over it. */
 export type DropVerdict =
   | { readonly kind: "origin" }
-  | { readonly kind: "checking" }
   | { readonly kind: "open" }
   | {
       readonly kind: "refused";
@@ -42,13 +41,6 @@ export interface DropTarget {
   readonly verdict: DropVerdict;
 }
 
-/** The provider, office and start a drop asks about; one can_place answer each. */
-export function targetKey(
-  target: Readonly<Pick<DropTarget, "providerId" | "locationId" | "startsAt">>,
-) {
-  return `${target.providerId}|${target.locationId ?? ""}|${target.startsAt}`;
-}
-
 type Span = Readonly<{ lane: number; top: number; height: number }>;
 
 function overlaps(a: Span, b: Span): boolean {
@@ -56,13 +48,14 @@ function overlaps(a: Span, b: Span): boolean {
 }
 
 /** Where a card whose top edge sits `offset` minutes below the grid's top would land in `lane`,
-    or null when that start does not exist on the practice's clock. */
+    and whether it can land there, or null when that start does not exist on the practice's clock. */
 export function dropTargetAt(
-  view: Readonly<Pick<ScheduleDay, "date" | "start" | "end" | "columns">>,
+  view: Readonly<Pick<ScheduleDay, "date" | "start" | "end" | "columns" | "cells">>,
   cell: Readonly<DayAppointmentCell>,
   lane: number,
   offset: number,
-): Omit<DropTarget, "verdict"> | null {
+  now: number,
+): DropTarget | null {
   const column = view.columns.at(lane);
   if (column === undefined) return null;
   const height = minutesBetween(cell.startsAt, cell.endsAt);
@@ -75,6 +68,48 @@ export function dropTargetAt(
   const window = column.working.find(
     (range) => Date.parse(range.from) <= at && at < Date.parse(range.until),
   );
+
+  let verdict: DropVerdict;
+  if (column.providerId === cell.providerId && startsAt === cell.startsAt) {
+    verdict = { kind: "origin" };
+  } else {
+    const timing = {
+      durationMinutes: height,
+      bufferBeforeMinutes: cell.bufferBeforeMinutes,
+      bufferAfterMinutes: cell.bufferAfterMinutes,
+    };
+    const reservation = reservationFor(at, timing);
+    const withinWorking =
+      window !== undefined &&
+      Date.parse(window.from) <= reservation.from &&
+      reservation.until <= Date.parse(window.until);
+    const otherVisits = view.cells.flatMap((other) =>
+      other.kind === "appointment" && other.lane === lane && other.id !== cell.id
+        ? [
+            {
+              id: other.id,
+              reservedFrom: Date.parse(other.startsAt) - other.bufferBeforeMinutes * MINUTE_MS,
+              reservedUntil: Date.parse(other.endsAt) + other.bufferAfterMinutes * MINUTE_MS,
+            },
+          ]
+        : [],
+    );
+    const checked = evaluatePlacement({
+      startsAt: at,
+      now,
+      timing,
+      bookable: column.bookable,
+      typeId: cell.typeId,
+      offeredTypeIds: column.typeIds,
+      closed: false,
+      withinWorking,
+      otherVisits,
+    });
+    verdict = checked.placeable
+      ? { kind: "open" }
+      : { kind: "refused", refusal: checked.refusal, conflictId: checked.conflictId ?? null };
+  }
+
   return {
     lane,
     top,
@@ -86,30 +121,9 @@ export function dropTargetAt(
     date: view.date,
     time,
     startsAt,
-    endsAt: new Date(at + height * 60_000).toISOString(),
+    endsAt: new Date(at + height * MINUTE_MS).toISOString(),
+    verdict,
   };
-}
-
-/** What the grid itself knows: the card's own time, a time already gone, a time outside the
-    provider's hours, or a visit already there. Null leaves the answer to the server. */
-export function localVerdict(
-  cells: readonly DayCell[],
-  cell: Readonly<DayAppointmentCell>,
-  target: Readonly<Omit<DropTarget, "verdict">>,
-  now: number,
-): DropVerdict | null {
-  if (target.providerId === cell.providerId && target.startsAt === cell.startsAt)
-    return { kind: "origin" };
-  if (Date.parse(target.startsAt) <= now)
-    return { kind: "refused", refusal: "in_past", conflictId: null };
-  if (target.locationId === null)
-    return { kind: "refused", refusal: "outside_hours", conflictId: null };
-  const conflict = cells.find(
-    (other) => other.kind === "appointment" && other.id !== cell.id && overlaps(other, target),
-  );
-  return conflict?.kind === "appointment"
-    ? { kind: "refused", refusal: "slot_booked", conflictId: conflict.id }
-    : null;
 }
 
 /** "Yanessa Ricardo" from "Yanessa Ricardo, APRN": the readout names people, not credentials. */

@@ -1,9 +1,4 @@
-import type {
-  AppointmentCommandInput,
-  AppointmentStatus,
-  Named,
-  ScheduleReferenceType,
-} from "./commands";
+import type { AppointmentCommandInput, AppointmentStatus, Named } from "./commands";
 import type { AppointmentReadOutcome } from "./read-contracts";
 
 /* The week view's two click cards (issue #345; Figma section 08, H3 and
@@ -56,9 +51,6 @@ export type WeekAppointmentDetail = Pick<
 export interface WeekPatient extends Named {
   readonly dateOfBirth: string | null;
 }
-
-/** A visit type the open-time card can book at a provider's open time. */
-export type OpenTimeType = ScheduleReferenceType;
 
 export interface WeekRescheduleTimes {
   readonly date: string;

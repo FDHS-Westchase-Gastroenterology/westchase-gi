@@ -14,11 +14,22 @@ import type {
   SchedulingReadOutcome,
 } from "./commands";
 
-interface WeekAppointment {
+export interface GridVisitType extends ScheduleReferenceType {
+  readonly bufferBeforeMinutes: number;
+  readonly bufferAfterMinutes: number;
+}
+
+export interface WeekAppointment {
   readonly id: string;
+  readonly version: string;
   readonly startsAt: string;
   readonly endsAt: string;
   readonly status: Exclude<AppointmentStatus, "cancelled">;
+  readonly typeId: string;
+  readonly locationId: string;
+  readonly bufferBeforeMinutes: number;
+  readonly bufferAfterMinutes: number;
+  readonly requestVersion: string | null;
   readonly appointmentType: string;
   readonly appointmentTypeIcon: AppointmentTypeIcon;
   readonly patientName: string;
@@ -28,6 +39,7 @@ interface WeekAppointment {
 interface WeekRange {
   readonly from: string;
   readonly until: string;
+  readonly locationId: string;
 }
 
 interface ScheduleOpen {
@@ -48,6 +60,8 @@ export interface WeekDay {
 }
 
 interface WeekProvider extends Named {
+  readonly bookable: boolean;
+  readonly typeIds: readonly string[];
   readonly days: readonly WeekDay[];
 }
 
@@ -68,6 +82,7 @@ export interface WeekSchedule extends ReadAt {
   readonly weekStart: string;
   readonly activeProviderCount: number;
   readonly referenceType: ScheduleReferenceType;
+  readonly types: readonly GridVisitType[];
   readonly providers: readonly WeekProvider[];
 }
 export type WeekScheduleOutcome = WeekSchedule | SchedulingFailure;
@@ -80,11 +95,11 @@ export type RememberWeekProviderOutcome = SchedulingReadOutcome<{ readonly provi
 
 export interface DayProvider extends Named {
   readonly bookable: boolean;
+  readonly typeIds: readonly string[];
   readonly working: readonly (WeekRange & {
-    readonly locationId: string;
     readonly locationName: string;
   })[];
-  readonly appointments: readonly (WeekAppointment & { readonly version: string })[];
+  readonly appointments: readonly WeekAppointment[];
   readonly open: readonly ScheduleOpen[];
   readonly seen: number | null;
   readonly openCount: number | null;
@@ -97,6 +112,7 @@ export interface DaySchedule extends ReadAt {
   readonly date: string;
   readonly activeProviderCount: number;
   readonly referenceType: ScheduleReferenceType;
+  readonly types: readonly GridVisitType[];
   readonly providers: readonly DayProvider[];
   readonly off: readonly Named[];
 }

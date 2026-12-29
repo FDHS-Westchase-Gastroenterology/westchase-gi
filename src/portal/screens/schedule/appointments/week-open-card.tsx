@@ -3,7 +3,6 @@
 import { useId, useState } from "react";
 
 import { Search } from "@/design/icons";
-import { useLiveRead } from "@/design/live-read";
 import { Button } from "@/design/ui/button";
 import {
   Command,
@@ -17,9 +16,10 @@ import { Field, FieldLabel } from "@/design/ui/field";
 import { PopoverTitle } from "@/design/ui/popover";
 import { OptionSelect } from "@/design/ui/select";
 import { searchWeekPatients } from "@/domains/patients/actions";
-import { bookOpenTime, readOpenTimeFit, readOpenTimeTypes } from "@/domains/scheduling/actions";
-import type { OpenTimeType, WeekPatient } from "@/domains/scheduling/contract/appointment-card";
-import { MINUTE_MS } from "@/platform/time/practice-clock";
+import { bookOpenTime } from "@/domains/scheduling/actions";
+import type { WeekPatient } from "@/domains/scheduling/contract/appointment-card";
+import type { GridVisitType } from "@/domains/scheduling/contract/grid-contracts";
+import { evaluateOpenFit } from "@/domains/scheduling/placement";
 import { appointmentAt, appointmentWhen, practiceTime } from "@/platform/time/week-calendar";
 import type { WeekOpenCell } from "@/portal/screens/schedule/grid/schedule-week-model";
 
@@ -39,54 +39,31 @@ const noFitLine = (time: string, next: { readonly startsAt: string } | null) =>
     ? `Doesn't fit at ${time}, and nothing later that day does.`
     : `Doesn't fit at ${time}. The next time that does is ${practiceTime(next.startsAt)}.`;
 
-function deriveVisitChoice(
-  cell: Readonly<WeekOpenCell>,
-  picked: string | null,
-  typesAnswer: Awaited<ReturnType<typeof readOpenTimeTypes>> | null | undefined,
-  fitAnswer: Awaited<ReturnType<typeof readOpenTimeFit>> | null | undefined,
-) {
-  const fallback: OpenTimeType = { ...cell.type };
-  const options = typesAnswer?.ok === true ? typesAnswer.types : [fallback];
+function visitChoiceOf(cell: Readonly<WeekOpenCell>, picked: string | null) {
+  const fallback: GridVisitType = { ...cell.type, bufferBeforeMinutes: 0, bufferAfterMinutes: 0 };
+  const options = cell.fitContext.types.length > 0 ? cell.fitContext.types : [fallback];
   const type =
     options.find((each) => each.id === picked) ??
     options.find((each) => each.id === cell.type.id) ??
     fallback;
   const changed = type.id !== cell.type.id;
-  const fit =
-    !changed || fitAnswer === undefined
-      ? null
-      : (fitAnswer ?? { ok: false as const, code: "unavailable" as const });
-  const fits = fit?.ok === true && fit.fits;
-  const endsAt = !changed
-    ? cell.endsAt
-    : fits && fit.endsAt !== null
-      ? fit.endsAt
-      : new Date(Date.parse(cell.startsAt) + type.durationMinutes * MINUTE_MS).toISOString();
-
+  const fit = changed
+    ? evaluateOpenFit({
+        startsAt: Date.parse(cell.startsAt),
+        date: cell.date,
+        now: Date.now(),
+        locationId: cell.locationId,
+        type,
+        working: cell.fitContext.working,
+        otherVisits: cell.fitContext.otherVisits,
+      })
+    : null;
   return {
     options,
     type,
     fit,
-    endsAt,
-    listFailed: typesAnswer !== undefined && typesAnswer?.ok !== true,
-    canBook: !changed || fits,
-    expectedTypeVersion: fit?.ok === true ? fit.expectedTypeVersion : cell.type.version,
-  };
-}
-
-function useVisitChoice(cell: Readonly<WeekOpenCell>) {
-  const { providerId, locationId, date, startsAt } = cell;
-  const [picked, setPicked] = useState<string | null>(null);
-  const typesRead = useLiveRead(readOpenTimeTypes, providerId, providerId);
-  const changedId = picked !== null && picked !== cell.type.id ? picked : null;
-  const fitRead = useLiveRead(
-    readOpenTimeFit,
-    { providerId, locationId, date, appointmentTypeId: changedId ?? "", startsAt },
-    changedId === null ? null : `${providerId}:${locationId}:${date}:${changedId}:${startsAt}`,
-  );
-  return {
-    ...deriveVisitChoice(cell, picked, typesRead.answer, fitRead.answer),
-    choose: setPicked,
+    endsAt: fit === null ? cell.endsAt : fit.endsAt,
+    canBook: fit === null || fit.fits,
   };
 }
 
@@ -97,10 +74,10 @@ export function OpenTimeCard({
   const titleId = useId();
   const [query, setQuery] = useState("");
   const [patient, setPatient] = useState<WeekPatient | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const command = useCommand(onDone);
-  const choice = useVisitChoice(cell);
-  const { type, fit, endsAt, canBook, expectedTypeVersion } = choice;
-  const visits = choice.options.map((each) => ({
+  const { options, type, fit, endsAt, canBook } = visitChoiceOf(cell, picked);
+  const visits = options.map((each) => ({
     value: each.id,
     label: `${each.name} · ${String(each.durationMinutes)} min`,
   }));
@@ -117,17 +94,11 @@ export function OpenTimeCard({
       />
       <Field className="wgi-week-card-face">
         <FieldLabel className="wgi-week-card-label">Visit</FieldLabel>
-        <OptionSelect items={visits} value={type.id} onChange={choice.choose} />
-        {choice.listFailed ? (
-          <p className="wgi-week-card-quiet">Other visit types couldn&apos;t be loaded.</p>
-        ) : null}
-        {fit?.ok === true && !fit.fits ? (
+        <OptionSelect items={visits} value={type.id} onChange={setPicked} />
+        {fit !== null && !fit.fits ? (
           <p role="status" className="wgi-week-card-nofit">
             {noFitLine(cell.time, fit.next)}
           </p>
-        ) : null}
-        {fit?.ok === false ? (
-          <CardError>That time couldn&apos;t be checked. Try again.</CardError>
         ) : null}
       </Field>
       {patient === null ? (
@@ -153,7 +124,7 @@ export function OpenTimeCard({
                         providerId: cell.providerId,
                         locationId: cell.locationId,
                         appointmentTypeId: type.id,
-                        expectedTypeVersion,
+                        expectedTypeVersion: type.version,
                         start: { date: cell.date, time: startClock(cell.startsAt) },
                       },
                     }),

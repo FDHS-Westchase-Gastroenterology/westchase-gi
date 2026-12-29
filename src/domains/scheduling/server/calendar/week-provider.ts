@@ -2,7 +2,6 @@ import "server-only";
 
 import { z } from "zod";
 
-import type { OpenTimeType } from "@/domains/scheduling/contract/appointment-card";
 import type { Named, SchedulingReadOutcome } from "@/domains/scheduling/contract/commands";
 import type {
   RememberWeekProviderOutcome,
@@ -176,30 +175,5 @@ export const readTypeChoices = async (actor: Pick<Actor, "id">, reader?: FhirRea
     actor,
     "schedule.types",
     ({ types }) => ({ items: toChoices(inOrder(types.filter(({ active }) => active))) }),
-    reader,
-  );
-
-/** Active visit types a provider offers, for the open-time booking card (no PHI or visit reads). */
-export const readProviderTypes = async (
-  actor: Pick<Actor, "id">,
-  providerId: string,
-  reader?: FhirReader,
-): Promise<SchedulingReadOutcome<{ readonly types: readonly OpenTimeType[] }>> =>
-  readPracticeAs(
-    actor,
-    "schedule.provider_types",
-    ({ providers, types }) => {
-      const offered = new Set(providers.find(({ id }) => id === providerId)?.typeIds ?? []);
-      return {
-        types: inOrder(
-          types.filter(({ id, active, archived }) => active && !archived && offered.has(id)),
-        ).map(({ id, name, durationMinutes, version }) => ({
-          id,
-          name,
-          durationMinutes,
-          version: String(version),
-        })),
-      };
-    },
     reader,
   );

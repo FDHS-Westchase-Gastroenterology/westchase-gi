@@ -1,15 +1,25 @@
 "use client";
 
 import { toast } from "@ui-sdk/react/toast";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useId, useState } from "react";
 
+import { Plus, Users } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
 import { createPopoverController } from "@/design/ui/controllers";
 import type { PopoverController } from "@/design/ui/controllers";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/design/ui/empty";
 import { Kbd, KbdGroup } from "@/design/ui/kbd";
 import { PopoverTrigger } from "@/design/ui/popover";
 import { weekAppointmentCommand } from "@/domains/scheduling/actions";
-import type { WeekAppointmentOutcome } from "@/domains/scheduling/actions";
 import type { WeekAppointmentCommand } from "@/domains/scheduling/contract/appointment-card";
 import { practiceTime } from "@/platform/time/week-calendar";
 import { confirmSave } from "@/portal/parts/shell/feedback/confirm-save";
@@ -32,7 +42,6 @@ import {
 
 import type { DropTarget, PendingMove } from "./day-drag-model";
 import { withMove } from "./day-drag-model";
-import { DayEmpty } from "./day-empty";
 import { DayGrid } from "./day-grid";
 import { HoursButton } from "./hours/day-hours-sheet";
 import type { DayAppointmentCell, ScheduleDay } from "./schedule-day-model";
@@ -112,26 +121,21 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
      there until it is known how it ended (confirm-save.ts), with nothing
      else to drag meanwhile; then the undo toast says where it went and
      where it was. */
-  function moveTo(
-    cell: Readonly<DayAppointmentCell>,
-    target: Readonly<DropTarget>,
-    read: Promise<WeekAppointmentOutcome>,
-  ) {
+  function moveTo(cell: Readonly<DayAppointmentCell>, target: Readonly<DropTarget>) {
     const { locationId } = target;
     if (locationId === null) return;
     setMove({ view, id: cell.id, target });
     startTransition(async () => {
       try {
-        const current = await read;
         const moved = await send(
           {
             kind: "reschedule",
             id: cell.id,
-            expectedVersion: current.ok ? current.detail.version : cell.version,
+            expectedVersion: cell.version,
             providerId: target.providerId,
             locationId,
             start: { date: target.date, time: target.time },
-            requestVersion: current.ok ? current.detail.requestVersion : null,
+            requestVersion: cell.requestVersion,
           },
           {
             headline: `${cell.name} moved to ${practiceTime(target.startsAt)} with ${target.providerName}`,
@@ -256,5 +260,34 @@ function DayFoot({
         </p>
       )}
     </div>
+  );
+}
+
+function DayEmpty({ admin }: Readonly<{ admin: boolean }>) {
+  return (
+    <Empty className="wgi-dayview-empty" data-tour="day-empty">
+      <EmptyHeader className="wgi-dayview-empty-header">
+        <EmptyMedia className="wgi-dayview-empty-disc" aria-hidden="true">
+          <Users className="size-[22px]" />
+        </EmptyMedia>
+        <EmptyTitle className="wgi-dayview-empty-title">No providers yet</EmptyTitle>
+        <EmptyDescription className="wgi-dayview-empty-text">
+          {admin
+            ? "Add a provider and their weekly hours. Their days appear here, and their open times become bookable."
+            : "Days appear here once an admin adds providers and their hours in Settings."}
+        </EmptyDescription>
+      </EmptyHeader>
+      {admin ? (
+        <EmptyContent className="wgi-dayview-empty-content">
+          <Link
+            href="/admin/settings/providers?add=1"
+            className={buttonVariants({ className: "wgi-dayview-empty-add" })}
+          >
+            <Plus width={16} height={16} aria-hidden="true" />
+            Add a provider
+          </Link>
+        </EmptyContent>
+      ) : null}
+    </Empty>
   );
 }

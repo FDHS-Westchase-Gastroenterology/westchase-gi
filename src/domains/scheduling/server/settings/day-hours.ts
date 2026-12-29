@@ -234,6 +234,7 @@ export async function executeDayHoursCommand(
     schema: dayHoursCommandInputSchema,
     reply: dayHoursCommandOutcomeSchema,
     intent: ({ command }) => dayHoursIntent(actor, command),
+    isDryRun: ({ command }) => command.dryRun,
     decide: async (state, { command }) => decideDay(state, command),
   });
 }

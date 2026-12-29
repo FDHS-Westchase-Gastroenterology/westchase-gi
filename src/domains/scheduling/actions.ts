@@ -6,7 +6,6 @@ import { requireRole } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
 
 import type {
-  OpenTimeType,
   WeekAppointmentCommand,
   WeekAppointmentDetail,
   WeekBookCommand,
@@ -20,21 +19,17 @@ import type {
   DayHoursUndoInput,
   DayHoursUndoOutcome,
 } from "./contract/day-hours-contracts";
-import type { PlacementRefusal } from "./contract/grid-contracts";
 import type {
   SchedulingSettingsCommandInput,
   SettingsCommandOutcome,
 } from "./contract/settings-contracts";
-import { readProviderTypes, saveWeekProvider } from "./server/calendar/week-provider";
+import { saveWeekProvider } from "./server/calendar/week-provider";
 import { executeSchedulingSettingsCommand } from "./server/settings/command";
 import { executeDayHoursCommand, undoDayHoursChange } from "./server/settings/day-hours";
 import { readDayHours } from "./server/settings/day-hours-read";
-import {
-  canPlaceAppointment as checkPlacement,
-  readAvailability,
-} from "./server/visits/availability";
+import { readAvailability } from "./server/visits/availability";
 import { executeAppointmentCommand } from "./server/visits/command";
-import { readAppointment } from "./server/visits/visit-read";
+import { readAppointmentDetail } from "./server/visits/visit-read";
 
 /* The Schedule's server actions: every action checks the actor via requireRole and returns a
    typed outcome rather than throwing. */
@@ -85,33 +80,7 @@ export type WeekAppointmentOutcome =
   | Failure;
 
 export async function readWeekAppointment(id: string): Promise<WeekAppointmentOutcome> {
-  return withStaff(async (session) => {
-    const read = await readAppointment(session, id);
-    if (!read.ok) return { ok: false, code: read.code };
-    const { appointment: a, request } = read;
-    return {
-      ok: true,
-      detail: {
-        observedAt: read.observedAt,
-        id: a.id,
-        version: a.version,
-        patientId: a.patientId,
-        providerId: a.providerId,
-        locationId: a.locationId,
-        appointmentTypeId: a.appointmentTypeId,
-        sourceRequestId: a.sourceRequestId,
-        startsAt: a.startsAt,
-        endsAt: a.endsAt,
-        status: a.status,
-        patientName: a.patientName,
-        providerName: a.providerName,
-        locationName: a.locationName,
-        appointmentTypeName: a.appointmentTypeName,
-        patientPhone: a.patientPhone,
-        requestVersion: a.requestWorkflowManaged && request !== null ? request.version : null,
-      },
-    };
-  });
+  return withStaff(async (session) => readAppointmentDetail(session, id));
 }
 
 interface WeekCommandRequest {
@@ -176,49 +145,6 @@ export async function readRescheduleTimes(
   });
 }
 
-type OpenTimeTypesOutcome =
-  | { readonly ok: true; readonly types: readonly OpenTimeType[] }
-  | Failure;
-
-export async function readOpenTimeTypes(providerId: string): Promise<OpenTimeTypesOutcome> {
-  return withStaff(async (session) => readProviderTypes(session, providerId));
-}
-
-type OpenTimeFitOutcome =
-  | {
-      readonly ok: true;
-      readonly fits: boolean;
-      readonly endsAt: string | null;
-      readonly expectedTypeVersion: string;
-      readonly next: { readonly startsAt: string; readonly time: string } | null;
-    }
-  | Failure;
-
-export async function readOpenTimeFit(
-  input: Readonly<{
-    providerId: string;
-    locationId: string;
-    date: string;
-    appointmentTypeId: string;
-    startsAt: string;
-  }>,
-): Promise<OpenTimeFitOutcome> {
-  return withStaff(async (session) => {
-    const read = await readAvailability(session, { ...input, appointmentId: null });
-    if (!read.ok) return { ok: false, code: read.code };
-    const at = Date.parse(input.startsAt);
-    const match = read.slots.find((slot) => Date.parse(slot.startsAt) === at);
-    const next = read.slots.find((slot) => Date.parse(slot.startsAt) > at);
-    return {
-      ok: true,
-      fits: match !== undefined,
-      endsAt: match?.endsAt ?? null,
-      expectedTypeVersion: read.expectedTypeVersion,
-      next: next === undefined ? null : { startsAt: next.startsAt, time: next.time },
-    };
-  });
-}
-
 export async function bookOpenTime(
   input: Readonly<{ idempotencyKey: string; command: WeekBookCommand }>,
 ): Promise<WeekCommandOutcome> {
@@ -243,33 +169,6 @@ export async function undoAppointmentChange(
     id: input.id,
     expectedVersion: input.expectedVersion,
     requestVersion: input.requestVersion ?? null,
-  });
-}
-
-type CanPlaceAnswer =
-  | { readonly ok: true; readonly placeable: true }
-  | {
-      readonly ok: true;
-      readonly placeable: false;
-      readonly refusal: PlacementRefusal;
-      readonly conflictId: string | null;
-    }
-  | Failure;
-
-export async function canPlaceAppointment(
-  input: Readonly<{
-    appointmentId: string;
-    providerId: string;
-    locationId: string;
-    startsAt: string;
-  }>,
-): Promise<CanPlaceAnswer> {
-  return withStaff(async (session) => {
-    const read = await checkPlacement(session, input);
-    if (!read.ok) return { ok: false, code: read.code };
-    return read.placeable
-      ? { ok: true, placeable: true }
-      : { ok: true, placeable: false, refusal: read.refusal, conflictId: read.conflictId ?? null };
   });
 }
 

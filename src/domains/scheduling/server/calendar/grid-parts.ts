@@ -1,8 +1,10 @@
 import "server-only";
 
+import { fromTask } from "@/domains/requests/server/request-task";
 import type {
-  DayProvider,
   DaySchedule,
+  GridVisitType,
+  WeekAppointment,
   WeekDay,
 } from "@/domains/scheduling/contract/grid-contracts";
 import { openTimes } from "@/domains/scheduling/server/discovery";
@@ -13,6 +15,7 @@ import type { Opening } from "@/domains/scheduling/server/openings";
 import {
   closedDates,
   hoursOf,
+  inOrder,
   known,
   listNameOf,
   referenceType,
@@ -161,12 +164,38 @@ export function workedOn(
     .toSorted((a, b) => a.from - b.from);
 }
 
+/** Active visit types in booking order, with timing and version for local open-time checks. */
+export const activeTypesOf = ({ types }: Practice): readonly GridVisitType[] =>
+  inOrder(types.filter(({ active, archived }) => active && !archived)).map((type) => ({
+    ...summaryOf(type),
+    bufferBeforeMinutes: type.bufferBeforeMinutes,
+    bufferAfterMinutes: type.bufferAfterMinutes,
+  }));
+
+/** Current request versions for visits whose workflow is request-managed (zero calls when none). */
+export async function readRequestVersions(
+  reader: FhirReader,
+  visits: readonly Visit[],
+): Promise<ReadonlyMap<string, string>> {
+  const ids = [
+    ...new Set(
+      visits.flatMap(({ requestManaged, requestId }) =>
+        requestManaged && requestId !== null ? [requestId] : [],
+      ),
+    ),
+  ];
+  if (ids.length === 0) return new Map();
+  const tasks = await reader.many("Task", ids);
+  return new Map(tasks.map((task) => [task.id, String(fromTask(task).version)]));
+}
+
 /** A visit as a block on the grid. */
 export function blockOf(
   visit: Visit,
   { types }: Practice,
   names: ReadonlyMap<string, string>,
-): DayProvider["appointments"][number] {
+  requestVersions: ReadonlyMap<string, string>,
+): WeekAppointment {
   const type = known(types, visit.typeId);
   const patientName = names.get(visit.patientId);
   if (patientName === undefined || visit.status === "cancelled") {
@@ -178,6 +207,14 @@ export function blockOf(
     startsAt: visit.startsAt,
     endsAt: visit.endsAt,
     status: visit.status,
+    typeId: visit.typeId,
+    locationId: visit.officeId,
+    bufferBeforeMinutes: visit.bufferBeforeMinutes,
+    bufferAfterMinutes: visit.bufferAfterMinutes,
+    requestVersion:
+      visit.requestManaged && visit.requestId !== null
+        ? (requestVersions.get(visit.requestId) ?? null)
+        : null,
     appointmentType: type.name,
     appointmentTypeIcon: type.icon,
     patientName,

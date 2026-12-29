@@ -1,40 +1,16 @@
+import { DISPLAY_STEP, marksOn } from "@/domains/scheduling/placement";
 import { holds, joined, overlaps } from "@/platform/time/intervals";
 import type { Span } from "@/platform/time/intervals";
-import {
-  dayEnd,
-  dayStart,
-  isShownOnce,
-  MINUTE_MS,
-  onGrid,
-  wallTime,
-} from "@/platform/time/practice-clock";
+import { isShownOnce, MINUTE_MS, wallTime } from "@/platform/time/practice-clock";
 
 import { reservationFor, takenAt, windowsOn } from "./hours-rules";
 import type { Hours, Timing } from "./model";
 
+export { DISPLAY_STEP, marksOn };
+
 /* When a visit can start. A start is open when its reservation fits inside one window of the
    provider's hours at the office, on a day the office is open, clear of time off and of every
    other visit the provider has at any office. */
-
-/** Openings are named on this grid, whatever the practice books on. */
-export const DISPLAY_STEP = 15;
-
-const marks = new Map<string, readonly number[]>();
-
-/** Every time a date's clock shows a multiple of `step` minutes, twice for a repeated hour. */
-export function marksOn(date: string, step: number): readonly number[] {
-  const key = `${date}/${step}`;
-  const known = marks.get(key);
-  if (known !== undefined) return known;
-  const found: number[] = [];
-  const end = dayEnd(date);
-  for (let mark = onGrid(dayStart(date), step); mark < end; mark = onGrid(mark + MINUTE_MS, step)) {
-    found.push(mark);
-  }
-  if (marks.size > 5000) marks.clear();
-  marks.set(key, found);
-  return found;
-}
 
 /** One provider's time at one office. */
 interface Place {

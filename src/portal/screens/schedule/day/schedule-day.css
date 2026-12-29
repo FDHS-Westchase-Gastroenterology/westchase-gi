@@ -392,12 +392,6 @@
   pointer-events: none;
 }
 
-/* Until the server answers, a plain outline: neither yes nor no. */
-.wgi-dayview-target[data-verdict="checking"] {
-  border: 1.5px dashed var(--color-slate-300);
-  background: none;
-}
-
 .wgi-dayview-target[data-verdict="booked"] {
   z-index: 3;
   border-color: var(--color-coral-600);

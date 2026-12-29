@@ -11,11 +11,17 @@ import type {
   SettingsCommandOutcome,
 } from "@/domains/scheduling/contract/settings-contracts";
 import { readPractice, SCHEDULING_SIGNING } from "@/domains/scheduling/server/practice";
+import { connectAs } from "@/platform/medplum/clients";
 import { answerCommand, failed } from "@/platform/medplum/command";
 import type { CommandState, Decision } from "@/platform/medplum/command";
 import { intentOf } from "@/platform/medplum/command-signature";
 import type { CommandIntent } from "@/platform/medplum/command-signature";
+import { isOutage, logFailure, MedplumFailure } from "@/platform/medplum/failure";
+import { consistently } from "@/platform/medplum/revision";
+import { FhirReader } from "@/platform/medplum/search";
+import { Transaction } from "@/platform/medplum/transaction";
 import type { Actor } from "@/platform/session/auth";
+import { readMember } from "@/platform/session/member";
 import { practiceDate } from "@/platform/time/week-calendar";
 
 import { loggedFacts } from "./change";
@@ -130,7 +136,26 @@ interface AdminFailure {
     | "unavailable";
 }
 
-/** Runs an admin-only scheduling command after schema validation. */
+async function previewAdminCommand<Answer>(
+  actorId: string,
+  decidePreview: (state: CommandState) => Promise<Decision<Answer>>,
+): Promise<Answer | AdminFailure> {
+  try {
+    const reader = new FhirReader(await connectAs("scheduling"));
+    const member = await readMember(reader, actorId);
+    if (member?.role !== "admin") return failed("forbidden");
+    const decision = await consistently(reader, async () =>
+      decidePreview({ reader, tx: new Transaction(), now: new Date(), member }),
+    );
+    return "refuse" in decision ? decision.refuse : decision.answer;
+  } catch (error) {
+    if (!isOutage(error) && !(error instanceof MedplumFailure)) throw error;
+    logFailure("scheduling preview", error);
+    return failed("unavailable");
+  }
+}
+
+/** Runs an admin-only scheduling command after schema validation; dry-runs bypass the write ledger. */
 export async function runAdminSchedulingCommand<
   Input extends { readonly idempotencyKey: string },
   Answer,
@@ -141,11 +166,15 @@ export async function runAdminSchedulingCommand<
     readonly schema: z.ZodType<Input>;
     readonly reply: z.ZodType<Answer>;
     readonly intent: (parsed: Input) => CommandIntent;
+    readonly isDryRun?: (parsed: Input) => boolean;
     readonly decide: (state: CommandState, parsed: Input) => Promise<Decision<Answer>>;
   },
 ): Promise<Answer | AdminFailure> {
   const parsed = spec.schema.safeParse(raw);
   if (!parsed.success) return failed("invalid_command");
+  if (spec.isDryRun?.(parsed.data) === true) {
+    return previewAdminCommand(actor.id, async (state) => spec.decide(state, parsed.data));
+  }
   return answerCommand<Answer | AdminFailure>(
     {
       identity: "scheduling",
@@ -171,6 +200,7 @@ export async function executeSchedulingSettingsCommand(
     schema: schedulingSettingsCommandInputSchema,
     reply: settingsCommandOutcomeSchema,
     intent: ({ command }) => settingsIntent(actor, command),
+    isDryRun: ({ command }) => "dryRun" in command && command.dryRun,
     decide: async (state, { command }) => decide(state, command),
   });
 }

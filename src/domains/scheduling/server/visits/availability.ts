@@ -7,6 +7,7 @@ import { canPlaceInputSchema } from "@/domains/scheduling/contract/grid-contract
 import type { CanPlaceOutcome } from "@/domains/scheduling/contract/grid-contracts";
 import { appointmentAvailabilityInputSchema } from "@/domains/scheduling/contract/read-contracts";
 import type { AppointmentAvailabilityOutcome } from "@/domains/scheduling/contract/read-contracts";
+import { evaluatePlacement } from "@/domains/scheduling/placement";
 import { clock, queryFor } from "@/domains/scheduling/server/calendar/grid-parts";
 import { openTimes } from "@/domains/scheduling/server/discovery";
 import { allows, reservationFor, visitAt } from "@/domains/scheduling/server/hours-rules";
@@ -149,43 +150,36 @@ async function assemblePlacement(
   const office = practice.offices.find(({ id }) => id === locationId);
   if (provider?.active !== true || office?.active !== true) return failed("not_found");
 
-  const cannot = (
-    refusal: Extract<PlacementOutcome, { placeable: false }>["refusal"],
-    conflictId?: string,
-  ): PlacementOutcome => ({
-    ok: true,
-    placeable: false,
-    refusal,
-    ...(conflictId === undefined ? {} : { conflictId }),
-  });
-  if (start <= now) return cannot("in_past");
+  if (start <= now) return { ok: true, placeable: false, refusal: "in_past" };
   const { date } = wallTime(start);
   const reservation = reservationFor(start, visit);
-  const span = visitAt(start, visit);
   const calendar = await readCalendar(
     reader,
     practice,
     { first: date, last: date },
     visitsWith([providerId]),
   );
-  if (closedDates(calendar, office.id).has(date)) return cannot("closed_day");
-  if (!provider.bookable || !provider.typeIds.includes(visit.typeId)) {
-    return cannot("type_not_offered");
-  }
-  if (!allows(hoursOf(provider, calendar), office.id, reservation)) return cannot("outside_hours");
+  const base = evaluatePlacement({
+    startsAt: start,
+    now,
+    timing: visit,
+    bookable: provider.bookable,
+    typeId: visit.typeId,
+    offeredTypeIds: provider.typeIds,
+    closed: closedDates(calendar, office.id).has(date),
+    withinWorking: allows(hoursOf(provider, calendar), office.id, reservation),
+    otherVisits: [],
+  });
+  if (!base.placeable) return { ok: true, ...base };
   const { provider: clash } = await readClashes(reader, provider, {
     reservation,
-    visit: span,
+    visit: visitAt(start, visit),
     patientId: null,
     movedId: visit.id,
   });
-  if (clash !== null) return cannot("slot_booked", clash.id);
-  return {
-    ok: true,
-    placeable: true,
-    startsAt: isoAt(span.from),
-    endsAt: isoAt(span.until),
-  };
+  return clash === null
+    ? { ok: true, ...base }
+    : { ok: true, placeable: false, refusal: "slot_booked", conflictId: clash.id };
 }
 
 /** Whether an appointment can land on one provider, office and start. */
