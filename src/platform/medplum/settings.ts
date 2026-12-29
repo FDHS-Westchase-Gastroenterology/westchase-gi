@@ -1,11 +1,15 @@
 import "server-only";
 
+import { isVercelPreview } from "@/platform/preview/environment";
+import { previewSettings } from "@/platform/preview/runtime";
+
 import { MedplumNotConfigured } from "./failure";
 
 type Environment = Readonly<Partial<Record<string, string>>>;
 
 export function setting(name: string, env: Environment = process.env): string | null {
-  const value = env[name]?.trim();
+  const source = env === process.env && isVercelPreview() ? previewSettings() : env;
+  const value = source[name]?.trim();
   return value === undefined || value === "" ? null : value;
 }
 

@@ -109,14 +109,15 @@ const idOf = (reference: { reference?: string } | undefined) =>
   reference?.reference?.split("/").at(1) ?? "";
 
 export class LocalAccounts {
-  readonly projectId = randomUUID();
+  readonly projectId: string;
   /** One code that every authenticator accepts, for a person trying the local portal. */
   fixedCode: string | null = null;
   readonly #repository: () => LocalRepository;
   readonly #logins = new Map<string, Login>();
   readonly #usedCodes = new Set<string>();
 
-  constructor(repository: () => LocalRepository) {
+  constructor(repository: () => LocalRepository, projectId: string = randomUUID()) {
+    this.projectId = projectId;
     this.#repository = repository;
   }
 

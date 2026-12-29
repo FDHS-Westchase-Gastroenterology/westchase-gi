@@ -3,6 +3,7 @@ import "server-only";
 import { bridgeReplySchema } from "@/domains/website/contract/github-bridge";
 import type { BridgeCommand, BridgeReply } from "@/domains/website/contract/github-bridge";
 import { callFunction } from "@/platform/http/function-call";
+import { isVercelPreview } from "@/platform/preview/environment";
 
 import { askGitHubDirectly } from "./github";
 
@@ -16,6 +17,7 @@ const DEADLINE_MS = 30_000;
 
 /** GitHub's answer, or null when there was none: then nobody knows whether anything was done. */
 export async function askGitHub(command: BridgeCommand): Promise<BridgeReply | null> {
+  if (isVercelPreview()) return { ok: false, failed: "configuration", status: null };
   const bridge = process.env.WGI_GITHUB_BRIDGE_FUNCTION?.trim() ?? "";
   if (bridge === "") {
     return process.env.APP_ENV === "production"

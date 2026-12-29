@@ -6,7 +6,7 @@ import {
   isResourceType,
   OperationOutcomeError,
 } from "@medplum/core";
-import { readJson, SEARCH_PARAMETER_BUNDLE_FILES } from "@medplum/definitions";
+import { getDataDir, readJson, SEARCH_PARAMETER_BUNDLE_FILES } from "@medplum/definitions";
 import type {
   Bundle,
   Extension,
@@ -28,6 +28,12 @@ const STRUCTURES = [
   "fhir/r4/profiles-resources.json",
   "fhir/r4/profiles-medplum.json",
 ] as const;
+
+/** The portable preview router needs exactly the same definitions on disk. */
+export const definitionFiles = () => ({
+  root: getDataDir(),
+  files: [...STRUCTURES, ...SEARCH_PARAMETER_BUNDLE_FILES],
+});
 
 function bundle(file: string): Bundle {
   const contents: unknown = readJson(file);
