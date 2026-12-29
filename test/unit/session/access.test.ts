@@ -8,7 +8,7 @@ import type { Actor } from "@/platform/session/auth";
 import type { TokenPair } from "@/platform/session/identity-provider";
 
 import { browser, forgetBrowser } from "../../support/browser";
-import { startMedplum } from "../../support/medplum";
+import { dropped, startMedplum } from "../../support/medplum";
 import type { Fault, TestMedplum } from "../../support/medplum";
 import { silence } from "../../support/tables";
 
@@ -21,20 +21,18 @@ const { nullWhenUnavailable, PortalUnavailableError } =
   await import("@/platform/session/availability");
 const { deactivateAccount, inviteAccount, resetSignIn } =
   await import("@/domains/staff/server/management");
-const { openSetupLink } = await import("@/domains/staff/server/setup-links");
-const { setPassword, refreshTokens } = await import("@/platform/session/identity-provider");
+const { refreshTokens } = await import("@/platform/session/identity-provider");
 const { GET: readFlyer } =
   await import("@/app/admin/(portal)/review-flyers/assets/[filename]/route");
 const { GET: readFlyerZip } = await import("@/app/admin/(portal)/review-flyers/zip/[key]/route");
 const { proxy } = await import("@/proxy");
-const { enrollAndSignIn, memberWith, openMailbox, workerRound } =
+const { enrollAndSignIn, memberWith, openMailbox, openMailedLink, workerRound } =
   await import("../../support/staff");
 
 const ORIGIN = "https://portal.example.test";
 const EMAIL = "desk@mock.com";
 const PASSWORD = "a fictional pass phrase 27";
 const DOWN: Fault = async () => Promise.resolve(new Response("{}", { status: 503 }));
-const DROPPED: Fault = async () => Promise.reject(new TypeError("fetch failed"));
 const BUSY: Fault = async () => Promise.resolve(new Response("{}", { status: 429 }));
 
 let medplum: TestMedplum;
@@ -50,9 +48,7 @@ beforeEach(async () => {
   const mailbox = openMailbox();
   await inviteAccount(admin, { email: EMAIL, displayName: "Front Desk", role: "staff" });
   await workerRound(mailbox);
-  const opened = await openSetupLink("invite", mailbox.lastLink().token);
-  assert.ok(opened);
-  await setPassword(opened.grant, PASSWORD);
+  await openMailedLink(mailbox, "invite", PASSWORD);
   ({ tokens } = await enrollAndSignIn(EMAIL, PASSWORD));
   ({ memberId } = tokens);
   await completeOnboarding(memberId);
@@ -117,13 +113,11 @@ void describe("requireRole", () => {
 
   for (const [name, fault] of Object.entries({
     "answers 503": DOWN,
-    "drops the connection": DROPPED,
+    "drops the connection": dropped,
     "limits the rate": BUSY,
   })) {
     void it(`neither admits nor redirects when Medplum ${name}`, async () => {
-      medplum.interfere(fault);
-      await unanswered();
-      medplum.interfere(null);
+      await medplum.during(fault, unanswered);
       assert.equal((await requireRole("staff")).id, memberId, "the session outlived the outage");
     });
   }

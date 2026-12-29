@@ -8,6 +8,7 @@ import { hasResourceType } from "@/platform/medplum/fhir";
 import type { Appointment, Slot } from "@/platform/medplum/fhir";
 import { medplumBaseUrl } from "@/platform/medplum/settings";
 
+import { requirePinnedMedplum } from "../support/medplum";
 import {
   addPatient,
   addProvider,
@@ -23,9 +24,7 @@ import type { TestPractice } from "../support/practice";
    are saved with them. What it leaves on the calendar has to be what Medplum's own operations
    leave, or its `$find` would read the two differently. Only the pinned server has those
    operations: MEDPLUM_TEST_BASE_URL names it. */
-if (process.env.MEDPLUM_TEST_BASE_URL === undefined) {
-  throw new Error("MEDPLUM_TEST_BASE_URL must name the pinned Medplum server");
-}
+requirePinnedMedplum();
 
 const bundleSchema = z.object({ entry: z.array(z.object({ resource: z.unknown() })).optional() });
 

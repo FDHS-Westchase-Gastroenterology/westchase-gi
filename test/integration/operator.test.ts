@@ -1,38 +1,26 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 
-import { runCommandLine } from "../../medplum/operator/commands";
 import { checkConfiguration, probeServer } from "../../medplum/operator/drift";
-import { startEmptyServer } from "../support/medplum";
+import { requirePinnedMedplum, startEmptyServer } from "../support/medplum";
+import { runOperatorCli } from "../support/operator";
+import { adoptEnvFile, preserveEnv, tempDir } from "../support/process";
 
 /* A whole life of a project through the command line an operator uses, and what only a running
    server can tell: its own settings, by the way it behaves. */
 
-if (process.env.MEDPLUM_TEST_BASE_URL === undefined) {
-  throw new Error("MEDPLUM_TEST_BASE_URL must name the pinned Medplum server");
-}
+requirePinnedMedplum();
+preserveEnv(after);
 
-const MADE = [
-  "MEDPLUM_OPERATOR_EMAIL",
-  "MEDPLUM_OPERATOR_PASSWORD",
-  "MEDPLUM_PROJECT_ID",
-  "MEDPLUM_DEFINITIONS_CHECK_CLIENT_ID",
-  "MEDPLUM_DEFINITIONS_CHECK_CLIENT_SECRET",
-] as const;
-
-let folder: string;
+const folder = tempDir("wgi-operator-");
 let url: string;
 
-async function run(...args: readonly string[]) {
-  const lines: string[] = [];
-  const isDone = await runCommandLine(args, (line) => {
-    lines.push(line);
-  });
+const run = async (...args: readonly string[]) => {
+  const { isDone, lines } = await runOperatorCli(...args);
   return { isDone, lines };
-}
+};
 
 const asOperator = () => {
   process.env.MEDPLUM_OPERATOR_EMAIL = process.env.MEDPLUM_TEST_ADMIN_EMAIL;
@@ -41,12 +29,6 @@ const asOperator = () => {
 
 before(async () => {
   ({ url } = await startEmptyServer());
-  folder = mkdtempSync(join(tmpdir(), "wgi-operator-"));
-});
-
-after(() => {
-  rmSync(folder, { recursive: true });
-  for (const name of MADE) Reflect.deleteProperty(process.env, name);
 });
 
 void describe("the pinned server", () => {
@@ -96,10 +78,7 @@ void describe("an operator's day", () => {
   void it("holds writes when a check by the lesser identity finds a difference", async () => {
     const file = join(folder, "check");
     assert.equal((await run("grant", "definitions-check", "--credentials", file)).isDone, true);
-    for (const line of readFileSync(file, "utf8").trim().split("\n")) {
-      const [name, value] = line.split("=");
-      process.env[name] = value;
-    }
+    adoptEnvFile(file);
     Reflect.deleteProperty(process.env, "MEDPLUM_OPERATOR_EMAIL");
     assert.deepEqual(await run("check", "--hold"), { isDone: true, lines: ["as medplum/ says"] });
 

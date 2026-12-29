@@ -4,7 +4,6 @@ import { beforeEach, describe, it } from "node:test";
 
 import { bookCard } from "@/domains/booking/server/book";
 import type { CardBooking } from "@/domains/booking/server/book";
-import { executePatientCommand } from "@/domains/patients/server/commands";
 import type { AppointmentCommandInput } from "@/domains/scheduling/contract/commands";
 import { readAppointment } from "@/domains/scheduling/server/visits/visit-read";
 
@@ -12,6 +11,7 @@ import {
   addPatient,
   addPlace,
   cardBooking,
+  patientCommand,
   startPractice,
   visitCommand,
   visitWith,
@@ -219,14 +219,11 @@ void describe("visits booked from a request", () => {
   void it("leaves the visit with its patient when the request is taken off them", async () => {
     const id = await booked();
     const { patientId } = await request();
-    const unlinked = await executePatientCommand(practice.admin, {
-      idempotencyKey: randomUUID(),
-      command: {
-        kind: "unlink_request",
-        patientId: patientId ?? "",
-        expectedVersion: "1",
-        requestId,
-      },
+    const unlinked = await patientCommand(practice, {
+      kind: "unlink_request",
+      patientId: patientId ?? "",
+      expectedVersion: "1",
+      requestId,
     });
     assert.equal(unlinked.ok, true);
     const visit = await visitWith(practice, id);

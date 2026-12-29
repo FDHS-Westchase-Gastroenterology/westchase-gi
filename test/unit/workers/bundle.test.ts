@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { after, before, describe, it } from "node:test";
+import { before, describe, it } from "node:test";
 
 import { z } from "zod";
 
 import { buildWorkers } from "../../../scripts/build-workers.mjs";
 import { openMailSink } from "../../support/mail-sink";
 import { startPractice } from "../../support/practice";
+import { tempDir } from "../../support/process";
 import { listRecipients, receiveRequest } from "../../support/requests";
 
 /* What AWS runs is the bundle and not the source, so each one is loaded and does its work here. */
@@ -20,7 +20,7 @@ const moduleSchema = z.object({
 });
 
 void describe("a bundled worker", () => {
-  const folder = mkdtempSync(join(tmpdir(), "workers-"));
+  const folder = tempDir("workers-");
   const fileOf = (worker: string) => join(folder, worker, "index.mjs");
   const load = async (worker: string) => {
     const loaded: unknown = await import(fileOf(worker));
@@ -30,14 +30,12 @@ void describe("a bundled worker", () => {
   before(async () => {
     await buildWorkers(folder);
   });
-  after(() => {
-    rmSync(folder, { recursive: true, force: true });
-  });
 
   void it("sends what waits, from the routine bundle", async (t) => {
     t.mock.method(console, "info", () => undefined);
     const { medplum } = await startPractice();
     const sink = await openMailSink();
+    t.after(sink.close);
     process.env.PORTAL_BASE_URL = "https://portal.mock.com";
     await listRecipients(medplum, [{ email: "front.desk@mock.com" }]);
     await receiveRequest(medplum);
@@ -45,7 +43,6 @@ void describe("a bundled worker", () => {
     const report = { job: "deliveries", ended: { delivered: 1 } };
     assert.deepEqual(await handler({ job: "deliveries" }), report);
     assert.equal(sink.messages.length, 1);
-    await sink.close();
   });
 
   void it("finds no change to carry out, from the account bundle", async () => {

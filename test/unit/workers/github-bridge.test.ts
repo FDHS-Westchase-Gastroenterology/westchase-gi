@@ -9,6 +9,7 @@ import { openGitHub } from "../../support/github";
 import type { FakeGitHub } from "../../support/github";
 import { openFunction } from "../../support/lambda";
 import type { TestFunction } from "../../support/lambda";
+import { preserveEnv } from "../../support/process";
 
 /* The one way from the clinic's private network to GitHub: the portal invokes a function outside
    it, which does what is on a short list and answers with what GitHub lists. */
@@ -18,10 +19,12 @@ void describe("the GitHub bridge", () => {
   let bridge: TestFunction;
   let answer: typeof handler;
 
+  const keepEnv = preserveEnv();
   before(async () => {
     bridge = await openFunction("wgi-test-github-bridge", async (event) => ({
       ...(await answer(event)),
     }));
+    keepEnv();
   });
   after(async () => bridge.close());
   beforeEach(() => {
@@ -31,8 +34,6 @@ void describe("the GitHub bridge", () => {
   });
   afterEach(() => {
     github.close();
-    Reflect.deleteProperty(process.env, "WGI_GITHUB_BRIDGE_FUNCTION");
-    Reflect.deleteProperty(process.env, "APP_ENV");
   });
 
   void it("carries a change out and brings GitHub's list back", async () => {
@@ -89,10 +90,7 @@ void describe("the GitHub bridge", () => {
 });
 
 void describe("a worker's settings", () => {
-  afterEach(() => {
-    Reflect.deleteProperty(process.env, "WGI_PARAMETERS");
-  });
-
+  preserveEnv();
   void it("are read from the names it was given, and nothing else is", async (t) => {
     const asked: string[] = [];
     t.mock.method(globalThis, "fetch", async (url: URL) => {

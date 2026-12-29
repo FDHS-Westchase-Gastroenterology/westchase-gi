@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { beforeEach, describe, it, mock } from "node:test";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { inspect } from "node:util";
 
 import { readActivity } from "@/domains/activity/server/activity";
@@ -43,6 +43,9 @@ beforeEach(async () => {
       logged.push(inspect(words, { depth: null }));
     });
   }
+});
+afterEach(() => {
+  mock.restoreAll();
 });
 
 const entries = <T>(steps: Readonly<Record<string, T>>) => Object.entries(steps);

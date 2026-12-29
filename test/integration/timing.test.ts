@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import { before, describe, it } from "node:test";
 
 import { readDay, readWeek } from "@/domains/scheduling/server/calendar/grid";
@@ -10,12 +9,12 @@ import {
 import { AUTH_READ_DEADLINE_MS, PAGE_READ_DEADLINE_MS } from "@/platform/http/bounded-reads";
 import { recordAccess } from "@/platform/medplum/access-evidence";
 
+import { requirePinnedMedplum } from "../support/medplum";
 import {
   addPatient,
   addProvider,
   addType,
   bookEvery,
-  bookingOf,
   startPractice,
   visitCommand,
 } from "../support/practice";
@@ -23,9 +22,7 @@ import type { TestPractice } from "../support/practice";
 
 /* The heaviest pages of the Schedule in a month that is booked out, against the time a page has.
    Each page also stores who saw it before it is shown, and that is part of what is measured. */
-if (process.env.MEDPLUM_TEST_BASE_URL === undefined) {
-  throw new Error("MEDPLUM_TEST_BASE_URL must name the pinned Medplum server");
-}
+requirePinnedMedplum();
 
 const TIMES = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30"];
 /** Every weekday in January 2027 that is still to come on the test's day. */
@@ -65,7 +62,7 @@ void describe("a month that is booked out", () => {
     const patients = await Promise.all(
       Array.from({ length: 3 }, async (_, index) => addPatient(practice, `Pat Example ${index}`)),
     );
-    const { version } = await firstBooking();
+    const version = String((await practice.read()).types[0].version);
     for (const date of DAYS) {
       for (const time of TIMES) {
         // Three at a time, one for each provider, as three people at the desk would.
@@ -90,17 +87,6 @@ void describe("a month that is booked out", () => {
       }
     }
   });
-
-  const firstBooking = async () => {
-    const { expectedTypeVersion } = await bookingOf(practice, {
-      patientId: randomUUID(),
-      providerId: providerIds[0],
-      locationId: practice.tampaId,
-      appointmentTypeId: typeId,
-      time: "09:00",
-    });
-    return { version: expectedTypeVersion };
-  };
 
   const pages = {
     "a full day": async () => readDay(practice.admin, "2027-01-06", practice.reader),

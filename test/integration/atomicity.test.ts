@@ -11,14 +11,12 @@ import { Transaction } from "@/platform/medplum/transaction";
 
 import { readSettings } from "../../medplum/operator/definitions";
 import { OperatorServer } from "../../medplum/operator/server";
-import { startEmptyServer } from "../support/medplum";
+import { requirePinnedMedplum, startEmptyServer } from "../support/medplum";
 
 /* What the app takes from the pinned server's transactions, asked of the server itself: that a
    bundle commits whole or not at all, how large one may be, and what a project without the feature
    does instead. If an upgrade changes any of it, this says so before the app does. */
-if (process.env.MEDPLUM_TEST_BASE_URL === undefined) {
-  throw new Error("MEDPLUM_TEST_BASE_URL must name the pinned Medplum server");
-}
+requirePinnedMedplum();
 
 interface Project {
   readonly records: OperatorServer;

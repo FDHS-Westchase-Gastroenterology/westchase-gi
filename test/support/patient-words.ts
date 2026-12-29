@@ -78,7 +78,7 @@ export async function settle(practice: TestPractice) {
   return { requestId: request.id, patientId, visitId, recordId: record.id, booking };
 }
 
-export type Settled = Awaited<ReturnType<typeof settle>>;
+type Settled = Awaited<ReturnType<typeof settle>>;
 
 /** Every way the words go in, in an order in which each works. */
 export function changes(

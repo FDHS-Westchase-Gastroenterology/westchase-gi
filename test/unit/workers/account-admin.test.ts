@@ -16,7 +16,7 @@ import {
 } from "@/domains/staff/server/own-account";
 import { openSetupLink } from "@/domains/staff/server/setup-links";
 import type { Actor } from "@/platform/session/auth";
-import { exchangeCode, proveFactor, setPassword } from "@/platform/session/identity-provider";
+import { exchangeCode, proveFactor } from "@/platform/session/identity-provider";
 import type { Member } from "@/platform/session/member";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 import type { StaffRole } from "@/platform/session/roles";
@@ -29,6 +29,7 @@ import {
   enrollAndSignIn,
   memberWith,
   openMailbox,
+  openMailedLink as openLink,
   passwordStep,
   workerRound,
 } from "../../support/staff";
@@ -69,21 +70,18 @@ void describe("the account worker", () => {
     const policies = await medplum.records.all("AccessPolicy");
     return policies.find(({ id }) => `AccessPolicy/${id}` === reference)?.name;
   };
-  /** Opens the link that was mailed last, and chooses a password with it. */
-  const openMailedLink = async (type: PasswordAuthFlow, password = PASSWORD) => {
-    const link = mailbox.lastLink();
-    assert.equal(link.type, type);
-    const opened = await openSetupLink(type, link.token);
-    assert.ok(opened, "the mailed link opens");
-    assert.equal(await setPassword(opened.grant, password), true);
+  const openMailedLink = async (type: PasswordAuthFlow, password = PASSWORD) =>
+    openLink(mailbox, type, password);
+  const invited = async (role: StaffRole = "staff") => {
+    assert.deepEqual(await inviteAccount(admin, { email: NEW, role }), { ok: true });
+    await workerRound(mailbox);
+    return (await current()).id;
   };
   /** Somebody who was invited, set everything up and has signed in once. */
   const colleague = async (role: StaffRole = "staff") => {
-    assert.deepEqual(await inviteAccount(admin, { email: NEW, role }), { ok: true });
-    await workerRound(mailbox);
+    const id = await invited(role);
     await openMailedLink("invite");
     const { key } = await enrollAndSignIn(NEW, PASSWORD);
-    const { id } = await current();
     assert.equal(await completeOnboarding(id), "done");
     mailbox.messages.length = 0;
     return { id, key };
@@ -114,10 +112,8 @@ void describe("the account worker", () => {
   });
 
   void it("sends a new link for an invitation, and the old one stops working", async () => {
-    await inviteAccount(admin, { email: NEW, role: "staff" });
-    await workerRound(mailbox);
+    const id = await invited();
     const first = mailbox.lastLink();
-    const { id } = await current();
 
     assert.deepEqual(await resendInvite(admin, { id }), { ok: true });
     assert.deepEqual(await resendInvite(admin, { id }), {
@@ -133,9 +129,7 @@ void describe("the account worker", () => {
   });
 
   void it("gives an administrator the link to hand over, once each", async () => {
-    await inviteAccount(admin, { email: NEW, role: "staff" });
-    await workerRound(mailbox);
-    const { id } = await current();
+    const id = await invited();
     const copied = await copySetupLink(admin, { id });
     assert.ok(copied.ok);
     const token = new URLSearchParams(new URL(copied.url).hash.slice(1)).get("token");
@@ -145,9 +139,7 @@ void describe("the account worker", () => {
   });
 
   void it("removes the account of an invitation that is cancelled", async () => {
-    await inviteAccount(admin, { email: NEW, role: "staff" });
-    await workerRound(mailbox);
-    const { id } = await current();
+    const id = await invited();
 
     assert.deepEqual(await deactivateAccount(admin, { id }), { ok: true });
     assert.equal((await readAccount(id))?.active, false);
@@ -290,8 +282,8 @@ void describe("the account worker", () => {
       const member = await current(email);
       assert.equal(member.change, null, `after ${requests} requests nothing is left to do`);
       assert.equal(member.active, true);
-      const { matches } = { matches: await medplum.records.all("User", { email }) };
-      assert.equal(matches.length, 1, `after ${requests} requests there is one account`);
+      const users = await medplum.records.all("User", { email });
+      assert.equal(users.length, 1, `after ${requests} requests there is one account`);
       assert.equal(await policyOf(member.id), "staff");
       if (cut?.settled === 1) return;
     }

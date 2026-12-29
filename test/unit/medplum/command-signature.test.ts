@@ -58,12 +58,6 @@ const vectorsSchema = z.array(
 type Vector = z.output<typeof vectorsSchema>[number];
 
 const vectors = vectorsSchema.parse(recorded.vectors);
-const names = [
-  "WORKFLOW_COMMAND_HMAC_KEY",
-  "WORKFLOW_COMMAND_HMAC_LEGACY_KEY",
-  "WORKFLOW_COMMAND_HMAC_RETIRED_KEYS",
-] as const;
-const saved = names.map((name) => [name, process.env[name]] as const);
 
 /** Requests sign the caller's own field order, which their schema would replace. */
 const requestInputSchema = z.custom<RequestCommandInput>(
@@ -126,11 +120,12 @@ function intentOf({ module, operation, actorId, input }: Vector): CommandIntent 
 }
 
 void describe("command signatures", () => {
+  const saved = { ...process.env };
   after(() => {
-    for (const [name, value] of saved) {
-      if (value === undefined) Reflect.deleteProperty(process.env, name);
-      else process.env[name] = value;
+    for (const name of Object.keys(process.env)) {
+      if (!(name in saved)) Reflect.deleteProperty(process.env, name);
     }
+    Object.assign(process.env, saved);
   });
 
   void it("covers all five areas under both keys", () => {
@@ -171,27 +166,24 @@ void describe("command signatures", () => {
   });
 
   void it("orders intentOf fields consistently with and without action", () => {
-    const withoutAction = buildIntent({ label: "billing-command" }, { id: "staff-1" }, { a: 1 });
-    assert.deepEqual(Object.keys(withoutAction.fields(() => "")), ["actorId", "command"]);
-    assert.deepEqual(
-      withoutAction.fields(() => ""),
-      { actorId: "staff-1", command: { a: 1 } },
-    );
-
-    const withAction = buildIntent(
-      { label: "staff-command" },
-      { id: "staff-1" },
-      { a: 1 },
-      "invite",
-    );
-    assert.deepEqual(Object.keys(withAction.fields(() => "")), ["actorId", "action", "command"]);
-    assert.deepEqual(
-      withAction.fields(() => ""),
-      {
-        actorId: "staff-1",
-        action: "invite",
-        command: { a: 1 },
-      },
-    );
+    const cases = [
+      [
+        "billing-command",
+        undefined,
+        ["actorId", "command"],
+        { actorId: "staff-1", command: { a: 1 } },
+      ],
+      [
+        "staff-command",
+        "invite",
+        ["actorId", "action", "command"],
+        { actorId: "staff-1", action: "invite", command: { a: 1 } },
+      ],
+    ] as const;
+    for (const [label, action, keys, expected] of cases) {
+      const built = buildIntent({ label }, { id: "staff-1" }, { a: 1 }, action).fields(() => "");
+      assert.deepEqual(Object.keys(built), keys);
+      assert.deepEqual(built, expected);
+    }
   });
 });

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mock } from "node:test";
 
 import type { CardBooking } from "@/domains/booking/server/book";
+import type { PatientCommandInput } from "@/domains/patients/contract";
 import { executePatientCommand } from "@/domains/patients/server/commands";
 import type { AppointmentCommandInput } from "@/domains/scheduling/contract/commands";
 import type { SettingsCommand } from "@/domains/scheduling/contract/settings-contracts";
@@ -84,10 +85,12 @@ const VISIT_TYPE = {
   providerIds: [],
 } as const satisfies SettingsCommand;
 
+type SettingsOf<Kind extends SettingsCommand["kind"]> = Extract<SettingsCommand, { kind: Kind }>;
+
 /** Adds a visit type and returns its id. */
 export async function addType(
   { change }: Pick<TestPractice, "change">,
-  over: Partial<Extract<SettingsCommand, { kind: "save_appointment_type" }>> = {},
+  over: Partial<SettingsOf<"save_appointment_type">> = {},
 ): Promise<string> {
   const { id } = await change({ ...VISIT_TYPE, ...over });
   return id;
@@ -97,7 +100,7 @@ export async function addType(
 export async function addProvider(
   { change }: Pick<TestPractice, "change">,
   locationId: string,
-  over: Partial<Extract<SettingsCommand, { kind: "add_provider" }>> = {},
+  over: Partial<SettingsOf<"add_provider">> = {},
 ): Promise<string> {
   const { id } = await change({
     kind: "add_provider",
@@ -142,6 +145,68 @@ export async function cardBooking(
   };
 }
 
+/** Updates an office's hours (Tampa by default) with fictional address defaults. */
+export async function setOfficeHours(
+  { change, read, tampaId }: Pick<TestPractice, "change" | "read" | "tampaId">,
+  hours: SettingsOf<"save_location_details">["hours"],
+  over: Partial<SettingsOf<"save_location_details">> = {},
+) {
+  const id = over.id ?? tampaId;
+  const office = (await read()).offices.find((one) => one.id === id);
+  return change({
+    kind: "save_location_details",
+    id,
+    expectedVersion: String(office?.detailsVersion),
+    name: office?.name ?? "Tampa",
+    street: "1 Example Way",
+    city: "Tampa",
+    region: "FL",
+    postal: "33600",
+    mapsQuery: "1 Example Way, Tampa, FL",
+    hours,
+    keepBooked: false,
+    dryRun: false,
+    ...over,
+  });
+}
+
+/** Updates a provider's weekly hours from `startsOn` at their current hours version. */
+export async function setProviderHours(
+  { change, read }: Pick<TestPractice, "change" | "read">,
+  id: string,
+  over: Partial<SettingsOf<"set_provider_weekly_hours">> &
+    Pick<SettingsOf<"set_provider_weekly_hours">, "hours" | "startsOn">,
+) {
+  const provider = (await read()).providers.find((one) => one.id === id);
+  return change({
+    kind: "set_provider_weekly_hours",
+    id,
+    expectedVersion: String(provider?.hoursVersion),
+    keepBooked: false,
+    dryRun: false,
+    ...over,
+  });
+}
+
+/** Adds time off for a provider, defaulting to an all-day personal block on `startsOn`. */
+export async function addTimeOff(
+  { change }: Pick<TestPractice, "change">,
+  id: string,
+  over: Partial<SettingsOf<"add_time_off">> & { readonly startsOn: string },
+) {
+  return change({
+    kind: "add_time_off",
+    id,
+    endsOn: over.startsOn,
+    allDay: true,
+    startMinute: null,
+    endMinute: null,
+    reason: "personal",
+    dryRun: false,
+    ...over,
+  });
+}
+
 /** Lets visits start every so many minutes. */
 export const bookEvery = async (
   { change, configurationId: id }: Pick<TestPractice, "change" | "configurationId">,
@@ -149,16 +214,20 @@ export const bookEvery = async (
   expectedVersion = "1",
 ) => change({ kind: "set_booking_interval", id, expectedVersion, minutes });
 
+/** Sends one patient command as the administrator. */
+export const patientCommand = async (
+  { admin }: Pick<TestPractice, "admin">,
+  command: PatientCommandInput["command"],
+  idempotencyKey: string = randomUUID(),
+) => executePatientCommand(admin, { idempotencyKey, command });
+
 /** Registers a patient and returns their id. */
 export async function addPatient(
-  { admin }: Pick<TestPractice, "admin">,
+  practice: Pick<TestPractice, "admin">,
   name = "Pat Example",
   over: { readonly dateOfBirth?: string; readonly phone?: string; readonly email?: string } = {},
 ): Promise<string> {
-  const saved = await executePatientCommand(admin, {
-    idempotencyKey: randomUUID(),
-    command: { kind: "create", patient: { name, ...over } },
-  });
+  const saved = await patientCommand(practice, { kind: "create", patient: { name, ...over } });
   if (!saved.ok) throw new Error(`${name} was not registered: ${saved.code}`);
   return saved.patientId;
 }

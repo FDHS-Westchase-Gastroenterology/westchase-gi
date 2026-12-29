@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it, mock } from "node:test";
 
-import { toDelivery } from "@/domains/notifications/server/deliveries";
 import { SUBMISSION_FIELD } from "@/domains/requests/contract/intake";
 import {
   consumeRequestReceipt,
@@ -9,13 +8,14 @@ import {
   processIntake,
 } from "@/domains/requests/server/intake";
 import { toAnswers, toRequester } from "@/domains/requests/server/request-intake";
-import { SYSTEM } from "@/platform/medplum/names";
 
 import { openMailSink } from "../../support/mail-sink";
 import type { MailSink } from "../../support/mail-sink";
-import { failing, isCommit, startMedplum } from "../../support/medplum";
+import { auditEvents, failing, isCommit, loseCommit, startMedplum } from "../../support/medplum";
 import type { TestMedplum } from "../../support/medplum";
+import { preserveEnv } from "../../support/process";
 import {
+  deliveries as readDeliveries,
   formWith,
   heldWork,
   listRecipients,
@@ -31,16 +31,15 @@ let medplum: TestMedplum;
 let sink: MailSink;
 let logged: string[] = [];
 
-async function deliveries() {
-  const messages = await medplum.records.all("Communication");
-  return messages.map((message) => toDelivery(message));
-}
-
+const deliveries = async () => readDeliveries(medplum);
 const send = async (form = formWith(), headers = visitor(), work = heldWork()) =>
   processIntake(form, headers, false, work.defer);
 
+const keepEnv = preserveEnv();
+
 before(async () => {
   sink = await openMailSink();
+  keepEnv();
 });
 after(async () => sink.close());
 
@@ -89,7 +88,7 @@ void describe("a form sent from the website", () => {
     const [people, forms, events] = await Promise.all([
       medplum.records.all("Person"),
       medplum.records.all("QuestionnaireResponse"),
-      medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|business` }),
+      auditEvents(medplum, "business"),
     ]);
     assert.deepEqual(
       people.map((person) => [person.id, toRequester(person)]),
@@ -116,27 +115,21 @@ void describe("a form sent from the website", () => {
   });
 
   void it("schedules nothing and reports no success when the commit fails", async () => {
-    medplum.interfere(failing(isCommit, 400));
     const work = heldWork();
-    const result = await processIntake(formWith(), visitor(), true, work.defer);
+    const result = await medplum.during(failing(isCommit, 400), async () =>
+      processIntake(formWith(), visitor(), true, work.defer),
+    );
     assert.deepEqual(result.response, { ok: false, code: "unavailable" });
     assert.equal(result.status, 503);
     assert.equal(result.receiptToken, undefined);
     assert.equal(work.tasks.length, 0);
-    medplum.interfere(null);
     assert.deepEqual(await storedRequests(medplum), []);
   });
 
   void it("finds out about a lost answer instead of saving the form twice", async () => {
-    let lost = 0;
-    medplum.interfere(async (request, forward) => {
-      const answer = await forward();
-      if (!isCommit(request) || lost > 0) return answer;
-      lost += 1;
-      throw new TypeError("fetch failed");
-    });
-    assert.equal((await send()).status, 201);
-    assert.equal(lost, 1);
+    const { fault, count } = loseCommit();
+    assert.equal((await medplum.during(fault, send)).status, 201);
+    assert.equal(count(), 1);
     assert.equal((await storedRequests(medplum)).length, 1);
   });
 
@@ -176,7 +169,6 @@ void describe("a form sent from the website", () => {
     process.env.INTAKE_SUBMISSION_RETIRED_KEYS = process.env.INTAKE_SUBMISSION_KEY;
     process.env.INTAKE_SUBMISSION_KEY = "fictional-replacement-key-0123456789abcdef";
     assert.equal((await send(form)).status, 201);
-    process.env.INTAKE_SUBMISSION_RETIRED_KEYS = "";
   });
 
   void it("answers a filled honeypot like a success, and saves nothing", async () => {
@@ -233,7 +225,7 @@ void describe("the emails about a new request", () => {
     void it(`are ${state.replace("_", " ")} when the provider ${how}`, async () => {
       sink.answers(how);
       const work = heldWork();
-      assert.equal((await processIntake(formWith(), visitor(), false, work.defer)).status, 201);
+      assert.equal((await send(formWith(), visitor(), work)).status, 201);
       const before = sink.tries();
       await work.run();
       assert.equal((await deliveries())[0].state, state);
@@ -244,7 +236,7 @@ void describe("the emails about a new request", () => {
 
   void it("keep an error of theirs out of the reply and out of Next's log", async () => {
     const work = heldWork();
-    assert.equal((await processIntake(formWith(), visitor(), false, work.defer)).status, 201);
+    assert.equal((await send(formWith(), visitor(), work)).status, 201);
     medplum.interfere(async () => {
       await Promise.resolve();
       throw new Error(PATIENT.name);
@@ -265,8 +257,8 @@ void describe("the emails about a new request", () => {
   void it("go out once per request however often their work runs", async () => {
     const work = heldWork();
     const answers = await Promise.all([
-      processIntake(formWith(), visitor(), false, work.defer),
-      processIntake(formWith(), visitor(), false, work.defer),
+      send(formWith(), visitor(), work),
+      send(formWith(), visitor(), work),
     ]);
     assert.deepEqual(
       answers.map(({ status }) => status),

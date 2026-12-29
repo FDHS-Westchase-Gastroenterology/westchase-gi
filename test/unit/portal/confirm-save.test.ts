@@ -24,18 +24,20 @@ function server(...answers: readonly (Outcome | null)[]) {
   return { send, keys };
 }
 
-/** Lets everything already answered run, then the next pause end. */
-async function pass(ms: number) {
-  for (let turn = 0; turn < 20; turn += 1) {
-    // Each turn lets one more step of the same exchange finish.
+/** Lets everything already answered run, then each pause in turn. */
+async function pass(...steps: readonly number[]) {
+  const flush = async () => {
+    for (let turn = 0; turn < 20; turn += 1) {
+      // Each turn lets one more step of the same exchange finish.
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      await Promise.resolve();
+    }
+  };
+  for (const ms of steps) {
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
-    await Promise.resolve();
-  }
-  mock.timers.tick(ms);
-  for (let turn = 0; turn < 20; turn += 1) {
-    // Each turn lets one more step of the same exchange finish.
-    // react-doctor-disable-next-line react-doctor/async-await-in-loop
-    await Promise.resolve();
+    await flush();
+    mock.timers.tick(ms);
+    await flush();
   }
 }
 
@@ -71,8 +73,7 @@ void describe("a change whose answer may be lost", () => {
       shown().map(({ title, type }) => [title, type]),
       [[CHECKING, "loading"]],
     );
-    await pass(1_000);
-    await pass(2_000);
+    await pass(1_000, 2_000);
     assert.deepEqual(await outcome, SAVED);
     assert.equal(keys.length, 3);
     assert.equal(new Set(keys).size, 1);
@@ -85,10 +86,7 @@ void describe("a change whose answer may be lost", () => {
     const outcome = confirmSave(send).finally(() => {
       ended = true;
     });
-    await pass(0);
-    await pass(1_000);
-    await pass(2_000);
-    await pass(4_000);
+    await pass(0, 1_000, 2_000, 4_000);
     const question = toast.toasts().at(0);
     assert.equal(question?.type, "error");
     assert.equal(question.action?.label, "Check again");
@@ -108,10 +106,7 @@ void describe("a change whose answer may be lost", () => {
   void it("comes back unconfirmed when the person closes the question", async () => {
     const { send } = server();
     const outcome = confirmSave(send);
-    await pass(0);
-    await pass(1_000);
-    await pass(2_000);
-    await pass(4_000);
+    await pass(0, 1_000, 2_000, 4_000);
     toast.dismiss();
     assert.deepEqual(await outcome, { ok: false, code: "pending" });
     assert.deepEqual(shown(), []);

@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { after, describe, it } from "node:test";
+import { describe, it } from "node:test";
 
 import { readExport, sourceFrom } from "../../../medplum/importer/source";
 import { checkDemoData } from "../../../scripts/demo-data/checks.mjs";
@@ -13,12 +12,10 @@ import {
   isFictionalPhone,
   isMockEmail,
 } from "../../../scripts/fixtures/fictional.mjs";
+import { tempDir } from "../../support/process";
 
 const NOW = Date.parse("2026-06-10T15:00:00Z");
-const folder = mkdtempSync(join(tmpdir(), "demo-data-"));
-after(() => {
-  rmSync(folder, { recursive: true, force: true });
-});
+const folder = tempDir("demo-data-");
 
 const demoData = (...args: readonly string[]) =>
   spawnSync(

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { afterEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 
 import {
   credentialNames,
@@ -14,14 +14,11 @@ import { portalEnvironment, takeLocalSettings } from "../../../scripts/dev/setti
 import { workRound } from "../../../scripts/dev/workers";
 import { openMailSink } from "../../support/mail-sink";
 import { startMedplum } from "../../support/medplum";
+import { preserveEnv } from "../../support/process";
 
 const { inviteAccount } = await import("@/domains/staff/server/management");
 
-const before = { ...process.env };
-afterEach(() => {
-  for (const name of Object.keys(process.env)) Reflect.deleteProperty(process.env, name);
-  Object.assign(process.env, before);
-});
+preserveEnv();
 
 void describe("the local portal", () => {
   for (const name of ["staging", "production", "Development", "preview"]) {

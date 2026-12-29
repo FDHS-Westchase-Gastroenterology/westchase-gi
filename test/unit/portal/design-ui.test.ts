@@ -24,30 +24,16 @@ void describe("design ui classed helpers", () => {
     FakePart.displayName = "FakePart";
 
     const Wrapped = classed(FakePart, "px-2 text-sm");
+    const render = (props: FakeProps) => renderToStaticMarkup(createElement(Wrapped, props));
+    const whenOpen = ({ open }: FakeState) => (open ? "px-6" : undefined);
     assert.equal(Object.getOwnPropertyDescriptor(Wrapped, "displayName")?.value, "FakePart");
 
     assert.equal(
-      renderToStaticMarkup(createElement(Wrapped, { className: "px-4 font-medium" })),
+      render({ className: "px-4 font-medium" }),
       '<div class="text-sm px-4 font-medium"></div>',
     );
-    assert.equal(
-      renderToStaticMarkup(
-        createElement(Wrapped, {
-          open: true,
-          className: ({ open }) => (open ? "px-6" : undefined),
-        }),
-      ),
-      '<div class="text-sm px-6"></div>',
-    );
-    assert.equal(
-      renderToStaticMarkup(
-        createElement(Wrapped, {
-          open: false,
-          className: ({ open }) => (open ? "px-6" : undefined),
-        }),
-      ),
-      '<div class="px-2 text-sm"></div>',
-    );
+    assert.equal(render({ open: true, className: whenOpen }), '<div class="text-sm px-6"></div>');
+    assert.equal(render({ open: false, className: whenOpen }), '<div class="px-2 text-sm"></div>');
   });
 
   void it("builds displayName from data-slot and allows callers to merge className", () => {

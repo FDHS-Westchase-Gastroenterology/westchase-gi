@@ -4,10 +4,9 @@ import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
 import type { RequestCommand } from "@/domains/requests/contract/command";
 import { readHomeLine, readHomeList } from "@/domains/requests/server/home-list";
-import { SYSTEM } from "@/platform/medplum/names";
 import type { FhirReader } from "@/platform/medplum/search";
 
-import { failing, startMedplum } from "../../support/medplum";
+import { auditEvents, failing, startMedplum } from "../../support/medplum";
 import type { TestMedplum, TestStaff } from "../../support/medplum";
 import { decideRequest, NOT_ACTIONABLE, takeRequest } from "../../support/requests";
 
@@ -26,8 +25,7 @@ const home = async (linked?: string, now = new Date()) =>
 
 /** What the evidence says was looked at, and how much of it. */
 async function looks() {
-  const events = await medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|access` });
-  return events
+  return (await auditEvents(medplum, "access"))
     .map((event) => {
       const count = event.extension?.find(({ url }) => url.endsWith("/result-count"));
       const about = event.entity?.at(0)?.what?.reference ?? "";
@@ -81,7 +79,7 @@ void describe("Home's list", () => {
     await takeRequest(robin, "Fresh Example");
     assert.equal((await home()).lines?.length, 1);
     assert.deepEqual(await looks(), ["requests.list 1"]);
-    const evidence = await medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|access` });
+    const evidence = await auditEvents(medplum, "access");
     assert.ok(!JSON.stringify(evidence).includes("Fresh Example"));
 
     medplum.interfere(

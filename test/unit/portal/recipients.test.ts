@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, beforeEach, describe, it, mock } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it, mock } from "node:test";
 
 import {
   addRecipient,
@@ -10,11 +10,10 @@ import {
   sendTest,
   toggleRecipient,
 } from "@/domains/notifications/server/recipients";
-import { SYSTEM } from "@/platform/medplum/names";
 
 import { openMailSink } from "../../support/mail-sink";
 import type { MailSink } from "../../support/mail-sink";
-import { failing, startMedplum } from "../../support/medplum";
+import { auditEvents, failing, startMedplum } from "../../support/medplum";
 import type { TestMedplum, TestStaff } from "../../support/medplum";
 import { silence } from "../../support/tables";
 
@@ -35,8 +34,7 @@ const add = async (email: string, more: { label?: string; active?: boolean } = {
 };
 
 async function actions() {
-  const events = await medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|business` });
-  return events
+  return (await auditEvents(medplum, "business"))
     .map((event) => event.subtype?.at(0)?.code ?? "")
     .toSorted((a, b) => a.localeCompare(b));
 }
@@ -52,6 +50,9 @@ beforeEach(async () => {
   sink.messages.length = 0;
   sink.answers("accepts");
   mock.method(console, "error", () => {});
+});
+afterEach(() => {
+  mock.restoreAll();
 });
 
 void describe("the notification list", () => {
@@ -124,14 +125,9 @@ void describe("the notification list", () => {
     const claimed = await addRecipient({ ...robin, role: "admin" }, { email: DESK });
     assert.equal(codeOf(claimed), "unavailable");
     assert.deepEqual(await readRecipients(), []);
-    const [practice] = await (
-      await medplum.readerAs("staff")
-    )
-      .all("Organization", {})
-      .then(({ matches }) => matches);
     await add(DESK);
-    assert.equal(practice.contact, undefined);
     const { matches } = await (await medplum.readerAs("staff")).all("Organization", {});
+    assert.equal(matches[0]?.contact, undefined);
     assert.ok(!JSON.stringify(matches).includes(DESK));
   });
 });

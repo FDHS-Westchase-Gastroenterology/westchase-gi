@@ -5,7 +5,6 @@ import { beforeEach, describe, it } from "node:test";
 import { requestCommandInputSchema } from "@/domains/requests/contract/command";
 import type { RequestCommand } from "@/domains/requests/contract/command";
 import { addNote, executeRequestCommand } from "@/domains/requests/server/commands";
-import { SYSTEM } from "@/platform/medplum/names";
 import {
   INITIAL_DRAFT,
   cardReadoutFor,
@@ -16,7 +15,7 @@ import {
 } from "@/portal/parts/request-record/record-card-model";
 import type { CardAnswer, FollowUp } from "@/portal/parts/request-record/record-card-model";
 
-import { isCommit, startMedplum } from "../../support/medplum";
+import { auditEvents, silentAfterCommit, startMedplum } from "../../support/medplum";
 import type { TestMedplum, TestStaff } from "../../support/medplum";
 import { NOT_ACTIONABLE, requestWith, takeRequest } from "../../support/requests";
 
@@ -53,8 +52,7 @@ const run = async (command: RequestCommand, over: object = {}, now = NOW) =>
 
 /** What the activity log holds about this action, as facts. */
 async function logged(action: string) {
-  const events = await medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|business` });
-  return events
+  return (await auditEvents(medplum, "business"))
     .filter((event) => event.subtype?.at(0)?.code === action)
     .map((event): unknown => {
       const details = event.extension?.find(({ url }) => url.endsWith("/details"))?.valueString;
@@ -201,16 +199,10 @@ void describe("what the card records", () => {
   });
 
   void it("finds out about a lost answer, and says pending while it cannot", async () => {
-    let silent = false;
-    medplum.interfere(async (sent, forward) => {
-      if (silent) throw new TypeError("fetch failed");
-      const answer = await forward();
-      if (!isCommit(sent)) return answer;
-      silent = true;
-      throw new TypeError("fetch failed");
+    assert.deepEqual(await medplum.during(silentAfterCommit(), async () => run(NOT_ACTIONABLE)), {
+      ok: false,
+      code: "pending",
     });
-    assert.deepEqual(await run(NOT_ACTIONABLE), { ok: false, code: "pending" });
-    medplum.interfere(null);
     // The card asks again with the key it already used, and hears what became of it.
     assert.deepEqual(await run(NOT_ACTIONABLE), { ok: true, callAgainAt: null });
     assert.equal((await request()).version, 2);

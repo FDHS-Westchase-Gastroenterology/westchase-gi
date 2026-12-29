@@ -6,8 +6,11 @@ import type { Json } from "@/platform/json";
 
 import { IDENTITY, INSTALLATION, openGitHub, PATHS } from "../../support/github";
 import type { FakeGitHub } from "../../support/github";
+import { preserveEnv } from "../../support/process";
 
 /* What the portal refuses to believe about who may change the website, whatever GitHub answers. */
+
+preserveEnv();
 
 const refused: readonly (readonly [string, string, Json])[] = [
   [

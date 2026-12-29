@@ -3,8 +3,6 @@ import { beforeEach, describe, it } from "node:test";
 
 import { admitAdministrator } from "@/domains/staff/server/management";
 import { completeOnboarding } from "@/domains/staff/server/own-account";
-import { openSetupLink } from "@/domains/staff/server/setup-links";
-import { setPassword } from "@/platform/session/identity-provider";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 
 import { startMedplum } from "../../support/medplum";
@@ -13,6 +11,7 @@ import {
   enrollAndSignIn,
   memberWith,
   openMailbox,
+  openMailedLink,
   passwordStep,
   workerRound,
 } from "../../support/staff";
@@ -36,13 +35,8 @@ void describe("an administrator the operator lets in", () => {
 
   /** Follows the link that was mailed last, and sets up a password and an authenticator. */
   const setUp = async (type: PasswordAuthFlow, password: string) => {
-    const link = mailbox.lastLink();
-    assert.equal(link.type, type);
-    const opened = await openSetupLink(type, link.token);
-    assert.ok(opened, "the mailed link opens");
-    assert.equal(await setPassword(opened.grant, password), true);
-    const { tokens } = await enrollAndSignIn(FIRST.email, password);
-    return tokens.memberId;
+    await openMailedLink(mailbox, type, password);
+    return (await enrollAndSignIn(FIRST.email, password)).tokens.memberId;
   };
   /** The first administrator, with everything set up. */
   const settled = async () => {

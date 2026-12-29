@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, it } from "node:test";
 
@@ -22,6 +21,7 @@ import {
 } from "../../support/former-practice";
 import type { Cutover } from "../../support/former-practice";
 import { isCommit } from "../../support/medplum";
+import { withTempDir } from "../../support/process";
 
 /* The move from the former portal, on an export of its own database (test/support/former-portal):
    what comes over, and what stops it. What staff can do afterwards is in `cutover.test.ts`. */
@@ -30,16 +30,12 @@ const trouble = (findings: readonly Finding[]) =>
   findings.filter((finding) => !agrees(finding)).flatMap((finding) => linesOf(finding));
 
 void describe("an export", () => {
-  const inCopy = (change: (folder: string) => void) => {
-    const folder = mkdtempSync(join(tmpdir(), "wgi-export-"));
-    try {
+  const inCopy = (change: (folder: string) => void) =>
+    withTempDir("wgi-export-", (folder) => {
       cpSync(EXPORT_FOLDER, folder, { recursive: true });
       change(folder);
       return readExport(folder);
-    } finally {
-      rmSync(folder, { recursive: true });
-    }
-  };
+    });
   const edited = (name: string, edit: (text: string) => string) => (folder: string) => {
     const file = join(folder, name);
     writeFileSync(file, edit(readFileSync(file, "utf8")));

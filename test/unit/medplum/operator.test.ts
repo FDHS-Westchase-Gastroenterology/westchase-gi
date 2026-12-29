@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, it } from "node:test";
 
@@ -10,7 +9,6 @@ import { extensionOf, extString, isRecord } from "@/platform/medplum/fhir";
 import { RECORD } from "@/platform/medplum/names";
 
 import { runCanary } from "../../../medplum/operator/canary";
-import { runCommandLine } from "../../../medplum/operator/commands";
 import { readSettings } from "../../../medplum/operator/definitions";
 import {
   deploy,
@@ -27,6 +25,8 @@ import { checkConfiguration, findDrift } from "../../../medplum/operator/drift";
 import { OperatorServer } from "../../../medplum/operator/server";
 import { startEmptyServer } from "../../support/medplum";
 import type { EmptyServer } from "../../support/medplum";
+import { runOperatorCli } from "../../support/operator";
+import { tempDir } from "../../support/process";
 
 /* The operator's tool against an empty server. The same tests run on the pinned one. */
 
@@ -128,11 +128,7 @@ void describe("a deployment", () => {
 
   void it("goes on where one that broke off had stopped", async () => {
     await deploy(deployment());
-    const { client } = await clientOf("billing");
-    const [membership] = await inside.search("ProjectMembership", {
-      profile: `ClientApplication/${client.id}`,
-    });
-    await inside.remove(membership);
+    await inside.remove(await membershipOf("billing"));
     assert.deepEqual((await drift()).findings, ["billing has no single membership"]);
     secrets.clear();
     const { created } = await deploy(deployment());
@@ -144,6 +140,12 @@ void describe("a deployment", () => {
 async function clientOf(name: string) {
   const [client] = await inside.search("ClientApplication", { "name:exact": name });
   return { client, reference: { reference: `ClientApplication/${client.id}` } };
+}
+async function membershipOf(name: string) {
+  const { client } = await clientOf(name);
+  return (
+    await inside.search("ProjectMembership", { profile: `ClientApplication/${client.id}` })
+  )[0];
 }
 
 void describe("the check", () => {
@@ -191,10 +193,7 @@ void describe("the check", () => {
   });
 
   void it("finds more rights than an identity should have", async () => {
-    const { client } = await clientOf("requests");
-    const [membership] = await inside.search("ProjectMembership", {
-      profile: `ClientApplication/${client.id}`,
-    });
+    const membership = await membershipOf("requests");
     await inside.update(membership, { ...membership, admin: true });
     assert.deepEqual((await drift()).findings, ["changed membership of requests"]);
   });
@@ -250,40 +249,31 @@ void describe("the canary", () => {
 });
 
 void describe("the command line", () => {
-  const run = async (...args: readonly string[]) => {
-    const lines: string[] = [];
-    const isDone = await runCommandLine(args, (line) => {
-      lines.push(line);
-    });
-    return { isDone, text: lines.join("\n") };
-  };
-
   void it("explains itself, and says what a command is missing", async () => {
-    assert.match((await run("help")).text, /npm run medplum -- <command>/u);
-    assert.equal((await run("no-such-command")).isDone, false);
-    assert.deepEqual(await run("deploy"), {
-      isDone: false,
-      text: "This command needs --credentials",
-    });
-    assert.match((await run("grant", "somebody", "--credentials", "x")).text, /^Name one of/u);
-    assert.match((await run("hold-request", "x", "--admin", "y")).text, /--reason/u);
+    assert.match((await runOperatorCli("help")).text, /npm run medplum -- <command>/u);
+    assert.equal((await runOperatorCli("no-such-command")).isDone, false);
+    const missing = await runOperatorCli("deploy");
+    assert.deepEqual([missing.isDone, missing.text], [false, "This command needs --credentials"]);
+    assert.match(
+      (await runOperatorCli("grant", "somebody", "--credentials", "x")).text,
+      /^Name one of/u,
+    );
+    assert.match((await runOperatorCli("hold-request", "x", "--admin", "y")).text, /--reason/u);
   });
 
-  void it("never writes credentials over a file that is there, nor for anybody else to read", async () => {
-    const folder = mkdtempSync(join(tmpdir(), "wgi-operator-"));
-    try {
-      const file = join(folder, "credentials");
-      // Without an operator's credentials it stops right after making the file.
-      delete process.env.MEDPLUM_OPERATOR_EMAIL;
-      const first = await run("grant", "records-custodian", "--credentials", file);
-      assert.equal(first.isDone, false);
-      assert.equal(readFileSync(file, "utf8"), "");
-      assert.equal(statSync(file).mode & 0o777, 0o600);
-      const second = await run("grant", "records-custodian", "--credentials", file);
-      assert.match(second.text, /exists already/u);
-    } finally {
-      rmSync(folder, { recursive: true });
-    }
+  void it("never writes credentials over a file that is there, nor for anybody else to read", async (t) => {
+    const folder = tempDir("wgi-operator-", (cleanup) => {
+      t.after(cleanup);
+    });
+    const file = join(folder, "credentials");
+    // Without an operator's credentials it stops right after making the file.
+    delete process.env.MEDPLUM_OPERATOR_EMAIL;
+    const first = await runOperatorCli("grant", "records-custodian", "--credentials", file);
+    assert.equal(first.isDone, false);
+    assert.equal(readFileSync(file, "utf8"), "");
+    assert.equal(statSync(file).mode & 0o777, 0o600);
+    const second = await runOperatorCli("grant", "records-custodian", "--credentials", file);
+    assert.match(second.text, /exists already/u);
   });
 });
 

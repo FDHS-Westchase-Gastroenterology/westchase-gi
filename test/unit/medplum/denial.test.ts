@@ -36,7 +36,7 @@ import { FHIR_BASE, IDENTIFIER, PRACTICE, RECORD, SYSTEM } from "@/platform/medp
 import { readRevision } from "@/platform/medplum/revision";
 import { FhirReader } from "@/platform/medplum/search";
 
-import { startMedplum } from "../../support/medplum";
+import { markRevision, startMedplum } from "../../support/medplum";
 import type { TestMedplum } from "../../support/medplum";
 
 /* What each identity must not be able to do, tried directly at the server's own API and not
@@ -89,10 +89,46 @@ const isDenied = (status: number, what: string) => {
 
 type Guarded = Appointment | Basic | DocumentReference | Patient | PractitionerRole | Slot | Task;
 
+const PATIENT_SAMPLE: Patient = { resourceType: "Patient", name: [{ text: "Maria Example" }] };
+const PLACEHOLDER_ID = "0d5ce8f0-4a5e-4f63-9a52-0f3b1f4b0001";
+
+const visitBody = (
+  actor: Appointment["participant"][number]["actor"],
+  start = AT,
+  end = LATER,
+): Appointment => ({
+  resourceType: "Appointment",
+  status: "booked",
+  start,
+  end,
+  participant: [{ actor, status: "accepted" }],
+});
+
+const noteBody = (
+  subject: DocumentReference["subject"],
+  over: Partial<DocumentReference> = {},
+): DocumentReference => ({
+  resourceType: "DocumentReference",
+  status: "current",
+  docStatus: "preliminary",
+  type: codeable(SYSTEM.clinicalKind, "note"),
+  subject,
+  content: [{ attachment: { contentType: "text/plain" } }],
+  extension: [...extInteger("record-version", 1)],
+  ...over,
+});
+
+const receiptBody = (value: string, over: Partial<Basic> = {}): Basic => ({
+  resourceType: "Basic",
+  code: recordCode(RECORD.receipt),
+  identifier: [{ system: IDENTIFIER.receipt, value }],
+  ...over,
+});
+
 /** One valid record of each kind that only a guarded command may write. */
 function guarded(): readonly Guarded[] {
   const actor = refTo("Practitioner", memberId);
-  const patient = refTo("Patient", "0d5ce8f0-4a5e-4f63-9a52-0f3b1f4b0001");
+  const patient = refTo("Patient", PLACEHOLDER_ID);
   return [
     {
       resourceType: "Task",
@@ -101,42 +137,23 @@ function guarded(): readonly Guarded[] {
       authoredOn: AT,
       code: codeable(SYSTEM.task, "appointment-request"),
       businessStatus: codeable(SYSTEM.requestState, "new"),
-      focus: refTo("QuestionnaireResponse", "0d5ce8f0-4a5e-4f63-9a52-0f3b1f4b0001"),
+      focus: refTo("QuestionnaireResponse", PLACEHOLDER_ID),
       extension: [
         ...extInteger("request-version", 1),
-        ...extReference("requester", "Person", "0d5ce8f0-4a5e-4f63-9a52-0f3b1f4b0001"),
+        ...extReference("requester", "Person", PLACEHOLDER_ID),
       ],
     },
-    {
-      resourceType: "Appointment",
-      status: "booked",
-      start: AT,
-      end: LATER,
-      participant: [{ actor: patient, status: "accepted" }],
-    },
+    visitBody(patient),
     {
       resourceType: "Slot",
       status: "busy",
       start: AT,
       end: LATER,
-      schedule: refTo("Schedule", "0d5ce8f0-4a5e-4f63-9a52-0f3b1f4b0001"),
+      schedule: refTo("Schedule", PLACEHOLDER_ID),
     },
-    { resourceType: "Patient", name: [{ text: "Maria Example" }] },
-    {
-      resourceType: "DocumentReference",
-      status: "current",
-      docStatus: "preliminary",
-      type: codeable(SYSTEM.clinicalKind, "note"),
-      subject: patient,
-      content: [{ attachment: { contentType: "text/plain" } }],
-      extension: [...extInteger("record-version", 1)],
-    },
-    {
-      resourceType: "Basic",
-      code: recordCode(RECORD.signer),
-      subject: actor,
-      author: actor,
-    },
+    PATIENT_SAMPLE,
+    noteBody(patient),
+    { resourceType: "Basic", code: recordCode(RECORD.signer), subject: actor, author: actor },
     {
       resourceType: "Basic",
       code: recordCode(RECORD.revision),
@@ -179,7 +196,7 @@ void describe("somebody signed in to the portal", () => {
         assert.equal(await creating(token, body), 403, `${role} creates ${body.resourceType}`);
       }
       const [patient, role1] = await Promise.all([
-        medplum.records.create({ resourceType: "Patient", name: [{ text: "Maria Example" }] }),
+        medplum.records.create(PATIENT_SAMPLE),
         medplum.records.all("PractitionerRole"),
       ]);
       for (const record of [patient, ...role1]) {
@@ -272,43 +289,48 @@ void describe("an identity of the server", () => {
       ? `Basic ${body.code.coding?.at(0)?.code ?? ""}`
       : body.resourceType;
 
+  const admitted = async (body: Resource) =>
+    (
+      await Promise.all(
+        ALL.map(async (identity) => {
+          const status = await creating(await tokenFor(identity), body);
+          assert.ok(status === 201 || status === 403, `${identity} ${nameOf(body)}: ${status}`);
+          return status === 201 ? [identity] : [];
+        }),
+      )
+    ).flat();
+
   void it("creates nothing that belongs to another domain, and never a second revision", async () => {
-    const outcomes = await Promise.all(
-      ALL.map(async (identity) => {
-        const token = await tokenFor(identity);
-        const created = await Promise.all(
-          guarded().map(async (body) => {
-            const status = await creating(token, body);
-            assert.ok(status === 201 || status === 403, `${identity} ${nameOf(body)}: ${status}`);
-            return status === 201 ? [nameOf(body)] : [];
-          }),
-        );
-        return [identity, created.flat()] as const;
-      }),
+    const byIdentity = Object.fromEntries(
+      ALL.map((identity): [Identity, string[]] => [identity, []]),
     );
+    for (const body of guarded()) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      for (const identity of await admitted(body)) byIdentity[identity].push(nameOf(body));
+    }
     assert.deepEqual(
-      Object.fromEntries(outcomes),
+      byIdentity,
       Object.fromEntries(ALL.map((identity) => [identity, OWN[identity] ?? []])),
     );
   });
 
   void it("cannot change or remove what is on record", async () => {
     const event = await medplum.records.create(accessEvent("business"));
-    const receipt: Stored<Basic> = await medplum.records.create({
-      resourceType: "Basic",
-      code: recordCode(RECORD.receipt),
-      identifier: [
-        { system: IDENTIFIER.receipt, value: "test" },
-        { system: IDENTIFIER.change, value: "test" },
-      ],
-      extension: [
-        ...extString("intent-digest", "0"),
-        ...extString("key-epoch", "0"),
-        ...extCode("command-family", "test"),
-        ...extString("answer", "{}"),
-        ...extInstant("recorded", AT),
-      ],
-    });
+    const receipt: Stored<Basic> = await medplum.records.create(
+      receiptBody("test", {
+        identifier: [
+          { system: IDENTIFIER.receipt, value: "test" },
+          { system: IDENTIFIER.change, value: "test" },
+        ],
+        extension: [
+          ...extString("intent-digest", "0"),
+          ...extString("key-epoch", "0"),
+          ...extCode("command-family", "test"),
+          ...extString("answer", "{}"),
+          ...extInstant("recorded", AT),
+        ],
+      }),
+    );
     const [revision] = await medplum.records.all("Basic", {
       identifier: `${IDENTIFIER.practice}|${PRACTICE}`,
     });
@@ -325,17 +347,11 @@ void describe("an identity of the server", () => {
   });
 
   void it("tells of a change in the former portal only as the importer", async () => {
-    const former = { ...accessEvent("business"), extension: [...extString("legacy-id", memberId)] };
-    // The former portal's events have no receipt here.
-    const { entity: _entity, ...body } = former;
-    const admitted = await Promise.all(
-      ALL.map(async (identity) => {
-        const status = await creating(await tokenFor(identity), body);
-        assert.ok(status === 201 || status === 403, `${identity}: ${status}`);
-        return status === 201 ? [identity] : [];
-      }),
-    );
-    assert.deepEqual(admitted.flat(), ["importer"]);
+    const { entity: _entity, ...body } = {
+      ...accessEvent("business"),
+      extension: [...extString("legacy-id", memberId)],
+    };
+    assert.deepEqual(await admitted(body), ["importer"]);
   });
 
   void it("sees accounts and policies only as an administrator that never runs in the web process", async () => {
@@ -380,14 +396,8 @@ void describe("an identity of the server", () => {
   });
 
   void it("finds only the public form's own receipts with the resolver", async () => {
-    const receipt = (author: Basic["author"], value: string): Basic => ({
-      resourceType: "Basic",
-      code: recordCode(RECORD.receipt),
-      identifier: [{ system: IDENTIFIER.receipt, value }],
-      author,
-    });
-    await medplum.records.create(receipt(undefined, "public"));
-    await medplum.records.create(receipt(refTo("Practitioner", memberId), "staff"));
+    await medplum.records.create(receiptBody("public"));
+    await medplum.records.create(receiptBody("staff", { author: refTo("Practitioner", memberId) }));
     const reader = new FhirReader(await connectAs("intake-resolver"));
     const { matches } = await reader.all("Basic", { code: `${SYSTEM.record}|${RECORD.receipt}` });
     assert.deepEqual(
@@ -412,38 +422,33 @@ void describe("an identity of the server", () => {
     assert.equal(await replacing(token, { ...revision, identifier: renamed }), 403);
     const nonce = extString("nonce", "one");
     assert.equal(await replacing(token, { ...revision, extension: [...extension, ...nonce] }), 200);
-    const [current] = await medplum.records.all("Basic", { _id: revision.id });
-    const mark = extInstant("writes-held-at", AT);
-    const held = await medplum.records.update({ ...current, extension: [...extension, ...mark] });
+    await markRevision(medplum, extInstant("writes-held-at", AT));
+    const [held] = await medplum.records.all("Basic", { _id: revision.id });
     assert.equal(await replacing(token, { ...held, extension }), 403, "nobody lifts a hold");
   });
 
   void it("changes a signed note in no other way than to mark it as an error", async () => {
-    const patient = await medplum.records.create({
-      resourceType: "Patient",
-      name: [{ text: "Maria Example" }],
-    });
-    const note = await medplum.records.create({
-      resourceType: "DocumentReference",
-      status: "current",
-      docStatus: "final",
-      type: codeable(SYSTEM.clinicalKind, "note"),
-      subject: refTo("Patient", patient.id),
-      date: AT,
-      author: [refTo("Practitioner", memberId)],
-      authenticator: refTo("Practitioner", memberId),
-      description: "Fictional note",
-      content: [{ attachment: { contentType: "text/plain", data: "Zm9v" } }],
-      extension: [...extInteger("record-version", 2), ...extInstant("signed-at", AT)],
-    });
+    const patient = await medplum.records.create(PATIENT_SAMPLE);
+    const actor = refTo("Practitioner", memberId);
+    const note = await medplum.records.create(
+      noteBody(refTo("Patient", patient.id), {
+        docStatus: "final",
+        date: AT,
+        author: [actor],
+        authenticator: actor,
+        description: "Fictional note",
+        content: [{ attachment: { contentType: "text/plain", data: "Zm9v" } }],
+        extension: [...extInteger("record-version", 2), ...extInstant("signed-at", AT)],
+      }),
+    );
     const token = await tokenFor("clinical");
     const attachment = { contentType: "text/plain", data: "YmFy" };
-    const extension = [...note.extension, ...extString("error-reason", "Wrong patient")];
+    const extension = [...(note.extension ?? []), ...extString("error-reason", "Wrong patient")];
     const marked = { ...note, docStatus: "entered-in-error" as const, extension };
     const wrong = [
       { ...note, content: [{ attachment }] },
       { ...note, docStatus: "preliminary" as const },
-      { ...note, subject: refTo("Patient", "0d5ce8f0-4a5e-4f63-9a52-0f3b1f4b0001") },
+      { ...note, subject: refTo("Patient", PLACEHOLDER_ID) },
       { ...marked, authenticator: undefined },
     ];
     const statuses = await Promise.all(wrong.map(async (next) => replacing(token, next)));
@@ -453,13 +458,7 @@ void describe("an identity of the server", () => {
 
   void it("is held to the practice's profiles", async () => {
     const token = await tokenFor("scheduling");
-    const visit: Resource = {
-      resourceType: "Appointment",
-      status: "booked",
-      start: LATER,
-      end: AT,
-      participant: [{ actor: refTo("Practitioner", memberId), status: "accepted" }],
-    };
+    const visit = visitBody(refTo("Practitioner", memberId), LATER, AT);
     assert.equal(await creating(token, visit), 400);
     assert.equal(await creating(token, { ...visit, start: AT, end: LATER }), 201);
     const [stored] = await medplum.records.all("Appointment");
@@ -471,10 +470,7 @@ void describe("a token", () => {
   void it("opens no other project, and nothing once it is made up", async () => {
     const before = await medplum.tokenAs("staff");
     const later = await startMedplum();
-    const patient = await later.records.create({
-      resourceType: "Patient",
-      name: [{ text: "Maria Example" }],
-    });
+    const patient = await later.records.create(PATIENT_SAMPLE);
     const status = await call(before, { method: "GET", path: `Patient/${patient.id}` });
     assert.ok([401, 404].includes(status), String(status));
     assert.equal(await searching("made-up", "Patient"), 401);

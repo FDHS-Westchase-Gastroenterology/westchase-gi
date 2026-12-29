@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { toDelivery } from "@/domains/notifications/server/deliveries";
 import type { StoredRecipient } from "@/domains/notifications/server/practice-recipients";
 import { withRecipients } from "@/domains/notifications/server/practice-recipients";
 import type { RequestCommand } from "@/domains/requests/contract/command";
@@ -63,6 +64,10 @@ export async function listRecipients(
   await records.update({ ...next, id: practice.id, meta: practice.meta });
   return listed.map(({ id }) => id);
 }
+
+/** Every notification delivery currently stored in Medplum. */
+export const deliveries = async ({ records }: TestMedplum) =>
+  (await records.all("Communication")).map((message) => toDelivery(message));
 
 /** Every stored request, newest first. */
 export async function storedRequests({ records }: TestMedplum): Promise<readonly StoredRequest[]> {

@@ -5,13 +5,18 @@ import { beforeEach, describe, it } from "node:test";
 import type { BillingCommandInput } from "@/domains/billing/contract";
 import { executeBillingCommand } from "@/domains/billing/server/commands";
 import { readPatientBilling } from "@/domains/billing/server/reads";
-import { executePatientCommand } from "@/domains/patients/server/commands";
 import { connectAs } from "@/platform/medplum/clients";
 import { FhirReader } from "@/platform/medplum/search";
 import { Transaction } from "@/platform/medplum/transaction";
 
 import type { TestStaff } from "../../support/medplum";
-import { addPatient, addPlace, bookVisit, startPractice } from "../../support/practice";
+import {
+  addPatient,
+  addPlace,
+  bookVisit,
+  patientCommand,
+  startPractice,
+} from "../../support/practice";
 import type { TestPractice } from "../../support/practice";
 
 type Command = BillingCommandInput["command"];
@@ -167,9 +172,11 @@ void describe("a patient's account", () => {
 
   void it("still settles the account of an archived patient", async () => {
     await entered(charge("0"));
-    const archived = await executePatientCommand(practice.admin, {
-      idempotencyKey: randomUUID(),
-      command: { kind: "set_archived", patientId, expectedVersion: "1", archived: true },
+    const archived = await patientCommand(practice, {
+      kind: "set_archived",
+      patientId,
+      expectedVersion: "1",
+      archived: true,
     });
     assert.ok(archived.ok);
     assert.equal(await code(payment("1", 12_500)), "2");

@@ -13,7 +13,7 @@ import type { Engagement, PortalReleaseStep } from "@/domains/releases/server/re
 import { extInteger } from "@/platform/medplum/fhir";
 import type { FhirReader } from "@/platform/medplum/search";
 
-import { failing, startMedplum } from "../../support/medplum";
+import { auditEvents, failing, startMedplum } from "../../support/medplum";
 import type { TestMedplum, TestStaff } from "../../support/medplum";
 
 const RELEASE = PORTAL_RELEASE_BRIEFING.id;
@@ -39,12 +39,8 @@ void describe("a release briefing", () => {
   const take = async (step: PortalReleaseStep, actor = robin) =>
     recordPortalRelease(actor, { step, releaseId: RELEASE });
   const state = async (actor = robin) => getPortalReleaseState(actor, RELEASE, reader);
-  const actions = async () => {
-    const events = await medplum.records.all("AuditEvent");
-    return events.flatMap(({ type, subtype }) =>
-      type.code === "business" ? [subtype?.at(0)?.code] : [],
-    );
-  };
+  const actions = async () =>
+    (await auditEvents(medplum, "business")).map(({ subtype }) => subtype?.at(0)?.code);
 
   void it("counts what one person did with it, each step in its own way", async () => {
     assert.deepEqual(await state(), { status: "unseen" });

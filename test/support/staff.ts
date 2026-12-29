@@ -1,3 +1,6 @@
+import assert from "node:assert/strict";
+
+import { openSetupLink } from "@/domains/staff/server/setup-links";
 import type { SendPortalEmail } from "@/platform/email/email";
 import { connectAs } from "@/platform/medplum/clients";
 import { FhirReader } from "@/platform/medplum/search";
@@ -5,11 +8,13 @@ import {
   exchangeCode,
   newVerifier,
   proveFactor,
+  setPassword,
   startSignIn,
 } from "@/platform/session/identity-provider";
 import type { SignInStep, TokenPair } from "@/platform/session/identity-provider";
 import { readMembers } from "@/platform/session/member";
 import type { Member } from "@/platform/session/member";
+import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 
 import { totpCode, keyInSetupUri } from "../../medplum/local/totp";
 import { carryOutChanges } from "../../workers/account-admin/changes";
@@ -82,4 +87,17 @@ export async function enrollAndSignIn(
   const tokens = await exchangeCode(proven.code, verifier);
   if (tokens === null) throw new Error("The code bought no tokens");
   return { tokens, key };
+}
+
+/** Opens the link that was mailed last, and chooses a password with it. */
+export async function openMailedLink(
+  mailbox: Mailbox,
+  type: PasswordAuthFlow,
+  password: string,
+): Promise<void> {
+  const link = mailbox.lastLink();
+  assert.equal(link.type, type);
+  const opened = await openSetupLink(type, link.token);
+  assert.ok(opened, "the mailed link opens");
+  assert.equal(await setPassword(opened.grant, password), true);
 }

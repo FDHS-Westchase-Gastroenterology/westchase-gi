@@ -9,10 +9,12 @@ import { claimRateLimit, clientAddress, gatePublicRateLimit } from "@/platform/s
 import { open, seal } from "@/platform/store/sealed";
 import { countEvent } from "@/platform/store/telemetry";
 
+import { preserveEnv } from "../../support/process";
 import { SILENT } from "../../support/tables";
 
 const NOW = Date.parse("2027-01-06T15:00:00Z");
-const saved = { ...process.env };
+
+preserveEnv();
 
 beforeEach(() => {
   process.env.RATE_LIMIT_HMAC_KEY = "fictional-rate-limit-key";
@@ -22,7 +24,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  process.env = { ...saved };
   mock.restoreAll();
 });
 

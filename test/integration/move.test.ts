@@ -1,24 +1,21 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { readExport } from "../../medplum/importer/source";
-import { runCommandLine } from "../../medplum/operator/commands";
-import { startEmptyServer } from "../support/medplum";
+import { requirePinnedMedplum, startEmptyServer } from "../support/medplum";
+import { runOperatorCli } from "../support/operator";
+import { adoptEnvFile, preserveEnv, tempDir } from "../support/process";
 
 /* The rehearsal of the move, on the pinned server and with the commands of its operator: a new
    project, the definitions, an export brought over twice and compared, and the portal opened. One
    export is a fictional practice of a real one's size. The other comes out of the former portal's
    own database, built once more from the commit that last had it. */
 
-const { MEDPLUM_TEST_BASE_URL, WGI_FORMER_DATABASE_SERVER: databaseServer } = process.env;
-if (MEDPLUM_TEST_BASE_URL === undefined) {
-  throw new Error("MEDPLUM_TEST_BASE_URL must name the pinned Medplum server");
-}
+requirePinnedMedplum();
+const databaseServer = process.env.WGI_FORMER_DATABASE_SERVER;
 if (databaseServer === undefined) {
   throw new Error("WGI_FORMER_DATABASE_SERVER must name a disposable PostgreSQL on this machine");
 }
@@ -42,56 +39,37 @@ const EXPORTS = {
   },
 };
 
-const made = new Set<string>();
-const set = (name: string, value: string | undefined) => {
-  process.env[name] = value;
-  made.add(name);
-};
-
 async function run(...args: readonly string[]): Promise<string> {
-  const lines: string[] = [];
-  const isDone = await runCommandLine(args, (line) => {
-    lines.push(line);
-  });
-  const text = lines.join("\n");
+  const { isDone, text } = await runOperatorCli(...args);
   assert.equal(isDone, true, `${args[0]}: ${text}`);
   return text;
 }
 
-/** Settings a command wrote to a file, taken over by this process. */
-function adopt(file: string): void {
-  for (const line of readFileSync(file, "utf8").trim().split("\n")) {
-    const [name, value] = line.split("=");
-    set(name, value);
-  }
-}
-
 void describe("the move from the former portal, rehearsed", () => {
-  let folder: string;
-
-  before(() => {
-    folder = mkdtempSync(join(tmpdir(), "wgi-move-"));
-  });
-  after(() => {
-    rmSync(folder, { recursive: true });
-    for (const name of made) Reflect.deleteProperty(process.env, name);
-  });
+  const folder = tempDir("wgi-move-");
+  preserveEnv(after);
 
   for (const [index, [name, write]] of Object.entries(EXPORTS).entries()) {
     void it(`brings over ${name}, and opens`, async () => {
       const own = join(folder, `export-${index}`);
       write(own);
       await startEmptyServer();
-      set("APP_ENV", "development");
-      set("MEDPLUM_OPERATOR_EMAIL", process.env.MEDPLUM_TEST_ADMIN_EMAIL);
-      set("MEDPLUM_OPERATOR_PASSWORD", process.env.MEDPLUM_TEST_ADMIN_PASSWORD);
-      set("MEDPLUM_PROJECT_ID", await run("new-project", "--name", `Fictional move ${index}`));
+      Object.assign(process.env, {
+        APP_ENV: "development",
+        MEDPLUM_OPERATOR_EMAIL: process.env.MEDPLUM_TEST_ADMIN_EMAIL,
+        MEDPLUM_OPERATOR_PASSWORD: process.env.MEDPLUM_TEST_ADMIN_PASSWORD,
+      });
+      process.env.MEDPLUM_PROJECT_ID = await run(
+        "new-project",
+        "--name",
+        `Fictional move ${index}`,
+      );
       const deployed = join(folder, `deployed-${index}`);
       await run("deploy", "--credentials", deployed);
-      adopt(deployed);
+      adoptEnvFile(deployed);
       const granted = join(folder, `granted-${index}`);
       await run("grant", "importer", "--credentials", granted);
-      adopt(granted);
+      adoptEnvFile(granted);
 
       const said = [
         await run("inspect", own),

@@ -4,7 +4,7 @@ import { registerHooks } from "node:module";
    the code under test afterwards with `await import(...)`, so that it gets this browser and not
    the live request Next.js would need. */
 
-export interface Browser {
+interface Browser {
   readonly cookies: Map<string, string>;
   /** Request headers, lower-cased names. */
   readonly headers: Map<string, string>;

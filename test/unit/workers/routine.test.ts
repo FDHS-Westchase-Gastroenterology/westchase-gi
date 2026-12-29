@@ -8,9 +8,12 @@ import { openMailSink } from "../../support/mail-sink";
 import type { MailSink } from "../../support/mail-sink";
 import { setClock, startPractice } from "../../support/practice";
 import type { TestPractice } from "../../support/practice";
+import { preserveEnv } from "../../support/process";
 import { listRecipients, receiveRequest } from "../../support/requests";
 
 /* The worker that runs on a schedule: what each of its jobs does, and what it says about it. */
+
+preserveEnv();
 
 void describe("the routine worker", () => {
   let practice: TestPractice;
@@ -30,7 +33,6 @@ void describe("the routine worker", () => {
   });
   afterEach(async () => {
     mock.restoreAll();
-    Reflect.deleteProperty(process.env, "PORTAL_BASE_URL");
     await sink.close();
   });
 

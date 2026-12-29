@@ -5,10 +5,9 @@ import { fromTask, toTask } from "@/domains/requests/server/request-task";
 import type { RequestRecord } from "@/domains/requests/server/request-task";
 import { readRequestWorklist } from "@/domains/requests/server/worklist";
 import type { WorklistQuery } from "@/domains/requests/server/worklist";
-import { SYSTEM } from "@/platform/medplum/names";
 import type { FhirReader } from "@/platform/medplum/search";
 
-import { failing, startMedplum } from "../../support/medplum";
+import { auditEvents, failing, startMedplum } from "../../support/medplum";
 import type { TestMedplum, TestStaff } from "../../support/medplum";
 import { receiveRequest, takeRequest } from "../../support/requests";
 
@@ -264,7 +263,7 @@ void describe("searching the worklist", () => {
   void it("shows no part of a list it could not read, or could not account for", async () => {
     await takeRequest(robin);
     await page();
-    const events = await medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|access` });
+    const events = await auditEvents(medplum, "access");
     assert.equal(events.at(0)?.subtype?.at(0)?.code, "requests.list");
     medplum.interfere(
       failing(async (request) => (await request.clone().text()).includes("requests.list"), 500),
