@@ -22,15 +22,25 @@ const NOTICES = {
 
 export function LoginScreen({
   notice,
+  preview = false,
 }: Readonly<{
+  preview?: boolean;
   /** Why the visitor landed here, when they did not come to sign in. */
   notice: keyof typeof NOTICES | null;
 }>) {
   return (
     <AuthCard
       title="Staff sign in"
-      description="For practice staff only. Patient tools are on the main site."
-      footer="Trouble signing in? Ask your portal administrator."
+      description={
+        preview
+          ? "Preview with fictional data. Do not enter real patient information."
+          : "For practice staff only. Patient tools are on the main site."
+      }
+      footer={
+        preview
+          ? "Changes are temporary and can reset between requests."
+          : "Trouble signing in? Ask your portal administrator."
+      }
     >
       {notice === null ? null : (
         <p
@@ -40,7 +50,7 @@ export function LoginScreen({
           {NOTICES[notice]}
         </p>
       )}
-      <LoginForm />
+      <LoginForm preview={preview} />
     </AuthCard>
   );
 }

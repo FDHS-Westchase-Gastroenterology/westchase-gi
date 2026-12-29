@@ -5,6 +5,7 @@ import { setTimeout as wait } from "node:timers/promises";
 
 import { z } from "zod";
 
+import { isVercelPreview } from "@/platform/preview/environment";
 import { open, seal } from "@/platform/store/sealed";
 import { table } from "@/platform/store/stores";
 import { isLive, secondsAt, StoreUnavailable } from "@/platform/store/table";
@@ -13,6 +14,7 @@ import type { Item, ItemTable } from "@/platform/store/table";
 import { PortalUnavailableError } from "./availability";
 import { refreshTokens, revokeSignIn } from "./identity-provider";
 import type { TokenPair } from "./identity-provider";
+import { readPreviewSession } from "./preview";
 
 /* Finished sign-ins, one item each. The browser holds a random handle; the item is filed under
    the handle's hash and holds Medplum's tokens sealed, so neither the table nor the cookie alone
@@ -143,6 +145,7 @@ export async function readSession(
   handle: string,
   { items = table("sessions"), now = Date.now }: Options = {},
 ): Promise<PortalSession | null> {
+  if (isVercelPreview()) return readPreviewSession(handle, now());
   const key = keyOf(handle);
   try {
     const found = await items.get(key);
@@ -175,6 +178,7 @@ export async function closeSession(
   handle: string,
   { items = table("sessions") }: Options = {},
 ): Promise<void> {
+  if (isVercelPreview()) return;
   const key = keyOf(handle);
   const item = await items.get(key);
   await items.remove(key);

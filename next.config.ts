@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 import { portalPolicy } from "./src/platform/http/portal-policy";
+import { isVercelPreview } from "./src/platform/preview/environment";
 
 // Legacy URL map: now that the real domain is cut over, every indexed path from
 // The practice's previous site gets a permanent redirect (including the old
@@ -133,7 +134,9 @@ const nextConfig: NextConfig = {
   },
   // The flyer files are read from disk at request time: the page checks
   // Which exist, and the asset and zip routes stream them.
+  outputFileTracingExcludes: isVercelPreview() ? {} : { "/*": ["./build/preview/**/*"] },
   outputFileTracingIncludes: {
+    ...(isVercelPreview() ? { "/*": ["./build/preview/**/*"] } : {}),
     "/admin/review-flyers": ["./private/review-flyers/**/*"],
     "/admin/review-flyers/assets/*": ["./private/review-flyers/**/*"],
     "/admin/review-flyers/zip/*": ["./private/review-flyers/**/*"],

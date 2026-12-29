@@ -29,6 +29,7 @@ infra
 
 # Dependencies and build output
 **/node_modules
+build/preview
 .next
 .next-*
 *.tsbuildinfo

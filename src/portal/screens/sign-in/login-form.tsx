@@ -23,7 +23,7 @@ function pressTick() {
   }
 }
 
-export function LoginForm() {
+export function LoginForm({ preview = false }: Readonly<{ preview?: boolean }>) {
   const [mode, setMode] = useState<"sign-in" | "recovery">("sign-in");
   const [email, setEmail] = useState("");
   const [state, formAction, pending] = useActionState(loginAction, null);
@@ -46,10 +46,10 @@ export function LoginForm() {
     <form action={formAction} className="mt-7">
       <FieldGroup>
         <Field name="email" invalid={hasError} disabled={pending}>
-          <FieldLabel>Email</FieldLabel>
+          <FieldLabel>{preview ? "Username" : "Email"}</FieldLabel>
           <Input
-            type="email"
-            inputMode="email"
+            type={preview ? "text" : "email"}
+            inputMode={preview ? "text" : "email"}
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}
@@ -63,14 +63,16 @@ export function LoginForm() {
         <Field name="password" invalid={hasError} disabled={pending}>
           <div className="flex flex-wrap items-center justify-between gap-x-4">
             <FieldLabel>Password</FieldLabel>
-            <PlainButton
-              onClick={() => {
-                setMode("recovery");
-              }}
-              className="-mx-2 inline-flex min-h-11 shrink-0 items-center justify-center rounded-[var(--radius)] px-2 py-2 text-sm font-bold text-[var(--color-teal-ink)] underline underline-offset-2 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] active:bg-[var(--color-teal-ink)]/14 motion-reduce:transition-none motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-teal-ink)]/8"
-            >
-              Forgot password?
-            </PlainButton>
+            {preview ? null : (
+              <PlainButton
+                onClick={() => {
+                  setMode("recovery");
+                }}
+                className="-mx-2 inline-flex min-h-11 shrink-0 items-center justify-center rounded-[var(--radius)] px-2 py-2 text-sm font-bold text-[var(--color-teal-ink)] underline underline-offset-2 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] active:bg-[var(--color-teal-ink)]/14 motion-reduce:transition-none motion-reduce:active:scale-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--color-teal-ink)]/8"
+              >
+                Forgot password?
+              </PlainButton>
+            )}
           </div>
           <PasswordInput autoComplete="current-password" required>
             <PasswordInputControl />

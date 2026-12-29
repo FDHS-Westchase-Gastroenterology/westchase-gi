@@ -9,6 +9,7 @@
     "dev": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs scripts/dev/main.ts",
     "demo:data": "node --import ./test/register.mjs scripts/demo-data-cli.mjs",
     "dev:mission": "node scripts/dev-mission.mjs",
+    "prebuild": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs scripts/dev/preview.ts",
     "build": "next build",
     "build:workers": "node scripts/build-workers.mjs",
     "start": "next start",
