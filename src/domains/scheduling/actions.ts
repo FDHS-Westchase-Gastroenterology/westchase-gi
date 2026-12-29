@@ -25,8 +25,7 @@ import type {
   SchedulingSettingsCommandInput,
   SettingsCommandOutcome,
 } from "./contract/settings-contracts";
-import { saveWeekProvider } from "./server/calendar/week-provider";
-import { readProviderTypes } from "./server/practice";
+import { readProviderTypes, saveWeekProvider } from "./server/calendar/week-provider";
 import { executeSchedulingSettingsCommand } from "./server/settings/command";
 import { executeDayHoursCommand, undoDayHoursChange } from "./server/settings/day-hours";
 import { readDayHours } from "./server/settings/day-hours-read";

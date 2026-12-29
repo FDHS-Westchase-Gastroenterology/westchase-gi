@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 
 import { readDay, readWeek } from "@/domains/scheduling/server/calendar/grid";
 import { readMonthSummary } from "@/domains/scheduling/server/calendar/month";
-import { readWeekProvider } from "@/domains/scheduling/server/calendar/week-provider";
-import { readProviderChoices } from "@/domains/scheduling/server/practice";
+import {
+  readProviderChoices,
+  readWeekProvider,
+} from "@/domains/scheduling/server/calendar/week-provider";
 import { requireRole } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
 import {

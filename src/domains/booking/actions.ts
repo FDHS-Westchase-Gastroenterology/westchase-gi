@@ -6,7 +6,7 @@ import type { RequestLocation } from "@/domains/practice/request-locations";
 import type { SchedulingFailureCode } from "@/domains/scheduling/contract/commands";
 import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
 import { readMonthAvailability } from "@/domains/scheduling/server/calendar/month";
-import { readTypeChoices } from "@/domains/scheduling/server/practice";
+import { readTypeChoices } from "@/domains/scheduling/server/calendar/week-provider";
 import { requireRole } from "@/platform/session/auth";
 
 import { defaultTypeId } from "./contract";

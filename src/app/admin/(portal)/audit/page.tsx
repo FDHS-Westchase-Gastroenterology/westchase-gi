@@ -5,7 +5,7 @@ import {
 } from "@/domains/activity/contract/activity-contracts";
 import type { ActivityUrlFilters } from "@/domains/activity/contract/activity-contracts";
 import { readActivity } from "@/domains/activity/server/activity";
-import { readProviderChoices } from "@/domains/scheduling/server/practice";
+import { readProviderChoices } from "@/domains/scheduling/server/calendar/week-provider";
 import { requireRole } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
 import { initialsOf } from "@/platform/text/names";

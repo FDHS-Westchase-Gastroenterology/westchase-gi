@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { CaseKind } from "@/domains/activity/contract/recovery";
 import { fromTask } from "@/domains/requests/server/request-task";
 import type { StoredRequest } from "@/domains/requests/server/request-task";
 import { heldBy } from "@/domains/scheduling/server/discovery";
@@ -25,9 +26,14 @@ import { overlaps } from "@/platform/time/intervals";
 import type { Span } from "@/platform/time/intervals";
 import { practiceDate } from "@/platform/time/week-calendar";
 
-import type { Finding } from "./recovery";
-
 /* Calendar consistency and audit/receipt evidence checks for the reconciliation job. */
+
+export interface Finding {
+  readonly kind: CaseKind;
+  readonly about: readonly string[];
+  readonly day?: string | null;
+  readonly change?: { readonly handle: string; readonly family: string; readonly from: string };
+}
 
 const refOf = ({ resourceType, id }: Stored<Resource>) => `${resourceType}/${id}`;
 

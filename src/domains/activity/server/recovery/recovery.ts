@@ -1,13 +1,12 @@
 import "server-only";
 
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
-import { CASE_KINDS, isReviewed } from "@/domains/activity/contract/recovery";
+import { isReviewed } from "@/domains/activity/contract/recovery";
 import type {
-  CaseKind,
   RecoveryEntry,
   RecoveryLink,
   RecoveryList,
@@ -20,19 +19,7 @@ import { isLeftOpen, readOpenChanges } from "@/domains/website/server/maintainer
 import { answerWithCode, failed, refuse } from "@/platform/medplum/command";
 import { intentOf } from "@/platform/medplum/command-signature";
 import { logFailure, MedplumFailure } from "@/platform/medplum/failure";
-import { extensionsOf, identifierIn, idFrom, recordCode, refTo } from "@/platform/medplum/fhir";
-import type { Basic, Stored } from "@/platform/medplum/fhir";
-import { extensionUrl, IDENTIFIER, RECORD, SYSTEM } from "@/platform/medplum/names";
-import {
-  code,
-  fields,
-  instant,
-  native,
-  orNull,
-  text,
-  whole,
-} from "@/platform/medplum/record-fields";
-import type { Field, RecordOf } from "@/platform/medplum/record-fields";
+import { RECORD, SYSTEM } from "@/platform/medplum/names";
 import { token } from "@/platform/medplum/search";
 import type { FhirReader } from "@/platform/medplum/search";
 import { answerRead } from "@/platform/session/answer-read";
@@ -40,75 +27,11 @@ import { assertAdmin } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
 import { DAY_MS, MINUTE_MS } from "@/platform/time/practice-clock";
 
+import { fromCase, readCases, toCase } from "./sweep";
+import type { StoredCase } from "./sweep";
+
 /* Recovery cases opened by reconciliation, plus overdue account and website changes awaiting
    external systems. */
-
-export interface Finding {
-  readonly kind: CaseKind;
-  readonly about: readonly string[];
-  readonly day?: string | null;
-  readonly change?: { readonly handle: string; readonly family: string; readonly from: string };
-}
-
-const aboutField: Field<readonly string[]> = {
-  names: ["case-about"],
-  schema: z.array(z.string()).readonly(),
-  write: (references) =>
-    references.map((one) => ({
-      url: extensionUrl("case-about"),
-      valueReference: { reference: one },
-    })),
-  read: (record) => extensionsOf(record, "case-about").map((one) => one.valueReference?.reference),
-};
-
-const caseFields = fields({
-  kind: code("case-kind", z.enum(CASE_KINDS)),
-  state: code("case-state", z.enum(["closed", "open"])),
-  about: aboutField,
-  day: orNull(text("case-day", z.string())),
-  handle: orNull(text("case-handle", z.string())),
-  family: orNull(code("command-family", z.string())),
-  from: orNull(text("case-from", z.string())),
-  reference: text("case-reference", z.string().min(1)),
-  foundAt: instant("found-at"),
-  closedAt: orNull(instant("closed-at")),
-  closedBy: native(z.string().nullable()),
-  finding: native(z.string().min(1)),
-});
-type RecoveryCase = RecordOf<typeof caseFields>;
-export type StoredCase = RecoveryCase & { readonly id: string; readonly record: Stored<Basic> };
-
-/** The same trouble always has the same name, however often it is found. */
-export const findingName = ({ kind, about, change }: Finding): string =>
-  createHash("sha256")
-    .update([kind, change?.handle ?? "", ...about.toSorted()].join("\n"))
-    .digest("hex");
-
-export const toCase = (found: RecoveryCase, current?: Stored<Basic>): Basic => ({
-  ...current,
-  resourceType: "Basic",
-  code: recordCode(RECORD.recoveryCase),
-  identifier: [{ system: IDENTIFIER.finding, value: found.finding }],
-  ...(found.closedBy === null ? {} : { author: refTo("Practitioner", found.closedBy) }),
-  extension: caseFields.write(found, current),
-});
-
-const fromCase = (record: Stored<Basic>): StoredCase => ({
-  id: record.id,
-  record,
-  ...whole(caseFields.schema, {
-    ...caseFields.read(record),
-    closedBy: idFrom(record.author, "Practitioner"),
-    finding: identifierIn(record.identifier, IDENTIFIER.finding),
-  }),
-});
-
-export async function readCases(reader: FhirReader): Promise<readonly StoredCase[]> {
-  const { matches } = await reader.all("Basic", {
-    code: token(SYSTEM.record, RECORD.recoveryCase),
-  });
-  return matches.map((record) => fromCase(record));
-}
 
 /** The account worker runs every minute, so a change this old is not on its way any more. */
 const OVERDUE_MS = 10 * MINUTE_MS;
