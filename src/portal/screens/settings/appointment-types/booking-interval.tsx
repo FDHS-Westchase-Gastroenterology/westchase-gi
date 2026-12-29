@@ -4,7 +4,7 @@ import { SegmentedControl } from "@/design/ui/segmented-control";
 import type { SegmentedControlOption } from "@/design/ui/segmented-control";
 import type { SchedulingSettings } from "@/domains/scheduling/contract/settings-contracts";
 import { clockMarks, intervalEvery } from "@/domains/scheduling/hours";
-import { useServerValue } from "@/portal/screens/settings/shared/settings-hooks";
+import { useOptimisticValue } from "@/portal/screens/settings/shared/settings-hooks";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 /* The practice clock: the marks an opening may start on, counted from
@@ -42,31 +42,29 @@ export function BookingIntervalBand({
   canEdit: boolean;
   send: SettingsSend;
 }>) {
-  /* The choice moves at once; the server's answer replaces it when the
-     practice's version moves on, or puts it back when the save fails. */
-  const [saved, setSaved] = useServerValue(practice.bookingIntervalMinutes, practice.version);
+  const [saved, applySaved] = useOptimisticValue(practice.bookingIntervalMinutes, practice.version);
 
   function choose(minutes: number) {
     if (minutes === saved) return;
     const previous = saved;
-    setSaved(minutes);
     const command = {
       kind: "set_booking_interval",
       id: practice.id,
       expectedVersion: practice.version,
     } as const;
-    void send(
-      { ...command, minutes },
-      {
-        undo: {
-          headline: `Openings start ${clockMarks(minutes)}`,
-          detail: "Booked appointments keep their times.",
-          inverse: { ...command, minutes: previous },
-          slot: "booking-interval",
+    applySaved(minutes, async () => {
+      const outcome = await send(
+        { ...command, minutes },
+        {
+          undo: {
+            headline: `Openings start ${clockMarks(minutes)}`,
+            detail: "Booked appointments keep their times.",
+            inverse: { ...command, minutes: previous },
+            slot: "booking-interval",
+          },
         },
-      },
-    ).then((outcome) => {
-      if (!outcome.ok) setSaved(practice.bookingIntervalMinutes);
+      );
+      return outcome.ok;
     });
   }
 

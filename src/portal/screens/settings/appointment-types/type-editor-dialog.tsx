@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import { Check } from "@/design/icons";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { OptionSelect } from "@/design/ui/select";
 import { Textarea } from "@/design/ui/textarea";
@@ -14,8 +13,13 @@ import type {
   SettingsType,
 } from "@/domains/scheduling/contract/settings-contracts";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
-import { EditorSheet, TextField } from "@/portal/screens/settings/shared/settings-dialog";
+import {
+  EditorSheet,
+  PillToggleGroup,
+  TextField,
+} from "@/portal/screens/settings/shared/settings-dialog";
 import { useLeaveAddress } from "@/portal/screens/settings/shared/settings-hooks";
+import { includeValue } from "@/portal/screens/settings/shared/settings-model";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 /* Add or edit an appointment type (issue #352, Figma St3). The header's Add
@@ -26,12 +30,6 @@ import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings
 
 const LENGTHS = [10, 15, 20, 30, 40, 45, 60, 75, 90, 120] as const;
 const EXTRAS = [0, 5, 10, 15, 20, 30, 45, 60] as const;
-
-function withValue(choices: readonly number[], value: number): number[] {
-  return choices.some((choice) => choice === value)
-    ? [...choices]
-    : [...choices, value].toSorted((a, b) => a - b);
-}
 
 const ICON_NAMES = {
   "user-plus": "New patient",
@@ -78,7 +76,7 @@ export function TypeEditorDialog({
       <Field>
         <FieldLabel>{label}</FieldLabel>
         <OptionSelect
-          items={withValue(choices, value).map((minutes) => ({
+          items={includeValue(choices, value).map((minutes) => ({
             value: String(minutes),
             label: minutes === 0 ? "None" : `${String(minutes)} min`,
           }))}
@@ -199,19 +197,7 @@ export function TypeEditorDialog({
         </Field>
         <Field>
           <FieldLabel>Seen by</FieldLabel>
-          <ToggleGroup
-            multiple
-            value={[...providerIds]}
-            className="flex-wrap"
-            onValueChange={setProviderIds}
-          >
-            {providers.map((provider) => (
-              <Toggle key={provider.id} value={provider.id} className="settings-type-pill">
-                <Check aria-hidden="true" className="settings-type-pill-check size-3.5" />
-                {provider.name}
-              </Toggle>
-            ))}
-          </ToggleGroup>
+          <PillToggleGroup items={providers} value={providerIds} onChange={setProviderIds} />
         </Field>
       </FieldGroup>
     </EditorSheet>

@@ -1,8 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { cn } from "cn";
+import { useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
+import { Check } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import {
   AlertDialog,
@@ -16,15 +18,14 @@ import {
 } from "@/design/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
+import { Toggle, ToggleGroup } from "@/design/ui/toggle-group";
 import { PortalDialogContent, PortalQuestionContent } from "@/portal/parts/shell/portal-dialog";
+
+import { useSubmitGuard } from "./settings-hooks";
 
 /* Settings window modals and form controls: plain modals (`FormDialog`,
    `ConfirmDialog`), glass sheets (`SettingsSheet`, `EditorSheet`), inline
-   notice (`SettingsError`), and labeled text inputs (`TextField`).
-
-   A screen mounts one to open it. Closed by its own buttons or Escape it
-   animates away first and then says so through `onClose`, which unmounts
-   it; focus opens on the control that carries `data-initial-focus`. */
+   notice (`SettingsError`), and labeled text inputs (`TextField`, `EmailField`). */
 
 /** What went wrong with a change, said beside it. */
 export function SettingsError({ message }: Readonly<{ message: string | null }>) {
@@ -35,16 +36,7 @@ export function SettingsError({ message }: Readonly<{ message: string | null }>)
   );
 }
 
-/** A labeled line of text in a Settings dialog. An `error` takes the description's place and marks
-    the line; `invalid` marks it alone. */
-export function TextField({
-  label,
-  error = null,
-  invalid = error !== null,
-  description,
-  onChange,
-  ...input
-}: Readonly<
+type TextFieldProps = Readonly<
   Omit<ComponentProps<typeof Input>, "onChange"> & {
     label: ReactNode;
     error?: string | null;
@@ -52,7 +44,17 @@ export function TextField({
     description?: ReactNode;
     onChange: (value: string) => void;
   }
->) {
+>;
+
+/** A labeled line of text in a Settings dialog. */
+export function TextField({
+  label,
+  error = null,
+  invalid = error !== null,
+  description,
+  onChange,
+  ...input
+}: TextFieldProps) {
   return (
     <Field invalid={invalid}>
       <FieldLabel>{label}</FieldLabel>
@@ -63,6 +65,47 @@ export function TextField({
         <FieldDescription>{description}</FieldDescription>
       ) : null}
     </Field>
+  );
+}
+
+/** Multi-select pill toggles with checkmarks. */
+export function PillToggleGroup({
+  items,
+  value,
+  disabled = false,
+  ariaLabelledBy,
+  onChange,
+}: Readonly<{
+  items: readonly Readonly<{
+    readonly id: string;
+    readonly name: string;
+    readonly retired?: boolean;
+  }>[];
+  value: readonly string[];
+  disabled?: boolean;
+  ariaLabelledBy?: string;
+  onChange: (next: readonly string[]) => void;
+}>) {
+  return (
+    <ToggleGroup
+      multiple
+      value={[...value]}
+      disabled={disabled}
+      aria-labelledby={ariaLabelledBy}
+      className="flex-wrap"
+      onValueChange={onChange}
+    >
+      {items.map((item) => (
+        <Toggle
+          key={item.id}
+          value={item.id}
+          className={cn("settings-type-pill", item.retired === true && "is-retired")}
+        >
+          <Check aria-hidden="true" className="settings-type-pill-check size-3.5" />
+          {item.name}
+        </Toggle>
+      ))}
+    </ToggleGroup>
   );
 }
 
@@ -120,12 +163,22 @@ export function FormDialog({
   title,
   lead,
   submitLabel,
+  busyLabel,
+  onSubmit,
   children,
   ...modal
-}: ModalFormProps & Readonly<{ title: string; lead: ReactNode; submitLabel: string }>) {
-  const { busy } = modal;
+}: Omit<ModalFormProps, "busy" | "onSubmit" | "children"> &
+  Readonly<{
+    title: string;
+    lead: ReactNode;
+    submitLabel: string;
+    busyLabel: string;
+    onSubmit: () => Promise<void>;
+    children: (busy: boolean) => ReactNode;
+  }>) {
+  const { busy, submit } = useSubmitGuard(true, onSubmit);
   return (
-    <ModalForm {...modal}>
+    <ModalForm {...modal} busy={busy} onSubmit={submit}>
       <div className="portal-confirm-dialog-body">
         <div className="portal-confirm-dialog-heading">
           <div>
@@ -136,14 +189,14 @@ export function FormDialog({
             Close
           </DialogClose>
         </div>
-        {children}
+        {children(busy)}
       </div>
       <div className="portal-confirm-dialog-actions">
         <DialogClose disabled={busy} render={<Button variant="outline" />}>
           Cancel
         </DialogClose>
         <Button type="submit" disabled={busy}>
-          {submitLabel}
+          {busy ? busyLabel : submitLabel}
         </Button>
       </div>
     </ModalForm>
@@ -174,7 +227,6 @@ export function ConfirmDialog({
   const [open, setOpen] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  /* A refusal keeps the question open, with the reason beside it. */
   async function run() {
     setError(null);
     let refusal: string | null;
@@ -246,8 +298,6 @@ export function SettingsSheet({
   );
 }
 
-/** A sheet that edits one thing. It is busy until `onSubmit` settles, and stays open either way:
-    whoever opened it closes it once the change is saved, or says inside it what was refused. */
 export function EditorSheet({
   valid,
   submitLabel,
@@ -261,31 +311,15 @@ export function EditorSheet({
     submitLabel: string;
     busyLabel?: string;
     onSubmit: () => Promise<void>;
-    /** Set on a second step: goes back to the first, where Cancel would close the sheet. */
     onBack?: (() => void) | undefined;
   }>) {
-  const [busy, setBusy] = useState(false);
-  const busyRef = useRef(false);
-
-  async function submit() {
-    if (!valid || busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    try {
-      await onSubmit();
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  }
+  const { busy, submit } = useSubmitGuard(valid, onSubmit);
 
   return (
     <SettingsSheet
       {...sheet}
       busy={busy}
-      onSubmit={() => {
-        void submit();
-      }}
+      onSubmit={submit}
       footer={
         <>
           {onBack === undefined ? (

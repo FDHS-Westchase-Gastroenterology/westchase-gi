@@ -18,7 +18,7 @@ import { initialsOf } from "@/platform/text/names";
 import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
 import { NeedsNewTime } from "@/portal/screens/settings/shared/needs-new-time";
 import { RetireDialog } from "@/portal/screens/settings/shared/retire-dialog";
-import { SettingsHeader } from "@/portal/screens/settings/shared/settings-header";
+import { AvatarStack, SettingsPane } from "@/portal/screens/settings/shared/settings-header";
 import { hoursOn } from "@/portal/screens/settings/shared/settings-model";
 import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
@@ -28,28 +28,11 @@ import { LocationEditorDialog } from "./location-editor-dialog";
 
 import "@/portal/screens/settings/settings.css";
 
-/* Settings › Locations (issue #352, Figma St5): the practice's offices, a
-   card per office with its address, a map picture that opens the place in
-   Maps, the hours it is open, the providers who work there and the days it
-   is closed. Office hours lead: changing them moves the hours of the
-   providers who work there to match. Staff read it; admins edit an office,
-   close days, and retire or restore an office, each change applied as it is
-   made. */
-
-/** "Mon–Fri · 8:00 AM – 5:00 PM", days with the same hours grouped. */
-function officeHours(hours: SettingsLocation["hours"]): string {
-  if (hours.length === 0) return "Not set";
-  return hoursByDays(hours, " · ");
-}
-
-function addressOf(location: Readonly<SettingsLocation>): string {
-  const { street, city, region, postal } = location;
+function addressOf({ street, city, region, postal }: Readonly<SettingsLocation>): string {
   if (street === null || city === null) return "No address yet";
   return `${street}, ${city}, ${region ?? ""} ${postal ?? ""}`.trim();
 }
 
-/** Who works here, in the providers' order, each named the way lists name them, with the
-    days they are here when that is fewer than the office's: "Dr. Chang (Tuesdays)". */
 function providersHere(
   location: Readonly<SettingsLocation>,
   providers: readonly SettingsProvider[],
@@ -75,34 +58,6 @@ function providersHere(
       },
     ];
   });
-}
-
-function RetireOfficeDialog({
-  location,
-  send,
-  onClose,
-}: Readonly<{
-  location: SettingsLocation;
-  send: SettingsSend;
-  onClose: () => void;
-}>) {
-  const place = placeName(location);
-
-  async function retire() {
-    const outcome = await send(
-      { kind: "retire_location", id: location.id, expectedVersion: location.detailsVersion },
-      { quiet: true },
-    );
-    if (outcome.ok) toast.success(`${place} is retired`);
-    return outcome;
-  }
-
-  return (
-    <RetireDialog what="office" name={place} retire={retire} onClose={onClose}>
-      {place} leaves the schedule and can&apos;t be booked. Every provider&apos;s hours there end
-      today; their hours at other offices stay.
-    </RetireDialog>
-  );
 }
 
 function LocationCard({
@@ -178,7 +133,9 @@ function LocationCard({
       )}
       <div className="settings-location-row">
         <span className="settings-location-label">Office hours</span>
-        <span className="settings-location-value">{officeHours(location.hours)}</span>
+        <span className="settings-location-value">
+          {location.hours.length === 0 ? "Not set" : hoursByDays(location.hours, " · ")}
+        </span>
       </div>
       <div className="settings-location-row">
         <span className="settings-location-label">Providers here</span>
@@ -186,13 +143,7 @@ function LocationCard({
           <span className="settings-location-value">None yet</span>
         ) : (
           <span className="flex min-w-0 items-center justify-end gap-2.5">
-            <span aria-hidden="true" className="flex shrink-0">
-              {staff.slice(0, 4).map((provider) => (
-                <span key={provider.id} className="settings-location-avatar">
-                  {provider.initials}
-                </span>
-              ))}
-            </span>
+            <AvatarStack items={staff} className="settings-location-avatar" />
             <span className="text-end text-[0.8125rem] text-(--wgi-muted-ink)">
               {staff.map((provider) => provider.label).join(", ")}
             </span>
@@ -212,10 +163,7 @@ function LocationCard({
 export function LocationsScreen({
   settings,
   editingId,
-}: Readonly<{
-  settings: SchedulingSettings;
-  editingId: string | null;
-}>) {
+}: Readonly<{ settings: SchedulingSettings; editingId: string | null }>) {
   const send = useSettingsCommand();
   const { locations, retiredLocations, canEdit } = settings;
   const [retiring, setRetiring] = useState<SettingsLocation | null>(null);
@@ -224,75 +172,87 @@ export function LocationsScreen({
     editingId === null ? undefined : locations.find((location) => location.id === editingId);
 
   return (
-    <>
-      <SettingsHeader title="Locations" />
-      <div className="wgi-settings mt-6 flex flex-col gap-3.5">
-        <div className="settings-locations">
-          {locations.map((location) => (
-            <LocationCard
-              key={location.id}
-              location={location}
-              settings={settings}
-              send={send}
-              onRetire={() => {
-                setRetiring(location);
-              }}
-            />
-          ))}
-        </div>
-        {locations.length === 0 ? (
-          <p className="text-[0.8125rem] text-(--wgi-muted-ink)">No offices yet.</p>
-        ) : null}
-        {retiredLocations.length === 0 ? null : (
-          <section aria-labelledby="retired-offices" className="settings-retired">
-            <h2 id="retired-offices" className="settings-section-title">
-              Retired offices
-            </h2>
-            <ul className="flex flex-col gap-2">
-              {retiredLocations.map((location) => (
-                <li key={location.id} className="settings-time-off-row">
-                  <MapPin aria-hidden="true" className="size-4 shrink-0 text-(--wgi-muted-ink)" />
-                  <span className="grow text-[0.875rem] font-semibold text-(--wgi-name-ink)">
-                    {placeName(location)}
-                  </span>
-                  {canEdit ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={restoring === location.id}
-                      onClick={() => {
-                        setRestoring(location.id);
-                        void send({
-                          kind: "restore_location",
-                          id: location.id,
-                          expectedVersion: location.detailsVersion,
-                        }).finally(() => {
-                          setRestoring(null);
-                        });
-                      }}
-                    >
-                      {restoring === location.id ? "Restoring…" : "Restore"}
-                    </Button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {canEdit && editing !== undefined ? (
-          <LocationEditorDialog key={editing.id} location={editing} send={send} />
-        ) : null}
-        {retiring === null ? null : (
-          <RetireOfficeDialog
-            location={retiring}
+    <SettingsPane title="Locations" className="flex flex-col gap-3.5">
+      <div className="settings-locations">
+        {locations.map((location) => (
+          <LocationCard
+            key={location.id}
+            location={location}
+            settings={settings}
             send={send}
-            onClose={() => {
-              setRetiring(null);
+            onRetire={() => {
+              setRetiring(location);
             }}
           />
-        )}
+        ))}
       </div>
-    </>
+      {locations.length === 0 ? (
+        <p className="text-[0.8125rem] text-(--wgi-muted-ink)">No offices yet.</p>
+      ) : null}
+      {retiredLocations.length === 0 ? null : (
+        <section aria-labelledby="retired-offices" className="settings-retired">
+          <h2 id="retired-offices" className="settings-section-title">
+            Retired offices
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {retiredLocations.map((location) => (
+              <li key={location.id} className="settings-time-off-row">
+                <MapPin aria-hidden="true" className="size-4 shrink-0 text-(--wgi-muted-ink)" />
+                <span className="grow text-[0.875rem] font-semibold text-(--wgi-name-ink)">
+                  {placeName(location)}
+                </span>
+                {canEdit ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={restoring === location.id}
+                    onClick={() => {
+                      setRestoring(location.id);
+                      void send({
+                        kind: "restore_location",
+                        id: location.id,
+                        expectedVersion: location.detailsVersion,
+                      }).finally(() => {
+                        setRestoring(null);
+                      });
+                    }}
+                  >
+                    {restoring === location.id ? "Restoring…" : "Restore"}
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {canEdit && editing !== undefined ? (
+        <LocationEditorDialog key={editing.id} location={editing} send={send} />
+      ) : null}
+      {retiring === null ? null : (
+        <RetireDialog
+          what="office"
+          name={placeName(retiring)}
+          retire={async () => {
+            const outcome = await send(
+              {
+                kind: "retire_location",
+                id: retiring.id,
+                expectedVersion: retiring.detailsVersion,
+              },
+              { quiet: true },
+            );
+            if (outcome.ok) toast.success(`${placeName(retiring)} is retired`);
+            return outcome;
+          }}
+          onClose={() => {
+            setRetiring(null);
+          }}
+        >
+          {placeName(retiring)} leaves the schedule and can&apos;t be booked. Every provider&apos;s
+          hours there end today; their hours at other offices stay.
+        </RetireDialog>
+      )}
+    </SettingsPane>
   );
 }

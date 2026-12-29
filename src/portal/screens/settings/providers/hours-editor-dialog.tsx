@@ -25,7 +25,12 @@ import { addDays, shortDate } from "@/platform/time/week-calendar";
 import { HoursSelects } from "@/portal/screens/settings/shared/hours-selects";
 import { ConflictList } from "@/portal/screens/settings/shared/needs-new-time";
 import { EditorSheet, SettingsError } from "@/portal/screens/settings/shared/settings-dialog";
-import { QUARTERS, appointmentCount } from "@/portal/screens/settings/shared/settings-model";
+import {
+  QUARTERS,
+  appointmentCount,
+  includeValue,
+  needsNewTimeLabel,
+} from "@/portal/screens/settings/shared/settings-model";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 import {
@@ -82,10 +87,12 @@ function startChoices(today: string, startsOn: string) {
 }
 
 function timeChoices(open: number, close: number, current: number, edge: "from" | "until") {
-  const within = QUARTERS.filter((minute) =>
-    edge === "from" ? minute >= open && minute < close : minute > open && minute <= close,
+  return includeValue(
+    QUARTERS.filter((minute) =>
+      edge === "from" ? minute >= open && minute < close : minute > open && minute <= close,
+    ),
+    current,
   );
-  return within.includes(current) ? within : [...within, current].toSorted((a, b) => a - b);
 }
 
 function BlockRow({
@@ -351,10 +358,7 @@ export function HoursEditorDialog({
             startsOn === today
               ? `${provider.name}'s hours changed`
               : `${provider.name}'s hours change on ${shortDate(startsOn)}`,
-          detail:
-            kept === 0
-              ? null
-              : `${appointmentCount(kept)} need${kept === 1 ? "s" : ""} a new time.`,
+          detail: kept === 0 ? null : `${needsNewTimeLabel(kept)}.`,
           inverse: { ...command, hours: before, keepBooked: true },
           slot: `hours:${provider.id}`,
         },

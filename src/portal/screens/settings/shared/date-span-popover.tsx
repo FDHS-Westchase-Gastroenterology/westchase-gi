@@ -11,7 +11,7 @@ import { SpanCalendar } from "@/design/ui/calendar-pickers";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
 import type { SettingsCommand } from "@/domains/scheduling/contract/settings-contracts";
 
-import { appointmentCount, bookedCount, dateRange, isOneDay } from "./settings-model";
+import { bookedCount, dateRange, isOneDay, needsNewTimeLabel } from "./settings-model";
 import type { DateSpan } from "./settings-model";
 import type { SettingsSend } from "./use-settings-command";
 
@@ -100,10 +100,7 @@ export function DateSpanPopover<Draft extends DateSpan>({
       reset(false);
       const covered = outcome.conflicts?.length ?? 0;
       toast.success(added(draft), {
-        description:
-          covered === 0
-            ? undefined
-            : `${appointmentCount(covered)} need${covered === 1 ? "s" : ""} a new time.`,
+        description: covered === 0 ? undefined : `${needsNewTimeLabel(covered)}.`,
       });
     } finally {
       setPending(false);

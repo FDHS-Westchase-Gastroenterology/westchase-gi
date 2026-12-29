@@ -2,7 +2,6 @@
 
 import { toast } from "@ui-sdk/react/toast";
 import { useState } from "react";
-import type { CSSProperties } from "react";
 
 import { Button } from "@/design/ui/button";
 import type {
@@ -15,7 +14,8 @@ import {
   clockRange,
   dayRuns,
   placeName,
-  rulerAt,
+  rulerBarStyle,
+  rulerSpan,
   settingsFailureMessage,
   shortDay,
 } from "@/domains/scheduling/hours";
@@ -29,16 +29,6 @@ import { HoursEditorDialog } from "./hours-editor-dialog";
 import { dayWindows, plannedWeeks, weekOn } from "./providers-model";
 import type { WeekWindow } from "./providers-model";
 
-function rulerSpan(locations: readonly SettingsLocation[]): MinuteSpan {
-  const rows = locations.flatMap((location) => location.hours);
-  const earliest = Math.min(8 * 60, ...rows.map((row) => row.openMinute));
-  const latest = Math.max(18 * 60, ...rows.map((row) => row.closeMinute));
-  return {
-    open: Math.max(0, Math.floor(earliest / 60) * 60 - 60),
-    close: Math.min(24 * 60, Math.ceil(latest / 60) * 60),
-  };
-}
-
 function dayLine(windows: readonly WeekWindow[], locations: readonly SettingsLocation[]) {
   const name = (id: string) => {
     const place = locations.find((location) => location.id === id);
@@ -47,28 +37,11 @@ function dayLine(windows: readonly WeekWindow[], locations: readonly SettingsLoc
   const first = windows.at(0);
   if (first?.followsOffice === true)
     return `${name(first.locationId)} · Office hours, ${clockRange(first.openMinute, first.closeMinute)}`;
-  const oneOffice = windows.every((window) => window.locationId === windows[0]?.locationId);
-  if (oneOffice && windows.length > 0)
-    return `${name(windows[0]?.locationId ?? "")} · ${windows
-      .map((window) => clockRange(window.openMinute, window.closeMinute))
-      .join(", ")}`;
+  if (windows.length > 0 && windows.every((window) => window.locationId === first?.locationId))
+    return `${name(first?.locationId ?? "")} · ${windows.map((w) => clockRange(w.openMinute, w.closeMinute)).join(", ")}`;
   return windows
-    .map(
-      (window) =>
-        `${name(window.locationId)} · ${clockRange(window.openMinute, window.closeMinute)}`,
-    )
+    .map((w) => `${name(w.locationId)} · ${clockRange(w.openMinute, w.closeMinute)}`)
     .join(", ");
-}
-
-/* A provider's weekly hours (issue #352, Figma St1): each working day with
-   its office and its hours in words, beside a bar on the day's span; then
-   any change already planned from a later day, which can be edited or
-   cancelled. Edit hours opens the sheet that sets the whole week from a
-   start date. */
-
-function barStyle(span: Readonly<MinuteSpan>, open: number, close: number): CSSProperties {
-  const left = rulerAt(span, open);
-  return { left: `${String(left)}%`, width: `${String(rulerAt(span, close) - left)}%` };
 }
 
 function WeekTable({
@@ -95,7 +68,7 @@ function WeekTable({
                 <span
                   key={`${window.locationId}-${String(window.openMinute)}`}
                   className="settings-week-bar"
-                  style={barStyle(span, window.openMinute, window.closeMinute)}
+                  style={rulerBarStyle(span, window.openMinute, window.closeMinute)}
                 />
               ))}
             </dd>
@@ -121,19 +94,13 @@ export function WeeklyHours({
   provider,
   settings,
   send,
-}: Readonly<{
-  provider: SettingsProvider;
-  settings: SchedulingSettings;
-  send: SettingsSend;
-}>) {
+}: Readonly<{ provider: SettingsProvider; settings: SchedulingSettings; send: SettingsSend }>) {
   const { locations, today, canEdit } = settings;
   const [editing, setEditing] = useState<Editing | null>(null);
-  const span = rulerSpan(locations);
+  const span = rulerSpan(locations.flatMap((location) => location.hours));
   const current = weekOn(provider.hours, today);
   const planned = plannedWeeks(provider.hours, today);
 
-  /* Cancelling a planned change sets that day's week back to the one before it, which the
-     server then joins to it. */
   function cancelPlanned(from: string) {
     const before = weekOn(provider.hours, addDays(from, -1));
     const command = {

@@ -25,7 +25,7 @@ import {
   TextField,
 } from "@/portal/screens/settings/shared/settings-dialog";
 import { useLeaveAddress } from "@/portal/screens/settings/shared/settings-hooks";
-import { appointmentCount } from "@/portal/screens/settings/shared/settings-model";
+import { appointmentCount, sameSchedule } from "@/portal/screens/settings/shared/settings-model";
 import type {
   SettingsSend,
   SettingsUndo,
@@ -220,18 +220,6 @@ function officeDays(hours: ReadonlyMap<number, DayHours>) {
   });
 }
 
-function sameHours(
-  a: readonly Readonly<{ weekday: number; openMinute: number; closeMinute: number }>[],
-  b: readonly Readonly<{ weekday: number; openMinute: number; closeMinute: number }>[],
-) {
-  const key = (days: typeof a) =>
-    days
-      .map((day) => `${String(day.weekday)}/${String(day.openMinute)}-${String(day.closeMinute)}`)
-      .toSorted()
-      .join(",");
-  return key(a) === key(b);
-}
-
 export function LocationEditorDialog({
   location,
   send,
@@ -251,7 +239,11 @@ export function LocationEditorDialog({
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
   const openDays = officeDays(hours);
-  const hoursChanged = !sameHours(openDays, location.hours);
+  const hoursChanged = !sameSchedule(
+    openDays,
+    location.hours,
+    (day) => `${String(day.weekday)}/${String(day.openMinute)}-${String(day.closeMinute)}`,
+  );
   const valid =
     [address.name, address.street, address.city, address.region].every(
       (value) => value.trim() !== "",

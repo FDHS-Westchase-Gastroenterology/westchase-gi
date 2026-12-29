@@ -46,7 +46,6 @@ export function HoursSelects({
   until: number;
   labels: Readonly<{ from: string; until: string }>;
   choices?: Readonly<{ from: readonly number[]; until: readonly number[] }>;
-  /** Marks the second time when it can't end what the first starts. */
   invalid?: boolean;
   onFrom: (minute: number) => void;
   onUntil: (minute: number) => void;
