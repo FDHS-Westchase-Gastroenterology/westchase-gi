@@ -1,15 +1,12 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
-
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
 import type { AuditAction } from "@/domains/activity/contract/audit-actions";
 import { connectAs } from "@/platform/medplum/clients";
-import { answerCommand } from "@/platform/medplum/command";
+import { commitGuarded } from "@/platform/medplum/command";
 import type { CommandActor, CommandState } from "@/platform/medplum/command";
-import { intentOf } from "@/platform/medplum/command-signature";
 import { logFailure } from "@/platform/medplum/failure";
 import { FhirReader } from "@/platform/medplum/search";
 import type { Actor } from "@/platform/session/auth";
@@ -53,27 +50,27 @@ async function changeOwn({
   details = {},
   make,
 }: OwnChange): Promise<OwnOutcome> {
-  return answerCommand(
-    {
-      identity: "members",
-      family: "own-account",
-      actor,
-      key: randomUUID(),
-      intent: intentOf({ label: "staff-command" }, { id: subject }, details, action),
-      reply: outcomeSchema,
-      allow: (member) => actor.kind === "service" || member !== null,
-      refusals: { forbidden: "refused", conflict: "unavailable" },
-      decide: async (state) => {
-        const made = await make(state);
-        if (made !== "write") return { refuse: made === "already" ? "done" : "refused" };
-        return {
-          answer: "done",
-          audit: { action, effect: "U", about: [`Practitioner/${subject}`], details },
-        };
-      },
+  return commitGuarded({
+    identity: "members",
+    family: "own-account",
+    actor,
+    label: "staff-command",
+    action,
+    input: details,
+    intentSubject: subject,
+    reply: outcomeSchema,
+    allow: (member) => actor.kind === "service" || member !== null,
+    forbidden: "refused",
+    unavailable: "unavailable",
+    decide: async (state) => {
+      const made = await make(state);
+      if (made !== "write") return { refuse: made === "already" ? "done" : "refused" };
+      return {
+        answer: "done",
+        audit: { action, effect: "U", about: [`Practitioner/${subject}`], details },
+      };
     },
-    { pending: "unavailable", unavailable: "unavailable" },
-  );
+  });
 }
 
 const self = (id: string): CommandActor => ({ kind: "staff", id });

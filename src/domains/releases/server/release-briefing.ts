@@ -1,15 +1,12 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
-
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
 import type { AuditAction } from "@/domains/activity/contract/audit-actions";
 import { derivePortalReleaseState } from "@/domains/releases/contract";
 import type { PortalReleaseState } from "@/domains/releases/contract";
-import { answerCommand } from "@/platform/medplum/command";
-import { intentOf } from "@/platform/medplum/command-signature";
+import { commitGuarded } from "@/platform/medplum/command";
 import { logFailure } from "@/platform/medplum/failure";
 import { recordCode, refTo } from "@/platform/medplum/fhir";
 import type { Basic, Stored } from "@/platform/medplum/fhir";
@@ -199,39 +196,34 @@ export async function recordPortalRelease(
   actor: Pick<Actor, "id">,
   { step, releaseId }: Readonly<{ step: PortalReleaseStep; releaseId: string }>,
 ): Promise<boolean> {
-  return answerCommand(
-    {
-      identity: "members",
-      family: "release",
-      actor: { kind: "staff", id: actor.id },
-      key: randomUUID(),
-      intent: intentOf({ label: "release-command" }, actor, { step, releaseId }),
-      reply: z.boolean(),
-      allow: (member) => member !== null && member.onboardedAt !== null,
-      refusals: { forbidden: false, conflict: false },
-      decide: async ({ reader, tx, now }) => {
-        const at = now.toISOString();
-        const record = await readEngagement(reader, actor.id, releaseId);
-        // Only opening it begins a record; nothing else can come first.
-        if (record === null && step !== "open") return { refuse: false };
-        const taken =
-          record === null
-            ? opened(actor.id, releaseId, at)
-            : take(step, fromEngagement(record), at);
-        if (taken === null) return { refuse: true };
-        if (record === null) tx.create({ ...toEngagement(taken.next), id: undefined });
-        else tx.update(record, toEngagement(taken.next, record));
-        return {
-          answer: true,
-          audit: {
-            action: taken.action,
-            effect: record === null ? "C" : "U",
-            about: [`Practitioner/${actor.id}`],
-            details: { release_id: releaseId },
-          },
-        };
-      },
+  return commitGuarded({
+    identity: "members",
+    family: "release",
+    actor: { kind: "staff", id: actor.id },
+    label: "release-command",
+    input: { step, releaseId },
+    reply: z.boolean(),
+    allow: (member) => member !== null && member.onboardedAt !== null,
+    unavailable: false,
+    decide: async ({ reader, tx, now }) => {
+      const at = now.toISOString();
+      const record = await readEngagement(reader, actor.id, releaseId);
+      // Only opening it begins a record; nothing else can come first.
+      if (record === null && step !== "open") return { refuse: false };
+      const taken =
+        record === null ? opened(actor.id, releaseId, at) : take(step, fromEngagement(record), at);
+      if (taken === null) return { refuse: true };
+      if (record === null) tx.create({ ...toEngagement(taken.next), id: undefined });
+      else tx.update(record, toEngagement(taken.next, record));
+      return {
+        answer: true,
+        audit: {
+          action: taken.action,
+          effect: record === null ? "C" : "U",
+          about: [`Practitioner/${actor.id}`],
+          details: { release_id: releaseId },
+        },
+      };
     },
-    { pending: false, unavailable: false },
-  );
+  });
 }

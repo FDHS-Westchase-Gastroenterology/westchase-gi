@@ -10,7 +10,7 @@ import type {
   RoleResult,
   SetupLinkResult,
 } from "@/domains/staff/contract/accounts";
-import type { Json } from "@/platform/json";
+import type { Json, JsonObject } from "@/platform/json";
 import { refuse } from "@/platform/medplum/command";
 import type { CommandState } from "@/platform/medplum/command";
 import { assertAdmin } from "@/platform/session/auth";
@@ -182,58 +182,88 @@ function refused(
   return failure("unavailable", unavailable);
 }
 
-export async function inviteAccount(actor: Actor, input: Json): Promise<MutationResult> {
+async function runStaffAdmin<Parsed, Result>(
+  actor: Actor,
+  input: Json,
+  spec: {
+    readonly schema: z.ZodType<Parsed>;
+    readonly invalidMessage: string;
+    readonly guard?: (parsed: Parsed) => string | null;
+    readonly action: string;
+    readonly payload: (parsed: Parsed) => JsonObject;
+    readonly decide: (state: CommandState, parsed: Parsed) => Promise<Decided>;
+    readonly unavailable: string;
+    readonly notFound?: string;
+    readonly onOk: (
+      result: Extract<Changed, { ok: true }>,
+      parsed: Parsed,
+    ) => Promise<Result> | Result;
+  },
+): Promise<Result | ManagementFailure> {
   assertAdmin(actor);
-  const parsed = inviteStaffSchema.safeParse(input);
-  if (!parsed.success) {
-    return failure("invalid", "Enter a complete email address and choose a role.");
-  }
-
-  const email = parsed.data.email.toLowerCase();
-  const displayName = parsed.data.displayName ?? email.slice(0, email.indexOf("@"));
-  const { role } = parsed.data;
-  const invited = await changeStaff(
-    actor,
-    AUDIT_ACTIONS.STAFF_INVITE,
-    { email, displayName, role },
-    async (state) => invitePerson(state, { email, displayName, role }, actor.id),
+  const parsed = spec.schema.safeParse(input);
+  if (!parsed.success) return failure("invalid", spec.invalidMessage);
+  const blocked = spec.guard?.(parsed.data) ?? null;
+  if (blocked !== null) return failure("invalid", blocked);
+  const changed = await changeStaff(actor, spec.action, spec.payload(parsed.data), async (state) =>
+    spec.decide(state, parsed.data),
   );
-  return invited.ok
-    ? { ok: true }
-    : refused(invited.code, "The staff account could not be created.");
+  if (!changed.ok) return refused(changed.code, spec.unavailable, spec.notFound);
+  return spec.onOk(changed, parsed.data);
+}
+
+const ok = (): { readonly ok: true } => ({ ok: true });
+
+export async function inviteAccount(actor: Actor, input: Json): Promise<MutationResult> {
+  const details = (parsed: z.output<typeof inviteStaffSchema>) => {
+    const email = parsed.email.toLowerCase();
+    return {
+      email,
+      displayName: parsed.displayName ?? email.slice(0, email.indexOf("@")),
+      role: parsed.role,
+    };
+  };
+  return runStaffAdmin(actor, input, {
+    schema: inviteStaffSchema,
+    invalidMessage: "Enter a complete email address and choose a role.",
+    action: AUDIT_ACTIONS.STAFF_INVITE,
+    payload: details,
+    decide: async (state, parsed) => invitePerson(state, details(parsed), actor.id),
+    unavailable: "The staff account could not be created.",
+    onOk: ok,
+  });
 }
 
 const PENDING_INVITE_GONE = "Pending staff invitation not found.";
 
 /** Sends the setup link of an invite again. The link sent before it stops working. */
 export async function resendInvite(actor: Actor, input: Json): Promise<MutationResult> {
-  assertAdmin(actor);
-  const parsed = entityIdSchema.safeParse(input);
-  if (!parsed.success) {
-    return failure("invalid", "Choose a valid pending staff invitation.");
-  }
-
-  const { id } = parsed.data;
-  const resent = await changeStaff(actor, "staff.resend", { id }, async ({ reader, tx, now }) => {
-    const member = await readMember(reader, id);
-    if (member?.access.active !== true) return refuse("not_found");
-    if (member.onboardedAt !== null) return refuse("onboarded");
-    if (member.change !== null) return refuse("busy");
-    const change = order(tx, id, { kind: "resend", requestedBy: actor.id, now });
-    saveAccess(tx, member, { ...accessStateOf(member), change, setupEmail: null });
-    return {
-      applied: false,
-      audit: {
-        action: AUDIT_ACTIONS.STAFF_INVITE,
-        effect: "U",
-        about: [`Practitioner/${id}`],
-        details: { role: member.role, active: true, onboarded: false, resend: true },
-      },
-    };
+  return runStaffAdmin(actor, input, {
+    schema: entityIdSchema,
+    invalidMessage: "Choose a valid pending staff invitation.",
+    action: "staff.resend",
+    payload: ({ id }) => ({ id }),
+    unavailable: "The staff invitation could not be renewed.",
+    notFound: PENDING_INVITE_GONE,
+    onOk: ok,
+    decide: async ({ reader, tx, now }, { id }) => {
+      const member = await readMember(reader, id);
+      if (member?.access.active !== true) return refuse("not_found");
+      if (member.onboardedAt !== null) return refuse("onboarded");
+      if (member.change !== null) return refuse("busy");
+      const change = order(tx, id, { kind: "resend", requestedBy: actor.id, now });
+      saveAccess(tx, member, { ...accessStateOf(member), change, setupEmail: null });
+      return {
+        applied: false,
+        audit: {
+          action: AUDIT_ACTIONS.STAFF_INVITE,
+          effect: "U",
+          about: [`Practitioner/${id}`],
+          details: { role: member.role, active: true, onboarded: false, resend: true },
+        },
+      };
+    },
   });
-  return resent.ok
-    ? { ok: true }
-    : refused(resent.code, "The staff invitation could not be renewed.", PENDING_INVITE_GONE);
 }
 
 /**
@@ -241,21 +271,15 @@ export async function resendInvite(actor: Actor, input: Json): Promise<MutationR
  * other change to the account: nothing is a reason to leave the access in place meanwhile.
  */
 export async function deactivateAccount(actor: Actor, input: Json): Promise<MutationResult> {
-  assertAdmin(actor);
-  const parsed = entityIdSchema.safeParse(input);
-  if (!parsed.success) {
-    return failure("invalid", "Choose a valid staff account.");
-  }
-  const { id } = parsed.data;
-  if (id === actor.id) {
-    return failure("invalid", "You cannot deactivate your own account.");
-  }
-
-  const ended = await changeStaff(
-    actor,
-    AUDIT_ACTIONS.STAFF_DEACTIVATE,
-    { id },
-    async ({ reader, tx, now }) => {
+  return runStaffAdmin(actor, input, {
+    schema: entityIdSchema,
+    invalidMessage: "Choose a valid staff account.",
+    guard: ({ id }) => (id === actor.id ? "You cannot deactivate your own account." : null),
+    action: AUDIT_ACTIONS.STAFF_DEACTIVATE,
+    payload: ({ id }) => ({ id }),
+    unavailable: "The staff account could not be deactivated.",
+    onOk: ok,
+    decide: async ({ reader, tx, now }, { id }) => {
       const member = await readMember(reader, id);
       if (member === null) return refuse("not_found");
       if (member.access.active !== true) return alreadySo;
@@ -289,10 +313,7 @@ export async function deactivateAccount(actor: Actor, input: Json): Promise<Muta
         },
       };
     },
-  );
-  return ended.ok
-    ? { ok: true }
-    : refused(ended.code, "The staff account could not be deactivated.");
+  });
 }
 
 /** The role a person has, or the one that is on its way to them. */
@@ -304,21 +325,16 @@ export const givenRole = (member: Pick<Member, "change" | "role">): StaffRole =>
  * in again; what only the new role may do waits until Medplum has given it to them.
  */
 export async function changeRole(actor: Actor, input: Json): Promise<RoleResult> {
-  assertAdmin(actor);
-  const parsed = staffRoleSchema.safeParse(input);
-  if (!parsed.success) {
-    return failure("invalid", "Choose a valid staff account and role.");
-  }
-  const { id, role } = parsed.data;
-  if (id === actor.id && role !== "admin") {
-    return failure("invalid", "You cannot remove your own admin role.");
-  }
-
-  const changed = await changeStaff(
-    actor,
-    AUDIT_ACTIONS.STAFF_ROLE,
-    { id, role },
-    async ({ reader, tx, now }) => {
+  return runStaffAdmin(actor, input, {
+    schema: staffRoleSchema,
+    invalidMessage: "Choose a valid staff account and role.",
+    guard: ({ id, role }) =>
+      id === actor.id && role !== "admin" ? "You cannot remove your own admin role." : null,
+    action: AUDIT_ACTIONS.STAFF_ROLE,
+    payload: ({ id, role }) => ({ id, role }),
+    unavailable: "The staff role could not be changed.",
+    onOk: ({ applied }) => ({ ok: true, applied }),
+    decide: async ({ reader, tx, now }, { id, role }) => {
       const member = await readMember(reader, id);
       if (member?.access.active !== true) return refuse("not_found");
       const from = givenRole(member);
@@ -363,10 +379,7 @@ export async function changeRole(actor: Actor, input: Json): Promise<RoleResult>
         },
       };
     },
-  );
-  return changed.ok
-    ? { ok: true, applied: changed.applied }
-    : refused(changed.code, "The staff role could not be changed.");
+  });
 }
 
 /**
@@ -374,37 +387,32 @@ export async function changeRole(actor: Actor, input: Json): Promise<RoleResult>
  * password, and emails the person a link to set both up again.
  */
 export async function resetSignIn(actor: Actor, input: Json): Promise<MutationResult> {
-  assertAdmin(actor);
-  const parsed = entityIdSchema.safeParse(input);
-  if (!parsed.success) {
-    return failure("invalid", "Choose a valid staff account.");
-  }
-  const { id } = parsed.data;
-  if (id === actor.id) {
-    return failure("invalid", "Ask another administrator to reset your own sign-in.");
-  }
-
-  const reset = await changeStaff(actor, AUDIT_ACTIONS.STAFF_SIGN_IN_RESET, { id }, async (state) =>
-    resetPerson(state, id, actor.id),
-  );
-  return reset.ok ? { ok: true } : refused(reset.code, "Their sign-in could not be reset.");
+  return runStaffAdmin(actor, input, {
+    schema: entityIdSchema,
+    invalidMessage: "Choose a valid staff account.",
+    guard: ({ id }) =>
+      id === actor.id ? "Ask another administrator to reset your own sign-in." : null,
+    action: AUDIT_ACTIONS.STAFF_SIGN_IN_RESET,
+    payload: ({ id }) => ({ id }),
+    decide: async (state, { id }) => resetPerson(state, id, actor.id),
+    unavailable: "Their sign-in could not be reset.",
+    onOk: ok,
+  });
 }
 
 const LINK_EXPIRED = "That setup link has expired. Resend it to make a new one.";
 
 /** A fresh setup link for someone whose email did not arrive, to hand over another way. */
 export async function copySetupLink(actor: Actor, input: Json): Promise<SetupLinkResult> {
-  assertAdmin(actor);
-  const parsed = entityIdSchema.safeParse(input);
-  if (!parsed.success) {
-    return failure("invalid", "Choose a valid staff account.");
-  }
-  const { id } = parsed.data;
-  const allowed = await changeStaff(
-    actor,
-    AUDIT_ACTIONS.STAFF_SETUP_LINK,
-    { id },
-    async ({ reader }) => {
+  const UNAVAILABLE = "The setup link could not be made.";
+  return runStaffAdmin(actor, input, {
+    schema: entityIdSchema,
+    invalidMessage: "Choose a valid staff account.",
+    action: AUDIT_ACTIONS.STAFF_SETUP_LINK,
+    payload: ({ id }) => ({ id }),
+    unavailable: UNAVAILABLE,
+    notFound: LINK_EXPIRED,
+    decide: async ({ reader }, { id }) => {
       const member = await readMember(reader, id);
       if (member?.access.active !== true || member.setupEmail === null) return refuse("not_found");
       if (member.change !== null) return refuse("busy");
@@ -417,13 +425,13 @@ export async function copySetupLink(actor: Actor, input: Json): Promise<SetupLin
         },
       };
     },
-  );
-  const UNAVAILABLE = "The setup link could not be made.";
-  if (!allowed.ok) return refused(allowed.code, UNAVAILABLE, LINK_EXPIRED);
-  try {
-    const url = await issueSetupLink(id);
-    return url === null ? failure("not_found", LINK_EXPIRED) : { ok: true, url };
-  } catch {
-    return failure("unavailable", UNAVAILABLE);
-  }
+    onOk: async (_changed, { id }) => {
+      try {
+        const url = await issueSetupLink(id);
+        return url === null ? failure("not_found", LINK_EXPIRED) : { ok: true, url };
+      } catch {
+        return failure("unavailable", UNAVAILABLE);
+      }
+    },
+  });
 }

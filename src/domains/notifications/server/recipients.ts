@@ -19,8 +19,7 @@ import { sendPortalEmail } from "@/platform/email/email-provider";
 import { portalUrl } from "@/platform/http/portal-url";
 import type { Json, JsonObject } from "@/platform/json";
 import { connectAs } from "@/platform/medplum/clients";
-import { answerCommand, answerWithCode, refuse } from "@/platform/medplum/command";
-import { intentOf } from "@/platform/medplum/command-signature";
+import { commitGuarded, failed, refuse } from "@/platform/medplum/command";
 import { FhirReader } from "@/platform/medplum/search";
 import { assertAdmin } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
@@ -100,15 +99,17 @@ async function changeList(
   action: { readonly name: string; readonly effect: "C" | "D" | "U"; readonly input: JsonObject },
   edit: (recipients: readonly StoredRecipient[], at: string) => Edit,
 ): Promise<Change> {
-  return answerWithCode({
+  return commitGuarded({
     identity: "settings",
     family: "recipients",
     actor: { kind: "staff", id: actor.id },
-    key: randomUUID(),
-    intent: intentOf({ label: "recipient-command" }, actor, action.input, action.name),
+    label: "recipient-command",
+    action: action.name,
+    input: action.input,
     reply: changeSchema,
     allow: (member) => member?.role === "admin",
-    refusals: { forbidden: "unavailable", conflict: "unavailable" },
+    pending: failed("pending"),
+    unavailable: failed("unavailable"),
     decide: async ({ reader, tx, now }) => {
       const practice = await readPractice(reader);
       const edited = edit(recipientsOf(practice), now.toISOString());
@@ -277,39 +278,30 @@ const testNotificationSchema = z
   .transform((input) => input?.recipientId ?? null);
 
 /** Records that a test is about to be sent. Nothing is sent unless this was saved. */
-async function recordTest(actor: Actor, recipientIds: readonly string[]): Promise<boolean> {
-  const saved = await answerCommand(
-    {
-      identity: "settings",
-      family: "recipient-test",
-      actor: { kind: "staff", id: actor.id },
-      key: randomUUID(),
-      intent: intentOf(
-        { label: "recipient-command" },
-        actor,
-        { recipientIds: [...recipientIds] },
-        AUDIT_ACTIONS.RECIPIENTS_TEST_SEND,
-      ),
-      reply: z.boolean(),
-      allow: (member) => member?.role === "admin",
-      refusals: { forbidden: false, conflict: false },
-      decide: async ({ reader }) => {
-        const practice = await readPractice(reader);
-        return {
-          answer: true,
-          audit: {
-            action: AUDIT_ACTIONS.RECIPIENTS_TEST_SEND,
-            effect: "E",
-            about: [`Organization/${practice.id}`],
-            details: { recipient_count: recipientIds.length, recipient_ids: [...recipientIds] },
-          },
-        };
-      },
+const recordTest = async (actor: Actor, recipientIds: readonly string[]): Promise<boolean> =>
+  commitGuarded({
+    identity: "settings",
+    family: "recipient-test",
+    actor: { kind: "staff", id: actor.id },
+    label: "recipient-command",
+    action: AUDIT_ACTIONS.RECIPIENTS_TEST_SEND,
+    input: { recipientIds: [...recipientIds] },
+    reply: z.boolean(),
+    allow: (member) => member?.role === "admin",
+    unavailable: false,
+    decide: async ({ reader }) => {
+      const practice = await readPractice(reader);
+      return {
+        answer: true,
+        audit: {
+          action: AUDIT_ACTIONS.RECIPIENTS_TEST_SEND,
+          effect: "E",
+          about: [`Organization/${practice.id}`],
+          details: { recipient_count: recipientIds.length, recipient_ids: [...recipientIds] },
+        },
+      };
     },
-    { pending: false, unavailable: false },
-  );
-  return saved;
-}
+  });
 
 /**
  * Sends the new-request email, marked as a test, to one address (on or paused) when the input

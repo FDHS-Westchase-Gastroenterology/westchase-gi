@@ -1,13 +1,10 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
-
 import { z } from "zod";
 
 import type { JsonObject } from "@/platform/json";
-import { answerWithCode } from "@/platform/medplum/command";
+import { commitGuarded, failed } from "@/platform/medplum/command";
 import type { AuditDraft, CommandState } from "@/platform/medplum/command";
-import { intentOf } from "@/platform/medplum/command-signature";
 import { idFrom, isRecord, recordCode, refTo } from "@/platform/medplum/fhir";
 import type { Basic, Stored } from "@/platform/medplum/fhir";
 import { RECORD } from "@/platform/medplum/names";
@@ -101,20 +98,18 @@ export async function changeStaff(
   input: JsonObject,
   decide: (state: CommandState) => Promise<Decided>,
 ): Promise<Changed> {
-  return answerWithCode({
+  return commitGuarded({
     identity: "members",
     family: "staff",
     actor: actor === OPERATOR ? { kind: "service", name: actor } : { kind: "staff", id: actor.id },
-    key: randomUUID(),
-    intent: intentOf(
-      { label: "staff-command" },
-      actor === OPERATOR ? { id: actor } : actor,
-      input,
-      action,
-    ),
+    label: "staff-command",
+    action,
+    input,
     reply: changedSchema,
     allow: (member) => (actor === OPERATOR ? member === null : member?.role === "admin"),
-    refusals: { forbidden: "forbidden", conflict: "unavailable" },
+    forbidden: failed("forbidden"),
+    pending: failed("pending"),
+    unavailable: failed("unavailable"),
     decide: async (state) => {
       const decided = await decide(state);
       return "refuse" in decided

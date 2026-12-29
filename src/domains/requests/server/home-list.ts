@@ -117,6 +117,17 @@ function lineFor(
   };
 }
 
+/** Builds a single request's Home line inside an existing consistent read snapshot. */
+export async function homeLineIn(
+  reader: FhirReader,
+  requestId: string,
+  staff: Awaited<ReturnType<typeof readStaffDirectory>>,
+  now: Date,
+): Promise<HomeLine | null> {
+  const row = await readWorkedRow(reader, requestId, staff, now);
+  return row === null ? null : lineFor(row, now, staff.names);
+}
+
 /** Reads one request and builds the Home line the sheet opens with, or null if absent. */
 export async function readHomeLine(
   actor: Actor,
@@ -125,11 +136,9 @@ export async function readHomeLine(
   reader?: FhirReader,
 ): Promise<HomeLine | null> {
   const fhir = reader ?? (await staffReader());
-  const line = await consistently(fhir, async () => {
-    const staff = await readStaffDirectory(fhir);
-    const row = await readWorkedRow(fhir, requestId, staff, now);
-    return row === null ? null : lineFor(row, now, staff.names);
-  });
+  const line = await consistently(fhir, async () =>
+    homeLineIn(fhir, requestId, await readStaffDirectory(fhir), now),
+  );
   if (line !== null) {
     await recordAccess(actor.id, { action: "request.read", about: `Task/${requestId}` });
   }

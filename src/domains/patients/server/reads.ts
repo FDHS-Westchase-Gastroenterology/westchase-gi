@@ -2,6 +2,8 @@ import "server-only";
 
 import type { z } from "zod";
 
+import { fromDocument } from "@/domains/clinical/server/clinical-record";
+import type { StoredClinicalRecord } from "@/domains/clinical/server/clinical-record";
 import {
   findPeopleInputSchema,
   patientReadInputSchema,
@@ -13,9 +15,12 @@ import type {
   PatientReadOutcome,
   PatientRevision,
   PatientSearchOutcome,
+  PatientSummary,
   PatientVisit,
   PersonStanding,
 } from "@/domains/patients/contract";
+import type { HomeLine } from "@/domains/requests/contract/home-line";
+import { homeLineIn } from "@/domains/requests/server/home-list";
 import { readRequesters } from "@/domains/requests/server/request-intake";
 import { fromTask, inStates, REQUEST_TASKS } from "@/domains/requests/server/request-task";
 import type { StoredRequest } from "@/domains/requests/server/request-task";
@@ -33,7 +38,8 @@ import { MedplumFailure } from "@/platform/medplum/failure";
 import { stringIn } from "@/platform/medplum/fhir";
 import { literal } from "@/platform/medplum/search";
 import type { FhirReader, SearchParams } from "@/platform/medplum/search";
-import { readerOf } from "@/platform/session/answer-read";
+import { answerRead, readerOf } from "@/platform/session/answer-read";
+import type { Actor } from "@/platform/session/auth";
 import { digitsOf, nameKey, phoneQuery, startsWords } from "@/platform/text/search-key";
 import { dayStart } from "@/platform/time/practice-clock";
 import { practiceDate } from "@/platform/time/week-calendar";
@@ -200,15 +206,11 @@ function named(visit: Visit, { providers, offices, types }: Practice): PatientVi
   };
 }
 
-async function assembleRecord(
-  reader: FhirReader,
-  { patientId, historyBefore, linksAfter }: z.output<typeof patientReadInputSchema>,
-): Promise<ReadOutcome> {
+async function readPatientCore(reader: FhirReader, patientId: string) {
   const stored = await reader.read("Patient", patientId);
-  if (stored === null) return { ok: false, code: "not_found" };
+  if (stored === null) return null;
   const patient = `Patient/${patientId}`;
-  const [versions, tasks, visits, practice, staff] = await Promise.all([
-    reader.history("Patient", patientId),
+  const [tasks, visits, practice, staff] = await Promise.all([
     reader.all("Task", { ...REQUEST_TASKS, patient }),
     reader.some(
       "Appointment",
@@ -218,24 +220,36 @@ async function assembleRecord(
     readPractice(reader),
     readStaffDirectory(reader),
   ]);
+  return {
+    patient: toSummary(fromPatient(stored)),
+    requests: tasks.matches.map((task) => fromTask(task)),
+    visits: visits.matches.map((visit) => named(fromAppointment(visit), practice)),
+    visitsTotal: visits.total,
+    staff,
+  };
+}
+
+async function assembleRecord(
+  reader: FhirReader,
+  { patientId, historyBefore, linksAfter }: z.output<typeof patientReadInputSchema>,
+): Promise<ReadOutcome> {
+  const [core, versions] = await Promise.all([
+    readPatientCore(reader, patientId),
+    reader.history("Patient", patientId),
+  ]);
+  if (core === null) return { ok: false, code: "not_found" };
   const history = historyPage(
     versions.map((version) => fromPatient(version)),
     historyBefore,
-    staff,
+    core.staff,
   );
   if (history === null) return { ok: false, code: "invalid_command" };
   return {
     ok: true,
-    patient: toSummary(fromPatient(stored)),
+    patient: core.patient,
     history,
-    requests: linksPage(
-      tasks.matches.map((task) => fromTask(task)),
-      linksAfter,
-    ),
-    appointments: {
-      items: visits.matches.map((visit) => named(fromAppointment(visit), practice)),
-      total: visits.total,
-    },
+    requests: linksPage(core.requests, linksAfter),
+    appointments: { items: core.visits, total: core.visitsTotal },
   };
 }
 
@@ -247,6 +261,98 @@ export const readPatient = readerOf({
   assemble: assembleRecord,
   shows: (_answer, { patientId }) => ({ about: `Patient/${patientId}` }),
 });
+
+export type ScheduleClinicalList =
+  | {
+      readonly ok: true;
+      readonly total: number;
+      readonly items: readonly {
+        readonly id: string;
+        readonly title: string;
+        readonly serviceDate: string | null;
+        readonly status: "draft" | "signed" | "entered_in_error";
+      }[];
+    }
+  | { readonly ok: false; readonly forbidden: boolean };
+
+export interface SchedulePatientRecord {
+  readonly patient: PatientSummary;
+  readonly visits: readonly PatientVisit[];
+  readonly requestLine: HomeLine | null;
+  readonly requestTotal: number;
+  readonly notes: ScheduleClinicalList;
+  readonly documents: ScheduleClinicalList;
+}
+
+export type SchedulePatientOutcome =
+  | { readonly ok: true; readonly record: SchedulePatientRecord }
+  | { readonly ok: false; readonly code: "not_found" | "unavailable" };
+
+function splitClinical(
+  records: readonly StoredClinicalRecord[] | { readonly forbidden: boolean },
+  kind: "document_reference" | "note",
+): ScheduleClinicalList {
+  if ("forbidden" in records) return { ok: false, forbidden: records.forbidden };
+  const matching = records
+    .filter((record) => record.content.kind === kind)
+    .toSorted(
+      (a, b) =>
+        Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
+  return {
+    ok: true,
+    total: matching.length,
+    items: matching.slice(0, 50).map(({ id, content, status }) => ({
+      id,
+      title: content.title,
+      serviceDate: content.serviceDate,
+      status,
+    })),
+  };
+}
+
+/** Single-snapshot read for Schedule's patient sheet: patient, visits, latest request, notes, documents. */
+export async function readSchedulePatientRecord(
+  actor: Pick<Actor, "id">,
+  patientId: string,
+  reader?: FhirReader,
+): Promise<SchedulePatientOutcome> {
+  return answerRead(actor, {
+    action: "patient.read",
+    reader,
+    shows: () => ({ about: `Patient/${patientId}` }),
+    assemble: async (fhir): Promise<SchedulePatientOutcome> => {
+      const [core, clinical] = await Promise.all([
+        readPatientCore(fhir, patientId),
+        fhir.all("DocumentReference", { patient: `Patient/${patientId}` }).then(
+          ({ matches }) => matches.map((doc) => fromDocument(doc)),
+          (error: unknown) => ({
+            forbidden: error instanceof MedplumFailure && error.kind === "refused",
+          }),
+        ),
+      ]);
+      if (core === null) return { ok: false, code: "not_found" };
+      const latest = core.requests.reduce<StoredRequest | null>(
+        (best, one) => (best === null || one.receivedAt > best.receivedAt ? one : best),
+        null,
+      );
+      const requestLine =
+        latest === null ? null : await homeLineIn(fhir, latest.id, core.staff, new Date());
+      return {
+        ok: true,
+        record: {
+          patient: core.patient,
+          visits: core.visits,
+          requestLine,
+          requestTotal: core.requests.length,
+          notes: splitClinical(clinical, "note"),
+          documents: splitClinical(clinical, "document_reference"),
+        },
+      };
+    },
+  });
+}
 
 /* The Schedule's people search: registered patients and unregistered open requests. */
 
@@ -337,19 +443,26 @@ async function lastVisits(
   return last;
 }
 
-async function readStanding(reader: FhirReader, now: Date) {
+async function readStanding(reader: FhirReader, patientIds: readonly string[], now: Date) {
   const [tasks, appointments, practice] = await Promise.all([
     reader.all("Task", {
       ...REQUEST_TASKS,
       "business-status": inStates(["new", "contacted", "booked"]),
     }),
-    reader.all("Appointment", {
-      status: HELD_STATUSES,
-      date: `ge${new Date(dayStart(practiceDate(now))).toISOString()}`,
-    }),
+    patientIds.length === 0
+      ? []
+      : reader.batched(
+          "Appointment",
+          patientIds.map((id) => `Patient/${id}`),
+          "patient",
+          {
+            status: HELD_STATUSES,
+            date: `ge${new Date(dayStart(practiceDate(now))).toISOString()}`,
+          },
+        ),
     readPractice(reader),
   ]);
-  const visits = appointments.matches
+  const visits = appointments
     .map((visit) => fromAppointment(visit))
     .toSorted((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id));
   const requests = tasks.matches
@@ -434,10 +547,12 @@ async function assemblePeople(
   const anyone = patients.total + open.total > 0;
   if (sought === null || !anyone) return { ok: true, anyone, total: 0, people: [] };
 
-  const [matching, standing] = await Promise.all([
-    patientsWith(reader, sought),
-    readStanding(reader, now),
-  ]);
+  const matching = await patientsWith(reader, sought);
+  const standing = await readStanding(
+    reader,
+    matching.map(({ id }) => id),
+    now,
+  );
   const people = [
     ...matching.map((patient) => placePatient(patient, standing, now)),
     ...(await unregistered(reader, standing.requests, sought, now)),

@@ -223,28 +223,6 @@ export class FhirReader {
     return matches.at(0) ?? null;
   }
 
-  /**
-   * The version of a record that first carried a mark, or null. The mark is an extension's text; a
-   * later version that something else wrote may still carry it.
-   */
-  async versionWith(
-    reference: string,
-    { url, valueString }: { readonly url: string; readonly valueString: string },
-  ): Promise<string | null> {
-    const [resourceType, id] = reference.split("/");
-    let found: string | null = null;
-    for (const resource of await this.#versions(resourceType, id)) {
-      const marked =
-        "extension" in resource &&
-        resource.extension?.some(
-          (extension) => extension.url === url && extension.valueString === valueString,
-        ) === true;
-      if (marked) found = resource.meta.versionId;
-      else if (found !== null) break;
-    }
-    return found;
-  }
-
   /** Every version of a record, newest first; deleted versions carry no content and are skipped. */
   async history<Type extends ResourceType>(
     resourceType: Type,

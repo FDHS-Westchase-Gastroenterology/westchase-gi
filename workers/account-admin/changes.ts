@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
@@ -8,9 +6,8 @@ import { readOpenIntent, saveAccess, toIntent } from "@/domains/staff/server/sta
 import type { IntentState, StoredIntent } from "@/domains/staff/server/staff-command";
 import type { DeliveryOutcome, SendPortalEmail } from "@/platform/email/email";
 import { connectAs } from "@/platform/medplum/clients";
-import { answerCommand } from "@/platform/medplum/command";
+import { commitGuarded } from "@/platform/medplum/command";
 import type { AuditDraft, CommandState } from "@/platform/medplum/command";
-import { intentOf } from "@/platform/medplum/command-signature";
 import type { MedplumConnection } from "@/platform/medplum/connection";
 import { logFailure, MedplumFailure } from "@/platform/medplum/failure";
 import { FhirReader } from "@/platform/medplum/search";
@@ -153,37 +150,30 @@ async function record(
   make: (state: CommandState, member: Member) => Made | Promise<Made>,
 ): Promise<Recorded> {
   const action = AUDIT_ACTIONS.AUDIT_EXTERNAL_OUTCOME;
-  return answerCommand(
-    {
-      identity: "account-worker",
-      family: "account-worker",
-      actor: { kind: "service", name: "account-worker" },
-      key: randomUUID(),
-      intent: intentOf(
-        { label: "staff-command" },
-        { id: "account-worker" },
-        { memberId, ...details },
+  return commitGuarded({
+    identity: "account-worker",
+    family: "account-worker",
+    actor: { kind: "service", name: "account-worker" },
+    label: "staff-command",
+    action,
+    input: { memberId, ...details },
+    reply: recordedSchema,
+    allow: (member) => member === null,
+    unavailable: "unavailable",
+    decide: async (state) => {
+      const member = await readMember(state.reader, memberId);
+      if (member === null || (await make(state, member)) === "replaced") {
+        return { refuse: "replaced" };
+      }
+      const audit: AuditDraft = {
         action,
-      ),
-      reply: recordedSchema,
-      allow: (member) => member === null,
-      refusals: { forbidden: "unavailable", conflict: "unavailable" },
-      decide: async (state) => {
-        const member = await readMember(state.reader, memberId);
-        if (member === null || (await make(state, member)) === "replaced") {
-          return { refuse: "replaced" };
-        }
-        const audit: AuditDraft = {
-          action,
-          effect: "U",
-          about: [`Practitioner/${memberId}`],
-          details,
-        };
-        return { answer: "recorded", audit };
-      },
+        effect: "U",
+        about: [`Practitioner/${memberId}`],
+        details,
+      };
+      return { answer: "recorded", audit };
     },
-    { pending: "unavailable", unavailable: "unavailable" },
-  );
+  });
 }
 
 /** Records that a change is over, and gives the person the access it leads to. */

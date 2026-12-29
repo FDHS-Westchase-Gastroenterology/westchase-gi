@@ -7,13 +7,12 @@ import {
   answerWithCode,
   CommandPending,
   failed,
-  operationStatus,
   refuse,
   runCommand,
 } from "@/platform/medplum/command";
 import type { Command } from "@/platform/medplum/command";
 import { MedplumFailure } from "@/platform/medplum/failure";
-import { versionOf } from "@/platform/medplum/receipt";
+import { operationLedger } from "@/platform/store/operations";
 
 import {
   auditEvents,
@@ -25,7 +24,7 @@ import {
 import type { TestMedplum } from "../../support/medplum";
 
 const replySchema = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true), personId: z.string(), version: z.string() }),
+  z.object({ ok: z.literal(true), personId: z.string() }),
   z.object({ ok: z.literal(false), code: z.enum(["forbidden", "idempotency_conflict", "taken"]) }),
 ]);
 
@@ -54,7 +53,7 @@ function addPerson(over: { key?: string; note?: string; actorId?: string } = {})
       if (people.matches.length > 0) return { refuse: { ok: false, code: "taken" } };
       const person = tx.create({ resourceType: "Person", active: true, name: [{ text: note }] });
       return {
-        answer: { ok: true, personId: person, version: versionOf(person) },
+        answer: { ok: true, personId: person },
         audit: { action: "test.add", effect: "C", about: [person], details: { count: 1 } },
       };
     },
@@ -82,11 +81,7 @@ void describe("a guarded command", () => {
     const { people, receipts, events } = await stored();
     assert.equal(people.length, 1);
     assert.deepEqual([receipts, events], [1, 1]);
-    assert.deepEqual(answer, {
-      ok: true,
-      personId: people[0].id,
-      version: people[0].meta.versionId,
-    });
+    assert.deepEqual(answer, { ok: true, personId: people[0].id });
   });
 
   void it("answers a repeat with the first result, after the record has moved on", async () => {
@@ -158,8 +153,9 @@ void describe("a guarded command", () => {
         return true;
       });
     });
-    assert.equal(await operationStatus(handle, "requests"), "committed");
+    assert.equal((await operationLedger().read(handle))?.unresolved, true);
     assert.equal((await runCommand(addPerson())).ok, true);
+    assert.equal(await operationLedger().read(handle), null);
     assert.equal((await stored()).people.length, 1);
   });
 
@@ -196,7 +192,7 @@ void describe("a guarded command", () => {
 
   void it("maps refusal codes, pending commits and outages through answerWithCode", async () => {
     const codedSchema = z.discriminatedUnion("ok", [
-      z.object({ ok: z.literal(true), personId: z.string(), version: z.string() }),
+      z.object({ ok: z.literal(true), personId: z.string() }),
       z.object({
         ok: z.literal(false),
         code: z.enum(["forbidden", "idempotency_conflict", "taken", "pending", "unavailable"]),

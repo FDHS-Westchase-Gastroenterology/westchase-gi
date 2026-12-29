@@ -1,7 +1,5 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
-
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
@@ -30,8 +28,7 @@ import type {
 } from "@/domains/website/contract/maintainer-operation";
 import { callFunction } from "@/platform/http/function-call";
 import type { Json } from "@/platform/json";
-import { answerCommand } from "@/platform/medplum/command";
-import { intentOf } from "@/platform/medplum/command-signature";
+import { commitGuarded } from "@/platform/medplum/command";
 import type { FhirReader } from "@/platform/medplum/search";
 import { assertAdmin } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
@@ -108,17 +105,6 @@ function codeFor(status: number | null, operation: Wanted["operation"]): Maintai
   return "unavailable";
 }
 
-/** One guarded command about these changes, given by an administrator. */
-const givenBy = (actor: Pick<Actor, "id">, action: string, command: Record<string, Json>) =>
-  ({
-    identity: "settings",
-    family: "maintainers",
-    actor: { kind: "staff", id: actor.id },
-    key: randomUUID(),
-    intent: intentOf({ label: "maintainer-command" }, actor, command, action),
-    allow: (member) => member?.role === "admin",
-  }) satisfies Partial<Parameters<typeof answerCommand>[0]>;
-
 const begunSchema = z.union([
   z.object({ id: z.string() }),
   z.object({ refused: z.enum(["unavailable", "unconfirmed"]) }),
@@ -137,37 +123,40 @@ const factsOf = ({ operation, target, invitationId }: Wanted) => ({
 
 /** Writes down that a change is about to be asked for. Nothing is asked for without that. */
 const begin = async (actor: Pick<Actor, "id">, wanted: Wanted): Promise<Begun> =>
-  answerCommand<Begun>(
-    {
-      ...givenBy(actor, CHANGE_ACTIONS[wanted.operation], factsOf(wanted)),
-      reply: begunSchema,
-      refusals: { forbidden: UNAVAILABLE, conflict: UNAVAILABLE },
-      decide: async ({ reader, tx, now }) => {
-        const open = await readOpenChanges(reader);
-        // Two changes to one account at once could each be taken for the other's outcome.
-        if (open.some(({ target }) => target.userId === wanted.target.userId)) {
-          return { refuse: { refused: "unconfirmed" } };
-        }
-        const record = toChange({
-          ...wanted,
-          state: "pending",
-          requestedBy: actor.id,
-          requestedAt: now.toISOString(),
-        });
-        const reference = tx.create({ ...record, id: undefined });
-        return {
-          answer: { id: reference },
-          audit: {
-            action: CHANGE_ACTIONS[wanted.operation],
-            effect: "E",
-            about: [reference],
-            details: factsOf(wanted),
-          },
-        };
-      },
+  commitGuarded({
+    identity: "settings",
+    family: "maintainers",
+    actor: { kind: "staff", id: actor.id },
+    label: "maintainer-command",
+    action: CHANGE_ACTIONS[wanted.operation],
+    input: factsOf(wanted),
+    reply: begunSchema,
+    allow: (member) => member?.role === "admin",
+    unavailable: UNAVAILABLE,
+    decide: async ({ reader, tx, now }) => {
+      const open = await readOpenChanges(reader);
+      // Two changes to one account at once could each be taken for the other's outcome.
+      if (open.some(({ target }) => target.userId === wanted.target.userId)) {
+        return { refuse: { refused: "unconfirmed" } };
+      }
+      const record = toChange({
+        ...wanted,
+        state: "pending",
+        requestedBy: actor.id,
+        requestedAt: now.toISOString(),
+      });
+      const reference = tx.create({ ...record, id: undefined });
+      return {
+        answer: { id: reference },
+        audit: {
+          action: CHANGE_ACTIONS[wanted.operation],
+          effect: "E",
+          about: [reference],
+          details: factsOf(wanted),
+        },
+      };
     },
-    { pending: UNAVAILABLE, unavailable: UNAVAILABLE },
-  );
+  });
 
 /** Records how a change ended, beside the record of its beginning. False when that failed. */
 const finish = async (
@@ -176,36 +165,39 @@ const finish = async (
   outcome: Outcome,
   status: number | null,
 ): Promise<boolean> =>
-  answerCommand<boolean>(
-    {
-      ...givenBy(actor, AUDIT_ACTIONS.AUDIT_EXTERNAL_OUTCOME, { id, outcome }),
-      reply: z.boolean(),
-      refusals: { forbidden: false, conflict: false },
-      decide: async ({ reader, tx }) => {
-        const record = await reader.read("Basic", id);
-        const change = record === null ? null : fromChange(record);
-        if (change === null) return { refuse: false };
-        // Somebody else has closed it since, or it is as open as it was.
-        if (
-          change.state !== "pending" &&
-          (change.state !== "unconfirmed" || outcome === change.state)
-        ) {
-          return { refuse: true };
-        }
-        tx.update(change.record, toChange({ ...change, state: outcome }, change.record));
-        return {
-          answer: true,
-          audit: {
-            action: AUDIT_ACTIONS.AUDIT_EXTERNAL_OUTCOME,
-            effect: "U",
-            about: [`Basic/${id}`],
-            details: { outcome, ...(status === null ? {} : { provider_status: status }) },
-          },
-        };
-      },
+  commitGuarded({
+    identity: "settings",
+    family: "maintainers",
+    actor: { kind: "staff", id: actor.id },
+    label: "maintainer-command",
+    action: AUDIT_ACTIONS.AUDIT_EXTERNAL_OUTCOME,
+    input: { id, outcome },
+    reply: z.boolean(),
+    allow: (member) => member?.role === "admin",
+    unavailable: false,
+    decide: async ({ reader, tx }) => {
+      const record = await reader.read("Basic", id);
+      const change = record === null ? null : fromChange(record);
+      if (change === null) return { refuse: false };
+      // Somebody else has closed it since, or it is as open as it was.
+      if (
+        change.state !== "pending" &&
+        (change.state !== "unconfirmed" || outcome === change.state)
+      ) {
+        return { refuse: true };
+      }
+      tx.update(change.record, toChange({ ...change, state: outcome }, change.record));
+      return {
+        answer: true,
+        audit: {
+          action: AUDIT_ACTIONS.AUDIT_EXTERNAL_OUTCOME,
+          effect: "U",
+          about: [`Basic/${id}`],
+          details: { outcome, ...(status === null ? {} : { provider_status: status }) },
+        },
+      };
     },
-    { pending: false, unavailable: false },
-  );
+  });
 
 /** Closes changes that were left open, by what GitHub lists now. False when one could not be. */
 async function closeLeftOpen(
