@@ -11,9 +11,9 @@ import {
   CalendarHeader,
   CalendarWeekdays,
   CalendarWeeks,
-  isBeyondBounds,
 } from "./calendar";
-import type { CalendarBounds } from "./calendar";
+import { isBeyondBounds } from "./controllers";
+import type { CalendarBounds } from "./controllers";
 
 /* Three pickers over Calendar: a day, a range, and a draggable run of whole days.
    Every date is a practice-local YYYY-MM-DD string and "" is nothing picked. */

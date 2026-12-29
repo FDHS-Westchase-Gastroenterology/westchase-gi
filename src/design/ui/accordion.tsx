@@ -8,8 +8,7 @@ import {
   AccordionTrigger,
 } from "@ui-sdk/react/accordion";
 
-import { classed } from "./classed";
-import { DISCLOSURE_PANEL_MOTION } from "./collapsible";
+import { classed, DISCLOSURE_PANEL_MOTION } from "./classed";
 
 const AccordionPanel = classed(AccordionPanelPrimitive, [
   "h-(--accordion-panel-height)",

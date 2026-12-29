@@ -20,19 +20,6 @@ import { classed, classedTag } from "./classed";
 
 /* Month grid built on ui-sdk Calendar. Dates are practice-local YYYY-MM-DD strings. */
 
-export interface CalendarBounds {
-  readonly min?: string;
-  readonly max?: string;
-}
-
-/** Whether a day sits in a month the bounds rule out whole. */
-export function isBeyondBounds(date: string, { min, max }: CalendarBounds): boolean {
-  const month = date.slice(0, 7);
-  return (
-    (min !== undefined && month < min.slice(0, 7)) || (max !== undefined && month > max.slice(0, 7))
-  );
-}
-
 /** Selector for the day cell holding the calendar grid's tab stop. */
 export const CALENDAR_DAY_FOCUS = '[data-slot="calendar-day"][tabindex="0"]';
 

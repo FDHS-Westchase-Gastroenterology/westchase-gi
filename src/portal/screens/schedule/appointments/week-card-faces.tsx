@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { ChevronDown, CircleAlert } from "@/design/icons";
-import { readWhileLive } from "@/design/live-read";
+import { useLiveRead } from "@/design/live-read";
 import { Button } from "@/design/ui/button";
 import { CALENDAR_DAY_FOCUS } from "@/design/ui/calendar";
 import { DayCalendar } from "@/design/ui/calendar-pickers";
@@ -15,7 +15,6 @@ import { readRescheduleTimes } from "@/domains/scheduling/actions";
 import type {
   WeekAppointmentCommand,
   WeekAppointmentDetail,
-  WeekRescheduleTimes,
 } from "@/domains/scheduling/contract/appointment-card";
 import { addDays, cardDay, noon, practiceDate, practiceTime } from "@/platform/time/week-calendar";
 import { dayHorizon } from "@/portal/parts/request-record/record-card-model";
@@ -45,30 +44,19 @@ export function RescheduleFace({
   const today = practiceDate(new Date(detail.observedAt));
   const booked = practiceDate(new Date(detail.startsAt));
   const [date, setDate] = useState(booked < today ? today : booked);
-  const [times, setTimes] = useState<{ date: string; read: WeekRescheduleTimes | null } | null>(
-    null,
-  );
   const dateId = useId();
-
-  useEffect(
-    () =>
-      readWhileLive(
-        readRescheduleTimes,
-        {
-          appointmentId: detail.id,
-          providerId: detail.providerId,
-          locationId: detail.locationId,
-          date,
-        },
-        (outcome) => {
-          setTimes({ date, read: outcome?.ok === true ? outcome.times : null });
-        },
-      ),
-    [detail.id, detail.providerId, detail.locationId, date],
+  const read = useLiveRead(
+    readRescheduleTimes,
+    {
+      appointmentId: detail.id,
+      providerId: detail.providerId,
+      locationId: detail.locationId,
+      date,
+    },
+    `${detail.id}:${detail.providerId}:${detail.locationId}:${date}`,
   );
-
-  const shown = times?.date === date ? times : null;
-  const slots = (shown?.read?.slots ?? []).filter((slot) => slot.startsAt !== detail.startsAt);
+  const times = read.answer?.ok === true ? read.answer.times : null;
+  const slots = (times?.slots ?? []).filter((slot) => slot.startsAt !== detail.startsAt);
 
   return (
     <div className="wgi-week-card-face">
@@ -85,11 +73,11 @@ export function RescheduleFace({
           onChange={setDate}
         />
       </div>
-      {shown === null ? (
+      {read.loading ? (
         <p className="wgi-week-card-quiet" aria-live="polite">
           Finding open times…
         </p>
-      ) : shown.read === null ? (
+      ) : times === null ? (
         <CardError>The open times couldn&apos;t be read.</CardError>
       ) : slots.length === 0 ? (
         <p className="wgi-week-card-quiet">No open times that day.</p>

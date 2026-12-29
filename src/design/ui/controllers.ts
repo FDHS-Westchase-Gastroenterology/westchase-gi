@@ -11,3 +11,16 @@ export type { PopoverController, PopoverOpenChangeReason } from "@ui-sdk/react/p
 export { createTooltipController } from "@ui-sdk/react/tooltip";
 export type { TooltipController } from "@ui-sdk/react/tooltip";
 export type { ChangeDetails, VirtualAnchor } from "@ui-sdk/core";
+
+export interface CalendarBounds {
+  readonly min?: string;
+  readonly max?: string;
+}
+
+/** Whether a day sits in a month the bounds rule out whole. */
+export function isBeyondBounds(date: string, { min, max }: CalendarBounds): boolean {
+  const month = date.slice(0, 7);
+  return (
+    (min !== undefined && month < min.slice(0, 7)) || (max !== undefined && month > max.slice(0, 7))
+  );
+}

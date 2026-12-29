@@ -1,9 +1,22 @@
+import type { CSSProperties } from "react";
+
 import type { WeekDay } from "@/domains/scheduling/contract/grid-contracts";
 import { endMinute, practiceDate, practiceMinute } from "@/platform/time/week-calendar";
 
 /* The schedule grids' hours and shared cell arithmetic (issues #345, #351):
    hour bounds, off-hours shades, cell placement, open-block stretching,
    and now-line offset. Server-safe. */
+
+export const cssVars = (
+  values: Readonly<Record<`--${string}`, number>>,
+): CSSProperties & Record<`--${string}`, string | number> => ({ ...values });
+
+export const cellKey = (
+  cell: Readonly<
+    | { readonly kind: "appointment"; readonly id: string }
+    | { readonly kind: "open"; readonly key: string }
+  >,
+): string => (cell.kind === "appointment" ? cell.id : cell.key);
 
 export interface WeekSpan {
   readonly top: number;

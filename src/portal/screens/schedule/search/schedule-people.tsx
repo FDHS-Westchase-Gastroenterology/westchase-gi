@@ -72,33 +72,22 @@ function searchField(): HTMLElement | null {
   return document.querySelector<HTMLElement>("[data-schedule-search] input");
 }
 
+const clearParam = (key: "patient" | "request") => {
+  window.history.replaceState(null, "", recordHref(key, null));
+};
+
 interface RecordState {
-  readonly shown: HomeLine | null;
-  readonly setShown: (line: HomeLine) => void;
-  /** What opened a patient's record knew of them already. */
   readonly hint: RecordHint | null;
   readonly instant: boolean;
-  /** Where focus goes when the record closes: an appointment on the grid, or the search field (null). */
   readonly origin: Readonly<RefObject<string | null>>;
   readonly onVisits: (ids: ReadonlySet<string>) => void;
-  /** The request on screen was booked: its record becomes the patient's. */
   readonly toPatient: (patient: RecordHint) => void;
 }
 
-/* The sheet of the record the address names. It reads the address, so it
-   sits under its own Suspense boundary and the views around it never wait
-   on it. */
-function AddressedRecord({
-  shown,
-  setShown,
-  hint,
-  instant,
-  origin,
-  onVisits,
-  toPatient,
-}: RecordState) {
+function AddressedRecord({ hint, instant, origin, onVisits, toPatient }: RecordState) {
   const router = useRouter();
   const params = useSearchParams();
+  const [shown, setShown] = useState<HomeLine | null>(null);
   const requestId = params.get("request");
   const patientId = params.get("patient");
   const returnFocus = () =>
@@ -109,24 +98,21 @@ function AddressedRecord({
 
   const applyLine = useCallback(
     (found: HomeLine) => {
-      /* A request with a patient is that patient's record. */
       if (found.patientId !== null) {
         toPatient({ id: found.patientId, name: found.name, phone: found.phoneDigits });
         return;
       }
       setShown(found);
     },
-    [setShown, toPatient],
+    [toPatient],
   );
 
-  /* A record the address names that this page has not read yet: a reload,
-     Back, a pasted link, or a person the search found. */
   useEffect(() => {
     if (requestId === null || shown?.id === requestId) return undefined;
     return readWhileLive(readWeekRecordLine, requestId, (read) => {
       if (read?.ok !== true) {
         toast("That record couldn't be opened.");
-        window.history.replaceState(null, "", recordHref("request", null));
+        clearParam("request");
         return;
       }
       applyLine(read.line);
@@ -139,14 +125,11 @@ function AddressedRecord({
         line={line}
         instant={instant}
         onOpenChange={(open) => {
-          if (!open) window.history.replaceState(null, "", recordHref("request", null));
+          if (!open) clearParam("request");
         }}
         onClosed={() => {
           router.refresh();
         }}
-        /* The card saved or booked. A booked request now has its patient,
-           and the record on screen becomes theirs; a saved call is the
-           same request a step further on, read again. */
         onChanged={(id) => {
           startTransition(async () => {
             const read = await readWeekRecordLine(id).catch(() => null);
@@ -160,7 +143,6 @@ function AddressedRecord({
           });
         }}
         returnFocus={() =>
-          /* Booked into the patient's record: focus moves into that sheet. */
           new URLSearchParams(window.location.search).has("patient") ? null : returnFocus()
         }
       />
@@ -169,7 +151,7 @@ function AddressedRecord({
         hint={hint}
         instant={instant}
         onOpenChange={(open) => {
-          if (!open) window.history.replaceState(null, "", recordHref("patient", null));
+          if (!open) clearParam("patient");
         }}
         onClosed={() => {
           router.refresh();
@@ -186,14 +168,12 @@ export function SchedulePeople({
   children,
 }: Readonly<{ addRequestKey: string; children: ReactNode }>) {
   const router = useRouter();
-  const [shown, setShown] = useState<HomeLine | null>(null);
   const [hint, setHint] = useState<RecordHint | null>(null);
   const [visits, setVisits] = useState<ReadonlySet<string>>(NO_VISITS);
   const [instant, setInstant] = useState(false);
   const origin = useRef<string | null>(null);
   const [addDialog] = useState(() => createDialogController<StaffRequestPrefill>());
 
-  /* A new set every read; the grid repaints only when the appointments change. */
   const showVisits = useCallback((ids: ReadonlySet<string>) => {
     setVisits((current) =>
       current.size === ids.size && [...ids].every((id) => current.has(id)) ? current : ids,
@@ -202,11 +182,6 @@ export function SchedulePeople({
 
   const toPatient = useCallback(
     (patient: RecordHint) => {
-      /* One record gives way to the other in place, without the sheets'
-         travel: the person on screen is the same. The swap goes through the
-         router rather than the history API: a booking has just refreshed
-         the page, and an address changed under that refresh makes its
-         answer mismatch the page, which Next settles with a full reload. */
       setInstant(true);
       setHint(patient);
       router.replace(recordHref("patient", patient.id), { scroll: false });
@@ -215,12 +190,12 @@ export function SchedulePeople({
   );
 
   const value = useMemo<SchedulePeopleValue>(() => {
-    function openPatient(patient: RecordHint, appointmentId: string | null, keyed: boolean) {
+    const openPatient = (patient: RecordHint, appointmentId: string | null, keyed: boolean) => {
       origin.current = appointmentId;
       setInstant(keyed);
       setHint(patient);
       window.history.pushState(null, "", recordHref("patient", patient.id));
-    }
+    };
     return {
       openPerson(person, keyed) {
         if (person.kind === "request") {
@@ -243,8 +218,6 @@ export function SchedulePeople({
       <OpenRecordVisits value={visits}>{children}</OpenRecordVisits>
       <Suspense fallback={null}>
         <AddressedRecord
-          shown={shown}
-          setShown={setShown}
           hint={hint}
           instant={instant}
           origin={origin}

@@ -209,38 +209,36 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
   );
 }
 
-/* The row under the day's grid: keyboard hints (once arrows are used) and off-duty providers. */
+const DAY_HINTS = [
+  { keys: ["↑", "↓"], sr: "Up and down arrows:", text: "Move through the day" },
+  { keys: ["←", "→"], sr: "Left and right arrows:", text: "Change provider" },
+  { keys: ["Return"], sr: null, text: "Open" },
+] as const;
+
 function DayFoot({
   hints,
   offLine,
   shortcuts,
-}: Readonly<{
-  hints: boolean;
-  offLine: string | null;
-  shortcuts: PopoverController;
-}>) {
+}: Readonly<{ hints: boolean; offLine: string | null; shortcuts: PopoverController }>) {
   if (!hints && offLine === null) return null;
   return (
     <div className="wgi-dayview-foot">
       {hints ? (
         <p className="wgi-dayview-hints">
-          <span className="wgi-dayview-hint">
-            <KbdGroup aria-hidden="true">
-              <Kbd>↑</Kbd>
-              <Kbd>↓</Kbd>
-            </KbdGroup>
-            <span className="sr-only">Up and down arrows:</span> Move through the day
-          </span>
-          <span className="wgi-dayview-hint">
-            <KbdGroup aria-hidden="true">
-              <Kbd>←</Kbd>
-              <Kbd>→</Kbd>
-            </KbdGroup>
-            <span className="sr-only">Left and right arrows:</span> Change provider
-          </span>
-          <span className="wgi-dayview-hint">
-            <Kbd>Return</Kbd> Open
-          </span>
+          {DAY_HINTS.map((hint) => (
+            <span key={hint.text} className="wgi-dayview-hint">
+              {hint.keys.length > 1 ? (
+                <KbdGroup aria-hidden="true">
+                  {hint.keys.map((key) => (
+                    <Kbd key={key}>{key}</Kbd>
+                  ))}
+                </KbdGroup>
+              ) : (
+                <Kbd>{hint.keys[0]}</Kbd>
+              )}
+              {hint.sr === null ? null : <span className="sr-only">{hint.sr}</span>} {hint.text}
+            </span>
+          ))}
           <PopoverTrigger
             controller={shortcuts}
             className="wgi-dayview-hint wgi-dayview-hint-button"

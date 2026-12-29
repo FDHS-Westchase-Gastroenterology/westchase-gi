@@ -3,7 +3,15 @@ import type { ClassValue } from "cn";
 import { createElement } from "react";
 import type { ComponentProps, JSX, ReactNode } from "react";
 
-/* The two kinds of part that add nothing but paint. A part that sets a
+/** Shared height-reveal motion for `CollapsiblePanel` and `AccordionPanel`. */
+export const DISCLOSURE_PANEL_MOTION = [
+  "overflow-hidden transition-[height]",
+  "duration-(--motion-base-duration) ease-(--motion-standard)",
+  "data-starting-style:h-0 data-ending-style:h-0",
+  "data-ending-style:duration-(--motion-fast-duration)",
+];
+
+/** The two kinds of part that add nothing but paint. A part that sets a
    default, holds state or draws something inside itself is written out. */
 
 export type StateClass = (state: never) => string | undefined;

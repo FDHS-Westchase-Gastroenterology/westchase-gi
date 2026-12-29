@@ -16,6 +16,7 @@ import {
   longDay,
   placeName,
   reasonLabel,
+  rulerSpan,
   settingsFailureMessage,
   shortName,
 } from "@/domains/scheduling/hours";
@@ -23,9 +24,7 @@ import type { MinuteSpan } from "@/domains/scheduling/hours";
 import { endMinute, practiceMinute, shortDate } from "@/platform/time/week-calendar";
 import { failureMessage } from "@/portal/screens/schedule/appointments/week-card-model";
 
-/* The Day view's Hours sheet (issue #353): window arithmetic and wording.
-   Minutes count from practice midnight; on today, the quarter hour now falls
-   in locks everything before it in either scope. */
+/* The Day view's Hours sheet (issue #353): window arithmetic and wording. */
 
 export interface HoursWindow {
   readonly locationId: string;
@@ -41,132 +40,92 @@ export type RowCheck =
 
 const DAY_MINUTES = 24 * 60;
 
-/* ---- The ruler ---- */
+export const sheetSpan = (locations: readonly DayHoursLocation[]): MinuteSpan =>
+  rulerSpan(locations, 1);
 
-export function sheetSpan(locations: readonly DayHoursLocation[]): MinuteSpan {
-  const opens = locations.map((place) => place.openMinute).filter((minute) => minute !== null);
-  const closes = locations.map((place) => place.closeMinute).filter((minute) => minute !== null);
-  const earliest = Math.min(8 * 60, ...opens);
-  const latest = Math.max(18 * 60, ...closes);
-  return {
-    open: Math.max(0, Math.floor(earliest / 60) * 60 - 60),
-    close: Math.min(DAY_MINUTES, Math.ceil(latest / 60) * 60),
-  };
-}
+export const officeHours = (place: Readonly<DayHoursLocation> | undefined): MinuteSpan | null =>
+  place === undefined || place.closed || place.openMinute === null || place.closeMinute === null
+    ? null
+    : { open: place.openMinute, close: place.closeMinute };
 
-export function officeHours(place: Readonly<DayHoursLocation> | undefined): MinuteSpan | null {
-  if (
-    place === undefined ||
-    place.closed ||
-    place.openMinute === null ||
-    place.closeMinute === null
-  )
-    return null;
-  return { open: place.openMinute, close: place.closeMinute };
-}
+export const nowMinute = (hours: Readonly<DayHours>): number | null =>
+  hours.date === hours.today ? practiceMinute(hours.observedAt) : null;
 
-export function nowMinute(hours: Readonly<DayHours>): number | null {
-  return hours.date === hours.today ? practiceMinute(hours.observedAt) : null;
-}
-
-export function lockMinute(hours: Readonly<DayHours>): number | null {
+export const lockMinute = (hours: Readonly<DayHours>): number | null => {
   const now = nowMinute(hours);
   return now === null ? null : Math.floor(now / QUARTER_HOUR) * QUARTER_HOUR;
-}
+};
 
 /* ---- Windows ---- */
 
-function windowsOf(windows: readonly HoursWindow[]): HoursWindow[] {
-  return windows
+const windowsOf = (windows: readonly HoursWindow[]): HoursWindow[] =>
+  windows
     .map(({ locationId, openMinute, closeMinute }) => ({ locationId, openMinute, closeMinute }))
     .toSorted((a, b) => a.openMinute - b.openMinute);
-}
 
 export function sameWindows(a: readonly HoursWindow[], b: readonly HoursWindow[]): boolean {
-  const left = windowsOf(a);
-  const right = windowsOf(b);
+  const [left, right] = [windowsOf(a), windowsOf(b)];
   return (
     left.length === right.length &&
     left.every(
-      (window, index) =>
-        window.locationId === right[index]?.locationId &&
-        window.openMinute === right[index]?.openMinute &&
-        window.closeMinute === right[index]?.closeMinute,
+      (w, i) =>
+        w.locationId === right[i]?.locationId &&
+        w.openMinute === right[i]?.openMinute &&
+        w.closeMinute === right[i]?.closeMinute,
     )
   );
 }
 
-export function baselineOf(
+export const baselineOf = (
   provider: Readonly<DayHoursProvider>,
   scope: DayHoursScope,
-): HoursWindow[] {
-  return windowsOf(scope === "date" ? provider.windows : provider.weekly);
-}
+): HoursWindow[] => windowsOf(scope === "date" ? provider.windows : provider.weekly);
 
 function joinTouching(windows: readonly HoursWindow[]): HoursWindow[] {
   const joined: HoursWindow[] = [];
   for (const window of windowsOf(windows)) {
     const last = joined.at(-1);
-    if (
-      last !== undefined &&
-      last.locationId === window.locationId &&
-      last.closeMinute >= window.openMinute
-    )
+    if (last?.locationId === window.locationId && last.closeMinute >= window.openMinute) {
       joined[joined.length - 1] = {
         ...last,
         closeMinute: Math.max(last.closeMinute, window.closeMinute),
       };
-    else joined.push(window);
+    } else joined.push(window);
   }
   return joined;
 }
 
-function before(windows: readonly HoursWindow[], lock: number): HoursWindow[] {
-  return windows.flatMap((window) =>
-    window.openMinute < lock
-      ? [{ ...window, closeMinute: Math.min(window.closeMinute, lock) }]
-      : [],
-  );
-}
+const slice = (windows: readonly HoursWindow[], min: number, max: number) =>
+  windows.flatMap((w) => {
+    const [openMinute, closeMinute] = [Math.max(w.openMinute, min), Math.min(w.closeMinute, max)];
+    return closeMinute > openMinute ? [{ ...w, openMinute, closeMinute }] : [];
+  });
 
-function after(windows: readonly HoursWindow[], lock: number | null): HoursWindow[] {
-  const from = lock ?? 0;
-  return windows.flatMap((window) =>
-    window.closeMinute > from ? [{ ...window, openMinute: Math.max(window.openMinute, from) }] : [],
-  );
-}
-
-export function keepPast(
+export const keepPast = (
   next: readonly HoursWindow[],
   day: readonly HoursWindow[],
   lock: number | null,
-): HoursWindow[] {
-  if (lock === null) return windowsOf(next);
-  return joinTouching([...before(day, lock), ...after(next, lock)]);
-}
+): HoursWindow[] =>
+  lock === null
+    ? windowsOf(next)
+    : joinTouching([...slice(day, 0, lock), ...slice(next, lock, DAY_MINUTES)]);
 
-export function worksAhead(windows: readonly HoursWindow[], lock: number | null): boolean {
-  return after(windows, lock).length > 0;
-}
+export const worksAhead = (windows: readonly HoursWindow[], lock: number | null): boolean =>
+  slice(windows, lock ?? 0, DAY_MINUTES).length > 0;
 
-function locationOf(locations: readonly DayHoursLocation[], id: string | null | undefined) {
-  return locations.find((place) => place.id === id);
-}
+const locationOf = (locations: readonly DayHoursLocation[], id: string | null | undefined) =>
+  locations.find((place) => place.id === id);
 
-export function homeOf(
+export const homeOf = (
   provider: Readonly<DayHoursProvider>,
   locations: readonly DayHoursLocation[],
-): string | null {
-  return (
-    provider.windows.at(0)?.locationId ??
-    provider.weekly.at(0)?.locationId ??
-    provider.homeLocationId ??
-    locations.at(0)?.id ??
-    null
-  );
-}
+): string | null =>
+  provider.windows.at(0)?.locationId ??
+  provider.weekly.at(0)?.locationId ??
+  provider.homeLocationId ??
+  locations.at(0)?.id ??
+  null;
 
-/** Each window cut to its office's hours; one with no room left there goes. */
 function insideOffices(
   windows: readonly HoursWindow[],
   locations: readonly DayHoursLocation[],
@@ -186,8 +145,13 @@ function officeDay(
   lock: number | null,
 ): HoursWindow[] {
   const office = officeHours(locationOf(locations, locationId));
-  if (office === null || locationId === null) return [];
-  return after([{ locationId, openMinute: office.open, closeMinute: office.close }], lock);
+  return office === null || locationId === null
+    ? []
+    : slice(
+        [{ locationId, openMinute: office.open, closeMinute: office.close }],
+        lock ?? 0,
+        DAY_MINUTES,
+      );
 }
 
 /** The hours still ahead that turning a provider on gives: their usual ones, else an office's day. */
@@ -196,10 +160,13 @@ export function switchedOn(
   locations: readonly DayHoursLocation[],
   lock: number | null,
 ): HoursWindow[] {
-  const usual = after(insideOffices(windowsOf(provider.weekly), locations), lock);
+  const usual = slice(insideOffices(windowsOf(provider.weekly), locations), lock ?? 0, DAY_MINUTES);
   const places = [homeOf(provider, locations), ...locations.map((place) => place.id)];
-  const days = [usual, ...places.map((place) => officeDay(locations, place, lock))];
-  return days.find((windows) => windows.length > 0) ?? [];
+  return (
+    [usual, ...places.map((place) => officeDay(locations, place, lock))].find(
+      (windows) => windows.length > 0,
+    ) ?? []
+  );
 }
 
 /** Moves only the hours still ahead to another office; callers preserve past intervals via keepPast. */
@@ -210,13 +177,12 @@ export function movedTo(
   lock: number | null,
 ): readonly HoursWindow[] {
   if (officeHours(locationOf(locations, locationId)) === null) return windows;
-  const there = after(windows, lock).map((window) => ({ ...window, locationId }));
+  const there = slice(windows, lock ?? 0, DAY_MINUTES).map((window) => ({ ...window, locationId }));
   const moved = insideOffices(there, locations);
   return moved.length > 0 ? moved : officeDay(locations, locationId, lock);
 }
 
-/** How far a window's ends can go: its office's hours, its neighbours and what has passed, and
-    never less than the window itself. */
+/** How far a window's ends can go: its office's hours, its neighbours and what has passed. */
 export function windowRange(
   windows: readonly HoursWindow[],
   index: number,
@@ -237,54 +203,44 @@ export function windowRange(
 /* ---- Bookings ---- */
 
 function holds(windows: readonly HoursWindow[], booking: Readonly<DayHoursBooking>) {
-  const start = practiceMinute(booking.startsAt);
-  const end = endMinute(booking.endsAt);
+  const [start, end] = [practiceMinute(booking.startsAt), endMinute(booking.endsAt)];
   return windows.some(
-    (window) =>
-      window.locationId === booking.locationId &&
-      window.openMinute <= start &&
-      window.closeMinute >= end,
+    (w) => w.locationId === booking.locationId && w.openMinute <= start && w.closeMinute >= end,
   );
 }
 
-export function strandedIds(
+export const strandedIds = (
   provider: Readonly<DayHoursProvider>,
   draft: readonly HoursWindow[],
-): ReadonlySet<string> {
-  const stranded = provider.bookings.filter(
-    (booking) =>
-      booking.status !== "completed" && holds(provider.windows, booking) && !holds(draft, booking),
+): ReadonlySet<string> =>
+  new Set(
+    provider.bookings
+      .filter((b) => b.status !== "completed" && holds(provider.windows, b) && !holds(draft, b))
+      .map((b) => b.id),
   );
-  return new Set(stranded.map((booking) => booking.id));
-}
 
 /* ---- Words ---- */
 
-/** "8 AM – 12 PM, 1 – 3 PM". */
-export function hoursWords(windows: readonly HoursWindow[]): string {
-  return windowsOf(windows)
-    .map((window) => clockRange(window.openMinute, window.closeMinute).replaceAll(":00", ""))
+export const hoursWords = (windows: readonly HoursWindow[]): string =>
+  windowsOf(windows)
+    .map((w) => clockRange(w.openMinute, w.closeMinute).replaceAll(":00", ""))
     .join(", ");
-}
 
-export function usualLine(provider: Readonly<DayHoursProvider>): string {
-  return provider.usualWeekdays.length === 0
+export const usualLine = (provider: Readonly<DayHoursProvider>): string =>
+  provider.usualWeekdays.length === 0
     ? "No weekly hours"
     : `Usually ${dayRuns(provider.usualWeekdays)}`;
-}
 
 type TimeOffEntry = DayHoursProvider["timeOff"][number];
 
-export function rowAway(
+export const rowAway = (
   provider: Readonly<DayHoursProvider>,
   scope: DayHoursScope,
   span: Readonly<MinuteSpan>,
-): TimeOffEntry | undefined {
-  if (scope !== "date") return undefined;
-  return provider.timeOff.find(
-    (entry) => entry.startMinute <= span.open && entry.endMinute >= span.close,
-  );
-}
+): TimeOffEntry | undefined =>
+  scope === "date"
+    ? provider.timeOff.find((e) => e.startMinute <= span.open && e.endMinute >= span.close)
+    : undefined;
 
 export function timeOffLine(entry: Readonly<TimeOffEntry>): string {
   const label = TIME_OFF_REASONS.find((reason) => reason === entry.reason);
@@ -294,24 +250,15 @@ export function timeOffLine(entry: Readonly<TimeOffEntry>): string {
     : `${name} · ${clockRange(entry.startMinute, entry.endMinute)}`;
 }
 
-export function offText(scope: DayHoursScope, weekday: number): string {
-  return scope === "date" ? "Not working this day" : `Not working ${longDay(weekday)}s`;
-}
+export const offText = (scope: DayHoursScope, weekday: number): string =>
+  scope === "date" ? "Not working this day" : `Not working ${longDay(weekday)}s`;
 
-export function monthDay(date: string): string {
-  return shortDate(date).split(", ").at(-1) ?? date;
-}
+export const monthDay = (date: string): string => shortDate(date).split(", ").at(-1) ?? date;
 
-export function saveLabel(scope: DayHoursScope, hours: Readonly<DayHours>): string {
-  return scope === "date"
-    ? `Save for ${monthDay(hours.date)}`
-    : `Save for ${longDay(hours.weekday)}s`;
-}
+export const saveLabel = (scope: DayHoursScope, hours: Readonly<DayHours>): string =>
+  scope === "date" ? `Save for ${monthDay(hours.date)}` : `Save for ${longDay(hours.weekday)}s`;
 
-export function scopeLine(
-  scope: DayHoursScope,
-  hours: Readonly<DayHours>,
-): { readonly lead: string; readonly rest: string } {
+export function scopeLine(scope: DayHoursScope, hours: Readonly<DayHours>) {
   const day = longDay(hours.weekday);
   return scope === "date"
     ? { lead: "", rest: `${shortDate(hours.date)} only. Other ${day}s keep their weekly hours.` }
@@ -321,14 +268,10 @@ export function scopeLine(
       };
 }
 
-function openTimes(count: number): string {
-  return count === 1 ? "1 open time" : `${String(count)} open times`;
-}
+const openTimes = (count: number) => (count === 1 ? "1 open time" : `${String(count)} open times`);
 
 export function closedLine(hours: Readonly<DayHours>, lock: number | null): string | null {
-  const open = hours.locations
-    .map((place) => officeHours(place))
-    .filter((office) => office !== null);
+  const open = hours.locations.map(officeHours).filter((office) => office !== null);
   if (open.length === 0) return `The offices are closed ${longDay(hours.weekday)}s.`;
   if (lock !== null && open.every((office) => office.close - QUARTER_HOUR < lock))
     return "The offices have closed for today.";
@@ -347,11 +290,10 @@ export function addedLine(
   return `${name} is added for ${when}, with ${openTimes(openCount)}.`;
 }
 
-export function savedHeadline(scope: DayHoursScope, hours: Readonly<DayHours>): string {
-  return scope === "date"
+export const savedHeadline = (scope: DayHoursScope, hours: Readonly<DayHours>): string =>
+  scope === "date"
     ? `Hours saved for ${shortDate(hours.date)}`
     : `Hours saved for ${longDay(hours.weekday)}s from ${monthDay(hours.date)}`;
-}
 
 export interface SavedChange {
   readonly provider: DayHoursProvider;
@@ -370,23 +312,20 @@ export function savedDetail(
   const { provider, windows, openCount } = change;
   if (baselineOf(provider, scope).length === 0) {
     const place = locationOf(hours.locations, windows[0]?.locationId);
-    const where = place === undefined ? "" : ` in ${placeName(place)}`;
-    return `${provider.name} added${where} · ${openTimes(openCount)}`;
+    return `${provider.name} added${place === undefined ? "" : ` in ${placeName(place)}`} · ${openTimes(openCount)}`;
   }
-  if (windows.length === 0) return `${provider.name} · ${offText(scope, hours.weekday)}`;
-  return `${provider.name} · ${hoursWords(windows)}`;
+  return windows.length === 0
+    ? `${provider.name} · ${offText(scope, hours.weekday)}`
+    : `${provider.name} · ${hoursWords(windows)}`;
 }
 
-export function firstName(name: string): string {
-  return name.trim().split(/\s+/u)[0] ?? name;
-}
+export const firstName = (name: string): string => name.trim().split(/\s+/u)[0] ?? name;
 
-function endsOf(windows: readonly HoursWindow[]) {
-  return windowsOf(windows).flatMap(({ locationId, openMinute, closeMinute }) => [
+const endsOf = (windows: readonly HoursWindow[]) =>
+  windowsOf(windows).flatMap(({ locationId, openMinute, closeMinute }) => [
     { side: "start", locationId, minute: openMinute },
     { side: "end", locationId, minute: closeMinute },
   ]);
-}
 
 export function keepChoice(
   settled: readonly HoursWindow[],
@@ -402,8 +341,7 @@ export function keepChoice(
       button: `Keep ${name} working`,
       phrase: `keep ${name} working ${scope === "date" ? "this day" : `${longDay(weekday)}s`}`,
     };
-  const now = endsOf(draft);
-  const was = endsOf(settled);
+  const [now, was] = [endsOf(draft), endsOf(settled)];
   if (was.length === now.length) {
     const moved = was.filter(
       (end, at) => end.minute !== now[at]?.minute || end.locationId !== now[at]?.locationId,
@@ -432,10 +370,8 @@ const FAILURE_COPY = new Map<SchedulingFailureCode, string>([
   ["invalid_command", "Those hours aren't valid. Check the bars and try again."],
 ]);
 
-export function hoursFailureMessage(code: SchedulingFailureCode): string {
-  return FAILURE_COPY.get(code) ?? failureMessage(code);
-}
+export const hoursFailureMessage = (code: SchedulingFailureCode): string =>
+  FAILURE_COPY.get(code) ?? failureMessage(code);
 
-export function undoFailureMessage(code: SchedulingFailureCode): string {
-  return code === "stale_version" ? settingsFailureMessage(code) : hoursFailureMessage(code);
-}
+export const undoFailureMessage = (code: SchedulingFailureCode): string =>
+  code === "stale_version" ? settingsFailureMessage(code) : hoursFailureMessage(code);

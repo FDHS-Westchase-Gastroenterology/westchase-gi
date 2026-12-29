@@ -86,47 +86,43 @@ function useSidebarBehavior(sidebar: RefObject<HTMLElement | null>) {
 
   useEffect(() => {
     const element = sidebar.current;
-    const cleanups: (() => void)[] = [];
-    if (element !== null && wasOpen.current !== open) {
-      wasOpen.current = open;
-      const reason = closedBy.current;
-      closedBy.current = null;
-      const active = document.activeElement;
-      const focusAdrift = active === null || active === document.body || element.contains(active);
-      if (open) firstStop(element)?.focus({ preventScroll: true });
-      else if (reason !== "blur" && focusAdrift) triggerRef.current?.focus({ preventScroll: true });
-      if (!open && reason === "outside") {
-        const timer = window.setTimeout(() => {
-          if (document.activeElement === document.body) {
-            triggerRef.current?.focus({ preventScroll: true });
-          }
-        });
-        cleanups.push(() => {
-          window.clearTimeout(timer);
-        });
+    if (element === null || wasOpen.current === open) return undefined;
+    wasOpen.current = open;
+    const reason = closedBy.current;
+    closedBy.current = null;
+    const active = document.activeElement;
+    const focusAdrift = active === null || active === document.body || element.contains(active);
+    if (open) firstStop(element)?.focus({ preventScroll: true });
+    else if (reason !== "blur" && focusAdrift) triggerRef.current?.focus({ preventScroll: true });
+    if (open || reason !== "outside") return undefined;
+    const timer = window.setTimeout(() => {
+      if (document.activeElement === document.body) {
+        triggerRef.current?.focus({ preventScroll: true });
       }
-    }
-    if (open) {
-      const onKeyDown = (event: KeyboardEvent) => {
-        if (event.key === "Escape" && !event.defaultPrevented) close("escape", true);
-      };
-      const onPointerDown = (event: PointerEvent) => {
-        const current = sidebar.current;
-        if (current !== null && event.target instanceof Node && !current.contains(event.target)) {
-          close("outside", false);
-        }
-      };
-      document.addEventListener("keydown", onKeyDown);
-      document.addEventListener("pointerdown", onPointerDown);
-      cleanups.push(() => {
-        document.removeEventListener("keydown", onKeyDown);
-        document.removeEventListener("pointerdown", onPointerDown);
-      });
-    }
+    });
     return () => {
-      for (const cleanup of cleanups) cleanup();
+      window.clearTimeout(timer);
     };
-  }, [open, close, sidebar, closedBy, triggerRef]);
+  }, [open, sidebar, closedBy, triggerRef]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) close("escape", true);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const current = sidebar.current;
+      if (current !== null && event.target instanceof Node && !current.contains(event.target)) {
+        close("outside", false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [open, close, sidebar]);
 }
 
 function Sidebar({ className, onBlur, ...props }: ComponentProps<"aside">) {

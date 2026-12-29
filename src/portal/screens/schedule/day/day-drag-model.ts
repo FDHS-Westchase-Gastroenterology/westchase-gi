@@ -125,25 +125,29 @@ function typePlural(type: string): string {
   return /[^aeiou]y$/u.test(lower) ? `${lower.slice(0, -1)}ies` : `${lower}s`;
 }
 
+const REFUSAL_TEXT: Readonly<
+  Record<
+    PlacementRefusal,
+    (args: { time: string; who: string; type: string; location: string }) => string
+  >
+> = {
+  slot_booked: ({ time, who }) => `${time} with ${who} is booked`,
+  type_not_offered: ({ who, type }) => `${who} doesn't see ${typePlural(type)}`,
+  outside_hours: ({ time, who }) => `${time} is outside ${who}'s hours`,
+  closed_day: ({ location }) => `${location} is closed this day`,
+  in_past: ({ time }) => `${time} has already passed`,
+};
+
 /** The readout over the target: who and when, or why the card cannot land there. */
 export function readoutFor(target: Readonly<DropTarget>, type: string): string {
   const time = practiceTime(target.startsAt);
-  const who = bareName(target.providerName);
   if (target.verdict.kind !== "refused") return `${target.providerName} · ${time}`;
-  switch (target.verdict.refusal) {
-    case "slot_booked":
-      return `${time} with ${who} is booked`;
-    case "type_not_offered":
-      return `${who} doesn't see ${typePlural(type)}`;
-    case "outside_hours":
-      return `${time} is outside ${who}'s hours`;
-    case "closed_day":
-      return `${target.locationName} is closed this day`;
-    case "in_past":
-      return `${time} has already passed`;
-    default:
-      return target.verdict.refusal satisfies never;
-  }
+  return REFUSAL_TEXT[target.verdict.refusal]({
+    time,
+    who: bareName(target.providerName),
+    type,
+    location: target.locationName,
+  });
 }
 
 /** The lifted card's second line: the time it would land at, then the type. */

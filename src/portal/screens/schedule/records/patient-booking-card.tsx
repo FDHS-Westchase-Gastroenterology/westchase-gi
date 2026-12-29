@@ -4,54 +4,33 @@ import { useRef, useState } from "react";
 
 import { Phone, Plus, X } from "@/design/icons";
 import { Button, PlainButton } from "@/design/ui/button";
-import { Popover, PopoverContent } from "@/design/ui/popover";
 import type { SchedulePatientRecord } from "@/domains/patients/actions";
 import { practiceLocalDay } from "@/platform/time/week-calendar";
 import { BookButton, RecordBookingMain } from "@/portal/parts/booking/record-booking";
 import { useRecordBooking } from "@/portal/parts/booking/use-record-booking";
 import { dayHorizon } from "@/portal/parts/request-record/record-card-model";
 import { phoneParts } from "@/portal/parts/request-record/record-sections";
-import { SHEET_FOOT } from "@/portal/parts/request-record/sheet-coexistence";
 
 import { RecordNoteComposer } from "./record-note-composer";
+import { SheetFootCard } from "./request-read";
 
 import "./patient-record.css";
 import "@/portal/parts/request-record/request-record.css";
 
-/* The patient record's foot (issue #356; Figma Ypf9ohpRcGWF5C9T9bSvWW,
-   section 13, P2): Book another, then Add a note when a request is linked.
-   Book another opens #344's booking month in the record card's frame,
-   beside the sheet, as the request record's Book appointment does: the
-   name and the call on the left, the month with its open starts, the strip
-   that says what Book sends, and Book. The month opens on the office their
-   request asked for, or every office when there is none. Book sends the
-   patient with no request behind it, the way the Schedule's open time
-   books a known patient; the request they came in with stays as it is.
-
-   The card is a popover over the sheet's foot, on the popover recipe's
-   motion (ui/popover.tsx), or at once from the keyboard. Its close and
-   Escape hand focus back to Book another. */
+/* The patient record's foot (issue #356): Book another, then Add a note when linked. */
 
 export function PatientRecordFoot({
   record,
   onChanged,
-}: Readonly<{
-  record: SchedulePatientRecord;
-  /** The record changed underneath: a note or a visit. Read it again. */
-  onChanged: () => void;
-}>) {
+}: Readonly<{ record: SchedulePatientRecord; onChanged: () => void }>) {
   const button = useRef<HTMLButtonElement>(null);
-  /* Null while closed; otherwise whether the keyboard opened it. */
-  const [keyed, setKeyed] = useState<boolean | null>(null);
-  /* The opening stays while the card leaves, so its exit plays on it. */
-  const [shownKeyed, setShownKeyed] = useState(keyed);
-  if (keyed !== null && keyed !== shownKeyed) setShownKeyed(keyed);
+  const [opening, setOpening] = useState<{ readonly keyed: boolean } | null>(null);
   const { requestLine } = record;
 
-  function close(): void {
+  const close = () => {
     button.current?.focus({ preventScroll: true });
-    setKeyed(null);
-  }
+    setOpening(null);
+  };
 
   return (
     <footer className="wgi-sheet-foot">
@@ -60,9 +39,9 @@ export function PatientRecordFoot({
         type="button"
         variant="outline"
         className="wgi-sheet-foot-command"
-        aria-expanded={keyed !== null}
+        aria-expanded={opening !== null}
         onClick={(event) => {
-          setKeyed(event.detail === 0);
+          setOpening({ keyed: event.detail === 0 });
         }}
       >
         <Plus data-icon="inline-start" aria-hidden="true" />
@@ -71,42 +50,24 @@ export function PatientRecordFoot({
       {requestLine === null ? null : (
         <RecordNoteComposer requestId={requestLine.id} onAdded={onChanged} />
       )}
-      <Popover
-        open={keyed !== null}
-        onOpenChange={(next, details) => {
-          if (next) return;
-          if (details.reason === "escape-key") {
-            close();
-            return;
-          }
-          setKeyed(null);
-        }}
-        onOpenChangeComplete={(next) => {
-          if (!next) setShownKeyed(null);
+      <SheetFootCard
+        value={opening}
+        returnFocus={() => button.current}
+        onClose={() => {
+          setOpening(null);
         }}
       >
-        {shownKeyed === null ? null : (
-          <PopoverContent
-            className="wgi-record-card wgi-sheet-card"
-            paint="card"
-            anchor={SHEET_FOOT}
-            side="left"
-            align="end"
-            sideOffset={12}
-            motion={shownKeyed ? "none" : "wgi"}
-            finalFocus={() => button.current}
-          >
-            <PatientBookingCard
-              record={record}
-              onClose={close}
-              onBooked={() => {
-                onChanged();
-                close();
-              }}
-            />
-          </PopoverContent>
+        {() => (
+          <PatientBookingCard
+            record={record}
+            onClose={close}
+            onBooked={() => {
+              onChanged();
+              close();
+            }}
+          />
         )}
-      </Popover>
+      </SheetFootCard>
     </footer>
   );
 }

@@ -3,15 +3,14 @@
 import { toast } from "@ui-sdk/react/toast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, startTransition, use, useRef, useState } from "react";
-import type { CSSProperties, ReactNode, RefObject } from "react";
+import { startTransition, useRef, useState } from "react";
+import type { ReactNode, RefObject } from "react";
 
 import { Calendar, ChevronDown, Clock, MapPin, Repeat } from "@/design/icons";
 import { Button, PlainButton } from "@/design/ui/button";
 import { Dialog, DialogClose, DialogTitle } from "@/design/ui/dialog";
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/design/ui/menu";
 import { SegmentedControl } from "@/design/ui/segmented-control";
-import type { SegmentedControlOption } from "@/design/ui/segmented-control";
 import { Slider } from "@/design/ui/slider";
 import { Switch } from "@/design/ui/switch";
 import { showUndoToast } from "@/design/ui/undo-toast";
@@ -30,10 +29,11 @@ import {
   longDay,
   placeName,
   rulerAt,
+  rulerBarStyle,
+  rulerGridStyle,
   rulerLabels,
   shortName,
 } from "@/domains/scheduling/hours";
-import type { MinuteSpan } from "@/domains/scheduling/hours";
 import {
   calendarFormat,
   endMinute,
@@ -81,20 +81,13 @@ import type { HoursWindow, RowCheck, SavedChange } from "./day-hours-model";
 import "@/portal/screens/schedule/schedule.css";
 import "@/portal/screens/schedule/day/schedule-day.css";
 
-/* The Day view's Hours sheet (issue #353; Figma page 02, H1–H4): every bookable provider's hours
-   on the viewed day as bars on one ruler, with dry-run conflict checks and version-checked Undo. */
+/* The Day view's Hours sheet (issue #353): every bookable provider's hours on the viewed day as
+   bars on one ruler, with dry-run conflict checks and version-checked Undo. */
 
 interface LiveDrag {
   readonly providerId: string;
   readonly index: number;
   readonly windows: readonly HoursWindow[];
-}
-
-function scopeOptions(weekday: string): readonly SegmentedControlOption<DayHoursScope>[] {
-  return [
-    { value: "date", label: "This day only", icon: <Calendar aria-hidden="true" /> },
-    { value: "weekday_from", label: `Every ${weekday}`, icon: <Repeat aria-hidden="true" /> },
-  ];
 }
 
 const READ_FAILED = "The hours couldn't be read. Try again.";
@@ -104,7 +97,9 @@ const PREFETCH_MS = 30_000;
 const CHECK_PAUSE = 250;
 const longDate = calendarFormat({ month: "long", day: "numeric" });
 
-/* ---- The Hours pill ---- */
+function Patient({ children }: Readonly<{ children: ReactNode }>) {
+  return <span data-ui-redact="patient-name">{children}</span>;
+}
 
 export function HoursButton({
   date,
@@ -112,20 +107,19 @@ export function HoursButton({
 }: Readonly<{ date: string; onReschedule: (appointmentId: string) => void }>) {
   const [hours, setHours] = useState<DayHours | null>(null);
   const [reading, setReading] = useState(false);
-  const early = useRef<{
-    readonly date: string;
-    readonly at: number;
-    readonly read: Promise<DayHoursOutcome>;
-  } | null>(null);
+  const early = useRef<{ date: string; at: number; read: Promise<DayHoursOutcome> } | null>(null);
 
-  async function read(): Promise<DayHoursOutcome> {
+  const read = async () => {
     const started = early.current;
     if (started?.date === date && Date.now() - started.at < PREFETCH_MS) return started.read;
     const next = readDayHoursFor(date);
     next.catch(() => undefined);
     early.current = { date, at: Date.now(), read: next };
     return next;
-  }
+  };
+  const prefetch = () => {
+    void read();
+  };
 
   return (
     <>
@@ -133,12 +127,8 @@ export function HoursButton({
         className="wgi-schedule-today wgi-hours-pill"
         aria-haspopup="dialog"
         aria-busy={reading || undefined}
-        onPointerEnter={() => {
-          void read();
-        }}
-        onFocus={() => {
-          void read();
-        }}
+        onPointerEnter={prefetch}
+        onFocus={prefetch}
         onClick={() => {
           if (reading) return;
           setReading(true);
@@ -174,26 +164,22 @@ export function HoursButton({
   );
 }
 
-/* ---- Talking to the server ---- */
-
 type Saved = SavedChange & { readonly changeId: string; readonly version: string };
 
-function dayHoursCommand(
+const dayHoursCommand = (
   hours: Readonly<DayHours>,
   scope: DayHoursScope,
   provider: Readonly<DayHoursProvider>,
   windows: readonly HoursWindow[],
   dryRun: boolean,
-) {
-  return {
-    providerId: provider.id,
-    date: hours.date,
-    scope,
-    windows,
-    expectedVersion: provider.version,
-    dryRun,
-  };
-}
+) => ({
+  providerId: provider.id,
+  date: hours.date,
+  scope,
+  windows,
+  expectedVersion: provider.version,
+  dryRun,
+});
 
 async function askDryRun(command: ReturnType<typeof dayHoursCommand>): Promise<RowCheck> {
   try {
@@ -206,14 +192,10 @@ async function askDryRun(command: ReturnType<typeof dayHoursCommand>): Promise<R
   }
 }
 
-/** Saves one provider after another and stops at the first refusal. */
 async function saveInTurn(
   hours: Readonly<DayHours>,
   scope: DayHoursScope,
-  rows: readonly {
-    readonly provider: DayHoursProvider;
-    readonly draft: readonly HoursWindow[];
-  }[],
+  rows: readonly { readonly provider: DayHoursProvider; readonly draft: readonly HoursWindow[] }[],
 ) {
   const saved: Saved[] = [];
   for (const { provider, draft: windows } of rows) {
@@ -222,7 +204,7 @@ async function saveInTurn(
       setDayHours({ idempotencyKey, command }),
     );
     if (!outcome.ok) return { saved, refused: { provider, outcome } };
-    if (outcome.changeId !== undefined)
+    if (outcome.changeId !== undefined) {
       saved.push({
         provider,
         windows,
@@ -230,6 +212,7 @@ async function saveInTurn(
         changeId: outcome.changeId,
         version: outcome.version,
       });
+    }
   }
   return { saved, refused: null };
 }
@@ -244,27 +227,13 @@ async function undoInTurn(saved: readonly Saved[]): Promise<UndoResult> {
   return { ok: true, message: "The hours are back as they were" };
 }
 
-/* ---- The sheet's state ---- */
-
-function barStyle(span: Readonly<MinuteSpan>, open: number, close: number): CSSProperties {
-  const left = rulerAt(span, Math.max(open, span.open));
-  const right = rulerAt(span, Math.min(close, span.close));
-  return { left: `${String(left)}%`, width: `${String(Math.max(0, right - left))}%` };
-}
-
-function hourLines(span: Readonly<MinuteSpan>): CSSProperties {
-  return { backgroundSize: `${String(6000 / (span.close - span.open))}% 100%` };
-}
-
 interface HoursLine {
   readonly draft?: readonly HoursWindow[];
   readonly settled?: readonly HoursWindow[];
   readonly check?: RowCheck;
 }
 
-function lineKey(scope: DayHoursScope, providerId: string): string {
-  return `${scope}:${providerId}`;
-}
+const lineKey = (scope: DayHoursScope, providerId: string) => `${scope}:${providerId}`;
 
 function useHoursEditor(
   hours: Readonly<DayHours>,
@@ -272,7 +241,6 @@ function useHoursEditor(
 ) {
   const router = useRouter();
   const [open, setOpen] = useState(true);
-  /* The visit to move once the sheet has left. */
   const reschedule = useRef<string | null>(null);
   const sent = useRef(new Map<string, number>());
   const waiting = useRef(new Map<string, number>());
@@ -344,10 +312,11 @@ function useHoursEditor(
       const { saved, refused } = await saveInTurn(hours, scope, changed);
       const failure = refused === null ? null : hoursFailureMessage(refused.outcome.code);
       setSaving(false);
-      if (refused !== null && "conflicts" in refused.outcome)
+      if (refused !== null && "conflicts" in refused.outcome) {
         amend(lineKey(scope, refused.provider.id), {
           check: { state: "conflict", conflicts: refused.outcome.conflicts },
         });
+      }
       if (saved.length === 0) {
         if (failure !== null) setError(failure);
         else {
@@ -405,170 +374,294 @@ function useHoursEditor(
 type HoursEditor = ReturnType<typeof useHoursEditor>;
 type HoursRowView = HoursEditor["rows"][number];
 
-const HoursSheetContext = createContext<HoursEditor | null>(null);
-
-function useHoursSheet(): HoursEditor {
-  const value = use(HoursSheetContext);
-  if (value === null) throw new Error("HoursSheet parts must render inside HoursSheet.");
-  return value;
-}
-
-/* ---- The sheet ---- */
-
-function subtitleOf({ hours, scope, lock, rows }: Readonly<HoursEditor>): string {
-  const added = rows.filter((row) => row.isAdded);
-  const one = added.length === 1 ? added.at(0) : undefined;
-  if (one?.check?.state === "ok")
-    return addedLine(one.provider.name, scope, hours, one.check.openCount);
-  return closedLine(hours, lock) ?? DRAG_HINT;
-}
-
 function HoursSheet({
   hours,
   onClosed,
-}: Readonly<{
-  hours: DayHours;
-  onClosed: (rescheduleId: string | null) => void;
-}>) {
+}: Readonly<{ hours: DayHours; onClosed: (rescheduleId: string | null) => void }>) {
   const editor = useHoursEditor(hours, onClosed);
+  const { scope, lock, span, now, rows, saving, error, ready } = editor;
+  const weekday = longDay(hours.weekday);
+  const line = scopeLine(scope, hours);
+  const added = rows.filter((row) => row.isAdded);
+  const onlyAdded = added.length === 1 ? added.at(0) : undefined;
+  const subtitle =
+    onlyAdded?.check?.state === "ok"
+      ? addedLine(onlyAdded.provider.name, scope, hours, onlyAdded.check.openCount)
+      : (closedLine(hours, lock) ?? DRAG_HINT);
   const groups = hours.locations.flatMap((place) => {
-    const rows = editor.rows.filter((row) => homeOf(row.provider, hours.locations) === place.id);
-    const working = rows.filter((row) => row.draft.length > 0 && row.away === undefined);
-    return rows.length > 0 ? [{ place, rows, working: working.length }] : [];
+    const own = rows.filter((row) => homeOf(row.provider, hours.locations) === place.id);
+    const working = own.filter((row) => row.draft.length > 0 && row.away === undefined).length;
+    return own.length > 0 ? [{ place, rows: own, working }] : [];
   });
+  const settingsFor = rows.find((row) => row.isChanged) ?? rows.at(0);
 
   return (
-    <Dialog dismissible={!editor.saving} closeOnOutsidePress={false} {...editor.dialog}>
+    <Dialog dismissible={!saving} closeOnOutsidePress={false} {...editor.dialog}>
       <PortalDialogContent className="wgi-hours-sheet">
-        <HoursSheetContext value={editor}>
-          <header className="wgi-hours-head">
-            <DialogTitle className="portal-confirm-dialog-title">
-              Hours for {shortDate(hours.date).split(",").at(0)}, {longDate(hours.date)}
-            </DialogTitle>
-            <p className="wgi-hours-subtitle" aria-live="polite">
-              {subtitleOf(editor)}
-            </p>
-          </header>
-          <ScopeBand />
-          <div className="wgi-hours-rows">
-            <HoursRuler />
-            {groups.map(({ place, rows, working }) => (
-              <section key={place.id} className="wgi-hours-group" aria-label={placeName(place)}>
-                <h3 className="wgi-hours-group-head">
-                  <span className="wgi-hours-group-name">{placeName(place)}</span>
-                  {`${String(working)} of ${String(rows.length)} working`}
-                </h3>
-                {rows.map((row) => (
-                  <HoursRow key={row.provider.id} row={row} />
-                ))}
-              </section>
-            ))}
+        <header className="wgi-hours-head">
+          <DialogTitle className="portal-confirm-dialog-title">
+            Hours for {shortDate(hours.date).split(",").at(0)}, {longDate(hours.date)}
+          </DialogTitle>
+          <p className="wgi-hours-subtitle" aria-live="polite">
+            {subtitle}
+          </p>
+        </header>
+        <div className="wgi-hours-scope">
+          <SegmentedControl<DayHoursScope>
+            aria-label="Which days"
+            options={[
+              { value: "date", label: "This day only", icon: <Calendar aria-hidden="true" /> },
+              {
+                value: "weekday_from",
+                label: `Every ${weekday}`,
+                icon: <Repeat aria-hidden="true" />,
+              },
+            ]}
+            value={scope}
+            disabled={saving}
+            className="wgi-hours-scope-switch"
+            onValueChange={editor.chooseScope}
+          />
+          <p className="wgi-hours-scope-line">
+            {line.lead === "" ? null : <strong>{line.lead}</strong>}
+            {line.rest}
+          </p>
+        </div>
+        <div className="wgi-hours-rows">
+          <div aria-hidden="true" className="wgi-hours-ruler">
+            <span className="wgi-hours-ruler-marks">
+              {rulerLabels(span.open + 60, span.close).map(({ minute, label }) => (
+                <span key={minute} style={{ left: `${String(rulerAt(span, minute))}%` }}>
+                  {label}
+                </span>
+              ))}
+              {now !== null && now > span.open && now < span.close ? (
+                <span
+                  className="wgi-hours-now-tick"
+                  style={{ left: `${String(rulerAt(span, now))}%` }}
+                />
+              ) : null}
+            </span>
           </div>
-          <HoursFoot />
-        </HoursSheetContext>
+          {groups.map(({ place, rows: own, working }) => (
+            <section key={place.id} className="wgi-hours-group" aria-label={placeName(place)}>
+              <h3 className="wgi-hours-group-head">
+                <span className="wgi-hours-group-name">{placeName(place)}</span>
+                {`${String(working)} of ${String(own.length)} working`}
+              </h3>
+              {own.map((row) => (
+                <HoursRow key={row.provider.id} row={row} editor={editor} />
+              ))}
+            </section>
+          ))}
+        </div>
+        <footer className="wgi-hours-foot">
+          <HelpButton
+            topic="changing-hours-one-day"
+            values={{ date: shortDate(hours.date), weekday }}
+          />
+          {settingsFor === undefined ? null : (
+            <Link
+              href={`/admin/settings/providers?provider=${settingsFor.provider.id}`}
+              className="wgi-hours-settings-link"
+            >
+              Weekly hours and time off are in Settings ›
+            </Link>
+          )}
+          {error === null ? null : (
+            <p className="wgi-hours-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="wgi-hours-actions">
+            <DialogClose disabled={saving} render={<Button variant="outline" />}>
+              Cancel
+            </DialogClose>
+            <Button disabled={!ready} aria-busy={saving || undefined} onClick={editor.save}>
+              {saving ? "Saving…" : saveLabel(scope, hours)}
+            </Button>
+          </div>
+        </footer>
       </PortalDialogContent>
     </Dialog>
   );
 }
 
-function ScopeBand() {
-  const { hours, scope, saving, chooseScope } = useHoursSheet();
-  const line = scopeLine(scope, hours);
+function subLine({ provider, shown, draft, away }: HoursRowView, scope: DayHoursScope): string {
+  if (away !== undefined) return timeOffLine(away);
+  if (draft.length === 0) return usualLine(provider);
+  const partial = scope === "date" ? provider.timeOff.at(0) : undefined;
+  return partial === undefined
+    ? hoursWords(shown)
+    : `${hoursWords(shown)} · ${timeOffLine(partial)}`;
+}
+
+function dragCallout(row: HoursRowView, span: HoursEditor["span"]) {
+  const liveWindow = row.live?.windows.at(row.live.index);
+  if (liveWindow === undefined) return null;
+  const ends = liveWindow.closeMinute !== row.draft.at(row.live?.index ?? -1)?.closeMinute;
+  const minute = ends ? liveWindow.closeMinute : liveWindow.openMinute;
+  return {
+    text: `${ends ? "Ends" : "Starts"} ${clockOf(minute)}`,
+    left: `${String(rulerAt(span, minute))}%`,
+  };
+}
+
+function HoursTrack({
+  row,
+  editor,
+  hasConflict,
+  trackRef,
+}: Readonly<{
+  row: HoursRowView;
+  editor: HoursEditor;
+  hasConflict: boolean;
+  trackRef: RefObject<HTMLDivElement | null>;
+}>) {
+  const { hours, scope, span, now } = editor;
+  const { provider, draft, shown, away } = row;
+  const stranded = strandedIds(provider, shown);
+  const pill = dragCallout(row, span);
+  const dateOnly = scope === "date";
+  const settled = row.live !== null || hasConflict ? row.settled : [];
+  const timeOff = dateOnly ? provider.timeOff : [];
+  const bookings = dateOnly ? provider.bookings : [];
+
   return (
-    <div className="wgi-hours-scope">
-      <SegmentedControl<DayHoursScope>
-        aria-label="Which days"
-        options={scopeOptions(longDay(hours.weekday))}
-        value={scope}
-        disabled={saving}
-        className="wgi-hours-scope-switch"
-        onValueChange={chooseScope}
-      />
-      <p className="wgi-hours-scope-line">
-        {line.lead === "" ? null : <strong>{line.lead}</strong>}
-        {line.rest}
-      </p>
+    <div ref={trackRef} className="wgi-hours-track" style={rulerGridStyle(span)}>
+      {now !== null && now > span.open ? (
+        <span className="wgi-hours-past" style={rulerBarStyle(span, span.open, now)} />
+      ) : null}
+      {draft.length === 0 && away === undefined ? (
+        <span className="wgi-hours-off">{offText(scope, hours.weekday)}</span>
+      ) : null}
+      {settled.map((window) => (
+        <span
+          key={`was-${String(window.openMinute)}`}
+          aria-hidden="true"
+          className="wgi-hours-was"
+          style={rulerBarStyle(span, window.openMinute, window.closeMinute)}
+        />
+      ))}
+      {away === undefined
+        ? draft.map((window, index) => (
+            // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- positional day windows must not remount while dragged
+            <WindowBar key={index} row={row} index={index} window={window} editor={editor} />
+          ))
+        : null}
+      {timeOff.map((entry) => (
+        <span
+          key={`${String(entry.startMinute)}-${String(entry.endMinute)}`}
+          aria-hidden="true"
+          className="wgi-hours-away"
+          style={rulerBarStyle(span, entry.startMinute, entry.endMinute)}
+        />
+      ))}
+      {pill === null ? null : (
+        <span aria-hidden="true" className="wgi-hours-pill-time" style={{ left: pill.left }}>
+          {pill.text}
+        </span>
+      )}
+      {bookings.map((booking) => (
+        <span
+          key={booking.id}
+          aria-hidden="true"
+          className="wgi-hours-tick"
+          data-stranded={stranded.has(booking.id) ? "" : undefined}
+          style={rulerBarStyle(span, practiceMinute(booking.startsAt), endMinute(booking.endsAt))}
+        />
+      ))}
     </div>
   );
 }
 
-function HoursRuler() {
-  const { span, now } = useHoursSheet();
+function OfficePicker({
+  row: { provider, draft },
+  editor: { hours, lock, commit },
+}: Readonly<{ row: HoursRowView; editor: HoursEditor }>) {
+  const place = hours.locations.find((location) => location.id === draft.at(0)?.locationId);
   return (
-    <div aria-hidden="true" className="wgi-hours-ruler">
-      <span className="wgi-hours-ruler-marks">
-        {rulerLabels(span.open + 60, span.close).map(({ minute, label }) => (
-          <span key={minute} style={{ left: `${String(rulerAt(span, minute))}%` }}>
-            {label}
-          </span>
-        ))}
-        {now !== null && now > span.open && now < span.close ? (
-          <span className="wgi-hours-now-tick" style={{ left: `${String(rulerAt(span, now))}%` }} />
-        ) : null}
-      </span>
-    </div>
-  );
-}
-
-function HoursFoot() {
-  const { hours, scope, rows, error, ready, saving, save } = useHoursSheet();
-  const settingsFor = rows.find((row) => row.isChanged) ?? rows.at(0);
-  return (
-    <footer className="wgi-hours-foot">
-      <HelpButton
-        topic="changing-hours-one-day"
-        values={{ date: shortDate(hours.date), weekday: longDay(hours.weekday) }}
-      />
-      {settingsFor === undefined ? null : (
-        <Link
-          href={`/admin/settings/providers?provider=${settingsFor.provider.id}`}
-          className="wgi-hours-settings-link"
+    <Menu>
+      <MenuTrigger
+        className="wgi-hours-place"
+        aria-label={`${provider.name}'s office: ${place === undefined ? "none" : placeName(place)}`}
+      >
+        <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
+        <span className="truncate">{place === undefined ? "Office" : placeName(place)}</span>
+        <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" />
+      </MenuTrigger>
+      <MenuContent className="min-w-48">
+        <MenuRadioGroup
+          value={place?.id ?? ""}
+          onValueChange={(id: string) => {
+            commit(provider, movedTo(draft, id, hours.locations, lock));
+          }}
         >
-          Weekly hours and time off are in Settings ›
-        </Link>
-      )}
-      {error === null ? null : (
-        <p className="wgi-hours-error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="wgi-hours-actions">
-        <DialogClose disabled={saving} render={<Button variant="outline" />}>
-          Cancel
-        </DialogClose>
-        <Button disabled={!ready} aria-busy={saving || undefined} onClick={save}>
-          {saving ? "Saving…" : saveLabel(scope, hours)}
-        </Button>
-      </div>
-    </footer>
+          {hours.locations.map((location) => (
+            <MenuRadioItem
+              key={location.id}
+              value={location.id}
+              closeOnSelect
+              disabled={officeHours(location) === null}
+            >
+              <span className="truncate">{placeName(location)}</span>
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
   );
 }
 
-/* ---- A provider's row ---- */
-
-function HoursRow({ row }: Readonly<{ row: HoursRowView }>) {
-  const { commit } = useHoursSheet();
-  const { provider, check } = row;
+function HoursRow({ row, editor }: Readonly<{ row: HoursRowView; editor: HoursEditor }>) {
+  const { hours, scope, lock, commit } = editor;
+  const { provider, draft, away, check } = row;
   const conflict = check?.state === "conflict" ? check : null;
   const nameId = `${provider.id}-hours-name`;
+  const awayId = `${provider.id}-hours-away`;
   const track = useRef<HTMLDivElement>(null);
+  const whenOn = switchedOn(provider, hours.locations, lock);
+  const working = worksAhead(draft, lock);
 
   return (
     <>
       <div
         className="wgi-hours-row"
-        data-off={row.draft.length > 0 ? undefined : ""}
-        data-away={row.away === undefined ? undefined : ""}
+        data-off={draft.length > 0 ? undefined : ""}
+        data-away={away === undefined ? undefined : ""}
         data-added={row.isAdded ? "" : undefined}
         data-conflict={conflict === null ? undefined : ""}
       >
-        <RowWho row={row} nameId={nameId} />
-        <RowTrack row={row} trackRef={track} />
-        <RowSwitch row={row} nameId={nameId} />
+        <div className="wgi-hours-who">
+          <span id={nameId} className="wgi-hours-name">
+            {provider.name}
+          </span>
+          {row.isAdded ? (
+            <OfficePicker row={row} editor={editor} />
+          ) : (
+            <span className="wgi-hours-sub">{subLine(row, scope)}</span>
+          )}
+        </div>
+        <HoursTrack row={row} editor={editor} hasConflict={conflict !== null} trackRef={track} />
+        <Switch
+          checked={working}
+          disabled={away !== undefined || (whenOn.length === 0 && !working)}
+          aria-labelledby={nameId}
+          aria-describedby={away !== undefined ? awayId : undefined}
+          onCheckedChange={(on: boolean) => {
+            commit(provider, on ? whenOn : []);
+          }}
+        />
+        {away === undefined ? null : (
+          <span id={awayId} className="sr-only">
+            Time off is set in Settings
+          </span>
+        )}
       </div>
       {conflict === null ? null : (
         <ConflictBanner
           row={row}
+          editor={editor}
           conflicts={conflict.conflicts}
           onKeep={() => {
             commit(provider, row.settled);
@@ -588,176 +681,37 @@ function HoursRow({ row }: Readonly<{ row: HoursRowView }>) {
   );
 }
 
-function RowSwitch({ row, nameId }: Readonly<{ row: HoursRowView; nameId: string }>) {
-  const { hours, lock, commit } = useHoursSheet();
-  const { provider } = row;
-  const away = row.away !== undefined;
-  const awayId = `${provider.id}-hours-away`;
-  const whenOn = switchedOn(provider, hours.locations, lock);
-  const working = worksAhead(row.draft, lock);
-  return (
-    <>
-      <Switch
-        checked={working}
-        disabled={away || (whenOn.length === 0 && !working)}
-        aria-labelledby={nameId}
-        aria-describedby={away ? awayId : undefined}
-        onCheckedChange={(on: boolean) => {
-          commit(provider, on ? whenOn : []);
-        }}
-      />
-      {away ? (
-        <span id={awayId} className="sr-only">
-          Time off is set in Settings
-        </span>
-      ) : null}
-    </>
-  );
-}
-
-function subLine({ provider, shown, draft, away }: HoursRowView, scope: DayHoursScope): string {
-  if (away !== undefined) return timeOffLine(away);
-  if (draft.length === 0) return usualLine(provider);
-  const partial = scope === "date" ? provider.timeOff.at(0) : undefined;
-  return partial === undefined
-    ? hoursWords(shown)
-    : `${hoursWords(shown)} · ${timeOffLine(partial)}`;
-}
-
-function RowWho({ row, nameId }: Readonly<{ row: HoursRowView; nameId: string }>) {
-  const { hours, scope, lock, commit } = useHoursSheet();
-  const { provider, draft } = row;
-  const place = hours.locations.find((location) => location.id === draft.at(0)?.locationId);
-  return (
-    <div className="wgi-hours-who">
-      <span id={nameId} className="wgi-hours-name">
-        {provider.name}
-      </span>
-      {row.isAdded ? (
-        <Menu>
-          <MenuTrigger
-            className="wgi-hours-place"
-            aria-label={`${provider.name}'s office: ${place === undefined ? "none" : placeName(place)}`}
-          >
-            <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
-            <span className="truncate">{place === undefined ? "Office" : placeName(place)}</span>
-            <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
-          </MenuTrigger>
-          <MenuContent className="min-w-48">
-            <MenuRadioGroup
-              value={place?.id ?? ""}
-              onValueChange={(id: string) => {
-                commit(provider, movedTo(draft, id, hours.locations, lock));
-              }}
-            >
-              {hours.locations.map((location) => (
-                <MenuRadioItem
-                  key={location.id}
-                  value={location.id}
-                  closeOnSelect
-                  disabled={officeHours(location) === null}
-                >
-                  <span className="truncate">{placeName(location)}</span>
-                </MenuRadioItem>
-              ))}
-            </MenuRadioGroup>
-          </MenuContent>
-        </Menu>
-      ) : (
-        <span className="wgi-hours-sub">{subLine(row, scope)}</span>
-      )}
-    </div>
-  );
-}
-
-function RowTrack({
-  row,
-  trackRef,
-}: Readonly<{ row: HoursRowView; trackRef: RefObject<HTMLDivElement | null> }>) {
-  const { hours, scope, span, now } = useHoursSheet();
-  const { provider, draft, shown, away } = row;
-  const stranded = strandedIds(provider, shown);
-  return (
-    <div ref={trackRef} className="wgi-hours-track" style={hourLines(span)}>
-      {now !== null && now > span.open ? (
-        <span className="wgi-hours-past" style={barStyle(span, span.open, now)} />
-      ) : null}
-      {draft.length > 0 || away !== undefined ? null : (
-        <span className="wgi-hours-off">{offText(scope, hours.weekday)}</span>
-      )}
-      {row.live !== null || row.check?.state === "conflict"
-        ? row.settled.map((window) => (
-            <span
-              key={`was-${String(window.openMinute)}`}
-              aria-hidden="true"
-              className="wgi-hours-was"
-              style={barStyle(span, window.openMinute, window.closeMinute)}
-            />
-          ))
-        : null}
-      {away === undefined
-        ? draft.map((window, index) => (
-            // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- a day's windows are positional: the first stays the first while its ends are dragged, and keying by its minutes would remount the slider under the pointer
-            <WindowBar key={index} row={row} index={index} window={window} />
-          ))
-        : null}
-      {scope === "date"
-        ? provider.timeOff.map((entry) => (
-            <span
-              key={`${String(entry.startMinute)}-${String(entry.endMinute)}`}
-              aria-hidden="true"
-              className="wgi-hours-away"
-              style={barStyle(span, entry.startMinute, entry.endMinute)}
-            />
-          ))
-        : null}
-      <DragPill row={row} />
-      {scope === "date"
-        ? provider.bookings.map((booking) => (
-            <span
-              key={booking.id}
-              aria-hidden="true"
-              className="wgi-hours-tick"
-              data-stranded={stranded.has(booking.id) ? "" : undefined}
-              style={barStyle(span, practiceMinute(booking.startsAt), endMinute(booking.endsAt))}
-            />
-          ))
-        : null}
-    </div>
-  );
-}
-
 function WindowBar({
   row: { provider, draft, shown },
   index,
   window,
-}: Readonly<{ row: HoursRowView; index: number; window: HoursWindow }>) {
-  const { hours, span, lock, drag, commit } = useHoursSheet();
+  editor: { hours, span, lock, drag, commit },
+}: Readonly<{ row: HoursRowView; index: number; window: HoursWindow; editor: HoursEditor }>) {
   const label = `${provider.name}${draft.length > 1 ? `, window ${String(index + 1)}` : ""}`;
-  if (lock !== null && window.closeMinute <= lock)
+  if (lock !== null && window.closeMinute <= lock) {
     return (
       <span
         className="wgi-hours-bar"
-        style={barStyle(span, window.openMinute, window.closeMinute)}
+        style={rulerBarStyle(span, window.openMinute, window.closeMinute)}
         role="img"
         aria-label={`${label}: ${clockOf(window.openMinute)} to ${clockOf(window.closeMinute)}, passed`}
       />
     );
+  }
   const current = shown.at(index) ?? window;
   const { open: min, close: max } = windowRange(draft, index, window, hours.locations, span, lock);
   const draggedTo = ([open = 0, close = 0]: readonly number[]) => {
     const started = lock !== null && window.openMinute < lock;
-    const moved: HoursWindow = {
+    return draft.with(index, {
       ...window,
       openMinute: started ? window.openMinute : open,
       closeMinute: started ? Math.max(close, lock, window.openMinute + QUARTER_HOUR) : close,
-    };
-    return draft.with(index, moved);
+    });
   };
   return (
     <Slider
       className="wgi-hours-slider"
-      style={barStyle(span, min, max)}
+      style={rulerBarStyle(span, min, max)}
       min={min}
       max={max}
       step={QUARTER_HOUR}
@@ -776,44 +730,17 @@ function WindowBar({
   );
 }
 
-function DragPill({ row: { live, draft } }: Readonly<{ row: HoursRowView }>) {
-  const { span } = useHoursSheet();
-  const now = live?.windows.at(live.index);
-  if (live === null || now === undefined) return null;
-  const ends = now.closeMinute !== draft.at(live.index)?.closeMinute;
-  const minute = ends ? now.closeMinute : now.openMinute;
-  return (
-    <span
-      aria-hidden="true"
-      className="wgi-hours-pill-time"
-      style={{ left: `${String(rulerAt(span, minute))}%` }}
-    >
-      {ends ? "Ends" : "Starts"} {clockOf(minute)}
-    </span>
-  );
-}
-
-/* ---- H2: a change that would strand a visit ---- */
-
-function Patient({ children }: Readonly<{ children: ReactNode }>) {
-  return <span data-ui-redact="patient-name">{children}</span>;
-}
-
-function conflictWhen(conflict: Readonly<DayHoursConflict>, hours: Readonly<DayHours>): string {
-  const time = practiceTime(conflict.startsAt);
-  return conflict.date === hours.date ? `at ${time}` : `${monthDay(conflict.date)} at ${time}`;
-}
-
 function ConflictBanner({
   row: { provider, settled, draft },
+  editor: { hours, scope, lock, rescheduleNext },
   conflicts,
   onKeep,
 }: Readonly<{
   row: HoursRowView;
+  editor: HoursEditor;
   conflicts: readonly DayHoursConflict[];
   onKeep: () => void;
 }>) {
-  const { hours, scope, lock, rescheduleNext } = useHoursSheet();
   const keep = keepChoice(settled, draft, provider, scope, hours.weekday, lock);
   const first = conflicts.at(0);
   if (first === undefined) return null;
@@ -821,18 +748,21 @@ function ConflictBanner({
   const movable = conflicts.find((conflict) => conflict.date === hours.date);
   const shown = conflicts.slice(0, 3);
   const more = conflicts.length - shown.length;
+  const when =
+    first.date === hours.date
+      ? `at ${practiceTime(first.startsAt)}`
+      : `${monthDay(first.date)} at ${practiceTime(first.startsAt)}`;
+
   return (
     <div className="wgi-hours-banner" role="alert">
       {conflicts.length === 1 ? (
         <p className="wgi-hours-banner-text">
-          <Patient>{first.patientName}</Patient> is booked {conflictWhen(first, hours)} with{" "}
-          {doctor}. Move <Patient>{firstName(first.patientName)}</Patient> first, or {keep.phrase}.
+          <Patient>{first.patientName}</Patient> is booked {when} with {doctor}. Move{" "}
+          <Patient>{firstName(first.patientName)}</Patient> first, or {keep.phrase}.
         </p>
       ) : (
         <div className="wgi-hours-banner-text">
-          <p>
-            {`${String(conflicts.length)} visits with ${doctor} fall outside these hours. Move them first, or ${keep.phrase}.`}
-          </p>
+          <p>{`${String(conflicts.length)} visits with ${doctor} fall outside these hours. Move them first, or ${keep.phrase}.`}</p>
           <ul className="wgi-hours-banner-list">
             {shown.map((conflict) => (
               <li key={conflict.id}>

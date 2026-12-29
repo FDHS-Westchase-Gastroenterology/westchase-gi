@@ -2,9 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
+import type { PointerEvent } from "react";
 
 import { ChevronDown } from "@/design/icons";
 import { createPopoverController, createTooltipController } from "@/design/ui/controllers";
+import type { VirtualAnchor } from "@/design/ui/controllers";
 import { Tooltip, TooltipContent } from "@/design/ui/tooltip";
 import { rememberWeekProvider } from "@/domains/scheduling/actions";
 import { weekHref } from "@/portal/parts/shell/schedule-links";
@@ -20,13 +22,30 @@ import {
   usePendingSection,
 } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 
-import { createLevelAnchor } from "./level-anchor";
 import { WeekGrid } from "./week-grid";
 import type { Grid, TipPayload } from "./week-grid";
 import { WeekProviderMenu } from "./week-provider-menu";
 
 import "./schedule-week.css";
 import "@/portal/screens/schedule/schedule.css";
+
+function createLevelAnchor() {
+  let element: Element | null = null;
+  let top = 0;
+  const anchor: VirtualAnchor = {
+    getBoundingClientRect: () => {
+      const rect = element?.getBoundingClientRect() ?? new DOMRect();
+      return new DOMRect(rect.left, top, rect.width, 0);
+    },
+  };
+  return {
+    anchor,
+    follow: (event: PointerEvent<HTMLElement>) => {
+      element = event.currentTarget;
+      top = event.clientY;
+    },
+  };
+}
 
 /* The Schedule's week view (issue #345; Figma Ypf9ohpRcGWF5C9T9bSvWW,
    section 08, W1–W2 and H2–H8): one provider's week, or up to three

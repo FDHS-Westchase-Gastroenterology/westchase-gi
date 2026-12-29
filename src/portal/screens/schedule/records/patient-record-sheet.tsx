@@ -1,19 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Calendar, ChevronRight } from "@/design/icons";
-import { readWhileLive } from "@/design/live-read";
-import { Button } from "@/design/ui/button";
-import { Tabs, TabsPanel, TabsList, TabsTab } from "@/design/ui/tabs";
+import { useLiveRead, useRetained } from "@/design/live-read";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@/design/ui/tabs";
 import { readSchedulePatient } from "@/domains/patients/actions";
 import type {
   ScheduleClinicalList,
   SchedulePatientOutcome,
   SchedulePatientRecord,
 } from "@/domains/patients/actions";
-import type { PatientVisit } from "@/domains/patients/contract";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 import { cardDay, practiceDate } from "@/platform/time/week-calendar";
 import { LineStatusBadge } from "@/portal/parts/request-filters/badge";
@@ -46,75 +44,21 @@ import {
   visitWord,
 } from "./patient-record-model";
 import type { VisitGroups } from "./patient-record-model";
-import { RequestOrigin, RequestUnread } from "./request-read";
+import { RequestOrigin, RequestUnread, SheetSkeleton, SheetState } from "./request-read";
 
 import "@/portal/parts/request-record/request-record.css";
 import "./patient-record.css";
 
-/* The Schedule's patient record (issue #356; Figma Ypf9ohpRcGWF5C9T9bSvWW,
-   section 13, P2): Home's right sheet, undimmed and non-modal, so the
-   schedule stays live behind it. The header is the name and the close,
-   where the patient stands (today's visit with its badge, the next one,
-   or the request they came in with), the phone chip beside the email, and
-   the tabs: Request, Visits, Clinical, Documents and Details, Visits first
-   when there are any. The tabs sit in the header, above its rule, and only
-   the body under it scrolls.
+/* The Schedule's patient record (issue #356): non-modal right sheet with tabs for Request,
+   Visits, Clinical, Documents, and Details. */
 
-   Visits come in two groups, upcoming soonest first and earlier latest
-   first; each is a link that moves the schedule to its day with the record
-   still open, today's tinted and offering its place on the schedule. The
-   Request tab is the latest request linked to the patient, as Home's sheet
-   reads it: the message, the latest note, and how they came to the
-   practice with a link to its history. Clinical and Documents list the
-   patient's records read-only.
-
-   The name and phone come from what opened the record (the search row or
-   the appointment card) until the read lands, so the header is never
-   empty. Motion is the sheet's own (request-record.css `.wgi-sheet`): it slides in
-   from the right, its content settles, and the keyboard opens it at once.
-   The tabs answer at once. */
-
-type PatientRead = Readonly<{ id: string; outcome: SchedulePatientOutcome }>;
-
-interface PatientReadState {
-  readonly outcome: SchedulePatientOutcome | null;
-  readonly retry: () => void;
-  /** Read again after a change on the record, keeping what is on screen. */
-  readonly refresh: () => void;
-  /** Bumped by every completed read, so the Request tab reads its request again. */
-  readonly reads: number;
-}
-
-function usePatientRead(
-  shownId: string | null,
-  onVisits: (ids: ReadonlySet<string>) => void,
-): PatientReadState {
-  const [read, setRead] = useState<PatientRead | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const [reads, setReads] = useState(0);
-
-  useEffect(() => {
-    if (shownId === null) return undefined;
-    return readWhileLive(readSchedulePatient, shownId, (outcome) => {
-      setRead({ id: shownId, outcome: outcome ?? { ok: false, code: "unavailable" } });
-      if (outcome !== null) setReads((count) => count + 1);
-      /* The grid outlines the appointments of the record on screen. */
-      onVisits(new Set(outcome?.ok === true ? outcome.record.visits.map((visit) => visit.id) : []));
-    });
-  }, [shownId, attempt, onVisits]);
-
-  return {
-    outcome: read?.id === shownId ? read.outcome : null,
-    retry() {
-      setRead(null);
-      setAttempt((count) => count + 1);
-    },
-    refresh() {
-      setAttempt((count) => count + 1);
-    },
-    reads,
-  };
-}
+const SKELETON_ROWS = [
+  "section-title",
+  "detail-row",
+  "detail-row",
+  "section-title",
+  "detail-row",
+] as const;
 
 export function PatientRecordSheet({
   patientId,
@@ -125,23 +69,20 @@ export function PatientRecordSheet({
   onVisits,
   returnFocus,
 }: Readonly<{
-  /** The patient the address names; null closes the sheet. */
   patientId: string | null;
-  /** What opened the record knew the name and phone already. */
   hint: RecordHint | null;
   instant: boolean;
   onOpenChange: (open: boolean) => void;
   onClosed: () => void;
-  /** The appointments of the patient on screen, which the grid outlines. */
   onVisits: (ids: ReadonlySet<string>) => void;
   returnFocus: () => HTMLElement | null;
 }>) {
-  /* The id stays while the sheet leaves, so its exit plays on the record it
-     showed. */
-  const [shownId, setShownId] = useState(patientId);
-  if (patientId !== null && patientId !== shownId) setShownId(patientId);
-  const { outcome, retry, refresh, reads } = usePatientRead(shownId, onVisits);
-
+  const [shownId, clearShownId] = useRetained(patientId);
+  const read = useLiveRead(readSchedulePatient, shownId ?? "", shownId, (answer) => {
+    onVisits(new Set(answer?.ok === true ? answer.record.visits.map((visit) => visit.id) : []));
+  });
+  const outcome: SchedulePatientOutcome | null =
+    read.answer === undefined ? null : (read.answer ?? { ok: false, code: "unavailable" });
   const named = hint?.id === shownId ? hint : null;
 
   return (
@@ -151,23 +92,21 @@ export function PatientRecordSheet({
       instant={instant}
       onOpenChange={onOpenChange}
       onExited={() => {
-        setShownId(null);
+        clearShownId();
         onVisits(new Set());
         onClosed();
       }}
       finalFocus={returnFocus}
     >
       {outcome?.ok === true ? (
-        <PatientRecordContent record={outcome.record} reads={reads} onChanged={refresh} />
+        <PatientRecordContent record={outcome.record} reads={read.reads} onChanged={read.refresh} />
       ) : (
-        <PatientRecordWaiting named={named} outcome={outcome ?? null} onRetry={retry} />
+        <PatientRecordWaiting named={named} outcome={outcome} onRetry={read.retry} />
       )}
     </RecordSheetFrame>
   );
 }
 
-/* Before the read lands, or when it failed: what opened the record says
-   who it is, and the body says why there is nothing more yet. */
 function PatientRecordWaiting({
   named,
   outcome,
@@ -191,29 +130,19 @@ function PatientRecordWaiting({
       </header>
       <div className="wgi-sheet-body">
         {outcome === null ? (
-          <div className="wgi-sheet-skeleton" role="status">
-            <span className="sr-only">Loading the patient record</span>
-            <i data-stands-for="section-title" />
-            <i data-stands-for="detail-row" />
-            <i data-stands-for="detail-row" />
-            <i data-stands-for="section-title" />
-            <i data-stands-for="detail-row" />
-          </div>
+          <SheetSkeleton label="Loading the patient record" rows={SKELETON_ROWS} />
         ) : outcome.code === "not_found" ? (
-          <div className="wgi-sheet-state" role="status">
-            <p className="wgi-sheet-state-title">This patient is no longer in the portal.</p>
-            <p className="wgi-sheet-state-note">
-              The record may have been archived since the link was made.
-            </p>
-          </div>
+          <SheetState
+            alert={false}
+            title="This patient is no longer in the portal."
+            note="The record may have been archived since the link was made."
+          />
         ) : (
-          <div className="wgi-sheet-state" role="alert">
-            <p className="wgi-sheet-state-title">The patient record could not be loaded.</p>
-            <p className="wgi-sheet-state-note">Try again in a moment.</p>
-            <Button type="button" variant="outline" size="sm" className="mt-3" onClick={onRetry}>
-              Try again
-            </Button>
-          </div>
+          <SheetState
+            title="The patient record could not be loaded."
+            note="Try again in a moment."
+            onRetry={onRetry}
+          />
         )}
       </div>
     </>
@@ -226,11 +155,7 @@ function PatientRecordContent({
   record,
   reads,
   onChanged,
-}: Readonly<{
-  record: SchedulePatientRecord;
-  reads: number;
-  onChanged: () => void;
-}>) {
+}: Readonly<{ record: SchedulePatientRecord; reads: number; onChanged: () => void }>) {
   const { patient, visits, requestLine } = record;
   const [today] = useState(() => practiceDate(new Date()));
   const groups = useMemo(() => visitGroups(visits, today), [visits, today]);
@@ -294,9 +219,6 @@ function PatientRecordContent({
   );
 }
 
-/* Where the patient stands, under the name: today's or the next visit
-   with its badge, else the request they came in with as Home's queue
-   line, else when they were last seen. */
 function Standing({
   groups,
   line,
@@ -345,72 +267,48 @@ function VisitsTab({
   patientId,
   today,
 }: Readonly<{ groups: VisitGroups; patientId: string; today: string }>) {
-  if (groups.upcoming.length === 0 && groups.earlier.length === 0) {
-    return <p className="wgi-sheet-empty">No visits yet.</p>;
-  }
+  const sections = [
+    { label: "Upcoming", visits: groups.upcoming },
+    { label: "Earlier", visits: groups.earlier },
+  ].filter((section) => section.visits.length > 0);
+  if (sections.length === 0) return <p className="wgi-sheet-empty">No visits yet.</p>;
   return (
     <div className="flex flex-col gap-2">
-      <VisitGroup label="Upcoming" visits={groups.upcoming} patientId={patientId} today={today} />
-      <VisitGroup label="Earlier" visits={groups.earlier} patientId={patientId} today={today} />
+      {sections.map(({ label, visits }) => (
+        <section key={label} className="wgi-visit-group" aria-label={label}>
+          <h3 className="wgi-sheet-label">{label}</h3>
+          <ul className="wgi-visit-list">
+            {visits.map((visit) => {
+              const word = visitWord(visit, today);
+              return (
+                <li key={visit.id}>
+                  <Link
+                    href={`${dayHref(visitDate(visit))}&patient=${patientId}`}
+                    scroll={false}
+                    className="wgi-visit"
+                    data-today={isToday(visit, today) || undefined}
+                  >
+                    <Calendar className="wgi-visit-icon" aria-hidden="true" />
+                    <span className="wgi-visit-text">
+                      <span className="wgi-visit-when">{visitWhen(visit, today)}</span>
+                      <span className="wgi-visit-with">{visitWith(visit)}</span>
+                    </span>
+                    <span className="wgi-visit-word">
+                      {word ?? (
+                        <>
+                          Show on schedule
+                          <ChevronRight aria-hidden="true" />
+                        </>
+                      )}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
-  );
-}
-
-function VisitGroup({
-  label,
-  visits,
-  patientId,
-  today,
-}: Readonly<{
-  label: string;
-  visits: readonly PatientVisit[];
-  patientId: string;
-  today: string;
-}>) {
-  if (visits.length === 0) return null;
-  return (
-    <section className="wgi-visit-group" aria-label={label}>
-      <h3 className="wgi-sheet-label">{label}</h3>
-      <ul className="wgi-visit-list">
-        {visits.map((visit) => (
-          <li key={visit.id}>
-            <VisitCard visit={visit} patientId={patientId} today={today} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/* A visit moves the schedule to its day; the record stays open over it. */
-function VisitCard({
-  visit,
-  patientId,
-  today,
-}: Readonly<{ visit: Readonly<PatientVisit>; patientId: string; today: string }>) {
-  const onToday = isToday(visit, today);
-  const word = visitWord(visit, today);
-  return (
-    <Link
-      href={`${dayHref(visitDate(visit))}&patient=${patientId}`}
-      scroll={false}
-      className="wgi-visit"
-      data-today={onToday || undefined}
-    >
-      <Calendar className="wgi-visit-icon" aria-hidden="true" />
-      <span className="wgi-visit-text">
-        <span className="wgi-visit-when">{visitWhen(visit, today)}</span>
-        <span className="wgi-visit-with">{visitWith(visit)}</span>
-      </span>
-      <span className="wgi-visit-word">
-        {word ?? (
-          <>
-            Show on schedule
-            <ChevronRight aria-hidden="true" />
-          </>
-        )}
-      </span>
-    </Link>
   );
 }
 
