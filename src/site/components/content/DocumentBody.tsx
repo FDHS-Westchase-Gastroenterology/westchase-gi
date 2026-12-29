@@ -1,7 +1,8 @@
-import type { PrepBlock, PrepListStyle, PrepSection } from "@/site/content/preps";
+import { parseMarkdownSections } from "@/site/content/types";
+import type { DocBlock, DocSection, PrepListStyle } from "@/site/content/types";
 
-/* Inline syntax from the prep transcriptions: **bold** for the handout's
-   load-bearing emphasis, runs of 3+ underscores for fill-in blanks. */
+/* Inline syntax from the prep transcriptions: **bold** for load-bearing emphasis,
+   runs of 3+ underscores for fill-in blanks. */
 const INLINE_TOKEN = /(\*\*[^*]+\*\*|_{3,})/g;
 
 /** Stable keys for immutable content lists: the content itself, with a
@@ -16,9 +17,6 @@ function contentKeys(parts: readonly string[], take = 32): string[] {
   });
 }
 
-/** Renders one transcription string, honoring bold runs and fill-in blanks
- *  (which may nest, e.g. "**take at ___ AM**"). Deterministic parse of an
- *  immutable string: content keys are stable by construction. */
 function Inline({ text }: Readonly<{ text: string }>) {
   const parts = text.split(INLINE_TOKEN).filter(Boolean);
   const keys = contentKeys(parts, 24);
@@ -34,8 +32,6 @@ function Inline({ text }: Readonly<{ text: string }>) {
           );
         }
         if (/^_{3,}$/.test(part)) {
-          // Decorative on screen readers: the surrounding sentence carries
-          // The meaning, and the page explains how blanks get filled in.
           return <span key={key} className="fill-blank" aria-hidden="true" />;
         }
         return <span key={key}>{part}</span>;
@@ -51,7 +47,7 @@ const LIST_CLASS = {
   avoid: "list-avoid",
 } as const satisfies Record<PrepListStyle, string>;
 
-function Block({ block }: Readonly<{ block: PrepBlock }>) {
+function Block({ block }: Readonly<{ block: DocBlock }>) {
   switch (block.kind) {
     case "p":
       return (
@@ -143,13 +139,8 @@ function Block({ block }: Readonly<{ block: PrepBlock }>) {
   }
 }
 
-/** Content-derived section keys: heading (or first block's text), made
- *  unique with a counter only on collision. Stable across renders because
- *  the content itself is immutable module data. */
-function sectionKeyBase(section: PrepSection): string {
-  if (section.heading !== undefined && section.heading !== "") {
-    return section.heading;
-  }
+function sectionKeyBase(section: DocSection): string {
+  if (section.heading !== undefined && section.heading !== "") return section.heading;
   const first = section.blocks.at(0);
   if (first === undefined) return "empty";
   if (first.kind === "p") return first.text.slice(0, 48);
@@ -160,12 +151,16 @@ function sectionKeyBase(section: PrepSection): string {
   return first.kind;
 }
 
-/** Renders one locale's section tree of a prep handout. */
-export function PrepBody({ sections }: Readonly<{ sections: PrepSection[] }>) {
-  const keys = contentKeys(sections.map(sectionKeyBase), Infinity);
+/** Renders structured prep sections or Markdown article prose with one shared engine. */
+export function DocumentBody({
+  sections,
+  markdown,
+}: Readonly<{ sections?: readonly DocSection[]; markdown?: string }>) {
+  const list = sections ?? (markdown !== undefined ? parseMarkdownSections(markdown) : []);
+  const keys = contentKeys(list.map(sectionKeyBase), Infinity);
   return (
     <div className="grid gap-10">
-      {sections.map((section, i) => (
+      {list.map((section, i) => (
         <section key={keys[i]}>
           {section.heading !== undefined && section.heading !== "" ? (
             <h2 className="h3">{section.heading}</h2>

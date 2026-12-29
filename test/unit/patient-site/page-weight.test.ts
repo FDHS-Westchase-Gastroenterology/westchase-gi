@@ -5,7 +5,11 @@ import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
 
+import { BLOG_SLUGS, EDUCATION_SLUGS, PREP_SLUGS } from "@/domains/practice/manifest";
 import { locales } from "@/domains/practice/site";
+import { blogPosts } from "@/site/content/blog";
+import { educationTopics } from "@/site/content/education";
+import { prepDocs } from "@/site/content/preps";
 import { notFoundCopy } from "@/site/localization/not-found-copy";
 
 const root = resolve(import.meta.dirname, "../../..");
@@ -98,5 +102,18 @@ void describe("patient page weight", () => {
     );
     assert.equal(links.length, 3);
     for (const link of links) assert.match(link, /prefetch=\{false\}/);
+  });
+
+  void it("keeps zod out of the patient-page telemetry beacon and aligns manifest slugs", () => {
+    const telemetry = [...bundledWith("src/site/telemetry/telemetry-client.ts")];
+    for (const file of telemetry) {
+      assert.doesNotMatch(source(file), /from\s+["']zod["']/u, `${file} must not import zod`);
+    }
+    assert.deepEqual(blogPosts.map((p) => p.slug).toSorted(), [...BLOG_SLUGS].toSorted());
+    assert.deepEqual(
+      educationTopics.map((t) => t.slug).toSorted(),
+      [...EDUCATION_SLUGS].toSorted(),
+    );
+    assert.deepEqual(prepDocs.map((d) => d.slug).toSorted(), [...PREP_SLUGS].toSorted());
   });
 });

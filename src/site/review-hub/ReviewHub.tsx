@@ -7,7 +7,7 @@ import { useState, useSyncExternalStore } from "react";
 import { ExternalLink, Facebook, Globe, MessageSquare, Phone, Star } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { ChoicePills } from "@/design/ui/segmented-control";
-import { localeNames, locales, site } from "@/domains/practice/site";
+import { isLocale, localeNames, locales, site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 
 // The hub speaks every language the practice serves, on one URL, without a
@@ -111,10 +111,6 @@ const STRINGS = {
 
 const LANGUAGES = locales.map((code) => ({ value: code, label: localeNames[code], lang: code }));
 
-function isLocale(value: string): value is Locale {
-  return Object.hasOwn(STRINGS, value);
-}
-
 // Site-footer entries carry ?lang= so the hub opens in the visitor's language,
 // While the printed-QR path (no param) stays fully static. Read via
 // UseSyncExternalStore: the server snapshot is null, and React reconciles the
@@ -123,7 +119,7 @@ function isLocale(value: string): value is Locale {
 const subscribeNever = () => () => {};
 function readLangParam(): Locale | null {
   const param = new URLSearchParams(window.location.search).get("lang");
-  return param !== null && param !== "" && isLocale(param) ? param : null;
+  return param !== null && isLocale(param) ? param : null;
 }
 
 export function ReviewHub() {

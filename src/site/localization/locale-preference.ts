@@ -1,6 +1,6 @@
 "use client";
 
-import { LOCALE_COOKIE, localeSet } from "@/domains/practice/site";
+import { isLocale, LOCALE_COOKIE } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 
 const SESSION_KEY = "wgi-language-choice-complete";
@@ -19,13 +19,8 @@ function readCookie(name: string): string | undefined {
   return undefined;
 }
 
-function isLocale(value: string): value is Locale {
-  return localeSet.has(value);
-}
-
 function hasRememberedLocale(): boolean {
-  const value = readCookie(LOCALE_COOKIE);
-  return value !== undefined && isLocale(value);
+  return isLocale(readCookie(LOCALE_COOKIE));
 }
 
 /** First supported language in the browser's preference list. Mirrors the

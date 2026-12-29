@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { localePath, site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
-import { PrepBody } from "@/site/components/content/PrepBody";
+import { DocumentBody } from "@/site/components/content/DocumentBody";
 import { PrintButton } from "@/site/components/content/PrintButton";
 import { ContactButton } from "@/site/components/patterns/ContactButton";
 import { PageHero } from "@/site/components/patterns/PageHero";
@@ -76,7 +76,7 @@ export default async function PrepDetailPage({ params }: Readonly<EntryPageProps
 
       <article className="section-sm">
         <div className="container-tight">
-          <PrepBody sections={doc.sections[locale]} />
+          <DocumentBody sections={doc.sections[locale]} />
 
           {/* The human channel, on-page — patients mid-prep should never dig
               for a number. Hidden in print; the letterhead carries it there. */}

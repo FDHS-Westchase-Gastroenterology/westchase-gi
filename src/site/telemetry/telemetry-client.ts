@@ -2,22 +2,18 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { z } from "zod";
 
 import reviewTargets from "@/domains/practice/review-targets.json";
 import { site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
-import { ANALYTICS_EVENTS, TELEMETRY_ROUTE_TEMPLATES } from "@/domains/telemetry/contract";
-import type { AnalyticsEvent, DeviceClass } from "@/domains/telemetry/contract";
+import { isAllowedRouteTemplate, isAnalyticsEvent } from "@/domains/telemetry/events";
+import type { AnalyticsEvent, DeviceClass } from "@/domains/telemetry/events";
 
 import { postBeacon } from "./telemetry-transport";
 
 // Aggregate, PHI-free beacon per the 2026-07-28 assessment (I6): four short
 // Enum/allowlist strings, no cookies, no free text, no journeys. Never
 // Blocking, fails silently — telemetry must never cost a patient anything.
-
-const routeTemplateSet = new Set<string>(TELEMETRY_ROUTE_TEMPLATES);
-const analyticsEventSchema = z.enum(ANALYTICS_EVENTS);
 
 const REVIEW_DESTINATIONS = new Set<string>([
   ...Object.values(reviewTargets).map((target) => target.destination),
@@ -44,7 +40,7 @@ function deviceClass(): DeviceClass {
 function routeTemplateFor(pathname: string): string | null {
   if (pathname === "") return null;
   const withoutLocale = pathname.replace(/^\/(en|es|vi|ko|ar)(?=\/|$)/, "") || "/";
-  return routeTemplateSet.has(withoutLocale) ? withoutLocale : null;
+  return isAllowedRouteTemplate(withoutLocale) ? withoutLocale : null;
 }
 
 function track(event: AnalyticsEvent, routeTemplate: string, locale: Locale) {
@@ -129,10 +125,10 @@ export function TelemetryReporter({ locale }: Readonly<{ locale: Locale }>) {
       const anchor = target.closest("a");
       if (!(anchor instanceof HTMLAnchorElement)) return;
 
-      const customEvent = analyticsEventSchema.safeParse(anchor.dataset.telemetryEvent);
+      const customEvent = anchor.dataset.telemetryEvent;
       const customRoute = anchor.dataset.telemetryRoute ?? "";
-      if (customEvent.success && routeTemplateSet.has(customRoute)) {
-        track(customEvent.data, customRoute, locale);
+      if (isAnalyticsEvent(customEvent) && isAllowedRouteTemplate(customRoute)) {
+        track(customEvent, customRoute, locale);
         return;
       }
 

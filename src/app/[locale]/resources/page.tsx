@@ -7,9 +7,10 @@ import { DocumentList } from "@/site/components/content/DocumentList";
 import { PageHero } from "@/site/components/patterns/PageHero";
 import { Reveal } from "@/site/components/patterns/Reveal";
 import { TextBand } from "@/site/components/patterns/TextBand";
+import { diseaseSheetTopics } from "@/site/content/education";
+import { patientEducation, patientResources, professionalOrgs } from "@/site/content/lists";
 import { metadataFor, readPage } from "@/site/content/localized-page";
 import type { PageProps } from "@/site/content/localized-page";
-import { patientResources, professionalOrgs, patientEducation } from "@/site/content/resources";
 
 export const generateMetadata = metadataFor("/resources", "resources");
 
@@ -115,7 +116,15 @@ export default async function ResourcesPage({ params }: Readonly<PageProps>) {
           <h2 className="h2 heading-tick">{t.sheetsHeading}</h2>
           <p className="measure mt-3 text-[var(--color-body)]">{t.sheetsIntro}</p>
           <div className="mt-7">
-            <DocumentList category="disease-info" locale={locale} dict={dict} />
+            <DocumentList
+              items={diseaseSheetTopics.map((topic) => ({
+                id: topic.relatedDocId ?? topic.slug,
+                label: (topic.sheetLabel ?? topic.title)[locale],
+                file: null,
+                onlineHref: localePath(locale, `/patient-education/${topic.slug}`),
+              }))}
+              dict={dict}
+            />
           </div>
         </div>
       </section>

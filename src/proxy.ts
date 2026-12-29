@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-import { LOCALE_COOKIE, localeSet, locales } from "./domains/practice/site";
+import { isLocale, LOCALE_COOKIE, locales } from "./domains/practice/site";
 import type { Locale } from "./domains/practice/site";
 import { INTAKE_FIELDS } from "./domains/requests/contract/intake";
 import { NONCE_HEADER, portalPolicy } from "./platform/http/portal-policy";
@@ -23,10 +23,6 @@ const LEGACY_FORM_PATH = new RegExp(`^/(?:${locales.join("|")})/(?:contact|appoi
 /** A static page with no portal data (src/app/admin/unavailable/page.tsx). */
 const UNAVAILABLE_PATH = "/admin/unavailable";
 
-function isLocaleValue(value: string | undefined): value is Locale {
-  return value !== undefined && localeSet.has(value);
-}
-
 /** First supported language in the Accept-Language list, by q-value. */
 function negotiateLocale(header: string | null): Locale {
   if (header === null || header === "") return "en";
@@ -44,7 +40,7 @@ function negotiateLocale(header: string | null): Locale {
     .sort((a, b) => b.q - a.q);
 
   for (const candidate of candidates) {
-    if (isLocaleValue(candidate.primary)) return candidate.primary;
+    if (isLocale(candidate.primary)) return candidate.primary;
   }
   return "en";
 }
@@ -55,7 +51,7 @@ function negotiateLocale(header: string | null): Locale {
  * landed every Spanish-dominant patient on the English site. */
 function localeRootRedirect(request: NextRequest): NextResponse {
   const cookieLocale = request.cookies.get(LOCALE_COOKIE)?.value;
-  const locale = isLocaleValue(cookieLocale)
+  const locale = isLocale(cookieLocale)
     ? cookieLocale
     : negotiateLocale(request.headers.get("accept-language"));
 

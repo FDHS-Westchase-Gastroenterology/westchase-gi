@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 
-import { localePath, locales, site } from "@/domains/practice/site";
+import { isLocale, localePath, locales, site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
-import type { Bi } from "@/domains/practice/types";
-import type { Dictionary } from "@/site/localization/dictionaries/en";
-import { getDictionary, isLocale } from "@/site/localization/i18n";
+import type { Bi } from "@/site/content/types";
+import { getDictionary } from "@/site/localization/i18n";
+import type { Dictionary } from "@/site/localization/i18n";
 
 const OG_LOCALE = {
   en: "en_US",

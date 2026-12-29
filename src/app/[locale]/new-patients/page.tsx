@@ -8,6 +8,7 @@ import { LocationMaps } from "@/site/components/locations/LocationMaps";
 import { PageHero } from "@/site/components/patterns/PageHero";
 import { Reveal } from "@/site/components/patterns/Reveal";
 import { TextBand } from "@/site/components/patterns/TextBand";
+import { recordReleaseDocs } from "@/site/content/lists";
 import { metadataFor, readPage } from "@/site/content/localized-page";
 import type { PageProps } from "@/site/content/localized-page";
 
@@ -57,7 +58,14 @@ export default async function NewPatientsPage({ params }: Readonly<PageProps>) {
               {t.formsPrintableIntro}
             </p>
             <div className="mt-4">
-              <DocumentList category="new-patient" locale={locale} dict={dict} />
+              <DocumentList
+                items={recordReleaseDocs.map((doc) => ({
+                  id: doc.id,
+                  label: doc.label[locale],
+                  file: doc.file,
+                }))}
+                dict={dict}
+              />
             </div>
           </div>
 

@@ -8,6 +8,8 @@ import reviewTargets from "./review-targets.json";
 export const locales = ["en", "es", "vi", "ko", "ar"] as const;
 export type Locale = (typeof locales)[number];
 export const localeSet: ReadonlySet<string> = new Set(locales);
+export const isLocale = (value: string | undefined): value is Locale =>
+  value !== undefined && localeSet.has(value);
 interface OfficeHours {
   opens: string;
   closes: string;
@@ -74,9 +76,6 @@ export const site = {
   // Staff do not reliably monitor it, so appointment requests must not depend on this
   // Inbox; the shipped intake system uses the durable database/admin queue instead.
   email: "fdhswestchase@fdhs.com",
-  // Confirmed by the practice 2026-07-05: these are the ONLY current procedure
-  // Locations (the four facilities on the old site are outdated).
-  affiliations: "AdventHealth Surgery Center Wellswood & AdventHealth Carrollwood",
   locations: [
     {
       id: "tampa",

@@ -17,7 +17,7 @@ import {
   REQUEST_FIELD_LIMITS,
   SUBMISSION_FIELD,
 } from "@/domains/requests/contract/intake";
-import type { AnalyticsEvent } from "@/domains/telemetry/contract";
+import type { AnalyticsEvent } from "@/domains/telemetry/events";
 import { isMailbox } from "@/platform/text/mailbox";
 import { ContactButton } from "@/site/components/patterns/ContactButton";
 import type { Dictionary, LocaleProps } from "@/site/localization/i18n";

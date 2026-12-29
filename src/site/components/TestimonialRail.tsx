@@ -9,7 +9,7 @@ import {
   CarouselPrevious,
   CarouselViewport,
 } from "@/design/ui/carousel";
-import { testimonials } from "@/site/content/testimonials";
+import { testimonials } from "@/site/content/lists";
 
 interface TestimonialRailProps {
   label: string;

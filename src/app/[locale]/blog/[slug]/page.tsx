@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 
 import { ArrowRight } from "@/design/icons";
 import { localePath, site } from "@/domains/practice/site";
-import type { BlogPost } from "@/domains/practice/types";
-import { ArticleBody } from "@/site/components/content/ArticleBody";
+import type { Locale } from "@/domains/practice/site";
+import { DocumentBody } from "@/site/components/content/DocumentBody";
 import { JsonLd } from "@/site/components/JsonLd";
 import { PageHero } from "@/site/components/patterns/PageHero";
 import { Reveal } from "@/site/components/patterns/Reveal";
@@ -12,21 +12,22 @@ import { TextBand } from "@/site/components/patterns/TextBand";
 import { blogPosts, formatPosted, getPost } from "@/site/content/blog";
 import { entryMetadataFor, readPage, staticParamsFor } from "@/site/content/localized-page";
 import type { EntryPageProps } from "@/site/content/localized-page";
+import type { BlogPost } from "@/site/content/types";
 
 export const generateStaticParams = staticParamsFor(blogPosts);
 export const generateMetadata = entryMetadataFor("/blog", getPost, (post) => post.teaser);
 
-/** BlogPosting entity so the article carries its publication date in search. */
-function PostSchema({ post }: Readonly<{ post: BlogPost }>) {
+/** BlogPosting entity carrying localized title, language, and canonical URL for search. */
+function PostSchema({ post, locale }: Readonly<{ post: BlogPost; locale: Locale }>) {
   const json = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
-    headline: post.title.en,
+    headline: post.title[locale],
     datePublished: post.posted,
-    inLanguage: ["en", "es"],
+    inLanguage: locale,
     author: { "@type": "MedicalClinic", name: site.name, url: site.url },
     publisher: { "@type": "MedicalClinic", name: site.name, url: site.url },
-    mainEntityOfPage: `${site.url}/en/blog/${post.slug}`,
+    mainEntityOfPage: `${site.url}${localePath(locale, `/blog/${post.slug}`)}`,
   };
   return <JsonLd data={json} />;
 }
@@ -41,7 +42,7 @@ export default async function BlogPostPage({ params }: Readonly<EntryPageProps>)
 
   return (
     <>
-      <PostSchema post={post} />
+      <PostSchema post={post} locale={locale} />
 
       <PageHero
         title={post.title[locale]}
@@ -54,11 +55,10 @@ export default async function BlogPostPage({ params }: Readonly<EntryPageProps>)
 
       <article className="section-sm">
         <div className="container-tight">
-          <ArticleBody sections={post.sections} locale={locale} />
+          <DocumentBody markdown={post.body[locale]} />
         </div>
       </article>
 
-      {/* Keep reading */}
       <section className="border-t border-[var(--color-line)] bg-[var(--color-mint)]">
         <div className="container-x section-sm">
           <Reveal>

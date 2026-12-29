@@ -4,7 +4,6 @@ import Link from "next/link";
 
 import { ArrowRight, ClipboardCheck, ExternalLink, Heart, MessageSquare } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
-import { physicians, nursePractitioners, infusionNurse } from "@/domains/practice/providers";
 import { site, localePath } from "@/domains/practice/site";
 import { LocationCards } from "@/site/components/locations/LocationCards";
 import { ContactButton } from "@/site/components/patterns/ContactButton";
@@ -13,6 +12,11 @@ import { TextBand } from "@/site/components/patterns/TextBand";
 import { TestimonialRail } from "@/site/components/TestimonialRail";
 import { pageMetadata, readPage } from "@/site/content/localized-page";
 import type { PageProps } from "@/site/content/localized-page";
+import {
+  infusionNurseProfile,
+  nursePractitionerProfiles,
+  physicianProfiles,
+} from "@/site/content/providers";
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
   const { locale, dict } = await readPage(params);
@@ -199,7 +203,7 @@ export default async function HomePage({ params }: Readonly<PageProps>) {
             </Link>
           </div>
           <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {physicians.map((doc, i) => (
+            {physicianProfiles.map((doc, i) => (
               <Reveal key={doc.id} delay={i % 3} className="h-full">
                 {/* One action per card: the profile. Review asks are calibrated
                     (I8) — the testimonial rail CTA and the footer carry the
@@ -228,8 +232,9 @@ export default async function HomePage({ params }: Readonly<PageProps>) {
             ))}
           </div>
           <p className="mt-8 max-w-2xl text-[0.98rem] text-[var(--color-body)]">
-            {nursePractitioners.individuals.map((np) => np.name).join(" · ")} —{" "}
-            {dict.physicians.npsRole} · {infusionNurse.name} — {infusionNurse.role[locale]}
+            {nursePractitionerProfiles.individuals.map((np) => np.name).join(" · ")} —{" "}
+            {dict.physicians.npsRole} · {infusionNurseProfile.name} —{" "}
+            {infusionNurseProfile.role[locale]}
           </p>
         </div>
       </section>

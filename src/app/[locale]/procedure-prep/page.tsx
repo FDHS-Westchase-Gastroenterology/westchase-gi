@@ -1,8 +1,6 @@
-import Link from "next/link";
-
-import { ArrowRight } from "@/design/icons";
 import { localePath } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
+import { ContentLinkList } from "@/site/components/content/ContentLinkList";
 import { ContactButton } from "@/site/components/patterns/ContactButton";
 import { PageHero } from "@/site/components/patterns/PageHero";
 import { Reveal } from "@/site/components/patterns/Reveal";
@@ -10,34 +8,9 @@ import { TextBand } from "@/site/components/patterns/TextBand";
 import { metadataFor, readPage } from "@/site/content/localized-page";
 import type { PageProps } from "@/site/content/localized-page";
 import { prepGroups } from "@/site/content/preps";
-import type { PrepDoc, PrepGroup } from "@/site/content/preps";
+import type { PrepGroup } from "@/site/content/types";
 
 export const generateMetadata = metadataFor("/procedure-prep", "procedurePrep");
-
-function PrepList({ docs, locale }: Readonly<{ docs: PrepDoc[]; locale: Locale }>) {
-  return (
-    <ul className="mt-6 divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
-      {docs.map((doc) => (
-        <li key={doc.slug}>
-          <Link
-            href={localePath(locale, `/procedure-prep/${doc.slug}`)}
-            className="group flex items-baseline justify-between gap-6 py-4"
-          >
-            <span className="min-w-0">
-              <span className="block text-[1.12rem] leading-snug text-[var(--color-ink)] transition-colors group-hover:text-[var(--color-teal-ink)]">
-                {doc.title[locale]}
-              </span>
-              <span className="measure mt-1 block text-[0.93rem] text-[var(--color-body)]">
-                {doc.regimen[locale]}
-              </span>
-            </span>
-            <ArrowRight className="h-4 w-4 flex-none translate-y-0.5 text-[var(--color-teal-ink)] transition-transform duration-300 group-hover:translate-x-1" />
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 function GroupBlock({
   group,
@@ -52,7 +25,14 @@ function GroupBlock({
     <Reveal delay={delay}>
       <h2 className="h2 heading-tick">{group.title[locale]}</h2>
       <p className="measure-sm mt-3 text-[var(--color-body)]">{group.blurb[locale]}</p>
-      <PrepList docs={group.docs} locale={locale} />
+      <ContentLinkList
+        items={group.docs.map((doc) => ({
+          key: doc.slug,
+          href: localePath(locale, `/procedure-prep/${doc.slug}`),
+          title: doc.title[locale],
+          subtitle: doc.regimen[locale],
+        }))}
+      />
     </Reveal>
   );
 }
@@ -67,7 +47,6 @@ export default async function ProcedurePrepPage({ params }: Readonly<PageProps>)
   return (
     <>
       <PageHero title={t.title} lead={t.intro}>
-        {/* The one question that matters before anything else on this page. */}
         <div className="card mt-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-5 sm:p-6">
           <div className="min-w-0">
             <h2 className="text-base font-extrabold text-[var(--color-ink)]">{t.unsure}</h2>
