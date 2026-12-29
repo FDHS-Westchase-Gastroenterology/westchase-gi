@@ -76,36 +76,25 @@ function dependencyNames(commitMessage) {
 // The whole admission policy. It reads only GitHub's API, and it runs again on
 // Every pass, so no decision outlives the head it was made for.
 function classifyDependabot({ pull, files, commits, repository }) {
-  const reasons = [];
-  if (pull.user?.login !== "dependabot[bot]") {
-    reasons.push("author is not dependabot[bot]");
-  }
-  if (pull.base?.ref !== "main") {
-    reasons.push("update does not target main");
-  }
-  if (pull.head?.repo?.full_name !== repository) {
-    reasons.push("branch is not in this repository");
-  }
-  if (!pull.head?.ref?.startsWith(BRANCH_PREFIX)) {
-    reasons.push("package ecosystem is not npm");
-  }
-  if (!filesArePackageOnly(files)) {
-    reasons.push("changes files other than root package manifests");
-  }
-  if (!commitsAreAutomationSigned(commits)) {
-    reasons.push("has a commit not signed by automation");
-  }
-  if (!commits.some((commit) => commit.sha === pull.head?.sha)) {
-    reasons.push("commit list does not contain the exact head");
-  }
-  if (dependencyNames(commits[0]?.commit.message).length === 0) {
-    reasons.push("Dependabot metadata is missing");
-  }
-  // Dependabot reports a new npm publisher only in the pull request body, so a
-  // Missing body cannot prove there was none.
-  if (!pull.body || pull.body.includes("Maintainer changes")) {
-    reasons.push("npm maintainer changed or cannot be verified");
-  }
+  const rules = [
+    [pull.user?.login === "dependabot[bot]", "author is not dependabot[bot]"],
+    [pull.base?.ref === "main", "update does not target main"],
+    [pull.head?.repo?.full_name === repository, "branch is not in this repository"],
+    [pull.head?.ref?.startsWith(BRANCH_PREFIX), "package ecosystem is not npm"],
+    [filesArePackageOnly(files), "changes files other than root package manifests"],
+    [commitsAreAutomationSigned(commits), "has a commit not signed by automation"],
+    [
+      commits.some((commit) => commit.sha === pull.head?.sha),
+      "commit list does not contain the exact head",
+    ],
+    [dependencyNames(commits[0]?.commit.message).length > 0, "Dependabot metadata is missing"],
+    // Dependabot reports a new npm publisher only in the pull request body.
+    [
+      Boolean(pull.body) && !pull.body.includes("Maintainer changes"),
+      "npm maintainer changed or cannot be verified",
+    ],
+  ];
+  const reasons = rules.filter(([ok]) => !ok).map(([, reason]) => reason);
   return { eligible: reasons.length === 0, reasons };
 }
 
@@ -129,15 +118,19 @@ function latestCheck(checkRuns, checkName) {
   );
 }
 
-function checkState(check) {
-  if (!check || check.status !== "completed") return "pending";
-  return check.conclusion === "success" ? "success" : "failure";
-}
+const checkState = (check) =>
+  !check || check.status !== "completed"
+    ? "pending"
+    : check.conclusion === "success"
+      ? "success"
+      : "failure";
 
-function statusState(status) {
-  if (!status || status.state === "pending") return "pending";
-  return status.state === "success" ? "success" : "failure";
-}
+const statusState = (status) =>
+  !status || status.state === "pending"
+    ? "pending"
+    : status.state === "success"
+      ? "success"
+      : "failure";
 
 // `passed` is the only state that permits a merge. `failed` separates a final
 // Bad result from one that has not arrived, so a wait can stop early.

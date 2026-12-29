@@ -16,13 +16,11 @@
  */
 import { spawn } from "node:child_process";
 import { globSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 
 import { trunkWithSameBuild } from "./build-scope.mjs";
 import { openPasses } from "./gate-passes.mjs";
-
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+import { repoRoot } from "./port-holder.mjs";
 
 /**
  * Next starts a worker for every core but one. Two prerender this site as fast on an 8-core machine

@@ -12,6 +12,7 @@ const {
 } = require("./container-image-scope.cjs");
 const { PUSH_BUILT_BRANCHES } = require("./trunk-push-scope.cjs");
 const {
+  assertRequiredWorkflow,
   fakeCore,
   jobSteps,
   listed,
@@ -19,6 +20,7 @@ const {
   readRepo: read,
   section: workflowSection,
   testFileList,
+  testInputScope,
   testReport,
   testRunsByDefault,
   testTrunk,
@@ -68,23 +70,13 @@ const SKIPS = [
   ".github/scripts/secret-scanning.test.cjs",
 ];
 
-for (const file of BUILDS) {
-  test(`${file} runs the full pipeline`, () => {
-    assert.equal(isBuildInput(file), true);
-    assert.equal(scopeForFiles(listed("README.md", file), 2).shouldBuild, true);
-  });
-}
-
-for (const file of SKIPS) {
-  test(`${file} does not need an image build`, () => {
-    assert.equal(isBuildInput(file), false);
-    assert.equal(scopeForFiles(listed(file), 1).shouldBuild, false);
-  });
-}
-
-test("a file moved out of a build input still builds", () => {
-  const files = [{ filename: "docs/old.ts", previous_filename: "src/domains/old.ts" }];
-  assert.equal(scopeForFiles(files, 1).shouldBuild, true);
+testInputScope({
+  isInput: isBuildInput,
+  scopeForFiles,
+  flag,
+  inputs: BUILDS,
+  skips: SKIPS,
+  renamed: { filename: "docs/old.ts", previous_filename: "src/domains/old.ts" },
 });
 
 test("files Next.js traces from outside src are build inputs", () => {
@@ -117,28 +109,18 @@ test("a hostile file name cannot add lines or Markdown to the summary", async ()
   assert.doesNotMatch(written.summary, /\n|::|<|a`/u);
 });
 
-test("the workflow always reports the required check", () => {
+test("the workflow always reports the required check, read-only and without secrets", () => {
+  assertRequiredWorkflow(workflow, {
+    job: "container-image",
+    permissions: "contents: read\n  pull-requests: read",
+  });
   const triggers = section("on");
-  assert.match(triggers, /^ {2}pull_request:$/mu);
-  assert.match(triggers, /^ {2}workflow_dispatch:$/mu);
   assert.match(
     triggers,
     /^ {2}push:\n {4}branches: \["main", "portal\/appointment-workflow-experience"\]$/mu,
   );
-  // A workflow filtered out by path never reports, so the check stays pending.
-  assert.doesNotMatch(triggers, /paths(?:-ignore)?:/u);
   // `pull_request:` stays bare: the next line is another trigger.
   assert.match(triggers, /^ {2}pull_request:\n {2}\w/mu);
-
-  const jobs = section("jobs");
-  assert.deepEqual(jobs.match(/^ {2}[\w-]+:$/gmu), ["  container-image:"]);
-  // No job-level name (it would rename the check) and no job-level condition.
-  assert.doesNotMatch(jobs, /^ {4}(?:name|if):/mu);
-});
-
-test("the workflow is read-only and receives no secrets", () => {
-  assert.equal(section("permissions").trim(), "contents: read\n  pull-requests: read");
-  assert.doesNotMatch(workflow, /\$\{\{[^}]*\bsecrets\b/u);
 });
 
 test("only a false scope result skips the pipeline", () => {

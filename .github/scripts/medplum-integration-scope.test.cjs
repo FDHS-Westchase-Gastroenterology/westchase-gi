@@ -13,12 +13,14 @@ const {
   scopeForFiles,
 } = require("./medplum-integration-scope.cjs");
 const {
+  assertRequiredWorkflow,
   jobSteps,
   listed,
   pullRequest,
   readRepo,
   section: workflowSection,
   testFileList,
+  testInputScope,
   testReport,
   testRunsByDefault,
   testTrunk,
@@ -55,14 +57,12 @@ const SKIPS = [
   ".github/scripts/medplum-integration-scope.test.cjs",
 ];
 
-test("a pull request runs the suites when it changes something they load", () => {
-  for (const file of TESTS) {
-    assert.equal(isTestInput(file), true, file);
-    assert.equal(scopeForFiles(listed("README.md", file), 2).shouldTest, true, file);
-  }
-  for (const file of SKIPS) assert.equal(isTestInput(file), false, file);
-  assert.equal(scopeForFiles(listed(...SKIPS), SKIPS.length).shouldTest, false);
-  assert.equal(scopeForFiles(listed("README.md"), 2).shouldTest, true, "an incomplete list");
+testInputScope({
+  isInput: isTestInput,
+  scopeForFiles,
+  flag: "shouldTest",
+  inputs: TESTS,
+  skips: SKIPS,
 });
 
 testRunsByDefault({ resolve, flag: "shouldTest" });
@@ -78,18 +78,14 @@ testReport({
 });
 
 test("the workflow always reports the required check, read-only and without secrets", () => {
-  const triggers = section("on");
-  assert.match(triggers, /^ {2}pull_request:\n {2}\w/mu);
-  assert.match(triggers, /^ {2}workflow_dispatch:$/mu);
-  assert.doesNotMatch(triggers, /paths(?:-ignore)?:/u);
-  assert.equal(section("permissions").trim(), "contents: read\n  pull-requests: read");
-  assert.doesNotMatch(workflow, /\$\{\{[^}]*\bsecrets\b|github\.token|GITHUB_TOKEN/u);
+  assertRequiredWorkflow(workflow, {
+    job: "medplum-integration",
+    permissions: "contents: read\n  pull-requests: read",
+  });
+  assert.match(section("on"), /^ {2}pull_request:\n {2}\w/mu);
+  assert.doesNotMatch(workflow, /github\.token|GITHUB_TOKEN/u);
   assert.equal(workflow.split("actions/checkout@").length, 3);
   assert.equal(workflow.split("persist-credentials: false").length, 3);
-
-  const jobs = section("jobs");
-  assert.deepEqual(jobs.match(/^ {2}[\w-]+:$/gmu), ["  medplum-integration:"]);
-  assert.doesNotMatch(jobs, /^ {4}(?:name|if):/mu);
   const [, scope, ...suites] = jobSteps(workflow);
   assert.doesNotMatch(scope, /^ {8}(?:if|continue-on-error):/mu);
   for (const step of suites) {

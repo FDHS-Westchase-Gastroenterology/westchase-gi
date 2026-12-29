@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";
 
-const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+import { repoRoot as root } from "./port-holder.mjs";
 
 /** What none of a worker's code may bring in, because it does not hold it or has no use for it. */
 const WORKERS = {

@@ -4,17 +4,15 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const {
   REQUEST_TIMEOUT_MS,
   VERIFY_WAIT_MS,
   verifyProduction,
 } = require("./production-verification.cjs");
+const { readRepo } = require("./workflow-test-helpers.cjs");
 
 const ORIGIN = "https://westchasegi.com";
-const REPO_ROOT = path.join(__dirname, "..", "..");
-const WORKFLOW_PATH = path.join(__dirname, "..", "workflows", "production-verification.yml");
+const WORKFLOW_FILE = ".github/workflows/production-verification.yml";
 const SECURITY_HEADERS = {
   "strict-transport-security": "max-age=63072000; includeSubDomains",
   "x-content-type-options": "nosniff",
@@ -319,7 +317,7 @@ test("slow production attempts stop inside the workflow timeout", async (t) => {
   });
   assert.match(error.message, /\/en: HTTP 504/);
   assert.deepEqual(summary, []);
-  const workflow = fs.readFileSync(WORKFLOW_PATH, "utf8");
+  const workflow = readRepo(WORKFLOW_FILE);
   const jobMs = Number(workflow.match(/timeout-minutes: (\d+)/)[1]) * 60_000;
   assert.ok(elapsed <= VERIFY_WAIT_MS + REQUEST_TIMEOUT_MS);
   // Two minutes for checkout and the GitHub reads.
@@ -327,11 +325,11 @@ test("slow production attempts stop inside the workflow timeout", async (t) => {
 });
 
 test("the workflow runs the standalone read-only verifier", () => {
-  const workflow = fs.readFileSync(WORKFLOW_PATH, "utf8");
+  const workflow = readRepo(WORKFLOW_FILE);
   assert.match(workflow, /\.\/\.github\/scripts\/production-verification\.cjs/);
   assert.doesNotMatch(workflow, /dependency-automation\.cjs/);
   assert.match(workflow, /^permissions:\n {2}contents: read\n\n/m);
-  const source = fs.readFileSync(path.join(__dirname, "production-verification.cjs"), "utf8");
+  const source = readRepo(".github/scripts/production-verification.cjs");
   assert.doesNotMatch(
     source,
     /createCommitStatus|pulls\.merge|createWorkflowDispatch|addLabels|removeLabel/,
@@ -339,16 +337,15 @@ test("the workflow runs the standalone read-only verifier", () => {
 });
 
 test("the verifier's fixtures match what the application source sends", () => {
-  const read = (file) => fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
-  const config = read("next.config.ts").toLowerCase();
+  const config = readRepo("next.config.ts").toLowerCase();
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
     assert.ok(config.includes(`{ key: "${name}", value: "${value.toLowerCase()}" }`), name);
   }
   const dictionaries = "src/site/localization/dictionaries";
-  assert.match(read(`${dictionaries}/en.ts`), /heroTitle: "Digestive health, in caring hands"/);
-  assert.match(read(`${dictionaries}/es.ts`), /^ {2}contact: \{\n {4}title: "Contáctenos"/m);
-  assert.match(read(`${dictionaries}/en.ts`), /^ {2}contact: \{\n {4}title: "Contact Us"/m);
-  assert.match(read("src/app/api/health/route.ts"), /\{ status: "ok" \}/);
-  assert.match(read("src/platform/readiness.ts"), /^ {2}readonly ready: boolean;$/m);
-  assert.ok(read("src/proxy.ts").includes(LIVE_SITE["/admin/login"].headers["cache-control"]));
+  assert.match(readRepo(`${dictionaries}/en.ts`), /heroTitle: "Digestive health, in caring hands"/);
+  assert.match(readRepo(`${dictionaries}/es.ts`), /^ {2}contact: \{\n {4}title: "Contáctenos"/m);
+  assert.match(readRepo(`${dictionaries}/en.ts`), /^ {2}contact: \{\n {4}title: "Contact Us"/m);
+  assert.match(readRepo("src/app/api/health/route.ts"), /\{ status: "ok" \}/);
+  assert.match(readRepo("src/platform/readiness.ts"), /^ {2}readonly ready: boolean;$/m);
+  assert.ok(readRepo("src/proxy.ts").includes(LIVE_SITE["/admin/login"].headers["cache-control"]));
 });

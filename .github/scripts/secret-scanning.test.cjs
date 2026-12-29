@@ -9,9 +9,8 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { checkCanary, cleanFixtures, plantedFixtures } = require("./check-trivy-secret-canary.cjs");
+const { jobSteps, readRepo: read } = require("./workflow-test-helpers.cjs");
 
-const ROOT = path.join(__dirname, "..", "..");
-const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const CONFIG = ".github/trivy-secret.yaml";
 const CANARY = ".github/scripts/check-trivy-secret-canary.cjs";
 const config = read(CONFIG);
@@ -23,12 +22,6 @@ const customRules = new Map(
     new RegExp(JSON.parse(regex).replaceAll("(?P<", "(?<"), "u"),
   ]),
 );
-
-const stepsOf = (workflow) =>
-  workflow
-    .split(/^ {4}steps:\n/mu)[1]
-    .split(/^ {6}- /mu)
-    .slice(1);
 
 test("the rule file holds every custom rule", () => {
   assert.deepEqual(
@@ -129,7 +122,7 @@ test("the canary prints rule names but no planted key", () => {
 for (const file of [".github/workflows/ci.yml", ".github/workflows/container-image.yml"]) {
   test(`${file} scans with the shared rules, then runs the shared canary`, () => {
     const workflow = read(file);
-    const steps = stepsOf(workflow);
+    const steps = jobSteps(workflow);
     const scan = steps.findIndex(
       (step) => /^ {10}scanners: secret$/mu.test(step) || /--scanners secret\b/u.test(step),
     );

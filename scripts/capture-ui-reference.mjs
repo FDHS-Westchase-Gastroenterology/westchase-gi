@@ -1,14 +1,14 @@
 import { mkdir } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 
 import { chromium } from "@playwright/test";
+
+import { repoRoot } from "./port-holder.mjs";
 
 const DEFAULT_ORIGIN = "https://westchasegi.com";
 const DEFAULT_PORTAL_ORIGIN = "http://localhost:3000";
 const LOOPBACK = new Set(["localhost", "127.0.0.1"]);
-const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const outputDirectory = resolve(scriptDirectory, "../ui-reference");
+const outputDirectory = resolve(repoRoot, "ui-reference");
 
 function originFrom(input) {
   let url;
@@ -33,12 +33,10 @@ const origin = originFrom(
     (portalMode ? DEFAULT_PORTAL_ORIGIN : DEFAULT_ORIGIN),
 );
 
-/** The portal is captured only where `npm run dev` serves it, with its fictional practice. */
 async function portalSession() {
   if (!LOOPBACK.has(origin.hostname)) {
     throw new Error(`Portal references require a local origin, received: ${origin.origin}`);
   }
-  // Loaded here because it needs the module loader that only the portal script starts with.
   const { openLocalSession } = await import("./dev/session.ts");
   return openLocalSession(Number(origin.port));
 }
@@ -58,11 +56,7 @@ const publicCapture = (device, name, path, extra = {}) => ({
 
 const publicCaptures = [
   publicCapture("desktop", "en-home", "/en", { locale: "en" }),
-  // The English-evidence first visit is banner + hero alone: the chooser only
-  // Interrupts on a locale mismatch (I4).
   publicCapture("desktop", "en-home-first-visit", "/en", { firstVisit: true }),
-  // The one standing interruption: the chooser when the browser's language
-  // Mismatches the served locale, with that language suggested.
   publicCapture("desktop", "en-home-locale-hint", "/en", {
     firstVisit: true,
     browserLocale: "es",
@@ -84,7 +78,6 @@ const publicCaptures = [
     afterReady: async (page) => {
       await page.getByRole("button", { name: "Menu", exact: true }).click();
       await page.getByRole("button", { name: "Close", exact: true }).waitFor();
-      /* With reduced motion the drawer fades in. */
       await page.waitForFunction(() => {
         const menu = document.querySelector('[data-slot="drawer-content"]');
         return menu !== null && getComputedStyle(menu).opacity === "1";
@@ -95,8 +88,6 @@ const publicCaptures = [
   publicCapture("mobile", "ar-home", "/ar", { locale: "ar" }),
 ];
 
-/* The states below open and read; none of them saves. An answer or a day picked on the card is a
-   draft in the page, gone when the next capture navigates away. */
 const OPEN_BOOKING_DAY = ".wgi-booking-month [data-open-times]";
 const LOADED_RECORD =
   "#wgi-full-record .wgi-sheet-body:not(:has(.wgi-sheet-skeleton, .wgi-sheet-state))";
@@ -123,7 +114,6 @@ function dayViewUrl(offset) {
   return new URL(`/admin/schedule?view=day&date=${date}`, origin).toString();
 }
 
-/** The day nearest today with a visit, a week either way at a time. */
 async function nearestDayWithVisit(page) {
   for (let week = 0; week < WEEKS_EITHER_SIDE; week += 1) {
     const offsets = Array.from({ length: 7 }, (_, day) => week * 7 + day).flatMap((offset) =>
@@ -144,53 +134,30 @@ async function nearestDayWithVisit(page) {
 
 async function openAppointmentCard(page) {
   await page.goto(await nearestDayWithVisit(page), { waitUntil: "domcontentloaded" });
-  /* Clicked while the page is still streaming in, the visit scrolls the day by an hour. */
   await page.locator(".wgi-dayview-block-open").first().waitFor({ state: "visible" });
   await page.waitForTimeout(250);
   await page.locator(".wgi-dayview-block-open").first().click();
   await page.locator(".wgi-week-card .wgi-week-card-record").waitFor({ state: "visible" });
 }
 
-/* The portal screens captured as they open, each at both widths unless marked desktop only. */
+/** `[screen, path, ready?, desktopOnly?]` — `ready` defaults to `"main h1"`. */
 const PORTAL_SCREENS = [
-  { screen: "home", path: "/admin", ready: "main h1" },
-  { screen: "schedule", path: "/admin/schedule", ready: '[role="grid"]' },
-  {
-    screen: "schedule-week",
-    path: "/admin/schedule?view=week",
-    ready: ".wgi-week-grid",
-    desktopOnly: true,
-  },
-  {
-    screen: "schedule-day",
-    path: "/admin/schedule?view=day",
-    ready: ".wgi-dayview-grid",
-    desktopOnly: true,
-  },
-  { screen: "review-flyers", path: "/admin/review-flyers", ready: "main h1" },
-  { screen: "settings-providers", path: "/admin/settings/providers", ready: "main h1" },
-  {
-    screen: "settings-appointment-types",
-    path: "/admin/settings/appointment-types",
-    ready: "main h1",
-  },
-  { screen: "settings-locations", path: "/admin/settings/locations", ready: "main h1" },
-  { screen: "settings-staff", path: "/admin/settings/staff", ready: "main h1" },
-  {
-    screen: "settings-notifications",
-    path: "/admin/settings/notifications",
-    ready: '[data-testid="recipients-manager"]',
-  },
-  {
-    screen: "settings-software",
-    path: "/admin/settings/software",
-    ready: '[data-testid="managed-product"]',
-  },
-  { screen: "audit", path: "/admin/audit", ready: "main h1" },
-  { screen: "help", path: "/admin/help", ready: "main h1" },
+  ["home", "/admin"],
+  ["schedule", "/admin/schedule", '[role="grid"]'],
+  ["schedule-week", "/admin/schedule?view=week", ".wgi-week-grid", true],
+  ["schedule-day", "/admin/schedule?view=day", ".wgi-dayview-grid", true],
+  ["review-flyers", "/admin/review-flyers"],
+  ["settings-providers", "/admin/settings/providers"],
+  ["settings-appointment-types", "/admin/settings/appointment-types"],
+  ["settings-locations", "/admin/settings/locations"],
+  ["settings-staff", "/admin/settings/staff"],
+  ["settings-notifications", "/admin/settings/notifications", '[data-testid="recipients-manager"]'],
+  ["settings-software", "/admin/settings/software", '[data-testid="managed-product"]'],
+  ["audit", "/admin/audit"],
+  ["help", "/admin/help"],
 ];
 
-const screenCapture = (device, { screen, path, ready }) => ({
+const screenCapture = (device, [screen, path, ready = "main h1"]) => ({
   name: `${device}-portal-${screen}`,
   path,
   viewport: VIEWPORTS[device],
@@ -242,12 +209,11 @@ const portalCaptures = [
     await page.locator(".wgi-hours-pill").click();
     await page.locator(".wgi-hours-sheet .wgi-hours-row").first().waitFor();
   }),
-  ...PORTAL_SCREENS.filter((entry) => !entry.desktopOnly).map((entry) =>
+  ...PORTAL_SCREENS.filter(([, , , desktopOnly]) => !desktopOnly).map((entry) =>
     screenCapture("mobile", entry),
   ),
 ];
 
-/** The first match a person sees: a page that is still arriving can hold a second, hidden one. */
 const shown = (page, selector) => page.locator(selector).filter({ visible: true }).first();
 
 async function settle(page) {
@@ -270,38 +236,34 @@ async function assertNoHorizontalOverflow(page, label) {
   }
 }
 
+const BLUR_RULES = `
+  [data-testid="recipient-list"],
+  [data-testid="recipient-list"] > *,
+  [data-testid="notification-preview"] [data-ui-redact],
+  [data-testid="staff-list"],
+  [data-testid="staff-list"] > *,
+  [data-testid="audit-table"] tbody,
+  [data-testid="release-engagement-table"] tbody,
+  [data-testid="release-engagement-cards"],
+  [data-testid="activity-feed"],
+  [data-testid="maintainer-list"],
+  .printed-page-identity h2,
+  .printed-page-grid dd,
+  .printed-page-message,
+  .printed-page-notes,
+  .printed-page-history,
+  .printed-page-footer span {
+    filter: blur(8px);
+    user-select: none;
+  }
+`;
+
 async function redactPortalData(page) {
-  // The portal's policy blocks an added style element, but not a style sheet a script makes.
-  await page.evaluate(
-    (rules) => {
-      const sheet = new CSSStyleSheet();
-      sheet.replaceSync(rules);
-      document.adoptedStyleSheets.push(sheet);
-    },
-    `
-      /* A list laid out with display: contents draws no box to filter, so its rows blur too. */
-      [data-testid="recipient-list"],
-      [data-testid="recipient-list"] > *,
-      [data-testid="notification-preview"] [data-ui-redact],
-      [data-testid="staff-list"],
-      [data-testid="staff-list"] > *,
-      [data-testid="audit-table"] tbody,
-      [data-testid="release-engagement-table"] tbody,
-      [data-testid="release-engagement-cards"],
-      [data-testid="activity-feed"],
-      [data-testid="maintainer-list"],
-      .printed-page-identity h2,
-      .printed-page-grid dd,
-      .printed-page-message,
-      .printed-page-notes,
-      .printed-page-history,
-      .printed-page-footer span {
-        filter: blur(8px);
-        user-select: none;
-      }
-    `,
-  );
-  await page.evaluate(() => {
+  await page.evaluate((rules) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(rules);
+    document.adoptedStyleSheets.push(sheet);
+
     const syntheticPatientText = {
       "patient-name": "Sample Patient",
       "patient-contact": "(813) 555-0100",
@@ -315,15 +277,16 @@ async function redactPortalData(page) {
       element.removeAttribute("title");
       if (element instanceof HTMLAnchorElement) element.removeAttribute("href");
     });
-    const sessionUser = document.querySelector('[data-testid="session-user"]');
-    if (sessionUser) sessionUser.textContent = "Staff Member";
-    const sessionEmail = document.querySelector('[data-testid="session-email"]');
-    if (sessionEmail) {
-      sessionEmail.textContent = "staff@example.com";
-      sessionEmail.removeAttribute("title");
+    for (const [selector, text, stripTitle] of [
+      ['[data-testid="session-user"]', "Staff Member", false],
+      ['[data-testid="session-email"]', "staff@example.com", true],
+      ['[data-testid="home-greeting"] .portal-sheet-greeting', "Good morning, Staff.", false],
+    ]) {
+      const el = document.querySelector(selector);
+      if (!el) continue;
+      el.textContent = text;
+      if (stripTitle) el.removeAttribute("title");
     }
-    const greeting = document.querySelector('[data-testid="home-greeting"] .portal-sheet-greeting');
-    if (greeting) greeting.textContent = "Good morning, Staff.";
     const queueHeadline = document.querySelector('[data-testid="queue-overview-headline"]');
     if (queueHeadline) {
       const count = document.createElement("strong");
@@ -354,7 +317,7 @@ async function redactPortalData(page) {
       "nextjs-portal",
     ];
     document.querySelectorAll(removeSelectors.join(", ")).forEach((element) => element.remove());
-  });
+  }, BLUR_RULES);
 }
 
 async function saveScreenshot(page, name) {
@@ -383,9 +346,7 @@ async function capturePortalReferences(browser, session) {
     });
     for (const capture of portalCaptures) {
       await page.setViewportSize(capture.viewport);
-      await page.goto(new URL(capture.path, origin).toString(), {
-        waitUntil: "domcontentloaded",
-      });
+      await page.goto(new URL(capture.path, origin).toString(), { waitUntil: "domcontentloaded" });
       await shown(page, capture.ready).waitFor();
       await page.waitForTimeout(250);
       if (capture.afterReady) {
@@ -403,15 +364,13 @@ async function capturePortalReferences(browser, session) {
       }
       if (capture.path === "/admin/review-flyers") {
         await page.waitForFunction(() => {
-          const images = Array.from(document.querySelectorAll("[data-review-target] img"));
-          const visibleImages = images.filter((image) => {
-            const bounds = image.getBoundingClientRect();
-            return bounds.bottom > 0 && bounds.top < window.innerHeight;
-          });
-          return (
-            visibleImages.length > 0 &&
-            visibleImages.every((image) => image.complete && image.naturalWidth > 0)
+          const images = Array.from(document.querySelectorAll("[data-review-target] img")).filter(
+            (image) => {
+              const bounds = image.getBoundingClientRect();
+              return bounds.bottom > 0 && bounds.top < window.innerHeight;
+            },
           );
+          return images.length > 0 && images.every((img) => img.complete && img.naturalWidth > 0);
         });
       }
       if (blocked.length > 0) {
@@ -421,7 +380,6 @@ async function capturePortalReferences(browser, session) {
       await settle(page);
       await assertNoHorizontalOverflow(page, capture.name);
       await saveScreenshot(page, capture.name);
-      // Playwright's own style element, which hides the text cursor in the picture, is blocked too.
       blocked.length = 0;
       if (capture.name.startsWith("mobile-")) {
         await page.setViewportSize({ width: 320, height: capture.viewport.height });
@@ -442,24 +400,22 @@ const browser = await chromium.launch(
 );
 
 try {
-  if (!portalMode) {
+  if (portalMode) {
+    await capturePortalReferences(browser, await portalSession());
+  } else {
     for (const capture of publicCaptures) {
-      const contextOptions = {
+      const context = await browser.newContext({
         viewport: capture.viewport,
         deviceScaleFactor: 1,
         reducedMotion: "reduce",
-      };
-      if (capture.browserLocale) {
-        contextOptions.locale = capture.browserLocale;
-      }
-      const context = await browser.newContext(contextOptions);
+        ...(capture.browserLocale ? { locale: capture.browserLocale } : {}),
+      });
       try {
         if (!capture.firstVisit && capture.locale) {
           await context.addCookies([
             { name: "wgi-locale", value: capture.locale, url: origin.origin },
           ]);
         }
-
         const page = await context.newPage();
         page.setDefaultTimeout(15_000);
         await page.goto(new URL(capture.path, origin).toString(), {
@@ -478,7 +434,6 @@ try {
       }
     }
   }
-  if (portalMode) await capturePortalReferences(browser, await portalSession());
 } finally {
   await browser.close();
 }
