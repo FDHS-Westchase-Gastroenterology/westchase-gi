@@ -9,7 +9,6 @@ import {
 import { AUTH_READ_DEADLINE_MS, PAGE_READ_DEADLINE_MS } from "@/platform/http/bounded-reads";
 import { recordAccess } from "@/platform/medplum/access-evidence";
 
-import { requirePinnedMedplum } from "../support/medplum";
 import {
   addPatient,
   addProvider,
@@ -19,10 +18,11 @@ import {
   visitCommand,
 } from "../support/practice";
 import type { TestPractice } from "../support/practice";
+import { requireEnv } from "../support/process";
 
 /* The heaviest pages of the Schedule in a month that is booked out, against the time a page has.
    Each page also stores who saw it before it is shown, and that is part of what is measured. */
-requirePinnedMedplum();
+requireEnv("MEDPLUM_TEST_BASE_URL must name the pinned Medplum server");
 
 const TIMES = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30"];
 /** Every weekday in January 2027 that is still to come on the test's day. */

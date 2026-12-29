@@ -5,20 +5,19 @@ import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { readExport } from "../../medplum/importer/source";
-import { requirePinnedMedplum, startEmptyServer } from "../support/medplum";
+import { startEmptyServer } from "../support/medplum";
 import { runOperatorCli } from "../support/operator";
-import { adoptEnvFile, preserveEnv, tempDir } from "../support/process";
+import { adoptEnvFile, preserveEnv, requireEnv, tempDir } from "../support/process";
 
 /* The rehearsal of the move, on the pinned server and with the commands of its operator: a new
    project, the definitions, an export brought over twice and compared, and the portal opened. One
    export is a fictional practice of a real one's size. The other comes out of the former portal's
    own database, built once more from the commit that last had it. */
 
-requirePinnedMedplum();
-const databaseServer = process.env.WGI_FORMER_DATABASE_SERVER;
-if (databaseServer === undefined) {
-  throw new Error("WGI_FORMER_DATABASE_SERVER must name a disposable PostgreSQL on this machine");
-}
+requireEnv("MEDPLUM_TEST_BASE_URL must name the pinned Medplum server");
+const databaseServer = requireEnv(
+  "WGI_FORMER_DATABASE_SERVER must name a disposable PostgreSQL on this machine",
+);
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 

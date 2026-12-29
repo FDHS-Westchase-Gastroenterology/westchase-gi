@@ -4,14 +4,14 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 
 import { checkConfiguration, probeServer } from "../../medplum/operator/drift";
-import { requirePinnedMedplum, startEmptyServer } from "../support/medplum";
+import { startEmptyServer } from "../support/medplum";
 import { runOperatorCli } from "../support/operator";
-import { adoptEnvFile, preserveEnv, tempDir } from "../support/process";
+import { adoptEnvFile, preserveEnv, requireEnv, tempDir } from "../support/process";
 
 /* A whole life of a project through the command line an operator uses, and what only a running
    server can tell: its own settings, by the way it behaves. */
 
-requirePinnedMedplum();
+requireEnv("MEDPLUM_TEST_BASE_URL must name the pinned Medplum server");
 preserveEnv(after);
 
 const folder = tempDir("wgi-operator-");

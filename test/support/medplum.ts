@@ -143,15 +143,6 @@ export async function markRevision(
 export const auditEvents = async (medplum: TestMedplum, kind: "access" | "business") =>
   medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|${kind}` });
 
-/** Asserts that `MEDPLUM_TEST_BASE_URL` is configured for pinned-server integration tests. */
-export function requirePinnedMedplum(): string {
-  const url = process.env.MEDPLUM_TEST_BASE_URL;
-  if (url === undefined) {
-    throw new Error("MEDPLUM_TEST_BASE_URL must name the pinned Medplum server");
-  }
-  return url;
-}
-
 const policies = readPolicies();
 /** The policies people sign in with, which the account worker looks up by name. */
 const ROLE_POLICIES = ["staff", "portal-administrator"] as const;

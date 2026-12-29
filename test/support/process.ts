@@ -5,6 +5,13 @@ import { after, afterEach } from "node:test";
 
 /* Process-level test hygiene: restoring environment mutations and removing temporary folders. */
 
+/** Asserts that the environment variable named at the start of `message` is defined. */
+export function requireEnv(message: `${string} must name ${string}`): string {
+  const value = process.env[message.slice(0, message.indexOf(" "))];
+  if (value === undefined) throw new Error(message);
+  return value;
+}
+
 /** Restores `process.env` to its saved snapshot on each `hook` run; returns a snapshot refresher. */
 export function preserveEnv(hook: typeof afterEach = afterEach): () => void {
   let saved = { ...process.env };
