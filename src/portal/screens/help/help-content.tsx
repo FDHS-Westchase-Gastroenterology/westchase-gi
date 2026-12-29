@@ -135,9 +135,9 @@ export function HelpContent({
         : `${String(matching.length)} ${matching.length === 1 ? "topic" : "topics"}`;
 
   return (
-    <div ref={rootRef} className="wgi-help">
-      <header className="wgi-help-head">
-        <h1 id="help-heading" className="wgi-help-title">
+    <div ref={rootRef} className="portal-page wgi-help">
+      <header className="portal-page-head wgi-help-head">
+        <h1 id="help-heading" className="portal-page-title" tabIndex={-1}>
           Help
         </h1>
         <search>

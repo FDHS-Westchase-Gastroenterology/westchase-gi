@@ -15,6 +15,7 @@ import {
   actorLabel,
   exactTimeLabel,
   historyEvent,
+  messageLabel,
   originLabel,
   undoneAttemptIds,
 } from "@/portal/parts/request-record/record-sections";
@@ -153,6 +154,7 @@ function printedPage(record: FullRecord) {
     language: localeLabel(record.locale),
     languageStands: record.locale !== "en",
     message: message === "" ? null : message,
+    messageLabel: messageLabel(record),
     notes,
     history,
   };
@@ -224,7 +226,7 @@ export function RequestPrintPage({
 
       {page.message === null ? null : (
         <section className="printed-page-section">
-          <h3>Patient&apos;s message</h3>
+          <h3>{page.messageLabel}</h3>
           <p className="printed-page-message">{page.message}</p>
         </section>
       )}

@@ -1,42 +1,55 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { ExternalLink, LogOut } from "@/design/icons";
 import { PlainButton } from "@/design/ui/button";
-import { SidebarMenuButton } from "@/design/ui/sidebar";
 import { logoutAction } from "@/domains/staff/sign-in-actions";
 import type { PortalSessionUser } from "@/platform/session/auth";
 
+import { FinderButton, FinderField } from "./commands/finder-trigger";
 import { AccountMenu } from "./navigation/account-menu";
-import {
-  PortalAccountLinks,
-  PortalNav,
-  PortalSidebar,
-  SidebarToggle,
-} from "./navigation/portal-nav";
+import { MORE_ITEMS } from "./navigation/destinations";
+import { PortalNav, PortalSidebar, SidebarToggle } from "./navigation/portal-nav";
 import { PortalReleaseUtility } from "./releases/portal-release-briefing";
 
-// The Front Desk Ledger: a persistent desktop index of the four work pages,
-// With Settings and Help in its account footer, becomes four thumb-reachable
-// Destinations on mobile. The navigation stays put while the
-// Appointment-request canvas changes, preserving location and task continuity.
-// Below 1366px wide it folds to an icon rail (portal-sidebar.tsx).
+/* The portal's frame: the navy index beside an inset canvas. The index
+   holds Find patient, the four work pages, Settings and Help, and who is
+   signed in. Below 1366px it folds to a rail of icons; on a phone it is a
+   bar of Home, Schedule, Activity and More, and More holds everything the
+   bar has no place for. The index stays put while the canvas changes. */
 
-/** The rail's avatar: the first letters of the first two names. */
-function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
+type Session = Pick<PortalSessionUser, "displayName" | "email" | "role">;
+
+/* What a menu shows before the script runs: the same ways out, as links and
+   a form the server answers. */
+function Fallback({ session, more }: Readonly<{ session: Session; more: boolean }>) {
+  return (
+    <div className="portal-more-panel">
+      <p>
+        <strong>{session.displayName}</strong>
+        <span>{session.email}</span>
+      </p>
+      {more
+        ? MORE_ITEMS.map((item) => (
+            <Link key={item.href} href={item.href}>
+              {item.label}
+            </Link>
+          ))
+        : null}
+      <Link href="/" prefetch={false}>
+        View website
+      </Link>
+      <form action={logoutAction}>
+        <PlainButton type="submit">Sign out</PlainButton>
+      </form>
+    </div>
+  );
 }
 
 export function PortalFrame({
   session,
   children,
 }: Readonly<{
-  session: Pick<PortalSessionUser, "displayName" | "email" | "role">;
+  session: Session;
   children: ReactNode;
 }>) {
   return (
@@ -55,42 +68,25 @@ export function PortalFrame({
             W
           </span>
           <span className="portal-rail-hidden">
-            <strong>Westchase Gastroenterology</strong>
+            <strong>Westchase GI</strong>
             <small>Staff portal</small>
           </span>
         </Link>
 
-        <PortalNav layout="sidebar" />
-        <PortalNav layout="bar" />
+        <FinderField />
+        <PortalNav layout="primary" />
+        <PortalNav layout="bar">
+          <AccountMenu session={session} variant="more">
+            <Fallback session={session} more />
+          </AccountMenu>
+        </PortalNav>
 
-        <SidebarToggle />
-        <div className="portal-sidebar-account">
-          <p className="portal-sidebar-person">
-            <span className="portal-sidebar-initials" aria-hidden="true">
-              {initialsOf(session.displayName)}
-            </span>
-            <span data-testid="session-user">{session.displayName}</span>
-            <small className="portal-sidebar-person-meta">
-              <span className="capitalize">{session.role}</span>
-              <span aria-hidden="true">·</span>
-              <span data-testid="session-email" title={session.email}>
-                {session.email}
-              </span>
-            </small>
-          </p>
-          <div className="portal-sidebar-account-actions">
-            <PortalAccountLinks />
-            <SidebarMenuButton tooltip="View website" render={<Link href="/" prefetch={false} />}>
-              <ExternalLink className="h-4 w-4" />
-              <span className="portal-rail-label">View website</span>
-            </SidebarMenuButton>
-            <form action={logoutAction}>
-              <SidebarMenuButton tooltip="Sign out" type="submit">
-                <LogOut className="h-4 w-4" />
-                <span className="portal-rail-label">Sign out</span>
-              </SidebarMenuButton>
-            </form>
-          </div>
+        <div className="portal-sidebar-foot">
+          <PortalNav layout="utility" />
+          <SidebarToggle />
+          <AccountMenu session={session} variant="account">
+            <Fallback session={session} more={false} />
+          </AccountMenu>
         </div>
       </PortalSidebar>
 
@@ -98,23 +94,9 @@ export function PortalFrame({
         <header className="portal-mobile-header print-hide">
           <Link href="/admin" className="portal-mobile-brand">
             <span aria-hidden="true">W</span>
-            <strong>Staff portal</strong>
+            Staff portal
           </Link>
-          <AccountMenu session={{ displayName: session.displayName, role: session.role }}>
-            <div>
-              <p>
-                <strong>{session.displayName}</strong>
-                <span className="capitalize">{session.role}</span>
-              </p>
-              <Link href="/admin/audit">Activity log</Link>
-              <Link href="/" prefetch={false}>
-                View website
-              </Link>
-              <form action={logoutAction}>
-                <PlainButton type="submit">Sign out</PlainButton>
-              </form>
-            </div>
-          </AccountMenu>
+          <FinderButton />
         </header>
 
         <PortalReleaseUtility />

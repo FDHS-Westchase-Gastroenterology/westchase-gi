@@ -16,39 +16,33 @@ import {
 import type { ReactNode, RefObject } from "react";
 
 import { readWhileLive } from "@/design/live-read";
-import { createDialogController } from "@/design/ui/controllers";
 import type { FoundPerson } from "@/domains/patients/contract";
 import { readWeekRecordLine } from "@/domains/requests/actions";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
-import { AddRequestDialog } from "@/portal/parts/add-request/add-appointment-dialog";
-import type { StaffRequestPrefill } from "@/portal/parts/add-request/add-appointment-dialog";
 import { recordHref } from "@/portal/parts/request-record/record-address";
+import { usePortalCommands } from "@/portal/parts/shell/commands/portal-commands";
 import type { RecordHint } from "@/portal/screens/schedule/appointments/week-card-parts";
 import { PatientRecordSheet } from "@/portal/screens/schedule/records/patient-record-sheet";
 import { RequestRecordSheet } from "@/portal/screens/schedule/records/request-record-sheet";
 
-import { requestPrefill } from "./schedule-search-model";
-
 /* The people the Schedule opens (issue #356), shared by its three views:
-   the full-record sheet and the Add request dialog live once here, in the
-   Schedule's layout, so a record opened from the search or from a card
-   stays open while the views change under it, and the schedule stays live
-   behind it. The open record is in the address, `?patient=` for a
-   patient's record and `?request=` for a person known only by a request,
-   so reload, Back and a pasted link open it again; opening pushes a
-   history entry and closing replaces it, so Back closes the sheet before
-   it leaves the page. The query that found the person never reaches the
-   address.
+   the record sheet lives once here, in the Schedule's layout, so a record
+   opened from Find patient or from a card stays open while the views change
+   under it, and the schedule stays live behind it. The open record is in
+   the address, `?patient=` for a patient's record and `?request=` for a
+   person known only by a request, so reload, Back and a pasted link open it
+   again; opening pushes a history entry and closing replaces it, so Back
+   closes the sheet before it leaves the page. The query that found the
+   person never reaches the address.
+
+   While this page is on screen, Find patient (the shell's) opens people
+   here, in place; from any other page it arrives at the same address.
 
    While a patient's record is open, their appointments on the grid wear
    its outline. Focus goes back where the record came from: the card's
-   appointment on the grid, or the search field. */
+   appointment on the grid, or the page. */
 
 interface SchedulePeopleValue {
-  /** Opens what the search found: the person's request, or their record. */
-  readonly openPerson: (person: FoundPerson, instant: boolean) => void;
-  /** Opens Add request with what the search typed, if anything; `event` is the press behind it. */
-  readonly startRequest: (typed: string, event: Event) => void;
   /** Opens the record of the patient behind an appointment card. */
   readonly openRecord: (patient: RecordHint, appointmentId: string, instant: boolean) => void;
 }
@@ -68,8 +62,9 @@ export function useSchedulePeople(): SchedulePeopleValue {
   return value;
 }
 
-function searchField(): HTMLElement | null {
-  return document.querySelector<HTMLElement>("[data-schedule-search] input");
+/** Where focus goes when a record Find patient opened closes: the page's title. */
+function pageTitle(): HTMLElement | null {
+  return document.querySelector<HTMLElement>("#portal-main h1");
 }
 
 interface RecordState {
@@ -78,7 +73,7 @@ interface RecordState {
   /** What opened a patient's record knew of them already. */
   readonly hint: RecordHint | null;
   readonly instant: boolean;
-  /** Where focus goes when the record closes: an appointment on the grid, or the search field (null). */
+  /** Where focus goes when the record closes: an appointment on the grid, or the page (null). */
   readonly origin: Readonly<RefObject<string | null>>;
   readonly onVisits: (ids: ReadonlySet<string>) => void;
   /** The request on screen was booked: its record becomes the patient's. */
@@ -103,7 +98,7 @@ function AddressedRecord({
   const patientId = params.get("patient");
   const returnFocus = () =>
     origin.current === null
-      ? searchField()
+      ? pageTitle()
       : document.querySelector<HTMLElement>(`[data-appointment="${origin.current}"]`);
   const line = shown?.id === requestId ? shown : null;
 
@@ -181,17 +176,14 @@ function AddressedRecord({
   );
 }
 
-export function SchedulePeople({
-  addRequestKey,
-  children,
-}: Readonly<{ addRequestKey: string; children: ReactNode }>) {
+export function SchedulePeople({ children }: Readonly<{ children: ReactNode }>) {
   const router = useRouter();
+  const { openPeopleWith } = usePortalCommands();
   const [shown, setShown] = useState<HomeLine | null>(null);
   const [hint, setHint] = useState<RecordHint | null>(null);
   const [visits, setVisits] = useState<ReadonlySet<string>>(NO_VISITS);
   const [instant, setInstant] = useState(false);
   const origin = useRef<string | null>(null);
-  const [addDialog] = useState(() => createDialogController<StaffRequestPrefill>());
 
   /* A new set every read; the grid repaints only when the appointments change. */
   const showVisits = useCallback((ids: ReadonlySet<string>) => {
@@ -214,15 +206,20 @@ export function SchedulePeople({
     [router],
   );
 
-  const value = useMemo<SchedulePeopleValue>(() => {
-    function openPatient(patient: RecordHint, appointmentId: string | null, keyed: boolean) {
+  const openPatient = useCallback(
+    (patient: RecordHint, appointmentId: string | null, keyed: boolean) => {
       origin.current = appointmentId;
       setInstant(keyed);
       setHint(patient);
       window.history.pushState(null, "", recordHref("patient", patient.id));
-    }
-    return {
-      openPerson(person, keyed) {
+    },
+    [],
+  );
+
+  /* What Find patient found opens here: the person's request, or their record. */
+  useEffect(
+    () =>
+      openPeopleWith((person: FoundPerson, keyed) => {
         if (person.kind === "request") {
           origin.current = null;
           setInstant(keyed);
@@ -230,13 +227,11 @@ export function SchedulePeople({
           return;
         }
         openPatient({ id: person.id, name: person.name, phone: person.phone }, null, keyed);
-      },
-      startRequest(typed, event) {
-        void addDialog.open({ payload: requestPrefill(typed), event });
-      },
-      openRecord: openPatient,
-    };
-  }, [addDialog]);
+      }),
+    [openPeopleWith, openPatient],
+  );
+
+  const value = useMemo<SchedulePeopleValue>(() => ({ openRecord: openPatient }), [openPatient]);
 
   return (
     <SchedulePeopleContext value={value}>
@@ -252,15 +247,6 @@ export function SchedulePeople({
           toPatient={toPatient}
         />
       </Suspense>
-      <AddRequestDialog
-        idempotencyKey={addRequestKey}
-        permalink="/admin/schedule"
-        controller={addDialog}
-        finalFocus={searchField}
-        onCreated={() => {
-          router.refresh();
-        }}
-      />
     </SchedulePeopleContext>
   );
 }

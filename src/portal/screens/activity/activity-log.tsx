@@ -98,7 +98,7 @@ export function ActivityLog({
   }, [autoLoad, cursor]);
 
   return (
-    <div className="wgi-activity" data-testid="activity-log">
+    <div className="portal-page wgi-activity" data-testid="activity-log">
       <ActivityHeader query={log.query} onSearch={log.search} />
       <ActivityFilterBar
         filters={log.filters}

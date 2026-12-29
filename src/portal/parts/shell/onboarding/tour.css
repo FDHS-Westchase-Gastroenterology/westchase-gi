@@ -109,9 +109,8 @@
   background: var(--color-navy-800);
 }
 
-/* The tip's buttons are ui/button pills: the knobs, not the recipe, change. */
+/* The tip's buttons are ui/button without its lift: the knobs, not the recipe, change. */
 .wgi-tour-actions {
-  --btn-radius: 999px;
   --btn-lift: 0px;
   --btn-hover-shadow: none;
 

@@ -6,6 +6,7 @@ import type { PopoverController, TooltipController } from "@/design/ui/controlle
 import { PopoverTrigger } from "@/design/ui/popover";
 import { TooltipTrigger } from "@/design/ui/tooltip";
 import { rememberWeekProvider } from "@/domains/scheduling/actions";
+import { QUARTER_HOUR } from "@/domains/scheduling/hours";
 import { dayTitle } from "@/platform/time/week-calendar";
 import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
@@ -21,7 +22,7 @@ import type {
 import { nowOffset } from "@/portal/screens/schedule/grid/week-hours";
 import { useMinuteClock } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 import type { CssVars } from "@/portal/screens/schedule/navigation/schedule-toolbar";
-import { useOpenRecordVisits } from "@/portal/screens/schedule/search/schedule-people";
+import { useOpenRecordVisits } from "@/portal/screens/schedule/records/schedule-people";
 
 import type { createLevelAnchor } from "./level-anchor";
 
@@ -254,7 +255,11 @@ function WeekCellTrigger({ grid, cell }: Readonly<{ grid: Grid; cell: WeekCell }
   };
   if (cell.kind === "open")
     return (
-      <PopoverTrigger {...shared} className="wgi-week-open">
+      <PopoverTrigger
+        {...shared}
+        className="wgi-week-open"
+        data-short={cell.height <= QUARTER_HOUR || undefined}
+      >
         <OpenBody cell={cell} />
       </PopoverTrigger>
     );
@@ -298,7 +303,7 @@ function AppointmentBody({
         {compare ? null : (
           <span className="wgi-week-cell-type">
             <TypeIcon icon={cell.icon} className="wgi-week-cell-icon" />
-            {cell.type}
+            <span className="wgi-week-cell-type-name">{cell.type}</span>
           </span>
         )}
       </span>

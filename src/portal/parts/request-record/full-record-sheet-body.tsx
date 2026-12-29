@@ -14,7 +14,7 @@ import {
 import type { FullRecord } from "@/domains/requests/contract/record";
 
 import { RecordHistory } from "./full-record-history";
-import { detailsSummary, originLabel, WEBSITE_ORIGIN } from "./record-sections";
+import { detailsSummary, messageLabel, originLabel, WEBSITE_ORIGIN } from "./record-sections";
 import type { LatestNote, RecordSections } from "./record-sections";
 import type { RecordRead } from "./use-record-read";
 
@@ -61,13 +61,14 @@ function useReleasedHistory() {
   return body;
 }
 
-/* The patient's message under its quote rule, two lines until asked;
+/* The request's own words under their quote rule, two lines until asked;
    "Show all" appears only when the clamp actually hides something. */
-export function PatientMessage({ message }: Readonly<{ message: string }>) {
+export function PatientMessage({ record }: Readonly<{ record: FullRecord }>) {
+  const message = record.message?.trim() ?? "";
   return (
     <section className="wgi-sheet-section" aria-labelledby="wgi-sheet-message-label">
       <h3 id="wgi-sheet-message-label" className="wgi-sheet-label">
-        Patient&rsquo;s message
+        {messageLabel(record)}
       </h3>
       {message === "" ? (
         <p className="wgi-sheet-empty">No note was included with this request.</p>
@@ -186,10 +187,9 @@ type RecordBodyProps = Readonly<{ record: FullRecord; sections: RecordSections }
 
 function RecordBody({ record, sections }: RecordBodyProps) {
   const body = useReleasedHistory();
-  const message = record.message !== null ? record.message.trim() : "";
   return (
     <div ref={body} className="wgi-sheet-body">
-      <PatientMessage message={message} />
+      <PatientMessage record={record} />
       {sections.latestNote === null ? null : <LatestNoteBlock note={sections.latestNote} />}
       <RecordHistory days={sections.days} rowCount={sections.rowCount} />
       <RequestDetails record={record} />

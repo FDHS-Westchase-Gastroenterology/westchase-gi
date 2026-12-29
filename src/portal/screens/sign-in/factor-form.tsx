@@ -1,11 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 
 import { Button } from "@/design/ui/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
-import { Input } from "@/design/ui/input";
+import { CodeInput } from "@/design/ui/code-input";
+import { createOTPInputController } from "@/design/ui/controllers";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { restartSignInAction, verifyFactorAction } from "@/domains/staff/sign-in-actions";
 
 const textActionClassName =
@@ -59,6 +60,13 @@ function SetupSteps({ setup }: Readonly<{ setup: AuthenticatorSetup }>) {
 export function FactorForm({ setup }: Readonly<{ setup: AuthenticatorSetup | null }>) {
   const [state, formAction, pending] = useActionState(verifyFactorAction, null);
   const over = state?.over === true;
+  const [code] = useState(createOTPInputController);
+
+  /* A refused code empties the field; focus goes back to it, so the next
+     code from the app is typed without reaching for the pointer. */
+  useEffect(() => {
+    if (state !== null && !state.over) code.focus();
+  }, [state, code]);
 
   return (
     <>
@@ -75,18 +83,14 @@ export function FactorForm({ setup }: Readonly<{ setup: AuthenticatorSetup | nul
           <FieldGroup>
             <Field name="code" invalid={state !== null} disabled={pending}>
               <FieldLabel>Code from your app</FieldLabel>
-              <Input
-                type="text"
+              <CodeInput
+                controller={code}
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 autoFocus={setup === null}
                 required
-                maxLength={7}
-                pattern="[0-9]{3} ?[0-9]{3}"
-                title="Six digits"
                 data-ui-redact
               />
-              <FieldDescription>The six digits change every 30 seconds.</FieldDescription>
               {state === null ? null : (
                 <FieldError className="mt-3 rounded-[var(--radius)] bg-[var(--color-amber-soft)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]">
                   {state.error}

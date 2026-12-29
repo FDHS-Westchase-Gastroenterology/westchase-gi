@@ -158,7 +158,7 @@ export function HoursButton({
         }}
       >
         <Clock aria-hidden="true" className="size-4 shrink-0" />
-        Hours
+        <span className="wgi-hours-pill-word">Hours</span>
       </PlainButton>
       {hours === null ? null : (
         <HoursSheet

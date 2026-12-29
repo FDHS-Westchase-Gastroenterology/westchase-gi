@@ -130,8 +130,8 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     group: "patients",
     title: "Finding a patient",
     body: [
-      "On the Schedule, press **/** or choose Search patients, then type part of a name or a phone number. Choose a patient to open their record: their visits, their requests and their notes.",
-      "Book from the record when they call to schedule.",
+      "From any page, press **/** or choose **Find patient**, then type part of a name or a phone number. Choose a patient to open their record: their visits, their requests and their notes.",
+      "Book from the record when they call to schedule. A name that finds nobody offers to start a request with it.",
     ],
     sample: "patient-search",
     show: { href: "/admin/schedule", label: SHOW_SCHEDULE },
@@ -141,7 +141,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     group: "patients",
     title: "Working a request from the website",
     body: [
-      "A patient who asks for a visit on the website arrives on Home as **New**: no one has called yet. Open the row for its card and call the number on it.",
+      "A patient who asks for a visit on the website arrives on Home as **New**: no one has called yet. Open the row for its card: it shows what they asked for and the number to call.",
       "Choose what happened, then **Save**. When the patient agrees to a time, book it from the card: days in a mint circle have open times.",
     ],
     sample: "request-row",

@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { redirect } from "next/navigation";
 
 import { PortalOverlays } from "@/design/ui/toaster";
@@ -5,12 +7,14 @@ import { isPortalReleaseEligible, PORTAL_RELEASE_BRIEFING } from "@/domains/rele
 import { getPortalReleaseState } from "@/domains/releases/server/release-briefing";
 import { getSessionUser } from "@/platform/session/auth";
 import { idleLimitMs } from "@/platform/session/sessions";
+import { PortalCommands } from "@/portal/parts/shell/commands/portal-commands";
 import { IdleSignOut } from "@/portal/parts/shell/idle-sign-out";
 import { TourProvider } from "@/portal/parts/shell/onboarding/tour-runner";
 import { PortalQuestions } from "@/portal/parts/shell/portal-dialog";
 import { PortalFrame } from "@/portal/parts/shell/portal-frame";
 import { PortalReleaseProvider } from "@/portal/parts/shell/releases/portal-release-briefing";
 
+import "@/portal/parts/shell/portal-shell.css";
 import "@/portal/parts/shell/interaction-states.css";
 import "@/portal/parts/shell/screen-chrome.css";
 import "@/portal/parts/shell/wgi-paints.css";
@@ -38,7 +42,12 @@ export default async function PortalLayout({
       {/* The first-sign-in tour (tour-runner.tsx) wraps the workspace, so
           the screens it walks through can read which step is showing. */}
       <TourProvider tour={session.pendingTour} startedAt={tourStartedAt}>
-        <PortalFrame session={session}>{children}</PortalFrame>
+        {/* Find patient and Add request belong to every page. The key is per
+            render, and a request that lands reads the page again, so a double
+            submit adds one request. */}
+        <PortalCommands addRequestKey={randomUUID()}>
+          <PortalFrame session={session}>{children}</PortalFrame>
+        </PortalCommands>
       </TourProvider>
       {/* Save feedback lives with the shell, so a toast outlives the surface
           that earned it (the home record card closes on a confirmed save). */}

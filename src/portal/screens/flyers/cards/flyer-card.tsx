@@ -27,8 +27,9 @@ import type {
 } from "@/portal/screens/flyers/review-flyers";
 
 /* One flyer on the Review flyers page (issue #357; Figma 516:9469, 516:9874):
-   preview of the printed sheet, Print, and a Download menu for each held
-   asset plus a .zip when all three exist. */
+   preview of the printed sheet, what it opens, then Print and a Download
+   menu for each held asset plus a .zip when all three exist, along the
+   card's lower edge where they are always in view. */
 
 const KINDS = [
   { kind: "pdf", tag: "PDF", label: "Flyer PDF", use: "For printing at a print shop" },
@@ -173,6 +174,7 @@ export function FlyerCard({ flyer, files }: Readonly<{ flyer: ReviewFlyer; files
         {code === null ? null : (
           <FlyerPrintButton
             type="button"
+            variant="outline"
             className="wgi-flyer-print"
             aria-label={`Print ${flyer.title}`}
             target={{ mark: flyer.key }}

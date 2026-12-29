@@ -83,8 +83,7 @@
 .wgi-dayview-hint-button:active,
 .wgi-shortcuts-close:active,
 .wgi-activity-chip:active,
-.wgi-activity-pick:active,
-.wgi-settings-command:active {
+.wgi-activity-pick:active {
   transform: scale(0.98);
 
   /* Gentler, never zero comprehension: the press keeps its tint and loses the scale. */

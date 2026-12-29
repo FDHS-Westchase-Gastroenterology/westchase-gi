@@ -333,7 +333,7 @@ function RequestTab({ line }: Readonly<{ line: Readonly<HomeLine> }>) {
   const { record, sections } = read.loaded;
   return (
     <>
-      <PatientMessage message={record.message?.trim() ?? ""} />
+      <PatientMessage record={record} />
       {sections.latestNote === null ? null : <LatestNoteBlock note={sections.latestNote} />}
       <RequestOrigin title="How they came to us" record={record} rowCount={sections.rowCount} />
     </>

@@ -2,30 +2,26 @@ import { cn } from "cn";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { CircleAlert } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
-import { AddAppointmentDialog } from "@/portal/parts/add-request/add-appointment-dialog";
 import { PrintRequestsSheet } from "@/portal/parts/print-requests/print-requests-sheet";
+import { AddRequestButton } from "@/portal/parts/shell/commands/add-request-button";
+import { Page, PageHeader } from "@/portal/parts/shell/page-header";
 
 import { HomeDashboard } from "./home-dashboard";
 
 import "@/portal/screens/home/home.css";
-import "@/portal/parts/shell/header-commands.css";
 
-/* THESIS: Home is a working list under the header it already has. The header
-   — greeting as small print, the date as the headline, Print requests
-   and Add request opposite, the rule beneath — is kept verbatim; below
-   the rule sits the filter bar, then one flat, attention-ordered list whose
-   whole state lives in the URL (portal-home-redesign-brief §1, §3.3).
+/* THESIS: Home is a working list under the header every page wears: the
+   date as the title, the greeting beside it as small print, Print requests
+   and Add request opposite. Below it sits whatever needs attention before the calls
+   do, then the filter bar and one flat, attention-ordered list whose whole
+   state lives in the URL (portal-home-redesign-brief §1, §3.3).
 
-   ONE LIST, NO SECTIONS. The old New / Call Again groups do not survive.
-   Filters are the organizing principle; state moved into the lines — each
-   line's status badge and amber stamp carry its standing, so the page never
-   pre-sorts lines into boxes to communicate it.
-
-   OWN-WORLD: the reference's bones — density, one-line rows, the filter bar
-   — painted entirely with the portal's tokens through the bridge. Amber only
-   as a stamp, teal only as working ink, mint the only tint. */
+   ONE LIST, NO SECTIONS. Filters are the organizing principle; state lives
+   in the lines: each line's status badge and amber stamp carry its standing,
+   so the page never pre-sorts lines into boxes to communicate it. */
 
 export function HomeWorkbench({
   greeting,
@@ -37,12 +33,9 @@ export function HomeWorkbench({
   deliveryFailureCount,
   recoveryCount,
   announcements,
-  addRequestKey,
 }: Readonly<{
   greeting: string;
   date: string;
-  /** Server-generated, so adding from the line cannot duplicate a request. */
-  addRequestKey: string;
   /** Null when the queue read failed — never an empty day. */
   lines: readonly Readonly<HomeLine>[] | null;
   /** One server clock for every relative label on the page. */
@@ -56,30 +49,56 @@ export function HomeWorkbench({
   announcements?: ReactNode;
 }>) {
   return (
-    <section aria-labelledby="home-heading" className="portal-sheet wgi-home">
-      <header className="portal-sheet-head">
-        <div>
-          <h1
-            id="home-heading"
-            data-testid="home-greeting"
-            tabIndex={-1}
-            className="portal-sheet-title"
-          >
-            <span className="portal-sheet-greeting">{greeting}</span>{" "}
-            <span className="portal-sheet-day">{date}</span>
-          </h1>
-        </div>
-        <div className="portal-sheet-commands print-hide">
-          <PrintRequestsSheet
-            lines={lines}
-            nowMs={nowMs}
-            closedCapped={closedCapped}
-            printedBy={printedBy}
-          />
-          <AddAppointmentDialog idempotencyKey={addRequestKey} />
-        </div>
-      </header>
+    <Page aria-labelledby="home-heading" className="wgi-home">
+      <PageHeader
+        titleId="home-heading"
+        title={date}
+        beside={
+          <p className="portal-page-aside" data-testid="home-greeting">
+            {greeting}
+          </p>
+        }
+        actions={
+          <>
+            <PrintRequestsSheet
+              lines={lines}
+              nowMs={nowMs}
+              closedCapped={closedCapped}
+              printedBy={printedBy}
+            />
+            <AddRequestButton />
+          </>
+        }
+      />
       {announcements}
+      {/* What is wrong with the practice's work is said before the work, not under it. */}
+      {recoveryCount === null && deliveryFailureCount === null ? null : (
+        <div className="portal-notices">
+          {recoveryCount === null ? null : (
+            <p data-testid="recovery-warning" className="portal-notice">
+              <CircleAlert aria-hidden="true" />
+              <strong>
+                {recoveryCount === 1
+                  ? "1 change or record needs attention"
+                  : `${recoveryCount} changes or records need attention`}
+              </strong>
+              <Link href="/admin/audit#needs-attention">Review</Link>
+            </p>
+          )}
+          {deliveryFailureCount === null ? null : (
+            <p data-testid="delivery-failure-warning" className="portal-notice">
+              <CircleAlert aria-hidden="true" />
+              <strong>
+                {deliveryFailureCount === 1
+                  ? "1 notification email from the last 24 hours wasn’t confirmed as sent"
+                  : `${deliveryFailureCount} notification emails from the last 24 hours weren’t confirmed as sent`}
+              </strong>
+              <span>Every request is still on this list.</span>
+              <Link href="/admin/help#something-wrong">What to check</Link>
+            </p>
+          )}
+        </div>
+      )}
       {lines === null ? (
         <div data-testid="queue-overview-unavailable" className="portal-sheet-notice">
           <h2>Today&rsquo;s calls could not load.</h2>
@@ -95,27 +114,6 @@ export function HomeWorkbench({
       ) : (
         <HomeDashboard lines={lines} nowMs={nowMs} closedCapped={closedCapped} />
       )}
-      {deliveryFailureCount !== null ? (
-        <p data-testid="delivery-failure-warning" className="portal-sheet-alert">
-          <strong>
-            {deliveryFailureCount === 1
-              ? "A notification email from the last 24 hours was not confirmed as sent."
-              : `${deliveryFailureCount} notification emails from the last 24 hours were not confirmed as sent.`}
-          </strong>{" "}
-          The queue remains the system of record.{" "}
-          <Link href="/admin/help#something-wrong">See what to check</Link>
-        </p>
-      ) : null}{" "}
-      {recoveryCount !== null ? (
-        <p data-testid="recovery-warning" className="portal-sheet-alert">
-          <strong>
-            {recoveryCount === 1
-              ? "One change or record needs attention."
-              : `${recoveryCount} changes or records need attention.`}
-          </strong>{" "}
-          <Link href="/admin/audit#needs-attention">See what to do</Link>
-        </p>
-      ) : null}
-    </section>
+    </Page>
   );
 }

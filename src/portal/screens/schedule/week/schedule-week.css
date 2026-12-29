@@ -17,36 +17,23 @@
 
 /* ---------- Header ---------- */
 
-/* The header is one row, as W1 draws it: the tools take what the title
-   and range leave. The search is the frame's 200px (the month keeps 240)
-   and gives way to 136px for a week that spans two months; past that the
-   tools wrap under the title, set to the right. */
+/* The header is one row: the tools take what the title and range leave,
+   and wrap under the title, set to the right, when a week that spans two
+   months leaves them none. */
 .wgi-week .wgi-schedule-head {
   align-items: flex-start;
   column-gap: 0.75rem;
 }
 
-/* Title, controls and tools share the frame's 48px row; in compare mode
-   the lanes' surnames sit beneath it (W2) and the row stays put. */
-/* Top-aligned, so the search and the view switch sit where Day and Month
-   put them and a change of view never nudges the switch. */
+/* Title, controls and tools share the 40px row Day and Month use, so the
+   arrows, Today and the view switch sit on one line and a change of view
+   moves none of them. In compare mode the lanes' surnames sit beneath the
+   title (W2) and the row stays put. */
 .wgi-week .wgi-schedule-tools {
-  height: 3rem;
+  height: 2.5rem;
   min-width: min-content;
   flex: 1 0 0;
-  align-items: flex-start;
   justify-content: flex-end;
-}
-
-.wgi-week .wgi-schedule-search {
-  width: auto;
-  min-width: 8.5rem;
-  flex: 0 1 12.5rem;
-}
-
-.wgi-week .wgi-schedule-search input {
-  width: 0;
-  text-overflow: ellipsis;
 }
 
 /* The view control never gives way; its labels would overlap. */
@@ -74,6 +61,7 @@
   padding: 0 4px 0 0;
   border-radius: 8px;
   cursor: pointer;
+  text-align: start;
   transition:
     background-color var(--motion-fast-duration) var(--motion-standard),
     transform var(--motion-fast-duration) var(--motion-standard);
@@ -97,12 +85,15 @@
 
 .wgi-week-controls {
   display: flex;
-  height: 3rem;
+  height: 2.5rem;
   align-items: center;
   gap: 0.75rem;
 }
 
+/* The range reads on the title's baseline: smaller type centred in the row
+   would ride 4px above it. */
 .wgi-week-range {
+  margin-block-start: 0.5rem;
   color: var(--wgi-muted-ink);
   font-size: 1.125rem;
   font-weight: 600;
@@ -161,6 +152,13 @@
 .wgi-week-gutter-body,
 .wgi-week-day-body {
   margin-top: var(--week-inset);
+}
+
+/* A day knows its own width, so its head and its cells can say less when
+   a provider's five days, a tablet or a phone leave it little. */
+.wgi-week-day-head,
+.wgi-week-day-body {
+  container: week-day / inline-size;
 }
 
 .wgi-week-gutter-body {
@@ -434,8 +432,12 @@
   flex: 1;
 }
 
+/* Who is coming outranks what for: in a narrow day the type's words give
+   way first, down to its icon, and only then the name. */
 .wgi-week-cell-name {
   overflow: hidden;
+  min-width: 0;
+  flex: 0 1 auto;
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 16px;
@@ -445,7 +447,8 @@
 
 .wgi-week-cell-type {
   display: inline-flex;
-  flex: none;
+  min-width: 0.6875rem;
+  flex: 0 999 auto;
   align-items: center;
   gap: 0.25rem;
   font-size: 0.75rem;
@@ -453,9 +456,16 @@
   white-space: nowrap;
 }
 
+.wgi-week-cell-type-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
 .wgi-week-cell-icon {
   width: 0.6875rem;
   height: 0.6875rem;
+  flex: none;
 }
 
 .wgi-week-cell-status {
@@ -591,6 +601,31 @@
   background: var(--color-mint-100);
 }
 
+/* A quarter hour is too short a tile for a dashed edge: the dashes ran
+   through the words. It is a tint with a hairline, and its line is the
+   tile's height. */
+.wgi-week-open[data-short] {
+  border: 0;
+  background: var(--color-mint-50);
+  font-size: 0.6875rem;
+  line-height: 1;
+  box-shadow: inset 0 0 0 1px var(--color-mint-300);
+}
+
+.wgi-week-open[data-short][data-open] {
+  background: var(--color-mint-100);
+  box-shadow: inset 0 0 0 1.5px var(--color-teal-600);
+}
+
+.wgi-week-open[data-short] .wgi-week-open-disc {
+  width: 10px;
+  height: 10px;
+  background-size:
+    6px 1.5px,
+    1.5px 6px,
+    auto;
+}
+
 .wgi-week-open-disc {
   width: 14px;
   height: 14px;
@@ -667,6 +702,49 @@
   height: 8px;
   border-radius: 999px;
   background: var(--color-coral-500);
+}
+
+/* ---------- A narrow day ---------- */
+
+/* Under 176px a cell keeps the type's icon and drops its words, rather
+   than show a few letters of them. */
+@container week-day (max-width: 11rem) {
+  .wgi-week-cell-type-name {
+    display: none;
+  }
+}
+
+/* Under 96px, a phone's day: the weekday stacks on its date, and a cell is
+   the patient's name alone on a tighter inset. */
+@container week-day (max-width: 6rem) {
+  .wgi-week-day-date {
+    height: auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    font-size: 0.6875rem;
+    line-height: 13px;
+  }
+
+  .wgi-week-day-count {
+    font-size: 0.6875rem;
+  }
+
+  .wgi-week-day-body .wgi-week-cell-type {
+    display: none;
+  }
+
+  .wgi-week-day-body .wgi-week-cell {
+    padding-inline: 5px 4px;
+  }
+
+  .wgi-week-day-body .wgi-week-cell:is([data-state="upcoming"], [data-state="here"]) {
+    padding-inline-start: 8px;
+  }
+
+  .wgi-week-day-body .wgi-week-cell-name {
+    font-size: 0.75rem;
+  }
 }
 
 /* ---------- Tooltips ---------- */
@@ -1269,4 +1347,50 @@
 .wgi-week-cell[data-record-open] {
   outline: 2px solid var(--color-navy-800);
   outline-offset: -2px;
+}
+
+/* ---------- A phone ---------- */
+
+/* The header's two rows (schedule.css), with the week's range on a line of
+   its own under the provider. These sit last so they outrank the rules
+   above whichever of the two stylesheets loads first. */
+@media (max-width: 47.99rem) {
+  .wgi-week .wgi-schedule-head {
+    align-items: center;
+    column-gap: var(--ps-2);
+  }
+
+  .wgi-week .wgi-week-controls {
+    display: contents;
+  }
+
+  .wgi-week .wgi-week-heading {
+    padding-top: 0;
+  }
+
+  .wgi-week .wgi-week-range {
+    order: 1;
+    flex: 0 0 100%;
+    margin-block-start: calc(var(--ps-2) * -1);
+    font-size: var(--pt-sm);
+  }
+
+  .wgi-week .wgi-schedule-tools {
+    height: auto;
+    min-width: 0;
+    flex: 1 1 0;
+  }
+
+  .wgi-week .wgi-schedule-tools > [data-slot="segmented-control"] {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+
+  /* The click card opens under its cell or over it (week-cards.tsx), and
+     scrolls inside what the window leaves rather than run off the screen. */
+  .wgi-week-card {
+    max-height: var(--available-height);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }

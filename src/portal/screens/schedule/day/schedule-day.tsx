@@ -2,7 +2,7 @@
 
 import { toast } from "@ui-sdk/react/toast";
 import { useRouter } from "next/navigation";
-import { startTransition, useId, useState } from "react";
+import { startTransition, useEffect, useEffectEvent, useId, useState } from "react";
 
 import { createPopoverController } from "@/design/ui/controllers";
 import type { PopoverController } from "@/design/ui/controllers";
@@ -56,7 +56,16 @@ import "@/portal/screens/schedule/schedule.css";
      (schedule-toolbar.tsx) move between days and views, and ? or "All
      shortcuts" lists them. */
 
-export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; admin: boolean }>) {
+export function ScheduleDayView({
+  view,
+  admin,
+  reschedule = null,
+}: Readonly<{
+  view: ScheduleDay;
+  admin: boolean;
+  /** A visit the address asks to open ready to move (`&reschedule=`), from Settings. */
+  reschedule?: string | null;
+}>) {
   const router = useRouter();
   const baseId = useId();
   const titleId = `${baseId}-title`;
@@ -73,8 +82,37 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
   });
 
   const landed = useUndoLanded();
-  /* The Hours sheet's "Reschedule James" opens his card on its Reschedule face. */
-  const [opening, setOpening] = useState<string | null>(null);
+
+  /* Opens a visit's card on its Reschedule face: the Hours sheet's
+     "Reschedule James", and a visit the address names. */
+  function openReschedule(id: string) {
+    const cell = view.cells.find((each) => each.kind === "appointment" && each.id === id);
+    const block = document.getElementById(`${baseId}-${id}`);
+    if (cell?.kind !== "appointment" || block === null) return;
+    // The visit may sit below the fold; bring it into view so the card opens beside it.
+    block.scrollIntoView({ block: "nearest" });
+    void card.open({ payload: { kind: "appointment", cell, face: "reschedule" }, anchor: block });
+  }
+
+  /* A visit the address names opens once, as the day arrives, and the
+     address lets go of it, so a reload or Back does not open it again. */
+  const openAsked = useEffectEvent((id: string) => {
+    const address = new URL(window.location.href);
+    address.searchParams.delete("reschedule");
+    window.history.replaceState(null, "", `${address.pathname}${address.search}`);
+    openReschedule(id);
+  });
+  useEffect(() => {
+    if (reschedule === null) return undefined;
+    /* The card's popover is bound a moment after the day mounts; opened
+       sooner it has no anchor to stand beside. */
+    const timer = window.setTimeout(() => {
+      openAsked(reschedule);
+    });
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [reschedule]);
 
   /* Sends one change and says how it landed. A refusal says why, and the
      day is read again. */
@@ -149,30 +187,21 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
   const shown = withMove(view, move);
   const nobody = view.activeProviderCount === 0;
   return (
-    <section className="wgi-schedule wgi-dayview" aria-labelledby={titleId} {...pendingSection}>
-      <header className="wgi-schedule-head">
-        <div className="wgi-schedule-nav">
-          <h1 id={titleId} className="wgi-schedule-title">
+    <section
+      className="portal-page wgi-schedule wgi-dayview"
+      aria-labelledby={titleId}
+      {...pendingSection}
+    >
+      <header className="portal-page-head wgi-schedule-head">
+        <div className="portal-page-heading wgi-schedule-nav">
+          <h1 id={titleId} className="portal-page-title wgi-schedule-title" tabIndex={-1}>
             {view.title}
           </h1>
           <ScheduleDateNav targets={view.targets} unit="day" />
         </div>
         <ScheduleTools value="day" targets={view.targets}>
           {admin && view.date >= view.today ? (
-            <HoursButton
-              date={view.date}
-              onReschedule={(id) => {
-                const cell = view.cells.find(
-                  (each) => each.kind === "appointment" && each.id === id,
-                );
-                const block = document.getElementById(`${baseId}-${id}`);
-                if (cell?.kind !== "appointment" || block === null) return;
-                setOpening(id);
-                // The visit may sit below the fold; bring it into view so the card opens beside it.
-                block.scrollIntoView({ block: "nearest" });
-                void card.open({ payload: { kind: "appointment", cell }, anchor: block });
-              }}
-            />
+            <HoursButton date={view.date} onReschedule={openReschedule} />
           ) : null}
         </ScheduleTools>
       </header>
@@ -198,13 +227,7 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
         }
       />
       <ShortcutsList controller={shortcuts} anchor=".wgi-dayview-hint-button" side="top" />
-      <WeekCardPopover
-        card={card}
-        rescheduling={opening}
-        onClosed={() => {
-          setOpening(null);
-        }}
-      />
+      <WeekCardPopover card={card} />
     </section>
   );
 }

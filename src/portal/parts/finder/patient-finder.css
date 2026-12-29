@@ -1,0 +1,228 @@
+/* Find patient (patient-finder.tsx): a sheet under the top of the window,
+   the field first and the people it finds below. The --wgi-* paints come
+   from wgi-paints.css. Unlayered, like the portal's other parts, so it
+   outranks the dialog recipe's centering. */
+
+.wgi-finder {
+  display: flex;
+  width: min(36rem, calc(100vw - 1.5rem));
+  max-height: min(38rem, calc(100dvh - 9rem));
+  flex-direction: column;
+  margin-block: min(14dvh, 7.5rem) auto;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--wgi-surface);
+  color: var(--wgi-name-ink);
+  font-size: var(--pt-sm);
+  box-shadow:
+    inset 0 0 0 1px var(--wgi-rule),
+    var(--wgi-sheet-shadow);
+  transition:
+    opacity var(--motion-fast-duration) var(--motion-standard),
+    transform var(--motion-base-duration) var(--motion-standard);
+}
+
+.wgi-finder:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  transform: translateY(-0.5rem) scale(0.985);
+}
+
+.wgi-finder[data-instant] {
+  transition: none;
+}
+
+.wgi-finder-backdrop {
+  background: color-mix(in oklch, var(--color-navy-950) 28%, transparent);
+}
+
+.wgi-finder > [data-slot="command"] {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.wgi-finder-field {
+  display: flex;
+  min-height: 3.5rem;
+  flex: none;
+  align-items: center;
+  gap: var(--ps-3);
+  padding-inline: var(--ps-4);
+  color: var(--wgi-label-ink);
+}
+
+.wgi-finder-field > svg {
+  flex: none;
+}
+
+/* The Input recipe set into the sheet: the sheet draws the field. */
+.wgi-finder-field input {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+  color: var(--wgi-name-ink);
+  font: inherit;
+  font-size: var(--pt-base);
+  box-shadow: none;
+  outline: none;
+}
+
+.wgi-finder-field input::placeholder {
+  color: var(--wgi-label-ink);
+  opacity: 1;
+}
+
+.wgi-finder-field input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.wgi-finder-results {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  border-block-start: 1px solid var(--wgi-rule);
+}
+
+/* Rows that answer an earlier term wait in the quiet ink. */
+.wgi-finder-results[data-stale] .wgi-people-list {
+  opacity: 0.55;
+}
+
+.wgi-people-head {
+  padding: var(--ps-3) var(--ps-4) var(--ps-1);
+  color: var(--wgi-label-ink);
+  font-size: var(--pt-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.wgi-people-list {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 var(--ps-2) var(--ps-2);
+}
+
+.wgi-people-list:empty {
+  display: none;
+}
+
+.wgi-people-row {
+  display: flex;
+  min-height: 3.25rem;
+  align-items: center;
+  gap: var(--ps-3);
+  border-radius: var(--btn-radius);
+  padding: var(--ps-2) var(--ps-3) var(--ps-2) var(--ps-2);
+}
+
+.wgi-people-row[data-highlighted] {
+  background: var(--wgi-band);
+}
+
+.wgi-people-avatar {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--wgi-track);
+  color: var(--wgi-muted-ink);
+}
+
+.wgi-people-who {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.wgi-people-name {
+  overflow: hidden;
+  color: var(--wgi-name-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wgi-people-name b {
+  font-weight: 700;
+}
+
+.wgi-people-line {
+  overflow: hidden;
+  color: var(--wgi-muted-ink);
+  font-size: var(--pt-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wgi-people-line[data-tone="due"] {
+  color: var(--wgi-attention-ink);
+}
+
+.wgi-people-line[data-tone="today"] {
+  color: var(--wgi-badge-contacted-ink);
+}
+
+.wgi-people-phone {
+  flex: none;
+  color: var(--wgi-muted-ink);
+  font-size: var(--pt-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.wgi-people-quiet {
+  padding: var(--ps-3) var(--ps-4) var(--ps-4);
+  color: var(--wgi-muted-ink);
+  font-size: var(--pt-xs);
+}
+
+/* Nobody found, and nobody in the portal yet: what is so, and the one way on. */
+.wgi-people-none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ps-3);
+  border-block-start: 1px solid var(--wgi-rule);
+  padding: var(--ps-3) var(--ps-4);
+}
+
+.wgi-finder-results > .wgi-people-none {
+  border-block-start: 0;
+}
+
+.wgi-people-title {
+  min-width: 0;
+  color: var(--wgi-muted-ink);
+  font-size: var(--pt-sm);
+  overflow-wrap: anywhere;
+}
+
+.wgi-people-start [data-slot="kbd"] {
+  margin-inline-start: var(--ps-1);
+}
+
+.wgi-people-foot {
+  display: flex;
+  flex: none;
+  gap: var(--ps-4);
+  border-block-start: 1px solid var(--wgi-rule);
+  padding: var(--ps-2) var(--ps-4);
+  color: var(--wgi-muted-ink);
+  font-size: var(--pt-2xs);
+}
+
+.wgi-people-foot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ps-1);
+}

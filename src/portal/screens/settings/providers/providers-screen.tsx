@@ -60,14 +60,14 @@ function ProviderHeader({
   children?: ReactNode;
 }>) {
   return (
-    <header className="flex items-center gap-4">
+    <header className="settings-provider-head">
       <span
         aria-hidden="true"
         className={cn("settings-avatar settings-avatar-large", retired && "is-retired")}
       >
         {initialsOf(name)}
       </span>
-      <div className="min-w-0 grow">
+      <div className="min-w-0 grow basis-40">
         <h2
           id="provider-name"
           className="truncate text-[1.375rem] leading-7 font-bold text-(--wgi-name-ink)"
@@ -136,7 +136,7 @@ export function ProvidersScreen({
         title="Providers"
         action={settings.canEdit ? { href: "?add=1", label: "Add provider" } : undefined}
       />
-      <div className="wgi-settings settings-split mt-6">
+      <div className="wgi-settings settings-split">
         <nav aria-label="Providers" className="settings-list">
           {providers.map((provider) =>
             row(

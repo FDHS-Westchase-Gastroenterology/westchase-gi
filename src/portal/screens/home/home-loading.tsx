@@ -39,11 +39,13 @@ export function HomeLoading() {
   );
 
   return (
-    <section aria-busy="true" aria-live="polite" className="portal-sheet wgi-home">
+    <section aria-busy="true" aria-live="polite" className="portal-page wgi-home">
       <span className="sr-only">Loading today&rsquo;s list</span>
-      <div className="wgi-loading-head" aria-hidden="true">
-        <span />
-        <i />
+      <div className="portal-page-head wgi-loading-head" aria-hidden="true">
+        <div className="portal-page-titles">
+          <i />
+          <span />
+        </div>
       </div>
       <FilterBar
         active={active}

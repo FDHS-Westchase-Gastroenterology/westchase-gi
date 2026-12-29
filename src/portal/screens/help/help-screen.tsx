@@ -5,7 +5,7 @@ import { Kbd, KbdGroup } from "@/design/ui/kbd";
 import { site } from "@/domains/practice/site";
 import { TOUR_LABELS, TOUR_SUMMARIES } from "@/domains/staff/contract/tours";
 import { startTourAction } from "@/domains/staff/tour-actions";
-import { WEBSITE_CHANGE_HREF } from "@/domains/website/contract/website-custody";
+import { WEBSITE_MAINTAINERS_HREF } from "@/domains/website/contract/website-custody";
 import type { StaffRole } from "@/platform/session/roles";
 import { toursForRole } from "@/platform/session/tours";
 import type { StaffTour } from "@/platform/session/tours";
@@ -62,22 +62,27 @@ function SomethingWrongCard() {
     <section
       id="something-wrong"
       className="wgi-help-card"
-      aria-labelledby="website-changes"
+      aria-labelledby="something-wrong-heading"
       data-testid="help-something-wrong"
     >
-      <h2 id="website-changes" className="wgi-help-card-title">
+      <h2 id="something-wrong-heading" className="wgi-help-card-title">
         If something looks wrong
       </h2>
       <p>
         A request missing from Home, a wrong office hour on the website, or an email that stopped
-        arriving: tell the website maintainer and include what you expected to see.
+        arriving: tell a website maintainer what you expected to see.
       </p>
       <p>
         If the portal will not load, call or text the office line first: {site.phone.display} or
         text {site.textLine.display}.
       </p>
-      <Link href={WEBSITE_CHANGE_HREF} className="wgi-help-link" data-testid="help-website-change">
-        Request a website change ›
+      {/* It used to link to this card itself. Settings names the people to tell. */}
+      <Link
+        href={WEBSITE_MAINTAINERS_HREF}
+        className="wgi-help-link"
+        data-testid="help-website-maintainers"
+      >
+        See who maintains the website ›
       </Link>
     </section>
   );

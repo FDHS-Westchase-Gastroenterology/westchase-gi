@@ -72,7 +72,6 @@ export function RetireDialog({
         blocked === null ? (
           <>
             <DialogClose
-              data-glass="secondary"
               data-initial-focus
               disabled={pending}
               render={<Button variant="outline" />}
@@ -82,13 +81,13 @@ export function RetireDialog({
             <PlainButton
               type="submit"
               disabled={pending}
-              className="portal-confirm-dialog-destructive min-h-11 disabled:opacity-60"
+              className="portal-confirm-dialog-destructive disabled:opacity-60"
             >
               {pending ? "Retiring…" : "Retire"}
             </PlainButton>
           </>
         ) : (
-          <DialogClose key="done" autoFocus data-glass="primary" render={<Button />}>
+          <DialogClose key="done" autoFocus render={<Button />}>
             Done
           </DialogClose>
         )

@@ -9,6 +9,7 @@ import { Button } from "@/design/ui/button";
 import { CALENDAR_DAY_FOCUS } from "@/design/ui/calendar-bounds";
 import { SpanCalendar } from "@/design/ui/calendar-pickers";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
+import { NARROW_QUERY, useMediaQuery } from "@/design/use-media-query";
 import type { SettingsCommand } from "@/domains/scheduling/contract/settings-contracts";
 
 import { appointmentCount, bookedCount, dateRange, isOneDay } from "./settings-model";
@@ -67,6 +68,7 @@ export function DateSpanPopover<Draft extends DateSpan>({
   const [pending, setPending] = useState(false);
   const asked = useRef(0);
   const ready = isReady(draft);
+  const narrow = useMediaQuery(NARROW_QUERY);
 
   /* An answer to an older question is dropped. */
   function change(next: Draft) {
@@ -116,9 +118,12 @@ export function DateSpanPopover<Draft extends DateSpan>({
         <Plus aria-hidden="true" className="size-3.5" />
         {trigger}
       </PopoverTrigger>
+      {/* Beside its trigger, held inside the window: above it, a month this
+          tall ran over the page's title. A phone has no room beside it, so
+          there it opens over the trigger or under it. */}
       <PopoverContent
-        side="top"
-        align="end"
+        side={narrow ? "top" : "left"}
+        align={narrow ? "end" : "center"}
         initialFocus={CALENDAR_DAY_FOCUS}
         className="wgi-settings-popover settings-time-off-popover"
       >

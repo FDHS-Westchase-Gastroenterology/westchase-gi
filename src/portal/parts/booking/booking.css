@@ -27,11 +27,10 @@
 
 /* The surface: the editor's calendar (same class, same component) at the
    frame's cells — 42.6px wide, 46px apart — six weeks tall whatever the
-   month. The card paints it two ways. At rest (nothing answered, No call,
-   a close) every day is the thumb ink and the month title the label ink:
-   the card keeps its shape and the eye keeps its map, and nothing reads as
-   a plan. Active, the days in reach are ink, today is teal over a dot,
-   and the picked day is the only navy fill in the card besides Save. */
+   month. The days in reach are ink, today is teal over a dot, and the
+   picked day is the only navy fill in the card besides Save. The month is
+   here only while an answer needs a day; until then the column is what the
+   request says (.wgi-record-context, request-record.css). */
 .wgi-record-cal {
   flex: 1 1 auto;
 }
@@ -98,7 +97,7 @@
   color: var(--wgi-outside-day);
 }
 
-.wgi-record-cal:not([data-idle])
+.wgi-record-cal
   [data-today]:not([data-disabled], [data-outside], [data-selected])
   [data-slot="calendar-day-face"] {
   gap: 0.125rem;
@@ -106,7 +105,7 @@
   font-weight: 700;
 }
 
-.wgi-record-cal:not([data-idle])
+.wgi-record-cal
   [data-today]:not([data-disabled], [data-outside], [data-selected])
   [data-slot="calendar-day-face"]::after {
   content: "";
@@ -120,20 +119,6 @@
   background: var(--wgi-cmd-primary);
   color: white;
   font-weight: 700;
-}
-
-.wgi-record-cal[data-idle] [data-slot="calendar-heading"] {
-  color: var(--wgi-label-ink);
-}
-
-.wgi-record-cal[data-idle] [data-slot="calendar-weekday"] {
-  color: var(--wgi-thumb);
-}
-
-.wgi-record-cal[data-idle]
-  [data-slot="calendar-day"]:not([data-outside])
-  > [data-slot="calendar-day-face"] {
-  color: var(--wgi-thumb);
 }
 
 /* ---------- The booking month (issue #344; Figma 09d–09f) ----------
@@ -239,6 +224,12 @@
   gap: 0.75rem;
   border-top: 1px solid var(--wgi-rule);
   padding: 0.375rem 1rem 0.375rem 0.625rem;
+}
+
+/* With nothing to say the strip is only the room it holds: a rule over an
+   empty band read as a field that had lost its contents. */
+.wgi-record-strip[data-empty] {
+  border-top-color: transparent;
 }
 
 /* The time beside its word: one field-shaped trigger on the strip, and

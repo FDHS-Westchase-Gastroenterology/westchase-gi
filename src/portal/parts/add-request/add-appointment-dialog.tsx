@@ -1,40 +1,32 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
-import { Button } from "@/design/ui/button";
-import { createDialogController } from "@/design/ui/controllers";
 import type { DialogController, DialogFinalFocus } from "@/design/ui/controllers";
-import { Dialog, DialogDescription, DialogTitle, DialogTrigger } from "@/design/ui/dialog";
+import { Dialog, DialogDescription, DialogTitle } from "@/design/ui/dialog";
 import type { StaffRequestDraft } from "@/domains/requests/contract/intake";
 import { PortalDialogContent } from "@/portal/parts/shell/portal-dialog";
 
-import { clearLanded, markLanded } from "./landed-request";
+import { clearLanded } from "./landed-request";
 import { DISCARDED, StaffRequestForm } from "./staff-request-form";
 import type { StaffRequestFormHandle } from "./staff-request-form";
 
-/** What the form opens with when the Schedule's search starts it (issue #356): the name, or the number, that was typed. */
+/** What the form opens with when Find patient starts it (issue #356): the name, or the number, that was typed. */
 export type StaffRequestPrefill = Readonly<Partial<Pick<StaffRequestDraft, "name" | "phone">>>;
 
-/* Adding a walk-in or a phoned-in request used to cost two navigations: out to
-   a page and back again. Coming to the portal is already an interruption to the
-   day, and going pages deeper compounds it, so the form opens over the line the
-   way Print requests does and closes back onto it.
+/* Adding a walk-in or a phoned-in request opens over the page and closes
+   back onto it. One dialog serves the whole portal, held by the shell
+   (shell/commands/portal-commands.tsx): Home's button opens it empty, and
+   Find patient opens it with the name or the number that found nobody.
 
    The form is mounted on open and unmounted on close, so a dismissed draft
    never survives to surprise the next person who opens it. The result is the
-   form's toast: the dialog only closes, marks the new row as landed
-   (landed-request.ts) and refreshes the line under it. Home's filter is
+   form's toast: the dialog only closes, the new row is marked as landed
+   (landed-request.ts) and the page under it is read again. Home's filter is
    never touched; when it hides the new row, the toast is the confirmation.
 
-   The sheet is Home's glass (portal-workbench.css "Glass sheets"). Cancel and Escape
-   are its ways out, so it has no Close button. Each asks the form first,
-   however often it is pressed, because closing would drop the draft.
-
-   The dialog itself is AddRequestDialog, opened through a controller: Home's
-   button opens it empty, and the Schedule's search (issue #356) opens it
-   with the name or the number that found nobody. */
+   Cancel and Escape are its ways out. Each asks the form first, however
+   often it is pressed, because closing would drop the draft. */
 export function AddRequestDialog({
   idempotencyKey,
   permalink,
@@ -65,17 +57,17 @@ export function AddRequestDialog({
       }}
     >
       <PortalDialogContent<StaffRequestPrefill>
-        glass
+        sheet
         className="portal-add-appointment"
         data-testid="add-appointment-dialog"
         finalFocus={finalFocus}
       >
         {({ payload }) => (
           <>
-            <header className="wgi-glass-sheet-header">
+            <header className="portal-dialog-header">
               <DialogTitle>Add request</DialogTitle>
               <DialogDescription>
-                It joins the line under New. No chart is created and no email is sent.
+                Added as New. No chart is created and no email is sent.
               </DialogDescription>
             </header>
             <StaffRequestForm
@@ -93,40 +85,5 @@ export function AddRequestDialog({
         )}
       </PortalDialogContent>
     </Dialog>
-  );
-}
-
-const EMPTY: StaffRequestPrefill = {};
-
-/** Home's Add request button and the dialog it opens. */
-export function AddAppointmentDialog({
-  idempotencyKey,
-}: Readonly<{
-  /** Server-generated per page render, so a double submit cannot duplicate work. */
-  idempotencyKey: string;
-}>) {
-  const [dialog] = useState(() => createDialogController<StaffRequestPrefill>());
-  const router = useRouter();
-
-  return (
-    <>
-      <DialogTrigger
-        controller={dialog}
-        payload={EMPTY}
-        data-testid="home-add-patient-request"
-        render={<Button variant="outline" className="wgi-cmd wgi-cmd-primary" />}
-      >
-        Add request…
-      </DialogTrigger>
-      <AddRequestDialog
-        idempotencyKey={idempotencyKey}
-        permalink="/admin"
-        controller={dialog}
-        onCreated={(requestId) => {
-          markLanded(requestId);
-          router.refresh();
-        }}
-      />
-    </>
   );
 }

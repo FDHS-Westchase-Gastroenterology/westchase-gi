@@ -96,7 +96,8 @@ void describe("patient page weight", () => {
     const links = ["portal-frame.tsx", "navigation/account-menu.tsx"].flatMap(
       (file) => source(`src/portal/parts/shell/${file}`).match(/<Link href="\/"[^>]*>/g) ?? [],
     );
-    assert.equal(links.length, 3);
+    /* View website: once in the frame's panel for a browser without script, once in the menu. */
+    assert.equal(links.length, 2);
     for (const link of links) assert.match(link, /prefetch=\{false\}/);
   });
 });

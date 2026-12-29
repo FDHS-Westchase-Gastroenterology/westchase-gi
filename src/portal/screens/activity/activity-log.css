@@ -7,14 +7,10 @@
    Reduced motion: the blanket reset in globals.css. */
 
 .wgi-activity {
-  gap: 1rem;
+  gap: var(--ps-4);
 }
 
-/* ---------- Header: the Schedule's title, with search on the right ---------- */
-
-.wgi-activity-head {
-  margin-bottom: 0.5rem;
-}
+/* ---------- Header: the title, with search on the right ---------- */
 
 .wgi-activity-search {
   width: 20rem;
@@ -276,11 +272,10 @@
   gap: 0.5rem;
 }
 
-/* The row's and the states' buttons are ui/button pills: the knobs, not
-   the recipe, change. */
+/* The row's and the states' buttons are ui/button without its lift: the
+   knobs, not the recipe, change. */
 .wgi-activity-links,
 .wgi-activity-pill {
-  --btn-radius: 999px;
   --btn-lift: 0px;
   --btn-hover-shadow: none;
 }

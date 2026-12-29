@@ -15,13 +15,13 @@ import { Popover, PopoverClose, PopoverContent, PopoverTitle } from "@/design/ui
 import { SegmentedControl } from "@/design/ui/segmented-control";
 import type { SegmentedControlOption } from "@/design/ui/segmented-control";
 import { SCHEDULE_SHORTCUTS, spokenKeys } from "@/portal/parts/shell/schedule-shortcut-list";
-import { ScheduleSearch } from "@/portal/screens/schedule/search/schedule-search";
 
 import "@/portal/screens/schedule/schedule.css";
 import "@/portal/screens/schedule/day/schedule-day.css";
 
 /* Schedule navigation context, keyboard shortcuts + popover list, and shared
-   header controls (date arrows + Today + search + Day/Week/Month switch). */
+   header controls (date arrows + Today + Day/Week/Month switch). Finding a
+   patient is the shell's (shell/commands/portal-commands.tsx), on every page. */
 
 type ScheduleView = "day" | "week" | "month";
 
@@ -129,13 +129,6 @@ export function useScheduleShortcuts(targets: Readonly<ShortcutTargets>, onHelp:
   useMoveKey("w", "Week", targets.week, "week");
   useMoveKey("m", "Month", targets.month, "month");
   useShortcut("?", onHelp, { description: "Keyboard shortcuts", when: onThePage });
-  useShortcut(
-    "/",
-    () => {
-      document.querySelector<HTMLInputElement>("[data-schedule-search] input")?.focus();
-    },
-    { description: "Search patients", when: onThePage },
-  );
 }
 
 export function ShortcutsList({
@@ -251,14 +244,12 @@ export function ScheduleTools({
   return (
     <div className="wgi-schedule-tools">
       {children}
-      <ScheduleSearch />
       <SegmentedControl<ScheduleView>
         aria-label="View"
-        paper="glass"
         motion={pending?.instant === true ? "none" : "wgi"}
         options={VIEW_OPTIONS}
         value={pending?.view ?? value}
-        className="w-auto"
+        className="wgi-schedule-views"
         onValueChange={(next, { source }) => {
           const href = targets[next];
           if (href !== null) navigate(href, { view: next, instant: source === "keyboard" });

@@ -105,16 +105,14 @@ function ReviewFlyerPrinterBody({
 
   return (
     <>
-      <div className="review-flyer-screen wgi-flyers" data-testid="review-flyers">
-        <header className="wgi-flyers-head">
-          <div className="wgi-flyers-heading">
-            <h1 className="wgi-flyers-title">Review flyers</h1>
-            <p className="wgi-flyers-lede">
-              Hang these where patients check out. Each code opens a review page on the
-              patient&rsquo;s phone, in English or Spanish.
-            </p>
+      <div className="review-flyer-screen portal-page wgi-flyers" data-testid="review-flyers">
+        <header className="portal-page-head">
+          <h1 className="portal-page-title" tabIndex={-1}>
+            Review flyers
+          </h1>
+          <div className="portal-page-actions">
+            <PrintSeveralMenu flyers={printable.map(({ flyer }) => flyer)} />
           </div>
-          <PrintSeveralMenu flyers={printable.map(({ flyer }) => flyer)} />
         </header>
 
         <PortalFeedbackMessage source={FEEDBACK_SOURCE} testId="review-flyer-output-feedback" />

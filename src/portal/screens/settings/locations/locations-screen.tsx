@@ -14,7 +14,6 @@ import type {
   SettingsProvider,
 } from "@/domains/scheduling/contract/settings-contracts";
 import { dayRuns, hoursByDays, longDay, placeName, shortName } from "@/domains/scheduling/hours";
-import { initialsOf } from "@/platform/text/names";
 import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
 import { NeedsNewTime } from "@/portal/screens/settings/shared/needs-new-time";
 import { RetireDialog } from "@/portal/screens/settings/shared/retire-dialog";
@@ -49,7 +48,7 @@ function addressOf(location: Readonly<SettingsLocation>): string {
 }
 
 /** Who works here, in the providers' order, each named the way lists name them, with the
-    days they are here when that is fewer than the office's: "Dr. Chang (Tuesdays)". */
+    days they are here when that is fewer than the office's: "Dr. Chang", "Tuesdays". */
 function providersHere(
   location: Readonly<SettingsLocation>,
   providers: readonly SettingsProvider[],
@@ -67,13 +66,7 @@ function providersHere(
     const some = days.size > 0 && [...officeDays].some((day) => !days.has(day));
     const only = days.size === 1 ? [...days].at(0) : undefined;
     const when = !some ? "" : only === undefined ? dayRuns(days) : `${longDay(only)}s`;
-    return [
-      {
-        id: provider.id,
-        initials: initialsOf(provider.name),
-        label: when === "" ? shortName(provider.name) : `${shortName(provider.name)} (${when})`,
-      },
-    ];
+    return [{ id: provider.id, name: shortName(provider.name), when }];
   });
 }
 
@@ -167,6 +160,8 @@ function LocationCard({
               alt=""
               width={518}
               height={140}
+              /* The offices' maps head the pane, so they load with it. */
+              loading="eager"
               className="settings-location-map-picture"
             />
           )}
@@ -181,22 +176,18 @@ function LocationCard({
         <span className="settings-location-value">{officeHours(location.hours)}</span>
       </div>
       <div className="settings-location-row">
-        <span className="settings-location-label">Providers here</span>
+        <span className="settings-location-label">Providers</span>
         {staff.length === 0 ? (
           <span className="settings-location-value">None yet</span>
         ) : (
-          <span className="flex min-w-0 items-center justify-end gap-2.5">
-            <span aria-hidden="true" className="flex shrink-0">
-              {staff.slice(0, 4).map((provider) => (
-                <span key={provider.id} className="settings-location-avatar">
-                  {provider.initials}
-                </span>
-              ))}
-            </span>
-            <span className="text-end text-[0.8125rem] text-(--wgi-muted-ink)">
-              {staff.map((provider) => provider.label).join(", ")}
-            </span>
-          </span>
+          <ul className="settings-location-people" aria-label={`Providers at ${location.name}`}>
+            {staff.map((provider) => (
+              <li key={provider.id}>
+                {provider.name}
+                {provider.when === "" ? null : <span>{provider.when}</span>}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
       <ClosedDays location={location} today={today} canEdit={canEdit} send={send} />
@@ -226,7 +217,7 @@ export function LocationsScreen({
   return (
     <>
       <SettingsHeader title="Locations" />
-      <div className="wgi-settings mt-6 flex flex-col gap-3.5">
+      <div className="wgi-settings flex flex-col gap-3.5">
         <div className="settings-locations">
           {locations.map((location) => (
             <LocationCard

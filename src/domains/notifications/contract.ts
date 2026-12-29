@@ -7,9 +7,6 @@ export const NOTIFICATION_TEST_RATE_LIMIT = {
   windowSeconds: 10 * 60,
 } as const;
 
-export const RECIPIENTS_INTRO =
-  "These addresses get an email when a patient sends a request from the website. Every request is on Home whether or not the email arrives.";
-
 export const RECIPIENT_CONFIRMATION_BODY = [
   "A Westchase GI portal administrator added this address to appointment request notifications.",
   "Future notices are a heads-up. They say an appointment request is waiting and link to the secure portal. The portal is the record.",

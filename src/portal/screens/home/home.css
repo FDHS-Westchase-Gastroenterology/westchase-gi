@@ -18,28 +18,25 @@
 .portal-content:has(> .wgi-home) {
   display: flex;
   flex-direction: column;
-  /* The mobile header is sticky above the content until the sidebar docks,
+  /* The phone's header is sticky above the content until the sidebar docks,
      and the shell's bottom padding stays: it is what clears the docked
-     mobile navigation when the page is scrolled to its end. */
-  min-height: calc(100dvh - 3.6rem);
-  padding-block-start: 1.25rem;
+     bar when the page is scrolled to its end. */
+  min-height: calc(100dvh - var(--portal-header-height));
 }
 
 @media (min-width: 60rem) {
-  /* The canvas is inset 16px above and below (portal-workbench.css), so
-     the column fills the viewport less the two insets. */
+  /* The canvas is inset 16px above and below (portal-shell.css), so the
+     column fills the viewport less the two insets. */
   .portal-content:has(> .wgi-home) {
     min-height: calc(100dvh - 2rem);
-    padding-block: 2.25rem 1.5rem;
+    padding-block-end: 1.5rem;
   }
 }
 
 .wgi-home {
-  display: flex;
   flex: 1 1 auto;
-  flex-direction: column;
   min-height: 0;
-  max-width: 76rem;
+  gap: var(--ps-4);
   /* Row 46.5px, heading row 36px, right gutter 39px (rows to card edge),
      day 36px bold, name 18.5px, phone 15.5px, heading 14.5px. The four
      type sizes sit between the closed --pt-* steps; they are scoped here,
@@ -47,7 +44,6 @@
   --wgi-row-h: 2.9rem;
   --wgi-head-h: 2.25rem;
   --wgi-gutter: 2.4375rem;
-  --wgi-day-size: 2.25rem;
   --wgi-name-size: 1.156rem;
   --wgi-phone-size: 0.969rem;
   --wgi-label-size: 0.906rem;
@@ -70,36 +66,6 @@
   }
 }
 
-/* The header loses its navy rule: the surface below closes the header now.
-   Greeting 17px medium and the day 36px bold, both in the page ink, 4px
-   apart. */
-.wgi-home > .portal-sheet-head {
-  border-block-end: 0;
-  padding-block-end: 0;
-}
-
-.wgi-home .portal-sheet-greeting {
-  color: var(--wgi-name-ink);
-  font-family: var(--font-body), Arial, sans-serif;
-  font-size: var(--pt-base);
-  font-weight: 500;
-}
-
-/* The day is set in the body sans (Lato) as the frame draws it, not the
-   display serif the portal's heading base rule would give an h1. */
-.wgi-home .portal-sheet-day {
-  color: var(--wgi-name-ink);
-  font-family: var(--font-body), Arial, sans-serif;
-  font-size: var(--wgi-day-size);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.1;
-}
-
-.wgi-home .portal-sheet-commands {
-  gap: 0.75rem;
-}
-
 /* Filters sit 26px under the header, 11px apart; the Add filter capsule is
    49px tall with a fine border and a 9px shadow; the suggestions keep their
    dashed outline, on the frame's pale stroke, as pills. The filter bar is a
@@ -107,7 +73,6 @@
    Home's paint ahead of the part's hover and open states. */
 .wgi-home .wgi-filter-bar {
   gap: 0.6875rem;
-  margin-block-start: 1.625rem;
 }
 
 .wgi-home .wgi-filter-bar .wgi-add-filter {
@@ -191,7 +156,6 @@
   /* Never shorter than the labels, six and a half rows and the footer:
      a short window scrolls the page rather than crushing the list. */
   min-height: calc(var(--wgi-head-h) + 6.5 * var(--wgi-row-h) + 5.5rem);
-  margin-block-start: 1.5rem;
   gap: 0;
   overflow: hidden;
   border-radius: 0;
@@ -736,34 +700,36 @@ a.appt-phone {
     font-size: var(--pt-xs);
   }
 
+  /* On the narrowest phones the number takes the glyph's room: its last digit was cut off,
+     and a number short a digit is a wrong number. */
+  @media (max-width: 22.49rem) {
+    .appt-phone-stack .appt-phone > svg {
+      display: none;
+    }
+  }
+
   .wgi-home {
     --wgi-row-h: 3.5rem;
     --wgi-gutter: 2rem;
-    --wgi-day-size: 1.75rem;
   }
 
   /* The header on a phone: the day on one line, the two commands side by
      side on the next, and the filters one row deep that scrolls sideways,
      so the first request is on screen without a scroll. */
-  .wgi-home > .portal-sheet-head {
-    gap: var(--ps-3);
-  }
-
-  .wgi-home > .portal-sheet-head .portal-sheet-commands {
+  .wgi-home > .portal-page-head > .portal-page-actions {
+    width: 100%;
     flex-wrap: nowrap;
   }
 
-  .wgi-home > .portal-sheet-head .portal-sheet-commands > * {
-    flex: 1 1 0;
+  .wgi-home > .portal-page-head > .portal-page-actions > * {
     min-width: 0;
-    padding-inline: 0.75rem;
-    font-size: var(--pt-xs);
+    flex: 1 1 0;
   }
 
   .wgi-home .wgi-filter-bar {
     flex-wrap: nowrap;
     gap: 0.5rem;
-    margin-block: 0.75rem -0.5rem;
+    margin-block: -0.5rem;
     margin-inline: -1rem;
     overflow-x: auto;
     padding-block: 0.5rem;
@@ -880,28 +846,23 @@ a.appt-phone {
 
 /* ---------- Loading (home's own segment) ---------- */
 
-.wgi-loading-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ps-2);
-}
-
-.wgi-loading-head > span {
+/* The header's place while the day loads: the greeting's line, then the date's. */
+.wgi-loading-head i,
+.wgi-loading-head span {
   display: block;
-  height: 0.9rem;
-  width: 11rem;
   border-radius: var(--radius-sm);
-  background: color-mix(in oklch, var(--color-line-2) 60%, white);
+  background: color-mix(in oklch, var(--color-line-2) 60%, var(--portal-surface));
   animation: wgi-skeleton 1.6s ease-in-out infinite;
 }
 
-.wgi-loading-head > i {
-  display: block;
-  height: 2.5rem;
-  width: 18rem;
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklch, var(--color-line-2) 72%, white);
-  animation: wgi-skeleton 1.6s ease-in-out infinite;
+.wgi-loading-head i {
+  width: 9rem;
+  height: 0.75rem;
+}
+
+.wgi-loading-head span {
+  width: 16rem;
+  height: 1.75rem;
 }
 
 /* ---------- Landed row (issue #332, A6) ----------

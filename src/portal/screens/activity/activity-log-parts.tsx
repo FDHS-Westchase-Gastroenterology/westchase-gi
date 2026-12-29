@@ -75,8 +75,8 @@ export function ActivityHeader({
   onSearch,
 }: Readonly<{ query: string; onSearch: (text: string) => void }>) {
   return (
-    <header className="wgi-activity-head">
-      <h1 id="audit-heading" className="wgi-activity-title">
+    <header className="portal-page-head">
+      <h1 id="audit-heading" className="portal-page-title" tabIndex={-1}>
         Activity log
       </h1>
       <label className="wgi-activity-search">

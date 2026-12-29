@@ -172,7 +172,6 @@ function StaffRequestFormFooter({
       <DialogClose
         ref={cancelRef}
         disabled={pending}
-        data-glass="secondary"
         data-request-exit=""
         data-testid="cancel-staff-request"
         render={<Button variant="outline" />}
@@ -180,19 +179,13 @@ function StaffRequestFormFooter({
         Cancel
       </DialogClose>
       {conflicted ? (
-        <Link
-          href="/admin?status=new"
-          data-slot="button"
-          data-glass="primary"
-          className={buttonVariants()}
-        >
+        <Link href="/admin?status=new" data-slot="button" className={buttonVariants()}>
           Check New requests
         </Link>
       ) : (
         <Button
           type="submit"
           disabled={pending}
-          data-glass="primary"
           data-testid="submit-staff-request"
           className="disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-60"
         >
@@ -231,7 +224,6 @@ function DiscardStaffRequestPrompt({ onKeepEditing }: Readonly<{ onKeepEditing: 
           type="button"
           variant="outline"
           autoFocus
-          data-glass="secondary"
           data-testid="keep-editing-staff-request"
           onClick={onKeepEditing}
         >
@@ -239,7 +231,6 @@ function DiscardStaffRequestPrompt({ onKeepEditing }: Readonly<{ onKeepEditing: 
         </Button>
         <DialogClose
           value={DISCARDED}
-          data-glass="destructive"
           data-testid="discard-staff-request"
           render={<Button variant="destructive" />}
         >

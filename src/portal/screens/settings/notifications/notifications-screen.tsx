@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Mail } from "@/design/icons";
-import { PlainButton } from "@/design/ui/button";
+import { Button } from "@/design/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/design/ui/empty";
 import { Switch } from "@/design/ui/switch";
 import { showUndoToast } from "@/design/ui/undo-toast";
@@ -15,7 +15,6 @@ import {
   sendTestNotification,
   toggleNotificationRecipient,
 } from "@/domains/notifications/actions";
-import { RECIPIENTS_INTRO } from "@/domains/notifications/contract";
 import type { Recipient, TestNotificationResult } from "@/domains/notifications/contract";
 import type { DeliveryOutcome } from "@/platform/email/email";
 import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
@@ -138,8 +137,7 @@ export function NotificationsScreen({
         title="Notifications"
         action={canEdit ? { href: "?add=1", label: "Add email" } : undefined}
       />
-      <div data-testid="recipients-manager" className="wgi-settings mt-6 flex flex-col gap-4">
-        <p className="text-[0.875rem] leading-5 text-(--wgi-muted-ink)">{RECIPIENTS_INTRO}</p>
+      <div data-testid="recipients-manager" className="wgi-settings flex flex-col gap-4">
         <RecipientList
           recipients={recipients}
           canEdit={canEdit}
@@ -302,27 +300,33 @@ function EmailPreviewSection({
       </div>
       <div className="flex flex-col gap-3">
         <h2 id="email-preview-title" className="settings-section-title">
-          What each address receives
+          The email each address gets
         </h2>
         <p className="text-[0.875rem] leading-5 text-(--wgi-muted-ink)">
-          One short plain-text email for each new request from the website, with a link to the
-          portal. It never includes the patient&apos;s name or what they asked for; staff read the
-          request on Home after signing in.
+          One for every new request from the website. It carries a link to the portal and never the
+          patient&apos;s name or what they asked for. Every request is on Home whether or not the
+          email arrives.
         </p>
         {canEdit ? (
           <div className="flex flex-col items-start gap-1.5">
-            <PlainButton
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               data-action="send-test"
               disabled={testing || firstOn === undefined}
               aria-describedby={firstOn === undefined ? "send-test-reason" : undefined}
-              className="settings-text-command -ml-1.5 self-start disabled:opacity-50"
+              /* Its words say who gets the test, so on a phone they wrap rather than run past
+                 the card. */
+              className="max-w-full text-start leading-snug whitespace-normal"
               onClick={() => {
                 void sendTest();
               }}
             >
-              <Mail aria-hidden="true" className="size-4" />
+              <Mail data-icon="inline-start" aria-hidden="true" />
+              {/* It goes to every address that is on, so the button says so. */}
               {testing ? "Sending…" : "Send a test email to everyone who is on"}
-            </PlainButton>
+            </Button>
             {firstOn === undefined ? (
               <p id="send-test-reason" className="text-[0.8125rem] text-(--wgi-muted-ink)">
                 Turn an address on to send a test.

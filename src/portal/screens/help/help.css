@@ -8,7 +8,7 @@
    motion: the blanket reset in globals.css. */
 
 .wgi-help {
-  gap: 1rem;
+  gap: var(--ps-4);
 }
 
 /* ---------- Header: the title, with search on the right ---------- */
@@ -331,10 +331,9 @@
   margin-top: 0.75rem;
 }
 
-/* The tour's buttons are ui/button pills: the knobs, not the recipe, change.
-   The first is the frame's white pill on navy. */
+/* The tour's buttons are ui/button without its lift: the knobs, not the
+   recipe, change. The first is the frame's white button on navy. */
 .wgi-help-tour-starts {
-  --btn-radius: 999px;
   --btn-lift: 0px;
   --btn-hover-shadow: none;
 }
