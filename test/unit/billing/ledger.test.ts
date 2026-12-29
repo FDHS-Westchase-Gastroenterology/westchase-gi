@@ -241,5 +241,20 @@ void describe("a patient's account", () => {
       [oldest.items.map(({ version }) => version), oldest.nextVersion],
       [["2", "1"], null],
     );
+    const pastEnd = (await read("1")).entries;
+    assert.deepEqual([pastEnd.items, pastEnd.total, pastEnd.nextVersion], [[], 102, null]);
+    const badCursor = await readPatientBilling(
+      staff,
+      { patientId, beforeVersion: "999" },
+      practice.reader,
+    );
+    assert.equal("code" in badCursor && badCursor.code, "invalid_command");
+    const emptyPatient = await addPatient(practice, "Empty Ledger");
+    const emptyCursor = await readPatientBilling(
+      staff,
+      { patientId: emptyPatient, beforeVersion: "1" },
+      practice.reader,
+    );
+    assert.equal("code" in emptyCursor && emptyCursor.code, "invalid_command");
   });
 });

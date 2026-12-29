@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, afterEach, before, beforeEach, describe, it, mock } from "node:test";
 
 import { SUBMISSION_FIELD } from "@/domains/requests/contract/intake";
 import {
   consumeRequestReceipt,
+  createRequest,
   issueSubmission,
   processIntake,
 } from "@/domains/requests/server/intake";
@@ -283,5 +285,46 @@ void describe("the confirmation page of a form sent without scripts", () => {
     assert.equal(await consumeRequestReceipt(token, "en"), false);
     assert.equal(await consumeRequestReceipt(await sent(), "es"), false);
     assert.equal(await consumeRequestReceipt("not-a-token", "en"), false);
+
+    // Silenced confirmations store still accepts intake (no receipt token) and rejects consume.
+    silence("confirmations");
+    const silent = await processIntake(formWith(), visitor(), true, work.defer);
+    assert.deepEqual(
+      [silent.status, silent.response, silent.receiptToken],
+      [201, { ok: true }, undefined],
+    );
+    assert.equal(await consumeRequestReceipt(token, "en"), false);
+  });
+});
+
+void describe("a request taken by staff", () => {
+  void it("replays exact retries, rejects payload mismatches, and refuses inactive staff", async () => {
+    const staff = await medplum.staff("staff", "Robin Example");
+    const key = randomUUID();
+    const request = {
+      name: PATIENT.name,
+      phone: PATIENT.phone,
+      email: PATIENT.email,
+      message: PATIENT.message,
+      location: PATIENT.location,
+      time: PATIENT.time,
+    };
+    const first = await createRequest(staff, { idempotencyKey: key, request });
+    assert.ok(first.ok);
+    const replay = await createRequest(staff, { idempotencyKey: key, request });
+    assert.deepEqual(replay, first);
+    const conflict = await createRequest(staff, {
+      idempotencyKey: key,
+      request: { ...request, name: "Someone Else" },
+    });
+    assert.deepEqual(conflict, { ok: false, code: "conflict" });
+
+    // Inactive staff cannot create a staff request.
+    const [role] = await medplum.records.all("PractitionerRole", {
+      practitioner: `Practitioner/${staff.id}`,
+    });
+    await medplum.records.update({ ...role, active: false });
+    const inactive = await createRequest(staff, { idempotencyKey: randomUUID(), request });
+    assert.deepEqual(inactive, { ok: false, code: "unavailable" });
   });
 });

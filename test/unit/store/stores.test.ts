@@ -2,11 +2,21 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
+import { z } from "zod";
+
+import {
+  asJsonArray,
+  asJsonBoolean,
+  asJsonNumber,
+  asJsonObject,
+  asJsonString,
+  readJsonBody,
+} from "@/platform/json";
 import { isRedeemable, issue, redeem } from "@/platform/store/confirmations";
 import { memoryTable } from "@/platform/store/memory-table";
 import { operationLedger } from "@/platform/store/operations";
 import { claimRateLimit, clientAddress, gatePublicRateLimit } from "@/platform/store/rate-limits";
-import { open, seal } from "@/platform/store/sealed";
+import { hashHandle, open, openJson, seal } from "@/platform/store/sealed";
 import { countEvent } from "@/platform/store/telemetry";
 
 import { preserveEnv } from "../../support/process";
@@ -116,6 +126,57 @@ void describe("sealed text", () => {
     assert.equal(open(sealed, "session-1"), null);
     process.env.SESSION_ENCRYPTION_RETIRED_KEYS = first;
     assert.equal(open(sealed, "session-1"), "token");
+  });
+
+  void it("opens sealed JSON with schema checks and returns null on malformed or wrong-schema payloads", () => {
+    const schema = z.object({ id: z.string(), count: z.number() });
+    const good = seal(JSON.stringify({ id: "a", count: 2 }), "owner-1");
+    assert.deepEqual(openJson(good, "owner-1", schema), { id: "a", count: 2 });
+    assert.equal(openJson(42, "owner-1", schema), null);
+    assert.equal(openJson(good, "owner-2", schema), null);
+    assert.equal(openJson(`${good.slice(0, -2)}AA`, "owner-1", schema), null);
+    // Authentic ciphertext whose JSON or shape does not match never throws.
+    assert.equal(openJson(seal("{not-json", "owner-1"), "owner-1", schema), null);
+    assert.equal(
+      openJson(seal(JSON.stringify({ id: "a", count: "two" }), "owner-1"), "owner-1", schema),
+      null,
+    );
+    process.env.SETUP_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+    const setup = seal(JSON.stringify({ id: "s", count: 1 }), "setup-1", "SETUP_ENCRYPTION");
+    assert.equal(openJson(setup, "setup-1", schema), null);
+    assert.deepEqual(openJson(setup, "setup-1", schema, "SETUP_ENCRYPTION"), { id: "s", count: 1 });
+    assert.notEqual(hashHandle("session#", "abc"), hashHandle("setup#", "abc"));
+  });
+});
+
+void describe("json helpers", () => {
+  void it("narrows JSON values directly and handles malformed request bodies", async () => {
+    assert.deepEqual(asJsonObject({ a: 1 }), { a: 1 });
+    for (const nonObj of [null, undefined, [], "x", 1, true]) {
+      assert.equal(asJsonObject(nonObj), null);
+    }
+    assert.equal(asJsonString("ok"), "ok");
+    assert.equal(asJsonString(1), null);
+    assert.equal(asJsonNumber(3), 3);
+    assert.equal(asJsonNumber("3"), null);
+    assert.equal(asJsonBoolean(false), false);
+    assert.equal(asJsonBoolean(0), null);
+    assert.deepEqual(asJsonArray([1, 2]), [1, 2]);
+    assert.equal(asJsonArray({}), null);
+    assert.deepEqual(
+      await readJsonBody(new Request("http://example.test", { method: "POST", body: '{"a":1}' })),
+      {
+        a: 1,
+      },
+    );
+    assert.equal(
+      await readJsonBody(new Request("http://example.test", { method: "POST", body: "{bad" })),
+      null,
+    );
+    assert.equal(
+      await readJsonBody(new Request("http://example.test", { method: "POST", body: "" })),
+      null,
+    );
   });
 });
 

@@ -62,7 +62,7 @@ export function open(
   }
 }
 
-/** Opens a sealed JSON value and validates it with `schema`, or null when absent/tampered. */
+/** Opens a sealed JSON value and validates it with `schema`, or null when absent/tampered/invalid. */
 export function openJson<Value>(
   sealed: unknown,
   owner: string,
@@ -71,8 +71,12 @@ export function openJson<Value>(
 ): Value | null {
   const text = typeof sealed === "string" ? open(sealed, owner, keyring) : null;
   if (text === null) return null;
-  const parsed: unknown = JSON.parse(text);
-  return schema.parse(parsed);
+  try {
+    const parsed = schema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Prefixed SHA-256 digest of a bearer handle for table keys. */

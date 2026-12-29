@@ -350,4 +350,68 @@ void describe("the account worker", () => {
       assert.doesNotMatch(JSON.stringify(event), /mock\.com|robin/iu);
     }
   });
+
+  void it("records setup-email failures, missing portal URL, throws, races, and omits names", async () => {
+    // 1. Failed send records setupEmail.state === "failed" and uses intent-scoped key without PII.
+    assert.deepEqual(await inviteAccount(admin, { email: NEW, role: "staff" }), { ok: true });
+    const intentId = (await current()).change?.intent;
+    assert.ok(intentId !== undefined);
+    const seenKeys: string[] = [];
+    const seenBodies: string[] = [];
+    const failingBox: Mailbox = {
+      ...mailbox,
+      send: async (message) => {
+        seenKeys.push(message.idempotencyKey);
+        seenBodies.push(`${message.subject}\n${message.text}`);
+        return Promise.resolve({
+          status: "failed",
+          provider: "test",
+          reason: "rejected",
+          providerStatusCode: 500,
+        });
+      },
+    };
+    assert.deepEqual(await workerRound(failingBox), { settled: 1, waiting: 0 });
+    assert.equal((await current()).setupEmail?.state, "failed");
+    assert.deepEqual(seenKeys, [`staff-setup/${intentId}`]);
+    assert.doesNotMatch(seenBodies[0], /robin/iu);
+
+    // 2. Missing PORTAL_BASE_URL leaves setupEmail failed without sending any mail.
+    const savedBase = process.env.PORTAL_BASE_URL;
+    delete process.env.PORTAL_BASE_URL;
+    try {
+      assert.deepEqual(await resendInvite(admin, { id: (await current()).id }), { ok: true });
+      const before = mailbox.messages.length;
+      assert.deepEqual(await workerRound(mailbox), { settled: 1, waiting: 0 });
+      assert.equal(mailbox.messages.length, before);
+      assert.equal((await current()).setupEmail?.state, "failed");
+    } finally {
+      process.env.PORTAL_BASE_URL = savedBase;
+    }
+
+    // 3. A throw during sendEmail is caught by the round and leaves setupEmail in "sending" (unconfirmed after 5 min).
+    assert.deepEqual(await resendInvite(admin, { id: (await current()).id }), { ok: true });
+    const throwingBox: Mailbox = {
+      ...mailbox,
+      send: async () => Promise.reject(new Error("socket closed")),
+    };
+    assert.deepEqual(await workerRound(throwingBox), { settled: 0, waiting: 1 });
+    assert.equal((await current()).setupEmail?.state, "sending");
+
+    // 4. In-flight deactivation while sendEmail runs does not overwrite the newer access state.
+    const racing = "race.staff@mock.com";
+    assert.deepEqual(await inviteAccount(admin, { email: racing, role: "staff" }), { ok: true });
+    const raceId = (await current(racing)).id;
+    const racingBox: Mailbox = {
+      ...mailbox,
+      send: async (message) => {
+        assert.deepEqual(await deactivateAccount(admin, { id: raceId }), { ok: true });
+        return mailbox.send(message);
+      },
+    };
+    assert.deepEqual(await workerRound(racingBox), { settled: 1, waiting: 0 });
+    const afterRace = await current(racing);
+    assert.equal(afterRace.active, false);
+    assert.equal(afterRace.setupEmail, null);
+  });
 });

@@ -97,6 +97,17 @@ void describe("the retention of requests", () => {
       entity.some(({ what }) => what?.reference === `Task/${held}`),
     );
     assert.equal(six.audits, all.length - kept.length);
+
+    // A non-portal Medplum audit referencing a held task never undercounts portal audits.
+    await practice.medplum.records.create({
+      resourceType: "AuditEvent",
+      type: { system: "http://terminology.hl7.org/CodeSystem/audit-event-type", code: "rest" },
+      recorded: "2027-01-04T15:00:00Z",
+      agent: [{ requestor: true }],
+      source: { observer: { display: "medplum" } },
+      entity: [{ what: { reference: `Task/${held}` } }],
+    });
+    assert.equal((await previewAt("2033-01-05T15:00:00Z")).audits, six.audits);
   });
 
   void it("places and releases a hold once, with the reason beside it and not in the log", async () => {
@@ -138,6 +149,7 @@ void describe("the retention of requests", () => {
     const input = { requestId, authorization: AUTHORIZATION };
     assert.deepEqual(await disposeRequest(robin.id, input), forbidden);
     assert.deepEqual(await dispose(randomUUID()), { ok: false, code: "not_found" });
+    assert.deepEqual(await hold(randomUUID(), true), { ok: false, code: "not_found" });
     assert.equal((await requestWith(practice.medplum, requestId)).id, requestId);
   });
 

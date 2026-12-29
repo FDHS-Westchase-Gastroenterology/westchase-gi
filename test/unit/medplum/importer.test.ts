@@ -11,7 +11,8 @@ import { agrees, linesOf } from "../../../medplum/importer/compare";
 import type { Finding } from "../../../medplum/importer/compare";
 import { ImportRefused } from "../../../medplum/importer/engine";
 import { findGaps } from "../../../medplum/importer/gaps";
-import { readExport, UnknownSource } from "../../../medplum/importer/source";
+import { readExport, sourceFrom, UnknownSource } from "../../../medplum/importer/source";
+import { exportPractice, generatePractice } from "../../../scripts/demo-data/practice.mjs";
 import {
   EXPORT_FOLDER,
   exportWith,
@@ -220,5 +221,37 @@ void describe("an import", () => {
     // A project like that is not opened, and importing again does not make it right.
     assert.notDeepEqual(trouble(await cutover.move()), []);
     assert.equal(await isVerified(), false);
+  });
+
+  void it("imports a full multi-batch demo practice and a >200-entry patient billing ledger", async () => {
+    const now = Date.parse("2026-06-10T15:00:00Z");
+    const full = sourceFrom(
+      exportPractice(generatePractice({ seed: "importer-full-proof", now, profile: "full" }), now),
+    );
+    assert.ok(full.rows("patients").length > 10);
+    assert.deepEqual(trouble(await cutover.move(full)), []);
+
+    // Exercise billing.packed's multi-step continuation branch (>200 entries on one account).
+    cutover = await startCutover();
+    const [account] = FORMER.rows("patient_billing_accounts");
+    const [sample] = FORMER.rows("patient_billing_entries");
+    const manyEntries = Array.from({ length: 205 }, (_, index) => ({
+      ...sample,
+      id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      version: index + 1,
+      kind: "charge",
+      amount_cents: 100,
+      resulting_balance_cents: (index + 1) * 100,
+      payment_method: null,
+      source_entry_id: null,
+      appointment_id: null,
+      occurred_at: new Date(Date.parse("2026-04-01T12:00:00Z") + index * 60_000).toISOString(),
+    }));
+    const bigLedger = exportWith({
+      patient_billing_accounts: () => [{ ...account, version: 205, balance_cents: 20_500 }],
+      patient_billing_entries: () => manyEntries,
+      patient_billing_receipts: () => [],
+    });
+    assert.deepEqual(trouble(await cutover.move(bigLedger)), []);
   });
 });

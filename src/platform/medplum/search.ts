@@ -194,7 +194,11 @@ export class FhirReader {
     const pages = await Promise.all(
       batches.map(async (batch) => this.all(resourceType, { ...extra, [param]: batch.join(",") })),
     );
-    return pages.flatMap((page) => page.matches);
+    const seen = new Map<string, Stored<ResourceOf<Type>>>();
+    for (const page of pages) {
+      for (const record of page.matches) seen.set(record.id, record);
+    }
+    return [...seen.values()];
   }
 
   /** The records with these ids, in no particular order; an id without a record is left out. */

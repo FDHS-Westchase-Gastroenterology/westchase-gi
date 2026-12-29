@@ -124,6 +124,25 @@ void describe("Home's list", () => {
         [closed, "closed"],
       ],
     );
+    // An invalid or missing linked id never breaks the list.
+    assert.deepEqual(
+      (await home("not-a-uuid")).lines?.map(({ id }) => id),
+      [open],
+    );
+    assert.deepEqual(
+      (await home(randomUUID())).lines?.map(({ id }) => id),
+      [open],
+    );
+  });
+
+  void it("still loads open rows when staff names cannot be looked up", async () => {
+    const id = await takeRequest(robin, "No Staff Example");
+    medplum.interfere(failing(({ url }) => url.includes("/Practitioner")));
+    const { lines } = await home();
+    assert.deepEqual(
+      lines?.map((line) => [line.id, line.actorName]),
+      [[id, "Unknown staff"]],
+    );
   });
 });
 

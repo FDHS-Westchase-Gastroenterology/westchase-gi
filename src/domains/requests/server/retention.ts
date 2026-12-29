@@ -269,21 +269,19 @@ async function countAudits(
   held: readonly string[],
   before: string,
 ): Promise<number> {
-  const old = { date: `le${before}` };
-  const all = (
-    await reader.some(
-      "AuditEvent",
-      { ...old, type: `${SYSTEM.audit}|business,${SYSTEM.audit}|access` },
-      { count: 1 },
-    )
-  ).total;
+  const portalAudits = {
+    date: `le${before}`,
+    type: `${SYSTEM.audit}|business,${SYSTEM.audit}|access`,
+  };
+  const all = (await reader.some("AuditEvent", portalAudits, { count: 1 })).total;
   if (all === 0 || held.length === 0) return all;
-  const kept = await reader.all("AuditEvent", {
-    ...old,
-    entity: held.map((id) => `Task/${id}`).join(","),
-    _fields: "id",
-  });
-  return all - kept.matches.length;
+  const kept = await reader.batched(
+    "AuditEvent",
+    held.map((id) => `Task/${id}`),
+    "entity",
+    { ...portalAudits, _fields: "id" },
+  );
+  return all - kept.length;
 }
 
 export async function previewRetention(reader: FhirReader, now: Date): Promise<RetentionPreview> {

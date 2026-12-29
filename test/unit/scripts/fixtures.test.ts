@@ -61,6 +61,19 @@ void describe("demo-data export", () => {
     assert.equal(written.digest, sourceFrom(exportPractice(data, NOW)).digest);
     assert.ok(written.rows("requests").length > 0);
     assert.equal(written.rows("patients").length, 0);
+
+    const fullOut = join(folder, "practice-full");
+    assert.equal(
+      demoData("export", fullOut, "--profile", "full", "--now", "2026-06-10T15:00:00Z").status,
+      0,
+    );
+    const fullWritten = readExport(fullOut);
+    const fullData = generatePractice({ seed: "westchase-demo-v1", now: NOW, profile: "full" });
+    assert.equal(fullWritten.digest, sourceFrom(exportPractice(fullData, NOW)).digest);
+    assert.ok(fullWritten.rows("patients").length > 0);
+    assert.ok(fullWritten.rows("appointments").length > 0);
+    assert.ok(fullWritten.rows("patient_clinical_records").length > 0);
+    assert.ok(fullWritten.rows("patient_billing_entries").length > 0);
   });
 
   void it("does not write into a folder that holds something", () => {

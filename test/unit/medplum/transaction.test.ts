@@ -6,7 +6,7 @@ import { badRequest, forbidden, preconditionFailed, serverError } from "@medplum
 import { MedplumConnection } from "@/platform/medplum/connection";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import type { Patient, Resource, Slot, Stored } from "@/platform/medplum/fhir";
-import { FhirReader, literal, toForm, token } from "@/platform/medplum/search";
+import { FhirReader, literal, paginateBefore, toForm, token } from "@/platform/medplum/search";
 import { MAX_UPDATES, Transaction, TransactionTooLarge } from "@/platform/medplum/transaction";
 
 /* The two ways the app talks to Medplum, against a server that says whatever a test wants: what
@@ -33,12 +33,14 @@ interface Sent {
 /** A connection whose every call gets the next of these answers, and what was sent over it. */
 function scripted(...answers: readonly (() => Response)[]) {
   const sent: Sent[] = [];
+  let next = 0;
   const connection = new MedplumConnection({
     baseUrl: BASE,
     accessToken: "fictional",
     send: async (input, init) => {
       const request = new Request(input, init);
-      const answer = answers.at(sent.length);
+      const answer = answers.at(next);
+      next += 1;
       sent.push({ url: request.url, body: await request.text() });
       if (answer === undefined) throw new TypeError("fetch failed");
       return answer();
@@ -212,5 +214,50 @@ void describe("a search", () => {
         await assert.rejects(new FhirReader(connection).all("Patient"), failsAs("unavailable"));
       }),
     );
+  });
+
+  void it("batches search values, forwards extra parameters, and deduplicates cross-batch matches", async () => {
+    const empty = scripted();
+    assert.deepEqual(await new FhirReader(empty.connection).batched("Patient", [], "_id"), []);
+    assert.deepEqual(empty.sent, []);
+
+    const { connection, sent } = scripted(
+      () => json(page([patient("p1"), patient("shared")])),
+      () => json(page([patient("shared"), patient("p2")])),
+      () => json(page([patient("p3")])),
+    );
+    const found = await new FhirReader(connection).batched(
+      "Patient",
+      ["a", "b", "a", "c", "d", "e"],
+      "identifier",
+      { active: "true" },
+      2,
+    );
+    assert.equal(sent.length, 3);
+    assert.deepEqual(
+      sent.map(({ body }) => [
+        new URLSearchParams(body).get("identifier"),
+        new URLSearchParams(body).get("active"),
+      ]),
+      [
+        ["a,b", "true"],
+        ["c,d", "true"],
+        ["e", "true"],
+      ],
+    );
+    assert.deepEqual(
+      found.map(({ id }) => id),
+      ["p1", "shared", "p2", "p3"],
+    );
+  });
+
+  void it("slices newest-first lists after a cursor and handles boundaries", () => {
+    const list = ["v4", "v3", "v2", "v1"];
+    const key = (v: string) => v;
+    assert.equal(paginateBefore(list, key, "unknown", 2), null);
+    assert.deepEqual(paginateBefore(list, key, null, 4), { items: list, total: 4, next: null });
+    assert.deepEqual(paginateBefore(list, key, "v1", 2), { items: [], total: 4, next: null });
+    assert.deepEqual(paginateBefore([], key, null, 2), { items: [], total: 0, next: null });
+    assert.equal(paginateBefore([], key, "v1", 2), null);
   });
 });

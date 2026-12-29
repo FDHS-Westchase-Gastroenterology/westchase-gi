@@ -31,7 +31,10 @@ export function AuthSubmit({
     <Button
       type="submit"
       disabled={pending || disabled}
-      className="min-h-11 w-full disabled:cursor-wait disabled:opacity-65"
+      className={cn(
+        "min-h-11 w-full disabled:opacity-65",
+        pending ? "disabled:cursor-wait" : "disabled:cursor-not-allowed",
+      )}
     >
       {pending ? pendingLabel : label}
     </Button>

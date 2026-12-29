@@ -296,4 +296,31 @@ void describe("the reconciliation job", () => {
     );
     for (const { id } of everything.flat()) assert.ok(!swept.includes(id));
   });
+
+  void it("handles review validation, count outages, and its own cut-off handles", async () => {
+    assert.deepEqual(await reviewCase(actor(), { caseId: "not-a-uuid" }), {
+      ok: false,
+      code: "not_found",
+    });
+    const ledger = operationLedger();
+    await ledger.begin({
+      handle: "reconcile-cut-off",
+      family: "reconciliation",
+      member: "routine",
+    });
+    later(3);
+    assert.deepEqual(await reconcile(), {
+      opened: [],
+      closed: 0,
+      settled: [],
+      isPartial: false,
+    });
+    assert.deepEqual(await ledger.list(), []);
+    assert.deepEqual(await openKinds(), []);
+    practice.medplum.interfere(async () => {
+      await Promise.resolve();
+      return Response.json({}, { status: 503 });
+    });
+    assert.equal(await countRecovery(asAdmin, new Date()), null);
+  });
 });
