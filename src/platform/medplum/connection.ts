@@ -9,6 +9,8 @@ import {
 } from "@medplum/core";
 
 import { boundedFetch, PAGE_READ_DEADLINE_MS } from "@/platform/http/bounded-reads";
+import { isVercelPreview } from "@/platform/preview/environment";
+import { previewFetch } from "@/platform/preview/runtime";
 
 import { MedplumFailure } from "./failure";
 import { hasResourceType } from "./fhir";
@@ -72,6 +74,7 @@ export class MedplumConnection {
     writeDeadlineMs,
     send,
   }: ConnectionOptions) {
+    const transport = isVercelPreview() ? previewFetch(accessToken) : send;
     this.#client = new MedplumClient({
       baseUrl,
       accessToken,
@@ -79,7 +82,7 @@ export class MedplumConnection {
       maxRetries: 0,
       logLevel: "none",
       storage: new ClientStorage(new MemoryStorage()),
-      fetch: checkedAnswers(boundedFetch(readDeadlineMs, { writeDeadlineMs, send })),
+      fetch: checkedAnswers(boundedFetch(readDeadlineMs, { writeDeadlineMs, send: transport })),
     });
   }
 
