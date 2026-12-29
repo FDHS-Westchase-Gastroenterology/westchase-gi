@@ -184,7 +184,7 @@ export async function readOpenTimeTypes(providerId: string): Promise<OpenTimeTyp
   return withStaff(async (session) => readProviderTypes(session, providerId));
 }
 
-export type OpenTimeFitOutcome =
+type OpenTimeFitOutcome =
   | {
       readonly ok: true;
       readonly fits: boolean;

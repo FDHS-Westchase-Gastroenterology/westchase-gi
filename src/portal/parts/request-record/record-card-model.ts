@@ -99,7 +99,7 @@ export function cardReducer(draft: Readonly<CardDraft>, event: Readonly<CardEven
    so the disabled Save's hint lives here. Days only: the call-again's
    morning or afternoon is the server's to say. Null while nothing is
    answered, when the strip holds its height empty. */
-export interface CardReadout {
+interface CardReadout {
   readonly label: string;
   readonly value: string;
   readonly missing: boolean;
@@ -153,7 +153,7 @@ export function savedMessage(
     : `${label} recorded for ${name} — back ${followUpShortLabel(callAgainAt, now)}.`;
 }
 
-export interface CardFailure {
+interface CardFailure {
   readonly message: string;
   /** The request may have moved: the line is read again. */
   readonly refresh: boolean;

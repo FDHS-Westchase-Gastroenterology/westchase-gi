@@ -3,7 +3,7 @@
    typing from one who has left. So the page watches for both. */
 
 /** What a page does as its person goes quiet, comes back, or stays away. */
-export interface IdleReplies {
+interface IdleReplies {
   /** Close to the limit: say so, while there is time to stay. */
   readonly onWarn: () => void;
   /** They came back after the warning. */

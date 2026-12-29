@@ -80,7 +80,7 @@ const terminologySchema = z.strictObject({
   complete: z.boolean(),
   codes: z.record(z.string(), z.string()),
 });
-export type Terminology = z.infer<typeof terminologySchema>;
+type Terminology = z.infer<typeof terminologySchema>;
 
 const profileSchema = z.strictObject({
   name: z.string(),
@@ -116,7 +116,7 @@ const settingsSchema = z.strictObject({
     refreshTokenLifetime: z.string(),
   }),
 });
-export type Settings = z.infer<typeof settingsSchema>;
+type Settings = z.infer<typeof settingsSchema>;
 
 const manifestSchema = z.strictObject({
   version: z.string(),
@@ -124,7 +124,7 @@ const manifestSchema = z.strictObject({
   canonical: z.string(),
   digest: z.string(),
 });
-export type Manifest = z.infer<typeof manifestSchema>;
+type Manifest = z.infer<typeof manifestSchema>;
 
 export const readExtensions = (): readonly ExtensionRule[] =>
   z.array(extensionSchema).parse(readJsonFile("definitions/extensions.json"));

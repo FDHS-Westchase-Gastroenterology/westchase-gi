@@ -75,7 +75,7 @@ export const atOffice = (officeId: string): CodeableConcept => ({
   coding: [{ system: SYSTEM.service, code: officeId }],
 });
 
-export const forService = (service: Service): Extension => ({
+const forService = (service: Service): Extension => ({
   url: "service",
   valueReference: refTo("HealthcareService", service.serviceId),
 });

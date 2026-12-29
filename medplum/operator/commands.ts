@@ -88,7 +88,7 @@ class Misuse extends Error {
   override readonly name = "Misuse";
 }
 
-export type Print = (line: string) => void;
+type Print = (line: string) => void;
 
 const parse = (args: readonly string[]) =>
   parseArgs({ args: [...args], options: OPTIONS, allowPositionals: true });

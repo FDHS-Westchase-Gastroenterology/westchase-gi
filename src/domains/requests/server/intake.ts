@@ -60,7 +60,7 @@ type SubmissionCheck =
   | { readonly ok: true; readonly id: string }
   | { readonly ok: false; readonly code: "expired" | "unavailable" };
 
-export function verifySubmission(token: unknown, now = Date.now()): SubmissionCheck {
+function verifySubmission(token: unknown, now = Date.now()): SubmissionCheck {
   const accepted = submissionKeys();
   if (accepted.length === 0) return { ok: false, code: "unavailable" };
   const match = typeof token === "string" ? SUBMISSION_FORMAT.exec(token) : null;

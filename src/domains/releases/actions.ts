@@ -6,9 +6,7 @@ import { PORTAL_RELEASE_BRIEFING } from "./contract";
 import { recordPortalRelease } from "./server/release-briefing";
 import type { PortalReleaseStep } from "./server/release-briefing";
 
-export type PortalReleaseActionResult =
-  | { ok: true }
-  | { ok: false; code: "invalid" | "unavailable" };
+type PortalReleaseActionResult = { ok: true } | { ok: false; code: "invalid" | "unavailable" };
 
 export async function recordPortalReleaseAction(
   step: PortalReleaseStep,

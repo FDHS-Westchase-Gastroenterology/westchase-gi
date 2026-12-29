@@ -19,7 +19,7 @@ export type MaintainerMutationResult = { ok: true } | { ok: false; code: Maintai
 type InstallationAdministration = "none" | "read" | "write";
 
 /** How far that installation lets the portal manage maintainers. */
-export type MaintainerManagementState =
+type MaintainerManagementState =
   /** Installation lacks administration write; owner must approve it. */
   "permission_upgrade_required" | "ready";
 
@@ -52,7 +52,7 @@ export const maintainerIsRevoked = (state: Readonly<MaintainerState>, userId: nu
 type PendingInvitation = Pick<GitHubMaintainerInvitation, "invitationId" | "login">;
 
 /** A change that was asked for and never confirmed. Only an administrator is told. */
-export interface UnconfirmedChange {
+interface UnconfirmedChange {
   readonly id: string;
   readonly operation: MaintainerOperation;
   readonly login: string;

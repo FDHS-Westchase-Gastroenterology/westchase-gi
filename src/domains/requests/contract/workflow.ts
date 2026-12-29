@@ -100,7 +100,7 @@ export const WORKFLOW_COMMAND_KINDS = [
   "undo_latest_transition",
   "classify_legacy_closure",
 ] as const;
-export type WorkflowCommandKind = (typeof WORKFLOW_COMMAND_KINDS)[number];
+type WorkflowCommandKind = (typeof WORKFLOW_COMMAND_KINDS)[number];
 
 /**
  * Typed command rejections (spec §7.1). `unavailable` is the shell's

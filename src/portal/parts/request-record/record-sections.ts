@@ -46,7 +46,7 @@ export function originLabel(record: FullRecord): string {
   return "Not recorded";
 }
 
-export function actorLabel(names: FullRecord["actorNames"], actor: string): string {
+function actorLabel(names: FullRecord["actorNames"], actor: string): string {
   const key = actor.trim().toLowerCase();
   if (!Object.hasOwn(names, key)) return actor;
   const name = names[key];
@@ -119,7 +119,7 @@ function transitionEvent(
   return { icon: "dot", text: `Marked ${stateLabel(entry.to)}` };
 }
 
-export function historyEvent(entry: Readonly<WordedEntry>): HistoryEvent | null {
+function historyEvent(entry: Readonly<WordedEntry>): HistoryEvent | null {
   switch (entry.kind) {
     case "created":
       return {
@@ -195,7 +195,7 @@ export interface LatestNote {
   readonly byline: string;
 }
 
-export interface PrintedHistoryRow {
+interface PrintedHistoryRow {
   readonly id: string;
   readonly day: string;
   readonly event: string;
@@ -319,7 +319,7 @@ function rowFor(
 
 const PAIRING_WINDOW = 60_000;
 
-export function undoneAttemptIds(history: readonly HistoryEntry[]): (id: string) => boolean {
+function undoneAttemptIds(history: readonly HistoryEntry[]): (id: string) => boolean {
   const claimed = new Set<string>();
   for (const move of history) {
     if (move.kind !== "transition" || move.command !== "record_contact_attempt" || !move.undone)

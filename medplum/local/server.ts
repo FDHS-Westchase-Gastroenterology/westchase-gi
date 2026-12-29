@@ -22,7 +22,7 @@ import { LocalRepository, LocalStore } from "./repository";
    behind access policies, and the sign-in endpoints. It holds fictional records for development and
    tests, and forgets them when the process ends. */
 
-export interface Client {
+interface Client {
   readonly secret: string;
   readonly policy: AccessPolicy | undefined;
   /** Whether its membership administers the project. */

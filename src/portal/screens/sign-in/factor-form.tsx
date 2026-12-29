@@ -10,7 +10,7 @@ import { restartSignInAction, verifyFactorAction } from "@/domains/staff/sign-in
 import { AUTH_ALERT_CLASS, AUTH_TEXT_ACTION_CLASS, AuthAlert, AuthSubmit } from "./auth-card";
 
 /** What a new authenticator is set up with: a code to scan, or the same key to type. */
-export interface AuthenticatorSetup {
+interface AuthenticatorSetup {
   readonly image: string;
   readonly key: string;
 }

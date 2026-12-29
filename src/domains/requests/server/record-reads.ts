@@ -176,7 +176,7 @@ export async function readFullRecords(
 }
 
 /** Every full record that stands in one of these states, from one moment, in no set order. */
-export async function readFullRecordsIn(
+async function readFullRecordsIn(
   reader: FhirReader,
   states: readonly RequestWork["state"][],
 ): Promise<FullRecord[]> {

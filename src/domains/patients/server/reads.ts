@@ -180,7 +180,7 @@ function linksPage(
 }
 
 /** A visit with the names it is listed under. */
-export function named(visit: Visit, { providers, offices, types }: Practice): PatientVisit {
+function named(visit: Visit, { providers, offices, types }: Practice): PatientVisit {
   const provider = known(providers, visit.providerId);
   const office = known(offices, visit.officeId);
   const type = known(types, visit.typeId);

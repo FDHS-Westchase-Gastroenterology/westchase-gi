@@ -74,14 +74,14 @@ export interface DayAppointmentCell extends AppointmentCell {
   readonly checkIn: { readonly from: number; readonly until: number } | null;
 }
 
-export interface DayOpenCell extends WeekOpenCell {
+interface DayOpenCell extends WeekOpenCell {
   /** "1 hour open". */
   readonly length: string;
 }
 
 export type DayCell = DayAppointmentCell | DayOpenCell;
 
-export interface DayColumn {
+interface DayColumn {
   readonly providerId: string;
   readonly name: string;
   /** "Tampa", or "Tampa and Lutz" when the provider works both. */

@@ -27,7 +27,7 @@ export const POPUP_MOTION = [
   "data-instant:duration-0",
 ];
 
-export interface PopupChange {
+interface PopupChange {
   readonly canceled: boolean;
   readonly source: ChangeSource;
   readonly event?: Event;
@@ -44,10 +44,7 @@ function openedByKeyboard(): boolean {
   );
 }
 
-export interface PopupHandlers<
-  OpenDetails extends PopupChange,
-  PayloadDetails extends PopupChange,
-> {
+interface PopupHandlers<OpenDetails extends PopupChange, PayloadDetails extends PopupChange> {
   readonly onOpenChange?: ((open: boolean, details: OpenDetails) => void) | undefined;
   readonly onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   readonly onPayloadChange?: ((payload: unknown, details: PayloadDetails) => void) | undefined;

@@ -264,7 +264,7 @@ async function admit(
   });
 }
 
-export interface Deployment {
+interface Deployment {
   readonly server: OperatorServer;
   readonly projectId: string;
   /** The practice's name, for the record a first deployment makes of it. */

@@ -9,7 +9,7 @@ import {
    so everything but a clear answer is `unknown`. Sending the same form again is always safe: the
    server knows it by its identity, and saves it once. */
 
-export interface RequestPayload {
+interface RequestPayload {
   readonly name: string;
   readonly phone: string;
   readonly email: string;
