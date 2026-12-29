@@ -6,8 +6,9 @@ import { MedplumFailure } from "@/platform/medplum/failure";
 import type { FailureKind } from "@/platform/medplum/failure";
 import { refTo } from "@/platform/medplum/fhir";
 import type { AuditEvent, Basic, Stored } from "@/platform/medplum/fhir";
-import { IDENTIFIER, PRACTICE, SYSTEM } from "@/platform/medplum/names";
-import { FhirReader, token } from "@/platform/medplum/search";
+import { SYSTEM } from "@/platform/medplum/names";
+import { readRevision } from "@/platform/medplum/revision";
+import { FhirReader } from "@/platform/medplum/search";
 import { Transaction } from "@/platform/medplum/transaction";
 
 import { readSearches, readSettings } from "./definitions";
@@ -75,13 +76,6 @@ async function outcomeOf(rehearsal: Rehearsal, tx: Transaction): Promise<Failure
     if (error instanceof MedplumFailure) return error.kind;
     throw error;
   }
-}
-
-async function readRevision(reader: FhirReader): Promise<Stored<Basic>> {
-  const identifier = token(IDENTIFIER.practice, PRACTICE);
-  const revision = await reader.only("Basic", { identifier });
-  if (revision === null) throw new Error("The canary has no practice revision");
-  return revision;
 }
 
 async function prove(rehearsal: Rehearsal): Promise<Findings> {

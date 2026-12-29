@@ -6,7 +6,7 @@ import { z } from "zod";
 /* The operator's way into a Medplum server. It signs in with credentials that exist only while an
    operator holds them, and is no part of the web app or of any worker. */
 
-export type OperatorCredentials =
+type OperatorCredentials =
   | { readonly clientId: string; readonly clientSecret: string }
   | {
       readonly email: string;

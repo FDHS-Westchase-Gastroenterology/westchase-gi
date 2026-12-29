@@ -1,11 +1,11 @@
 import { setTimeout } from "node:timers/promises";
 
-import type { ProjectMembership, Reference } from "@medplum/fhirtypes";
+import type { ProjectMembership } from "@medplum/fhirtypes";
 import { z } from "zod";
 
 import { ADMINISTRATORS } from "@/platform/medplum/clients";
 import type { Identity } from "@/platform/medplum/clients";
-import { instantIn, recordCode, stringIn } from "@/platform/medplum/fhir";
+import { idFrom, instantIn, recordCode, stringIn } from "@/platform/medplum/fhir";
 import { RECORD } from "@/platform/medplum/names";
 
 import {
@@ -45,11 +45,6 @@ export type Findings = readonly string[];
 
 const differs = (actual: unknown, wanted: unknown) =>
   canonicalJson(actual ?? null) !== canonicalJson(wanted);
-
-const idOf = (reference: Reference | undefined, type: string): string | null =>
-  reference?.reference?.startsWith(`${type}/`) === true
-    ? reference.reference.slice(type.length + 1)
-    : null;
 
 async function checkDefinitions(server: OperatorServer): Promise<Findings> {
   const found = await readDefinitions(server);
@@ -112,17 +107,17 @@ async function checkMembers(
   const policyNames = new Map(policies.map(({ id, name }) => [id, name ?? ""]));
   const clientNames = new Map(clients.map(({ id, name }) => [id, name ?? ""]));
   const boundTo = ({ accessPolicy, access }: ProjectMembership) =>
-    access === undefined ? policyNames.get(idOf(accessPolicy, "AccessPolicy") ?? "") : undefined;
+    access === undefined ? policyNames.get(idFrom(accessPolicy, "AccessPolicy") ?? "") : undefined;
 
   const findings: string[] = [];
   const admitted = new Map<string, number>();
   for (const membership of memberships) {
     const { id, profile, user, admin, active, meta } = membership;
     const policy = boundTo(membership);
-    const clientId = idOf(profile, "ClientApplication");
+    const clientId = idFrom(profile, "ClientApplication");
     const name = clientId === null ? null : clientNames.get(clientId);
     if (clientId === null) {
-      const isPerson = idOf(profile, "Practitioner") !== null && idOf(user, "User") !== null;
+      const isPerson = idFrom(profile, "Practitioner") !== null && idFrom(user, "User") !== null;
       const isBound = policy !== undefined && ROLES.has(policy) && admin !== true;
       // Somebody whose access has ended can't enter with it, whatever it says.
       if (active !== false && !(isPerson && isBound)) findings.push(`unbound membership ${id}`);
@@ -178,7 +173,7 @@ async function checkRevision(server: OperatorServer) {
   };
 }
 
-export interface Drift {
+interface Drift {
   readonly findings: Findings;
   readonly isHeld: boolean;
 }

@@ -6,7 +6,7 @@ import {
   isResourceType,
   OperationOutcomeError,
 } from "@medplum/core";
-import { readJson, SEARCH_PARAMETER_BUNDLE_FILES } from "@medplum/definitions";
+import { SEARCH_PARAMETER_BUNDLE_FILES } from "@medplum/definitions";
 import type {
   Bundle,
   Extension,
@@ -17,7 +17,13 @@ import type {
 
 import { extensionUrl, FHIR_BASE, IDENTIFIER } from "@/platform/medplum/names";
 
-import { readExtensions, readProfiles, readTerminology, toProfile } from "../operator/definitions";
+import {
+  readExtensions,
+  readFhirBundle,
+  readProfiles,
+  readTerminology,
+  toProfile,
+} from "../operator/definitions";
 import type { ExtensionRule } from "../operator/definitions";
 
 /* The FHIR R4 and Medplum definitions the pinned server loads at start. The validator and the
@@ -29,12 +35,6 @@ const STRUCTURES = [
   "fhir/r4/profiles-medplum.json",
 ] as const;
 
-function bundle(file: string): Bundle {
-  const contents: unknown = readJson(file);
-  if (!isResource<Bundle>(contents, "Bundle")) throw new TypeError(`${file} is not a bundle`);
-  return contents;
-}
-
 const isParameters = (contents: Bundle): contents is Bundle<SearchParameter> =>
   contents.entry?.every(({ resource }) => isResource(resource, "SearchParameter")) === true;
 
@@ -43,9 +43,9 @@ let loaded = false;
 export function loadDefinitions(): void {
   if (loaded) return;
   loaded = true;
-  for (const file of STRUCTURES) indexStructureDefinitionBundle(bundle(file));
+  for (const file of STRUCTURES) indexStructureDefinitionBundle(readFhirBundle(file));
   for (const file of SEARCH_PARAMETER_BUNDLE_FILES) {
-    const parameters = bundle(file);
+    const parameters = readFhirBundle(file);
     if (isParameters(parameters)) indexSearchParameterBundle(parameters);
   }
 }

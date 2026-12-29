@@ -98,7 +98,7 @@ const profileSchema = z.strictObject({
   means: z.string(),
   rules: z.array(z.strictObject({ key: z.string(), rule: z.string(), expression: z.string() })),
 });
-export type ProfileRule = z.infer<typeof profileSchema>;
+type ProfileRule = z.infer<typeof profileSchema>;
 
 const settingsSchema = z.strictObject({
   server: z.strictObject({
@@ -232,22 +232,24 @@ function toExtensionDefinition(rule: ExtensionRule): StructureDefinition {
   };
 }
 
+export function readFhirBundle(file: string): Bundle {
+  const contents: unknown = readJson(file);
+  if (!isResource<Bundle>(contents, "Bundle")) throw new TypeError(`${file} is not a bundle`);
+  return contents;
+}
+
 const BASES = "fhir/r4/profiles-resources.json";
 let bases: ReadonlyMap<string, StructureDefinition> | null = null;
 
 /** FHIR's own definition of a resource type. */
 function baseOf(type: string): StructureDefinition {
-  if (bases === null) {
-    const contents: unknown = readJson(BASES);
-    if (!isResource<Bundle>(contents, "Bundle")) throw new TypeError(`${BASES} is not a bundle`);
-    bases = new Map(
-      (contents.entry ?? []).flatMap(({ resource }) =>
-        isResource<StructureDefinition>(resource, "StructureDefinition")
-          ? [[resource.type, resource] as const]
-          : [],
-      ),
-    );
-  }
+  bases ??= new Map(
+    (readFhirBundle(BASES).entry ?? []).flatMap(({ resource }) =>
+      isResource<StructureDefinition>(resource, "StructureDefinition")
+        ? [[resource.type, resource] as const]
+        : [],
+    ),
+  );
   const base = bases.get(type);
   if (base === undefined) throw new TypeError(`FHIR has no ${type}`);
   return base;
@@ -329,7 +331,7 @@ function toCodeSystem({ system, title, complete, codes }: Terminology): CodeSyst
 export const defaultProfiles = (): NonNullable<Project["defaultProfile"]> =>
   readProfiles().map(({ type, name }) => ({ resourceType: type, profile: [extensionUrl(name)] }));
 
-export type Definition = CodeSystem | Questionnaire | StructureDefinition;
+type Definition = CodeSystem | Questionnaire | StructureDefinition;
 
 /** Everything that is deployed as a resource of its own and found by its canonical URL. */
 export const allDefinitions = (): readonly Definition[] => [

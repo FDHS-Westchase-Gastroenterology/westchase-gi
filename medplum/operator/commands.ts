@@ -33,7 +33,7 @@ import { OperatorServer } from "./server";
 /* What an operator can ask for, by name. Nothing here prints a credential, a name or an address:
    a report says which definitions, identities and record ids it is about. */
 
-export const HELP = `The practice's Medplum project
+const HELP = `The practice's Medplum project
 
 npm run medplum -- <command>
 
@@ -123,6 +123,9 @@ async function asOperator<Result>(
 }
 
 const projectId = () => requiredSetting("MEDPLUM_PROJECT_ID");
+const asProject = async <Result>(
+  work: (server: OperatorServer) => Promise<Result>,
+): Promise<Result> => asOperator(async (server) => work(server.inProject(projectId())));
 
 /** Writes credentials to a new file that only its owner can read. */
 function credentialFile(path: string): Keep {
@@ -265,9 +268,7 @@ const COMMANDS: Readonly<Record<string, (request: Request) => Promise<boolean> |
     return findings.length === 0;
   },
   async hold({ print }) {
-    const since = await asOperator(async (server) =>
-      holdWrites(server.inProject(projectId()), new Date()),
-    );
+    const since = await asProject(async (server) => holdWrites(server, new Date()));
     print(`writes are held since ${since}`);
     return true;
   },
@@ -275,9 +276,7 @@ const COMMANDS: Readonly<Record<string, (request: Request) => Promise<boolean> |
   grant: grantAccess,
   async revoke({ subject, print }) {
     const name = needed(subject, "the name of an identity or client");
-    const wasThere = await asOperator(async (server) =>
-      revoke(server.inProject(projectId()), name),
-    );
+    const wasThere = await asProject(async (server) => revoke(server, name));
     print(wasThere ? `${name} has no access` : `there is no client ${name}`);
     return true;
   },
