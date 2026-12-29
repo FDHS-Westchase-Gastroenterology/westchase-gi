@@ -52,7 +52,7 @@ export function FactorScreen({ setup }: Readonly<{ setup: AuthenticatorSetup | n
       title={setup === null ? "Enter your code" : "Set up your authenticator"}
       description={
         setup === null
-          ? "Open your authenticator app and enter the code for Westchase GI."
+          ? "The six digits your authenticator app shows for Westchase GI."
           : "The portal asks for a code from your phone every time you sign in, so a password alone never opens it."
       }
       footer="Lost your phone, or a new one? Ask your portal administrator to reset your sign-in."
@@ -66,7 +66,7 @@ export function ForgotPasswordScreen() {
   return (
     <AuthCard
       title="Reset your password"
-      description="Enter your staff email. If the account is eligible, we’ll send a secure reset link."
+      description="If your staff account is active, we’ll email a reset link."
     >
       <ResetRequestForm />
     </AuthCard>

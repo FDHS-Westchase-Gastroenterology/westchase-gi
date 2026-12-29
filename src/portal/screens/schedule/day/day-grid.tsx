@@ -7,13 +7,14 @@ import { Check } from "@/design/icons";
 import { PlainButton } from "@/design/ui/button";
 import type { PopoverController } from "@/design/ui/controllers";
 import { PopoverTrigger } from "@/design/ui/popover";
+import { QUARTER_HOUR } from "@/domains/scheduling/hours";
 import { practiceTime } from "@/platform/time/week-calendar";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
 import type { WeekCardPayload } from "@/portal/screens/schedule/appointments/week-cards";
 import { nowOffset } from "@/portal/screens/schedule/grid/week-hours";
 import { useMinuteClock } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 import type { CssVars } from "@/portal/screens/schedule/navigation/schedule-toolbar";
-import { useOpenRecordVisits } from "@/portal/screens/schedule/search/schedule-people";
+import { useOpenRecordVisits } from "@/portal/screens/schedule/records/schedule-people";
 
 import { DropMark, LiftedCard, useDayDrag } from "./day-drag";
 import type { DayDrag, DayDropHandler } from "./day-drag";
@@ -302,16 +303,7 @@ function DayCellView({
   const position = place({ "--top": cell.top, "--height": cell.height });
 
   if (cell.kind === "open")
-    return (
-      <PopoverTrigger
-        {...shared}
-        payload={{ kind: "open", cell }}
-        className="wgi-dayview-open"
-        style={position}
-      >
-        <OpenBody cell={cell} />
-      </PopoverTrigger>
-    );
+    return <OpenCellView trigger={shared} cell={cell} position={position} />;
 
   const offer = canCheckIn(cell, now);
   const { lifted, target } = drag;
@@ -367,9 +359,30 @@ function DayCellView({
   );
 }
 
-function OpenBody({ cell }: Readonly<{ cell: DayOpenCell }>) {
+/** What every cell's trigger carries, whichever card it opens. */
+interface CellTrigger {
+  readonly id: string;
+  readonly controller: PopoverController<WeekCardPayload>;
+  readonly tabIndex: number;
+  readonly "aria-label": string;
+  readonly onFocus: () => void;
+}
+
+/** An open time: a tile that opens the booking card on its start. A quarter hour is too short
+    for the dashed edge, so it is marked short (schedule-day.css). */
+function OpenCellView({
+  trigger,
+  cell,
+  position,
+}: Readonly<{ trigger: CellTrigger; cell: DayOpenCell; position: CssVars }>) {
   return (
-    <>
+    <PopoverTrigger
+      {...trigger}
+      payload={{ kind: "open", cell }}
+      className="wgi-dayview-open"
+      data-short={cell.height <= QUARTER_HOUR || undefined}
+      style={position}
+    >
       <span className="wgi-dayview-open-disc" aria-hidden="true" />
       <span className="wgi-dayview-open-word">
         <span className="wgi-dayview-open-lead">Open · </span>
@@ -377,6 +390,6 @@ function OpenBody({ cell }: Readonly<{ cell: DayOpenCell }>) {
       </span>
       <span className="wgi-dayview-open-book">Book {cell.time}</span>
       <span className="wgi-dayview-open-length">{cell.length}</span>
-    </>
+    </PopoverTrigger>
   );
 }

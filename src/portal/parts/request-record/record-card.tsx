@@ -4,7 +4,7 @@ import { useId, useReducer } from "react";
 import type { ReactNode } from "react";
 
 import { ChevronRight, Phone, PhoneOff, X } from "@/design/icons";
-import { PlainButton } from "@/design/ui/button";
+import { Button, PlainButton } from "@/design/ui/button";
 import { DayCalendar } from "@/design/ui/calendar-pickers";
 import { Label } from "@/design/ui/label";
 import { RadioGroup, Radio } from "@/design/ui/radio-group";
@@ -31,27 +31,29 @@ import {
   needsDay,
 } from "./record-card-model";
 import type { CardAnswer, CardDraft, CardEvent, CardReadout } from "./record-card-model";
+import { messageLabel } from "./record-sections";
 import { useRecordCommit } from "./use-record-commit";
+import { useRecordRead } from "./use-record-read";
+import type { RecordRead } from "./use-record-read";
 
 import "./request-record.css";
 import "@/portal/parts/booking/booking.css";
 
-/* ---- The record card: the calendar is the surface ----
-   A date picker with presets, in the portal's words: the calendar fills
-   the card, six weeks tall, never scrolling, with a radio group beside it
-   for what happened and a strip
-   along the month's lower edge for the second question and its answer. A
-   contact answer puts Call again and No call there; the right of the strip
-   reads back what Save records. A booking hands the column to the booking
-   calendar (parts/booking/). The
-   calendar opens blank — no presumed day, no today fill — and shows only
-   the day staff click, in either order. Nothing is recorded until Save,
-   as nothing is filtered until Apply. One footer spans both columns: the
-   way into the full record, and Save (Figma Ypf9ohpRcGWF5C9T9bSvWW,
-   section 03). Under the sidebar breakpoint the column stacks above the
-   month and the card scrolls with the footer pinned along its lower edge.
-   The rules live in record-card-model.ts, the save in
-   use-record-commit.ts. */
+/* ---- The record card: read, call, record ----
+   One surface for the whole call. The column says who is asking and how to
+   reach them, then asks what happened. Beside it the card first shows what
+   the call is about, the request's own words and the latest staff note,
+   read as the card opens, so nobody has to open a second surface to learn
+   why the patient wants to be seen. The month takes that place only once
+   an answer needs a day: a contact answer's call-back, or a booking, which
+   hands the column to the booking calendar (parts/booking/). A strip along
+   the lower edge holds the second question and reads back what Save
+   records. Nothing is recorded until Save. One footer spans both columns:
+   the way into the full record, and Save (Figma Ypf9ohpRcGWF5C9T9bSvWW,
+   section 03). The card keeps one height in every state. Under the sidebar
+   breakpoint the column stacks above the rest and the card scrolls with
+   the footer pinned along its lower edge. The rules live in
+   record-card-model.ts, the save in use-record-commit.ts. */
 
 /* The answers: a radio group, one whole-row label per answer,
    the closing row ruled off beneath the others. */
@@ -149,40 +151,113 @@ function StripReadout({ readout }: Readonly<{ readout: Readonly<CardReadout> | n
   );
 }
 
-/* The month and strip for everything but a booking: the day Save
-   records. No day to pick — nothing chosen
-   yet, No call, or a close — leaves the calendar in place but quiet, and
-   shows no day, so a day that is not a plan never reads as one. */
+/* What the call is about, in the place the month takes once a day is
+   needed. The header already carries what the list knows, so a slow or
+   failed read never hides the number. */
+function RecordContext({ read }: Readonly<{ read: RecordRead }>) {
+  const messageId = useId();
+  const noteId = useId();
+  if (read.loaded === null) {
+    if (read.outcome === null) {
+      return (
+        <div className="wgi-record-context" role="status">
+          <span className="sr-only">Loading the request</span>
+          <i data-stands-for="label" />
+          <i />
+          <i />
+          <i data-stands-for="short" />
+        </div>
+      );
+    }
+    const gone = read.outcome.kind === "gone";
+    return (
+      <div className="wgi-record-context" role="alert">
+        <p className="wgi-record-context-none">
+          {gone ? "This request no longer exists." : "The request couldn’t be read."}
+        </p>
+        {gone ? null : (
+          <Button type="button" variant="outline" size="sm" onClick={read.retry}>
+            Try again
+          </Button>
+        )}
+      </div>
+    );
+  }
+  const { record, sections } = read.loaded;
+  const message = record.message?.trim() ?? "";
+  const note = sections.latestNote;
+  return (
+    <div className="wgi-record-context">
+      <section aria-labelledby={messageId}>
+        <h3 id={messageId} className="wgi-record-context-label">
+          {messageLabel(record)}
+        </h3>
+        {message === "" ? (
+          <p className="wgi-record-context-none">None</p>
+        ) : (
+          <blockquote className="wgi-record-context-quote" data-ui-redact="patient-message">
+            {message}
+          </blockquote>
+        )}
+      </section>
+      {note === null ? null : (
+        <section aria-labelledby={noteId}>
+          <h3 id={noteId} className="wgi-record-context-label">
+            Latest note
+          </h3>
+          <figure className="wgi-record-context-note">
+            <p data-ui-redact="staff-note">{note.text}</p>
+            <figcaption>{note.byline}</figcaption>
+          </figure>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/* The column beside the answers for everything but a booking. Until an
+   answer needs a day it is what the request says; a contact answer that
+   means to call again turns it into the month, to pick the day Save
+   records. The strip is one height in every state, so the card never jumps. */
 function DayMain({
   draft,
   today,
   locked,
+  read,
   dispatch,
 }: Readonly<{
   draft: Readonly<CardDraft>;
   today: string;
   locked: boolean;
+  read: RecordRead;
   dispatch: (event: Readonly<CardEvent>) => void;
 }>) {
-  const idle = !needsDay(draft);
+  const readout = cardReadoutFor(draft, today);
   return (
     <div className="wgi-record-main" data-tour="home-card-booking">
-      <div className="wgi-record-cal" data-idle={idle || undefined}>
-        <DayCalendar
-          className="wgi-editor-cal"
-          day={idle ? "" : draft.day}
-          today={today}
-          max={practiceLocalDay(dayHorizon(draft.answer))}
-          disabled={locked || idle}
-          onChange={(day) => {
-            dispatch({ type: "day", day });
-          }}
-        />
-      </div>
-      {/* One strip tall in every state, so the card never jumps. */}
-      <div className="wgi-record-strip">
+      {needsDay(draft) ? (
+        <div className="wgi-record-cal">
+          <DayCalendar
+            className="wgi-editor-cal"
+            day={draft.day}
+            today={today}
+            max={practiceLocalDay(dayHorizon(draft.answer))}
+            disabled={locked}
+            onChange={(day) => {
+              dispatch({ type: "day", day });
+            }}
+          />
+        </div>
+      ) : (
+        <RecordContext read={read} />
+      )}
+      {/* The strip keeps its height while it has nothing to say, and draws no rule then. */}
+      <div
+        className="wgi-record-strip"
+        data-empty={(!isContact(draft.answer) && readout === null) || undefined}
+      >
         <StripControl draft={draft} locked={locked} dispatch={dispatch} />
-        <StripReadout readout={cardReadoutFor(draft, today)} />
+        <StripReadout readout={readout} />
       </div>
     </div>
   );
@@ -270,6 +345,8 @@ export function RecordCard({
     onSettled(line.id);
     onClose();
   });
+  /* What the request says, read as the card opens. */
+  const read = useRecordRead(line);
   const answer = draft.answer;
 
   /* Every request books against live openings. When no patient is linked
@@ -356,7 +433,7 @@ export function RecordCard({
           locked={locked}
         />
       ) : mode === "save" ? (
-        <DayMain draft={draft} today={today} locked={locked} dispatch={dispatch} />
+        <DayMain draft={draft} today={today} locked={locked} read={read} dispatch={dispatch} />
       ) : null}
 
       <RecordFoot fullOpen={fullOpen} onOpenFull={onOpenFull}>

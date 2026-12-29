@@ -24,11 +24,10 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
  * resizes the control. `readOnly` keeps the choice and still submits it (a
  * locked draft); `disabled` dims and drops it.
  *
- * Paper is an axis. `track` (default) is a bare slate-100 track holding a
- * white, hairline-stroked indicator, 44px tall to match the Input recipe
- * beside it. `glass` is the Schedule's view switch: a white capsule under a
- * navy-200 stroke, 42px tall, whose indicator is the applied filter pill's
- * navy glass.
+ * Paper is an axis with one value so far. `track` is a bare slate-100 track
+ * holding a white, hairline-stroked indicator, 44px tall to match the Input
+ * recipe beside it. A consumer whose row is shorter sets its own height, as
+ * the Schedule's view switch does in its toolbar.
  *
  * Motion is its own axis. `wgi` (default) slides the indicator on the fast
  * beat, and a second choice retargets from wherever it is; `none` moves it
@@ -48,8 +47,6 @@ const segmentedControlVariants = cva(
       paper: {
         /* A bare slate-100 track, 44px; only the indicator carries a stroke. */
         track: "min-h-11 rounded-[0.5rem] bg-slate-100",
-        /* A white capsule under a navy-200 stroke, 42px. */
-        glass: "min-h-[2.625rem] rounded-full border border-navy-200 bg-white",
       },
       motion: {
         /* The fast beat for the indicator and the ink. */
@@ -86,7 +83,6 @@ const segmentVariants = cva(
     variants: {
       paper: {
         track: "rounded-[0.375rem] px-1",
-        glass: "min-h-8 rounded-full px-4",
       },
     },
     defaultVariants: { paper: "track" },
@@ -105,8 +101,6 @@ const indicatorVariants = cva(
       paper: {
         track:
           "rounded-[0.375rem] border border-slate-200 bg-white shadow-[0_1px_2px_rgb(27_42_58/0.12)]",
-        glass:
-          "rounded-full border-[1.2px] border-navy-800 bg-linear-to-b from-navy-50 to-navy-100 shadow-[inset_0_1px_0_rgb(255_255_255/0.8)]",
       },
     },
     defaultVariants: { paper: "track" },

@@ -77,6 +77,8 @@ export function LineRow({
 }>) {
   const rowRef = useRef<HTMLTableRowElement>(null);
   const tourStep = useTourStep();
+  /* The tour's tips about the card are about this row's card. */
+  const touring = tour === undefined ? null : tourStep;
   const [side, setSide] = useState<"top" | "bottom">("bottom");
   /* Staff work at a desk with a phone in hand: the number is text to read
     and copy (one click selects all of it), not a link that would open a
@@ -188,12 +190,14 @@ export function LineRow({
             collisionPadding={8}
             /* While the tour explains this card, its tip keeps focus. */
             initialFocus={
-              tour !== undefined && (tourStep === "log-the-call" || tourStep === "book-from-card")
-                ? "none"
-                : "auto"
+              touring === "log-the-call" || touring === "book-from-card" ? "none" : "auto"
             }
           >
             <RecordCard
+              /* The tour's booking tip is about the month of open days, so
+                 the card it points at opens on that month. */
+              key={touring === "book-from-card" ? "booking" : "card"}
+              answer={touring === "book-from-card" ? "booked" : null}
               line={line}
               fullOpen={fullOpen}
               onClose={() => {

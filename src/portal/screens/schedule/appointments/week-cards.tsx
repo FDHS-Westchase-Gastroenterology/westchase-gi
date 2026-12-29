@@ -2,11 +2,12 @@
 
 import type { PopoverController } from "@/design/ui/controllers";
 import { Popover, PopoverArrow, PopoverContent } from "@/design/ui/popover";
+import { NARROW_QUERY, useMediaQuery } from "@/design/use-media-query";
 import type {
   AppointmentCell,
   WeekOpenCell,
 } from "@/portal/screens/schedule/grid/schedule-week-model";
-import { useSchedulePeople } from "@/portal/screens/schedule/search/schedule-people";
+import { useSchedulePeople } from "@/portal/screens/schedule/records/schedule-people";
 
 import { AppointmentCard } from "./week-appointment-card";
 import { useUndoLanded } from "./week-card-parts";
@@ -34,52 +35,49 @@ import "@/portal/screens/schedule/week/schedule-week.css";
      Book.
 
    A command that lands closes the card, the portal toast confirms it and
-   the week re-reads; one that fails keeps the card open and says why. */
+   the week re-reads; one that fails keeps the card open and says why.
+
+   A phone has no room beside a cell, where the card ran off the screen: there
+   it opens under the cell, or over it, and scrolls inside what the window
+   leaves (schedule-week.css). */
 
 export type WeekCardPayload =
-  | { readonly kind: "appointment"; readonly cell: Pick<AppointmentCell, "id" | "name"> }
+  | {
+      readonly kind: "appointment";
+      readonly cell: Pick<AppointmentCell, "id" | "name">;
+      /** Opens the card ready to move the visit, when something sent staff here to do that. */
+      readonly face?: "reschedule";
+    }
   | { readonly kind: "open"; readonly cell: WeekOpenCell };
 
 /** The one card a view's cells share, opened on a cell through `card`. */
-export function WeekCardPopover({
-  card,
-  rescheduling = null,
-  onClosed,
-}: Readonly<{
-  card: PopoverController<WeekCardPayload>;
-  /** The appointment whose card opens on its Reschedule face. */
-  rescheduling?: string | null;
-  onClosed?: () => void;
-}>) {
+export function WeekCardPopover({ card }: Readonly<{ card: PopoverController<WeekCardPayload> }>) {
   const { openRecord } = useSchedulePeople();
   const landed = useUndoLanded();
+  const narrow = useMediaQuery(NARROW_QUERY);
   const onDone: DoneHandler = (change, said) => {
     card.close();
     landed(change, said);
   };
   return (
-    <Popover
-      controller={card}
-      onOpenChange={(open) => {
-        if (!open) onClosed?.();
-      }}
-    >
+    <Popover controller={card}>
       <PopoverContent<WeekCardPayload>
         className="wgi-week-card"
         paint="card"
-        side="right"
-        sideOffset={10}
+        side={narrow ? "bottom" : "right"}
+        sideOffset={narrow ? 6 : 10}
         arrowPadding={14}
       >
         {({ payload }) =>
           payload === undefined ? null : (
             <>
-              <PopoverArrow />
+              {/* A card that scrolls would cut its arrow. */}
+              {narrow ? null : <PopoverArrow />}
               {payload.kind === "appointment" ? (
                 <AppointmentCard
-                  key={payload.cell.id}
+                  key={`${payload.cell.id}:${payload.face ?? "details"}`}
                   cell={payload.cell}
-                  face={payload.cell.id === rescheduling ? "reschedule" : undefined}
+                  face={payload.face}
                   onDone={onDone}
                   onOpenRecord={(patient, appointmentId, keyed) => {
                     card.close();

@@ -205,10 +205,7 @@ export function StaffScreen({
         title="Staff access"
         action={canEdit ? { href: "?invite=1", label: "Invite", tour: "staff-invite" } : undefined}
       />
-      <div data-testid="staff-manager" className="wgi-settings mt-6 flex flex-col gap-4">
-        <p className="text-[0.875rem] leading-5 text-(--wgi-muted-ink)">
-          Everyone who can sign in to the staff portal, and what their role lets them do.
-        </p>
+      <div data-testid="staff-manager" className="wgi-settings flex flex-col gap-4">
         {fallback === null ? null : (
           <section
             data-testid="invite-fallback-panel"

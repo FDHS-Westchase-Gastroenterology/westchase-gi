@@ -18,9 +18,11 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/fie
 import { Input } from "@/design/ui/input";
 import { PortalDialogContent, PortalQuestionContent } from "@/portal/parts/shell/portal-dialog";
 
-/* Settings window modals and form controls: plain modals (`FormDialog`,
-   `ConfirmDialog`), glass sheets (`SettingsSheet`, `EditorSheet`), inline
-   notice (`SettingsError`), and labeled text inputs (`TextField`).
+/* Settings' dialogs and form controls, all on the portal's one dialog
+   (portal-workbench.css): a short form (`FormDialog`), a question
+   (`ConfirmDialog`), a sheet that edits one thing (`SettingsSheet`,
+   `EditorSheet`), an inline notice (`SettingsError`), and labeled text
+   inputs (`TextField`).
 
    A screen mounts one to open it. Closed by its own buttons or Escape it
    animates away first and then says so through `onClose`, which unmounts
@@ -80,9 +82,9 @@ function ModalForm({
   busy,
   onClose,
   onSubmit,
-  glass = false,
+  sheet = false,
   children,
-}: ModalFormProps & Readonly<{ className?: string | undefined; glass?: boolean }>) {
+}: ModalFormProps & Readonly<{ className?: string | undefined; sheet?: boolean }>) {
   const [open, setOpen] = useState(true);
   return (
     <Dialog
@@ -95,15 +97,14 @@ function ModalForm({
       }}
     >
       <PortalDialogContent
-        glass={glass}
+        sheet={sheet}
         data-testid={testId}
         className={className}
         initialFocus="[data-initial-focus]"
       >
         {/* react-doctor-disable-next-line react-doctor/no-prevent-default -- a form action would reset the fields while the save is under way */}
         <form
-          className="contents"
-          noValidate={!glass}
+          noValidate={!sheet}
           onSubmit={(event) => {
             event.preventDefault();
             onSubmit();
@@ -126,19 +127,12 @@ export function FormDialog({
   const { busy } = modal;
   return (
     <ModalForm {...modal}>
-      <div className="portal-confirm-dialog-body">
-        <div className="portal-confirm-dialog-heading">
-          <div>
-            <DialogTitle className="portal-confirm-dialog-title">{title}</DialogTitle>
-            <DialogDescription className="settings-dialog-lead">{lead}</DialogDescription>
-          </div>
-          <DialogClose disabled={busy} className="portal-confirm-dialog-close">
-            Close
-          </DialogClose>
-        </div>
-        {children}
+      <div className="portal-dialog-header">
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription>{lead}</DialogDescription>
       </div>
-      <div className="portal-confirm-dialog-actions">
+      <div className="portal-dialog-body">{children}</div>
+      <div className="portal-dialog-footer">
         <DialogClose disabled={busy} render={<Button variant="outline" />}>
           Cancel
         </DialogClose>
@@ -198,23 +192,20 @@ export function ConfirmDialog({
       }}
     >
       <PortalQuestionContent data-testid={testId}>
-        <div className="portal-confirm-dialog-body">
-          <div className="portal-confirm-dialog-heading">
-            <AlertDialogTitle className="portal-confirm-dialog-title">{title}</AlertDialogTitle>
-            <AlertDialogClose className="portal-confirm-dialog-close">Close</AlertDialogClose>
-          </div>
+        <div className="portal-dialog-header">
+          <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{children}</AlertDialogDescription>
           <SettingsError message={error} />
         </div>
-        <div className="portal-confirm-dialog-actions">
-          <AlertDialogClose data-initial-focus render={<Button />}>
+        <div className="portal-dialog-footer">
+          <AlertDialogClose data-initial-focus render={<Button variant="outline" />}>
             {keepLabel}
           </AlertDialogClose>
           <AlertDialogClose
             value="confirm"
             action={run}
             data-action="confirm"
-            className="portal-confirm-dialog-destructive min-h-11 data-disabled:opacity-60 data-pending:opacity-60"
+            className="portal-confirm-dialog-destructive data-disabled:opacity-60 data-pending:opacity-60"
           >
             {({ pending }) => (pending ? busyLabel : confirmLabel)}
           </AlertDialogClose>
@@ -236,12 +227,12 @@ export function SettingsSheet({
   ...modal
 }: SheetProps & Readonly<{ busy: boolean; onSubmit: () => void; footer: ReactNode }>) {
   return (
-    <ModalForm {...modal} glass>
-      <header className="wgi-glass-sheet-header">
+    <ModalForm {...modal} sheet>
+      <header className="portal-dialog-header">
         <DialogTitle>{title}</DialogTitle>
       </header>
-      <div className="wgi-glass-well wgi-settings">{children}</div>
-      <div className="portal-confirm-dialog-actions wgi-glass-footer">{footer}</div>
+      <div className="portal-dialog-body wgi-settings">{children}</div>
+      <div className="portal-dialog-footer">{footer}</div>
     </ModalForm>
   );
 }
@@ -289,24 +280,15 @@ export function EditorSheet({
       footer={
         <>
           {onBack === undefined ? (
-            <DialogClose
-              data-glass="secondary"
-              disabled={busy}
-              render={<Button variant="outline" />}
-            >
+            <DialogClose disabled={busy} render={<Button variant="outline" />}>
               Cancel
             </DialogClose>
           ) : (
-            <Button variant="outline" data-glass="secondary" disabled={busy} onClick={onBack}>
+            <Button variant="outline" disabled={busy} onClick={onBack}>
               Back
             </Button>
           )}
-          <Button
-            type="submit"
-            data-glass="primary"
-            disabled={!valid || busy}
-            aria-busy={busy || undefined}
-          >
+          <Button type="submit" disabled={!valid || busy} aria-busy={busy || undefined}>
             {busy ? busyLabel : submitLabel}
           </Button>
         </>

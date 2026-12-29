@@ -3,39 +3,38 @@
    scoped and unlayered, in the --wgi-* paints from wgi-paints.css. Hover is
    gated to fine pointers; every timing reads the motion registry. */
 
-/* ---- Header command ("Add provider", "Add type") ---- */
-
-/* The header sits outside .wgi-settings, so the command carries its own
-   glass recipe: a vertical fill from white to slate-50 with an inset stroke
-   (issue #332, section 2). */
-.wgi-settings-command {
-  display: inline-flex;
-  min-height: 2.5rem;
+/* ---- The page: title, a pane's command, and the panes ----
+   Settings is one page (settings/layout.tsx). A pane renders its one
+   primary command first, and `order` sets it on the title's line, where
+   every page keeps its command; the tabs run under both on a rule of their
+   own, and everything else a pane renders takes the full column. */
+.wgi-settings-page {
+  display: flex;
+  flex-flow: row wrap;
   align-items: center;
-  gap: 0.5rem;
-  border-radius: 9999px;
-  padding-inline: 1rem;
-  background: linear-gradient(#ffffff, var(--color-slate-50));
-  box-shadow: inset 0 0 0 1px var(--color-slate-300);
-  color: var(--color-navy-800);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  /* The fill is a gradient, which does not interpolate, so it changes at
-     once; the ring and the press ease. */
-  transition:
-    box-shadow var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+  gap: 0 var(--ps-4);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .wgi-settings-command:hover {
-    background: linear-gradient(var(--color-slate-50), var(--color-slate-100));
-    box-shadow: inset 0 0 0 1px var(--color-slate-400);
-  }
+.wgi-settings-page > * {
+  order: 3;
+  min-width: 0;
+  flex: 0 0 100%;
 }
 
-.wgi-settings-command:active {
-  background: linear-gradient(var(--color-slate-100), var(--color-slate-200));
+.wgi-settings-page > .portal-page-head {
+  order: 0;
+  flex: 1 1 0;
+}
+
+.wgi-settings-page > .wgi-settings-action {
+  order: 1;
+  flex: none;
+}
+
+.wgi-settings-page > .wgi-settings-tabs {
+  order: 2;
+  margin-block: var(--ps-2) var(--ps-6);
+  box-shadow: inset 0 -1px 0 var(--color-line);
 }
 
 /* ---- List and detail ---- */
@@ -122,6 +121,15 @@
   padding: 1.75rem 2rem;
 }
 
+/* Who the provider is, then what the page can do to them. Where the name
+   would be cut short, the controls take a line of their own. */
+.settings-provider-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
 .settings-section-title {
   color: var(--wgi-name-ink);
   font-size: 0.9375rem;
@@ -202,7 +210,7 @@
 
 /* ---- Edit hours sheet ---- */
 
-.wgi-glass-sheet.settings-hours-editor {
+.portal-dialog-sheet.settings-hours-editor {
   width: min(94vw, 44rem);
 }
 
@@ -410,6 +418,20 @@
   overflow-y: auto;
 }
 
+/* A month in Settings is 19rem wide, a day a seventh of it: a finger's
+   width. Left to its own size it was 28px days and a blank third of its
+   popover; left to its container's, in the hours dialog, 92px days. In the
+   popover it runs edge to edge, in line with the title and the fields. */
+.settings-span-calendar {
+  --cell-size: 2.5rem;
+  max-width: 19rem;
+}
+
+.settings-time-off-popover .settings-span-calendar {
+  width: 100%;
+  padding: 0;
+}
+
 .settings-time-off-popover .is-off > [data-slot="calendar-day-face"] {
   background: var(--color-slate-100);
   color: var(--wgi-muted-ink);
@@ -581,8 +603,37 @@
   justify-content: center;
 }
 
-/* The grip and the menu show on the row's hover or focus; on touch they
-   always show, since there is no hover to find them by. */
+/* The type's icon, name and line. For an admin it is a button that opens
+   the editor, as wide as its column. */
+.settings-type-face {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 1rem;
+  align-self: stretch;
+  text-align: start;
+}
+
+button.settings-type-face {
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.settings-type-face:hover .settings-type-name {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+}
+
+button.settings-type-face:focus-visible {
+  outline: 2px solid var(--color-teal-700);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+/* The grip shows on the row's hover or focus; on touch it always shows,
+   since there is no hover to find it by. The menu is always there. */
 .settings-type-grip {
   display: inline-flex;
   width: 1.75rem;
@@ -613,17 +664,13 @@
     background: #ffffff;
   }
 
-  .settings-type-row .settings-type-grip,
-  .settings-type-row .settings-row-more {
+  .settings-type-row .settings-type-grip {
     opacity: 0;
   }
 
   .settings-type-row:hover .settings-type-grip,
-  .settings-type-row:hover .settings-row-more,
   .settings-type-row:focus-within .settings-type-grip,
-  .settings-type-row:focus-within .settings-row-more,
-  .settings-type-row[data-moving] .settings-type-grip,
-  .settings-type-row .settings-row-more[data-open] {
+  .settings-type-row[data-moving] .settings-type-grip {
     opacity: 1;
   }
 }
@@ -722,8 +769,9 @@
 /* ---- Locations ---- */
 
 .settings-locations {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
   gap: 1rem;
 }
 
@@ -815,64 +863,77 @@
   }
 }
 
+/* A row of the card: what it is on the left, in a column every row shares,
+   and what it says beside it, read from the left like the label. */
 .settings-location-row {
-  display: flex;
+  display: grid;
   min-height: 3rem;
-  align-items: center;
-  gap: 0.75rem;
+  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.25rem 0.75rem;
   border-top: 1px solid var(--wgi-rule);
-  padding: 0.5rem 1.25rem;
+  padding: 0.75rem 1.25rem;
   font-size: 0.875rem;
+  line-height: 1.5rem;
 }
 
 .settings-location-label {
-  flex: 0 0 auto;
-  margin-inline-end: auto;
   color: var(--wgi-muted-ink);
 }
 
 .settings-location-value {
+  min-width: 0;
   color: var(--wgi-name-ink);
   font-weight: 600;
-  text-align: end;
 }
 
-.settings-location-avatar {
-  display: inline-flex;
-  width: 1.75rem;
-  height: 1.75rem;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid #ffffff;
-  border-radius: 9999px;
-  background: var(--color-navy-100);
-  color: var(--color-navy-800);
-  font-size: 0.625rem;
-  font-weight: 700;
+/* Who works here: each provider a line of their own, with their days. */
+.settings-location-people {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.125rem;
 }
 
-.settings-location-avatar + .settings-location-avatar {
-  margin-inline-start: -0.375rem;
+.settings-location-people > li {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 0.5rem;
+  color: var(--wgi-name-ink);
+  font-weight: 600;
 }
 
+.settings-location-people > li > span {
+  color: var(--wgi-muted-ink);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+/* Closed days: each run a chip of its own, wrapping as chips do. */
 .settings-closures {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  color: var(--wgi-name-ink);
-  font-weight: 600;
+  gap: 0.375rem;
 }
 
-.settings-closures > li + li::before {
-  padding-inline: 0.25rem;
-  color: var(--wgi-muted-ink);
-  content: "·";
+.settings-closure {
+  display: inline-flex;
+  min-height: 1.75rem;
+  align-items: center;
+  border-radius: 6px;
+  background: var(--color-slate-100);
+  padding-inline: 0.5rem;
+  color: var(--wgi-name-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 button.settings-closure {
-  border-radius: 6px;
-  padding-inline: 0.125rem;
-  font-weight: 600;
+  cursor: pointer;
   transition: background-color var(--motion-micro-duration) var(--motion-exit);
 }
 
@@ -889,12 +950,12 @@ button.settings-closure {
 
 @media (hover: hover) and (pointer: fine) {
   button.settings-closure:hover {
-    background: var(--wgi-hover);
+    background: var(--color-slate-200);
   }
 }
 
 /* The office editor: the address on one line, then a row per weekday. */
-.wgi-glass-sheet.settings-location-editor {
+.portal-dialog-sheet.settings-location-editor {
   width: min(92vw, 36rem);
   max-height: min(92dvh, 52rem);
 }
@@ -1048,13 +1109,6 @@ button.settings-closure {
   .settings-role-pill.is-menu[data-open] {
     background: var(--color-slate-200);
   }
-}
-
-.settings-dialog-lead {
-  margin-top: 0.25rem;
-  color: var(--wgi-muted-ink);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
 }
 
 .settings-empty {
@@ -1311,7 +1365,6 @@ button.settings-closure:active,
 }
 
 /* Shared teal focus rings across Settings controls (outer, inset, tight). */
-.wgi-settings-command:focus-visible,
 .settings-icon-choice:focus-visible,
 .settings-role-pill.is-menu:focus-visible,
 a.settings-software-link:focus-visible {
@@ -1333,4 +1386,111 @@ a.settings-software-link:focus-visible {
 button.settings-closure:focus-visible {
   outline: 2px solid var(--color-teal-700);
   outline-offset: 1px;
+}
+
+/* ---- A phone ----
+   Settings holds the same things at 390px that it does at 1440. The
+   providers' list becomes a row to choose from above the provider it shows,
+   a table's row becomes a card that keeps its menu, and a week's bar gives
+   its room to the hours in words. */
+@media (max-width: 47.99rem) {
+  .settings-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-list {
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--wgi-rule);
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .settings-list-row {
+    flex: none;
+    scroll-snap-align: start;
+  }
+
+  .settings-list-label {
+    display: none;
+  }
+
+  .settings-detail {
+    padding: 1.25rem 1rem;
+  }
+
+  .settings-week {
+    grid-template-columns: 3rem minmax(0, 1fr);
+  }
+
+  .settings-week-track {
+    display: none;
+  }
+
+  /* An office's row says what it is on a line of its own. */
+  .settings-location-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .settings-location-label {
+    grid-column: 1 / -1;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+  }
+
+  .settings-table-head,
+  .settings-types-head {
+    display: none;
+  }
+
+  .settings-staff .settings-table-row {
+    grid-template-columns: auto minmax(0, 1fr) 2rem;
+    grid-template-areas:
+      "who who more"
+      "role seen seen";
+    row-gap: 0.5rem;
+    padding-block: 0.875rem;
+  }
+
+  .settings-staff .settings-table-row > :nth-child(1) {
+    grid-area: who;
+  }
+
+  .settings-staff .settings-table-row > :nth-child(2) {
+    grid-area: role;
+    margin-inline-start: 3rem;
+  }
+
+  .settings-staff .settings-table-row > :nth-child(3) {
+    grid-area: seen;
+    justify-self: end;
+  }
+
+  .settings-staff .settings-table-row > :nth-child(4) {
+    grid-area: more;
+  }
+
+  .settings-recipients {
+    --table-columns: minmax(0, 1fr) auto 2rem;
+  }
+
+  /* A type keeps its name, its switch and its menu; who sees it is in its editor. */
+  .settings-types {
+    --types-columns: 2.25rem minmax(0, 1fr) 0 auto 2rem;
+  }
+
+  .settings-types-head,
+  .settings-type-row {
+    padding-inline-end: 0.75rem;
+  }
+
+  .settings-type-row > :nth-child(3) {
+    display: none;
+  }
+  /* The calendar opens over its trigger or under it (date-span-popover.tsx),
+     never wider than the phone. */
+  .settings-time-off-popover {
+    max-width: calc(100vw - 1.5rem);
+  }
 }

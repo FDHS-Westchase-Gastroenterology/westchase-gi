@@ -4,7 +4,6 @@ export default function PortalLoading() {
       <span className="sr-only">Loading the staff portal</span>
       <div className="portal-loading-heading" aria-hidden="true">
         <span />
-        <i />
       </div>
       <div className="portal-loading-workbench" aria-hidden="true">
         <span />

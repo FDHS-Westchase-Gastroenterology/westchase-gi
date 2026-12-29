@@ -17,25 +17,25 @@ import {
   DialogContent,
 } from "@/design/ui/dialog";
 
-/* The portal's one modal grammar on the kit's dialogs (portal-workbench.css):
-   the dim, and the paper or glass that rises over it. */
+/* The portal's one dialog on the kit's dialogs (portal-workbench.css): the
+   dim, and the paper that rises over it. */
 
 const DIM = "portal-dialog-backdrop";
 
-/** A dialog's dim and its paper; `glass` is the frosted sheet with the lighter dim. */
+/** A dialog's dim and its paper; a `sheet` is wide enough for a form or a list. */
 export function PortalDialogContent<Payload = unknown>({
   className,
-  glass = false,
+  sheet = false,
   ...props
 }: Omit<ComponentProps<typeof DialogContent<Payload>>, "className"> & {
   className?: string | undefined;
-  glass?: boolean;
+  sheet?: boolean;
 }) {
   return (
     <>
-      <DialogBackdrop className={cn(DIM, glass && "wgi-glass-backdrop")} />
+      <DialogBackdrop className={DIM} />
       <DialogContent<Payload>
-        className={cn("portal-confirm-dialog", glass && "wgi-glass-sheet", className)}
+        className={cn("portal-confirm-dialog", sheet && "portal-dialog-sheet", className)}
         {...props}
       />
     </>
@@ -68,20 +68,15 @@ export function PortalQuestions() {
       <PortalQuestionContent<Question>>
         {({ payload }) => (
           <>
-            <div className="portal-confirm-dialog-body" data-testid={payload?.testId}>
-              <AlertDialogTitle className="portal-confirm-dialog-title">
-                {payload?.title}
-              </AlertDialogTitle>
+            <div className="portal-dialog-header" data-testid={payload?.testId}>
+              <AlertDialogTitle>{payload?.title}</AlertDialogTitle>
               <AlertDialogDescription>{payload?.description}</AlertDialogDescription>
             </div>
-            <div className="portal-confirm-dialog-actions">
-              <AlertDialogClose data-initial-focus render={<Button />}>
+            <div className="portal-dialog-footer">
+              <AlertDialogClose data-initial-focus render={<Button variant="outline" />}>
                 {payload?.keepLabel}
               </AlertDialogClose>
-              <AlertDialogClose
-                value="confirm"
-                className="portal-confirm-dialog-destructive min-h-11"
-              >
+              <AlertDialogClose value="confirm" className="portal-confirm-dialog-destructive">
                 {payload?.confirmLabel}
               </AlertDialogClose>
             </div>

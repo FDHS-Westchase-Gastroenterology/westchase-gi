@@ -61,8 +61,12 @@ function tipLines({ payload }: Readonly<{ payload: TipPayload | undefined }>) {
 /** The Schedule before the practice has a provider to show. */
 export function ScheduleEmpty() {
   return (
-    <section className="wgi-schedule">
-      <h1 className="wgi-schedule-title">Schedule</h1>
+    <section className="portal-page wgi-schedule">
+      <header className="portal-page-head">
+        <h1 className="portal-page-title" tabIndex={-1}>
+          Schedule
+        </h1>
+      </header>
       <p className="wgi-schedule-message">No providers yet.</p>
     </section>
   );
@@ -83,7 +87,11 @@ export function ScheduleWeekView({
   const grid: Grid = { view, baseId, tip, band, level, card };
 
   return (
-    <section className="wgi-schedule wgi-week" aria-labelledby={titleId} {...pendingSection}>
+    <section
+      className="portal-page wgi-schedule wgi-week"
+      aria-labelledby={titleId}
+      {...pendingSection}
+    >
       <WeekHeader view={view} catalog={catalog} titleId={titleId} />
       <WeekGrid grid={grid} />
       <Tooltip controller={tip}>
@@ -121,10 +129,10 @@ function WeekHeader({
   const router = useRouter();
 
   return (
-    <header className="wgi-schedule-head">
-      <div className="wgi-schedule-nav wgi-week-nav">
+    <header className="portal-page-head wgi-schedule-head">
+      <div className="portal-page-heading wgi-schedule-nav wgi-week-nav">
         <div className="wgi-week-heading">
-          <h1 id={titleId} className="wgi-schedule-title">
+          <h1 id={titleId} className="portal-page-title wgi-schedule-title" tabIndex={-1}>
             <WeekProviderMenu
               view={view}
               catalog={catalog}

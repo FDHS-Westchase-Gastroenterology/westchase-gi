@@ -5,10 +5,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { Printer } from "@/design/icons";
 import { useOutputGuard } from "@/design/output-feedback";
 import { Button } from "@/design/ui/button";
-import {
-  PortalFeedbackMessage,
-  usePortalFeedback,
-} from "@/portal/parts/shell/feedback/portal-feedback";
+import { usePortalFeedback } from "@/portal/parts/shell/feedback/portal-feedback";
 
 async function afterNextPaint(): Promise<void> {
   return new Promise((resolve) => {
@@ -20,10 +17,9 @@ async function afterNextPaint(): Promise<void> {
   });
 }
 
-export function PrintPacketControls({
-  autoStart,
-  count,
-}: Readonly<{ autoStart: boolean; count: number }>) {
+/** The packet page's one command. With `autoStart` the print dialog opens once the pages have
+    painted; the button prints again. */
+export function PrintPacketControls({ autoStart }: Readonly<{ autoStart: boolean }>) {
   const started = useRef(false);
   const { publish } = usePortalFeedback();
   const { begin, locked } = useOutputGuard({ releaseOnAfterPrint: true });
@@ -63,23 +59,16 @@ export function PrintPacketControls({
   }, [autoStart, printPacket]);
 
   return (
-    <div className="portal-print-controls print-hide">
-      <Button
-        type="button"
-        aria-disabled={locked || undefined}
-        onClick={() => {
-          printPacket();
-        }}
-        className="aria-disabled:pointer-events-none aria-disabled:opacity-60"
-      >
-        <Printer className="h-[1.05rem] w-[1.05rem]" />
-        Print {count} {count === 1 ? "request" : "requests"}
-      </Button>
-      <PortalFeedbackMessage source="print-packet" testId="print-packet-feedback" />
-      <p>
-        Printing creates a paper copy only. It does not mark any appointment request as contacted or
-        assign it to a staff member.
-      </p>
-    </div>
+    <Button
+      type="button"
+      aria-disabled={locked || undefined}
+      onClick={() => {
+        printPacket();
+      }}
+      className="portal-command aria-disabled:pointer-events-none aria-disabled:opacity-60"
+    >
+      <Printer data-icon="inline-start" />
+      Print
+    </Button>
   );
 }

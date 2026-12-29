@@ -5,6 +5,7 @@ import { cn } from "cn";
 import { useRouter } from "next/navigation";
 
 import { GripVertical } from "@/design/icons";
+import { PlainButton } from "@/design/ui/button";
 import { confirm } from "@/design/ui/confirm";
 import { ReorderHandle, ReorderItem, ReorderList } from "@/design/ui/reorder-list";
 import { Switch } from "@/design/ui/switch";
@@ -33,10 +34,10 @@ import "@/portal/screens/settings/settings.css";
    providers who see it. An admin adds one from the header. A row's grip
    reorders it, by drag or from the keyboard (Space picks it up, the arrows
    move it, Space drops it, Escape puts it back); the switch turns a type off
-   for new bookings while the appointments already made keep it; the •••
-   menu edits it, or deletes one no appointment has used. Every change
-   applies as it is made and confirms in the Undo toast. Staff read the
-   list; admins change it. */
+   for new bookings while the appointments already made keep it; the type
+   itself opens its editor, and the ••• menu deletes one no appointment has
+   used. Every change applies as it is made and confirms in the Undo toast.
+   Staff read the list; admins change it. */
 
 const AVATAR_CAP = 4;
 
@@ -160,7 +161,7 @@ export function AppointmentTypesScreen({
         title="Appointment types"
         action={canEdit ? { href: "?add=1", label: "Add type" } : undefined}
       />
-      <div className="wgi-settings mt-6 flex flex-col gap-4">
+      <div className="wgi-settings flex flex-col gap-4">
         <BookingIntervalBand practice={settings.practice} canEdit={canEdit} send={send} />
         <div className="settings-types" data-tour="appointment-types">
           <div aria-hidden="true" className="settings-types-head">
@@ -285,17 +286,7 @@ function TypeRow({
           </ReorderHandle>
         ) : null}
       </span>
-      <span className="flex min-w-0 items-center gap-4">
-        <span aria-hidden="true" className="settings-type-tile">
-          <TypeIcon icon={type.icon} className="size-[1.125rem]" />
-        </span>
-        <span className="min-w-0">
-          <span className="settings-type-name block truncate">{type.name}</span>
-          <span className="block truncate text-[0.8125rem] leading-[1.125rem] text-(--wgi-muted-ink)">
-            {line}
-          </span>
-        </span>
-      </span>
+      <TypeFace type={type} line={line} onEdit={canEdit ? edit : undefined} />
       <span className="flex min-w-0 items-center gap-2.5">
         {seenBy.length === 0 ? null : (
           <span aria-hidden="true" className="flex shrink-0">
@@ -325,16 +316,49 @@ function TypeRow({
         />
       </span>
       <span className="flex items-center justify-center">
-        {canEdit ? (
+        {/* The menu holds only what the row itself cannot do. A type an
+            appointment has used cannot be deleted, so it has none. */}
+        {canEdit && !type.used ? (
           <MoreMenu
             label={`More for ${type.name}`}
-            items={[
-              { label: "Edit", onSelect: edit },
-              ...(type.used ? [] : [{ label: "Delete", onSelect: onDelete }]),
-            ]}
+            items={[{ label: "Delete…", onSelect: onDelete }]}
           />
         ) : null}
       </span>
     </ReorderItem>
+  );
+}
+
+/* The type as the row shows it. For an admin it is the way into the editor:
+   the row's own name is the control, so editing is not behind a menu that
+   only a resting pointer reveals. */
+function TypeFace({
+  type,
+  line,
+  onEdit,
+}: Readonly<{ type: SettingsType; line: string; onEdit: (() => void) | undefined }>) {
+  const face = (
+    <>
+      <span aria-hidden="true" className="settings-type-tile">
+        <TypeIcon icon={type.icon} className="size-[1.125rem]" />
+      </span>
+      <span className="min-w-0">
+        <span className="settings-type-name block truncate">{type.name}</span>
+        <span className="block truncate text-[0.8125rem] leading-[1.125rem] text-(--wgi-muted-ink)">
+          {line}
+        </span>
+      </span>
+    </>
+  );
+  if (onEdit === undefined) return <span className="settings-type-face">{face}</span>;
+  return (
+    <PlainButton
+      className="settings-type-face"
+      aria-label={`Edit ${type.name}`}
+      data-action="edit-type"
+      onClick={onEdit}
+    >
+      {face}
+    </PlainButton>
   );
 }

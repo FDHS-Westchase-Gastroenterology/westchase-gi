@@ -11,7 +11,7 @@ import type {
 } from "@/domains/scheduling/contract/settings-contracts";
 import { clockOf, shortName } from "@/domains/scheduling/hours";
 import { endMinute, practiceMinute, shortDate } from "@/platform/time/week-calendar";
-import { dayHref } from "@/portal/parts/shell/schedule-links";
+import { rescheduleHref } from "@/portal/parts/shell/schedule-links";
 
 import { appointmentCount } from "./settings-model";
 
@@ -19,8 +19,9 @@ import { appointmentCount } from "./settings-model";
    Settings read lists every upcoming appointment that its provider's hours,
    time off or a closed day no longer covers. Where it belongs (a provider's
    page, an office's card) one quiet line counts them, and its menu lists
-   each, linked to its day on the schedule to pick a new time. The line goes
-   away by itself once each has a new time. */
+   each, linked to its day on the schedule with its card already open on
+   Reschedule, so the next press picks the new time. The line goes away by
+   itself once each has a new time. */
 
 const REASON = {
   outside_hours: "Outside their hours",
@@ -54,7 +55,7 @@ export function NeedsNewTime({
           {entries.map((entry) => (
             <MenuItem
               key={entry.id}
-              render={<Link href={dayHref(entry.date)} />}
+              render={<Link href={rescheduleHref(entry.date, entry.id)} />}
               className="settings-needs-time-item"
             >
               <span className="flex min-w-0 flex-col">

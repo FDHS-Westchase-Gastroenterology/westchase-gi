@@ -10,12 +10,10 @@ import { PortalDialogContent } from "@/portal/parts/shell/portal-dialog";
 
 import { PrintSheetBody, PrintSheetUnavailable } from "./print-sheet-body";
 
-import "@/portal/parts/shell/header-commands.css";
 import "./print-requests.css";
 
-/* Print requests, opened from Home's header (issue #332, P1–P4). A modal
-   dialog wearing Home's glass (portal-workbench.css "Glass sheets") over
-   the dimmed line, the way Add request opens beside it. Its filters are its
+/* Print requests, opened from Home's header (issue #332, P1–P4). A sheet
+   (portal-workbench.css) over the dimmed line, the way Add request opens. Its filters are its
    own: every open starts from Home's filters exactly as the URL has them,
    and nothing the sheet changes reaches Home or survives the next open.
    Printing changes no status, so there is nothing to confirm or undo.
@@ -62,20 +60,20 @@ export function PrintRequestsSheet({
     >
       <DialogTrigger
         data-testid="home-print-requests"
-        render={<Button variant="outline" className="wgi-cmd" />}
+        render={<Button variant="outline" className="portal-command" />}
       >
         <Printer data-icon="inline-start" />
-        Print requests…
+        Print requests
       </DialogTrigger>
       <PortalDialogContent
-        glass
+        sheet
         className="wgi-print-sheet"
         data-testid="print-requests-sheet"
         /* Keys work the moment the sheet opens: focus lands on the
            highlighted row's box, not on Add filter. */
         initialFocus="[data-highlighted] button"
       >
-        <header className="wgi-glass-sheet-header">
+        <header className="portal-dialog-header">
           <DialogTitle>Print requests</DialogTitle>
           <DialogDescription>
             Filters here don&rsquo;t change Home, and printing changes no status.

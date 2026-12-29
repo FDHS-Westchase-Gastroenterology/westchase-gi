@@ -117,19 +117,16 @@ export function ResetRequestForm({
         >
           {RESET_REQUEST_MESSAGE}
         </p>
-        {sent.email ? (
-          <p className="mt-4 text-sm break-words text-[var(--color-ink)]">
-            Request entered for <strong data-testid="reset-request-email">{sent.email}</strong>.
-            This only repeats what you entered; it does not confirm an account or inbox delivery.
-          </p>
-        ) : null}
-        <div className="mt-4 space-y-2 text-sm text-[var(--color-muted-ink)]">
-          <p>Delivery can take a few minutes. Check your Inbox and Spam or Junk folders.</p>
-          <p>
-            The one-time link expires in one hour. Use the newest message if you requested more than
-            one.
-          </p>
-        </div>
+        {/* What was typed, said back as typed. It confirms neither an account nor a delivery, so
+            it says "asked", never "sent", and the link stays an "if". */}
+        <p className="mt-4 text-sm break-words text-[var(--color-muted-ink)]">
+          {sent.email ? (
+            <>
+              You asked for <strong data-testid="reset-request-email">{sent.email}</strong>.{" "}
+            </>
+          ) : null}
+          A link can take a few minutes; check Spam too. It works once, for an hour.
+        </p>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           <Button type="button" variant="outline" onClick={changeEmail} className="min-h-11 w-full">
@@ -142,10 +139,10 @@ export function ResetRequestForm({
             pending={pending}
           />
         </div>
-
+        {/* The way on when nothing arrives, and the one thing nobody should ask for. */}
         <p className="mt-5 text-sm text-[var(--color-muted-ink)]">
-          Still no message? Ask your portal administrator to confirm your expected staff email and
-          active status. They should never ask for your password or reset link.
+          No message? Ask your portal administrator to check your staff email and that your account
+          is active. They will never ask for your password or this link.
         </p>
         {backControl}
       </section>

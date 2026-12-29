@@ -38,8 +38,9 @@ type SearchParams = Record<string, string | string[] | undefined>;
    picks the month; anything the schedule cannot read falls back to the
    practice's current month. `?view=week` is one provider's week, or up to
    three side by side (issue #345). `?view=day&date=` is every provider
-   working one date (issue #351). A failed read throws to the portal's
-   error surface, never an empty grid. */
+   working one date (issue #351), and `&reschedule=` opens one of its
+   visits ready to move. A failed read throws to the portal's error
+   surface, never an empty grid. */
 export default async function SchedulePage({
   searchParams,
 }: Readonly<{ searchParams: Promise<SearchParams> }>) {
@@ -49,7 +50,13 @@ export default async function SchedulePage({
   if (params.view === "day") {
     const day = await readDay(session, parseDay(params.date) ?? practiceDate(new Date()));
     if (!day.ok) throw new Error("The schedule could not be read.");
-    return <ScheduleDayView view={scheduleDayFor(day)} admin={session.role === "admin"} />;
+    return (
+      <ScheduleDayView
+        view={scheduleDayFor(day)}
+        admin={session.role === "admin"}
+        reschedule={typeof params.reschedule === "string" ? params.reschedule : null}
+      />
+    );
   }
   const month = parseMonth(params.month) ?? practiceMonth(new Date());
   const summary = await readMonthSummary(session, month);

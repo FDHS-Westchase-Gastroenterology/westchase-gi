@@ -30,17 +30,49 @@
 
 /* ---------- The grid ---------- */
 
+/* The day fills the window. The page's column is as tall as the frame
+   leaves it, the surface takes what the header leaves of that, and a day
+   longer than the surface scrolls inside it under its pinned provider row.
+   Nothing here remembers how tall the header is. */
+.portal-content:has(> .wgi-dayview) {
+  display: flex;
+  height: calc(100dvh - var(--portal-header-height));
+  flex-direction: column;
+}
+
+@media (min-width: 60rem) {
+  .portal-content:has(> .wgi-dayview) {
+    height: calc(100dvh - 2rem);
+  }
+}
+
+.wgi-dayview {
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
 /* The foot row (hints, who is off) sits in the surface's bottom padding,
    under the last hour line. */
 .wgi-dayview-surface {
   position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1 1 0;
+  flex-direction: column;
 }
 
-/* A day longer than the window scrolls under its pinned provider row. */
 .wgi-dayview-scroll {
-  max-height: calc(100dvh - 208px);
+  min-height: 0;
+  flex: 1 1 0;
   overflow: auto;
   overscroll-behavior: contain;
+}
+
+@media print {
+  .portal-content:has(> .wgi-dayview) {
+    display: block;
+    height: auto;
+  }
 }
 
 .wgi-dayview-grid {
@@ -556,6 +588,21 @@
 .wgi-dayview-open:focus-visible {
   outline: none;
   box-shadow: var(--portal-focus-ring);
+}
+
+/* A quarter hour is too short a tile for a dashed edge: the dashes ran
+   through the words. It is a tint with a hairline, its line centred. */
+.wgi-dayview-open[data-short] {
+  align-items: center;
+  border: 0;
+  background: var(--color-mint-50);
+  padding-block: 0;
+  box-shadow: inset 0 0 0 1px var(--color-mint-300);
+}
+
+.wgi-dayview-open[data-short]:is([data-open], :focus-visible) {
+  background: var(--color-mint);
+  box-shadow: inset 0 0 0 1.5px var(--color-teal-600);
 }
 
 .wgi-dayview-open-disc {

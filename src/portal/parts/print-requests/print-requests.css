@@ -1,9 +1,9 @@
 /* ---------- Print requests sheet (issue #332, P1–P4) ----------
-   The glass sheet at 1120×700 with the filter bar on the glass and one
-   well split in two: the table of what will print on the well's surface,
-   the highlighted row's page on a tinted pane beside it. The sheet keeps
+   The sheet at 1120×700 with the filter bar under its title and a body
+   split in two: the table of what will print, and the highlighted row's
+   page on a tinted pane beside it. The sheet keeps
    one height while filters change, so the footer never jumps. */
-.wgi-glass-sheet.wgi-print-sheet {
+.portal-dialog-sheet.wgi-print-sheet {
   width: min(94vw, 70rem);
   height: min(94dvh, 43.75rem);
   max-height: min(94dvh, 43.75rem);
@@ -18,14 +18,14 @@
 
 /* The sheet opens inside Home, so it names both of its classes to outrank
    Home's own spacing for the bar. */
-.wgi-glass-sheet.wgi-print-sheet .wgi-filter-bar {
+.portal-dialog-sheet.wgi-print-sheet .wgi-filter-bar {
   flex: none;
   gap: 0.6875rem;
   margin: 0;
-  padding: 0 1.75rem 1rem;
+  padding: 0 var(--ps-6) var(--ps-4);
 }
 
-.wgi-glass-sheet :is(.wgi-print-well, .wgi-print-unavailable) {
+.portal-dialog-sheet :is(.wgi-print-well, .wgi-print-unavailable) {
   flex: 1 1 auto;
   padding: 0;
   overflow: hidden;
@@ -280,4 +280,47 @@
   color: var(--color-slate-800);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* A phone has no room for the page beside the table: the table is what
+   chooses the requests, so it takes the sheet, and the commands stack. */
+@media (max-width: 47.99rem) {
+  .portal-dialog-sheet.wgi-print-sheet .wgi-filter-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-inline: var(--ps-6);
+    scrollbar-width: none;
+  }
+
+  .wgi-print-well {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wgi-print-preview {
+    display: none;
+  }
+
+  /* With no page to step through, the page numbers and the keys that move
+     the preview go too, and the columns that choose take their room. */
+  .wgi-print-table .wgi-print-page,
+  .wgi-print-hint {
+    display: none;
+  }
+
+  .wgi-print-list {
+    padding-inline: var(--ps-2);
+  }
+
+  .wgi-print-table :is(th, td) {
+    padding-inline: var(--ps-2);
+  }
+
+  .wgi-print-footer {
+    align-items: stretch;
+  }
+
+  .wgi-print-summary {
+    margin: 0;
+    text-align: center;
+  }
 }

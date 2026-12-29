@@ -330,6 +330,103 @@
   font-weight: 700;
 }
 
+/* What the request says (record-card.tsx `RecordContext`): the patient's
+   own words and the latest staff note, in the place the month takes once an
+   answer needs a day. It holds the month's height, so the card is the same
+   size either way, and scrolls inside itself when the words run long. */
+.wgi-record-context {
+  display: flex;
+  /* The month's height at the card's cells (booking.css): six weeks and its head. */
+  min-height: 22.675rem;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1rem 0.75rem;
+}
+
+/* Stacked under the column, the words take the room they need, up to a point. */
+@media (max-width: 59.99rem) {
+  .wgi-record-context {
+    min-height: 0;
+    max-height: 14rem;
+    flex: none;
+  }
+}
+
+.wgi-record-context-label {
+  margin-block-end: 0.375rem;
+  color: var(--wgi-label-ink);
+  font-size: var(--pt-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.wgi-record-context-quote {
+  border-inline-start: 2px solid var(--wgi-chip-stroke);
+  padding-inline-start: 0.75rem;
+  color: var(--wgi-name-ink);
+  font-size: var(--pt-sm);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wgi-record-context-none {
+  color: var(--wgi-muted-ink);
+  font-size: var(--pt-xs);
+  line-height: 1.45;
+}
+
+.wgi-record-context-note {
+  border-radius: var(--btn-radius);
+  background: var(--wgi-band);
+  padding: 0.625rem 0.75rem;
+}
+
+.wgi-record-context-note > p {
+  color: var(--wgi-name-ink);
+  font-size: var(--pt-xs);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wgi-record-context-note > figcaption {
+  margin-block-start: 0.25rem;
+  color: var(--wgi-muted-ink);
+  font-size: var(--pt-2xs);
+  line-height: 1.4;
+}
+
+/* The words' place while the request is read. */
+.wgi-record-context > i {
+  display: block;
+  width: 100%;
+  height: 0.8rem;
+  margin-block-start: -0.375rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklch, var(--color-line-2) 60%, var(--wgi-surface));
+  animation: wgi-skeleton 1.6s ease-in-out infinite;
+}
+
+.wgi-record-context > i[data-stands-for="label"] {
+  width: 6.5rem;
+  height: 0.625rem;
+  margin-block: 0 0.125rem;
+}
+
+.wgi-record-context > i[data-stands-for="short"] {
+  width: 55%;
+}
+
+.wgi-record-context > [data-slot="button"] {
+  align-self: flex-start;
+}
+
 /* Scheduled and closed lines have nothing to answer; the sentence says
    so in place of the question. */
 .wgi-record-note {

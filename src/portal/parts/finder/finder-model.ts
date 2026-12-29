@@ -3,10 +3,10 @@ import { shortName } from "@/domains/scheduling/hours";
 import { cardDay, practiceDate, practiceTime } from "@/platform/time/week-calendar";
 import type { StaffRequestPrefill } from "@/portal/parts/add-request/add-appointment-dialog";
 
-/* What the Schedule's search (issue #356) says about the people it finds:
-   the part of each name the query matched, the one line under the name
-   that says where the person stands, and the words for a query that
-   found nobody. Pure, so the popup and the record read the same lines. */
+/* What Find patient (issue #356) says about the people it finds: the part
+   of each name the query matched, the one line under the name that says
+   where the person stands, and the words for a query that found nobody.
+   Pure, so the list and the record read the same lines. */
 
 /** The search starts at two characters; one finds too many to read. */
 export const SEARCH_MIN = 2;
@@ -148,17 +148,14 @@ interface StartOffer {
   readonly action: string;
 }
 
-/** What a query that found nobody offers to start a request with. */
+/** What a query that found nobody says, and offers to start a request with. */
 export function startOffer(query: string): StartOffer {
   const typed = query.trim();
-  if (isPhoneQuery(typed))
-    return {
-      lead: `No patient with “${typed}” in requests or appointments. Start a request and the number comes with you.`,
-      action: "Start a request with this number",
-    };
   return {
-    lead: `No patient named “${typed}” in requests or appointments. Start a request and the name comes with you.`,
-    action: `Start a request for ${typedName(typed)}`,
+    lead: `No patient matches “${typed}”`,
+    action: isPhoneQuery(typed)
+      ? "Start a request with this number"
+      : `Start a request for ${typedName(typed)}`,
   };
 }
 

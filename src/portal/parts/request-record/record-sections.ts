@@ -46,6 +46,12 @@ export function originLabel(record: FullRecord): string {
   return "Not recorded";
 }
 
+/** What a request's own words are called: a patient wrote them on the website, or staff noted
+    them while adding the request. */
+export function messageLabel(record: FullRecord): string {
+  return originLabel(record) === WEBSITE_ORIGIN ? "Patient\u2019s message" : "Request note";
+}
+
 export function actorLabel(names: FullRecord["actorNames"], actor: string): string {
   const key = actor.trim().toLowerCase();
   if (!Object.hasOwn(names, key)) return actor;

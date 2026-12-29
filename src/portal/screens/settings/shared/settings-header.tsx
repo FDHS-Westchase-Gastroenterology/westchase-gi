@@ -1,9 +1,11 @@
+import { cn } from "cn";
 import Link from "next/link";
 
 import { Plus } from "@/design/icons";
-import { PortalPageHeader } from "@/portal/parts/shell/portal-page-header";
+import { buttonVariants } from "@/design/ui/button-variants";
 
-/** Shared Settings pane header with an optional primary `+` command link. Server-safe. */
+/** A Settings pane's name, for the outline, and its one primary command, which sits on the
+    tabs' line (settings.css). The page's visible title is Settings'. Server-safe. */
 export function SettingsHeader({
   title,
   action,
@@ -18,22 +20,21 @@ export function SettingsHeader({
   }>;
 }>) {
   return (
-    <PortalPageHeader
-      title={title}
-      actions={
-        action === undefined ? null : (
-          <Link
-            href={action.href}
-            scroll={action.scroll ?? false}
-            data-testid={action.testId}
-            data-tour={action.tour}
-            className="wgi-settings-command"
-          >
-            <Plus aria-hidden="true" className="size-4" />
-            {action.label}
-          </Link>
-        )
-      }
-    />
+    <>
+      <h2 className="sr-only">{title}</h2>
+      {action === undefined ? null : (
+        <Link
+          href={action.href}
+          scroll={action.scroll ?? false}
+          data-testid={action.testId}
+          data-tour={action.tour}
+          data-slot="button"
+          className={cn(buttonVariants(), "portal-command wgi-settings-action")}
+        >
+          <Plus data-icon="inline-start" aria-hidden="true" />
+          {action.label}
+        </Link>
+      )}
+    </>
   );
 }

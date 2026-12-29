@@ -1,5 +1,6 @@
 /* The Schedule's keyboard shortcuts, as its `?` list names them (issue #351) and Help's Keyboard
-   card repeats them (issue #358). One list, so the two never disagree. Browser-safe. */
+   card repeats them (issue #358). One list, so the two never disagree. Finding a patient is the
+   shell's key and works on every page (shell/commands/portal-commands.tsx). Browser-safe. */
 
 interface Shortcut {
   readonly keys: readonly string[];
@@ -34,7 +35,7 @@ export const SCHEDULE_SHORTCUTS: readonly ShortcutGroup[] = [
   {
     title: "Anywhere",
     shortcuts: [
-      { keys: ["/"], does: "Search patients", help: "Find a patient" },
+      { keys: ["/"], does: "Find a patient", help: "Find a patient" },
       { keys: ["Tab"], does: "Next area: toolbar, day, sidebar" },
       { keys: ["?"], does: "This list" },
     ],

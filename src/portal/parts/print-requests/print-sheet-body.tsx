@@ -45,7 +45,7 @@ const OWN_KEYS = '.wgi-filter-bar, [data-slot="popover-content"], input, textare
 export function PrintSheetUnavailable() {
   return (
     <>
-      <div className="wgi-glass-well wgi-print-unavailable" data-testid="print-unavailable">
+      <div className="portal-dialog-body wgi-print-unavailable" data-testid="print-unavailable">
         <div className="wgi-empty">
           <h2>Today&rsquo;s calls could not load.</h2>
           <p>This is not an empty day. Reload Home, then print from the live line.</p>
@@ -182,7 +182,7 @@ export function PrintSheetBody({
         onActivate={activate}
       />
 
-      <div className="wgi-glass-well wgi-print-well">
+      <div className="portal-dialog-body wgi-print-well">
         <div className="wgi-print-list">
           {/* The column heads stay when nothing matches (P4): the table is
               still what will print, and the empty state says why it is empty. */}
@@ -311,18 +311,15 @@ function PrintSheetFooter({
   printRef: RefObject<HTMLAnchorElement | null> | null;
 }>) {
   return (
-    <footer className="wgi-glass-footer wgi-print-footer">
+    <footer className="portal-dialog-footer wgi-print-footer">
       <p className="wgi-print-summary" data-testid="print-summary">
         {printSummary(total, chosen.length)}
       </p>
-      <DialogClose data-glass="secondary" render={<Button variant="outline" />}>
-        Cancel
-      </DialogClose>
+      <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
       {isPrintable(chosen.length) ? (
         /* A plain anchor, never a prefetching Link: the packet route
            records a print audit when it renders. */
         <DialogClose
-          data-glass="primary"
           data-testid="print-requests-submit"
           render={
             <a
@@ -340,7 +337,7 @@ function PrintSheetFooter({
           }
         />
       ) : (
-        <Button disabled data-glass="primary" data-testid="print-requests-submit">
+        <Button disabled data-testid="print-requests-submit">
           Print
         </Button>
       )}

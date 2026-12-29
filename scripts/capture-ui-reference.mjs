@@ -104,6 +104,11 @@ const LOADED_RECORD =
 async function openRequestCard(page) {
   await page.locator(".wgi-list-row .appt-line-trigger").first().click();
   await page.locator(".wgi-record-card .wgi-record-foot").waitFor({ state: "visible" });
+  /* The card reads the request's own words as it opens. The picture waits for them, so it shows
+     them and they are there to redact: while it reads, and when it cannot, the panel has a role. */
+  await page
+    .locator(".wgi-record-card .wgi-record-context:not([role])")
+    .waitFor({ state: "visible" });
 }
 
 async function openBookingMonth(page) {
@@ -207,6 +212,10 @@ const desktopPortal = (screen, path, ready, afterReady) => ({
 
 const portalCaptures = [
   ...PORTAL_SCREENS.map((entry) => screenCapture("desktop", entry)),
+  desktopPortal("find-patient", "/admin", "main h1", async (page) => {
+    await page.keyboard.press("/");
+    await page.locator(".wgi-finder input").waitFor({ state: "visible" });
+  }),
   desktopPortal("request-card", "/admin", '[data-testid="home-line-list"]', openRequestCard),
   desktopPortal("full-record", "/admin", '[data-testid="home-line-list"]', async (page) => {
     await openRequestCard(page);
@@ -322,7 +331,7 @@ async function redactPortalData(page) {
       sessionEmail.textContent = "staff@example.com";
       sessionEmail.removeAttribute("title");
     }
-    const greeting = document.querySelector('[data-testid="home-greeting"] .portal-sheet-greeting');
+    const greeting = document.querySelector('[data-testid="home-greeting"]');
     if (greeting) greeting.textContent = "Good morning, Staff.";
     const queueHeadline = document.querySelector('[data-testid="queue-overview-headline"]');
     if (queueHeadline) {

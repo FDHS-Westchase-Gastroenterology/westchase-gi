@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import { countRecovery } from "@/domains/activity/server/recovery/recovery";
 import { countUndelivered } from "@/domains/notifications/server/deliveries";
 import { readHomeList } from "@/domains/requests/server/home-list";
@@ -65,7 +63,6 @@ export default async function AdminHomePage({
       lines={list.lines}
       nowMs={now.getTime()}
       closedCapped={list.closedCapped}
-      addRequestKey={randomUUID()}
       printedBy={session.displayName === "" ? session.email : session.displayName}
       deliveryFailureCount={undelivered === 0 ? null : undelivered}
       recoveryCount={recovery === 0 ? null : recovery}

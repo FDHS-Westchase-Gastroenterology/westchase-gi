@@ -14,11 +14,9 @@ import {
   MAINTAINER_GRANT_ACCESS,
   PROVIDER_LINK_REL,
   PROVIDER_LINK_TARGET,
-  SOFTWARE_INTRO,
   SOFTWARE_ROWS,
   SOFTWARE_RUNS_HEADING,
   WEBSITE_CAPABILITIES,
-  WEBSITE_CHANGE_HREF,
   WEBSITE_MAINTAINER_SERVICES,
   websiteAttentionItems,
   websiteProviderLink,
@@ -55,7 +53,9 @@ function ProviderLink({
 /* Settings › Software (issue #355, Figma St7): who runs the clinic's website
    and staff portal, and what is still unfinished. One card names what the
    software runs and who holds each account; maintainer access opens from its
-   own row, so most staff never see the provider consoles. */
+   own row, so most staff never see the provider consoles. The pane has no
+   command of its own: a change to the website is asked of the people that
+   row names, which is where Help sends staff who need one. */
 export function SoftwareScreen({
   model,
   isAdmin,
@@ -64,18 +64,8 @@ export function SoftwareScreen({
 
   return (
     <>
-      <SettingsHeader
-        title="Software"
-        action={{
-          href: WEBSITE_CHANGE_HREF,
-          label: "Request a website change",
-          scroll: true,
-          testId: "request-website-change",
-        }}
-      />
-      <div className="wgi-settings mt-6 flex flex-col gap-4">
-        <p className="text-[0.875rem] leading-5 text-(--wgi-muted-ink)">{SOFTWARE_INTRO}</p>
-
+      <SettingsHeader title="Software" />
+      <div className="wgi-settings flex flex-col gap-4">
         <section
           data-testid="managed-product"
           aria-labelledby="software-runs-heading"
@@ -117,7 +107,10 @@ export function SoftwareScreen({
               <span className="settings-software-value">{MAINTAINER_ACCESS_ROW.value}</span>
               <span aria-hidden="true" className="settings-software-trailing">
                 <span className="settings-software-link">
-                  <span className="settings-software-when-closed">Manage</span>
+                  {/* Only an administrator can change who maintains it; everyone can read who does. */}
+                  <span className="settings-software-when-closed">
+                    {isAdmin ? "Manage" : "Show"}
+                  </span>
                   <span className="settings-software-when-open">Hide</span>
                   <ChevronRight className="settings-software-chevron size-3.5" />
                 </span>

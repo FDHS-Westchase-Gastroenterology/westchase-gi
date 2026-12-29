@@ -4,13 +4,11 @@
 
 type WebsiteConnectionState = "not_configured" | "unavailable" | "connected";
 
-export const WEBSITE_CHANGE_HREF = "/admin/help#website-changes";
+/** Where staff find who to ask for a change to the website: the people Maintainer access names. */
+export const WEBSITE_MAINTAINERS_HREF = "/admin/settings/software";
 
 export const PROVIDER_LINK_TARGET = "_blank";
 export const PROVIDER_LINK_REL = "noopener noreferrer";
-
-export const SOFTWARE_INTRO =
-  "Who runs the clinic\u2019s website and staff portal, and what is still unfinished.";
 
 export const SOFTWARE_RUNS_HEADING = "One piece of software runs three things";
 

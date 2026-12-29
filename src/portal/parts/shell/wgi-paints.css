@@ -5,8 +5,8 @@
    including the ones outside their page, joins both selector lists below. */
 
 /* The record card, the full-record sheet, its history popover, the card's
-   booking day popover, the Schedule's day preview, week card, shortcuts list
-   and patient search, Settings' popovers, the Activity log's date popover and
+   booking day popover, the Schedule's day preview, week card, shortcuts list,
+   Find patient, Settings' popovers, the Activity log's date popover and
    provider menu, the Review flyers' menus, the help button's popover and the
    tour's tip can stand on more than one page, so they read the same paints
    from this shared rule rather than restating them. */
@@ -21,7 +21,7 @@
 .wgi-shortcuts,
 .wgi-settings,
 .wgi-settings-popover,
-.wgi-people-popup,
+.wgi-finder,
 .wgi-activity,
 .wgi-activity-popover,
 .wgi-flyers,
@@ -126,7 +126,7 @@
   .wgi-shortcuts,
   .wgi-settings,
   .wgi-settings-popover,
-  .wgi-people-popup,
+  .wgi-finder,
   .wgi-activity,
   .wgi-activity-popover,
   .wgi-flyers,

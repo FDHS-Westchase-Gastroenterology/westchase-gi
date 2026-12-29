@@ -207,8 +207,10 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
 
   const columns: CssVars = {
     "--schedule-columns": view.columns
-      .map((column) => (column.narrow ? "4rem" : "minmax(0, 1fr)"))
+      .map((column) => (column.narrow ? "var(--month-narrow, 4rem)" : "minmax(0, 1fr)"))
       .join(" "),
+    /* How many weeks the month runs, so its rows can share the window (schedule.css). */
+    "--month-weeks": view.weeks.length,
   };
 
   /* The day a key asked for takes focus once its month is on screen. */
@@ -220,10 +222,10 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
   }, [calendar, view.month]);
 
   return (
-    <section className="wgi-schedule" aria-labelledby={titleId} {...pendingSection}>
-      <header className="wgi-schedule-head">
-        <div className="wgi-schedule-nav">
-          <h1 id={titleId} className="wgi-schedule-title">
+    <section className="portal-page wgi-schedule" aria-labelledby={titleId} {...pendingSection}>
+      <header className="portal-page-head wgi-schedule-head">
+        <div className="portal-page-heading wgi-schedule-nav">
+          <h1 id={titleId} className="portal-page-title wgi-schedule-title" tabIndex={-1}>
             {view.title}
           </h1>
           <ScheduleDateNav targets={view.targets} unit="month" />

@@ -1,63 +1,50 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { ArrowRight, Printer } from "@/design/icons";
+import { Printer } from "@/design/icons";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { STATUS_LABELS } from "@/domains/requests/contract/format";
 import { formatStatusList } from "@/domains/requests/contract/print-selection";
 import type { PacketChoice } from "@/domains/requests/contract/print-selection";
 import type { FullRecord } from "@/domains/requests/contract/record";
 import { practiceFormat } from "@/platform/time/week-calendar";
-import { PortalFeedbackProvider } from "@/portal/parts/shell/feedback/portal-feedback";
-import { PortalPageHeader } from "@/portal/parts/shell/portal-page-header";
+import {
+  PortalFeedbackMessage,
+  PortalFeedbackProvider,
+} from "@/portal/parts/shell/feedback/portal-feedback";
+import { Page, PageHeader } from "@/portal/parts/shell/page-header";
 
 import { PrintPacketControls } from "./print-controls";
 import { RequestPrintPage } from "./request-print-page";
 
-function PacketQueueLink({ newOnly }: Readonly<{ newOnly: boolean }>) {
-  return (
-    <Link
-      href={newOnly ? "/admin?status=new" : "/admin"}
-      data-slot="button"
-      className={buttonVariants({ variant: "outline" })}
-    >
-      {newOnly ? "Open New requests" : "Open Home"}
-      <ArrowRight className="h-4 w-4" />
-    </Link>
-  );
-}
+const BACK = { href: "/admin", label: "Home" } as const;
 
 const HOME_LINK = (
   <Link href="/admin" data-slot="button" className={buttonVariants()}>
-    Back to Home
+    Go to Home
   </Link>
 );
 
+/* A packet that was not prepared: no patient detail was shown, and no request changed. */
 function NoPacket({
   title,
-  description = "No patient details were shown and no appointment request changed.",
   role,
   children,
   actions = HOME_LINK,
 }: Readonly<{
   title: string;
-  description?: string;
   role?: "alert";
   children: ReactNode;
   actions?: ReactNode;
 }>) {
   return (
-    <>
-      <PortalPageHeader
-        back={{ href: "/admin", label: "Back to Home" }}
-        title={title}
-        description={description}
-      />
+    <Page>
+      <PageHeader back={BACK} title={title} />
       <section className="portal-empty-state" role={role}>
         {children}
         <div>{actions}</div>
       </section>
-    </>
+    </Page>
   );
 }
 
@@ -68,44 +55,44 @@ export function PrintUnavailable({
   return (
     <NoPacket
       role="alert"
-      title="Printing is temporarily unavailable"
+      title="Printing isn’t available right now"
       actions={
         retry === undefined ? undefined : (
           <>
             <Link href={retry} prefetch={false} data-slot="button" className={buttonVariants()}>
               Try again
             </Link>
-            <PacketQueueLink newOnly={newOnly} />
+            <Link
+              href={newOnly ? "/admin?status=new" : "/admin"}
+              data-slot="button"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Go to Home
+            </Link>
           </>
         )
       }
     >
-      <h2>Try preparing the packet again</h2>
-      <p>
-        The secure print service did not prepare a packet. Try again once. If it still fails,
-        continue from Home so work is not blocked, then report the printing problem.
-      </p>
+      <h2>The packet wasn’t prepared</h2>
+      <p>Nothing was shown or changed. If it fails again, work from Home and report it.</p>
     </NoPacket>
   );
 }
 
 export function InvalidPrintList() {
   return (
-    <NoPacket role="alert" title="That print list is not valid">
+    <NoPacket role="alert" title="That print list isn’t valid">
       <h2>Choose what to print again</h2>
-      <p>Use Print on Home to choose the appointment requests to print.</p>
+      <p>Print requests on Home builds the list.</p>
     </NoPacket>
   );
 }
 
 export function MissingRequest() {
   return (
-    <NoPacket role="alert" title="A chosen request is no longer available">
+    <NoPacket role="alert" title="A chosen request is gone">
       <h2>Choose the requests again</h2>
-      <p>
-        At least one request in this list could not be found, so no packet was prepared. Return to
-        Home and choose the requests to print again.
-      </p>
+      <p>One request in this list no longer exists, so nothing was prepared.</p>
     </NoPacket>
   );
 }
@@ -120,15 +107,10 @@ const referenceTime = practiceFormat({
   timeZoneName: "short",
 });
 
-function packetDescription(choice: Readonly<PacketChoice>, count: number, statusList: string) {
-  if (choice.kind === "ids")
-    return `${count} chosen ${count === 1 ? "request" : "requests"}, ordered oldest first for a fair paper handoff.`;
-  return `${count} ${
-    count === 1 ? "request was" : "requests were"
-  } ${statusList} when this packet was prepared, ordered oldest first for a fair paper handoff.`;
-}
+const requestCount = (count: number) => `${count} ${count === 1 ? "request" : "requests"}`;
 
-/** The packet: what was prepared and when, the page count to confirm, then a page a request. */
+/** The packet: what was prepared and when, then a page a request. Printing is the page's one
+    command; the audit entry was written before any of it rendered (requests/print/page.tsx). */
 export function PrintPacket({
   choice,
   records,
@@ -148,69 +130,56 @@ export function PrintPacket({
     choice.kind === "status" ? formatStatusList(choice.statuses, STATUS_LABELS) : "";
   if (count === 0) {
     return (
-      <NoPacket
-        title={`No ${statusList} appointment requests to print`}
-        description="None of those statuses had requests when this packet was prepared. No pages were created and no request changed."
-      >
-        <Printer className="h-7 w-7" />
-        <h2>There is no {statusList} work to hand off</h2>
-        <p>
-          The live queue may have changed since you opened this window. Return to Home for the next
-          task and the current queue.
-        </p>
+      <NoPacket title="Nothing to print">
+        <Printer aria-hidden="true" />
+        <h2>No {statusList} requests right now</h2>
+        <p>The list may have changed since you chose them.</p>
       </NoPacket>
     );
   }
 
   return (
     <PortalFeedbackProvider>
-      <div className="print-hide">
-        <PortalPageHeader
-          back={{ href: "/admin", label: "Back to Home" }}
-          title={newOnly ? "Print new appointment requests" : "Print appointment requests"}
-          description={packetDescription(choice, count, statusList)}
-          meta={
-            <>
-              <span>Prepared {referenceTime(preparedAt)}</span>
-              <span>Secure clinic copy</span>
-            </>
-          }
+      <Page>
+        <PageHeader
+          className="print-hide"
+          back={newOnly ? { href: "/admin?status=new", label: "Home" } : BACK}
+          title={`Print ${requestCount(count)}`}
+          actions={<PrintPacketControls autoStart={autoStart} />}
         />
-        <div className="portal-print-guidance">
-          <strong>Confirm the page count before printing.</strong>
-          <span>
-            This is a time-stamped snapshot. If the packet sits unattended, compare it with the live
-            queue before handing out the pages.
-          </span>
+        {/* What the packet is, and the rules paper works by, said once where paper is made: the
+            portal stays the record. Quiet, because they are always true. */}
+        <div className="portal-print-about print-hide">
+          <p className="portal-print-meta">
+            <span>Prepared {referenceTime(preparedAt)}</span>
+            <span>{choice.kind === "ids" ? "Chosen requests" : statusList}</span>
+            <span>{count === 1 ? "1 page" : `${count} pages`}, oldest first</span>
+          </p>
+          <p className="portal-print-note">
+            <strong>Paper is a snapshot.</strong> Printing changes no request, and notes on paper
+            don’t update the portal. If the pages sit, check Home before handing them out.
+          </p>
         </div>
-        <PrintPacketControls autoStart={autoStart} count={count} />
-      </div>
+        <PortalFeedbackMessage source="print-packet" testId="print-packet-feedback" />
 
-      <section
-        className="portal-print-packet"
-        aria-label={
-          newOnly ? "New appointment request print packet" : "Appointment request print packet"
-        }
-      >
-        {records.map((record, index) => (
-          <RequestPrintPage
-            key={record.id}
-            record={record}
-            index={index + 1}
-            total={count}
-            printedAt={preparedAt}
-            printedBy={printedBy}
-          />
-        ))}
-      </section>
-
-      <div className="portal-print-follow-up print-hide">
-        <p>
-          Finished printing? Close this packet window, then return to the live queue before staff
-          begin work. Paper notes do not update the portal.
-        </p>
-        <PacketQueueLink newOnly={newOnly} />
-      </div>
+        <section
+          className="portal-print-packet"
+          aria-label={
+            newOnly ? "New appointment request print packet" : "Appointment request print packet"
+          }
+        >
+          {records.map((record, index) => (
+            <RequestPrintPage
+              key={record.id}
+              record={record}
+              index={index + 1}
+              total={count}
+              printedAt={preparedAt}
+              printedBy={printedBy}
+            />
+          ))}
+        </section>
+      </Page>
     </PortalFeedbackProvider>
   );
 }
