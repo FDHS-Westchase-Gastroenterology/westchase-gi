@@ -213,56 +213,58 @@ export async function comparePeople(move: Move): Promise<readonly Finding[]> {
     reader.all("Basic", { code: `${SYSTEM.record}|${RECORD.release}` }),
     reader.all("Basic", { code: `${SYSTEM.record}|${RECORD.preference}` }),
   ]);
-  const [staffFinding] = await compareGraph(
-    {
-      unit: people,
-      move,
-      stored: [...practitioners.matches, ...roles.matches, ...intents.matches],
-      ignore: ["requested-at"],
-      nameAll: (entries) => {
-        const owners = new Map<string, string>();
-        const names = new Map<string, string>();
-        for (const { ref, resource } of entries) {
-          if (resource.resourceType !== "Practitioner") continue;
-          const legacy = legacyKey(resource);
-          if (legacy === null) continue;
-          const label = formerIndex.get(legacy) ?? legacy;
-          owners.set(ref, label);
-          names.set(ref, `person:${label}`);
-        }
-        for (const { ref, resource } of entries) {
-          const target =
-            resource.resourceType === "PractitionerRole"
-              ? resource.practitioner?.reference
-              : resource.resourceType === "Basic" && isRecord(resource, RECORD.staffIntent)
-                ? resource.subject?.reference
-                : undefined;
-          if (target === undefined) continue;
-          const kind = resource.resourceType === "PractitionerRole" ? "role" : "intent";
-          names.set(ref, `${kind}:${owners.get(target) ?? target}`);
-        }
-        return names;
+  const [[staffFinding], memoryFinding] = await Promise.all([
+    compareGraph(
+      {
+        unit: people,
+        move,
+        stored: [...practitioners.matches, ...roles.matches, ...intents.matches],
+        ignore: ["requested-at"],
+        nameAll: (entries) => {
+          const owners = new Map<string, string>();
+          const names = new Map<string, string>();
+          for (const { ref, resource } of entries) {
+            if (resource.resourceType !== "Practitioner") continue;
+            const legacy = legacyKey(resource);
+            if (legacy === null) continue;
+            const label = formerIndex.get(legacy) ?? legacy;
+            owners.set(ref, label);
+            names.set(ref, `person:${label}`);
+          }
+          for (const { ref, resource } of entries) {
+            const target =
+              resource.resourceType === "PractitionerRole"
+                ? resource.practitioner?.reference
+                : resource.resourceType === "Basic" && isRecord(resource, RECORD.staffIntent)
+                  ? resource.subject?.reference
+                  : undefined;
+            if (target === undefined) continue;
+            const kind = resource.resourceType === "PractitionerRole" ? "role" : "intent";
+            names.set(ref, `${kind}:${owners.get(target) ?? target}`);
+          }
+          return names;
+        },
       },
-    },
-    [{ subject: "staff" }],
-  );
-  const memoryFinding = await compareWritten(
-    "staff memories",
-    {
-      unit: memories,
-      move,
-      nameOf: (record) => {
-        if (record.resourceType !== "Basic") return null;
-        const who = subjectKey(record, "Practitioner");
-        if (who === null) return null;
-        if (isRecord(record, RECORD.member)) return `member:${who}`;
-        if (isRecord(record, RECORD.release))
-          return `release:${who}:${stringIn(record, "release-id") ?? ""}`;
-        return isRecord(record, RECORD.preference) ? `preference:${who}` : null;
+      [{ subject: "staff" }],
+    ),
+    compareWritten(
+      "staff memories",
+      {
+        unit: memories,
+        move,
+        nameOf: (record) => {
+          if (record.resourceType !== "Basic") return null;
+          const who = subjectKey(record, "Practitioner");
+          if (who === null) return null;
+          if (isRecord(record, RECORD.member)) return `member:${who}`;
+          if (isRecord(record, RECORD.release))
+            return `release:${who}:${stringIn(record, "release-id") ?? ""}`;
+          return isRecord(record, RECORD.preference) ? `preference:${who}` : null;
+        },
       },
-    },
-    [...memberStates.matches, ...releases.matches, ...prefs.matches],
-  );
+      [...memberStates.matches, ...releases.matches, ...prefs.matches],
+    ),
+  ]);
   return [staffFinding, memoryFinding];
 }
 
