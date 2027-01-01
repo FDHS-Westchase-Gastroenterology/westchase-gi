@@ -187,7 +187,7 @@ export async function readAppointment(
   });
 }
 
-export type AppointmentDetailOutcome = SchedulingReadOutcome<{
+type AppointmentDetailOutcome = SchedulingReadOutcome<{
   readonly detail: WeekAppointmentDetail;
 }>;
 

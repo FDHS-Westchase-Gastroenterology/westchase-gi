@@ -2,7 +2,7 @@
    and published BCP-47 languages). Five-locale website biographies and cards live
    in `src/site/content/data/providers.json`. */
 
-export interface RosterEntry {
+interface RosterEntry {
   readonly id: string;
   readonly name: string;
   readonly credentials: string;

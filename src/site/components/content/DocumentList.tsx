@@ -4,7 +4,7 @@ import { ArrowRight, Download, FileText, MessageSquare } from "@/design/icons";
 import { site } from "@/domains/practice/site";
 import type { Dictionary } from "@/site/localization/i18n";
 
-export interface DocumentRow {
+interface DocumentRow {
   readonly id: string;
   readonly label: string;
   readonly file: string | null;

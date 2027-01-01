@@ -471,7 +471,7 @@ export async function answerWithCode<Answer>(
 }
 
 /** A server-keyed guarded command: fresh UUID key, derived intent, and default unavailable reply. */
-export interface GuardedCommand<Answer> {
+interface GuardedCommand<Answer> {
   readonly identity: Identity;
   readonly reads?: Identity;
   readonly family: string;

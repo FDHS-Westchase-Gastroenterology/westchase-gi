@@ -61,7 +61,7 @@ export type PortalReleaseEngagementResult =
   | { status: "available"; rows: readonly PortalReleaseEngagementRow[] }
   | { status: "unavailable" };
 
-export const fromEngagement = (record: Basic): Engagement =>
+const fromEngagement = (record: Basic): Engagement =>
   engagementSchema.parse({
     ...engagementFields.read(record),
     staffUserId: record.subject?.reference?.split("/").at(1),

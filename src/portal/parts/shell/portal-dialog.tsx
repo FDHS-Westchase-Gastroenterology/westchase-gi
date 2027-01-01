@@ -44,7 +44,7 @@ export function PortalDialogContent<Payload = unknown>({
 }
 
 /** The dim and the paper of a question; focus starts on the way out. */
-export function PortalQuestionContent<Payload = unknown>(
+function PortalQuestionContent<Payload = unknown>(
   props: Omit<
     ComponentProps<typeof AlertDialogContent<Payload>>,
     "className" | "initialFocus" | "render"

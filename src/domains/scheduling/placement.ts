@@ -10,6 +10,7 @@ import {
   wallTime,
 } from "@/platform/time/practice-clock";
 
+import type { VisitTiming } from "./contract/commands";
 import type { PlacementRefusal } from "./contract/grid-contracts";
 
 /* Pure scheduling timing, placement, and open-fit math shared by server reads/commands and client
@@ -17,12 +18,6 @@ import type { PlacementRefusal } from "./contract/grid-contracts";
 
 /** Openings are named on this grid, whatever the practice books on. */
 export const DISPLAY_STEP = 15;
-
-export interface VisitTiming {
-  readonly durationMinutes: number;
-  readonly bufferBeforeMinutes: number;
-  readonly bufferAfterMinutes: number;
-}
 
 export interface WorkingSpan extends Span {
   readonly locationId: string;

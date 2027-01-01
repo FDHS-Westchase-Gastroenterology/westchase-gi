@@ -75,7 +75,7 @@ export async function rememberWeekProvider(
   });
 }
 
-export type WeekAppointmentOutcome =
+type WeekAppointmentOutcome =
   | { readonly ok: true; readonly detail: WeekAppointmentDetail }
   | Failure;
 

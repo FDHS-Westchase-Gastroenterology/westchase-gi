@@ -100,7 +100,7 @@ export interface WeekAppointmentCell extends AppointmentCell {
 type OpenTime = WeekDay["open"][number];
 
 /** Data already on the grid so open-time booking switches types and checks fit with zero RPCs. */
-export interface OpenFitContext {
+interface OpenFitContext {
   readonly types: readonly GridVisitType[];
   readonly working: readonly WorkingSpan[];
   readonly otherVisits: readonly Pick<ReservedVisit, "reservedFrom" | "reservedUntil">[];

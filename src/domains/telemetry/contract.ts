@@ -5,15 +5,7 @@ import { z } from "zod";
 
 import { locales } from "@/domains/practice/site";
 
-import {
-  ANALYTICS_EVENTS,
-  DEVICE_CLASSES,
-  isAllowedRouteTemplate,
-  TELEMETRY_ROUTE_TEMPLATES,
-} from "./events";
-
-export { ANALYTICS_EVENTS, TELEMETRY_ROUTE_TEMPLATES };
-export type { AnalyticsEvent, DeviceClass } from "./events";
+import { ANALYTICS_EVENTS, DEVICE_CLASSES, isAllowedRouteTemplate } from "./events";
 
 /**
  * The telemetry throttle, shared by every server. Distinct HMAC domain from intake
