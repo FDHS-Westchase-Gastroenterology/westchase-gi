@@ -194,7 +194,7 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
           nobody ? (
             <DayEmpty admin={admin} />
           ) : (
-            <p className="wgi-dayview-nobody">Nobody is scheduled this day.</p>
+            <p className="text-wgi-muted">Nobody is scheduled this day.</p>
           )
         }
         foot={
@@ -226,11 +226,11 @@ function DayFoot({
 }: Readonly<{ hints: boolean; offLine: string | null; shortcuts: PopoverController }>) {
   if (!hints && offLine === null) return null;
   return (
-    <div className="wgi-dayview-foot">
+    <div className="absolute right-[23px] bottom-0 left-[calc(23px+var(--dayview-gutter))] flex h-[29px] items-center gap-4 text-[0.75rem] leading-[16px] text-wgi-muted">
       {hints ? (
-        <p className="wgi-dayview-hints">
+        <p className="flex flex-none items-center gap-4 whitespace-nowrap">
           {DAY_HINTS.map((hint) => (
-            <span key={hint.text} className="wgi-dayview-hint">
+            <span key={hint.text} className="inline-flex items-center gap-1.5">
               {hint.keys.length > 1 ? (
                 <KbdGroup aria-hidden="true">
                   {hint.keys.map((key) => (
@@ -245,7 +245,7 @@ function DayFoot({
           ))}
           <PopoverTrigger
             controller={shortcuts}
-            className="wgi-dayview-hint wgi-dayview-hint-button"
+            className="wgi-dayview-hint-button inline-flex items-center gap-1.5"
           >
             <KbdGroup aria-hidden="true">
               <Kbd>?</Kbd>
@@ -266,19 +266,24 @@ function DayFoot({
 function DayEmpty({ admin }: Readonly<{ admin: boolean }>) {
   return (
     <Empty className="wgi-dayview-empty" data-tour="day-empty">
-      <EmptyHeader className="wgi-dayview-empty-header">
-        <EmptyMedia className="wgi-dayview-empty-disc" aria-hidden="true">
+      <EmptyHeader className="max-w-none gap-0 text-wrap">
+        <EmptyMedia
+          className="m-0 grid size-[52px] place-items-center rounded-full bg-teal-50 text-teal-700"
+          aria-hidden="true"
+        >
           <Users className="size-[22px]" />
         </EmptyMedia>
-        <EmptyTitle className="wgi-dayview-empty-title">No providers yet</EmptyTitle>
-        <EmptyDescription className="wgi-dayview-empty-text">
+        <EmptyTitle className="mt-6 mb-0 font-[inherit] text-[1.25rem] leading-[28px] font-bold tracking-normal text-wgi-name">
+          No providers yet
+        </EmptyTitle>
+        <EmptyDescription className="mt-2 mb-0 text-[0.9375rem] leading-[22px] text-wgi-muted">
           {admin
             ? "Add a provider and their weekly hours. Their days appear here, and their open times become bookable."
             : "Days appear here once an admin adds providers and their hours in Settings."}
         </EmptyDescription>
       </EmptyHeader>
       {admin ? (
-        <EmptyContent className="wgi-dayview-empty-content">
+        <EmptyContent className="max-w-none gap-0 text-wrap">
           <Link
             href="/admin/settings/providers?add=1"
             className={buttonVariants({ className: "wgi-dayview-empty-add" })}

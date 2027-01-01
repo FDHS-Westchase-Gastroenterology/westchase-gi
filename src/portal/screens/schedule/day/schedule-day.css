@@ -28,19 +28,6 @@
 
 /* ---------- The grid ---------- */
 
-/* The foot row (hints, who is off) sits in the surface's bottom padding,
-   under the last hour line. */
-.wgi-dayview-surface {
-  position: relative;
-}
-
-/* A day longer than the window scrolls under its pinned provider row. */
-.wgi-dayview-scroll {
-  max-height: calc(100dvh - 208px);
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-
 .wgi-dayview-grid {
   display: grid;
   grid-template-columns: var(--dayview-gutter) repeat(
@@ -93,10 +80,6 @@
   font-weight: 700;
 }
 
-.wgi-dayview-dot {
-  padding: 0 2px;
-}
-
 .wgi-dayview-body {
   position: relative;
   padding-top: var(--dayview-inset);
@@ -121,16 +104,6 @@
   &:last-child {
     display: none;
   }
-}
-
-/* Lunch, and any time the provider is not working. */
-.wgi-dayview-shade {
-  position: absolute;
-  top: calc(var(--top) * var(--dayview-minute) + 1px);
-  right: 0;
-  left: 1px;
-  height: calc(var(--height) * var(--dayview-minute) - 1px);
-  background: var(--color-slate-50);
 }
 
 /* ---------- Blocks ---------- */
@@ -189,13 +162,6 @@
   color: var(--wgi-muted-ink);
   font-size: 0.75rem;
   line-height: 15px;
-}
-
-/* The type's icon leads the time line (issue #352): icons, not colours,
-   because a block's colour already means its status. */
-.wgi-dayview-block-icon {
-  width: 0.75rem;
-  height: 0.75rem;
 }
 
 .wgi-dayview-block-tag {
@@ -578,52 +544,7 @@
   left: var(--dayview-gutter);
 }
 
-.wgi-dayview-now-time {
-  position: absolute;
-  top: 50%;
-  right: calc(100% + 5px);
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--color-coral-500);
-  color: #fff;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  line-height: 14px;
-  font-variant-numeric: tabular-nums;
-  transform: translateY(-50%);
-}
-
 /* ---------- Foot: the keyboard hints and who is off ---------- */
-
-.wgi-dayview-foot {
-  position: absolute;
-  right: 23px;
-  bottom: 0;
-  left: calc(23px + var(--dayview-gutter));
-  display: flex;
-  height: 29px;
-  align-items: center;
-  gap: 16px;
-  color: var(--wgi-muted-ink);
-  font-size: 0.75rem;
-  line-height: 16px;
-}
-
-/* The keys keep their room; a long "not scheduled" line gives way to them
-   and ends in an ellipsis rather than wrapping over "All shortcuts". */
-.wgi-dayview-hints {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 16px;
-  white-space: nowrap;
-}
-
-.wgi-dayview-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
 
 .wgi-dayview-hint-button {
   margin: -3px -6px;
@@ -698,32 +619,6 @@
   border-top: 1px solid var(--wgi-rule);
 }
 
-.wgi-shortcuts-group-title {
-  margin: 0 0 8px;
-  color: var(--wgi-muted-ink);
-  font-family: inherit;
-  font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 20px;
-}
-
-.wgi-shortcuts-rows {
-  display: grid;
-  gap: 8px;
-}
-
-.wgi-shortcuts-row {
-  display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  align-items: center;
-}
-
-.wgi-shortcuts-does {
-  color: var(--wgi-name-ink);
-  font-size: 0.8125rem;
-  line-height: 18px;
-}
-
 /* ---------- No one to show ---------- */
 
 /* With no columns, what stands over the hours sits in the middle of the
@@ -742,10 +637,6 @@
   pointer-events: auto;
 }
 
-.wgi-dayview-nobody {
-  color: var(--wgi-muted-ink);
-}
-
 /* No providers yet (S5): a white card over the hours, 440px wide; the
    one command is the teal pill. */
 /* ui/empty, drawn to the Figma card: the parts' stack gaps give way to
@@ -762,41 +653,6 @@
   box-shadow: var(--wgi-card-shadow);
   text-align: center;
   text-wrap: wrap;
-}
-
-.wgi-dayview-empty-header,
-.wgi-dayview-empty-content {
-  max-width: none;
-  gap: 0;
-  text-wrap: wrap;
-}
-
-.wgi-dayview-empty-disc {
-  display: grid;
-  width: 52px;
-  height: 52px;
-  margin: 0;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--color-teal-50);
-  color: var(--color-teal-700);
-}
-
-.wgi-dayview-empty-title {
-  margin: 24px 0 0;
-  color: var(--wgi-name-ink);
-  font-family: inherit;
-  font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 28px;
-  letter-spacing: normal;
-}
-
-.wgi-dayview-empty-text {
-  margin: 8px 0 0;
-  color: var(--wgi-muted-ink);
-  font-size: 0.9375rem;
-  line-height: 22px;
 }
 
 .wgi-dayview-empty-add {

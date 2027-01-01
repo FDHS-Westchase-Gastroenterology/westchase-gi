@@ -193,7 +193,7 @@ function AppointmentDetails({
               turnTo("reschedule");
             }}
           />
-          <div className="wgi-week-card-foot">
+          <div className="mx-[-18px] mt-[10px] mb-[-16px] flex flex-col gap-2 border-t border-wgi-rule px-[18px] pt-[11px] pb-[13px]">
             <Button
               variant="link"
               size="sm"

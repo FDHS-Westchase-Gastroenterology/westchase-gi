@@ -123,11 +123,6 @@
   white-space: nowrap;
 }
 
-.wgi-schedule-arrows {
-  display: flex;
-  gap: 0.25rem;
-}
-
 .wgi-schedule-arrow {
   display: grid;
   width: 2rem;
@@ -230,14 +225,6 @@
   letter-spacing: 0.08em;
 }
 
-.wgi-people-list {
-  display: flex;
-  max-height: min(24rem, calc(var(--available-height) - 6rem));
-  flex-direction: column;
-  gap: 2px;
-  padding: 0 0.375rem 0.375rem;
-}
-
 .wgi-people-row {
   min-height: 3.5rem;
   gap: 0.75rem;
@@ -248,25 +235,6 @@
 .wgi-people-row[data-highlighted] {
   background: var(--wgi-band);
   color: inherit;
-}
-
-.wgi-people-avatar {
-  display: grid;
-  width: 2rem;
-  height: 2rem;
-  flex: none;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--wgi-track);
-  color: var(--wgi-muted-ink);
-}
-
-.wgi-people-who {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 1px;
 }
 
 .wgi-people-name {
@@ -290,19 +258,6 @@
   color: var(--color-teal-800);
 }
 
-.wgi-people-phone {
-  flex: none;
-  color: var(--wgi-muted-ink);
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.wgi-people-quiet {
-  padding: 0.5rem 1rem 0.875rem;
-  color: var(--wgi-muted-ink);
-  font-size: 0.875rem;
-}
-
 /* Nobody found (P4), and nobody in the portal yet: a tinted box that
    says so and offers the one way forward. */
 .wgi-people-none,
@@ -322,30 +277,9 @@
   margin-top: 0.375rem;
 }
 
-.wgi-people-title {
-  color: var(--wgi-name-ink);
-  font-weight: 700;
-}
-
-.wgi-people-lead {
-  margin: 0 0 0.625rem;
-  color: var(--wgi-muted-ink);
-  font-size: 0.875rem;
-  line-height: 1.35;
-}
-
 .wgi-people-popup .wgi-people-start {
   border-radius: 999px;
   padding-inline: 1.25rem;
-}
-
-.wgi-people-foot {
-  display: flex;
-  gap: 1rem;
-  padding: 0.625rem 1rem;
-  border-top: 1px solid var(--wgi-rule);
-  color: var(--wgi-muted-ink);
-  font-size: 0.75rem;
 }
 
 /* ---------- The month ---------- */
@@ -354,12 +288,6 @@
   padding: 23px;
   border-radius: 16px;
   background: var(--wgi-surface);
-}
-
-.wgi-schedule-month {
-  width: auto;
-  padding: 0;
-  background: none;
 }
 
 .wgi-schedule-grid {
@@ -436,11 +364,6 @@
   background: var(--wgi-name-ink);
   color: #fff;
   font-weight: 600;
-}
-
-.wgi-day-note {
-  color: var(--wgi-muted-ink);
-  font-size: 0.8125rem;
 }
 
 /* Future days: tinted deeper as they fill. */
@@ -579,76 +502,6 @@
 
 /* ---------- The day preview ---------- */
 
-/* H1's preview on the recipe's card paint (ui/popover): 280 wide, radius
-   12, white, its own deeper lift. */
-.wgi-day-preview {
-  width: 17.5rem;
-  max-width: calc(100vw - 1.5rem);
-  box-sizing: border-box;
-  padding: 14px 16px 4px;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow:
-    0 10px 14px rgb(17 43 64 / 32%),
-    0 1px 1px rgb(17 43 64 / 12%);
-}
-
-.wgi-day-preview-head {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding-bottom: 12px;
-}
-
-.wgi-day-preview-title {
-  margin: 0;
-  font-family: inherit;
-  /* The heading step the h2 carried before ui/popover's title. */
-  line-height: 1.12;
-  color: var(--wgi-name-ink);
-  font-size: 0.9375rem;
-  font-weight: 700;
-}
-
-.wgi-day-preview-summary {
-  color: var(--wgi-muted-ink);
-  font-size: 0.8125rem;
-}
-
-.wgi-day-preview-provider {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 0;
-  border-top: 1px solid var(--wgi-rule);
-}
-
-.wgi-day-preview-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.wgi-day-preview-who {
-  display: flex;
-  min-width: 0;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.wgi-day-preview-name {
-  color: var(--wgi-name-ink);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.wgi-day-preview-where {
-  color: var(--wgi-label-ink);
-  font-size: 0.75rem;
-}
-
 .wgi-day-preview-status {
   flex: none;
   padding: 2px 7px;
@@ -662,11 +515,6 @@
 .wgi-day-preview-status[data-full] {
   background: var(--color-slate-100);
   color: var(--color-slate-700);
-}
-
-.wgi-day-preview-times {
-  color: var(--color-slate-800);
-  font-size: 0.8125rem;
 }
 
 /* The way into the day view (issue #351): a quiet link at the foot,

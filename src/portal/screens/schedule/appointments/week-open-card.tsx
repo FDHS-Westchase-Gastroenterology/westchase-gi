@@ -96,7 +96,7 @@ export function OpenTimeCard({
         <FieldLabel className="wgi-week-card-label">Visit</FieldLabel>
         <OptionSelect items={visits} value={type.id} onChange={setPicked} />
         {fit !== null && !fit.fits ? (
-          <p role="status" className="wgi-week-card-nofit">
+          <p role="status" className="text-[0.75rem] text-amber-800">
             {noFitLine(cell.time, fit.next)}
           </p>
         ) : null}
@@ -105,7 +105,7 @@ export function OpenTimeCard({
         <PatientSearch query={query} onQuery={setQuery} onPick={setPatient} />
       ) : (
         <div className="wgi-week-card-face">
-          <p className="wgi-week-card-chosen">
+          <p className="rounded-[8px] bg-wgi-band px-[10px] py-2 text-[0.875rem] font-semibold text-wgi-name">
             <span data-ui-redact="patient-name">{patient.name}</span>
           </p>
           {command.error === null ? null : <CardError>{command.error}</CardError>}

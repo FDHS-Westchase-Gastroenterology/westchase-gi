@@ -104,7 +104,10 @@ function WeekStrip({
       onPointerMove={grid.level.follow}
       render={<div role="group" aria-label={column.label} className="wgi-week-strip" />}
     >
-      <span className="wgi-week-strip-day" aria-hidden="true">
+      <span
+        className="absolute inset-x-0 top-1 text-center text-[0.6875rem] leading-[13px] text-wgi-muted"
+        aria-hidden="true"
+      >
         {column.weekday}
         <br />
         {column.day}
@@ -142,7 +145,7 @@ function WeekDay({
           <CountLabel count={column.count} />
         </p>
         {view.compare ? (
-          <div className="wgi-week-lane-labels">
+          <div className="mt-auto -mr-1 mb-[7px] -ml-[5px] grid grid-cols-[repeat(var(--lanes),minmax(0,1fr))]">
             {column.lanes.map((lane) => (
               <LaneLabel key={lane.providerId} grid={grid} lane={lane} />
             ))}
@@ -280,7 +283,7 @@ function AppointmentBody({
         </span>
         {compare ? null : (
           <span className="wgi-week-cell-type">
-            <TypeIcon icon={cell.icon} className="wgi-week-cell-icon" />
+            <TypeIcon icon={cell.icon} className="size-[0.6875rem]" />
             {cell.type}
           </span>
         )}

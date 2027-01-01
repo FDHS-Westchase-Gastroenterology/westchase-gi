@@ -84,7 +84,7 @@ export function RescheduleFace({
       ) : (
         <ToggleGroup<string>
           variant="time"
-          className="wgi-week-card-times"
+          className="m-0 grid max-h-[10.5rem] grid-cols-3 gap-1.5 overflow-y-auto p-[2px]"
           aria-label="Open times"
           value={[]}
           disabled={pending}
@@ -159,7 +159,7 @@ export function CancelFace({
       <PopoverTitle id={titleId} className="wgi-week-card-name">
         Cancel appointment
       </PopoverTitle>
-      <p className="wgi-week-card-sub">
+      <p className="text-[0.8125rem] leading-normal text-wgi-muted">
         <span data-ui-redact="patient-name">{detail.patientName}</span>
         {` · ${cardDay(detail.startsAt)} · ${practiceTime(detail.startsAt)}`}
       </p>
@@ -203,7 +203,7 @@ export function CancelFace({
               if (value !== null) setAfter(value);
             }}
           >
-            <div className="wgi-week-card-choice-line">
+            <div className="flex items-center gap-2.5">
               <Label className="wgi-week-card-choice">
                 <Radio value="call_again" />
                 Call again on

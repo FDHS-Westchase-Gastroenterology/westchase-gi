@@ -146,8 +146,8 @@ export function DayGrid(props: DayGridProps) {
   }
 
   return (
-    <div className="wgi-schedule-surface wgi-dayview-surface">
-      <div className="wgi-dayview-scroll">
+    <div className="wgi-schedule-surface relative">
+      <div className="max-h-[calc(100dvh-208px)] overflow-auto overscroll-contain">
         <div className="wgi-dayview-grid" style={style}>
           <div className="wgi-dayview-heads" data-tour="day-providers">
             <span className="wgi-dayview-gutter-head" aria-hidden="true" />
@@ -158,7 +158,7 @@ export function DayGrid(props: DayGridProps) {
                   {column.place}
                   {column.count === null ? null : (
                     <>
-                      {column.place === "" ? null : <span className="wgi-dayview-dot"> · </span>}
+                      {column.place === "" ? null : <span className="px-[2px]"> · </span>}
                       <CountLabel count={column.count} />
                     </>
                   )}
@@ -191,7 +191,7 @@ export function DayGrid(props: DayGridProps) {
                 {column.shades.map((shade) => (
                   <span
                     key={shade.top}
-                    className="wgi-dayview-shade"
+                    className="absolute top-[calc(var(--top)*var(--dayview-minute)+1px)] right-0 left-px h-[calc(var(--height)*var(--dayview-minute)-1px)] bg-slate-50"
                     aria-hidden="true"
                     style={place({ "--top": shade.top, "--height": shade.height })}
                   />
@@ -222,7 +222,7 @@ export function DayGrid(props: DayGridProps) {
                 aria-hidden="true"
                 style={place({ "--top": nowTop })}
               >
-                <span className="wgi-dayview-now-time">
+                <span className="absolute top-1/2 right-[calc(100%+5px)] -translate-y-1/2 rounded-full bg-coral-500 px-1.5 py-px text-[0.6875rem] leading-[14px] font-bold text-white tabular-nums">
                   {practiceTime(new Date(now).toISOString()).replace(/\s?[AP]M$/u, "")}
                 </span>
               </span>
@@ -317,7 +317,7 @@ function DayCellView({
           {cell.name}
         </span>
         <span className="wgi-dayview-block-line">
-          <TypeIcon icon={cell.icon} className="wgi-dayview-block-icon" />
+          <TypeIcon icon={cell.icon} className="size-3" />
           <span className="truncate">{cell.line}</span>
         </span>
         {cell.tag === null ? null : <span className="wgi-dayview-block-tag">{cell.tag}</span>}

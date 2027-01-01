@@ -231,14 +231,19 @@ function Results({
       <p className="wgi-people-head" aria-hidden="true">
         Patients · {current || people.length > 0 ? total : "…"}
       </p>
-      <ComboboxList className="wgi-people-list" aria-label="Patients">
+      <ComboboxList
+        className="flex max-h-[min(24rem,calc(var(--available-height)-6rem))] flex-col gap-[2px] px-1.5 pt-0 pb-1.5"
+        aria-label="Patients"
+      >
         {people.map((person) => (
           <PersonRow key={`${person.kind}:${person.id}`} person={person} query={term} />
         ))}
       </ComboboxList>
-      {!current && people.length === 0 ? <p className="wgi-people-quiet">{SEARCHING}</p> : null}
+      {!current && people.length === 0 ? (
+        <p className="px-4 pt-2 pb-3.5 text-[0.875rem] text-wgi-muted">{SEARCHING}</p>
+      ) : null}
       {failed ? (
-        <p className="wgi-people-quiet" role="alert">
+        <p className="px-4 pt-2 pb-3.5 text-[0.875rem] text-wgi-muted" role="alert">
           Patients couldn&apos;t be searched. Try again.
         </p>
       ) : null}
@@ -254,7 +259,10 @@ function Results({
         />
       ) : null}
       {people.length > 0 || nobody ? (
-        <p className="wgi-people-foot" aria-hidden="true">
+        <p
+          className="flex gap-4 border-t border-wgi-rule px-4 py-2.5 text-[0.75rem] text-wgi-muted"
+          aria-hidden="true"
+        >
           {nobody ? (
             <span>Return to start the request</span>
           ) : (
@@ -273,10 +281,14 @@ function PersonRow({ person, query }: Readonly<{ person: FoundPerson; query: str
   const line = standingLine(person.status);
   return (
     <ComboboxItem<FoundPerson> value={person} className="wgi-people-row">
-      <span className="wgi-people-avatar" data-kind={person.kind} aria-hidden="true">
+      <span
+        className="grid size-8 flex-none place-items-center rounded-full bg-(--wgi-track) text-wgi-muted"
+        data-kind={person.kind}
+        aria-hidden="true"
+      >
         <User width={15} height={15} />
       </span>
-      <span className="wgi-people-who">
+      <span className="flex min-w-0 flex-1 flex-col gap-px">
         <span className="wgi-people-name" data-ui-redact="patient-name">
           {nameParts(person.name, query).map((part, index) =>
             part.matched ? <b key={index}>{part.text}</b> : <span key={index}>{part.text}</span>,
@@ -287,7 +299,10 @@ function PersonRow({ person, query }: Readonly<{ person: FoundPerson; query: str
         </span>
       </span>
       {person.phone === null ? null : (
-        <span className="wgi-people-phone" data-ui-redact="patient-contact">
+        <span
+          className="flex-none text-[0.8125rem] text-wgi-muted tabular-nums"
+          data-ui-redact="patient-contact"
+        >
           {formatPhoneForDisplay(person.phone)}
         </span>
       )}
@@ -314,8 +329,11 @@ function SearchEmpty({
 }>) {
   return (
     <div className={className}>
-      <p className="wgi-people-title">{title}</p>
-      <p className="wgi-people-lead" data-ui-redact={redact ? "patient-name" : undefined}>
+      <p className="font-bold text-wgi-name">{title}</p>
+      <p
+        className="mt-0 mb-2.5 text-[0.875rem] leading-[1.35] text-wgi-muted"
+        data-ui-redact={redact ? "patient-name" : undefined}
+      >
         {lead}
       </p>
       <Button
