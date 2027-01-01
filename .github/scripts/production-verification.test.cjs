@@ -342,9 +342,11 @@ test("the verifier's fixtures match what the application source sends", () => {
     assert.ok(config.includes(`{ key: "${name}", value: "${value.toLowerCase()}" }`), name);
   }
   const dictionaries = "src/site/localization/dictionaries";
-  assert.match(readRepo(`${dictionaries}/en.ts`), /heroTitle: "Digestive health, in caring hands"/);
-  assert.match(readRepo(`${dictionaries}/es.ts`), /^ {2}contact: \{\n {4}title: "Contáctenos"/m);
-  assert.match(readRepo(`${dictionaries}/en.ts`), /^ {2}contact: \{\n {4}title: "Contact Us"/m);
+  const en = JSON.parse(readRepo(`${dictionaries}/en.json`));
+  const es = JSON.parse(readRepo(`${dictionaries}/es.json`));
+  assert.equal(en.home.heroTitle, "Digestive health, in caring hands");
+  assert.equal(es.contact.title, "Contáctenos");
+  assert.equal(en.contact.title, "Contact Us");
   assert.match(readRepo("src/app/api/health/route.ts"), /\{ status: "ok" \}/);
   assert.match(readRepo("src/platform/readiness.ts"), /^ {2}readonly ready: boolean;$/m);
   assert.ok(readRepo("src/proxy.ts").includes(LIVE_SITE["/admin/login"].headers["cache-control"]));

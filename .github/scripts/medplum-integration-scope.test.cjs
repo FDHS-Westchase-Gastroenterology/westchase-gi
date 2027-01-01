@@ -48,7 +48,7 @@ const TESTS = [
 ];
 const SKIPS = [
   "README.md",
-  "src/site/localization/dictionaries/es.ts",
+  "src/site/localization/dictionaries/es.json",
   "src/design/ui/button.tsx",
   "public/images/brand/header-logo-fdhs.webp",
   "docs/medplum-port-map.md",
