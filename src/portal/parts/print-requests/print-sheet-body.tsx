@@ -215,7 +215,7 @@ export function PrintSheetBody({
   };
 
   return (
-    <div className="wgi-print-body" onKeyDown={onKeyDown}>
+    <div className="flex min-h-0 flex-auto flex-col" onKeyDown={onKeyDown}>
       <FilterBar
         active={active}
         suggestions={suggestions}
@@ -226,7 +226,7 @@ export function PrintSheetBody({
       />
 
       <div className="wgi-glass-well wgi-print-well">
-        <div className="wgi-print-list">
+        <div className="flex min-h-0 flex-col px-4 pt-3 pb-3.5">
           {/* The column heads stay when nothing matches (P4): the table is
               still what will print, and the empty state says why it is empty. */}
           <CheckboxGroup
@@ -282,7 +282,10 @@ export function PrintSheetBody({
                       <TableCell>
                         <LineStatusBadge status={line.status} />
                       </TableCell>
-                      <TableCell className="wgi-print-received" title={line.receivedFull}>
+                      <TableCell
+                        className="whitespace-nowrap text-slate-800"
+                        title={line.receivedFull}
+                      >
                         {line.receivedRel}
                       </TableCell>
                       <TableCell className="wgi-print-page">{page ?? "—"}</TableCell>
@@ -306,7 +309,7 @@ export function PrintSheetBody({
             {closedTailCut(active, closedCapped) ? <ClosedTailNote /> : null}
           </CheckboxGroup>
           {rows.length === 0 ? null : (
-            <p className="wgi-print-hint">
+            <p className="mt-2 mb-0 flex flex-none items-center gap-1.5 text-[0.8125rem] text-wgi-muted">
               <KbdGroup aria-hidden="true">
                 <Kbd>↑</Kbd>
                 <Kbd>↓</Kbd>
@@ -354,8 +357,11 @@ function PrintSheetFooter({
   printRef: RefObject<HTMLAnchorElement | null> | null;
 }>) {
   return (
-    <footer className="wgi-glass-footer wgi-print-footer">
-      <p className="wgi-print-summary" data-testid="print-summary">
+    <footer className="wgi-glass-footer flex items-center gap-3">
+      <p
+        className="my-0 ms-3 me-auto text-[0.875rem] text-slate-800 tabular-nums"
+        data-testid="print-summary"
+      >
         {printSummary(total, chosen.length)}
       </p>
       <DialogClose data-glass="secondary" render={<Button variant="outline" />}>

@@ -286,12 +286,6 @@
   }
 
   /* ---- Auth sign-in card & release briefing ---- */
-  .portal-auth-title {
-    font-family: var(--font-body);
-    font-weight: 900;
-    letter-spacing: -0.025em;
-  }
-
   .portal-submit-label {
     display: inline-flex;
     align-items: center;
@@ -790,60 +784,6 @@
     color: var(--color-navy-2);
   }
 
-  .portal-page-header {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-    margin-block-end: 1.5rem;
-  }
-
-  .portal-page-title {
-    max-width: 20ch;
-    color: var(--color-ink);
-    font-family: var(--font-body), Arial, sans-serif;
-    font-size: clamp(1.75rem, 5vw, 2.4rem);
-    font-weight: 900;
-    line-height: 1.08;
-    letter-spacing: -0.025em;
-    text-wrap: balance;
-  }
-
-  .portal-page-description {
-    max-width: 68ch;
-    margin-block-start: 0.55rem;
-    color: var(--color-muted-ink);
-    font-size: 0.95rem;
-    line-height: 1.6;
-  }
-
-  .portal-page-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem 1rem;
-    margin-block-start: 0.75rem;
-    color: var(--color-muted-ink);
-    font-size: 0.82rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .portal-page-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.65rem;
-  }
-
-  .portal-back-link {
-    display: inline-flex;
-    min-height: 2.75rem;
-    align-items: center;
-    gap: 0.3rem;
-    margin-block-end: 0.55rem;
-    color: var(--color-teal-ink);
-    font-size: 0.88rem;
-    font-weight: 780;
-  }
-
   .portal-loading {
     display: grid;
     gap: 1rem;
@@ -902,18 +842,6 @@
   @media (min-width: 48rem) {
     .portal-content {
       padding: 2.4rem 2rem 4rem;
-    }
-
-    .portal-page-header {
-      flex-direction: row;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 2rem;
-      margin-block-end: 2rem;
-    }
-
-    .portal-page-actions {
-      justify-content: flex-end;
     }
   }
 
@@ -1354,17 +1282,6 @@
     }
   }
 
-  .portal-inline-link {
-    display: inline-flex;
-    min-height: 2.75rem;
-    flex: none;
-    align-items: center;
-    gap: 0.3rem;
-    color: var(--color-teal-ink);
-    font-size: 0.84rem;
-    font-weight: 800;
-  }
-
   /* ---- Home: The Line ----
      Authoritative header, failed-read notice, and operational alerts. */
   .portal-sheet {
@@ -1377,12 +1294,6 @@
     gap: var(--ps-4);
   }
 
-  .portal-sheet-title {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ps-1);
-  }
-
   .portal-sheet-greeting {
     color: var(--wgi-name-ink);
     font-family: var(--font-body), Arial, sans-serif;
@@ -1391,53 +1302,11 @@
     line-height: 1.3;
   }
 
-  .portal-sheet-day {
-    color: var(--wgi-name-ink);
-    font-family: var(--font-body), Arial, sans-serif;
-    font-size: var(--wgi-day-size, var(--pt-xl));
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    line-height: 1.1;
-  }
-
   .portal-sheet-commands {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
-  }
-
-  /* A read that failed is not an empty day, so it reads differently: plain
-     paper with a way to reload Home, where an empty day is the list's own
-     quiet message (.wgi-empty in request-filters.css). */
-  .portal-sheet-notice {
-    margin-block-start: var(--ps-8);
-    border: 1px solid var(--color-line-2);
-    border-radius: var(--radius);
-    background: var(--portal-surface);
-    padding: var(--ps-6);
-  }
-
-  .portal-sheet-notice h2 {
-    color: var(--color-ink);
-    font-size: var(--pt-lg);
-    font-weight: 800;
-    letter-spacing: -0.015em;
-  }
-
-  .portal-sheet-notice p {
-    max-width: 68ch;
-    margin-block-start: var(--ps-2);
-    color: var(--color-body);
-    font-size: var(--pt-sm);
-    line-height: 1.6;
-  }
-
-  .portal-sheet-notice-action {
-    min-height: 2.75rem;
-    margin-block-start: var(--ps-4);
-    font-size: var(--pt-sm);
-    font-weight: 600;
   }
 
   /* Operational trouble is about the machine, not the day, so it sits below
@@ -1478,39 +1347,10 @@
     }
   }
 
-  .portal-request-form {
-    display: flex;
-    flex: 1 1 auto;
-    min-height: 0;
-    flex-direction: column;
-  }
-
   .portal-request-form-well {
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
-  }
-
-  .portal-request-form-pair {
-    display: grid;
-    gap: 1.25rem;
-  }
-
-  @media (min-width: 30rem) {
-    .portal-request-form-pair {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1rem;
-    }
-  }
-
-  .portal-request-field {
-    min-width: 0;
-  }
-
-  .portal-request-field-optional {
-    color: var(--color-muted-ink);
-    font-size: 0.8125rem;
-    font-weight: 400;
   }
 
   /* A field's one note line: the hint at rest, the fix once refused. When a
@@ -1671,11 +1511,6 @@
   .portal-request-discard-copy p {
     color: var(--color-slate-800);
     font-size: 0.8125rem;
-  }
-
-  .portal-request-discard-actions {
-    display: flex;
-    gap: 0.625rem;
   }
 
   .portal-output-feedback {

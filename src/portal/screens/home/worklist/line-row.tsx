@@ -128,7 +128,7 @@ export function LineRow({
       </TableCell>
       <TableCell data-cell="phone">{phone}</TableCell>
       <TableCell data-cell="status">
-        <span className="appt-status">
+        <span className="inline-flex items-center gap-2">
           <span data-col="status">
             <LineStatusBadge status={line.status} />
           </span>

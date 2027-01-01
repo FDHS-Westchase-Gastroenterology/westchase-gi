@@ -78,6 +78,9 @@ export function useDayPopover() {
 
 export type DayPopover = ReturnType<typeof useDayPopover>;
 
+const DAY_BODY =
+  "flex min-h-0 flex-auto flex-col gap-3.5 -m-1 overflow-y-auto overscroll-contain p-1";
+
 /* One provider's open starts at one office, three to a row and one tab
    stop, the arrow keys moving between them; a start lost to someone else
    stays struck in place, passed over, with the nearest one offered. */
@@ -94,14 +97,14 @@ function DayBlock({
 }>) {
   const lost = block.times.some((time) => time.taken);
   return (
-    <section className="wgi-day-block">
-      <p className="wgi-day-provider">
-        <b>{block.providerName}</b>
-        <span>{block.locationName}</span>
+    <section className="flex flex-col gap-[7px]">
+      <p className="flex items-baseline gap-1.5 text-[0.8125rem] text-wgi-name">
+        <b className="font-semibold">{block.providerName}</b>
+        <span className="text-[0.75rem] text-wgi-label">{block.locationName}</span>
       </p>
       <ToggleGroup<string>
         variant="time"
-        className="wgi-day-times"
+        className="m-0 grid list-none grid-cols-3 gap-2 p-0"
         aria-label={`${block.providerName}, ${block.locationName}`}
         value={[]}
         onValueChange={(picked) => {
@@ -124,8 +127,8 @@ function DayBlock({
         ))}
       </ToggleGroup>
       {lost ? (
-        <div className="wgi-day-lost">
-          <p className="wgi-day-taken">Booked a moment ago.</p>
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[0.75rem]">
+          <p className="text-amber-800">Booked a moment ago.</p>
           {nearest === null ? null : (
             <PlainButton
               className="wgi-day-use"
@@ -158,12 +161,16 @@ function DayBody({
     const reasons = closedReasons(read);
     if (reasons.length === 0) return null;
     return (
-      <div className="wgi-day-body">
-        <ul className="wgi-day-reasons">
+      <div className={DAY_BODY}>
+        <ul className="flex flex-col gap-2.5">
           {reasons.map((line) => (
-            <li key={line.providerId}>
-              <span>{line.name}</span>
-              <span className="wgi-day-reason">{line.reason}</span>
+            <li key={line.providerId} className="flex items-center gap-1.5">
+              <span className="min-w-0 flex-1 text-[0.8125rem] font-semibold text-wgi-name">
+                {line.name}
+              </span>
+              <span className="flex-none text-right text-[0.75rem] whitespace-nowrap text-wgi-label">
+                {line.reason}
+              </span>
             </li>
           ))}
         </ul>
@@ -180,7 +187,7 @@ function DayBody({
         )?.name ?? "");
   const full = fullyBooked(read);
   return (
-    <div className="wgi-day-body">
+    <div className={DAY_BODY}>
       {blocks.map((block) => (
         <DayBlock
           key={`${block.providerId}:${block.locationId}`}
@@ -205,12 +212,16 @@ function DayDetail({ booking, date }: Readonly<{ booking: RecordBooking; date: s
   return (
     <>
       <PopoverArrow className="[--arrow-size:14px]" />
-      <div className="wgi-day-head">
-        <PopoverTitle className="wgi-day-title">{fullDate(date)}</PopoverTitle>
-        <p className="wgi-day-sub">{daySubtitle(read, blocks.length, month.status)}</p>
+      <div className="flex flex-none flex-col gap-1">
+        <PopoverTitle className="m-0 font-[inherit] text-[0.9375rem] leading-normal font-bold text-wgi-name">
+          {fullDate(date)}
+        </PopoverTitle>
+        <p className="text-[0.75rem] text-wgi-muted tabular-nums">
+          {daySubtitle(read, blocks.length, month.status)}
+        </p>
       </div>
       {read === null ? null : <DayBody booking={booking} read={read} blocks={blocks} />}
-      <div className="wgi-day-foot">
+      <div className="flex flex-none border-t border-wgi-rule pt-3">
         {/* The provider and time row for this day, for a start the month does not offer. */}
         <PlainButton
           className="wgi-day-enter"

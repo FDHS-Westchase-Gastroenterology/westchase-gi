@@ -226,7 +226,7 @@ function DiscardStaffRequestPrompt({ onKeepEditing }: Readonly<{ onKeepEditing: 
         <strong id="discard-staff-request-title">Discard this request?</strong>
         <p id="discard-staff-request-copy">What you entered won&rsquo;t be kept.</p>
       </div>
-      <div className="portal-request-discard-actions">
+      <div className="flex gap-2.5">
         <Button
           type="button"
           variant="outline"
@@ -347,7 +347,7 @@ export function StaffRequestForm({
       onKeyDown={(event) => {
         submitFromChoice(event, conflicted || pending);
       }}
-      className="portal-request-form"
+      className="flex min-h-0 flex-auto flex-col"
     >
       <input type="hidden" name="idempotencyKey" value={retryKey} />
 

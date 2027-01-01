@@ -136,12 +136,6 @@
   }
 }
 
-.settings-needs-time-item {
-  min-height: 3rem;
-  align-items: center;
-  gap: 1rem;
-}
-
 /* The bookings a change would leave out, inside a sheet. */
 .settings-conflicts {
   display: flex;

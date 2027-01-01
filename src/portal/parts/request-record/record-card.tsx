@@ -290,7 +290,7 @@ export function RecordCard({
             </p>
             <RadioGroup
               aria-labelledby={outcomeId}
-              className="wgi-record-answers"
+              className="flex flex-auto flex-col px-2"
               value={answer}
               disabled={locked}
               onValueChange={(picked) => {

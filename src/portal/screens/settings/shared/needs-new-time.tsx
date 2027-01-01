@@ -43,7 +43,7 @@ export function NeedsNewTime({
             <MenuItem
               key={entry.id}
               render={<Link href={dayHref(entry.date)} />}
-              className="settings-needs-time-item"
+              className="min-h-12 items-center gap-4"
             >
               <span className="flex min-w-0 flex-col">
                 <span className="font-semibold">{when(entry)}</span>

@@ -93,7 +93,7 @@ export function RecordSheetFrame({
           {/* Keyed by the record on screen: a retarget remounts the
               content and its settle replays, the cue that the selection
               changed. */}
-          <div className="wgi-sheet-content" key={contentKey}>
+          <div className="flex h-full min-h-0 flex-col" key={contentKey}>
             {children}
           </div>
         </DrawerContent>
@@ -135,7 +135,7 @@ export function SheetContactRow({
   const mailbox = email?.trim() ?? "";
   const safeMailbox = mailbox !== "" && isMailbox(mailbox) ? mailbox : null;
   return (
-    <div className="wgi-sheet-contact">
+    <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2">
       {tel === null ? (
         <span className="wgi-sheet-empty">No phone on file</span>
       ) : (

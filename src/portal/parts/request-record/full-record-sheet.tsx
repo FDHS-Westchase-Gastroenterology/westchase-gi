@@ -47,7 +47,7 @@ import "./request-record.css";
 
 function Attempts({ count }: Readonly<{ count: number }>) {
   const label = attemptsLabel(count);
-  return label === null ? null : <span className="wgi-sheet-attempts">· {label}</span>;
+  return label === null ? null : <span className="-ml-1 font-normal text-wgi-name">· {label}</span>;
 }
 
 type RequestSheetHeadProps = Readonly<{

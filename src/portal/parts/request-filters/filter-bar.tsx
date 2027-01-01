@@ -183,7 +183,9 @@ export function FilterBar({
               <span className="wgi-pill-key">{def.label}</span>
               <span className="wgi-pill-value">{filterValueLabel(def, suggestion.raw, nowMs)}</span>
               {suggestion.count === undefined ? null : (
-                <span className="wgi-sug-count">{suggestion.count}</span>
+                <span className="text-(length:--pt-2xs) font-semibold text-wgi-muted tabular-nums">
+                  {suggestion.count}
+                </span>
               )}
             </ToolbarButton>
           );
@@ -476,7 +478,7 @@ function DateEditor({
             {toDraft === "" ? "End" : dayLabel(toDraft)}
           </span>
         </EditorHead>
-        <div className="wgi-editor-range">
+        <div className="flex flex-col">
           <RangeCalendar
             className="wgi-editor-cal"
             from={fromDraft}
@@ -608,7 +610,9 @@ function TextEditor({
           }}
         />
       </EditorHead>
-      <p className="wgi-editor-hint">{def.hint}</p>
+      <p className="border-t border-line px-[0.9rem] py-(--ps-2) text-(length:--pt-2xs) text-muted-ink">
+        {def.hint}
+      </p>
     </>
   );
 }

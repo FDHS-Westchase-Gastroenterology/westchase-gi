@@ -95,7 +95,7 @@ export function ActivityDateRange({
       <PopoverContent
         align="end"
         paint="card"
-        className="wgi-activity-popover wgi-activity-dates"
+        className="wgi-activity-popover w-[min(30.6875rem,calc(100vw-1.5rem))] overflow-hidden rounded-[16px] border border-wgi-rule shadow-(--wgi-card-shadow)"
         aria-label="Dates"
         data-testid="activity-date-popover"
       >

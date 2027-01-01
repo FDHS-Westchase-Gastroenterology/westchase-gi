@@ -69,7 +69,7 @@ export function AuthCard({
           </div>
           <div className="px-7 pt-7 pb-8 sm:px-9 sm:pt-9 sm:pb-9">
             <CardHeader className="gap-0 px-0">
-              <h1 className="portal-auth-title text-[1.55rem] leading-tight text-[var(--color-ink)]">
+              <h1 className="font-body text-[1.55rem] leading-tight font-black tracking-[-0.025em] text-ink">
                 {title}
               </h1>
               <CardDescription className="mt-1.5 text-[0.9rem] text-[var(--color-muted-ink)]">

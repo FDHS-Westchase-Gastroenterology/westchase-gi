@@ -136,7 +136,10 @@ function ProviderMenu({
         </span>
         <ChevronDown width={14} height={14} aria-hidden="true" />
       </MenuTrigger>
-      <MenuContent align="end" className="wgi-activity-popover wgi-activity-menu">
+      <MenuContent
+        align="end"
+        className="wgi-activity-popover max-h-[min(24rem,var(--available-height,24rem))] min-w-60 overflow-y-auto"
+      >
         <MenuRadioGroup
           value={providerId ?? ANY_PROVIDER}
           onValueChange={(value: string) => {

@@ -90,7 +90,7 @@ export function PrintPreview({
   if (line === null) {
     return (
       <div className="wgi-print-preview" data-testid="print-preview">
-        <p className="wgi-print-preview-empty">Nothing to preview</p>
+        <p className="text-[0.875rem] text-wgi-muted">Nothing to preview</p>
       </div>
     );
   }

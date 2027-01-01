@@ -130,9 +130,16 @@ export function LatestNoteBlock({ note }: Readonly<{ note: LatestNote }>) {
       <h3 id="wgi-sheet-note-label" className="wgi-sheet-label">
         Latest note
       </h3>
-      <figure className="wgi-sheet-note">
-        <p data-ui-redact="staff-note">{note.text}</p>
-        <figcaption>{note.byline}</figcaption>
+      <figure className="rounded-[8px] bg-wgi-band px-3.5 py-3">
+        <p
+          className="m-0 text-[0.90625rem] leading-[1.45] wrap-anywhere whitespace-pre-wrap text-wgi-name"
+          data-ui-redact="staff-note"
+        >
+          {note.text}
+        </p>
+        <figcaption className="mt-1.5 text-[0.78125rem] leading-[1.125rem] text-wgi-muted">
+          {note.byline}
+        </figcaption>
       </figure>
     </section>
   );
@@ -149,7 +156,7 @@ function RequestDetails({ record }: Readonly<{ record: FullRecord }>) {
         <span className="wgi-disclosure-chevron">
           <ChevronRight width={16} height={16} />
         </span>
-        <span className="wgi-disclosure-title">
+        <span className="flex min-w-0 flex-1 flex-col">
           <span className="wgi-sheet-label">Request details</span>
           <span className="wgi-disclosure-summary">
             <span>{detailsSummary(record)}</span>

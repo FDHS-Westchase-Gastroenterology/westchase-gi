@@ -85,8 +85,11 @@ function TimePicker({
   const [draft, setDraft] = useState<string | null>(null);
 
   return (
-    <div className="wgi-record-when">
-      <span id={`${baseId}-label`} className="wgi-record-when-label">
+    <div className="flex items-center gap-2">
+      <span
+        id={`${baseId}-label`}
+        className="flex-none text-[0.781rem] font-semibold text-wgi-muted"
+      >
         Time
       </span>
       <Popover
@@ -106,15 +109,18 @@ function TimePicker({
           <Clock />
           <span>{timeWithinDay(time) ? clockLabel(time) : "Choose"}</span>
         </PopoverTrigger>
-        <PopoverContent paint="card" side="top" align="end" className="wgi-time-popover">
+        <PopoverContent paint="card" side="top" align="end" className="p-3">
           <form
+            className="grid gap-2.5"
             action={() => {
               if (draft === null) return;
               onPick(draft);
               setOpen(false);
             }}
           >
-            <PopoverTitle className="wgi-time-title">Choose a start time</PopoverTitle>
+            <PopoverTitle className="m-0 text-(length:--pt-sm) font-bold text-wgi-name">
+              Choose a start time
+            </PopoverTitle>
             <TimeInput aria-label="Start time" value={draft} onValueChange={setDraft} />
             <Button type="submit" size="sm" disabled={draft === null}>
               Done
@@ -144,7 +150,7 @@ function BookingStrip({ booking, locked }: Readonly<{ booking: RecordBooking; lo
             pick({ type: "typeId", typeId });
           }}
         />
-        <div className="wgi-booking-status" aria-live="polite">
+        <div className="flex min-w-0 flex-auto items-center justify-end gap-2.5" aria-live="polite">
           <p className="wgi-record-readout">
             <span className="wgi-record-readout-label">{line.label}</span>
             <span

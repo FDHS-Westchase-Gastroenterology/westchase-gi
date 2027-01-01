@@ -138,13 +138,6 @@
   }
 }
 
-.wgi-sug-count {
-  color: var(--wgi-muted-ink);
-  font-size: var(--pt-2xs);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
 /* ---------- The editor popover ---------- */
 
 .wgi-editor {
@@ -334,11 +327,6 @@
   visibility: hidden;
 }
 
-.wgi-editor-range {
-  display: flex;
-  flex-direction: column;
-}
-
 .wgi-editor-cal {
   --cell-size: 2.4rem;
   width: 100%;
@@ -399,13 +387,6 @@
     color: var(--color-muted-ink);
     cursor: default;
   }
-}
-
-.wgi-editor-hint {
-  border-top: 1px solid var(--color-line);
-  padding: var(--ps-2) 0.9rem;
-  color: var(--color-muted-ink);
-  font-size: var(--pt-2xs);
 }
 
 .wgi-list-note {

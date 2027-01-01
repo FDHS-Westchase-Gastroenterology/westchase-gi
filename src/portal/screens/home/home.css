@@ -351,12 +351,6 @@ a.appt-phone {
   display: none;
 }
 
-.appt-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .wgi-list-row [data-col="pref"],
 .wgi-list-row [data-col="received"] {
   display: block;

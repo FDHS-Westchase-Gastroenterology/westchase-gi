@@ -132,14 +132,6 @@
   --btn-hover-shadow: none;
 }
 
-.wgi-activity-dates {
-  width: min(30.6875rem, calc(100vw - 1.5rem));
-  overflow: hidden;
-  border: 1px solid var(--wgi-rule);
-  border-radius: 16px;
-  box-shadow: var(--wgi-card-shadow);
-}
-
 .wgi-activity-preset {
   display: flex;
   width: 10rem;
@@ -170,12 +162,6 @@
 .wgi-activity-cal {
   --cell-size: 2.25rem;
   padding: 0.875rem 1rem 0.75rem;
-}
-
-.wgi-activity-menu {
-  min-width: 15rem;
-  max-height: min(24rem, var(--available-height, 24rem));
-  overflow-y: auto;
 }
 
 @media (max-width: 47.99rem) {

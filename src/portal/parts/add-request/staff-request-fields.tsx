@@ -165,10 +165,12 @@ function RequestField({
     },
   };
   return (
-    <Field name={name} invalid={error !== null} className="portal-request-field">
+    <Field name={name} invalid={error !== null} className="min-w-0">
       <FieldLabel>
         {label}
-        {optional ? <span className="portal-request-field-optional">Optional</span> : null}
+        {optional ? (
+          <span className="text-[0.8125rem] font-normal text-muted-ink">Optional</span>
+        ) : null}
       </FieldLabel>
       {multiline ? (
         <Textarea rows={3} placeholder={placeholder} className="min-h-24 resize-y" {...shared} />
@@ -216,7 +218,7 @@ function RequestChoiceField<Value extends string>({
   onValueChange: (value: Value) => void;
 }>) {
   return (
-    <FieldSet className="portal-request-field gap-2">
+    <FieldSet className="min-w-0 gap-2">
       <FieldLegend variant="label" className="mb-2">
         {legend}
       </FieldLegend>
@@ -266,7 +268,7 @@ export function StaffRequestFields({
   return (
     <>
       <RequestField label="Patient name" autoFocus {...checked("name")} />
-      <div className="portal-request-form-pair">
+      <div className="grid gap-5 min-[30rem]:grid-cols-2 min-[30rem]:gap-4">
         <RequestField
           label="Phone"
           type="tel"
@@ -276,7 +278,7 @@ export function StaffRequestFields({
         />
         <RequestField label="Email" optional type="email" inputMode="email" {...checked("email")} />
       </div>
-      <div className="portal-request-form-pair">
+      <div className="grid gap-5 min-[30rem]:grid-cols-2 min-[30rem]:gap-4">
         <RequestChoiceField<RequestLocation>
           name="location"
           legend="Office"

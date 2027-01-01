@@ -125,7 +125,9 @@ export function RequestPrintPage({
           <h2>{page.name}</h2>
           <p>{page.standing}</p>
         </div>
-        <span className="printed-page-chip">{page.status}</span>
+        <span className="mt-1 flex-none rounded-[3px] border border-(--paper-ink) px-2 py-[3px] text-[9px] leading-[1.2] font-bold tracking-[0.08em] uppercase">
+          {page.status}
+        </span>
       </section>
 
       <dl className="printed-page-grid">
@@ -133,10 +135,12 @@ export function RequestPrintPage({
           <dt>Phone</dt>
           <dd className="printed-page-phone">{page.phone}</dd>
         </div>
-        <div className="printed-page-grid-wide">
+        <div className="col-span-2">
           <dt>Email</dt>
           {page.email === null ? (
-            <dd className="printed-page-absent">Not provided — call the phone number</dd>
+            <dd className="text-(--paper-quiet) italic [font-synthesis-style:auto]">
+              Not provided — call the phone number
+            </dd>
           ) : (
             <dd>{page.email}</dd>
           )}
