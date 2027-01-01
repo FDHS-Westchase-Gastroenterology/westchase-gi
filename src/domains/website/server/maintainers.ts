@@ -30,6 +30,7 @@ import { callFunction } from "@/platform/http/function-call";
 import type { Json } from "@/platform/json";
 import { commitGuarded } from "@/platform/medplum/command";
 import type { FhirReader } from "@/platform/medplum/search";
+import { isVercelPreview } from "@/platform/preview/environment";
 import { assertAdmin } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
 import { staffReader } from "@/platform/session/reader";
@@ -51,6 +52,7 @@ const BRIDGE_DEADLINE_MS = 30_000;
 
 /** GitHub's answer via bridge Lambda (or directly outside production), or null on timeout/error. */
 export async function askGitHub(command: BridgeCommand): Promise<BridgeReply | null> {
+  if (isVercelPreview()) return { ok: false, failed: "configuration", status: null };
   const bridge = process.env.WGI_GITHUB_BRIDGE_FUNCTION?.trim() ?? "";
   if (bridge === "") {
     return process.env.APP_ENV === "production"

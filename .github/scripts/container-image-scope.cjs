@@ -28,6 +28,8 @@ const BUILD_INPUTS = [
   // Next.config.ts traces these into the standalone server
   // (outputFileTracingIncludes).
   /^private\/review-flyers\//u,
+  // A preview artifact entering the tree must also trigger the image isolation checks.
+  /^build\/preview\//u,
   /^\.github\/workflows\/container-image\.yml$/u,
   /^\.github\/scripts\/container-image-scope\.cjs$/u,
   /^\.github\/scripts\/pr-scope\.cjs$/u,

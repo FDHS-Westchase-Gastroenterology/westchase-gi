@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { boundedFetch, PAGE_READ_DEADLINE_MS } from "@/platform/http/bounded-reads";
+import { isVercelPreview } from "@/platform/preview/environment";
 
 import { MedplumConnection } from "./connection";
 import { MedplumFailure, readFailure } from "./failure";
@@ -130,7 +131,7 @@ export type Connect = (identity: Identity) => Promise<MedplumConnection>;
 export const connectAs: Connect = async (identity) =>
   new MedplumConnection({
     baseUrl: medplumBaseUrl(),
-    accessToken: await tokenFor(identity),
+    accessToken: isVercelPreview() ? identity : await tokenFor(identity),
   });
 
 /** Reads as the signed-in staff member, whose own access policy decides what comes back. */

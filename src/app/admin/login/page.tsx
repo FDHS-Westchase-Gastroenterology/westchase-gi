@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { isVercelPreview } from "@/platform/preview/environment";
 import { getSessionUser } from "@/platform/session/auth";
 import { AuthAlert, AuthCard } from "@/portal/screens/sign-in/auth-card";
 import { LoginForm } from "@/portal/screens/sign-in/login-form";
@@ -17,14 +18,24 @@ export default async function AdminLoginPage({
   if (session) redirect("/admin");
   const notice = query.auth === "invalid" || query.auth === "ended" ? NOTICES[query.auth] : null;
 
+  const preview = isVercelPreview();
+
   return (
     <AuthCard
       title="Staff sign in"
-      description="For practice staff only. Patient tools are on the main site."
-      footer="Trouble signing in? Ask your portal administrator."
+      description={
+        preview
+          ? "Preview with fictional data. Do not enter real patient information."
+          : "For practice staff only. Patient tools are on the main site."
+      }
+      footer={
+        preview
+          ? "Changes are temporary and can reset between requests."
+          : "Trouble signing in? Ask your portal administrator."
+      }
     >
       {notice === null ? null : <AuthAlert className="mt-5">{notice}</AuthAlert>}
-      <LoginForm />
+      <LoginForm preview={preview} />
     </AuthCard>
   );
 }

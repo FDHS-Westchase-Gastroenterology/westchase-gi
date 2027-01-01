@@ -574,11 +574,17 @@ function workSettings({
     reason: "conference",
     ...away,
   });
+  // The first candidate can be a holiday already closed in the fictional practice.
+  const painting = one(`select day::date from generate_series(
+    ${text(dayAfter(21))}::timestamp, ${text(dayAfter(25))}::timestamp, interval '1 week') day
+    where not exists (select 1 from public.location_closures
+      where location_id = ${text(office)} and closed_on = day::date)
+    order by day limit 1`);
   settings({
     kind: "add_location_closure",
     id: office,
-    closedOn: dayAfter(21),
-    closedThrough: dayAfter(21),
+    closedOn: painting,
+    closedThrough: painting,
     note: "Painting",
     dryRun: false,
   });

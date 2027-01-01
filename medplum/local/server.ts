@@ -113,12 +113,16 @@ export class LocalMedplum {
   readonly #router = new FhirRouter();
   readonly #clients = new Map<string, Client>();
   readonly #sessions = new Map<string, Session>();
-  readonly accounts = new LocalAccounts(() => this.admin);
+  readonly accounts: LocalAccounts;
   /** How long a person's access token works; short in the tests that wait for one to run out. */
   userTokenSeconds = TOKEN_SECONDS;
   /** The project feature a transaction depends on. Without it the server applies the entries it
    * can and still answers as if to a transaction. */
   transactions = true;
+
+  constructor(projectId?: string) {
+    this.accounts = new LocalAccounts(() => this.admin, projectId);
+  }
 
   readonly #from = (author: string) => ({ author, project: this.accounts.projectId });
 

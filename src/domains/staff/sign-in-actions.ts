@@ -3,8 +3,10 @@
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 
+import { isVercelPreview } from "@/platform/preview/environment";
 import { endSession, requireRole } from "@/platform/session/auth";
 import { PortalUnavailableError } from "@/platform/session/availability";
+import { signInToPreview } from "@/platform/session/preview";
 import { endProgress, keepProgress, readProgress } from "@/platform/session/progress";
 import type { PasswordProgress } from "@/platform/session/progress";
 import { ADDRESS_PATTERN } from "@/platform/text/mailbox";
@@ -122,7 +124,7 @@ async function unlessDown<Answer>(run: () => Promise<Answer>): Promise<Answer | 
   }
 }
 
-/** Public by necessity: this is how a sign-in starts. It grants nothing by itself. */
+/** The preview signs in to fictional data. Staff sign-ins continue to the authenticator. */
 export async function loginAction(
   _previous: Readonly<LoginResult> | null,
   formData: FormData,
@@ -132,6 +134,11 @@ export async function loginAction(
 
   if (email === "" || email.length > 254 || password === "" || password.length > 1024) {
     return LOGIN_REFUSED;
+  }
+
+  if (isVercelPreview()) {
+    if (!(await signInToPreview(email, password))) return LOGIN_REFUSED;
+    return redirect("/admin");
   }
 
   const step = await unlessDown(async () => checkPassword(email, password));
@@ -157,7 +164,7 @@ const factorRefusal = (code: FactorResult["code"]): FactorResult => ({
   over: code === "expired" || code === "refused",
 });
 
-/** The sole action that starts a portal session. What it goes on from is the server's own. */
+/** The sole action that starts a real staff session. What it goes on from is the server's own. */
 export async function verifyFactorAction(
   _previous: Readonly<FactorResult> | null,
   formData: FormData,

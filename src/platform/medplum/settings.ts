@@ -1,11 +1,15 @@
 import "server-only";
 
+import { isVercelPreview } from "@/platform/preview/environment";
+import { previewSettings } from "@/platform/preview/runtime";
+
 import { MedplumNotConfigured } from "./failure";
 
 type Environment = Readonly<Partial<Record<string, string>>>;
 
 export function setting(name: string, env: Environment = process.env): string | null {
-  const value = env[name]?.trim();
+  const source = env === process.env && isVercelPreview() ? previewSettings() : env;
+  const value = source[name]?.trim();
   return value === undefined || value === "" ? null : value;
 }
 
@@ -21,9 +25,10 @@ export function requiredSetting(name: string, env: Environment = process.env): s
 export const isDevelopment = (env: Environment = process.env) =>
   (setting("APP_ENV", env) ?? "development") === "development";
 
-/** Whether this process keeps its application tables in memory and sends no email, as tests do. */
+/** Whether this process keeps its application tables in memory and sends no email, as tests do.
+ * Vercel previews always use the fictional practice, never AWS. */
 export const localFixturesEnabled = (): boolean =>
-  isDevelopment() && process.env.WGI_LOCAL_FIXTURES === "enabled";
+  isVercelPreview() || (isDevelopment() && process.env.WGI_LOCAL_FIXTURES === "enabled");
 
 /** Where something on this computer stands in for an AWS service. A deployed environment has no
  * such place, whatever its settings say. */
