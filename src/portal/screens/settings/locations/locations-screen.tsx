@@ -17,7 +17,7 @@ import { dayRuns, hoursByDays, longDay, placeName, shortName } from "@/domains/s
 import { initialsOf } from "@/platform/text/names";
 import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
 import { NeedsNewTime } from "@/portal/screens/settings/shared/needs-new-time";
-import { RetireDialog } from "@/portal/screens/settings/shared/retire-dialog";
+import { RetireDialog } from "@/portal/screens/settings/shared/settings-dialog";
 import { AvatarStack, SettingsPane } from "@/portal/screens/settings/shared/settings-header";
 import { hoursOn } from "@/portal/screens/settings/shared/settings-model";
 import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";

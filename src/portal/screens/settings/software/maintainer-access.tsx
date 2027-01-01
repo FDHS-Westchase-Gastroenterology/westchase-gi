@@ -23,27 +23,18 @@ import type {
   MaintainerOperation,
 } from "@/domains/website/contract/maintainer-operation";
 
-const FAILURE_COPY: ReadonlyMap<string, string> = new Map<MaintainerFailureCode, string>([
-  ["invalid", "That doesn't look like a GitHub username — check it and try again."],
-  [
-    "not_found",
+const FAILURE_COPY: Readonly<Record<MaintainerFailureCode, string>> = {
+  invalid: "That doesn't look like a GitHub username — check it and try again.",
+  not_found:
     "GitHub doesn't recognize that username. Check the exact spelling with the person you're adding.",
-  ],
-  ["conflict", "That person already has access or a pending invitation."],
-  [
-    "forbidden",
+  conflict: "That person already has access or a pending invitation.",
+  forbidden:
     "That change isn't allowed right now. Try again later, or ask your website maintainer to check the connection.",
-  ],
-  ["limit", "Invitations are temporarily limited. Wait a day before sending more."],
-  [
-    "unconfirmed",
+  limit: "Invitations are temporarily limited. Wait a day before sending more.",
+  unconfirmed:
     "GitHub hasn't confirmed whether that change went through. The list below is the latest confirmed state. Wait two minutes, then check again before asking for another change.",
-  ],
-  ["unavailable", "Something went wrong making the change. Try again."],
-]);
-
-const failureMessage = (code: string): string =>
-  FAILURE_COPY.get(code) ?? "Something went wrong making the change. Try again.";
+  unavailable: "Something went wrong making the change. Try again.",
+};
 
 const STATUS_LABEL = {
   not_configured: "Not configured",
@@ -65,7 +56,7 @@ const UNCONFIRMED_COPY = {
 } as const satisfies Record<MaintainerOperation, string>;
 
 const ROW_ACTION_CLASS =
-  "flex min-h-11 items-center rounded-[var(--radius-sm)] border border-[var(--color-line-2)] px-3.5 text-[0.85rem] font-bold text-[var(--color-body)] transition-colors hover:border-[var(--color-amber-deep)] disabled:opacity-60";
+  "flex min-h-11 items-center rounded-sm border border-line-2 px-3.5 text-[0.85rem] font-bold text-body transition-colors hover:border-amber-deep disabled:opacity-60";
 
 function MaintainerRow({
   title,
@@ -85,15 +76,13 @@ function MaintainerRow({
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-3.5" {...dataAttr}>
       <div className="min-w-0">
-        <p className="truncate font-bold text-[var(--color-ink)]">{title}</p>
-        <p className="truncate text-[0.85rem] text-[var(--color-muted-ink)]">{detail}</p>
+        <p className="truncate font-bold text-ink">{title}</p>
+        <p className="truncate text-[0.85rem] text-muted-ink">{detail}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span
           className={`flex min-h-10 items-center rounded-full px-3.5 text-[0.85rem] font-bold ${
-            invited
-              ? "bg-[var(--color-amber-soft)] text-[var(--color-ink)]"
-              : "bg-[var(--color-mint)] text-[var(--color-teal-ink)]"
+            invited ? "bg-amber-soft text-ink" : "bg-mint text-teal-ink"
           }`}
         >
           {badge}
@@ -104,184 +93,84 @@ function MaintainerRow({
   );
 }
 
-function MaintainerConnected({
-  model,
-  isAdmin,
+function InviteMaintainerForm({
   pending,
-  run,
-  confirmAndRun,
+  onInvite,
+}: Readonly<{ pending: boolean; onInvite: (username: string) => void }>) {
+  return (
+    <form
+      className="mt-5 border-t border-line pt-5"
+      action={(formData: FormData) => {
+        const raw = formData.get("username");
+        const username = raw === null || raw instanceof File ? "" : raw.trim();
+        if (username !== "") onInvite(username);
+      }}
+    >
+      <h4 className="text-sm font-bold text-ink">Add a maintainer</h4>
+      <p className="mt-1 max-w-[65ch] text-[0.85rem] leading-relaxed text-muted-ink">
+        Ask the person for their exact GitHub username — it&rsquo;s the one account detail this
+        needs. Once they accept, Write access lets them change code and merge changes that publish
+        the website.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-3">
+        <Field name="username" disabled={pending} className="w-auto min-w-0 flex-1 basis-64">
+          <FieldLabel className="sr-only">GitHub username</FieldLabel>
+          <Input
+            required
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            placeholder="GitHub username"
+          />
+        </Field>
+        <Button type="submit" disabled={pending} className="disabled:opacity-60">
+          {pending ? "Sending…" : "Send invitation"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function MaintainerDisclosures({
+  maintainersMissing,
+  view,
 }: Readonly<{
-  model: Extract<MaintainerAccessModel, { state: "connected" }>;
-  isAdmin: boolean;
-  pending: boolean;
-  run: (action: () => Promise<MaintainerMutationResult>, onSuccess: string) => void;
-  confirmAndRun: (
-    question: Question,
-    action: () => Promise<MaintainerMutationResult>,
-    onSuccess: string,
-  ) => Promise<void>;
+  maintainersMissing: boolean;
+  view: ReturnType<typeof getMaintainerViewState>;
 }>) {
-  const view = getMaintainerViewState(model, isAdmin, isAdmin);
-  const canManage = view.canManage;
+  const notes = [
+    maintainersMissing ? "The full list of maintainers appears here once setup is complete." : null,
+    view.showInvitationDisclosure
+      ? "Pending invitations appear here once the practice owner approves repository administration access."
+      : null,
+    view.showEmptyState
+      ? "No one besides the practice\u2019s own account can change the website right now."
+      : null,
+  ].filter((note): note is string => note !== null);
 
   return (
     <>
-      <p className="mt-2 max-w-[70ch] text-[0.9rem] leading-relaxed text-[var(--color-muted-ink)]">
-        Everyone listed here can edit and publish the practice&rsquo;s website. Administrators can
-        add a maintainer or remove one — for example, when the practice changes maintainers.
-      </p>
-
-      <ul data-testid="maintainer-list" className="mt-4 divide-y divide-[var(--color-line)]">
-        <MaintainerRow
-          title="Westchase GI"
-          detail={`${model.ownerLogin} — the practice\u2019s own account`}
-          badge="Owner"
-        />
-        {model.maintainers?.map((maintainer) => (
-          <MaintainerRow
-            key={maintainer.userId}
-            dataAttr={{ "data-maintainer-login": maintainer.login }}
-            title={maintainer.login === "ASTXRTYS" ? "Jason M." : maintainer.login}
-            detail="Can edit and publish the website — Write access"
-            badge="Maintainer"
-            action={
-              canManage ? (
-                <PlainButton
-                  data-action="revoke-maintainer"
-                  disabled={pending}
-                  className={ROW_ACTION_CLASS}
-                  onClick={() => {
-                    void confirmAndRun(
-                      {
-                        title: `Remove ${maintainer.login}'s access?`,
-                        description:
-                          "They will no longer be able to edit or publish the website. This takes effect immediately.",
-                        keepLabel: "Keep access",
-                        confirmLabel: "Remove access",
-                      },
-                      async () => revokeMaintainer({ userId: maintainer.userId }),
-                      `${maintainer.login} no longer has access.`,
-                    );
-                  }}
-                >
-                  Remove access
-                </PlainButton>
-              ) : null
-            }
-          />
-        ))}
-        {model.invitations?.map((invitation) => (
-          <MaintainerRow
-            key={invitation.invitationId}
-            dataAttr={{ "data-invitation-login": invitation.login }}
-            title={invitation.login}
-            detail="Invited — no access until they accept"
-            badge="Invitation sent"
-            invited
-            action={
-              canManage ? (
-                <PlainButton
-                  data-action="cancel-invitation"
-                  disabled={pending}
-                  className={ROW_ACTION_CLASS}
-                  onClick={() => {
-                    void confirmAndRun(
-                      {
-                        title: `Cancel the invitation for ${invitation.login}?`,
-                        description: "Their invitation link will stop working.",
-                        keepLabel: "Keep invitation",
-                        confirmLabel: "Cancel invitation",
-                      },
-                      async () => cancelMaintainerInvite({ invitationId: invitation.invitationId }),
-                      `The invitation for ${invitation.login} was cancelled.`,
-                    );
-                  }}
-                >
-                  Cancel invitation
-                </PlainButton>
-              ) : null
-            }
-          />
-        ))}
-      </ul>
-
-      {model.maintainers === null && (
-        <p className="mt-1 text-[0.85rem] leading-relaxed text-[var(--color-muted-ink)]">
-          The full list of maintainers appears here once setup is complete.
+      {notes.map((note) => (
+        <p key={note} className="mt-1 text-[0.85rem] leading-relaxed text-muted-ink">
+          {note}
         </p>
-      )}
-      {view.showInvitationDisclosure && (
-        <p className="mt-1 text-[0.85rem] leading-relaxed text-[var(--color-muted-ink)]">
-          Pending invitations appear here once the practice owner approves repository administration
-          access.
-        </p>
-      )}
-      {view.showEmptyState && (
-        <p className="mt-1 text-[0.85rem] leading-relaxed text-[var(--color-muted-ink)]">
-          No one besides the practice&rsquo;s own account can change the website right now.
-        </p>
-      )}
-
-      {view.showSetup && (
+      ))}
+      {view.showSetup ? (
         <div
           data-testid="maintainer-setup-notice"
-          className="mt-4 rounded-[var(--radius)] border border-[var(--color-line-2)] bg-[var(--color-amber-soft)] p-4"
+          className="mt-4 rounded-(--radius) border border-line-2 bg-amber-soft p-4"
         >
-          <p className="text-sm font-bold text-[var(--color-ink)]">
+          <p className="text-sm font-bold text-ink">
             Managing access from this page is waiting on the practice owner&rsquo;s approval.
           </p>
-          <p className="mt-1.5 max-w-[70ch] text-[0.85rem] leading-relaxed text-[var(--color-body)]">
+          <p className="mt-1.5 max-w-[70ch] text-[0.85rem] leading-relaxed text-body">
             Until then, nothing here can be changed — only viewed. The step is a one-time action for
             the practice owner (your website maintainer can walk through it with you): In the
             practice&rsquo;s GitHub account, approve the wgi-portal app&rsquo;s updated permission
             request (repository administration).
           </p>
         </div>
-      )}
-
-      {canManage && (
-        <form
-          className="mt-5 border-t border-[var(--color-line)] pt-5"
-          action={(formData: FormData) => {
-            const rawUsername = formData.get("username");
-            const username =
-              rawUsername === null || rawUsername instanceof File ? "" : rawUsername.trim();
-            if (username === "") return;
-            run(
-              async () => inviteMaintainer({ username }),
-              `Invitation sent to ${username}. They stay listed as invited until they accept.`,
-            );
-          }}
-        >
-          <h4 className="text-sm font-bold text-[var(--color-ink)]">Add a maintainer</h4>
-          <p className="mt-1 max-w-[65ch] text-[0.85rem] leading-relaxed text-[var(--color-muted-ink)]">
-            Ask the person for their exact GitHub username — it&rsquo;s the one account detail this
-            needs. Once they accept, Write access lets them change code and merge changes that
-            publish the website.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-3">
-            <Field name="username" disabled={pending} className="w-auto min-w-0 flex-1 basis-64">
-              <FieldLabel className="sr-only">GitHub username</FieldLabel>
-              <Input
-                required
-                autoComplete="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                placeholder="GitHub username"
-              />
-            </Field>
-            <Button type="submit" disabled={pending} className="disabled:opacity-60">
-              {pending ? "Sending…" : "Send invitation"}
-            </Button>
-          </div>
-        </form>
-      )}
-
-      {!isAdmin && (
-        <p className="mt-5 border-t border-[var(--color-line)] pt-5 text-[0.9rem] text-[var(--color-muted-ink)]">
-          Adding or removing a maintainer needs an administrator.
-        </p>
-      )}
+      ) : null}
     </>
   );
 }
@@ -300,62 +189,76 @@ export function MaintainerAccess({
     setNotice(null);
     startTransition(async () => {
       const result = await action();
-      if (!result.ok) setError(failureMessage(result.code));
+      if (!result.ok) setError(FAILURE_COPY[result.code]);
       else setNotice(onSuccess);
       router.refresh();
     });
   }
 
-  async function confirmAndRun(
+  function confirmButton(
+    dataAction: string,
+    label: string,
     question: Question,
     action: () => Promise<MaintainerMutationResult>,
     onSuccess: string,
   ) {
-    if (await confirm(question)) run(action, onSuccess);
+    return (
+      <PlainButton
+        data-action={dataAction}
+        disabled={pending}
+        className={ROW_ACTION_CLASS}
+        onClick={() => {
+          void confirm(question).then((yes) => {
+            if (yes) run(action, onSuccess);
+          });
+        }}
+      >
+        {label}
+      </PlainButton>
+    );
   }
+
+  const view = model.state === "connected" ? getMaintainerViewState(model, isAdmin, isAdmin) : null;
 
   return (
     <div data-testid="maintainer-access">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[0.82rem] font-bold tracking-[0.06em] text-[var(--color-muted-ink)] uppercase">
+        <h3 className="text-[0.82rem] font-bold tracking-[0.06em] text-muted-ink uppercase">
           Who can change the website
         </h3>
         <span
           data-testid="integration-status"
-          className="rounded-full bg-[var(--color-line)] px-2.5 py-1 text-[0.72rem] font-bold tracking-[0.05em] text-[var(--color-muted-ink)] uppercase"
+          className="rounded-full bg-line px-2.5 py-1 text-[0.72rem] font-bold tracking-[0.05em] text-muted-ink uppercase"
         >
           {STATUS_LABEL[model.state]}
         </span>
       </div>
 
-      {error !== null && error !== "" && (
+      {error !== null && error !== "" ? (
         <p
           role="alert"
-          className="mt-4 rounded-[var(--radius-sm)] bg-[var(--color-amber-soft)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]"
+          className="mt-4 rounded-sm bg-amber-soft px-4 py-3 text-sm font-bold text-ink"
         >
           {error}
         </p>
-      )}
-      {notice !== null && notice !== "" && (
-        <p
-          role="status"
-          className="mt-4 rounded-[var(--radius-sm)] bg-[var(--color-mint)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]"
-        >
+      ) : null}
+      {notice !== null && notice !== "" ? (
+        <p role="status" className="mt-4 rounded-sm bg-mint px-4 py-3 text-sm font-bold text-ink">
           {notice}
         </p>
-      )}
+      ) : null}
 
-      {model.unconfirmed.length > 0 && isAdmin && (
+      {model.unconfirmed.length > 0 && isAdmin ? (
         <div
           data-testid="maintainer-unconfirmed"
-          className="mt-4 rounded-[var(--radius)] border border-[var(--color-line-2)] bg-[var(--color-amber-soft)] p-4"
+          className="mt-4 rounded-(--radius) border border-line-2 bg-amber-soft p-4"
         >
-          <ul className="text-sm font-bold text-[var(--color-ink)]">
+          <ul className="text-sm font-bold text-ink">
             {model.unconfirmed.map(({ id, operation, login }) => (
               <li key={id}>{`${UNCONFIRMED_COPY[operation]} ${login} has not been confirmed.`}</li>
             ))}
           </ul>
-          <p className="mt-1.5 max-w-[70ch] text-[0.85rem] leading-relaxed text-[var(--color-body)]">
+          <p className="mt-1.5 max-w-[70ch] text-[0.85rem] leading-relaxed text-body">
             GitHub did not answer, so it may or may not have gone through. Check again to read
             GitHub&rsquo;s own list and record how it ended.
           </p>
@@ -370,20 +273,98 @@ export function MaintainerAccess({
             Check again
           </PlainButton>
         </div>
-      )}
+      ) : null}
 
-      {model.state === "connected" ? (
-        <MaintainerConnected
-          model={model}
-          isAdmin={isAdmin}
-          pending={pending}
-          run={run}
-          confirmAndRun={confirmAndRun}
-        />
-      ) : (
-        <p className="mt-3 max-w-[70ch] text-[0.9rem] leading-relaxed text-[var(--color-body)]">
-          {DISCONNECTED_COPY[model.state]}
+      {model.state !== "connected" || view === null ? (
+        <p className="mt-3 max-w-[70ch] text-[0.9rem] leading-relaxed text-body">
+          {DISCONNECTED_COPY[model.state === "connected" ? "unavailable" : model.state]}
         </p>
+      ) : (
+        <>
+          <p className="mt-2 max-w-[70ch] text-[0.9rem] leading-relaxed text-muted-ink">
+            Everyone listed here can edit and publish the practice&rsquo;s website. Administrators
+            can add a maintainer or remove one — for example, when the practice changes maintainers.
+          </p>
+          <ul data-testid="maintainer-list" className="mt-4 divide-y divide-line">
+            <MaintainerRow
+              title="Westchase GI"
+              detail={`${model.ownerLogin} — the practice\u2019s own account`}
+              badge="Owner"
+            />
+            {model.maintainers?.map((m) => (
+              <MaintainerRow
+                key={m.userId}
+                dataAttr={{ "data-maintainer-login": m.login }}
+                title={m.login === "ASTXRTYS" ? "Jason M." : m.login}
+                detail="Can edit and publish the website — Write access"
+                badge="Maintainer"
+                action={
+                  view.canManage
+                    ? confirmButton(
+                        "revoke-maintainer",
+                        "Remove access",
+                        {
+                          title: `Remove ${m.login}'s access?`,
+                          description:
+                            "They will no longer be able to edit or publish the website. This takes effect immediately.",
+                          keepLabel: "Keep access",
+                          confirmLabel: "Remove access",
+                        },
+                        async () => revokeMaintainer({ userId: m.userId }),
+                        `${m.login} no longer has access.`,
+                      )
+                    : null
+                }
+              />
+            ))}
+            {model.invitations?.map((inv) => (
+              <MaintainerRow
+                key={inv.invitationId}
+                dataAttr={{ "data-invitation-login": inv.login }}
+                title={inv.login}
+                detail="Invited — no access until they accept"
+                badge="Invitation sent"
+                invited
+                action={
+                  view.canManage
+                    ? confirmButton(
+                        "cancel-invitation",
+                        "Cancel invitation",
+                        {
+                          title: `Cancel the invitation for ${inv.login}?`,
+                          description: "Their invitation link will stop working.",
+                          keepLabel: "Keep invitation",
+                          confirmLabel: "Cancel invitation",
+                        },
+                        async () => cancelMaintainerInvite({ invitationId: inv.invitationId }),
+                        `The invitation for ${inv.login} was cancelled.`,
+                      )
+                    : null
+                }
+              />
+            ))}
+          </ul>
+
+          <MaintainerDisclosures maintainersMissing={model.maintainers === null} view={view} />
+
+          {view.canManage ? (
+            <InviteMaintainerForm
+              pending={pending}
+              onInvite={(username) => {
+                run(
+                  async () => inviteMaintainer({ username }),
+                  `Invitation sent to ${username}. They stay listed as invited until they accept.`,
+                );
+              }}
+            />
+          ) : null}
+
+          {!isAdmin ? (
+            <p className="mt-5 border-t border-line pt-5 text-[0.9rem] text-muted-ink">
+              Adding or removing a maintainer needs an administrator.
+            </p>
+          ) : null}
+        </>
       )}
     </div>
   );

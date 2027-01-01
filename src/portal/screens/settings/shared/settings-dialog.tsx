@@ -5,27 +5,24 @@ import { useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { Check } from "@/design/icons";
-import { Button } from "@/design/ui/button";
-import {
-  AlertDialog,
-  AlertDialogClose,
-  AlertDialogDescription,
-  AlertDialogTitle,
-  Dialog,
-  DialogClose,
-  DialogDescription,
-  DialogTitle,
-} from "@/design/ui/dialog";
+import { Button, PlainButton } from "@/design/ui/button";
+import { Dialog, DialogClose, DialogDescription, DialogTitle } from "@/design/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import { Toggle, ToggleGroup } from "@/design/ui/toggle-group";
-import { PortalDialogContent, PortalQuestionContent } from "@/portal/parts/shell/portal-dialog";
+import type {
+  SettingsCommandOutcome,
+  SettingsConflict,
+} from "@/domains/scheduling/contract/settings-contracts";
+import { settingsFailureMessage } from "@/domains/scheduling/hours";
+import { PortalDialogContent } from "@/portal/parts/shell/portal-dialog";
 
+import { ConflictList } from "./needs-new-time";
 import { useSubmitGuard } from "./settings-hooks";
+import { appointmentCount } from "./settings-model";
 
-/* Settings window modals and form controls: plain modals (`FormDialog`,
-   `ConfirmDialog`), glass sheets (`SettingsSheet`, `EditorSheet`), inline
-   notice (`SettingsError`), and labeled text inputs (`TextField`, `EmailField`). */
+/* Settings window modals and form controls: unified `EditorSheet` (glass or plain paper),
+   `RetireDialog`, inline notice (`SettingsError`), labeled `TextField`, and `PillToggleGroup`. */
 
 /** What went wrong with a change, said beside it. */
 export function SettingsError({ message }: Readonly<{ message: string | null }>) {
@@ -109,23 +106,25 @@ export function PillToggleGroup({
   );
 }
 
-interface ModalFormProps {
+interface ModalFrameProps {
   readonly testId: string;
+  readonly className?: string | undefined;
+  readonly glass?: boolean;
   readonly busy: boolean;
   readonly onClose: () => void;
   readonly onSubmit: () => void;
   readonly children: ReactNode;
 }
 
-function ModalForm({
+function ModalFrame({
   testId,
   className,
+  glass = true,
   busy,
   onClose,
   onSubmit,
-  glass = false,
   children,
-}: ModalFormProps & Readonly<{ className?: string | undefined; glass?: boolean }>) {
+}: ModalFrameProps) {
   const [open, setOpen] = useState(true);
   return (
     <Dialog
@@ -159,194 +158,193 @@ function ModalForm({
   );
 }
 
-export function FormDialog({
+/** Unified Settings modal form: frosted glass sheet (default) or plain paper (`glass={false}`). */
+export function EditorSheet({
   title,
   lead,
-  submitLabel,
-  busyLabel,
-  onSubmit,
-  children,
-  ...modal
-}: Omit<ModalFormProps, "busy" | "onSubmit" | "children"> &
-  Readonly<{
-    title: string;
-    lead: ReactNode;
-    submitLabel: string;
-    busyLabel: string;
-    onSubmit: () => Promise<void>;
-    children: (busy: boolean) => ReactNode;
-  }>) {
-  const { busy, submit } = useSubmitGuard(true, onSubmit);
-  return (
-    <ModalForm {...modal} busy={busy} onSubmit={submit}>
-      <div className="portal-confirm-dialog-body">
-        <div className="portal-confirm-dialog-heading">
-          <div>
-            <DialogTitle className="portal-confirm-dialog-title">{title}</DialogTitle>
-            <DialogDescription className="mt-1 text-[0.875rem] leading-5 text-wgi-muted">
-              {lead}
-            </DialogDescription>
-          </div>
-          <DialogClose disabled={busy} className="portal-confirm-dialog-close">
-            Close
-          </DialogClose>
-        </div>
-        {children(busy)}
-      </div>
-      <div className="portal-confirm-dialog-actions">
-        <DialogClose disabled={busy} render={<Button variant="outline" />}>
-          Cancel
-        </DialogClose>
-        <Button type="submit" disabled={busy}>
-          {busy ? busyLabel : submitLabel}
-        </Button>
-      </div>
-    </ModalForm>
-  );
-}
-
-export function ConfirmDialog({
-  testId,
-  title,
-  keepLabel,
-  confirmLabel,
-  busyLabel,
-  failure,
-  confirm,
-  onClose,
-  children,
-}: Readonly<{
-  testId: string;
-  title: ReactNode;
-  keepLabel: string;
-  confirmLabel: string;
-  busyLabel: string;
-  failure: string;
-  confirm: () => Promise<string | null>;
-  onClose: () => void;
-  children: ReactNode;
-}>) {
-  const [open, setOpen] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  async function run() {
-    setError(null);
-    let refusal: string | null;
-    try {
-      refusal = await confirm();
-    } catch {
-      refusal = failure;
-    }
-    if (refusal === null) return;
-    setError(refusal);
-    throw new Error(refusal);
-  }
-
-  return (
-    <AlertDialog
-      open={open}
-      pendingAnnouncement={busyLabel}
-      onOpenChange={setOpen}
-      onOpenChangeComplete={(settled) => {
-        if (!settled) onClose();
-      }}
-    >
-      <PortalQuestionContent data-testid={testId}>
-        <div className="portal-confirm-dialog-body">
-          <div className="portal-confirm-dialog-heading">
-            <AlertDialogTitle className="portal-confirm-dialog-title">{title}</AlertDialogTitle>
-            <AlertDialogClose className="portal-confirm-dialog-close">Close</AlertDialogClose>
-          </div>
-          <AlertDialogDescription>{children}</AlertDialogDescription>
-          <SettingsError message={error} />
-        </div>
-        <div className="portal-confirm-dialog-actions">
-          <AlertDialogClose data-initial-focus render={<Button />}>
-            {keepLabel}
-          </AlertDialogClose>
-          <AlertDialogClose
-            value="confirm"
-            action={run}
-            data-action="confirm"
-            className="portal-confirm-dialog-destructive min-h-11 data-disabled:opacity-60 data-pending:opacity-60"
-          >
-            {({ pending }) => (pending ? busyLabel : confirmLabel)}
-          </AlertDialogClose>
-        </div>
-      </PortalQuestionContent>
-    </AlertDialog>
-  );
-}
-
-interface SheetProps extends Omit<ModalFormProps, "busy" | "onSubmit"> {
-  readonly title: ReactNode;
-  readonly className?: string;
-}
-
-export function SettingsSheet({
-  title,
-  footer,
-  children,
-  ...modal
-}: SheetProps & Readonly<{ busy: boolean; onSubmit: () => void; footer: ReactNode }>) {
-  return (
-    <ModalForm {...modal} glass>
-      <header className="wgi-glass-sheet-header">
-        <DialogTitle>{title}</DialogTitle>
-      </header>
-      <div className="wgi-glass-well wgi-settings">{children}</div>
-      <div className="portal-confirm-dialog-actions wgi-glass-footer">{footer}</div>
-    </ModalForm>
-  );
-}
-
-export function EditorSheet({
-  valid,
+  valid = true,
+  glass = true,
   submitLabel,
   busyLabel = "Saving…",
   onSubmit,
   onBack,
-  ...sheet
-}: SheetProps &
+  children,
+  ...modal
+}: Omit<ModalFrameProps, "busy" | "onSubmit" | "children"> &
   Readonly<{
-    valid: boolean;
+    title: ReactNode;
+    lead?: ReactNode;
+    valid?: boolean;
     submitLabel: string;
     busyLabel?: string;
     onSubmit: () => Promise<void>;
     onBack?: (() => void) | undefined;
+    children: ReactNode | ((busy: boolean) => ReactNode);
   }>) {
   const { busy, submit } = useSubmitGuard(valid, onSubmit);
+  const body = typeof children === "function" ? children(busy) : children;
 
   return (
-    <SettingsSheet
-      {...sheet}
-      busy={busy}
-      onSubmit={submit}
-      footer={
+    <ModalFrame {...modal} glass={glass} busy={busy} onSubmit={submit}>
+      {glass ? (
         <>
-          {onBack === undefined ? (
+          <header className="wgi-glass-sheet-header">
+            <DialogTitle>{title}</DialogTitle>
+          </header>
+          <div className="wgi-glass-well wgi-settings">{body}</div>
+        </>
+      ) : (
+        <div className="portal-confirm-dialog-body">
+          <div className="portal-confirm-dialog-heading">
+            <div>
+              <DialogTitle className="portal-confirm-dialog-title">{title}</DialogTitle>
+              {lead === undefined ? null : (
+                <DialogDescription className="mt-1 text-[0.875rem] leading-5 text-wgi-muted">
+                  {lead}
+                </DialogDescription>
+              )}
+            </div>
+            <DialogClose disabled={busy} className="portal-confirm-dialog-close">
+              Close
+            </DialogClose>
+          </div>
+          {body}
+        </div>
+      )}
+      <div className={cn("portal-confirm-dialog-actions", glass && "wgi-glass-footer")}>
+        {onBack === undefined ? (
+          <DialogClose
+            data-glass={glass ? "secondary" : undefined}
+            disabled={busy}
+            render={<Button variant="outline" />}
+          >
+            Cancel
+          </DialogClose>
+        ) : (
+          <Button
+            variant="outline"
+            data-glass={glass ? "secondary" : undefined}
+            disabled={busy}
+            onClick={onBack}
+          >
+            Back
+          </Button>
+        )}
+        <Button
+          type="submit"
+          data-glass={glass ? "primary" : undefined}
+          disabled={!valid || busy}
+          aria-busy={busy || undefined}
+        >
+          {busy ? busyLabel : submitLabel}
+        </Button>
+      </div>
+    </ModalFrame>
+  );
+}
+
+const BOOKED = {
+  provider: { where: "with them", another: "another provider" },
+  office: { where: "there", another: "another office" },
+} as const;
+
+/** Retires a provider or office; if bookings remain, switches to listing them so staff can move them. */
+export function RetireDialog({
+  what,
+  name,
+  retire,
+  onClose,
+  blockedLink,
+  children,
+}: Readonly<{
+  what: keyof typeof BOOKED;
+  name: string;
+  retire: () => Promise<SettingsCommandOutcome>;
+  onClose: () => void;
+  blockedLink?: (conflicts: readonly SettingsConflict[]) => ReactNode;
+  children: ReactNode;
+}>) {
+  const [blocked, setBlocked] = useState<readonly SettingsConflict[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const { where, another } = BOOKED[what];
+  const them = blocked?.length === 1 ? "it" : "them";
+
+  async function run() {
+    setPending(true);
+    setError(null);
+    try {
+      const outcome = await retire();
+      if (outcome.ok) onClose();
+      else if (outcome.code === "schedule_in_use" && outcome.conflicts !== undefined)
+        setBlocked(outcome.conflicts);
+      else setError(settingsFailureMessage(outcome.code));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <ModalFrame
+      testId={`retire-${what}-dialog`}
+      busy={pending}
+      onClose={onClose}
+      onSubmit={() => {
+        if (blocked === null) void run();
+      }}
+    >
+      <header className="wgi-glass-sheet-header">
+        <DialogTitle>
+          {blocked === null ? `Retire ${name}?` : `${name} still has bookings`}
+        </DialogTitle>
+      </header>
+      <div className="wgi-glass-well wgi-settings">
+        <div className="flex flex-col gap-3">
+          <p className="text-[0.875rem] leading-5 text-(--wgi-name-ink)">
+            {blocked === null ? (
+              children
+            ) : (
+              <>
+                {appointmentCount(blocked.length)} {blocked.length === 1 ? "is" : "are"} still
+                booked {where}. Move {them} to {another} or cancel {them}, then retire {name}.
+              </>
+            )}
+          </p>
+          {blocked === null ? (
+            <SettingsError message={error} />
+          ) : (
+            <>
+              <ConflictList conflicts={blocked} />
+              {blockedLink?.(blocked)}
+            </>
+          )}
+        </div>
+      </div>
+      <div className="portal-confirm-dialog-actions wgi-glass-footer">
+        {blocked === null ? (
+          <>
             <DialogClose
               data-glass="secondary"
-              disabled={busy}
+              data-initial-focus
+              disabled={pending}
               render={<Button variant="outline" />}
             >
-              Cancel
+              Keep {name}
             </DialogClose>
-          ) : (
-            <Button variant="outline" data-glass="secondary" disabled={busy} onClick={onBack}>
-              Back
-            </Button>
-          )}
-          <Button
-            type="submit"
-            data-glass="primary"
-            disabled={!valid || busy}
-            aria-busy={busy || undefined}
-          >
-            {busy ? busyLabel : submitLabel}
-          </Button>
-        </>
-      }
-    />
+            <PlainButton
+              type="submit"
+              disabled={pending}
+              className="portal-confirm-dialog-destructive min-h-11 disabled:opacity-60"
+            >
+              {pending ? "Retiring…" : "Retire"}
+            </PlainButton>
+          </>
+        ) : (
+          <DialogClose key="done" autoFocus data-glass="primary" render={<Button />}>
+            Done
+          </DialogClose>
+        )}
+      </div>
+    </ModalFrame>
   );
 }

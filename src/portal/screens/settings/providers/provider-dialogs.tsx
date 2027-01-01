@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/design/ui/field";
@@ -10,8 +9,6 @@ import type {
   SettingsProvider,
 } from "@/domains/scheduling/contract/settings-contracts";
 import { hoursByDays, placeName, settingsFailureMessage } from "@/domains/scheduling/hours";
-import { dayHref } from "@/portal/parts/shell/schedule-links";
-import { RetireDialog } from "@/portal/screens/settings/shared/retire-dialog";
 import {
   EditorSheet,
   SettingsError,
@@ -172,44 +169,5 @@ export function ProfileDialog({
         <SettingsError message={error} />
       </FieldGroup>
     </EditorSheet>
-  );
-}
-
-export function RetireProviderDialog({
-  provider,
-  send,
-  onClose,
-}: Readonly<{ provider: SettingsProvider; send: SettingsSend; onClose: () => void }>) {
-  return (
-    <RetireDialog
-      what="provider"
-      name={provider.name}
-      retire={async () => {
-        const command = { id: provider.id, expectedVersion: provider.profileVersion } as const;
-        return send(
-          { ...command, kind: "retire_provider" },
-          {
-            quiet: true,
-            undo: {
-              headline: `${provider.name} is retired`,
-              detail: null,
-              inverse: { ...command, kind: "restore_provider" },
-            },
-          },
-        );
-      }}
-      onClose={onClose}
-      blockedLink={(conflicts) => (
-        <Link
-          href={dayHref(conflicts[0]?.date ?? null)}
-          className="settings-text-command self-start"
-        >
-          Open the first day on the schedule
-        </Link>
-      )}
-    >
-      They leave the schedule and can&apos;t be booked. Their hours, time off and appointment types
-      are kept, so they can be restored.
-    </RetireDialog>
   );
 }

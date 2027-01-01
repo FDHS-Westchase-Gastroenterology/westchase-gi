@@ -6,7 +6,7 @@ import { FieldGroup } from "@/design/ui/field";
 import { addNotificationRecipient, updateRecipientLabel } from "@/domains/notifications/actions";
 import type { Recipient } from "@/domains/notifications/contract";
 import type { DeliveryOutcome } from "@/platform/email/email";
-import { FormDialog, TextField } from "@/portal/screens/settings/shared/settings-dialog";
+import { EditorSheet, TextField } from "@/portal/screens/settings/shared/settings-dialog";
 
 const LABEL_FAILURE = {
   invalid: "A label can be up to 120 characters.",
@@ -74,7 +74,8 @@ export function RecipientDialog({
   }
 
   return (
-    <FormDialog
+    <EditorSheet
+      glass={false}
       testId="recipient-dialog"
       title={editing === null ? "Add an email" : "Edit label"}
       lead={
@@ -130,6 +131,6 @@ export function RecipientDialog({
           />
         </FieldGroup>
       )}
-    </FormDialog>
+    </EditorSheet>
   );
 }

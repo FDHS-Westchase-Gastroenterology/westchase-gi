@@ -7,7 +7,7 @@ import { SegmentedControl } from "@/design/ui/segmented-control";
 import { inviteStaff } from "@/domains/staff/actions";
 import { ROLE_NAMES } from "@/domains/staff/contract/accounts";
 import type { StaffRole } from "@/platform/session/roles";
-import { FormDialog, TextField } from "@/portal/screens/settings/shared/settings-dialog";
+import { EditorSheet, TextField } from "@/portal/screens/settings/shared/settings-dialog";
 
 const ROLE_REACH = {
   staff:
@@ -59,7 +59,8 @@ export function InviteDialog({
   }
 
   return (
-    <FormDialog
+    <EditorSheet
+      glass={false}
       testId="invite-staff-dialog"
       title="Invite someone"
       lead="They'll get an email with a link to choose a password and set up an authenticator app on their phone."
@@ -101,6 +102,6 @@ export function InviteDialog({
           </Field>
         </FieldGroup>
       )}
-    </FormDialog>
+    </EditorSheet>
   );
 }

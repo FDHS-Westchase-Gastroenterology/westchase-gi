@@ -14,9 +14,10 @@ import type {
 } from "@/domains/scheduling/contract/settings-contracts";
 import { dayRuns, placeName } from "@/domains/scheduling/hours";
 import { initialsOf } from "@/platform/text/names";
+import { dayHref } from "@/portal/parts/shell/schedule-links";
 import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
 import { NeedsNewTime } from "@/portal/screens/settings/shared/needs-new-time";
-import { PillToggleGroup } from "@/portal/screens/settings/shared/settings-dialog";
+import { PillToggleGroup, RetireDialog } from "@/portal/screens/settings/shared/settings-dialog";
 import { SettingsPane } from "@/portal/screens/settings/shared/settings-header";
 import {
   useOptimisticValue,
@@ -27,7 +28,7 @@ import type { WeeklyWindow } from "@/portal/screens/settings/shared/settings-mod
 import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
-import { AddProviderDialog, ProfileDialog, RetireProviderDialog } from "./provider-dialogs";
+import { AddProviderDialog, ProfileDialog } from "./provider-dialogs";
 import { TimeOff } from "./time-off";
 import { WeeklyHours } from "./weekly-hours";
 
@@ -346,13 +347,38 @@ function ProviderDetail({
         />
       ) : null}
       {dialog === "retire" ? (
-        <RetireProviderDialog
-          provider={provider}
-          send={send}
+        <RetireDialog
+          what="provider"
+          name={provider.name}
+          retire={async () => {
+            const command = { id: provider.id, expectedVersion: provider.profileVersion } as const;
+            return send(
+              { ...command, kind: "retire_provider" },
+              {
+                quiet: true,
+                undo: {
+                  headline: `${provider.name} is retired`,
+                  detail: null,
+                  inverse: { ...command, kind: "restore_provider" },
+                },
+              },
+            );
+          }}
           onClose={() => {
             setDialog(null);
           }}
-        />
+          blockedLink={(conflicts) => (
+            <Link
+              href={dayHref(conflicts[0]?.date ?? null)}
+              className="settings-text-command self-start"
+            >
+              Open the first day on the schedule
+            </Link>
+          )}
+        >
+          They leave the schedule and can&apos;t be booked. Their hours, time off and appointment
+          types are kept, so they can be restored.
+        </RetireDialog>
       ) : null}
     </section>
   );

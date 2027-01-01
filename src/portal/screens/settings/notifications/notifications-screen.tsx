@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { Mail } from "@/design/icons";
 import { PlainButton } from "@/design/ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/design/ui/empty";
+import { confirm } from "@/design/ui/confirm";
 import { Switch } from "@/design/ui/switch";
 import {
   removeNotificationRecipient,
@@ -18,7 +18,6 @@ import { RECIPIENTS_INTRO } from "@/domains/notifications/contract";
 import type { Recipient, TestNotificationResult } from "@/domains/notifications/contract";
 import type { DeliveryOutcome } from "@/platform/email/email";
 import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
-import { ConfirmDialog } from "@/portal/screens/settings/shared/settings-dialog";
 import { SettingsPane, TableIdentity } from "@/portal/screens/settings/shared/settings-header";
 import {
   useLeaveAddress,
@@ -92,7 +91,6 @@ export function NotificationsScreen({
   const leaveAdd = useLeaveAddress("add");
   const showUndo = useUndoAction();
   const [editing, setEditing] = useState<Recipient | null>(null);
-  const [removing, setRemoving] = useState<Recipient | null>(null);
 
   async function toggle(recipient: Readonly<Recipient>, active: boolean) {
     const result = await toggleNotificationRecipient({ recipientId: recipient.id, active });
@@ -120,6 +118,35 @@ export function NotificationsScreen({
     return true;
   }
 
+  async function removeRecipient(recipient: Recipient) {
+    const name = nameOf(recipient);
+    await confirm({
+      testId: "remove-recipient-dialog",
+      title: (
+        <>
+          Remove <span data-ui-redact>{name}</span>?
+        </>
+      ),
+      description: (
+        <>
+          <span data-ui-redact>{recipient.email}</span> stops getting request emails. To pause it
+          for a while instead, turn its switch off.
+        </>
+      ),
+      keepLabel: "Keep it",
+      confirmLabel: "Remove",
+      busyLabel: "Removing…",
+      failure: "That address couldn't be removed. Try again.",
+      action: async () => {
+        const result = await removeNotificationRecipient({ id: recipient.id });
+        if (!result.ok) return result.error;
+        toast.success(`${name} removed`);
+        router.refresh();
+        return null;
+      },
+    });
+  }
+
   return (
     <SettingsPane
       title="Notifications"
@@ -132,7 +159,9 @@ export function NotificationsScreen({
         canEdit={canEdit}
         onToggle={toggle}
         onEdit={setEditing}
-        onRemove={setRemoving}
+        onRemove={(recipient) => {
+          void removeRecipient(recipient);
+        }}
       />
       <EmailPreviewSection recipients={recipients} canEdit={canEdit} preview={preview} />
       {canEdit && (adding || editing !== null) ? (
@@ -155,33 +184,6 @@ export function NotificationsScreen({
           }}
         />
       ) : null}
-      {removing === null ? null : (
-        <ConfirmDialog
-          testId="remove-recipient-dialog"
-          title={
-            <>
-              Remove <span data-ui-redact>{nameOf(removing)}</span>?
-            </>
-          }
-          keepLabel="Keep it"
-          confirmLabel="Remove"
-          busyLabel="Removing…"
-          failure="That address couldn't be removed. Try again."
-          confirm={async () => {
-            const result = await removeNotificationRecipient({ id: removing.id });
-            if (!result.ok) return result.error;
-            toast.success(`${nameOf(removing)} removed`);
-            router.refresh();
-            return null;
-          }}
-          onClose={() => {
-            setRemoving(null);
-          }}
-        >
-          <span data-ui-redact>{removing.email}</span> stops getting request emails. To pause it for
-          a while instead, turn its switch off.
-        </ConfirmDialog>
-      )}
     </SettingsPane>
   );
 }
@@ -201,22 +203,20 @@ function RecipientList({
 }>) {
   if (recipients.length === 0) {
     return (
-      <Empty
-        className="rounded-2xl border border-dashed border-wgi-rule bg-white"
+      <div
+        className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-wgi-rule bg-white p-10 text-center"
         data-tour="recipients"
       >
-        <EmptyHeader>
-          <EmptyMedia aria-hidden="true">
-            <Mail />
-          </EmptyMedia>
-          <EmptyTitle>No addresses yet</EmptyTitle>
-          <EmptyDescription>
-            {canEdit
-              ? "Add the inbox the front desk reads, so a new request doesn't wait unseen."
-              : "An admin can add the inbox the front desk reads."}
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+        <span aria-hidden="true" className="mb-1 text-wgi-muted">
+          <Mail />
+        </span>
+        <p className="text-base font-bold text-wgi-name">No addresses yet</p>
+        <p className="max-w-sm text-[0.875rem] leading-5 text-wgi-muted">
+          {canEdit
+            ? "Add the inbox the front desk reads, so a new request doesn't wait unseen."
+            : "An admin can add the inbox the front desk reads."}
+        </p>
+      </div>
     );
   }
   return (
@@ -382,7 +382,7 @@ function RecipientRowView({
           disabled={!canEdit}
           aria-label={`Request emails to ${recipient.email}`}
           onCheckedChange={(next) => {
-            applyActive(next, async () => onToggle(next), true);
+            applyActive(next, async () => onToggle(next));
           }}
         />
       </span>

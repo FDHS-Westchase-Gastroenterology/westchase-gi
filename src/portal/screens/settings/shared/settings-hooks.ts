@@ -26,15 +26,15 @@ export function useServerValue<Value>(value: Value, version: string | number | b
   return [shown, setShown] as const;
 }
 
-/** Optimistic UI state with an update helper that reverts to the server value on failure or settle. */
+/** Optimistic UI state with an update helper that reverts to the server value on failure. */
 export function useOptimisticValue<Value>(value: Value, version: string | number | boolean | null) {
   const [shown, setShown] = useServerValue(value, version);
 
-  function apply(next: Value, work: () => Promise<boolean>, alwaysReset = false) {
+  function apply(next: Value, work: () => Promise<boolean>) {
     setShown(next);
     void work().then(
       (ok) => {
-        if (alwaysReset || !ok) setShown(value);
+        if (!ok) setShown(value);
       },
       () => {
         setShown(value);

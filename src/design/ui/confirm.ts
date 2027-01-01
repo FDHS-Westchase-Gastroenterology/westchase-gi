@@ -11,6 +11,10 @@ export interface Question {
   readonly keepLabel: string;
   readonly confirmLabel: string;
   readonly testId?: string;
+  /** Optional async work run inside the dialog: returns an error message to stay open, or null to close. */
+  readonly action?: () => Promise<string | null>;
+  readonly busyLabel?: string;
+  readonly failure?: string;
 }
 
 /** Asks from an event handler: `if (await confirm({ … }))`. The portal's layout renders the

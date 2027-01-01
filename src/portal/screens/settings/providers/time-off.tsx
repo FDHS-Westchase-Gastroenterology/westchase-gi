@@ -9,8 +9,9 @@ import type {
   SettingsProvider,
   TimeOffReason,
 } from "@/domains/scheduling/contract/settings-contracts";
-import { clockRange, reasonLabel } from "@/domains/scheduling/hours";
-import { addDays, endMinute, practiceDate, practiceMinute } from "@/platform/time/week-calendar";
+import { clockRange, reasonLabel, shortName } from "@/domains/scheduling/hours";
+import { datesBetween } from "@/platform/time/practice-clock";
+import { endMinute, practiceDate, practiceMinute } from "@/platform/time/week-calendar";
 import { DateSpanPopover, SpanLabel } from "@/portal/screens/settings/shared/date-span-popover";
 import { HoursSelects } from "@/portal/screens/settings/shared/hours-selects";
 import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
@@ -24,12 +25,6 @@ function timeOffDays(entry: Readonly<Pick<TimeOffEntry, "startsAt" | "endsAt">>)
   const first = practiceDate(new Date(entry.startsAt));
   const last = practiceDate(new Date(new Date(entry.endsAt).getTime() - 1));
   return { first, last: last < first ? first : last };
-}
-
-function datesBetween(first: string, last: string): string[] {
-  const days: string[] = [];
-  for (let day = first; day <= last && days.length < 400; day = addDays(day, 1)) days.push(day);
-  return days;
 }
 
 function upcomingTimeOff(entries: readonly TimeOffEntry[], now: Readonly<Date>): TimeOffEntry[] {
@@ -94,8 +89,7 @@ function AddTimeOff({
   taken: readonly string[];
   send: SettingsSend;
 }>) {
-  const lastName = provider.name.split(/\s+/u).at(-1) ?? provider.name;
-  const title = provider.name.startsWith("Dr.") ? `Dr. ${lastName}` : provider.name;
+  const title = provider.name.startsWith("Dr.") ? shortName(provider.name) : provider.name;
   const isTimed = (draft: Draft) => isOneDay(draft) && !draft.allDay;
 
   return (

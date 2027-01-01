@@ -7,6 +7,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import { ChevronDown, Mail } from "@/design/icons";
 import { Button, PlainButton } from "@/design/ui/button";
+import { confirm } from "@/design/ui/confirm";
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/design/ui/menu";
 import {
   changeStaffRole,
@@ -22,7 +23,6 @@ import type { StaffRole } from "@/platform/session/roles";
 import { initialsOf } from "@/platform/text/names";
 import { monthDay, monthDayYear, practiceDate, practiceTime } from "@/platform/time/week-calendar";
 import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
-import { ConfirmDialog } from "@/portal/screens/settings/shared/settings-dialog";
 import { SettingsPane, TableIdentity } from "@/portal/screens/settings/shared/settings-header";
 import {
   useLeaveAddress,
@@ -43,10 +43,7 @@ interface Fallback {
   readonly copied: boolean;
 }
 
-interface Confirming {
-  readonly kind: "cancel-invite" | "deactivate" | "reset-sign-in";
-  readonly person: StaffMember;
-}
+type StaffConfirmKind = "cancel-invite" | "deactivate" | "reset-sign-in";
 
 const ROLES = STAFF_ROLES.toReversed();
 const LOOK_AGAIN_MS = 10_000;
@@ -65,6 +62,35 @@ function signedInLabel(iso: string, nowIso: string): string {
   if (day === practiceDate(Date.parse(nowIso) - 86_400_000)) return "Yesterday";
   return shortDate(iso, nowIso);
 }
+
+const CONFIRM = {
+  deactivate: {
+    title: "Deactivate",
+    keep: "Keep access",
+    confirm: "Deactivate",
+    explains:
+      "They lose access to the portal at once. Only the software maintainer can restore it.",
+    done: (name: string) => `${name} is deactivated`,
+    run: deactivateStaff,
+  },
+  "cancel-invite": {
+    title: "Cancel the invite to",
+    keep: "Keep invite",
+    confirm: "Cancel invite",
+    explains: "The link in their invite email stops working.",
+    done: (name: string) => `Invite to ${name} cancelled`,
+    run: deactivateStaff,
+  },
+  "reset-sign-in": {
+    title: "Reset the sign-in of",
+    keep: "Keep sign-in",
+    confirm: "Reset sign-in",
+    explains:
+      "For a lost or new phone. They're signed out at once, and get an email with a link to choose a new password and set up their authenticator again.",
+    done: (name: string) => `Sending ${name} a link to set up again`,
+    run: resetStaffSignIn,
+  },
+} as const satisfies Record<StaffConfirmKind, object>;
 
 function useSettling(settling: boolean) {
   const router = useRouter();
@@ -93,45 +119,6 @@ function StaffAvatar({ pending, name }: Readonly<{ pending: boolean; name: strin
   );
 }
 
-function FallbackPanel({
-  fallback,
-  onCopy,
-  onDismiss,
-}: Readonly<{ fallback: Fallback; onCopy: () => void; onDismiss: () => void }>) {
-  return (
-    <section
-      data-testid="invite-fallback-panel"
-      aria-labelledby="invite-fallback-title"
-      className="settings-notice flex flex-col gap-3"
-    >
-      <div role="status">
-        <p id="invite-fallback-title" className="font-bold">
-          A new setup link for <span data-ui-redact>{fallback.email}</span>
-        </p>
-        <p className="mt-1">
-          Give it to them another way than email. It works once, for an hour at most, and isn&apos;t
-          shown again.
-        </p>
-      </div>
-      <code
-        data-testid="fallback-setup-url"
-        data-ui-redact
-        className="block rounded-[0.5rem] bg-white px-3 py-2 font-mono text-[0.8125rem] leading-relaxed break-all text-(--wgi-name-ink)"
-      >
-        {fallback.url}
-      </code>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" onClick={onCopy}>
-          {fallback.copied ? "Copied" : "Copy setup link"}
-        </Button>
-        <Button type="button" size="sm" variant="outline" onClick={onDismiss}>
-          Dismiss
-        </Button>
-      </div>
-    </section>
-  );
-}
-
 export function StaffScreen({
   staff,
   canEdit,
@@ -152,7 +139,6 @@ export function StaffScreen({
   const showUndo = useUndoAction();
   const [sent, setSent] = useState<readonly SentInvite[]>([]);
   const [fallback, setFallback] = useState<Fallback | null>(null);
-  const [confirming, setConfirming] = useState<Confirming | null>(null);
   const known = new Set(staff.map((person) => person.email.toLowerCase()));
   const arriving = sent.filter((invite) => !known.has(invite.email.toLowerCase()));
   if (arriving.length !== sent.length) setSent(arriving);
@@ -177,6 +163,32 @@ export function StaffScreen({
       return;
     }
     setFallback({ email: person.email, url: result.url, copied: false });
+  }
+
+  async function confirmMember(kind: StaffConfirmKind, person: StaffMember) {
+    const copy = CONFIRM[kind];
+    const name = nameOf(person);
+    await confirm({
+      testId: "confirm-staff-dialog",
+      title: (
+        <>
+          {copy.title} <span data-ui-redact>{name}</span>?
+        </>
+      ),
+      description: copy.explains,
+      keepLabel: copy.keep,
+      confirmLabel: copy.confirm,
+      busyLabel: "Working…",
+      failure: "That didn't go through. Try again.",
+      action: async () => {
+        const result = await copy.run({ id: person.id });
+        if (!result.ok) return result.error;
+        toast.success(copy.done(name));
+        if (fallback?.email === person.email) setFallback(null);
+        router.refresh();
+        return null;
+      },
+    });
   }
 
   async function changeRole(person: Readonly<StaffMember>, role: StaffRole) {
@@ -208,19 +220,7 @@ export function StaffScreen({
           : { ok: false, message: back.error };
       },
     });
-    return true;
-  }
-
-  function copyFallback() {
-    if (fallback === null) return;
-    void navigator.clipboard
-      .writeText(fallback.url)
-      .then(() => {
-        setFallback((current) => (current === null ? current : { ...current, copied: true }));
-      })
-      .catch(() => {
-        toast.error("The link couldn't be copied. Select it and copy it instead.");
-      });
+    return result.applied;
   }
 
   return (
@@ -231,13 +231,56 @@ export function StaffScreen({
       testId="staff-manager"
     >
       {fallback === null ? null : (
-        <FallbackPanel
-          fallback={fallback}
-          onCopy={copyFallback}
-          onDismiss={() => {
-            setFallback(null);
-          }}
-        />
+        <section
+          data-testid="invite-fallback-panel"
+          aria-labelledby="invite-fallback-title"
+          className="settings-notice flex flex-col gap-3"
+        >
+          <div role="status">
+            <p id="invite-fallback-title" className="font-bold">
+              A new setup link for <span data-ui-redact>{fallback.email}</span>
+            </p>
+            <p className="mt-1">
+              Give it to them another way than email. It works once, for an hour at most, and
+              isn&apos;t shown again.
+            </p>
+          </div>
+          <code
+            data-testid="fallback-setup-url"
+            data-ui-redact
+            className="block rounded-[0.5rem] bg-white px-3 py-2 font-mono text-[0.8125rem] leading-relaxed break-all text-(--wgi-name-ink)"
+          >
+            {fallback.url}
+          </code>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                void navigator.clipboard
+                  .writeText(fallback.url)
+                  .then(() => {
+                    setFallback((cur) => (cur === null ? cur : { ...cur, copied: true }));
+                  })
+                  .catch(() => {
+                    toast.error("The link couldn't be copied. Select it and copy it instead.");
+                  });
+              }}
+            >
+              {fallback.copied ? "Copied" : "Copy setup link"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setFallback(null);
+              }}
+            >
+              Dismiss
+            </Button>
+          </div>
+        </section>
       )}
       <div className="settings-table settings-staff">
         <div aria-hidden="true" className="settings-table-head">
@@ -259,7 +302,7 @@ export function StaffScreen({
               onResend={async () => resend(person)}
               onSetupLink={async () => showSetupLink(person)}
               onConfirm={(kind) => {
-                setConfirming({ kind, person });
+                void confirmMember(kind, person);
               }}
             />
           ))}
@@ -297,18 +340,6 @@ export function StaffScreen({
           }}
         />
       ) : null}
-      {confirming === null ? null : (
-        <ConfirmStaffDialog
-          confirming={confirming}
-          onClose={() => {
-            setConfirming(null);
-          }}
-          onDone={() => {
-            if (fallback?.email === confirming.person.email) setFallback(null);
-            router.refresh();
-          }}
-        />
-      )}
     </SettingsPane>
   );
 }
@@ -332,7 +363,7 @@ function StaffRowView({
   onRole: (role: StaffRole) => Promise<boolean>;
   onResend: () => Promise<void>;
   onSetupLink: () => Promise<void>;
-  onConfirm: (kind: Confirming["kind"]) => void;
+  onConfirm: (kind: StaffConfirmKind) => void;
 }>) {
   const pending = isPending(person);
   const name = nameOf(person);
@@ -426,7 +457,7 @@ function RoleCell({
               value={role}
               onValueChange={(value: string) => {
                 const next = parseStaffRole(value);
-                if (next !== null) applyRole(next, async () => onRole(next), true);
+                if (next !== null) applyRole(next, async () => onRole(next));
               }}
             >
               {ROLES.map((each) => (
@@ -513,67 +544,5 @@ function SignInCell({
         </>
       ) : null}
     </span>
-  );
-}
-
-const CONFIRM = {
-  deactivate: {
-    title: "Deactivate",
-    keep: "Keep access",
-    confirm: "Deactivate",
-    explains:
-      "They lose access to the portal at once. Only the software maintainer can restore it.",
-    done: (name: string) => `${name} is deactivated`,
-    run: deactivateStaff,
-  },
-  "cancel-invite": {
-    title: "Cancel the invite to",
-    keep: "Keep invite",
-    confirm: "Cancel invite",
-    explains: "The link in their invite email stops working.",
-    done: (name: string) => `Invite to ${name} cancelled`,
-    run: deactivateStaff,
-  },
-  "reset-sign-in": {
-    title: "Reset the sign-in of",
-    keep: "Keep sign-in",
-    confirm: "Reset sign-in",
-    explains:
-      "For a lost or new phone. They're signed out at once, and get an email with a link to choose a new password and set up their authenticator again.",
-    done: (name: string) => `Sending ${name} a link to set up again`,
-    run: resetStaffSignIn,
-  },
-} as const satisfies Record<Confirming["kind"], object>;
-
-function ConfirmStaffDialog({
-  confirming: { kind, person },
-  onClose,
-  onDone,
-}: Readonly<{ confirming: Confirming; onClose: () => void; onDone: () => void }>) {
-  const copy = CONFIRM[kind];
-  const name = nameOf(person);
-  return (
-    <ConfirmDialog
-      testId="confirm-staff-dialog"
-      title={
-        <>
-          {copy.title} <span data-ui-redact>{name}</span>?
-        </>
-      }
-      keepLabel={copy.keep}
-      confirmLabel={copy.confirm}
-      busyLabel="Working…"
-      failure="That didn't go through. Try again."
-      confirm={async () => {
-        const result = await copy.run({ id: person.id });
-        if (!result.ok) return result.error;
-        toast.success(copy.done(name));
-        onDone();
-        return null;
-      }}
-      onClose={onClose}
-    >
-      {copy.explains}
-    </ConfirmDialog>
   );
 }
