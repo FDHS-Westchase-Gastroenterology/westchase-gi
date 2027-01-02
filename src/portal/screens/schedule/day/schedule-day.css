@@ -1,0 +1,954 @@
+/* The Schedule's day view (issue #351; Figma Ypf9ohpRcGWF5C9T9bSvWW, page
+   02, S5, B5–B6 and the keyboard frames). It shares the header, surface
+   and click card with the week (schedule.css, schedule-week.css) and the
+   --wgi-* paints from wgi-paints.css; the sizes below are the frame's at
+   1440×900, and the hour shrinks with a shorter window (S5 1366×768 and
+   1280×800). Unlayered, like schedule.css. */
+
+.wgi-dayview {
+  --dayview-hour: 77px;
+  --dayview-minute: calc(var(--dayview-hour) / 60);
+  --grid-minute: var(--dayview-minute);
+  --dayview-gutter: 60px;
+  --dayview-head: 67px;
+  --dayview-inset: 7px;
+}
+
+@media (max-height: 50rem) {
+  .wgi-dayview {
+    --dayview-hour: 64px;
+  }
+}
+
+@media (max-height: 48rem) {
+  .wgi-dayview {
+    --dayview-hour: 60px;
+  }
+}
+
+/* ---------- The grid ---------- */
+
+.wgi-dayview-grid {
+  display: grid;
+  grid-template-columns: var(--dayview-gutter) repeat(
+      max(var(--dayview-columns), 1),
+      minmax(0, 1fr)
+    );
+}
+
+.wgi-dayview-heads,
+.wgi-dayview-body {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.wgi-dayview-heads {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: var(--dayview-head);
+  background: var(--wgi-surface);
+}
+
+.wgi-dayview-head {
+  min-width: 0;
+  padding: 6px 14px 0;
+  box-shadow: inset 1px 0 var(--wgi-rule);
+}
+
+.wgi-dayview-heads > .wgi-dayview-gutter-head + .wgi-dayview-head {
+  box-shadow: none;
+}
+
+.wgi-dayview-name {
+  color: var(--wgi-name-ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.wgi-dayview-place {
+  margin: 3px 0 0;
+  color: var(--wgi-muted-ink);
+  font-size: 0.8125rem;
+  line-height: 16px;
+}
+
+.wgi-dayview-place b {
+  color: var(--wgi-name-ink);
+  font-weight: 700;
+}
+
+.wgi-dayview-body {
+  position: relative;
+  padding-top: var(--dayview-inset);
+}
+
+.wgi-dayview-gutter,
+.wgi-dayview-column {
+  position: relative;
+  min-width: 0;
+  height: calc(var(--dayview-height) * var(--dayview-minute));
+}
+
+.wgi-dayview-column + .wgi-dayview-column {
+  box-shadow:
+    inset 1px 0 var(--wgi-rule),
+    inset 0 -1px var(--wgi-rule);
+}
+
+.wgi-dayview-hour {
+  font-size: 0.75rem;
+
+  &:last-child {
+    display: none;
+  }
+}
+
+/* ---------- Blocks ---------- */
+
+.wgi-dayview-block,
+.wgi-dayview-open {
+  position: absolute;
+  top: calc(var(--top) * var(--dayview-minute) + 3px);
+  right: 8px;
+  left: 8px;
+  height: calc(var(--height) * var(--dayview-minute) - 7px);
+  border-radius: 8px;
+}
+
+.wgi-dayview-block {
+  container: dayview-block / size;
+  border: 1px solid transparent;
+  transition:
+    background-color var(--t-fast),
+    border-color var(--t-fast),
+    box-shadow var(--t-fast),
+    transform var(--t-fast);
+}
+
+/* The whole block opens its card; Check in rides on top of it. */
+.wgi-dayview-block-open {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  row-gap: 3px;
+  padding: 10px 11px;
+  border-radius: 7px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wgi-dayview-block-name {
+  grid-row: 1;
+  grid-column: 1;
+  color: var(--wgi-name-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 17px;
+}
+
+.wgi-dayview-block-line {
+  display: flex;
+  min-width: 0;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 0.3125rem;
+  color: var(--wgi-muted-ink);
+  font-size: 0.75rem;
+  line-height: 15px;
+}
+
+.wgi-dayview-block-tag {
+  grid-row: 1;
+  grid-column: 2;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+/* A block shorter than the frame's hour keeps what fits: both lines
+   centred, then the name and its status alone, then a single small line
+   for a 15-minute visit. */
+@container dayview-block (max-height: 54px) {
+  .wgi-dayview-block-open {
+    align-content: center;
+    padding-block: 0;
+  }
+}
+
+@container dayview-block (max-height: 38px) {
+  .wgi-dayview-block-line {
+    display: none;
+  }
+}
+
+@container dayview-block (max-height: 22px) {
+  .wgi-dayview-block-name,
+  .wgi-dayview-block-tag {
+    font-size: 0.6875rem;
+    line-height: 12px;
+  }
+}
+
+/* Tones: scheduled is pale navy; checked in a blue wash; done pale mint
+   and faded; a no-show slate. */
+.wgi-dayview-block[data-tone="booked"] {
+  border-color: var(--color-navy-100);
+  background: var(--color-navy-100);
+}
+
+.wgi-dayview-block[data-tone="here"] {
+  border-color: var(--color-teal-200);
+  background: linear-gradient(var(--color-teal-100), var(--color-teal-200));
+}
+
+.wgi-dayview-block[data-tone="here"] .wgi-dayview-block-tag {
+  color: var(--color-teal-800);
+}
+
+.wgi-dayview-block[data-tone="done"] {
+  border-color: var(--color-mint);
+  background: var(--color-mint);
+}
+
+.wgi-dayview-block[data-tone="done"] .wgi-dayview-block-name {
+  color: var(--color-mint-800);
+}
+
+.wgi-dayview-block[data-tone="done"] :is(.wgi-dayview-block-line, .wgi-dayview-block-tag) {
+  color: var(--color-mint-600);
+}
+
+.wgi-dayview-block[data-tone="missed"] {
+  border-color: var(--color-slate-100);
+  background: var(--color-slate-100);
+}
+
+.wgi-dayview-block[data-tone="missed"] .wgi-dayview-block-name {
+  color: var(--wgi-muted-ink);
+}
+
+.wgi-dayview-block[data-tone="missed"] .wgi-dayview-block-tag {
+  color: var(--color-amber-800);
+}
+
+/* Pointed at, focused or opened, a block lifts to white, above the now
+   line. */
+.wgi-dayview-block:is(:focus-within, :has([data-open])) {
+  z-index: 2;
+  border-color: var(--wgi-rule);
+  background: #fff;
+  box-shadow: var(--wgi-card-shadow);
+}
+
+/* The focused block wears the portal ring on its own corners. */
+.wgi-dayview-block:has(:focus-visible) {
+  box-shadow: var(--wgi-card-shadow), var(--portal-focus-ring);
+}
+
+/* Check in: a pill on the block's right, from an hour before the visit
+   until it ends. It shows on a block pointed at or holding focus. */
+.wgi-dayview-checkin {
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  display: none;
+  height: 30px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px 0 12px;
+  border-radius: 999px;
+  background: var(--color-teal);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    background-color var(--t-micro),
+    transform var(--t-micro);
+}
+
+@container dayview-block (max-height: 38px) {
+  .wgi-dayview-checkin {
+    height: 24px;
+  }
+}
+
+@container dayview-block (max-height: 22px) {
+  .wgi-dayview-checkin {
+    height: 18px;
+    padding-inline: 8px 10px;
+    font-size: 0.6875rem;
+  }
+}
+
+.wgi-dayview-block:is(:focus-within, :has([data-open])) .wgi-dayview-checkin {
+  display: inline-flex;
+}
+
+.wgi-dayview-checkin:active {
+  transform: translateY(-50%) scale(0.98);
+}
+
+.wgi-dayview-checkin:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+/* The name and line end where the pill begins. */
+.wgi-dayview-block:is(:focus-within, :has([data-open])):has(.wgi-dayview-checkin)
+  .wgi-dayview-block-open {
+  padding-right: 112px;
+}
+
+/* ---------- Dragging a visit (Ap3) ---------- */
+
+/* The lifted visit's place stays behind as a ghost: a dashed slate edge,
+   its words faded, no press scale and no Check in. The pointer stays
+   captured by the block, so its cursor is the drag's: grabbing, or
+   not-allowed over a time the card cannot take. */
+.wgi-dayview-block[data-lifted]:has(.wgi-dayview-block-open) {
+  z-index: auto;
+  border: 1.5px dashed var(--color-slate-300);
+  background: #fff;
+  box-shadow: none;
+  transform: none;
+}
+
+.wgi-dayview-block[data-lifted] .wgi-dayview-block-open {
+  cursor: grabbing;
+  opacity: 0.45;
+}
+
+.wgi-dayview-block[data-lifted="refused"] .wgi-dayview-block-open {
+  cursor: not-allowed;
+}
+
+.wgi-dayview-block[data-lifted] .wgi-dayview-checkin {
+  display: none;
+}
+
+/* The visit already holding the time the card is over. */
+.wgi-dayview-block[data-conflict] {
+  border-color: var(--color-coral-600);
+}
+
+/* Where the card would land: a teal edge over a pale wash when it can;
+   a solid coral edge over the visit in the way; a dashed coral wash for
+   any other refusal. */
+.wgi-dayview-target {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--top) * var(--dayview-minute) + 3px);
+  right: 8px;
+  left: 8px;
+  height: calc(var(--height) * var(--dayview-minute) - 7px);
+  border: 2px solid var(--color-teal-600);
+  border-radius: 8px;
+  background: var(--color-teal-50);
+  pointer-events: none;
+}
+
+.wgi-dayview-target[data-verdict="booked"] {
+  z-index: 3;
+  border-color: var(--color-coral-600);
+  background: none;
+}
+
+.wgi-dayview-target[data-verdict="refused"] {
+  border: 1.5px dashed var(--color-coral-500);
+  background: var(--color-coral-50);
+}
+
+/* The card under the pointer, drawn over everything at the block's own
+   size; it follows the pointer through `translate`. Lifting, its shadow
+   arrives on the fast beat. A refused drop glides it back to its ghost
+   on the base beat. */
+.wgi-dayview-lifted {
+  position: fixed;
+  z-index: 40;
+  container: dayview-block / size;
+  border: 1px solid var(--wgi-rule);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--wgi-card-shadow);
+  pointer-events: none;
+  transition: box-shadow var(--t-fast);
+}
+
+@starting-style {
+  .wgi-dayview-lifted {
+    box-shadow: 0 0 0 transparent;
+  }
+}
+
+.wgi-dayview-lifted[data-returning] {
+  transition:
+    box-shadow var(--t-base),
+    translate var(--t-base);
+  box-shadow: 0 0 0 transparent;
+}
+
+.wgi-dayview-lifted .wgi-dayview-block-open {
+  cursor: inherit;
+}
+
+/* Who and when, or why not, just above the card's right corner. */
+.wgi-dayview-readout {
+  position: absolute;
+  right: 8px;
+  bottom: calc(100% + 6px);
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: var(--color-navy);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.wgi-dayview-readout:is([data-verdict="booked"], [data-verdict="refused"]) {
+  background: var(--color-coral-700);
+}
+
+.wgi-dayview-lifted[data-returning] .wgi-dayview-readout {
+  display: none;
+}
+
+/* A narrow screen scrolls the columns sideways and pins the hours. */
+@media (max-width: 48rem) {
+  .wgi-dayview-grid {
+    min-width: min-content;
+    grid-template-columns: var(--dayview-gutter) repeat(
+        max(var(--dayview-columns), 1),
+        minmax(9.5rem, 1fr)
+      );
+  }
+
+  .wgi-dayview-gutter-head,
+  .wgi-dayview-gutter {
+    position: sticky;
+    z-index: 3;
+    left: 0;
+    background: var(--wgi-surface);
+  }
+}
+
+/* ---------- Open time (shared dashed->solid flip & hover live in schedule.css) ---------- */
+.wgi-dayview-open {
+  container: dayview-open / size;
+  align-items: flex-start;
+  gap: 8px;
+  padding: clamp(0px, (var(--height) * var(--dayview-minute) - 25px) / 2, 9px) 11px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 18px;
+
+  &:focus-visible {
+    border-style: solid;
+    border-color: var(--color-teal-600);
+    background: var(--color-mint);
+  }
+}
+
+.wgi-dayview-open-disc {
+  width: 18px;
+  height: 18px;
+  background:
+    linear-gradient(#fff, #fff) center / 9px 1.5px no-repeat,
+    linear-gradient(#fff, #fff) center / 1.5px 9px no-repeat,
+    var(--color-mint-500);
+}
+
+.wgi-dayview-open-word,
+.wgi-dayview-open-book {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wgi-dayview-open-word {
+  min-width: 0;
+}
+
+.wgi-dayview-open-length {
+  margin-left: auto;
+  color: var(--color-mint-600);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+/* A narrow tile gives up its length first, then the word "Open", then
+   everything but the disc, which centres in what is left. */
+@container dayview-open (max-width: 13.5rem) {
+  .wgi-dayview-open-length {
+    display: none;
+  }
+}
+
+@container dayview-open (max-width: 9.5rem) {
+  .wgi-dayview-open-lead {
+    display: none;
+  }
+}
+
+@container dayview-open (max-width: 5rem) {
+  .wgi-dayview-open-word,
+  .wgi-dayview-open-book {
+    display: none;
+  }
+
+  .wgi-dayview-open-disc {
+    margin-inline: auto;
+  }
+}
+
+/* A 15-minute opening shrinks to the week's compact cell: the start
+   alone, its length in the label. */
+@container dayview-open (max-height: 22px) {
+  .wgi-dayview-open-word,
+  .wgi-dayview-open-book {
+    font-size: 0.75rem;
+    line-height: 12px;
+  }
+
+  .wgi-dayview-open-disc {
+    width: 12px;
+    height: 12px;
+    background-size:
+      7px 1.5px,
+      1.5px 7px,
+      auto;
+  }
+
+  .wgi-dayview-open-length {
+    display: none;
+  }
+}
+
+/* ---------- Now (shared coral bar lives in schedule.css) ---------- */
+.wgi-dayview-now {
+  top: calc(var(--dayview-inset) + var(--top) * var(--dayview-minute) - 1px);
+  left: var(--dayview-gutter);
+}
+
+/* ---------- Foot: the keyboard hints and who is off ---------- */
+
+.wgi-dayview-hint-button {
+  margin: -3px -6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--wgi-name-ink);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--t-fast),
+    transform var(--t-fast);
+}
+
+.wgi-dayview-off {
+  min-width: 0;
+  margin: 0 0 0 auto;
+  text-align: end;
+}
+
+/* ---------- Keycaps and the shortcuts list ---------- */
+
+/* The keys and the list are the Kbd and Popover recipes (ui/kbd.tsx,
+   ui/popover.tsx), which carry their paper and the popover's motion. The
+   Figma frame sets keys and the list's title in the name ink. */
+.wgi-schedule [data-slot="kbd"],
+.wgi-shortcuts [data-slot="kbd"],
+.wgi-shortcuts [data-slot="popover-title"] {
+  color: var(--wgi-name-ink);
+}
+
+/* About the frame's 378px, on the popover layer the click card uses. */
+.wgi-shortcuts {
+  width: 23.625rem;
+  max-width: calc(100vw - 1.5rem);
+  max-height: var(--available-height);
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 18px 0 8px;
+}
+
+.wgi-shortcuts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px 6px 20px;
+}
+
+.wgi-shortcuts-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--wgi-muted-ink);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition:
+    background-color var(--t-fast),
+    transform var(--t-fast);
+}
+
+.wgi-shortcuts-group {
+  padding: 12px 20px 10px;
+}
+
+.wgi-shortcuts-group + .wgi-shortcuts-group {
+  border-top: 1px solid var(--wgi-rule);
+}
+
+/* ---------- No one to show ---------- */
+
+/* With no columns, what stands over the hours sits in the middle of the
+   part of the day on screen, not of the whole day, and above the now line. */
+.wgi-dayview-overlay {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  inset: 0 0 29px;
+  place-items: center;
+  padding: 24px;
+  pointer-events: none;
+}
+
+.wgi-dayview-overlay > * {
+  pointer-events: auto;
+}
+
+/* No providers yet (S5): a white card over the hours, 440px wide; the
+   one command is the teal pill. */
+/* ui/empty, drawn to the Figma card: the parts' stack gaps give way to
+   the frame's own margins, and the text wraps as written. */
+.wgi-dayview-empty {
+  display: flex;
+  width: min(27.5rem, 100%);
+  box-sizing: border-box;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 32px 40px;
+  box-shadow: var(--wgi-card-shadow);
+  text-align: center;
+  text-wrap: wrap;
+}
+
+.wgi-dayview-empty-add {
+  --btn-lift: 0px;
+  --btn-hover-shadow: none;
+  min-height: 2.5rem;
+  margin-top: 24px;
+  gap: 8px;
+  border-radius: 999px;
+  padding-inline: 20px;
+  background: linear-gradient(var(--color-teal-600), var(--color-teal-700));
+  font-size: 0.9375rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wgi-dayview-empty-add:hover {
+    background: linear-gradient(var(--color-teal-500), var(--color-teal-600));
+  }
+
+  .wgi-dayview-block:hover {
+    z-index: 2;
+    border-color: var(--wgi-rule);
+    background: #fff;
+    box-shadow: var(--wgi-card-shadow);
+
+    & .wgi-dayview-checkin {
+      display: inline-flex;
+    }
+
+    &:has(.wgi-dayview-checkin) .wgi-dayview-block-open {
+      padding-right: 112px;
+    }
+  }
+
+  .wgi-dayview-checkin:not(:disabled):hover {
+    background: var(--color-teal-ink);
+  }
+
+  .wgi-dayview-hint-button:hover,
+  .wgi-shortcuts-close:hover {
+    background: var(--color-slate-100);
+  }
+}
+
+/* ---- The Hours sheet (issue #353, day-hours-sheet.tsx; Figma H1–H4) ----
+
+   The portal's modal paper, widened to hold a ruler of the day, and hung
+   from the top of the window rather than centered: it drops over the day it
+   changes, the way a sheet comes down from a toolbar. It keeps the modal's
+   temperaments (--pm-spring in, --pm-exit out) and only flips the travel so
+   it comes from above and leaves back up. The header, scope band and footer
+   stay put; the rows scroll under a pinned ruler. */
+
+.wgi-hours-pill {
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.wgi-hours-pill > svg {
+  color: var(--wgi-icon-ink);
+}
+
+.wgi-hours-pill[aria-busy="true"] {
+  cursor: progress;
+}
+
+/* Hung from the top of the window rather than centered: its rows grow under it. */
+.portal-confirm-dialog.wgi-hours-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(94vw, 51.25rem);
+  max-height: calc(100dvh - 3.5rem);
+  margin: 2.5rem auto auto;
+  overflow: hidden;
+  transform-origin: top center;
+}
+
+.portal-confirm-dialog.wgi-hours-sheet[data-starting-style] {
+  transform: translateY(-0.75rem) scale(0.97);
+}
+
+.portal-confirm-dialog.wgi-hours-sheet[data-ending-style] {
+  transform: translateY(-0.5rem) scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-confirm-dialog.wgi-hours-sheet:is([data-starting-style], [data-ending-style]) {
+    transform: none;
+  }
+}
+
+/* Name, track, switch: the ruler shares the columns so its marks sit over
+   the tracks they measure. */
+.wgi-hours-ruler,
+.wgi-hours-row {
+  display: grid;
+  grid-template-columns: 13.5rem minmax(0, 1fr) 3.5rem;
+  column-gap: 1rem;
+  align-items: center;
+}
+
+.wgi-hours-ruler {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  height: 1.875rem;
+  border-bottom: 1px solid var(--wgi-rule);
+  background: #fff;
+}
+
+.wgi-hours-ruler-marks {
+  position: relative;
+  grid-column: 2;
+  height: 100%;
+  color: var(--wgi-label-ink);
+  font-size: 0.6875rem;
+
+  & > span {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    white-space: nowrap;
+  }
+
+  & > .wgi-hours-now-tick {
+    width: 2px;
+    height: 0.75rem;
+    border-radius: 1px;
+    background: var(--color-coral-500);
+  }
+}
+
+.wgi-hours-row {
+  min-height: 3rem;
+  border-bottom: 1px solid var(--wgi-rule);
+
+  &[data-added] {
+    margin-inline: -0.5rem;
+    padding-inline: 0.5rem;
+    border-radius: 8px;
+    background: var(--color-mint-50);
+  }
+
+  &:is([data-off], [data-away]) .wgi-hours-name {
+    color: var(--wgi-muted-ink);
+    font-weight: 400;
+  }
+}
+
+.wgi-hours-name {
+  max-width: 100%;
+  color: var(--wgi-name-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.wgi-hours-place {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  height: 1.5rem;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid var(--wgi-chip-stroke);
+  border-radius: 6px;
+  background: #fff;
+  padding-inline: 0.375rem;
+  color: var(--wgi-name-ink);
+  font-size: 0.75rem;
+  transition: background-color var(--t-micro);
+
+  & > svg {
+    color: var(--wgi-icon-ink);
+  }
+
+  &:active {
+    background: var(--color-slate-100);
+  }
+}
+
+/* Quarter-hour precision on an hour grid, as in Settings: a faint line at
+   every hour, the bar 22px tall at the middle of a 30px track. */
+.wgi-hours-track {
+  position: relative;
+  height: 1.875rem;
+  background-image: linear-gradient(to right, var(--wgi-rule) 1px, transparent 1px);
+  box-shadow: inset -1px 0 0 var(--wgi-rule);
+}
+
+.wgi-hours-slider,
+.wgi-hours-bar,
+.wgi-hours-away,
+.wgi-hours-was {
+  position: absolute;
+  top: 4px;
+}
+
+.wgi-hours-bar,
+.wgi-hours-away,
+.wgi-hours-was {
+  height: 22px;
+  border-radius: 7px;
+}
+
+.wgi-hours-bar {
+  border: 1px solid var(--color-mint-500);
+  background: linear-gradient(var(--color-mint-100), var(--color-mint-200));
+  opacity: 0.7;
+}
+
+.wgi-hours-away {
+  z-index: 1;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-slate-200) 0 4px,
+    var(--color-slate-50) 4px 8px
+  );
+  pointer-events: none;
+}
+
+.wgi-hours-was {
+  border: 1px dashed var(--color-mint-700);
+  pointer-events: none;
+}
+
+.wgi-hours-tick {
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  border-inline: 1px solid #fff;
+  border-radius: 2px;
+  background: var(--color-navy-400);
+  pointer-events: none;
+
+  &[data-stranded] {
+    background: var(--color-amber-500);
+  }
+}
+
+.wgi-hours-reschedule {
+  border-radius: 6px;
+  padding: 0.25rem;
+  color: var(--wgi-link-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wgi-hours-settings-link {
+  border-radius: 4px;
+  color: var(--wgi-link-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+:is(.wgi-hours-pill, .wgi-hours-settings-link):focus-visible {
+  outline: 2px solid var(--color-teal-700);
+  outline-offset: 2px;
+}
+
+:is(.wgi-hours-place, .wgi-hours-reschedule):focus-visible {
+  outline: 2px solid var(--color-teal-700);
+  outline-offset: 1px;
+}
+
+/* A phone-width window: rows put name + switch above a full-width bar. */
+@media (max-width: 47.99rem) {
+  .wgi-hours-ruler {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wgi-hours-ruler-marks {
+    grid-column: 1;
+  }
+
+  .wgi-hours-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0.375rem;
+    padding-block: 0.5rem;
+
+    & > .wgi-hours-track {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wgi-hours-place:hover {
+    background: var(--wgi-band);
+  }
+
+  .wgi-hours-reschedule:hover,
+  .wgi-hours-settings-link:hover {
+    text-decoration: underline;
+  }
+}

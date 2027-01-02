@@ -1,8 +1,7 @@
 import Link from "next/link";
 
-import { AuthCard } from "@/app/admin/auth-card";
-
-import { ConfirmAuthForm } from "./confirm-form";
+import { AuthCard } from "@/portal/screens/sign-in/auth-card";
+import { ConfirmAuthForm } from "@/portal/screens/sign-in/confirm-form";
 
 export default function ConfirmAuthPage() {
   return (

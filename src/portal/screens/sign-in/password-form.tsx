@@ -1,0 +1,109 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState, useLayoutEffect } from "react";
+import type { ReactNode } from "react";
+
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/design/ui/field";
+import {
+  PasswordInput,
+  PasswordInputControl,
+  PasswordInputToggle,
+} from "@/design/ui/password-input";
+import { recoverPasswordAction, setPasswordAction } from "@/domains/staff/sign-in-actions";
+import type { PasswordAuthFlow } from "@/platform/session/password-flow";
+
+import { AUTH_ALERT_CLASS, AuthSubmit } from "./auth-card";
+
+function PasswordField({
+  name,
+  label,
+  invalid,
+  children,
+}: Readonly<{
+  name: string;
+  label: string;
+  invalid: boolean;
+  children?: ReactNode;
+}>) {
+  return (
+    <Field name={name} invalid={invalid}>
+      <FieldLabel>{label}</FieldLabel>
+      <PasswordInput autoComplete="new-password" required>
+        <PasswordInputControl minLength={12} maxLength={1024} />
+        <PasswordInputToggle />
+      </PasswordInput>
+      {children}
+    </Field>
+  );
+}
+
+export function PasswordForm({
+  mode,
+  recoveryToken,
+}: Readonly<{
+  mode: PasswordAuthFlow;
+  recoveryToken?: string;
+}>) {
+  const hasRecoveryToken = recoveryToken !== undefined && recoveryToken !== "";
+  const [state, formAction, pending] = useActionState(
+    hasRecoveryToken ? recoverPasswordAction : setPasswordAction,
+    null,
+  );
+  const hasError = state !== null;
+  const changeCommitted = state?.changeCommitted === true;
+
+  useLayoutEffect(() => {
+    // A server-action error render can restore the document's original URL,
+    // Including its fragment. Keep the recovery bearer out of the address bar
+    // While preserving the hidden value needed for a bounded retry.
+    if (hasRecoveryToken && window.location.hash !== "") {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [hasRecoveryToken, recoveryToken, state]);
+
+  return (
+    <form action={formAction} className="mt-7">
+      {hasRecoveryToken ? <input type="hidden" name="token" value={recoveryToken} /> : null}
+      <FieldGroup>
+        <FieldSet className="gap-5" disabled={pending}>
+          <FieldLegend className="sr-only">Choose a password</FieldLegend>
+          <FieldDescription>
+            Use at least 12 characters. Password managers and pasted passwords are supported.
+          </FieldDescription>
+          <PasswordField name="password" label="New password" invalid={hasError} />
+          <PasswordField name="passwordConfirmation" label="Confirm password" invalid={hasError}>
+            {hasError ? (
+              <FieldError className={`mt-3 ${AUTH_ALERT_CLASS}`}>{state.error}</FieldError>
+            ) : null}
+          </PasswordField>
+        </FieldSet>
+        {changeCommitted ? (
+          <div className="rounded-[var(--radius)] border border-[var(--color-line)] p-4 text-sm text-[var(--color-muted-ink)]">
+            <p>This link has done its work, so there is nothing to repeat here.</p>
+            <Link
+              href="/admin/login"
+              className="mt-2 inline-flex min-h-11 items-center font-bold text-[var(--color-teal-ink)] underline underline-offset-2"
+            >
+              Sign in with the new password
+            </Link>
+          </div>
+        ) : (
+          <AuthSubmit
+            pending={pending}
+            pendingLabel="Saving…"
+            label={mode === "recovery" ? "Set password and continue" : "Set password"}
+          />
+        )}
+      </FieldGroup>
+    </form>
+  );
+}

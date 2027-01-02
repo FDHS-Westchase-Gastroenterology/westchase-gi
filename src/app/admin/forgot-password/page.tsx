@@ -1,14 +1,11 @@
 import { redirect } from "next/navigation";
 
-import { AuthCard } from "@/app/admin/auth-card";
-import { getSessionUser } from "@/lib/portal/auth";
-
-import { ResetRequestForm } from "./reset-request-form";
+import { getSessionUser } from "@/platform/session/auth";
+import { AuthCard } from "@/portal/screens/sign-in/auth-card";
+import { ResetRequestForm } from "@/portal/screens/sign-in/reset-request-form";
 
 export default async function ForgotPasswordPage() {
-  const session = await getSessionUser();
-  if (session) redirect("/admin");
-
+  if (await getSessionUser()) redirect("/admin");
   return (
     <AuthCard
       title="Reset your password"

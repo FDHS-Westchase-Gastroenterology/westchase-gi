@@ -1,0 +1,67 @@
+/* The first-sign-in tours' ring, tip focus ring, progress dots, and button knobs. */
+
+.wgi-tour-ring {
+  position: fixed;
+  border: 2px solid var(--color-teal);
+  border-radius: 12px;
+  background: none;
+  overflow: visible;
+  pointer-events: none;
+  transition: opacity var(--t-base);
+}
+
+@starting-style {
+  .wgi-tour-ring {
+    opacity: 0;
+  }
+}
+
+.wgi-tour-tip {
+  display: grid;
+  width: 23.625rem;
+  max-width: calc(100vw - 2rem);
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0 0.875rem;
+  padding: 1.25rem 1.25rem 1rem;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-teal);
+    outline-offset: 2px;
+  }
+}
+
+.wgi-tour-dots {
+  display: flex;
+  gap: 6px;
+
+  & > span {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--color-slate-300);
+
+    &[data-current] {
+      background: var(--color-navy-800);
+    }
+  }
+}
+
+.wgi-tour-actions {
+  --btn-radius: 999px;
+  --btn-lift: 0px;
+  --btn-hover-shadow: none;
+
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (forced-colors: active) {
+  .wgi-tour-ring {
+    border-color: Highlight;
+  }
+
+  .wgi-tour-dots > span[data-current] {
+    background: CanvasText;
+  }
+}

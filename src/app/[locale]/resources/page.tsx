@@ -1,37 +1,21 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 
-import { DocumentList } from "@/components/DocumentList";
-import { ArrowRight, ExternalLink } from "@/components/icons";
-import { PageHero } from "@/components/PageHero";
-import { Reveal } from "@/components/Reveal";
-import { TextBand } from "@/components/TextBand";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
-import { patientResources, professionalOrgs, patientEducation } from "@/lib/resources";
-import { localePath } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { ArrowRight, ExternalLink } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { localePath } from "@/domains/practice/site";
+import { DocumentList } from "@/site/components/content/DocumentList";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { diseaseSheetTopics } from "@/site/content/education";
+import { patientEducation, patientResources, professionalOrgs } from "@/site/content/lists";
+import { metadataFor, readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
-  return pageMetadata(
-    locale,
-    "/resources",
-    dict.meta.resources.title,
-    dict.meta.resources.description,
-  );
-}
+export const generateMetadata = metadataFor("/resources", "resources");
 
 export default async function ResourcesPage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.resources;
 
   return (
@@ -44,10 +28,14 @@ export default async function ResourcesPage({ params }: Readonly<PageProps>) {
         <div className="container-x">
           <Reveal className="card-lined flex flex-wrap items-center justify-between gap-6 bg-[var(--color-mint)] p-7 sm:p-8">
             <div className="max-w-xl">
-              <h2 className="h3 font-[var(--font-display)]">{t.educationHeading}</h2>
+              <h2 className="h3">{t.educationHeading}</h2>
               <p className="mt-2 text-[var(--color-body)]">{t.educationBody}</p>
             </div>
-            <Link href={localePath(locale, "/patient-education")} className="btn btn-navy">
+            <Link
+              href={localePath(locale, "/patient-education")}
+              data-slot="button"
+              className={buttonVariants()}
+            >
               {t.educationCta} <ArrowRight className="h-4 w-4" />
             </Link>
           </Reveal>
@@ -104,7 +92,7 @@ export default async function ResourcesPage({ params }: Readonly<PageProps>) {
             ))}
           </dl>
 
-          <h2 className="h3 mt-14 font-[var(--font-display)]">{t.professionalHeading}</h2>
+          <h2 className="h3 mt-14">{t.professionalHeading}</h2>
           <ul className="mt-5 flex flex-wrap gap-x-8 gap-y-3">
             {professionalOrgs.map((org) => (
               <li key={org.url}>
@@ -128,12 +116,20 @@ export default async function ResourcesPage({ params }: Readonly<PageProps>) {
           <h2 className="h2 heading-tick">{t.sheetsHeading}</h2>
           <p className="measure mt-3 text-[var(--color-body)]">{t.sheetsIntro}</p>
           <div className="mt-7">
-            <DocumentList category="disease-info" locale={locale} dict={dict} />
+            <DocumentList
+              items={diseaseSheetTopics.map((topic) => ({
+                id: topic.relatedDocId ?? topic.slug,
+                label: (topic.sheetLabel ?? topic.title)[locale],
+                file: null,
+                onlineHref: localePath(locale, `/patient-education/${topic.slug}`),
+              }))}
+              dict={dict}
+            />
           </div>
         </div>
       </section>
 
-      <TextBand locale={locale} dict={dict} />
+      <TextBand dict={dict} />
     </>
   );
 }

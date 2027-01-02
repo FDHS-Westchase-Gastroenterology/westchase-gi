@@ -33,19 +33,57 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Only fetches the scope script first so docs/CI/SQL-only PRs can skip
+      # the full-history checkout and toolchain restore. Never uses a
+      # workflow-level `paths:` filter, which would leave the required check
+      # pending forever.
+      - name: Check out scope script
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          sparse-checkout: |
+            .github/scripts/pr-scope.cjs
+            .github/scripts/react-doctor-scope.cjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Decide whether this change needs React Doctor
+        id: scope
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { run } = require("./.github/scripts/react-doctor-scope.cjs");
+            await run({ github, context, core });
+
+      - name: Clear sparse checkout before full clone
+        if: github.event_name == 'pull_request' && steps.scope.outputs.should_scan != 'false'
+        run: rm -rf .git .github
+
       # fetch-depth: 0 gives React Doctor the full git history it needs to find the merge base with the target branch. Without it a shallow checkout has no merge base, so PR runs can't compare against the base and fall back to reporting every issue in the changed files (pre-existing ones included) instead of only the ones the PR introduced.
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        if: github.event_name != 'pull_request' || steps.scope.outputs.should_scan != 'false'
         with:
           fetch-depth: 0
           persist-credentials: false
 
+      # package-lock.json owns the version, so CI runs the release that
+      # `npm run gates` runs, and a dependency update moves both.
+      - name: Read the locked React Doctor version
+        id: locked
+        if: github.event_name != 'pull_request' || steps.scope.outputs.should_scan != 'false'
+        run: |
+          version="$(jq -er '.packages["node_modules/react-doctor"].version' package-lock.json)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - uses: millionco/react-doctor@938008119a288f2fb47c66a69cd9279a21f31784 # v2
+        if: github.event_name != 'pull_request' || steps.scope.outputs.should_scan != 'false'
         # Full-project findings are still being reconciled, so execution stays
         # advisory. The dependency controller separately reads the exact-head
         # status and refuses an auto-merge if a PR-scoped scan reports errors.
         with:
           blocking: none
-          version: "0.9.1"
+          version: ${{ steps.locked.outputs.version }}
         # Full reference and optional inputs: https://www.react.doctor/ci
         #   scope: full              # On PRs, scan the whole project instead of just changed files
         #   comment: false           # Disable the sticky PR summary comment

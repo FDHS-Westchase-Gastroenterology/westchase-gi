@@ -1,8 +1,8 @@
-import { isLocale } from "@/lib/i18n";
-import type { Json } from "@/lib/json";
-import { HONEYPOT_FIELD, receiptPath } from "@/lib/portal/contracts";
-import { processIntake } from "@/lib/portal/intake";
-import type { Locale } from "@/lib/site";
+import type { Locale } from "@/domains/practice/site";
+import { HONEYPOT_FIELD, receiptPath, SUBMISSION_FIELD } from "@/domains/requests/contract/intake";
+import { processIntake } from "@/domains/requests/server/intake";
+import type { Json } from "@/platform/json";
+import { isLocale } from "@/site/localization/i18n";
 
 export const runtime = "nodejs";
 
@@ -61,6 +61,7 @@ export async function POST(request: Request) {
       locale,
       sourcePath,
       [HONEYPOT_FIELD]: stringValue(formData, HONEYPOT_FIELD) ?? null,
+      [SUBMISSION_FIELD]: stringValue(formData, SUBMISSION_FIELD) ?? null,
     };
   } catch {
     // A malformed body lands on the truthful failure receipt.
@@ -70,8 +71,10 @@ export async function POST(request: Request) {
   const destination = new URL(receiptPath(locale), request.url);
   if (result.receiptToken !== undefined && result.receiptToken !== "") {
     destination.searchParams.set("receipt", result.receiptToken);
-  } else if (!result.response.ok) {
-    destination.searchParams.set("failure", "1");
+  } else if (!result.response.ok && result.response.code !== "pending") {
+    // An outcome nobody knows gets no word here, and the page says that it is not known.
+    const { code } = result.response;
+    destination.searchParams.set("failure", code === "expired" || code === "conflict" ? code : "1");
   }
 
   // Route-handler redirect() uses 307 and would replay this POST. A 303

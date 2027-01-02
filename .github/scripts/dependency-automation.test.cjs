@@ -16,6 +16,7 @@ const {
   evaluateGate,
   mergeNextDependabot,
 } = require("./dependency-automation.cjs");
+const { readRepo } = require("./workflow-test-helpers.cjs");
 
 const REPOSITORY = "owner/repo";
 const HEAD_CHECKS = Object.keys(PR_CHECK_WORKFLOWS);
@@ -37,7 +38,6 @@ const passingChecks = (names) =>
   names.map((name) => ({ name, status: "completed", conclusion: "success", app: ACTIONS }));
 
 const passingStatuses = () => [
-  { context: "Vercel", state: "success" },
   { context: "React Doctor", state: "success", description: "Skipped — no React files changed" },
 ];
 
@@ -91,13 +91,40 @@ function fakeGitHub({ pulls = [], mainChecks, onSleep = () => {}, mergeError } =
       calls.push({ name, ...args });
       return { data: effect(args) };
     };
+  const boundRecord = (receiver, name, effect = () => ({})) =>
+    async function (args) {
+      assert.equal(this, receiver, `${name} must be called as a method on its Octokit client`);
+      calls.push({ name, ...args });
+      return { data: effect(args) };
+    };
   const read = (name) => record(name);
+  const pageOf = (list = [], { per_page: size, page }) =>
+    list.slice((page - 1) * size, page * size);
   const lists = {
     list: () => pulls.filter((pull) => pull.state === "open"),
     listFiles: ({ pull_number: number }) => find(number).files.map((filename) => ({ filename })),
     listCommits: ({ pull_number: number }) => find(number).commits,
   };
   const listMethods = Object.fromEntries(Object.keys(lists).map((name) => [name, read(name)]));
+  const checksApi = {};
+  checksApi.listForRef = boundRecord(checksApi, "listChecks", (args) => ({
+    check_runs: pageOf(world.checks[args.ref], args),
+  }));
+  const reposApi = {
+    getBranch: record("getMain", () => ({ commit: { sha: world.mainSha } })),
+    compareCommitsWithBasehead: record("compare", ({ basehead }) => ({
+      ahead_by: pulls.find(({ head }) => basehead.startsWith(`${head.sha}...`)).behind ? 1 : 0,
+    })),
+    createCommitStatus: record("status", ({ sha, context, state, description }) => {
+      world.statuses[sha] = [
+        ...(world.statuses[sha] || []).filter((status) => status.context !== context),
+        { context, state, description },
+      ];
+    }),
+  };
+  reposApi.getCombinedStatusForRef = boundRecord(reposApi, "listStatuses", (args) => ({
+    statuses: pageOf(world.statuses[args.ref], args),
+  }));
 
   world.github = {
     paginate: async (method, args) => {
@@ -107,9 +134,7 @@ function fakeGitHub({ pulls = [], mainChecks, onSleep = () => {}, mergeError } =
     },
     rest: {
       actions: { createWorkflowDispatch: record("dispatch") },
-      checks: {
-        listForRef: record("listChecks", ({ ref }) => ({ check_runs: world.checks[ref] || [] })),
-      },
+      checks: checksApi,
       issues: {
         addLabels: record("addLabels", ({ issue_number: number, labels }) => {
           find(number).labels.push(...labels.map((name) => ({ name })));
@@ -135,21 +160,7 @@ function fakeGitHub({ pulls = [], mainChecks, onSleep = () => {}, mergeError } =
           return { merged: true, sha: world.mainSha };
         }),
       },
-      repos: {
-        getBranch: record("getMain", () => ({ commit: { sha: world.mainSha } })),
-        getCombinedStatusForRef: record("listStatuses", ({ ref }) => ({
-          statuses: world.statuses[ref] || [],
-        })),
-        compareCommitsWithBasehead: record("compare", ({ basehead }) => ({
-          ahead_by: pulls.find(({ head }) => basehead.startsWith(`${head.sha}...`)).behind ? 1 : 0,
-        })),
-        createCommitStatus: record("status", ({ sha, context, state, description }) => {
-          world.statuses[sha] = [
-            ...(world.statuses[sha] || []).filter((status) => status.context !== context),
-            { context, state, description },
-          ];
-        }),
-      },
+      repos: reposApi,
     },
   };
   world.clock = {
@@ -313,29 +324,26 @@ test("only a completed success satisfies a required check", async (t) => {
   }
 });
 
-test("Vercel and React Doctor statuses are required and must be clean", () => {
+test("the React Doctor status is required and must be clean", () => {
   const checks = passingChecks(HEAD_CHECKS);
-  const gate = (context, replacement) =>
-    evaluateGate(checks, [
-      ...passingStatuses().filter((status) => status.context !== context),
-      ...(replacement ? [{ context, ...replacement }] : []),
-    ]);
+  const gate = (replacement) =>
+    evaluateGate(checks, replacement ? [{ context: "React Doctor", ...replacement }] : []);
   assert.equal(evaluateGate(checks, passingStatuses()).passed, true);
-  for (const context of ["Vercel", "React Doctor"]) {
-    assert.deepEqual(
-      [gate(context).passed, gate(context).failed],
-      [false, false],
-      `${context} absent`,
-    );
-    assert.equal(gate(context, { state: "pending" }).passed, false);
-    assert.equal(gate(context, { state: "failure" }).failed, true);
-    assert.equal(gate(context, { state: "error" }).failed, true);
-  }
-  const doctor = (description) => gate("React Doctor", { state: "success", description }).passed;
+  assert.deepEqual([gate().passed, gate().failed], [false, false], "absent");
+  assert.equal(gate({ state: "pending" }).passed, false);
+  assert.equal(gate({ state: "failure" }).failed, true);
+  assert.equal(gate({ state: "error" }).failed, true);
+  const doctor = (description) => gate({ state: "success", description }).passed;
   assert.equal(doctor("Score: 92/100 · 0 errors · 1 warning"), true);
   assert.equal(doctor("Score: 65/100 · 2 errors · 4 warnings"), false);
   assert.equal(doctor("Score: 65/100 · 10 errors"), false);
   assert.equal(doctor(undefined), false);
+});
+
+test("a status of the retired host or database decides nothing", () => {
+  const checks = passingChecks(HEAD_CHECKS);
+  const retired = ["Vercel", "Supabase Preview"].map((context) => ({ context, state: "failure" }));
+  assert.equal(evaluateGate(checks, [...passingStatuses(), ...retired]).passed, true);
 });
 
 test("a rerun in progress makes the earlier success stale", () => {
@@ -355,19 +363,77 @@ test("a rerun in progress makes the earlier success stale", () => {
   assert.deepEqual(evaluateGate(newest, passingStatuses()).missing, ["quality=failure"]);
 });
 
-test("Supabase Preview gates only the heads it reports on", () => {
-  const checks = passingChecks(HEAD_CHECKS);
-  const withCheck = (result) =>
-    evaluateGate([...checks, { name: "Supabase Preview", ...result }], passingStatuses()).passed;
-  for (const conclusion of ["success", "skipped", "neutral"]) {
-    assert.equal(withCheck({ status: "completed", conclusion }), true, conclusion);
+test("a failure on the second page of checks or statuses still stops the merge", async () => {
+  const noise = Array.from({ length: 100 }, (_, i) => `merge-next-${i}`);
+  const failedCheck = { name: "quality", status: "completed", conclusion: "failure", app: ACTIONS };
+  const others = passingChecks(HEAD_CHECKS.filter((name) => name !== "quality"));
+  const failedStatus = { context: "React Doctor", state: "failure" };
+  for (const hidden of [
+    { checks: [...passingChecks(noise), ...others, failedCheck] },
+    { statuses: [...noise.map((context) => ({ context, state: "success" })), failedStatus] },
+    {},
+  ]) {
+    const pull = update(1, hidden);
+    const gated = Object.keys(hidden).length > 0;
+    const world = fakeGitHub({ pulls: [pull] });
+    await world.run();
+    assert.equal(world.named("merge").length, gated ? 0 : 1);
+    if (gated)
+      assert.ok(
+        world.messages.some((text) => /=failure/u.test(text)),
+        world.messages,
+      );
   }
-  assert.equal(withCheck({ status: "completed", conclusion: "failure" }), false);
-  assert.equal(withCheck({ status: "in_progress" }), false);
-  const withStatus = (state) =>
-    evaluateGate(checks, [...passingStatuses(), { context: "Supabase Preview", state }]).passed;
-  assert.equal(withStatus("success"), true);
-  assert.equal(withStatus("pending"), false);
+});
+
+test("gate pagination handles exact-100 boundaries, Link headers, page-2 errors, and malformed pages", async () => {
+  // Exact 100 items on page 1 followed by empty page 2 terminates cleanly and merges.
+  const exact100 = [
+    ...passingChecks(HEAD_CHECKS),
+    ...passingChecks(Array.from({ length: 100 - HEAD_CHECKS.length }, (_, i) => `run-${i}`)),
+  ];
+  const boundary = fakeGitHub({ pulls: [update(1, { checks: exact100 })] });
+  await boundary.run();
+  assert.equal(boundary.named("merge").length, 1);
+  assert.equal(boundary.named("listChecks").filter((call) => call.ref === "head-1").length, 2);
+
+  // A short non-final page with a Link rel="next" header still reads page 2 and sees its failure.
+  const linked = fakeGitHub({ pulls: [update(1)] });
+  const failedCheck = { name: "quality", status: "completed", conclusion: "failure", app: ACTIONS };
+  const others = passingChecks(HEAD_CHECKS.filter((name) => name !== "quality"));
+  linked.github.rest.checks.listForRef = async ({ ref, page }) => {
+    if (ref !== "head-1") return { data: { check_runs: linked.checks[ref] } };
+    return page === 1
+      ? {
+          data: { check_runs: others },
+          headers: { link: '<https://api.github.com/next?page=2>; rel="next"' },
+        }
+      : {
+          data: { check_runs: [failedCheck] },
+          headers: { link: '<https://api.github.com/prev?page=1>; rel="prev"' },
+        };
+  };
+  await linked.run();
+  assert.equal(linked.named("merge").length, 0);
+  assert.ok(linked.messages.some((text) => /quality=failure/u.test(text)));
+
+  // An API failure on page 2 rejects instead of treating page 1 as complete.
+  const page2Error = fakeGitHub({ pulls: [update(1, { checks: exact100 })] });
+  const baseList = page2Error.github.rest.checks.listForRef;
+  page2Error.github.rest.checks.listForRef = async function (args) {
+    if (args.ref === "head-1" && args.page === 2) {
+      throw Object.assign(new Error("rate limited"), { status: 429 });
+    }
+    return baseList.call(this, args);
+  };
+  await assert.rejects(() => page2Error.run(), /rate limited/u);
+  assert.equal(page2Error.named("merge").length, 0);
+
+  // A malformed response without the expected array fails closed.
+  const malformed = fakeGitHub({ pulls: [update(1)] });
+  malformed.github.rest.checks.listForRef = async () => ({ data: {} });
+  await assert.rejects(() => malformed.run(), /Unexpected GitHub check_runs response/u);
+  assert.equal(malformed.named("merge").length, 0);
 });
 
 test("a required check counts only when GitHub Actions ran it", async (t) => {
@@ -460,7 +526,7 @@ test("a blocked head merges on a later run, once GitHub itself unblocks it", asy
 });
 
 test("the only status the controller can post is its own failure", () => {
-  const source = fs.readFileSync(path.join(__dirname, "dependency-automation.cjs"), "utf8");
+  const source = readRepo(".github/scripts/dependency-automation.cjs");
   const posts = source.split("createCommitStatus(").slice(1);
   assert.equal(posts.length, 1);
   assert.match(posts[0].slice(0, 300), /state: "failure",\s+context: STATUS_CONTEXT,/);
@@ -500,7 +566,7 @@ test("mergeability GitHub is still computing is waited for briefly", async () =>
 });
 
 test("a failing older update does not hold a green sibling", async () => {
-  const failing = update(1, { statuses: [{ context: "Vercel", state: "failure" }] });
+  const failing = update(1, { statuses: [{ context: "React Doctor", state: "failure" }] });
   const world = fakeGitHub({ pulls: [failing, update(2), update(3)] });
   await world.run();
   assert.deepEqual(
@@ -773,8 +839,18 @@ test("the privileged controller runs only trusted main code", () => {
   }
 });
 
+test("React Doctor stays advisory and runs the version package-lock.json pins", () => {
+  const workflow = readRepo(".github/workflows/react-doctor.yml");
+  assert.match(workflow, /^ {10}blocking: none$/m);
+  assert.match(workflow, /^ {10}version: \$\{\{ steps\.locked\.outputs\.version \}\}$/m);
+  assert.match(workflow, /jq -er '\.packages\["node_modules\/react-doctor"\]\.version'/);
+  const lock = JSON.parse(readRepo("package-lock.json"));
+  assert.match(lock.packages["node_modules/react-doctor"].version, /^\d+\.\d+\.\d+$/);
+  assert.doesNotMatch(readRepo("scripts/gates.mjs"), /react-doctor@/);
+});
+
 test("weekly updates arrive as two minor/patch groups, with only React majors grouped", () => {
-  const config = fs.readFileSync(path.join(__dirname, "..", "dependabot.yml"), "utf8");
+  const config = readRepo(".github/dependabot.yml");
   assert.match(config, /^ {4}schedule:\n {6}interval: weekly$/m);
   assert.match(config, /^ {4}open-pull-requests-limit: 4$/m);
 
@@ -822,18 +898,18 @@ test("weekly updates arrive as two minor/patch groups, with only React majors gr
 });
 
 test("the retired Codex review leaves nothing behind", () => {
-  const root = path.join(__dirname, "..");
-  assert.equal(fs.existsSync(path.join(root, "codex")), false);
+  assert.equal(fs.existsSync(path.join(__dirname, "..", "codex")), false);
   const sources = [
     ...Object.values(workflows),
-    fs.readFileSync(path.join(__dirname, "dependency-automation.cjs"), "utf8"),
-    fs.readFileSync(path.join(root, "..", "CONTRIBUTING.md"), "utf8"),
+    readRepo(".github/scripts/dependency-automation.cjs"),
+    readRepo(".github/scripts/production-verification.cjs"),
+    readRepo("CONTRIBUTING.md"),
   ].join("\n");
   assert.doesNotMatch(sources, /codex-review|\.github\/codex|codex-action|dependabot-sop/i);
 });
 
 test("package manifests do not request a human code owner", () => {
-  const codeowners = fs.readFileSync(path.join(__dirname, "..", "CODEOWNERS"), "utf8");
+  const codeowners = readRepo(".github/CODEOWNERS");
   assert.match(codeowners, /^\/package\.json\s*$/m);
   assert.match(codeowners, /^\/package-lock\.json\s*$/m);
 });

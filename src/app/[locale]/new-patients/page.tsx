@@ -1,36 +1,21 @@
-import type { Metadata } from "next";
+import { cn } from "cn";
 
-import { DocumentList } from "@/components/DocumentList";
-import { ExternalLink, FileText } from "@/components/icons";
-import { LocationMaps } from "@/components/LocationMaps";
-import { PageHero } from "@/components/PageHero";
-import { Reveal } from "@/components/Reveal";
-import { TextBand } from "@/components/TextBand";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
-import { site } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { ExternalLink, FileText } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { site } from "@/domains/practice/site";
+import { DocumentList } from "@/site/components/content/DocumentList";
+import { LocationMaps } from "@/site/components/locations/LocationMaps";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { recordReleaseDocs } from "@/site/content/lists";
+import { metadataFor, readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
-  return pageMetadata(
-    locale,
-    "/new-patients",
-    dict.meta.newPatients.title,
-    dict.meta.newPatients.description,
-  );
-}
+export const generateMetadata = metadataFor("/new-patients", "newPatients");
 
 export default async function NewPatientsPage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.newPatients;
 
   return (
@@ -47,42 +32,45 @@ export default async function NewPatientsPage({ params }: Readonly<PageProps>) {
               <p className="measure-sm mt-4">{t.formsIntro}</p>
             </Reveal>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <a
-                href={site.links.newPatientFormsEn}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-navy justify-between"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <FileText className="h-4.5 w-4.5" /> {t.formsOnlineEn}
-                </span>
-                <ExternalLink className="h-4 w-4" />
-              </a>
-              <a
-                href={site.links.newPatientFormsEs}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-navy justify-between"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <FileText className="h-4.5 w-4.5" /> {t.formsOnlineEs}
-                </span>
-                <ExternalLink className="h-4 w-4" />
-              </a>
+              {[
+                { href: site.links.newPatientFormsEn, label: t.formsOnlineEn },
+                { href: site.links.newPatientFormsEs, label: t.formsOnlineEs },
+              ].map(({ href, label }) => (
+                <a
+                  key={href}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-slot="button"
+                  className={cn(buttonVariants(), "justify-between")}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <FileText className="h-4.5 w-4.5" /> {label}
+                  </span>
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              ))}
             </div>
-            <h3 className="mt-10 text-base font-[var(--font-body)] font-extrabold text-[var(--color-ink)]">
+            <h3 className="mt-10 text-base font-extrabold text-[var(--color-ink)]">
               {dict.common.docs.newPatientHeading}
             </h3>
             <p className="measure-sm mt-2 text-[0.95rem] text-[var(--color-body)]">
               {t.formsPrintableIntro}
             </p>
             <div className="mt-4">
-              <DocumentList category="new-patient" locale={locale} dict={dict} />
+              <DocumentList
+                items={recordReleaseDocs.map((doc) => ({
+                  id: doc.id,
+                  label: doc.label[locale],
+                  file: doc.file,
+                }))}
+                dict={dict}
+              />
             </div>
           </div>
 
           <Reveal delay={1} className="card p-7 sm:p-8 lg:sticky lg:top-32">
-            <h2 className="h3 font-[var(--font-display)]">{t.missionHeading}</h2>
+            <h2 className="h3">{t.missionHeading}</h2>
             <p className="mt-4">{t.missionIntro}</p>
             <ul className="list-check mt-5">
               {t.missionItems.map((item) => (
@@ -116,17 +104,11 @@ export default async function NewPatientsPage({ params }: Readonly<PageProps>) {
           delivered this with a Leaflet embed; here both offices get one). */}
       <section className="section">
         <div className="container-x">
-          <Reveal>
-            <h2 className="h2 heading-tick">{dict.common.maps.heading}</h2>
-            <p className="lead measure-sm mt-3 text-[var(--color-body)]">{dict.common.maps.lead}</p>
-          </Reveal>
-          <div className="mt-9">
-            <LocationMaps locale={locale} dict={dict} />
-          </div>
+          <LocationMaps locale={locale} dict={dict} />
         </div>
       </section>
 
-      <TextBand locale={locale} dict={dict} />
+      <TextBand dict={dict} />
     </>
   );
 }

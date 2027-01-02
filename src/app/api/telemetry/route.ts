@@ -1,28 +1,13 @@
-import { jsonSchema } from "@/lib/json";
-import type { Json } from "@/lib/json";
-import { processTelemetry } from "@/lib/portal/telemetry";
+import { processTelemetry } from "@/domains/telemetry/server/telemetry";
+import { readJsonBody } from "@/platform/json";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  let input: Json | null = null;
-
-  try {
-    const parsed = jsonSchema.safeParse(await request.json());
-    input = parsed.success ? parsed.data : null;
-  } catch {
-    // Malformed or missing JSON is handled by the zod contract.
-  }
-
-  const result = await processTelemetry(input, request.headers);
+  const result = await processTelemetry(await readJsonBody(request), request.headers);
 
   if (result.status === 204) {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        "Cache-Control": "no-store",
-      },
-    });
+    return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
   }
 
   const code =
@@ -30,11 +15,6 @@ export async function POST(request: Request) {
 
   return Response.json(
     { ok: false, code },
-    {
-      status: result.status,
-      headers: {
-        "Cache-Control": "no-store",
-      },
-    },
+    { status: result.status, headers: { "Cache-Control": "no-store" } },
   );
 }

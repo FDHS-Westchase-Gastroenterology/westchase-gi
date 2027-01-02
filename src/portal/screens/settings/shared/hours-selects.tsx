@@ -1,0 +1,66 @@
+import { Field } from "@/design/ui/field";
+import { OptionSelect } from "@/design/ui/select";
+import { clockOf } from "@/domains/scheduling/hours";
+
+import { QUARTERS } from "./settings-model";
+
+function MinuteSelect({
+  label,
+  value,
+  choices,
+  invalid = false,
+  onChange,
+}: Readonly<{
+  label: string;
+  value: number;
+  choices: readonly number[];
+  invalid?: boolean;
+  onChange: (minute: number) => void;
+}>) {
+  return (
+    <Field invalid={invalid} className="contents">
+      <OptionSelect
+        aria-label={label}
+        className="settings-time-select"
+        items={choices.map((minute) => ({ value: String(minute), label: clockOf(minute) }))}
+        value={String(value)}
+        onChange={(next) => {
+          onChange(Number(next));
+        }}
+      />
+    </Field>
+  );
+}
+
+/** Two times on the quarter hour, "8:00 AM to 5:00 PM", over the whole day unless told. */
+export function HoursSelects({
+  from,
+  until,
+  labels,
+  choices = { from: QUARTERS.slice(0, -1), until: QUARTERS.slice(1) },
+  invalid = false,
+  onFrom,
+  onUntil,
+}: Readonly<{
+  from: number;
+  until: number;
+  labels: Readonly<{ from: string; until: string }>;
+  choices?: Readonly<{ from: readonly number[]; until: readonly number[] }>;
+  invalid?: boolean;
+  onFrom: (minute: number) => void;
+  onUntil: (minute: number) => void;
+}>) {
+  return (
+    <>
+      <MinuteSelect label={labels.from} value={from} choices={choices.from} onChange={onFrom} />
+      <span className="text-[0.8125rem] text-(--wgi-muted-ink)">to</span>
+      <MinuteSelect
+        label={labels.until}
+        value={until}
+        choices={choices.until}
+        invalid={invalid}
+        onChange={onUntil}
+      />
+    </>
+  );
+}

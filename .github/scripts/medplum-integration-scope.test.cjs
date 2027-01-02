@@ -1,0 +1,147 @@
+"use strict";
+
+/* oxlint-disable typescript/no-require-imports -- node:test and the CommonJS workflow module intentionally use require(). */
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const {
+  isTestInput,
+  resolveScope: resolve,
+  run,
+  scopeForFiles,
+} = require("./medplum-integration-scope.cjs");
+const {
+  assertRequiredWorkflow,
+  jobSteps,
+  listed,
+  pullRequest,
+  readRepo,
+  section: workflowSection,
+  testFileList,
+  testInputScope,
+  testReport,
+  testRunsByDefault,
+  testTrunk,
+} = require("./workflow-test-helpers.cjs");
+
+const workflow = readRepo(".github/workflows/medplum-integration.yml");
+const section = (key) => workflowSection(workflow, key);
+const config = JSON.parse(readRepo("test/integration/medplum.config.json"));
+
+const TESTS = [
+  "src/platform/medplum/command.ts",
+  "src/domains/scheduling/server/visits.ts",
+  "src/portal/shell/SaveConfirmation.tsx",
+  "src/app/api/ready/route.ts",
+  "src/proxy.ts",
+  "medplum/definitions/patient.json",
+  "workers/routine/handler.ts",
+  "scripts/demo-data/generate.mjs",
+  "test/integration/timing.test.ts",
+  "package-lock.json",
+  ".nvmrc",
+  ".github/workflows/medplum-integration.yml",
+  ".github/scripts/medplum-integration-scope.cjs",
+  ".github/scripts/pr-scope.cjs",
+];
+const SKIPS = [
+  "README.md",
+  "src/site/localization/dictionaries/es.json",
+  "src/design/ui/button.tsx",
+  "public/images/brand/header-logo-fdhs.webp",
+  "docs/medplum-port-map.md",
+  "Dockerfile",
+  ".github/workflows/ci.yml",
+  ".github/scripts/medplum-integration-scope.test.cjs",
+];
+
+testInputScope({
+  isInput: isTestInput,
+  scopeForFiles,
+  flag: "shouldTest",
+  inputs: TESTS,
+  skips: SKIPS,
+});
+
+testRunsByDefault({ resolve, flag: "shouldTest" });
+testFileList({ resolve, scopeForFiles, flag: "shouldTest" });
+testTrunk({ resolve, flag: "shouldTest" });
+testReport({
+  run,
+  output: "should_test",
+  cases: [
+    [pullRequest(listed("README.md")), "false", /Medplum suites skipped/u],
+    [pullRequest(listed("src/proxy.ts")), "true", /src\/proxy\.ts/u],
+  ],
+});
+
+test("the workflow always reports the required check, read-only and without secrets", () => {
+  assertRequiredWorkflow(workflow, {
+    job: "medplum-integration",
+    permissions: "contents: read\n  pull-requests: read",
+  });
+  assert.match(section("on"), /^ {2}pull_request:\n {2}\w/mu);
+  assert.doesNotMatch(workflow, /github\.token|GITHUB_TOKEN/u);
+  assert.equal(workflow.split("actions/checkout@").length, 3);
+  assert.equal(workflow.split("persist-credentials: false").length, 3);
+  const [, scope, ...suites] = jobSteps(workflow);
+  assert.doesNotMatch(scope, /^ {8}(?:if|continue-on-error):/mu);
+  for (const step of suites) {
+    assert.match(step, /^ {8}if: .*steps\.scope\.outputs\.should_test != 'false'/mu);
+    assert.doesNotMatch(step, /continue-on-error/u);
+  }
+});
+
+test("every server is pinned to one image, and Medplum to the reviewed release", () => {
+  const images = [...workflow.matchAll(/^ {6}([A-Z]+)_IMAGE: (.+)$/gmu)];
+  assert.deepEqual(
+    images.map(([, name]) => name),
+    ["MEDPLUM", "POSTGRES", "VALKEY", "DYNAMODB"],
+  );
+  for (const [, name, image] of images) {
+    assert.match(image, /^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$/u, name);
+    assert.equal(workflow.split(`"$${name}_IMAGE"`).length, 2, name);
+  }
+  const { devDependencies, dependencies } = JSON.parse(readRepo("package.json"));
+  assert.ok(images[0][2].includes(`:${dependencies["@medplum/core"]}@`));
+  assert.equal(devDependencies["@medplum/definitions"], dependencies["@medplum/core"]);
+});
+
+test("the suites get every address they ask for, and the passwords the servers have", () => {
+  const directory = path.join(__dirname, "..", "..", "test", "integration");
+  const asked = fs
+    .readdirSync(directory)
+    .filter((file) => file.endsWith(".ts"))
+    .flatMap((file) => [
+      ...fs.readFileSync(path.join(directory, file), "utf8").matchAll(/"([A-Z_]+) must name /gu),
+    ])
+    .map(([, name]) => name);
+  assert.deepEqual([...new Set(asked)].toSorted(), [
+    "MEDPLUM_TEST_BASE_URL",
+    "WGI_DYNAMODB_ENDPOINT",
+    "WGI_FORMER_DATABASE_SERVER",
+  ]);
+  const suite = jobSteps(workflow).find((step) => step.includes("npm run test:integration\n"));
+  for (const name of asked) assert.match(suite, new RegExp(`^ {10}${name}: \\S+$`, "mu"), name);
+  assert.ok(suite.includes(`MEDPLUM_TEST_BASE_URL: ${config.baseUrl}\n`));
+  assert.ok(suite.includes(`MEDPLUM_TEST_ADMIN_EMAIL: ${config.defaultSuperAdminEmail}\n`));
+  assert.ok(suite.includes(`MEDPLUM_TEST_ADMIN_PASSWORD: ${config.defaultSuperAdminPassword}\n`));
+  const { username, password, host, port } = config.database;
+  assert.ok(suite.includes(`postgres://${username}:${password}@${host}:${port}\n`));
+});
+
+test("the former portal comes from the commit its builder names", () => {
+  const [, short] = /^const BASELINE = "([0-9a-f]+)";$/mu.exec(
+    readRepo("medplum/importer/legacy/former-portal.ts"),
+  );
+  const [, ref] = /^ {10}ref: ([0-9a-f]{40})$/mu.exec(workflow);
+  assert.ok(ref.startsWith(short));
+});
+
+test("dependencies come from the cache entry that ci.yml keeps", () => {
+  const key = (source) => /^ {10}key: (node-modules-.+)$/mu.exec(source)[1];
+  assert.equal(key(workflow), key(readRepo(".github/workflows/ci.yml")));
+  assert.ok(key(workflow).includes(`-node${readRepo(".nvmrc").trim()}-`));
+});

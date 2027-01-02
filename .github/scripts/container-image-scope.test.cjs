@@ -1,0 +1,161 @@
+"use strict";
+
+/* oxlint-disable typescript/no-require-imports -- node:test and the CommonJS workflow module intentionally use require(). */
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  isBuildInput,
+  resolveScope: resolve,
+  run,
+  scopeForFiles,
+} = require("./container-image-scope.cjs");
+const { PUSH_BUILT_BRANCHES } = require("./trunk-push-scope.cjs");
+const {
+  assertRequiredWorkflow,
+  fakeCore,
+  jobSteps,
+  listed,
+  pullRequest,
+  readRepo: read,
+  section: workflowSection,
+  testFileList,
+  testInputScope,
+  testReport,
+  testRunsByDefault,
+  testTrunk,
+} = require("./workflow-test-helpers.cjs");
+
+const workflow = read(".github/workflows/container-image.yml");
+const section = (key) => workflowSection(workflow, key);
+const steps = () => jobSteps(workflow);
+const flag = "shouldBuild";
+
+const BUILDS = [
+  "Dockerfile",
+  ".dockerignore",
+  "package.json",
+  "package-lock.json",
+  "next.config.ts",
+  "next.config.mjs",
+  "tsconfig.json",
+  "postcss.config.mjs",
+  "src/app/api/health/route.ts",
+  "src/app/globals.css",
+  "public/images/brand/header-logo-fdhs.webp",
+  "private/review-flyers/any-flyer.pdf",
+  "medplum/manifest.json",
+  ".github/workflows/container-image.yml",
+  ".github/scripts/container-image-scope.cjs",
+  ".github/scripts/pr-scope.cjs",
+  ".github/scripts/check-trivy-secret-canary.cjs",
+  ".github/trivy-secret.yaml",
+  ".trivyignore",
+  "trivy.yaml",
+];
+
+const SKIPS = [
+  "README.md",
+  "AWS.md",
+  "docs/src/example.ts",
+  "docs/package.json",
+  "medplum/operator/deploy.ts",
+  "workers/routine/handler.ts",
+  "scripts/gates.mjs",
+  "test/unit/requests/intake.test.ts",
+  "infra/Dockerfile",
+  "ui-reference/README.md",
+  ".github/workflows/ci.yml",
+  ".github/scripts/container-image-scope.test.cjs",
+  ".github/scripts/secret-scanning.test.cjs",
+];
+
+testInputScope({
+  isInput: isBuildInput,
+  scopeForFiles,
+  flag,
+  inputs: BUILDS,
+  skips: SKIPS,
+  renamed: { filename: "docs/old.ts", previous_filename: "src/domains/old.ts" },
+});
+
+test("files Next.js traces from outside src are build inputs", () => {
+  const traced = [...read("next.config.ts").matchAll(/\["\.\/([^"*]+)\*\*\/\*"\]/gu)];
+  assert.ok(traced.length > 0);
+  for (const [, directory] of traced) assert.equal(isBuildInput(`${directory}file`), true);
+});
+
+testRunsByDefault({ resolve, flag });
+testFileList({ resolve, scopeForFiles, flag });
+testTrunk({ resolve, flag });
+testReport({
+  run,
+  output: "should_build",
+  cases: [
+    [pullRequest(listed("README.md")), "false", /Image build skipped/u],
+    [pullRequest(listed("src/proxy.ts")), "true", /src\/proxy\.ts/u],
+  ],
+});
+
+test("every branch left to its push run has one", () => {
+  const [, branches] = /^ {4}branches: (\[.+\])$/mu.exec(section("on"));
+  for (const branch of PUSH_BUILT_BRANCHES) assert.ok(JSON.parse(branches).includes(branch));
+});
+
+test("a hostile file name cannot add lines or Markdown to the summary", async () => {
+  const { core, written } = fakeCore();
+  await run({ ...pullRequest(listed("src/a`\n::error::<img>")), core });
+  assert.equal(written.outputs.should_build, "true");
+  assert.doesNotMatch(written.summary, /\n|::|<|a`/u);
+});
+
+test("the workflow always reports the required check, read-only and without secrets", () => {
+  assertRequiredWorkflow(workflow, {
+    job: "container-image",
+    permissions: "contents: read\n  pull-requests: read",
+  });
+  const triggers = section("on");
+  assert.match(
+    triggers,
+    /^ {2}push:\n {4}branches: \["main", "portal\/appointment-workflow-experience"\]$/mu,
+  );
+  // `pull_request:` stays bare: the next line is another trigger.
+  assert.match(triggers, /^ {2}pull_request:\n {2}\w/mu);
+});
+
+test("only a false scope result skips the pipeline", () => {
+  const [checkout, scope, ...pipeline] = steps();
+  assert.match(checkout, /^uses: actions\/checkout@/u);
+  assert.match(scope, /^ {8}id: scope$/mu);
+  assert.match(scope, /container-image-scope\.cjs/u);
+  assert.doesNotMatch(scope, /^ {8}(?:if|continue-on-error):/mu);
+  assert.equal(pipeline.length, 6);
+
+  // The route check and scans run together after the build itself succeeds, so
+  // The scans still run even when a route check fails.
+  const [build, ...checks] = pipeline;
+  for (const step of [build]) {
+    assert.match(step, /^ {8}if: steps\.scope\.outputs\.should_build != 'false'$/mu);
+  }
+  assert.match(build, /^ {8}id: build$/mu);
+  for (const step of checks) {
+    assert.match(
+      step,
+      /^ {8}if: \$\{\{ !cancelled\(\) && steps\.build\.outcome == 'success' \}\}$/mu,
+    );
+  }
+});
+
+test("Trivy caches outside the workspace", () => {
+  const cacheSteps = steps().filter((step) => step.includes("trivy-image"));
+  assert.ok(cacheSteps.length >= 2);
+  const cacheAction = cacheSteps.find((step) => step.includes("uses: actions/cache@"));
+  assert.ok(cacheAction);
+  assert.match(cacheAction, /^ {10}path: \$\{\{ runner\.temp \}\}\//mu);
+  assert.match(workflow, /--cache-dir "\$RUNNER_TEMP\/trivy-image"/u);
+  assert.match(workflow, /--cache-dir "\$RUNNER_TEMP\/trivy-image-secret"/u);
+});
+
+test("CI runs every workflow script test", () => {
+  assert.match(read(".github/workflows/ci.yml"), /node --test \.github\/scripts\/\*\.test\.cjs\b/u);
+});

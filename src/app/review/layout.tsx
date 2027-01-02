@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 
-import { fontVariables } from "@/lib/fonts";
-import { site } from "@/lib/site";
+import { fontVariables } from "@/design/fonts/fonts";
+import { locales, site } from "@/domains/practice/site";
+import { LocaleFonts } from "@/site/localization/locale-fonts";
 
 import "@/app/globals.css";
 
@@ -26,7 +27,13 @@ export const viewport: Viewport = {
 export default function ReviewLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={fontVariables}>
-      <body>{children}</body>
+      <body>
+        {/* This page switches between all five languages in place. */}
+        {locales.map((locale) => (
+          <LocaleFonts key={locale} locale={locale} />
+        ))}
+        {children}
+      </body>
     </html>
   );
 }

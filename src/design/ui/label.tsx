@@ -1,0 +1,16 @@
+"use client";
+
+import { Label as LabelPrimitive } from "@ui-sdk/react/label";
+
+import { classed } from "./classed";
+import { labelRecipe } from "./field";
+
+/*
+ * The ui-sdk Label in the portal's type, for a label that wraps its own
+ * control, like a radio row. A form labels its control through `FieldLabel`
+ * (ui/field.tsx).
+ */
+
+const Label = classed(LabelPrimitive, labelRecipe);
+
+export { Label };

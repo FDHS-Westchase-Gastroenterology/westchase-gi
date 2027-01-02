@@ -2,18 +2,20 @@
 
 const STATUS_CONTEXT = "Dependabot Auto-Merge";
 const BLOCKED_LABEL = "dependencies:blocked";
-// Every label under this prefix belongs to the controller, including the ones
-// Retired with the Codex review, so stale ones are cleared from open updates.
+// Every label under this prefix belongs to the controller, including legacy
+// Labels still present on open updates (for example #453), so stale ones are
+// Cleared automatically.
 const LABEL_PREFIX = "dependencies:";
 const BRANCH_PREFIX = "dependabot/npm_and_yarn/";
 const ALLOWED_CHANGED_FILES = new Set(["package.json", "package-lock.json"]);
-// The deterministic Actions gates every pull request must clear, with the
-// Workflow that reports each one. The controller only ever reads these results:
-// It never starts, posts, or restates one on a pull request.
+// The deterministic Actions gates every pull request into main must clear,
+// With the workflow that reports each one. The controller only ever reads these
+// Results: it never starts, posts, or restates one on a PR.
 const PR_CHECK_WORKFLOWS = {
   quality: "ci.yml",
   "react-doctor": "react-doctor.yml",
-  "supabase-integration": "supabase-dependency-integration.yml",
+  "container-image": "container-image.yml",
+  "medplum-integration": "medplum-integration.yml",
 };
 const PR_REQUIRED_CHECKS = Object.keys(PR_CHECK_WORKFLOWS);
 // Branch protection pins the required checks to this app. Commit statuses posted
@@ -21,9 +23,6 @@ const PR_REQUIRED_CHECKS = Object.keys(PR_CHECK_WORKFLOWS);
 // Status from a check that ran. The gate below can, and accepts only the check.
 const GITHUB_ACTIONS_APP_ID = 15368;
 const PRODUCTION_REQUIRED_CHECKS = ["quality", "react-doctor", "production"];
-// Supabase's preview-branch check only reports on pull requests that change
-// The database, so it is required where present rather than always required.
-const CONDITIONAL_SIGNALS = ["Supabase Preview"];
 // GitHub returns these when it declines one specific merge: an
 // Unmet required check, a moved head, a conflict. They are verdicts about that
 // Pull request, never controller faults, so they must not abort the queue.
@@ -77,36 +76,25 @@ function dependencyNames(commitMessage) {
 // The whole admission policy. It reads only GitHub's API, and it runs again on
 // Every pass, so no decision outlives the head it was made for.
 function classifyDependabot({ pull, files, commits, repository }) {
-  const reasons = [];
-  if (pull.user?.login !== "dependabot[bot]") {
-    reasons.push("author is not dependabot[bot]");
-  }
-  if (pull.base?.ref !== "main") {
-    reasons.push("update does not target main");
-  }
-  if (pull.head?.repo?.full_name !== repository) {
-    reasons.push("branch is not in this repository");
-  }
-  if (!pull.head?.ref?.startsWith(BRANCH_PREFIX)) {
-    reasons.push("package ecosystem is not npm");
-  }
-  if (!filesArePackageOnly(files)) {
-    reasons.push("changes files other than root package manifests");
-  }
-  if (!commitsAreAutomationSigned(commits)) {
-    reasons.push("has a commit not signed by automation");
-  }
-  if (!commits.some((commit) => commit.sha === pull.head?.sha)) {
-    reasons.push("commit list does not contain the exact head");
-  }
-  if (dependencyNames(commits[0]?.commit.message).length === 0) {
-    reasons.push("Dependabot metadata is missing");
-  }
-  // Dependabot reports a new npm publisher only in the pull request body, so a
-  // Missing body cannot prove there was none.
-  if (!pull.body || pull.body.includes("Maintainer changes")) {
-    reasons.push("npm maintainer changed or cannot be verified");
-  }
+  const rules = [
+    [pull.user?.login === "dependabot[bot]", "author is not dependabot[bot]"],
+    [pull.base?.ref === "main", "update does not target main"],
+    [pull.head?.repo?.full_name === repository, "branch is not in this repository"],
+    [pull.head?.ref?.startsWith(BRANCH_PREFIX), "package ecosystem is not npm"],
+    [filesArePackageOnly(files), "changes files other than root package manifests"],
+    [commitsAreAutomationSigned(commits), "has a commit not signed by automation"],
+    [
+      commits.some((commit) => commit.sha === pull.head?.sha),
+      "commit list does not contain the exact head",
+    ],
+    [dependencyNames(commits[0]?.commit.message).length > 0, "Dependabot metadata is missing"],
+    // Dependabot reports a new npm publisher only in the pull request body.
+    [
+      Boolean(pull.body) && !pull.body.includes("Maintainer changes"),
+      "npm maintainer changed or cannot be verified",
+    ],
+  ];
+  const reasons = rules.filter(([ok]) => !ok).map(([, reason]) => reason);
   return { eligible: reasons.length === 0, reasons };
 }
 
@@ -130,15 +118,19 @@ function latestCheck(checkRuns, checkName) {
   );
 }
 
-function checkState(check, accepted = ["success"]) {
-  if (!check || check.status !== "completed") return "pending";
-  return accepted.includes(check.conclusion) ? "success" : "failure";
-}
+const checkState = (check) =>
+  !check || check.status !== "completed"
+    ? "pending"
+    : check.conclusion === "success"
+      ? "success"
+      : "failure";
 
-function statusState(status) {
-  if (!status || status.state === "pending") return "pending";
-  return status.state === "success" ? "success" : "failure";
-}
+const statusState = (status) =>
+  !status || status.state === "pending"
+    ? "pending"
+    : status.state === "success"
+      ? "success"
+      : "failure";
 
 // `passed` is the only state that permits a merge. `failed` separates a final
 // Bad result from one that has not arrived, so a wait can stop early.
@@ -153,8 +145,6 @@ function evaluateGate(checkRuns, statuses, { production = false } = {}) {
     if (latestStatus(statuses, name)) signals.push([`${name} posted as a status`, "failure"]);
   }
 
-  signals.push(["Vercel", statusState(latestStatus(statuses, "Vercel"))]);
-
   const doctor = latestStatus(statuses, "React Doctor");
   const doctorReadsClean =
     production ||
@@ -166,18 +156,6 @@ function evaluateGate(checkRuns, statuses, { production = false } = {}) {
     doctorState === "success" && !doctorReadsClean ? "failure" : doctorState,
   ]);
 
-  // A conditional signal that never reported on this head does not apply. Once
-  // It reports, a clean result is required before the merge.
-  for (const name of CONDITIONAL_SIGNALS) {
-    const check = latestCheck(checkRuns, name);
-    const status = latestStatus(statuses, name);
-    if (check) {
-      signals.push([name, checkState(check, ["success", "skipped", "neutral"])]);
-    } else if (status) {
-      signals.push([name, statusState(status)]);
-    }
-  }
-
   return {
     passed: signals.every(([, state]) => state === "success"),
     failed: signals.some(([, state]) => state === "failure"),
@@ -187,46 +165,46 @@ function evaluateGate(checkRuns, statuses, { production = false } = {}) {
   };
 }
 
-async function listAllCheckRuns(github, owner, repo, sha) {
-  const checkRuns = [];
-  for (let page = 1; ; page += 1) {
-    const response = await github.rest.checks.listForRef({
+const MAX_GATE_PAGES = 100;
+const hasNextLink = (headers) =>
+  typeof headers?.link === "string" && /;\s*rel="next"/u.test(headers.link);
+
+// Every page of what GitHub lists for a commit. Automerge itself posts many
+// Merge-next runs onto main; a single page can hide the quality/react-doctor/
+// Production gates that pause the queue.
+async function listAllPages(list, field, request) {
+  const found = [];
+  for (let page = 1; page <= MAX_GATE_PAGES; page += 1) {
+    const { data, headers } = await list({ ...request, per_page: 100, page });
+    const rows = data?.[field];
+    if (!Array.isArray(rows)) {
+      throw new Error(`Unexpected GitHub ${field} response on page ${page}`);
+    }
+    found.push(...rows);
+    if (headers && typeof headers.link === "string") {
+      if (!hasNextLink(headers)) return found;
+    } else if (rows.length < 100) {
+      return found;
+    }
+  }
+  throw new Error(`GitHub ${field} pagination exceeded ${MAX_GATE_PAGES} pages`);
+}
+
+const listAllCommitStatuses = (github, owner, repo, sha) =>
+  listAllPages((args) => github.rest.repos.getCombinedStatusForRef(args), "statuses", {
+    owner,
+    repo,
+    ref: sha,
+  });
+
+async function commitGate(github, owner, repo, sha, options) {
+  const [checkRuns, statuses] = await Promise.all([
+    listAllPages((args) => github.rest.checks.listForRef(args), "check_runs", {
       owner,
       repo,
       ref: sha,
       filter: "latest",
-      per_page: 100,
-      page,
-    });
-    const pageRuns = response.data.check_runs || [];
-    checkRuns.push(...pageRuns);
-    // Automerge itself posts many merge-next runs onto main; a single page can
-    // Hide the quality/react-doctor/production gates that pause the queue.
-    if (pageRuns.length < 100) break;
-  }
-  return checkRuns;
-}
-
-async function listAllCommitStatuses(github, owner, repo, sha) {
-  const statuses = [];
-  for (let page = 1; ; page += 1) {
-    const response = await github.rest.repos.getCombinedStatusForRef({
-      owner,
-      repo,
-      ref: sha,
-      per_page: 100,
-      page,
-    });
-    const pageStatuses = response.data.statuses || [];
-    statuses.push(...pageStatuses);
-    if (pageStatuses.length < 100) break;
-  }
-  return statuses;
-}
-
-async function commitGate(github, owner, repo, sha, options) {
-  const [checkRuns, statuses] = await Promise.all([
-    listAllCheckRuns(github, owner, repo, sha),
+    }),
     listAllCommitStatuses(github, owner, repo, sha),
   ]);
 
@@ -308,10 +286,6 @@ async function admitCandidate({ github, owner, repo, core }, pullNumber) {
   return null;
 }
 
-function isRejection(error) {
-  return REJECTION_STATUSES.has(Number(error?.status));
-}
-
 // Returns one update when its current head is verified and contains main, or
 // Null to move on. Dependabot moves its own branches. A refresh pushed with
 // GITHUB_TOKEN would produce a head whose required checks wait for a person's
@@ -374,12 +348,12 @@ async function mergeCandidate(run, verified) {
       merge_method: "squash",
       commit_title: `build(deps): merge Dependabot update #${pull.number}`,
       commit_message:
-        "Automated after exact-SHA policy, CI, Vercel preview, and branch-protection gates.",
+        "Automated after exact-SHA policy, required checks, and branch-protection gates.",
     });
     if (data.merged) return data.sha;
     core.warning(`GitHub did not merge PR #${pull.number}: ${sanitizeText(data.message, 300)}`);
   } catch (error) {
-    if (!isRejection(error)) throw error;
+    if (!REJECTION_STATUSES.has(Number(error?.status))) throw error;
     core.warning(`GitHub refused to merge PR #${pull.number}: ${sanitizeText(error.message, 300)}`);
   }
   await setAutomationLabels(github, owner, repo, pull, [BLOCKED_LABEL]);
@@ -411,7 +385,7 @@ async function startPostMergeWork({ github, owner, repo, clock }, pull, mergedSh
     issue_number: pull.number,
     body: [
       `Merged exact verified commit \`${pull.head.sha.slice(0, 12)}\` as \`${mergedSha.slice(0, 12)}\`.`,
-      "The dependency queue is paused until post-merge CI, React Doctor, Vercel Production, and the live-site smoke all succeed.",
+      "The dependency queue is paused until post-merge CI, React Doctor, and the check of the live site all succeed.",
       errors.length ? `Post-merge dispatch warning: ${errors.join("; ")}` : "",
     ]
       .filter(Boolean)
@@ -472,97 +446,6 @@ async function mergeNextDependabot({ github, context, core, clock = systemClock 
   core.notice("No Dependabot update is ready to merge.");
 }
 
-async function productionDeploymentState(github, owner, repo, sha) {
-  const deployments = await github.rest.repos.listDeployments({
-    owner,
-    repo,
-    sha,
-    environment: "Production",
-    per_page: 20,
-  });
-  if (!deployments.data.length) return { state: "pending" };
-
-  const deployment = deployments.data[0];
-  const statuses = await github.rest.repos.listDeploymentStatuses({
-    owner,
-    repo,
-    deployment_id: deployment.id,
-    per_page: 100,
-  });
-  const latest = statuses.data[0];
-  return {
-    state: latest?.state || "pending",
-    environmentUrl: latest?.environment_url || "",
-  };
-}
-
-async function verifyProduction({ github, context, core }) {
-  const { owner, repo } = context.repo;
-  const { data: main } = await github.rest.repos.getBranch({
-    owner,
-    repo,
-    branch: "main",
-  });
-  const expectedSha = process.env.EXPECTED_SHA || main.commit.sha;
-  if (main.commit.sha !== expectedSha) {
-    throw new Error(
-      `Production verification expected ${expectedSha}, but main is ${main.commit.sha}`,
-    );
-  }
-
-  const attempts = 20;
-  let lastState = "pending";
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    const deployment = await productionDeploymentState(github, owner, repo, expectedSha);
-    lastState = deployment.state;
-    if (["error", "failure"].includes(deployment.state)) {
-      throw new Error(`Vercel Production deployment ended in ${deployment.state}`);
-    }
-
-    const statusResponse = await github.rest.repos.getCombinedStatusForRef({
-      owner,
-      repo,
-      ref: expectedSha,
-      per_page: 100,
-    });
-    const vercel = latestStatus(statusResponse.data.statuses, "Vercel");
-    if (deployment.state === "success" && vercel?.state === "success") {
-      const response = await fetch("https://westchasegi.com/en", {
-        redirect: "follow",
-        headers: { "user-agent": "westchase-gi-production-verifier/1" },
-        signal: AbortSignal.timeout(20_000),
-      });
-      const body = await response.text();
-      if (
-        response.ok &&
-        new URL(response.url).hostname === "westchasegi.com" &&
-        body.includes("Digestive health, in caring hands")
-      ) {
-        await core.summary
-          .addHeading("Production verified")
-          .addTable([
-            [
-              { data: "Check", header: true },
-              { data: "Result", header: true },
-            ],
-            ["Commit", expectedSha],
-            ["Vercel Production", deployment.state],
-            ["Canonical live smoke", `${response.status} ${response.url}`],
-          ])
-          .write();
-        return;
-      }
-      lastState = `live-smoke-${response.status}`;
-    }
-
-    if (attempt < attempts) {
-      await new Promise((resolve) => setTimeout(resolve, 30_000));
-    }
-  }
-
-  throw new Error(`Production did not become verifiably healthy for ${expectedSha} (${lastState})`);
-}
-
 module.exports = {
   BLOCKED_LABEL,
   MAIN_WAIT_MS,
@@ -571,5 +454,4 @@ module.exports = {
   classifyDependabot,
   evaluateGate,
   mergeNextDependabot,
-  verifyProduction,
 };

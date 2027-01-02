@@ -1,0 +1,57 @@
+{
+  "resourceType": "AccessPolicy",
+  "name": "intake-writer",
+  "resource": [
+    {
+      "resourceType": "StructureDefinition",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision",
+      "interaction": ["update"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "The revision moves on only while writes are open, and stays what the operator deployed.",
+          "expression": "%before.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/writes-held-at').empty() and %after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/writes-held-at').empty() and %before.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/definitions-digest').value = %after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/definitions-digest').value and %before.code = %after.code and %before.identifier = %after.identifier"
+        }
+      ]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|command-receipt",
+      "interaction": ["create"]
+    },
+    {
+      "resourceType": "AuditEvent",
+      "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|business",
+      "interaction": ["create"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "Only the importer brings entries over from the former log.",
+          "expression": "%after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/legacy-id').empty()"
+        }
+      ]
+    },
+    {
+      "resourceType": "Task",
+      "criteria": "Task?code=https://westchasegi.com/fhir/task|appointment-request",
+      "interaction": ["create"]
+    },
+    {
+      "resourceType": "Person",
+      "interaction": ["create"]
+    },
+    {
+      "resourceType": "QuestionnaireResponse",
+      "interaction": ["create"]
+    },
+    {
+      "resourceType": "Communication",
+      "criteria": "Communication?category=https://westchasegi.com/fhir/delivery|new-request",
+      "interaction": ["create"]
+    }
+  ]
+}

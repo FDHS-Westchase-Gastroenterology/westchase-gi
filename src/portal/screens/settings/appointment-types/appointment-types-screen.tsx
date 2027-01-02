@@ -1,0 +1,310 @@
+"use client";
+
+import type { ReorderMessage } from "@ui-sdk/core";
+import { cn } from "cn";
+import { useRouter } from "next/navigation";
+
+import { GripVertical } from "@/design/icons";
+import { confirm } from "@/design/ui/confirm";
+import { ReorderHandle, ReorderItem, ReorderList } from "@/design/ui/reorder-list";
+import { Switch } from "@/design/ui/switch";
+import type {
+  SchedulingSettings,
+  SettingsProvider,
+  SettingsType,
+} from "@/domains/scheduling/contract/settings-contracts";
+import { shortName } from "@/domains/scheduling/hours";
+import { initialsOf } from "@/platform/text/names";
+import { TypeIcon } from "@/portal/parts/shell/type-icon";
+import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
+import { AvatarStack, SettingsPane } from "@/portal/screens/settings/shared/settings-header";
+import {
+  useOptimisticValue,
+  useServerValue,
+} from "@/portal/screens/settings/shared/settings-hooks";
+import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";
+import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
+
+import { BookingIntervalBand } from "./booking-interval";
+import { TypeEditorDialog } from "./type-editor-dialog";
+
+import "@/portal/screens/settings/settings.css";
+
+function ordinal(position: number): string {
+  const tens = position % 100;
+  if (tens >= 11 && tens <= 13) return `${String(position)}th`;
+  const suffix = ["th", "st", "nd", "rd"][position % 10] ?? "th";
+  return `${String(position)}${suffix}`;
+}
+
+function moveMessage({ type, label, position, total }: ReorderMessage): string {
+  const place = `${ordinal(position)} of ${String(total)}`;
+  if (type === "grab")
+    return `${label} picked up, ${place}. Use the arrow keys to move it, Space to drop it, Escape to cancel.`;
+  if (type === "drop") return `${label} dropped, ${place}.`;
+  if (type === "cancel") return `${label} put back, ${place}.`;
+  return `${label}, ${place}.`;
+}
+
+function visitLength({
+  durationMinutes,
+  bufferBeforeMinutes,
+  bufferAfterMinutes,
+}: Readonly<
+  Pick<SettingsType, "durationMinutes" | "bufferBeforeMinutes" | "bufferAfterMinutes">
+>): string {
+  const extras = [
+    bufferBeforeMinutes > 0 ? `${String(bufferBeforeMinutes)} before` : null,
+    bufferAfterMinutes > 0 ? `${String(bufferAfterMinutes)} after` : null,
+  ].filter((part) => part !== null);
+  const length = `${String(durationMinutes)} min`;
+  return extras.length === 0 ? length : `${length} + ${extras.join(", ")}`;
+}
+
+function seenByLine(seenBy: readonly SettingsProvider[], providers: readonly SettingsProvider[]) {
+  if (seenBy.length === 0) return { shown: "No one yet", spoken: null };
+  const seen = new Set(seenBy.map((provider) => provider.id));
+  const bookable = providers.filter((provider) => provider.bookable);
+  if (bookable.length > 1 && bookable.every((provider) => seen.has(provider.id)))
+    return { shown: "All providers", spoken: null };
+  const names = seenBy.map((provider) => shortName(provider.name));
+  return names.length <= 2
+    ? { shown: names.join(", "), spoken: null }
+    : {
+        shown: `${names.slice(0, 2).join(", ")} +${String(names.length - 2)}`,
+        spoken: names.join(", "),
+      };
+}
+
+export function AppointmentTypesScreen({
+  settings,
+  editing,
+}: Readonly<{ settings: SchedulingSettings; editing: string | null }>) {
+  const send = useSettingsCommand();
+  const { types, providers, canEdit } = settings;
+  const serverOrder: readonly string[] = types.map((type) => type.id);
+  const [order, setOrder] = useServerValue(serverOrder, serverOrder.join(","));
+  const byId = new Map(types.map((type) => [type.id, type]));
+  const editingType = editing === null || editing === "new" ? undefined : byId.get(editing);
+
+  async function deleteType({ id, name, version }: SettingsType) {
+    const agreed = await confirm({
+      testId: "delete-type-dialog",
+      title: `Delete ${name}?`,
+      description:
+        "No appointment has used it. Staff will no longer see it when booking, and this can't be undone.",
+      keepLabel: "Cancel",
+      confirmLabel: "Delete type",
+    });
+    if (agreed) await send({ kind: "delete_appointment_type", id, expectedVersion: version });
+  }
+
+  function commitMove(id: string, to: readonly string[]) {
+    const before = order.indexOf(id);
+    const after = to.indexOf(id);
+    const type = byId.get(id);
+    if (type === undefined) return;
+    setOrder(to);
+    const command = {
+      kind: "reorder_appointment_types",
+      id,
+      expectedVersion: type.version,
+    } as const;
+    void send(
+      { ...command, position: after + 1 },
+      {
+        undo: {
+          headline: `${type.name} moved`,
+          detail: `${ordinal(after + 1)} of ${String(to.length)} when booking.`,
+          inverse: { ...command, position: before + 1 },
+          slot: `order:${id}`,
+          onUndone: () => {
+            setOrder((current) => {
+              const next = current.filter((each) => each !== id);
+              next.splice(before, 0, id);
+              return next;
+            });
+          },
+        },
+      },
+    ).then((outcome) => {
+      if (!outcome.ok) setOrder(serverOrder);
+    });
+  }
+
+  return (
+    <SettingsPane
+      title="Appointment types"
+      action={canEdit ? { href: "?add=1", label: "Add type" } : undefined}
+    >
+      <BookingIntervalBand practice={settings.practice} canEdit={canEdit} send={send} />
+      <div className="settings-types" data-tour="appointment-types">
+        <div aria-hidden="true" className="settings-types-head">
+          <span />
+          <span>Type, in booking order</span>
+          <span>Seen by</span>
+          <span>Bookable</span>
+        </div>
+        <ReorderList
+          value={[...order]}
+          onValueChange={(next, { key }) => {
+            commitMove(key, next);
+          }}
+          label={(id) => byId.get(id)?.name}
+          message={moveMessage}
+          aria-label="Appointment types, in booking order"
+          className="flex flex-col"
+        >
+          {({ order: shown }) =>
+            shown.map((id) => {
+              const type = byId.get(id);
+              return type === undefined ? null : (
+                <TypeRow
+                  key={id}
+                  type={type}
+                  providers={providers}
+                  canEdit={canEdit}
+                  send={send}
+                  onDelete={() => {
+                    void deleteType(type);
+                  }}
+                />
+              );
+            })
+          }
+        </ReorderList>
+        {types.length === 0 ? (
+          <p className="p-4 text-[0.8125rem] text-(--wgi-muted-ink)">No appointment types yet.</p>
+        ) : null}
+      </div>
+      <p id="types-reorder-help" hidden>
+        Press Space to pick up a type, the arrow keys to move it, Space to drop it and Escape to
+        cancel.
+      </p>
+      {editing !== null && canEdit && (editing === "new" || editingType !== undefined) ? (
+        <TypeEditorDialog
+          key={editingType?.id ?? "new"}
+          type={editingType ?? null}
+          providers={providers}
+          send={send}
+        />
+      ) : null}
+    </SettingsPane>
+  );
+}
+
+function TypeRow({
+  type,
+  providers,
+  canEdit,
+  send,
+  onDelete,
+}: Readonly<{
+  type: SettingsType;
+  providers: readonly SettingsProvider[];
+  canEdit: boolean;
+  send: SettingsSend;
+  onDelete: () => void;
+}>) {
+  const router = useRouter();
+  const [active, applyActive] = useOptimisticValue(type.active, type.version);
+  const seenSet = new Set(type.providerIds);
+  const seenBy = providers.filter((provider) => seenSet.has(provider.id));
+  const seenLine = seenByLine(seenBy, providers);
+  const length = visitLength(type);
+  const line = type.description === null ? length : `${length} · ${type.description}`;
+
+  function setInUse(next: boolean) {
+    const command = {
+      kind: "set_appointment_type_active",
+      id: type.id,
+      expectedVersion: type.version,
+    } as const;
+    applyActive(next, async () => {
+      const outcome = await send(
+        { ...command, active: next },
+        {
+          undo: {
+            headline: next ? `${type.name} can be booked` : `${type.name} can't be booked`,
+            detail: next ? null : "Appointments already booked keep it.",
+            inverse: { ...command, active: !next },
+            slot: `active:${type.id}`,
+          },
+        },
+      );
+      return outcome.ok;
+    });
+  }
+
+  return (
+    <ReorderItem
+      value={type.id}
+      data-testid="appointment-type-row"
+      className={cn("settings-type-row", !active && "is-off")}
+    >
+      <span className="flex justify-center">
+        {canEdit ? (
+          <ReorderHandle
+            value={type.id}
+            className="settings-type-grip"
+            aria-label={`Move ${type.name}`}
+            aria-describedby="types-reorder-help"
+          >
+            <GripVertical aria-hidden="true" className="size-4" />
+          </ReorderHandle>
+        ) : null}
+      </span>
+      <span className="flex min-w-0 items-center gap-4">
+        <span aria-hidden="true" className="settings-type-tile">
+          <TypeIcon icon={type.icon} className="size-[1.125rem]" />
+        </span>
+        <span className="min-w-0">
+          <span className="settings-type-name block truncate">{type.name}</span>
+          <span className="block truncate text-[0.8125rem] leading-[1.125rem] text-(--wgi-muted-ink)">
+            {line}
+          </span>
+        </span>
+      </span>
+      <span className="flex min-w-0 items-center gap-2.5">
+        <AvatarStack
+          items={seenBy.map((provider) => ({
+            id: provider.id,
+            initials: initialsOf(provider.name),
+          }))}
+          className="settings-type-avatar"
+        />
+        <span
+          aria-hidden={seenLine.spoken === null ? undefined : true}
+          className="truncate text-[0.8125rem] text-(--wgi-muted-ink)"
+        >
+          {seenLine.shown}
+        </span>
+        {seenLine.spoken === null ? null : <span className="sr-only">{seenLine.spoken}</span>}
+      </span>
+      <span className="flex items-center">
+        <Switch
+          checked={active}
+          disabled={!canEdit}
+          aria-label={`${type.name} bookable`}
+          onCheckedChange={setInUse}
+        />
+      </span>
+      <span className="flex items-center justify-center">
+        {canEdit ? (
+          <MoreMenu
+            label={`More for ${type.name}`}
+            items={[
+              {
+                label: "Edit",
+                onSelect: () => {
+                  router.push(`?type=${encodeURIComponent(type.id)}`, { scroll: false });
+                },
+              },
+              ...(type.used ? [] : [{ label: "Delete", onSelect: onDelete }]),
+            ]}
+          />
+        ) : null}
+      </span>
+    </ReorderItem>
+  );
+}

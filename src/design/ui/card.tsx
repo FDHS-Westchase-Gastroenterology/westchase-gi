@@ -1,0 +1,36 @@
+import { classedTag } from "./classed";
+
+/*
+ * A card: a header, content and footer that share one inset.
+ *
+ * Colors resolve through the semantic token bridge in globals.css; brand
+ * surfaces restyle through className, never by editing token values here.
+ *
+ * Consumers: the staff home's list card (line-list.tsx) and its loading
+ * fallback, and the signed-out shell (auth-card.tsx), which resets the
+ * padding, radius and shadow through className.
+ */
+
+const Card = classedTag(
+  "div",
+  "card",
+  "group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+);
+
+const CardHeader = classedTag(
+  "div",
+  "card-header",
+  "group/card-header @container/card-header grid auto-rows-min items-start gap-1 rounded-t-xl px-(--card-spacing) has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-(--card-spacing)",
+);
+
+const CardDescription = classedTag("div", "card-description", "text-sm text-muted-foreground");
+
+const CardContent = classedTag("div", "card-content", "px-(--card-spacing)");
+
+const CardFooter = classedTag(
+  "div",
+  "card-footer",
+  "flex items-center rounded-b-xl border-t bg-muted/50 p-(--card-spacing)",
+);
+
+export { Card, CardHeader, CardFooter, CardDescription, CardContent };

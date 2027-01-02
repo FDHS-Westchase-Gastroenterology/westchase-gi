@@ -1,0 +1,94 @@
+"use client";
+
+import { cn } from "cn";
+import Link from "next/link";
+import { useActionState, useEffect, useRef, useState } from "react";
+
+import { buttonVariants } from "@/design/ui/button-variants";
+import { confirmAuthLinkAction } from "@/domains/staff/sign-in-actions";
+import { parsePasswordAuthFlow } from "@/platform/session/password-flow";
+import type { PasswordAuthFlow } from "@/platform/session/password-flow";
+
+import { AuthAlert, AuthSubmit } from "./auth-card";
+import { PasswordForm } from "./password-form";
+
+interface AuthLink {
+  token: string;
+  type: PasswordAuthFlow;
+}
+
+export function ConfirmAuthForm() {
+  const [link, setLink] = useState<AuthLink | "invalid" | null>(null);
+  const parsedOnce = useRef(false);
+  const [state, formAction, pending] = useActionState(confirmAuthLinkAction, null);
+
+  useEffect(() => {
+    function parseFragment() {
+      const hash = window.location.hash;
+      if (!hash) {
+        // Strict Mode replays effects in development (Next 16.3 enables it).
+        // Do not replace a valid parsed link with invalid after the first pass
+        // Stripped its fragment, but do reject a genuinely fragment-free load.
+        if (!parsedOnce.current) {
+          parsedOnce.current = true;
+          setLink("invalid");
+        }
+        return;
+      }
+
+      parsedOnce.current = true;
+      const params = new URLSearchParams(hash.slice(1));
+      const token = params.get("token")?.trim() ?? "";
+      const type = parsePasswordAuthFlow(params.get("type") ?? "");
+      const parsedLink: AuthLink | "invalid" =
+        token.length >= 20 && type !== null ? { token, type } : "invalid";
+
+      // Remove the bearer token from the address bar before any navigation.
+      window.history.replaceState(null, "", window.location.pathname);
+      setLink(parsedLink);
+    }
+
+    parseFragment();
+    // Opening a newer email in the same tab can navigate only the fragment,
+    // Leaving this Client Component mounted. Parse that new bearer too.
+    window.addEventListener("hashchange", parseFragment);
+    return () => {
+      window.removeEventListener("hashchange", parseFragment);
+    };
+  }, []);
+
+  if (link === null) {
+    return (
+      <p className="mt-6 text-sm text-[var(--color-muted-ink)]">Preparing your secure link…</p>
+    );
+  }
+
+  if (link === "invalid") {
+    return (
+      <div className="mt-6">
+        <AuthAlert>
+          This link is incomplete or no longer valid. Request a new link to continue.
+        </AuthAlert>
+        <Link
+          href="/admin/forgot-password"
+          data-slot="button"
+          className={cn(buttonVariants(), "mt-4 min-h-11 w-full")}
+        >
+          Request a new link
+        </Link>
+      </div>
+    );
+  }
+
+  if (link.type === "recovery") {
+    return <PasswordForm mode="recovery" recoveryToken={link.token} />;
+  }
+
+  return (
+    <form action={formAction} className="mt-7 space-y-5">
+      <input type="hidden" name="token" value={link.token} />
+      {state !== null ? <AuthAlert>{state.error}</AuthAlert> : null}
+      <AuthSubmit pending={pending} pendingLabel="Verifying…" label="Continue" />
+    </form>
+  );
+}

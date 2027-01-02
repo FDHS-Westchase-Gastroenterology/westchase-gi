@@ -1,18 +1,19 @@
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 
-import { Footer } from "@/components/Footer";
-import { Header } from "@/components/Header";
-import { JsonLd } from "@/components/JsonLd";
-import { LanguageChooser } from "@/components/LanguageChooser";
-import { NoticeBanner } from "@/components/NoticeBanner";
-import { fontVariables } from "@/lib/fonts";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { site, localePath, localeDir, locales, BANNER_KEY } from "@/lib/site";
-import type { Locale } from "@/lib/site";
-import { TelemetryReporter } from "@/lib/telemetry-client";
+import { fontVariables } from "@/design/fonts/fonts";
+import { site, localeDir, locales, BANNER_KEY } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
+import { JsonLd } from "@/site/components/JsonLd";
+import { Footer } from "@/site/components/navigation/Footer";
+import { Header } from "@/site/components/navigation/Header";
+import { LanguageChooser } from "@/site/components/navigation/LanguageChooser";
+import { NoticeBanner } from "@/site/components/NoticeBanner";
+import { readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
+import { getDictionary, isLocale } from "@/site/localization/i18n";
+import { LocaleFonts } from "@/site/localization/locale-fonts";
+import { TelemetryReporter } from "@/site/telemetry/telemetry-client";
 
 import "@/app/globals.css";
 
@@ -22,14 +23,8 @@ export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
 }
 
-export async function generateMetadata({
-  params,
-}: Readonly<{
-  params: Promise<{ locale: string }>;
-}>): Promise<Metadata> {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
+  const { dict } = await readPage(params);
   return {
     metadataBase: new URL(site.url),
     title: {
@@ -120,6 +115,7 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} dir={localeDir(locale)} className={fontVariables} suppressHydrationWarning>
       <body>
+        <LocaleFonts locale={locale} />
         {/* Pre-paint: enable reveal-on-scroll only with JS, and hide the
             once-per-visitor banner for returning visitors without a flash.
             Deliberately a native <script>: it must run before first paint,
@@ -136,21 +132,12 @@ export default async function LocaleLayout({
           {dict.common.skipToContent}
         </a>
         <Header locale={locale} dict={dict} />
-        <NoticeBanner
-          locale={locale}
-          headline={dict.common.banner.headline}
-          body={dict.common.banner.body}
-          cta={dict.common.banner.cta}
-          ctaHref={localePath(locale, "/appointment")}
-          dismissLabel={dict.common.banner.dismiss}
-        />
+        <NoticeBanner locale={locale} t={dict.common.banner} />
         <main id="main">{children}</main>
         <Footer locale={locale} dict={dict} />
         {/* First-party aggregate counters (I6): patient routes only — /admin
             and /review live outside this layout and never report. */}
         <TelemetryReporter locale={locale} />
-        <Analytics />
-        <SpeedInsights />
       </body>
     </html>
   );

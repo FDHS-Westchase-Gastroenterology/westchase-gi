@@ -1,37 +1,28 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 
-import { ExternalLink, Star } from "@/components/icons";
-import { LocationCards } from "@/components/LocationCards";
-import { PageHero } from "@/components/PageHero";
-import { Reveal } from "@/components/Reveal";
-import { revealDelay } from "@/components/reveal-delay";
-import { TextBand } from "@/components/TextBand";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
-import { site } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { ExternalLink, Star } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
+import { site } from "@/domains/practice/site";
+import { LocationCards } from "@/site/components/locations/LocationCards";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { metadataFor, readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
+export const generateMetadata = metadataFor("/office-gallery", "gallery");
 
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
-  return pageMetadata(
-    locale,
-    "/office-gallery",
-    dict.meta.gallery.title,
-    dict.meta.gallery.description,
-  );
-}
+const PHOTO_LAYOUT = {
+  wide: { className: "sm:col-span-2", sizes: "(min-width: 1216px) 72rem, 100vw" },
+  standard: { className: undefined, sizes: "(min-width: 640px) 50vw, 100vw" },
+  portrait: {
+    className: "mx-auto w-full max-w-3xl sm:col-span-2",
+    sizes: "(min-width: 768px) 48rem, 100vw",
+  },
+} as const;
 
 export default async function GalleryPage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  const { locale, dict } = await readPage(params);
   const t = dict.gallery;
 
   // The Tampa storefront from the practice's site, plus practice-provided
@@ -66,11 +57,7 @@ export default async function GalleryPage({ params }: Readonly<PageProps>) {
       alt: t.photos.decoratedLobby,
       layout: "portrait",
     },
-  ];
-
-  // Healthgrades buttons removed at the practice's request (2026-07-08);
-  // Google is the review destination we're steering patients toward.
-  const reviewLinks = [{ label: t.reviewGoogle, href: site.links.googleReview }];
+  ] as const;
 
   return (
     <>
@@ -78,34 +65,21 @@ export default async function GalleryPage({ params }: Readonly<PageProps>) {
 
       <section className="section">
         <div className="container-x grid gap-5 sm:grid-cols-2">
-          {photos.map((photo, i) => (
-            <Reveal
-              key={photo.src}
-              delay={revealDelay(i % 2)}
-              className={
-                photo.layout === "wide"
-                  ? "sm:col-span-2"
-                  : photo.layout === "portrait"
-                    ? "mx-auto w-full max-w-3xl sm:col-span-2"
-                    : undefined
-              }
-            >
-              <Image
-                src={photo.src}
-                alt={photo.alt}
-                width={photo.w}
-                height={photo.h}
-                sizes={
-                  photo.layout === "wide"
-                    ? "(min-width: 1216px) 72rem, 100vw"
-                    : photo.layout === "portrait"
-                      ? "(min-width: 768px) 48rem, 100vw"
-                      : "(min-width: 640px) 50vw, 100vw"
-                }
-                className="w-full rounded-[var(--radius-lg)] object-cover shadow-[var(--shadow-soft)]"
-              />
-            </Reveal>
-          ))}
+          {photos.map((photo, i) => {
+            const { className, sizes } = PHOTO_LAYOUT[photo.layout];
+            return (
+              <Reveal key={photo.src} delay={i % 2} className={className}>
+                <Image
+                  src={photo.src}
+                  alt={photo.alt}
+                  width={photo.w}
+                  height={photo.h}
+                  sizes={sizes}
+                  className="w-full rounded-[var(--radius-lg)] object-cover shadow-[var(--shadow-soft)]"
+                />
+              </Reveal>
+            );
+          })}
         </div>
       </section>
 
@@ -118,19 +92,17 @@ export default async function GalleryPage({ params }: Readonly<PageProps>) {
             <p className="measure mt-3 text-[var(--color-body)]">{t.reviewsBody}</p>
           </Reveal>
           <div className="mt-7 flex flex-wrap gap-3">
-            {reviewLinks.map((link, i) => (
-              <a
-                key={link.href}
-                href={link.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`btn ${i === 0 ? "btn-navy" : "btn-outline"}`}
-              >
-                {i === 0 ? <Star className="h-4 w-4 text-[var(--color-amber)]" /> : null}
-                {link.label}
-                <ExternalLink className="h-4 w-4" />
-              </a>
-            ))}
+            <a
+              href={site.links.googleReview}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-slot="button"
+              className={buttonVariants({ variant: "default" })}
+            >
+              <Star className="h-4 w-4 text-[var(--color-amber)]" />
+              {t.reviewGoogle}
+              <ExternalLink className="h-4 w-4" />
+            </a>
           </div>
         </div>
       </section>
@@ -144,7 +116,7 @@ export default async function GalleryPage({ params }: Readonly<PageProps>) {
         </div>
       </section>
 
-      <TextBand locale={locale} dict={dict} />
+      <TextBand dict={dict} />
     </>
   );
 }

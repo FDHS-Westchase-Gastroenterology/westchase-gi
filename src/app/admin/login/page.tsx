@@ -1,46 +1,41 @@
 import { redirect } from "next/navigation";
 
-import { AuthCard } from "@/app/admin/auth-card";
-import { getSessionUser } from "@/lib/portal/auth";
+import { isVercelPreview } from "@/platform/preview/environment";
+import { getSessionUser } from "@/platform/session/auth";
+import { AuthAlert, AuthCard } from "@/portal/screens/sign-in/auth-card";
+import { LoginForm } from "@/portal/screens/sign-in/login-form";
 
-import { LoginForm } from "./login-form";
-
-// Credentialed, quiet, unmistakably the practice: a single navy-anchored
-// Card on the mint canvas. No patient chrome, no marketing. Signed-in
-// Staff skip straight to the portal home.
+const NOTICES = {
+  invalid:
+    "That setup or reset link is no longer valid. Request another reset or ask your portal administrator for a new invitation.",
+  ended: "Your sign-in has ended. Sign in again to go on.",
+} as const;
 
 export default async function AdminLoginPage({
   searchParams,
-}: Readonly<{
-  searchParams: Promise<{ password?: string; auth?: string }>;
-}>) {
+}: Readonly<{ searchParams: Promise<{ auth?: string }> }>) {
   const [query, session] = await Promise.all([searchParams, getSessionUser()]);
   if (session) redirect("/admin");
+  const notice = query.auth === "invalid" || query.auth === "ended" ? NOTICES[query.auth] : null;
+
+  const preview = isVercelPreview();
 
   return (
     <AuthCard
       title="Staff sign in"
-      description="For practice staff only. Patient tools are on the main site."
-      footer="Trouble signing in? Ask your portal administrator."
+      description={
+        preview
+          ? "Preview with fictional data. Do not enter real patient information."
+          : "For practice staff only. Patient tools are on the main site."
+      }
+      footer={
+        preview
+          ? "Demo changes persist across requests for this preview deployment."
+          : "Trouble signing in? Ask your portal administrator."
+      }
     >
-      {query.password === "updated" ? (
-        <p
-          data-testid="password-updated"
-          className="mt-5 rounded-[var(--radius)] bg-[var(--color-mint-2)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]"
-        >
-          Your password was updated. Sign in with your new password.
-        </p>
-      ) : null}
-      {query.auth === "invalid" ? (
-        <p
-          role="alert"
-          className="mt-5 rounded-[var(--radius)] bg-[var(--color-amber-soft)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]"
-        >
-          That setup or reset link is no longer valid. Request another reset or ask your portal
-          administrator for a new invitation.
-        </p>
-      ) : null}
-      <LoginForm allowPreviewAlias={process.env.VERCEL_ENV === "preview"} />
+      {notice === null ? null : <AuthAlert className="mt-5">{notice}</AuthAlert>}
+      <LoginForm preview={preview} />
     </AuthCard>
   );
 }

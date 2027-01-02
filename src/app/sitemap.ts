@@ -1,31 +1,11 @@
 import type { MetadataRoute } from "next";
 
-import { blogPosts } from "@/lib/content/blog";
-import { educationTopics } from "@/lib/content/education";
-import { prepDocs } from "@/lib/content/preps";
-import { site, localePath, locales } from "@/lib/site";
-
-const paths = [
-  "/",
-  "/about",
-  "/services",
-  "/physicians",
-  "/office-gallery",
-  "/new-patients",
-  "/procedure-prep",
-  ...prepDocs.map((d) => `/procedure-prep/${d.slug}`),
-  "/resources",
-  "/patient-education",
-  ...educationTopics.map((t) => `/patient-education/${t.slug}`),
-  "/blog",
-  ...blogPosts.map((p) => `/blog/${p.slug}`),
-  "/contact",
-  "/appointment",
-];
+import { SITEMAP_PATHS } from "@/domains/practice/manifest";
+import { site, localePath, locales } from "@/domains/practice/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date();
-  const localized = paths.flatMap((path) =>
+  const localized = SITEMAP_PATHS.flatMap((path) =>
     locales.map((locale) => ({
       url: `${site.url}${localePath(locale, path)}`,
       lastModified,

@@ -1,0 +1,25 @@
+{
+  "server": {
+    "registerEnabled": false,
+    "saveAuditEvents": true,
+    "logAuditEvents": false
+  },
+  "project": {
+    "strictMode": true,
+    "features": ["transaction-bundles"],
+    "setting": [
+      {
+        "name": "mfaRequired",
+        "valueBoolean": true
+      },
+      {
+        "name": "redactAuditEvents",
+        "valueBoolean": true
+      }
+    ]
+  },
+  "portal": {
+    "accessTokenLifetime": "15m",
+    "refreshTokenLifetime": "24h"
+  }
+}

@@ -1,55 +1,39 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ArticleBody } from "@/components/ArticleBody";
-import { ArrowRight } from "@/components/icons";
-import { JsonLd } from "@/components/JsonLd";
-import { Reveal } from "@/components/Reveal";
-import { TextBand } from "@/components/TextBand";
-import { blogPosts, formatPosted, getPost } from "@/lib/content/blog";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
-import { localePath, locales, site } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { ArrowRight } from "@/design/icons";
+import { localePath, site } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
+import { DocumentBody } from "@/site/components/content/DocumentBody";
+import { JsonLd } from "@/site/components/JsonLd";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { Reveal } from "@/site/components/patterns/Reveal";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { blogPosts, formatPosted, getPost } from "@/site/content/blog";
+import { entryMetadataFor, readPage, staticParamsFor } from "@/site/content/localized-page";
+import type { EntryPageProps } from "@/site/content/localized-page";
+import type { BlogPost } from "@/site/content/types";
 
-interface PageProps {
-  params: Promise<{ locale: string; slug: string }>;
-}
+export const generateStaticParams = staticParamsFor(blogPosts);
+export const generateMetadata = entryMetadataFor("/blog", getPost, (post) => post.teaser);
 
-export function generateStaticParams() {
-  return locales.flatMap((locale) => blogPosts.map((post) => ({ locale, slug: post.slug })));
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw, slug } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const post = getPost(slug);
-  if (!post) return {};
-  return pageMetadata(locale, `/blog/${post.slug}`, post.title[locale], post.teaser[locale]);
-}
-
-/** BlogPosting entity so the article carries its publication date in search. */
-function PostSchema({ slug }: Readonly<{ slug: string }>) {
-  const post = getPost(slug);
-  if (!post) return null;
+/** BlogPosting entity carrying localized title, language, and canonical URL for search. */
+function PostSchema({ post, locale }: Readonly<{ post: BlogPost; locale: Locale }>) {
   const json = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
-    headline: post.title.en,
+    headline: post.title[locale],
     datePublished: post.posted,
-    inLanguage: ["en", "es"],
+    inLanguage: locale,
     author: { "@type": "MedicalClinic", name: site.name, url: site.url },
     publisher: { "@type": "MedicalClinic", name: site.name, url: site.url },
-    mainEntityOfPage: `${site.url}/en/blog/${post.slug}`,
+    mainEntityOfPage: `${site.url}${localePath(locale, `/blog/${post.slug}`)}`,
   };
   return <JsonLd data={json} />;
 }
 
-export default async function BlogPostPage({ params }: Readonly<PageProps>) {
-  const { locale: raw, slug } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+export default async function BlogPostPage({ params }: Readonly<EntryPageProps>) {
+  const { locale, slug, dict } = await readPage(params);
   const t = dict.blog;
   const post = getPost(slug);
   if (!post) notFound();
@@ -58,43 +42,36 @@ export default async function BlogPostPage({ params }: Readonly<PageProps>) {
 
   return (
     <>
-      <PostSchema slug={post.slug} />
+      <PostSchema post={post} locale={locale} />
 
-      <section className="border-b border-[var(--color-line)] bg-[var(--color-mint)]">
-        <div className="container-tight section-sm">
-          <Link href={localePath(locale, "/blog")} className="link-line text-[0.95rem]">
-            <span aria-hidden className="inline-block rtl:-scale-x-100">
-              ←
-            </span>{" "}
-            {t.backToBlog}
-          </Link>
-          <h1 className="h1 heading-tick mt-6">{post.title[locale]}</h1>
-          <p className="mt-4 text-[0.95rem] font-bold text-[var(--color-muted)]">
-            {t.postedLabel}: {formatPosted(post.posted, locale)}
-          </p>
-        </div>
-      </section>
+      <PageHero
+        title={post.title[locale]}
+        back={{ href: localePath(locale, "/blog"), label: t.backToBlog }}
+      >
+        <p className="mt-4 text-[0.95rem] font-bold text-[var(--color-muted-ink)]">
+          {t.postedLabel}: {formatPosted(post.posted, locale)}
+        </p>
+      </PageHero>
 
       <article className="section-sm">
         <div className="container-tight">
-          <ArticleBody sections={post.sections} locale={locale} />
+          <DocumentBody markdown={post.body[locale]} />
         </div>
       </article>
 
-      {/* Keep reading */}
       <section className="border-t border-[var(--color-line)] bg-[var(--color-mint)]">
         <div className="container-x section-sm">
           <Reveal>
-            <h2 className="h3 font-[var(--font-display)]">{t.moreHeading}</h2>
+            <h2 className="h3">{t.moreHeading}</h2>
           </Reveal>
           <ul className="mt-6 grid gap-x-10 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
             {more.map((p) => (
               <li key={p.slug}>
                 <Link href={localePath(locale, `/blog/${p.slug}`)} className="group block">
-                  <p className="text-[0.88rem] font-bold text-[var(--color-muted)]">
+                  <p className="text-[0.88rem] font-bold text-[var(--color-muted-ink)]">
                     {formatPosted(p.posted, locale)}
                   </p>
-                  <h3 className="mt-1 text-[1.15rem] leading-snug font-[var(--font-display)] text-[var(--color-ink)] transition-colors group-hover:text-[var(--color-teal-ink)]">
+                  <h3 className="mt-1 text-[1.15rem] leading-snug text-[var(--color-ink)] transition-colors group-hover:text-[var(--color-teal-ink)]">
                     {p.title[locale]}
                   </h3>
                   <span className="link-line mt-2 inline-flex text-[0.92rem]">
@@ -107,7 +84,7 @@ export default async function BlogPostPage({ params }: Readonly<PageProps>) {
         </div>
       </section>
 
-      <TextBand locale={locale} dict={dict} />
+      <TextBand dict={dict} />
     </>
   );
 }

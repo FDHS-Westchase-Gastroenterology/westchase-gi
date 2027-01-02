@@ -1,27 +1,19 @@
 import { redirect } from "next/navigation";
 
-import { AuthCard } from "@/app/admin/auth-card";
-import { getVerifiedStaffAuthState, readPasswordAuthFlow } from "@/lib/portal/auth";
-
-import { PasswordForm } from "./password-form";
+import { readProgress } from "@/platform/session/progress";
+import { AuthCard } from "@/portal/screens/sign-in/auth-card";
+import { PasswordForm } from "@/portal/screens/sign-in/password-form";
 
 export default async function SetPasswordPage() {
-  const staff = await getVerifiedStaffAuthState();
-  if (staff === null || !staff.active) redirect("/admin/login?auth=invalid");
-
-  const flow = await readPasswordAuthFlow(staff.id);
-  const expectedFlow =
-    staff.onboardedAt !== null && staff.onboardedAt !== "" ? "recovery" : "invite";
-  if (flow === null || flow !== expectedFlow) {
-    redirect("/admin/login?auth=invalid");
-  }
+  const progress = await readProgress();
+  if (progress?.kind !== "password") redirect("/admin/login?auth=invalid");
 
   return (
     <AuthCard
-      title={flow === "invite" ? "Create your password" : "Choose a new password"}
-      description="Use at least 12 characters. This one-time setup expires shortly."
+      title={progress.flow === "invite" ? "Create your password" : "Choose a new password"}
+      description="Use at least 12 characters. This one-time setup expires in ten minutes."
     >
-      <PasswordForm mode={flow} />
+      <PasswordForm mode={progress.flow} />
     </AuthCard>
   );
 }

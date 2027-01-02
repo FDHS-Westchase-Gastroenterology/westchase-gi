@@ -32,13 +32,16 @@ A private portal at `/admin` where front-desk staff and the practice manager:
 
 - work the appointment-request queue (new → contacted → scheduled → closed, with notes and a
   full activity history — nothing accumulates unseen),
+- keep the practice's schedule: open times, bookings, moves, cancellations, and visits by
+  provider and office, with a 15-minute Undo,
+- look up a registered patient with their visits, requests, and notes,
 - choose who receives the new-request email ping (the ping itself carries no patient
   details — the queue is the record),
 - manage staff sign-ins, print the approved review-QR flyers, and see who can change the
   website.
 
-Product definitions live in `PRODUCT.md` (patient site and staff portal) and `DESIGN.md`
-(shared design system).
+Everyone signs in with a password and a code from an authenticator app. The portal records who
+changed what and who looked at whom.
 
 ## What this rebuild fixed (vs. the old vendor site)
 
@@ -66,25 +69,41 @@ The practice controls its own infrastructure:
 - **Code** — this repository is owned by the clinic-controlled GitHub account
   `FDHS-Westchase-Gastroenterology`; the implementation consultant (ASTXRTYS) has Write
   access only, which is revoked when the engagement ends.
-- **Hosting** — the clinic-owned Vercel project `westchase-gi` deploys the site automatically
-  when changes merge.
-- **Database and email delivery** — Supabase and Resend currently run in consultant-managed
-  accounts branded for the clinic; moving them to practice-controlled accounts is a planned
-  handoff item, tracked with the remaining acceptance work in issue
-  [#24](https://github.com/FDHS-Westchase-Gastroenterology/westchase-gi/issues/24).
+- **Hosting, records, and email** — this version is built for the clinic's own AWS account: the
+  site and portal, a private Medplum server that holds the records, and Amazon SES for email.
+  [`AWS.md`](AWS.md) tracks that account and what is set up in it.
+
+### What is live today
+
+Until the move to that account, **https://westchasegi.com** runs the version before this one. It is
+served by the clinic-owned Vercel project `westchase-gi`, with its database at Supabase and its
+email through Resend, both in consultant-managed accounts branded for the clinic. The move brings
+all three under the practice's control. It happens once, on a day the owner approves, together with
+the records; the remaining acceptance work is in issue
+[#24](https://github.com/FDHS-Westchase-Gastroenterology/westchase-gi/issues/24).
+
+### Getting access
+
+- **Staff portal** — an administrator invites you under Settings → Staff. The link in the email
+  works once, for an hour, and leads through a password and an authenticator app. An administrator
+  can send a new one, or reset both after a lost phone.
+- **The code** — an administrator invites a GitHub account under Settings → Software, and can take
+  the access back there.
+- **AWS, the domain, and the GitHub organization** — the clinic owner.
 
 ## Run it on your computer
 
-Requires [Node.js](https://nodejs.org) and npm:
+Requires [Node.js](https://nodejs.org) 24 and npm:
 
 ```bash
-npm install
-cp .env.example .env.local   # fill in the values — ask whoever maintains the site
+npm ci
 npm run dev                  # open http://localhost:3000
 ```
 
-That's enough to look around. Real development — tests, verification, how changes ship — is
-covered in `CONTRIBUTING.md`.
+That's enough to look around, and needs no account and no settings. The portal at
+http://localhost:3000/admin opens with an invented practice and the sign-in the command prints;
+everything in it is fictional and gone when you stop it. Real development — tests, verification, how
+changes ship — is covered in `CONTRIBUTING.md`.
 
 ## Where things live
 
@@ -92,7 +111,8 @@ covered in `CONTRIBUTING.md`.
 | -------------------------- | ---------------- | ------------------------------------------------------------------------------ |
 | `README.md`                | Everyone         | This page: what the project is, who owns what, open practice questions         |
 | `ARCHITECTURE.md`          | Developers       | System design, module interfaces, external systems, where logic lives          |
-| `CONTRIBUTING.md`          | Developers       | Setup, verification, commit/PR/merge rules, shipping to production, operations |
-| `AGENTS.md`                | AI coding agents | Hard rules and fast ramp-up for autonomous work                                |
-| `PRODUCT.md` / `DESIGN.md` | Product + design | Product definitions (patient site + staff portal) and the design system        |
-| `ui-reference/`            | Developers       | Checked-in screenshots: the visual baseline for UI work                        |
+| `CONTRIBUTING.md`          | Developers       | Setup, verification, commit/PR/merge rules, shipping, what to do when something is wrong |
+| `AWS.md`                   | Whoever runs it  | The clinic's AWS account: design, cost, setup, and launch                      |
+| `docs/medplum-port-map.md` | Developers       | The specification of the move to Medplum                                       |
+| `test/README.md`           | Developers       | What each test tier needs and where it runs                                    |
+| `ui-reference/` | Developers | On-demand visual baseline catalog; PNGs are gitignored |

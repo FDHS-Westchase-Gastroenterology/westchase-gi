@@ -1,0 +1,160 @@
+/* Review flyers (issue #357; Figma section 14): interactive pill/card states,
+   frosted action bar, menu overrides, and forced-colors borders. */
+
+.wgi-flyers-head {
+  align-items: flex-start;
+}
+
+.wgi-flyers-several,
+.wgi-flyer-download {
+  --btn-radius: 999px;
+  --btn-px: 1.125rem;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--wgi-chip-stroke);
+  color: var(--wgi-name-ink);
+  font-size: 0.875rem;
+
+  &[data-open] {
+    background: var(--color-navy-100);
+    box-shadow: inset 0 0 0 1px var(--color-navy-800);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: var(--color-navy-100);
+      box-shadow: inset 0 0 0 1px var(--color-navy-800);
+    }
+  }
+}
+
+.wgi-flyer-download {
+  --btn-px: 1rem;
+  background: var(--color-navy-50);
+}
+
+.wgi-flyer {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: clip;
+  transition:
+    border-color var(--t-fast),
+    box-shadow var(--t-fast);
+}
+
+.wgi-flyer-actions {
+  position: absolute;
+  top: 7.375rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.82);
+  box-shadow:
+    0 24px 64px -12px rgb(27 42 58 / 0.34),
+    0 1px 2px rgb(27 42 58 / 0.1),
+    inset 0 1px 0 rgb(255 255 255 / 0.9);
+  transform: translateX(-50%);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .wgi-flyer-actions {
+    background: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.wgi-flyer-print {
+  --btn-radius: 999px;
+  --btn-px: 1.125rem;
+  font-size: 0.875rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wgi-flyer-actions {
+    opacity: 0;
+    transform: translate(-50%, 4px);
+    transition:
+      opacity var(--t-fast),
+      transform var(--t-fast);
+  }
+
+  .wgi-flyer:is(:hover, :focus-within, :has([data-open])) {
+    border-color: var(--wgi-chip-stroke);
+    box-shadow: var(--wgi-card-shadow);
+
+    & .wgi-flyer-actions {
+      opacity: 1;
+      transform: translateX(-50%);
+    }
+  }
+
+  .wgi-flyer:has(:focus-visible) .wgi-flyer-actions {
+    transition-duration: 0s;
+  }
+}
+
+.wgi-flyer-menu {
+  width: 18rem;
+  border-color: var(--wgi-rule);
+  border-radius: 14px;
+  box-shadow: var(--wgi-card-shadow);
+
+  & :is([data-slot="menu-item"], [data-slot="menu-checkbox-item"]) {
+    gap: 0.625rem;
+    border-radius: 9px;
+    font-size: 0.8125rem;
+  }
+
+  & [data-slot="menu-item"] {
+    padding: 0.5rem 0.625rem;
+    color: var(--wgi-name-ink);
+    text-decoration: none;
+  }
+
+  & [data-highlighted] {
+    background: var(--color-navy-50);
+  }
+
+  & [data-slot="menu-separator"] {
+    background: var(--wgi-rule);
+  }
+}
+
+.wgi-flyer-tag {
+  display: inline-grid;
+  min-width: 2.125rem;
+  flex: none;
+  place-items: center;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: var(--color-slate-100);
+  color: var(--color-slate-700);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+
+  &[data-kind="pdf"] {
+    background: var(--color-navy-900);
+    color: #fff;
+  }
+}
+
+@media (forced-colors: active) {
+  .wgi-flyer,
+  .wgi-flyer-actions,
+  .wgi-flyer-tag {
+    border: 1px solid CanvasText;
+  }
+
+  .wgi-flyer-menu [data-highlighted] {
+    outline: 2px solid Highlight;
+  }
+}

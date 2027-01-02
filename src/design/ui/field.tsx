@@ -1,0 +1,147 @@
+"use client";
+
+import {
+  Field as FieldPrimitive,
+  FieldControl,
+  FieldDescription as FieldDescriptionPrimitive,
+  FieldError as FieldErrorPrimitive,
+  FieldGroup as FieldGroupPrimitive,
+  FieldLabel as FieldLabelPrimitive,
+  FieldLegend as FieldLegendPrimitive,
+  FieldSet as FieldSetPrimitive,
+} from "@ui-sdk/react/field";
+import { cva } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
+import { cn } from "cn";
+import type { ComponentProps } from "react";
+
+import { classed } from "./classed";
+
+/** Shared label typography for `Label` and `FieldLabel`. */
+export const labelRecipe =
+  "flex items-center gap-2 text-sm leading-none font-semibold text-ink select-none peer-disabled:cursor-not-allowed peer-disabled:opacity-50";
+
+/*
+ * The ui-sdk Field in the portal's type. A control inside a `Field` takes its
+ * id, name, description, error and invalid state from the parts around it, so
+ * a form writes none of that wiring by hand. `invalid` and `disabled` go on the
+ * `Field`.
+ *
+ * `FieldDescription` and `FieldError` carry a `size` axis. `note` is the Add
+ * request sheet's quieter line under a field: 13px and snug, with the fix at
+ * body weight because a leading icon carries its emphasis.
+ */
+
+const FieldSet = classed(
+  FieldSetPrimitive,
+  "flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
+);
+
+function FieldLegend({
+  className,
+  variant = "legend",
+  ...props
+}: ComponentProps<typeof FieldLegendPrimitive> & { variant?: "legend" | "label" }) {
+  return (
+    <FieldLegendPrimitive
+      data-variant={variant}
+      className={cn(
+        "mb-1.5 font-medium data-[variant=label]:text-sm data-[variant=legend]:text-base",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+const FieldGroup = classed(
+  FieldGroupPrimitive,
+  "group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4",
+);
+
+const Field = classed(FieldPrimitive, [
+  "group/field flex w-full gap-2 data-invalid:text-destructive",
+  "flex-col *:w-full [&>.sr-only]:w-auto",
+]);
+
+const FieldLabel = classed(FieldLabelPrimitive, [
+  labelRecipe,
+  "group/field-label peer/field-label w-fit leading-snug group-data-disabled/field:opacity-50",
+]);
+
+const fieldDescriptionVariants = cva(
+  [
+    "text-left font-normal text-muted-foreground [[data-variant=legend]+&]:-mt-1.5",
+    "last:mt-0 nth-last-2:-mt-1",
+    "[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
+  ],
+  {
+    variants: {
+      size: {
+        default: "text-sm leading-normal",
+        note: "text-[0.8125rem] leading-snug",
+      },
+    },
+    defaultVariants: {
+      size: "default",
+    },
+  },
+);
+
+function FieldDescription({
+  className,
+  size,
+  ...props
+}: ComponentProps<typeof FieldDescriptionPrimitive> &
+  VariantProps<typeof fieldDescriptionVariants>) {
+  return (
+    <FieldDescriptionPrimitive
+      className={cn(fieldDescriptionVariants({ size }), className)}
+      {...props}
+    />
+  );
+}
+
+const fieldErrorVariants = cva("text-destructive", {
+  variants: {
+    size: {
+      default: "text-sm font-semibold",
+      /* A leading icon, when present, sits on the first line. */
+      note: "flex items-start gap-1.5 text-[0.8125rem] leading-snug font-normal [&_svg]:mt-0.5 [&_svg]:size-3.5 [&_svg]:shrink-0",
+    },
+  },
+  defaultVariants: {
+    size: "default",
+  },
+});
+
+/* A refusal the form worked out itself, so it shows whenever it renders. Pass
+   a validity key as `match` for the browser's own validation. The alert role
+   announces a refusal that arrives after focus has left the field. */
+function FieldError({
+  className,
+  size,
+  match = true,
+  ...props
+}: ComponentProps<typeof FieldErrorPrimitive> & VariantProps<typeof fieldErrorVariants>) {
+  return (
+    <FieldErrorPrimitive
+      role="alert"
+      match={match}
+      className={cn(fieldErrorVariants({ size }), className)}
+      {...props}
+    />
+  );
+}
+
+export {
+  /** A native control the kit has no part for, like a `<select>`. */
+  FieldControl,
+  Field,
+  FieldLabel,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLegend,
+  FieldSet,
+};

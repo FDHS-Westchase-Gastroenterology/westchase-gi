@@ -1,0 +1,388 @@
+"use client";
+
+import { useState } from "react";
+import type { ComponentProps } from "react";
+
+import { FieldGroup, FieldLegend, FieldSet } from "@/design/ui/field";
+import { Switch } from "@/design/ui/switch";
+import type {
+  SettingsAdjusted,
+  SettingsConflict,
+  SettingsLocation,
+} from "@/domains/scheduling/contract/settings-contracts";
+import {
+  WEEK_ORDER,
+  longDay,
+  settingsFailureMessage,
+  shortDay,
+  shortName,
+} from "@/domains/scheduling/hours";
+import { HoursSelects } from "@/portal/screens/settings/shared/hours-selects";
+import { ConflictList } from "@/portal/screens/settings/shared/needs-new-time";
+import {
+  EditorSheet,
+  SettingsError,
+  TextField,
+} from "@/portal/screens/settings/shared/settings-dialog";
+import { useLeaveAddress } from "@/portal/screens/settings/shared/settings-hooks";
+import { appointmentCount, sameSchedule } from "@/portal/screens/settings/shared/settings-model";
+import type {
+  SettingsSend,
+  SettingsUndo,
+} from "@/portal/screens/settings/shared/use-settings-command";
+
+/* Edit an office (issue #352, Figma St5): its name, address and the hours
+   it is open each day. The card's Edit opens this sheet through the address
+   (?edit=<id>), so Back closes it. Office hours lead: when they change, the
+   server moves the hours of every provider who works here to match, from
+   today. Before saving new hours the sheet asks the server what that would
+   move, names those providers, and lists any bookings the new hours would
+   leave outside; they stay booked and are listed to be given new times. */
+
+const POSTAL = /^\d{5}(-\d{4})?$/u;
+
+interface DayHours {
+  readonly open: boolean;
+  readonly from: number;
+  readonly until: number;
+}
+
+interface Review {
+  readonly adjusted: SettingsAdjusted;
+  readonly conflicts: readonly SettingsConflict[];
+}
+
+function startingHours(location: Readonly<SettingsLocation>): ReadonlyMap<number, DayHours> {
+  const known = new Map(location.hours.map((day) => [day.weekday, day]));
+  return new Map(
+    WEEK_ORDER.map((weekday) => {
+      const day = known.get(weekday);
+      return [
+        weekday,
+        day === undefined
+          ? { open: false, from: 8 * 60, until: 17 * 60 }
+          : { open: true, from: day.openMinute, until: day.closeMinute },
+      ];
+    }),
+  );
+}
+
+interface Address {
+  readonly name: string;
+  readonly street: string;
+  readonly city: string;
+  readonly region: string;
+  readonly postal: string;
+}
+
+function AddressFields({
+  address,
+  onChange,
+}: Readonly<{ address: Address; onChange: (address: Address) => void }>) {
+  const field = (
+    part: keyof Address,
+    label: string,
+    maxLength: number,
+    extra: Partial<ComponentProps<typeof TextField>> & { "data-initial-focus"?: true } = {},
+  ) => (
+    <TextField
+      label={label}
+      required
+      maxLength={maxLength}
+      autoComplete="off"
+      value={address[part]}
+      onChange={(value) => {
+        onChange({ ...address, [part]: value });
+      }}
+      {...extra}
+    />
+  );
+  return (
+    <>
+      {field("name", "Name", 120, { "data-initial-focus": true })}
+      {field("street", "Street", 200)}
+      <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_7.5rem] gap-3">
+        {field("city", "City", 120)}
+        {field("region", "State", 60)}
+        {field("postal", "ZIP", 10, {
+          inputMode: "numeric",
+          invalid: address.postal !== "" && !POSTAL.test(address.postal.trim()),
+        })}
+      </div>
+    </>
+  );
+}
+
+function OfficeHoursField({
+  hours,
+  onChange,
+}: Readonly<{
+  hours: ReadonlyMap<number, DayHours>;
+  onChange: (weekday: number, next: Partial<DayHours>) => void;
+}>) {
+  return (
+    <FieldSet>
+      <FieldLegend variant="label" className="mb-2 leading-snug font-semibold text-ink">
+        Office hours
+      </FieldLegend>
+      <ul className="flex flex-col divide-y divide-wgi-rule">
+        {WEEK_ORDER.map((weekday) => {
+          const day = hours.get(weekday);
+          if (day === undefined) return null;
+          return (
+            <li key={weekday} className="flex min-h-11 items-center justify-between gap-3">
+              <label className="flex items-center gap-2.5">
+                <Switch
+                  checked={day.open}
+                  onCheckedChange={(open) => {
+                    onChange(weekday, { open });
+                  }}
+                />
+                <span className="min-w-24 text-[0.875rem] font-semibold text-wgi-name">
+                  {longDay(weekday)}
+                </span>
+              </label>
+              {day.open ? (
+                <div className="flex items-center gap-2">
+                  <HoursSelects
+                    from={day.from}
+                    until={day.until}
+                    labels={{
+                      from: `${longDay(weekday)} opens`,
+                      until: `${longDay(weekday)} closes`,
+                    }}
+                    invalid={day.until <= day.from}
+                    onFrom={(from) => {
+                      onChange(weekday, { from });
+                    }}
+                    onUntil={(until) => {
+                      onChange(weekday, { until });
+                    }}
+                  />
+                </div>
+              ) : (
+                <span className="text-[0.8125rem] text-(--wgi-muted-ink)">Closed</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </FieldSet>
+  );
+}
+
+function weekdayList(weekdays: readonly number[]): string {
+  const ordered = WEEK_ORDER.filter((day) => weekdays.includes(day));
+  const names =
+    ordered.length > 2
+      ? ordered.map((day) => shortDay(day))
+      : ordered.map((day) => `${longDay(day)}s`);
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
+}
+
+function OfficeReview({ review }: Readonly<{ review: Review }>) {
+  return (
+    <>
+      {review.adjusted.length === 0 ? null : (
+        <>
+          <p className="text-[0.9375rem] leading-6 font-semibold text-(--wgi-name-ink)">
+            These providers&apos; hours change to match, from today
+          </p>
+          <ul className="settings-conflicts">
+            {review.adjusted.map((entry) => (
+              <li key={entry.providerId}>
+                <span className="font-semibold">{shortName(entry.providerName)}</span>
+                <span>{weekdayList(entry.weekdays)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {review.conflicts.length === 0 ? null : (
+        <>
+          <p className="text-[0.9375rem] leading-6 font-semibold text-(--wgi-name-ink)">
+            {appointmentCount(review.conflicts.length)}{" "}
+            {review.conflicts.length === 1 ? "falls" : "fall"} outside the new hours
+          </p>
+          <ConflictList conflicts={review.conflicts} />
+          <p className="text-[0.8125rem] leading-5 text-(--wgi-muted-ink)">
+            They stay booked, and this office&apos;s card lists them until each has a new time.
+          </p>
+        </>
+      )}
+    </>
+  );
+}
+
+function officeDays(hours: ReadonlyMap<number, DayHours>) {
+  return WEEK_ORDER.flatMap((weekday) => {
+    const day = hours.get(weekday);
+    return day?.open === true ? [{ weekday, openMinute: day.from, closeMinute: day.until }] : [];
+  });
+}
+
+export function LocationEditorDialog({
+  location,
+  send,
+}: Readonly<{
+  location: SettingsLocation;
+  send: SettingsSend;
+}>) {
+  const leave = useLeaveAddress("edit");
+  const [address, setAddress] = useState<Address>(() => ({
+    name: location.name,
+    street: location.street ?? "",
+    city: location.city ?? "",
+    region: location.region ?? "FL",
+    postal: location.postal ?? "",
+  }));
+  const [hours, setHours] = useState(() => startingHours(location));
+  const [review, setReview] = useState<Review | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const openDays = officeDays(hours);
+  const hoursChanged = !sameSchedule(
+    openDays,
+    location.hours,
+    (day) => `${String(day.weekday)}/${String(day.openMinute)}-${String(day.closeMinute)}`,
+  );
+  const valid =
+    [address.name, address.street, address.city, address.region].every(
+      (value) => value.trim() !== "",
+    ) &&
+    POSTAL.test(address.postal.trim()) &&
+    openDays.length > 0 &&
+    openDays.every((day) => day.closeMinute > day.openMinute);
+
+  function command(keepBooked: boolean, dryRun: boolean) {
+    const values = {
+      name: address.name.trim(),
+      street: address.street.trim(),
+      city: address.city.trim(),
+      region: address.region.trim(),
+      postal: address.postal.trim(),
+    };
+    const moved =
+      values.street !== location.street ||
+      values.city !== location.city ||
+      values.region !== location.region ||
+      values.postal !== location.postal;
+    const mapsQuery =
+      !moved && location.mapsQuery !== null
+        ? location.mapsQuery
+        : `Westchase Gastroenterology, ${values.street}, ${values.city}, ${values.region} ${values.postal}`;
+    return {
+      kind: "save_location_details",
+      id: location.id,
+      expectedVersion: location.detailsVersion,
+      ...values,
+      mapsQuery,
+      hours: openDays,
+      keepBooked,
+      dryRun,
+    } as const;
+  }
+
+  /* Undo puts the details back. When providers' hours moved, undoing the office would not put
+     theirs back exactly, so that save has none; nor does a first save of an office's details. */
+  function undoOf(): SettingsUndo | null {
+    const { street: wasStreet, city: wasCity, region: wasRegion, postal: wasPostal } = location;
+    if (review !== null && review.adjusted.length > 0) return null;
+    if (
+      wasStreet === null ||
+      wasCity === null ||
+      wasRegion === null ||
+      wasPostal === null ||
+      location.mapsQuery === null ||
+      location.hours.length === 0
+    )
+      return null;
+    return {
+      headline: `${address.name.trim()} saved`,
+      detail: null,
+      inverse: {
+        ...command(true, false),
+        name: location.name,
+        street: wasStreet,
+        city: wasCity,
+        region: wasRegion,
+        postal: wasPostal,
+        mapsQuery: location.mapsQuery,
+        hours: location.hours,
+      },
+      slot: `location:${location.id}`,
+    };
+  }
+
+  async function save(keepBooked: boolean) {
+    const undo = undoOf();
+    const outcome = await send(
+      command(keepBooked, false),
+      undo === null ? { quiet: true } : { quiet: true, undo },
+    );
+    if (outcome.ok) leave();
+    else setError(settingsFailureMessage(outcome.code));
+  }
+
+  /* New hours: ask what they would move before saving them. */
+  async function preview() {
+    const answer = await send(command(false, true), { quiet: true });
+    if (!answer.ok) {
+      setError(settingsFailureMessage(answer.code));
+      return;
+    }
+    const adjusted = answer.adjusted ?? [];
+    const conflicts = answer.conflicts ?? [];
+    if (adjusted.length === 0 && conflicts.length === 0) await save(false);
+    else setReview({ adjusted, conflicts });
+  }
+
+  async function submit() {
+    setError(null);
+    if (review !== null) await save(review.conflicts.length > 0);
+    else if (hoursChanged) await preview();
+    else await save(false);
+  }
+
+  return (
+    <EditorSheet
+      title={`Edit ${location.name}`}
+      testId="location-editor-dialog"
+      className="settings-location-editor"
+      valid={valid}
+      submitLabel={review === null ? "Save" : "Save and update their hours"}
+      onClose={leave}
+      onSubmit={submit}
+      onBack={
+        review === null
+          ? undefined
+          : () => {
+              setReview(null);
+            }
+      }
+    >
+      <div
+        className="flex flex-col gap-3"
+        data-testid={review === null ? undefined : "office-hours-review"}
+      >
+        {review === null ? (
+          <FieldGroup>
+            <AddressFields address={address} onChange={setAddress} />
+            <OfficeHoursField
+              hours={hours}
+              onChange={(weekday, next) => {
+                const day = hours.get(weekday);
+                if (day === undefined) return;
+                setHours(new Map([...hours, [weekday, { ...day, ...next }]]));
+                setError(null);
+              }}
+            />
+          </FieldGroup>
+        ) : (
+          <OfficeReview review={review} />
+        )}
+        <SettingsError message={error} />
+      </div>
+    </EditorSheet>
+  );
+}

@@ -1,41 +1,26 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { MessageSquare, Phone } from "@/components/icons";
-import { PrepBody } from "@/components/PrepBody";
-import { PrintButton } from "@/components/PrintButton";
-import { TextBand } from "@/components/TextBand";
-import { getPrep, prepDocs } from "@/lib/content/preps";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
-import { localePath, locales, site } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { localePath, site } from "@/domains/practice/site";
+import type { Locale } from "@/domains/practice/site";
+import { DocumentBody } from "@/site/components/content/DocumentBody";
+import { PrintButton } from "@/site/components/content/PrintButton";
+import { ContactButton } from "@/site/components/patterns/ContactButton";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { entryMetadataFor, readPage, staticParamsFor } from "@/site/content/localized-page";
+import type { EntryPageProps } from "@/site/content/localized-page";
+import { getPrep, prepDocs } from "@/site/content/preps";
 
-interface PageProps {
-  params: Promise<{ locale: string; slug: string }>;
-}
-
-export function generateStaticParams() {
-  return locales.flatMap((locale) => prepDocs.map((d) => ({ locale, slug: d.slug })));
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw, slug } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const doc = getPrep(slug);
-  if (!doc) return {};
-  return pageMetadata(
-    locale,
-    `/procedure-prep/${doc.slug}`,
-    doc.title[locale],
-    doc.summary[locale],
-  );
-}
+export const generateStaticParams = staticParamsFor(prepDocs);
+export const generateMetadata = entryMetadataFor(
+  "/procedure-prep",
+  getPrep,
+  (prep) => prep.summary,
+);
 
 /** Print-only letterhead so the printed page reads as a practice handout,
  *  not a webpage. Practice name + both offices + the numbers patients need. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React props carry framework member types that cannot be made readonly
 function PrintLetterhead({
   locale,
   t,
@@ -45,7 +30,7 @@ function PrintLetterhead({
 }>) {
   return (
     <div className="hidden text-center print:block">
-      <p className="text-[16pt] font-[var(--font-display)] font-bold">{site.name}</p>
+      <p className="text-[16pt] font-bold">{site.name}</p>
       <p className="mt-1 text-[9pt]">
         {site.locations
           .map((l) => `${l.name[locale]}: ${l.street}, ${l.city}, ${l.region} ${l.postal}`)
@@ -63,57 +48,57 @@ function PrintLetterhead({
   );
 }
 
-export default async function PrepDetailPage({ params }: Readonly<PageProps>) {
-  const { locale: raw, slug } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+export default async function PrepDetailPage({ params }: Readonly<EntryPageProps>) {
+  const { locale, slug, dict } = await readPage(params);
   const t = dict.procedurePrep;
   const doc = getPrep(slug);
   if (!doc) notFound();
 
   return (
     <>
-      <section className="border-b border-[var(--color-line)] bg-[var(--color-mint)] print:border-0 print:bg-white">
-        <div className="container-tight section-sm">
-          <PrintLetterhead locale={locale} t={t} />
-          <Link
-            href={localePath(locale, "/procedure-prep")}
-            className="link-line print-hide text-[0.95rem]"
-          >
-            <span aria-hidden className="inline-block rtl:-scale-x-100">
-              ←
-            </span>{" "}
-            {t.backToAll}
-          </Link>
-          <h1 className="h1 heading-tick mt-6 print:mt-0">{doc.title[locale]}</h1>
-          <p className="lead measure mt-4 text-[var(--color-body)]">{doc.regimen[locale]}</p>
-          <div className="print-hide mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
-            <PrintButton label={t.print} />
-            <p className="measure-sm text-[0.9rem] text-[var(--color-muted)]">{t.blanksHint}</p>
-          </div>
+      <PageHero
+        title={doc.title[locale]}
+        lead={doc.regimen[locale]}
+        before={<PrintLetterhead locale={locale} t={t} />}
+        back={{
+          href: localePath(locale, "/procedure-prep"),
+          label: t.backToAll,
+          className: "print-hide",
+        }}
+        sectionClassName="print:border-0 print:bg-white"
+        headingClassName="print:mt-0"
+      >
+        <div className="print-hide mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
+          <PrintButton label={t.print} />
+          <p className="measure-sm text-[0.9rem] text-[var(--color-muted-ink)]">{t.blanksHint}</p>
         </div>
-      </section>
+      </PageHero>
 
       <article className="section-sm">
         <div className="container-tight">
-          <PrepBody sections={doc.sections[locale]} />
+          <DocumentBody sections={doc.sections[locale]} />
 
           {/* The human channel, on-page — patients mid-prep should never dig
               for a number. Hidden in print; the letterhead carries it there. */}
           <div className="print-hide mt-12 border-t border-[var(--color-line)] pt-7">
-            <h2 className="text-base font-[var(--font-body)] font-extrabold text-[var(--color-ink)]">
+            <h2 className="text-base font-extrabold text-[var(--color-ink)]">
               {t.questionsHeading}
             </h2>
             <p className="measure mt-2 text-[0.98rem] text-[var(--color-body)]">
               {t.questionsBody}
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-              <a href={site.textLine.href} className="btn btn-navy">
-                <MessageSquare className="h-4.5 w-4.5" /> {dict.common.textUs}
-              </a>
-              <a href={site.phone.href} className="btn btn-outline">
-                <Phone className="h-4.5 w-4.5" /> {dict.common.callUs}
-              </a>
+              <ContactButton
+                channel="text"
+                label={dict.common.textUs}
+                iconClassName="h-4.5 w-4.5"
+              />
+              <ContactButton
+                channel="call"
+                label={dict.common.callUs}
+                variant="outline"
+                iconClassName="h-4.5 w-4.5"
+              />
             </div>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
               <PrintButton label={t.print} />
@@ -128,7 +113,7 @@ export default async function PrepDetailPage({ params }: Readonly<PageProps>) {
         </div>
       </article>
 
-      <TextBand locale={locale} dict={dict} />
+      <TextBand dict={dict} />
     </>
   );
 }

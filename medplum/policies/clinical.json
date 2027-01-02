@@ -1,0 +1,80 @@
+{
+  "resourceType": "AccessPolicy",
+  "name": "clinical",
+  "resource": [
+    {
+      "resourceType": "StructureDefinition",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision",
+      "interaction": ["read", "search", "update"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "The revision moves on only while writes are open, and stays what the operator deployed.",
+          "expression": "%before.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/writes-held-at').empty() and %after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/writes-held-at').empty() and %before.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/definitions-digest').value = %after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/definitions-digest').value and %before.code = %after.code and %before.identifier = %after.identifier"
+        }
+      ]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|command-receipt",
+      "interaction": ["create", "read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "AuditEvent",
+      "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|business",
+      "interaction": ["create"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "Only the importer brings entries over from the former log.",
+          "expression": "%after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/legacy-id').empty()"
+        }
+      ]
+    },
+    {
+      "resourceType": "Practitioner",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "PractitionerRole",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|clinical-signer",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Patient",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Appointment",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "DocumentReference",
+      "interaction": ["create", "read", "vread", "update", "search", "history"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "A record stays its patient's and its author's.",
+          "expression": "%before.id.exists() implies (%before.subject = %after.subject and %before.type = %after.type and %before.date = %after.date and %before.author = %after.author)"
+        },
+        {
+          "language": "text/fhirpath",
+          "description": "A signed record can only be marked as entered in error.",
+          "expression": "(%before.id.exists() and %before.docStatus != 'preliminary') implies (%before.docStatus = 'final' and %after.docStatus = 'entered-in-error' and %before.content = %after.content and %before.description = %after.description and %before.authenticator = %after.authenticator)"
+        }
+      ]
+    },
+    {
+      "resourceType": "Provenance",
+      "interaction": ["create", "read", "vread", "search", "history"]
+    }
+  ]
+}

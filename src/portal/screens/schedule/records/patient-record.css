@@ -1,0 +1,104 @@
+/* ---------- The Schedule's patient record (issue #356) ---------- */
+
+.wgi-sheet-dl.wgi-sheet-dl-flush {
+  padding: 0;
+}
+
+.wgi-sheet-history-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.125rem;
+  border-radius: 3px;
+  color: var(--wgi-link-ink);
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.15em;
+  transition: text-decoration-color var(--t-fast);
+
+  & > svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+}
+
+.wgi-visit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  border: 1px solid var(--wgi-rule);
+  border-radius: 8px;
+  background: #fff;
+  padding: 0.6875rem 0.875rem;
+  color: var(--wgi-name-ink);
+  text-decoration: none;
+  transition:
+    background-color var(--t-fast),
+    transform var(--t-fast);
+
+  &[data-today] {
+    border-color: transparent;
+    background: var(--wgi-band);
+
+    & :is(.wgi-visit-icon, .wgi-visit-word) {
+      color: var(--wgi-name-ink);
+    }
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--wgi-hover);
+    }
+
+    &[data-today]:hover {
+      background: var(--color-navy-200);
+    }
+  }
+}
+
+.wgi-visit-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--wgi-muted-ink);
+}
+
+.wgi-visit-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  color: var(--wgi-muted-ink);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+
+  & > svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+}
+
+.wgi-sheet-card {
+  & .wgi-record-head {
+    cursor: auto;
+    touch-action: auto;
+    user-select: auto;
+  }
+
+  & .wgi-record-foot {
+    justify-content: flex-end;
+  }
+}
+
+@media (forced-colors: active) {
+  .wgi-visit,
+  .wgi-visit[data-today] {
+    border-color: CanvasText;
+  }
+}

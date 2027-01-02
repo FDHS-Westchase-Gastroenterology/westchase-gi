@@ -1,0 +1,193 @@
+import "server-only";
+
+import type { z } from "zod";
+
+import { fromPatient } from "@/domains/patients/server/patient-record";
+import { canPlaceInputSchema } from "@/domains/scheduling/contract/grid-contracts";
+import type { CanPlaceOutcome } from "@/domains/scheduling/contract/grid-contracts";
+import { appointmentAvailabilityInputSchema } from "@/domains/scheduling/contract/read-contracts";
+import type { AppointmentAvailabilityOutcome } from "@/domains/scheduling/contract/read-contracts";
+import { evaluatePlacement } from "@/domains/scheduling/placement";
+import { clock, queryFor } from "@/domains/scheduling/server/calendar/grid-parts";
+import { openTimes } from "@/domains/scheduling/server/discovery";
+import { allows, reservationFor, visitAt } from "@/domains/scheduling/server/hours-rules";
+import { DISPLAY_STEP } from "@/domains/scheduling/server/openings";
+import {
+  closedDates,
+  hoursOf,
+  readCalendar,
+  readPractice,
+  readVisits,
+  visitsWith,
+} from "@/domains/scheduling/server/practice";
+import { failed } from "@/platform/medplum/command";
+import type { FhirReader } from "@/platform/medplum/search";
+import { readerOf } from "@/platform/session/answer-read";
+import { overlaps } from "@/platform/time/intervals";
+import { dayEnd, dayStart, isoAt, wallTime } from "@/platform/time/practice-clock";
+import { PRACTICE_TIME_ZONE } from "@/platform/time/time";
+
+import { readClashes, visitSpan } from "./reservation";
+import { readVisit } from "./visit-read";
+
+/* When a visit could be, asked before anything is chosen. Neither answer holds the time: the
+   command checks everything again when it saves. */
+
+type AvailabilityOutcome = AppointmentAvailabilityOutcome;
+type PlacementOutcome = CanPlaceOutcome;
+
+async function assembleAvailability(
+  reader: FhirReader,
+  {
+    providerId,
+    locationId,
+    date,
+    appointmentTypeId,
+    appointmentId,
+  }: z.output<typeof appointmentAvailabilityInputSchema>,
+): Promise<AvailabilityOutcome> {
+  const now = new Date();
+  const [practice, moved] = await Promise.all([
+    readPractice(reader),
+    appointmentId === null ? null : readVisit(reader, appointmentId),
+  ]);
+  if (appointmentId !== null && moved === null) return failed("not_found");
+  if (moved !== null) {
+    if (moved.status !== "scheduled") return failed("illegal_transition");
+    const patient = await reader.read("Patient", moved.patientId);
+    if (patient === null) return failed("patient_not_found");
+    if (fromPatient(patient).archivedAt !== null) return failed("patient_archived");
+  }
+  const typeId = appointmentTypeId ?? moved?.typeId;
+  const type = practice.types.find(({ id }) => id === typeId);
+  if (type?.active !== true) return failed("type_unavailable");
+  const provider = practice.providers.find(({ id }) => id === providerId);
+  if (provider?.active !== true) return failed("provider_unavailable");
+  if (!provider.bookable) return failed("provider_not_bookable");
+  if (!provider.typeIds.includes(type.id)) return failed("provider_not_eligible");
+  const office = practice.offices.find(({ id }) => id === locationId);
+  if (office?.active !== true) return failed("location_unavailable");
+
+  const dates = { first: date, last: date };
+  const [calendar, ofPatient] = await Promise.all([
+    readCalendar(reader, practice, dates, visitsWith([providerId])),
+    moved === null
+      ? []
+      : readVisits(
+          reader,
+          { from: dayStart(date), until: dayEnd(date) },
+          { patient: `Patient/${moved.patientId}` },
+        ),
+  ]);
+  // A visit moved without choosing a type keeps the timing it was booked under.
+  const keeps = appointmentTypeId === null && moved !== null;
+  const timing = keeps ? moved : type;
+  const starts = (
+    await openTimes(reader, [queryFor({ provider, office, type }, calendar, dates)], {
+      step: DISPLAY_STEP,
+      bookingInterval: practice.configuration.bookingInterval,
+      now: now.getTime(),
+      ...(moved === null ? {} : { moved }),
+      ...(keeps ? { timing } : {}),
+    })
+  ).flat();
+  const elsewhere = ofPatient.filter(({ id }) => id !== moved?.id).map((visit) => visitSpan(visit));
+  return {
+    ok: true,
+    observedAt: now.toISOString(),
+    date,
+    timeZone: PRACTICE_TIME_ZONE,
+    appointmentTypeId: type.id,
+    expectedTypeVersion: String(type.version),
+    durationMinutes: timing.durationMinutes,
+    bufferBeforeMinutes: timing.bufferBeforeMinutes,
+    bufferAfterMinutes: timing.bufferAfterMinutes,
+    preservesBookedDuration: keeps,
+    patientChecked: moved !== null,
+    slots: starts
+      .map((startsAt) => visitAt(startsAt, timing))
+      .filter((visit) => !elsewhere.some((span) => overlaps(span, visit)))
+      .map(({ from, until }) => ({
+        startsAt: isoAt(from),
+        endsAt: isoAt(until),
+        time: clock(from),
+      })),
+  };
+}
+
+/** One day's open starts at a provider and office. */
+export const readAvailability = readerOf({
+  action: "schedule.open_times",
+  input: appointmentAvailabilityInputSchema,
+  invalid: failed("invalid_command"),
+  assemble: assembleAvailability,
+  // Which times suit the visit says when its patient is somewhere else.
+  shows: (_answer, { appointmentId }) =>
+    appointmentId === null ? null : { about: `Appointment/${appointmentId}` },
+});
+
+const [FIRST_YEAR, LAST_YEAR] = [
+  Date.parse("2000-01-01T00:00:00Z"),
+  Date.parse("9999-01-01T00:00:00Z"),
+];
+
+async function assemblePlacement(
+  reader: FhirReader,
+  { appointmentId, providerId, locationId, startsAt }: z.output<typeof canPlaceInputSchema>,
+): Promise<PlacementOutcome> {
+  const now = Date.now();
+  const start = Date.parse(startsAt);
+  if (start < FIRST_YEAR || start >= LAST_YEAR) return failed("invalid_command");
+  const [practice, visit] = await Promise.all([
+    readPractice(reader),
+    readVisit(reader, appointmentId),
+  ]);
+  if (visit === null) return failed("not_found");
+  if (visit.status !== "scheduled" || Date.parse(visit.startsAt) <= now) {
+    return failed("illegal_transition");
+  }
+  const provider = practice.providers.find(({ id }) => id === providerId);
+  const office = practice.offices.find(({ id }) => id === locationId);
+  if (provider?.active !== true || office?.active !== true) return failed("not_found");
+
+  if (start <= now) return { ok: true, placeable: false, refusal: "in_past" };
+  const { date } = wallTime(start);
+  const reservation = reservationFor(start, visit);
+  const calendar = await readCalendar(
+    reader,
+    practice,
+    { first: date, last: date },
+    visitsWith([providerId]),
+  );
+  const base = evaluatePlacement({
+    startsAt: start,
+    now,
+    timing: visit,
+    bookable: provider.bookable,
+    typeId: visit.typeId,
+    offeredTypeIds: provider.typeIds,
+    closed: closedDates(calendar, office.id).has(date),
+    withinWorking: allows(hoursOf(provider, calendar), office.id, reservation),
+    otherVisits: [],
+  });
+  if (!base.placeable) return { ok: true, ...base };
+  const { provider: clash } = await readClashes(reader, provider, {
+    reservation,
+    visit: visitAt(start, visit),
+    patientId: null,
+    movedId: visit.id,
+  });
+  return clash === null
+    ? { ok: true, ...base }
+    : { ok: true, placeable: false, refusal: "slot_booked", conflictId: clash.id };
+}
+
+/** Whether an appointment can land on one provider, office and start. */
+export const canPlaceAppointment = readerOf({
+  action: "schedule.placement",
+  input: canPlaceInputSchema,
+  invalid: failed("invalid_command"),
+  assemble: assemblePlacement,
+  // It answers yes or no about a time, and names nobody.
+  shows: () => null,
+});

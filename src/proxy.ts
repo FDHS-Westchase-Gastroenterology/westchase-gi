@@ -1,11 +1,15 @@
-import { createServerClient } from "@supabase/ssr";
-import type { CookieOptions } from "@supabase/ssr";
+import { randomBytes } from "node:crypto";
+
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { z } from "zod";
 
-import { LOCALE_COOKIE, localeSet } from "@/lib/site";
-import type { Locale } from "@/lib/site";
+import { isLocale, LOCALE_COOKIE, locales } from "./domains/practice/site";
+import type { Locale } from "./domains/practice/site";
+import { INTAKE_FIELDS } from "./domains/requests/contract/intake";
+import { NONCE_HEADER, portalPolicy } from "./platform/http/portal-policy";
+import { PortalUnavailableError } from "./platform/session/availability";
+import { SESSION_COOKIE, sessionCookie } from "./platform/session/cookies";
+import { readSession } from "./platform/session/sessions";
 
 // Legacy URL hygiene (Next 16 proxy convention — middleware.ts is
 // Deprecated): the old site's form fell back to GET on some paths, so
@@ -14,29 +18,10 @@ import type { Locale } from "@/lib/site";
 // BEFORE the document — and therefore any third-party resource it
 // References — can load with those values in the URL.
 
-const PATIENT_PARAMS = ["name", "phone", "email", "message", "location", "time"] as const;
+const LEGACY_FORM_PATH = new RegExp(`^/(?:${locales.join("|")})/(?:contact|appointment)/?$`);
 
-const LEGACY_FORM_PATH = /^\/(?:en|es|vi|ko|ar)\/(?:contact|appointment)\/?$/;
-
-interface PendingCookie {
-  readonly name: string;
-  readonly value: string;
-  readonly options: CookieOptions;
-}
-
-function portalSupabaseConfig(): { url: string; key: string } | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const publishable = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const keySource = publishable !== undefined && publishable !== "" ? publishable : anon;
-  const key = keySource?.trim();
-
-  return url !== undefined && url !== "" && key !== undefined && key !== "" ? { url, key } : null;
-}
-
-function isLocaleValue(value: string | undefined): value is Locale {
-  return value !== undefined && localeSet.has(value);
-}
+/** A static page with no portal data (src/app/admin/unavailable/page.tsx). */
+const UNAVAILABLE_PATH = "/admin/unavailable";
 
 /** First supported language in the Accept-Language list, by q-value. */
 function negotiateLocale(header: string | null): Locale {
@@ -55,7 +40,7 @@ function negotiateLocale(header: string | null): Locale {
     .sort((a, b) => b.q - a.q);
 
   for (const candidate of candidates) {
-    if (isLocaleValue(candidate.primary)) return candidate.primary;
+    if (isLocale(candidate.primary)) return candidate.primary;
   }
   return "en";
 }
@@ -66,7 +51,7 @@ function negotiateLocale(header: string | null): Locale {
  * landed every Spanish-dominant patient on the English site. */
 function localeRootRedirect(request: NextRequest): NextResponse {
   const cookieLocale = request.cookies.get(LOCALE_COOKIE)?.value;
-  const locale = isLocaleValue(cookieLocale)
+  const locale = isLocale(cookieLocale)
     ? cookieLocale
     : negotiateLocale(request.headers.get("accept-language"));
 
@@ -84,93 +69,99 @@ function scrubLegacyPatientQuery(request: NextRequest): NextResponse | null {
   const { nextUrl } = request;
   if (!LEGACY_FORM_PATH.test(nextUrl.pathname)) return null;
 
-  const carriesPatientData = PATIENT_PARAMS.some((param) => nextUrl.searchParams.has(param));
+  const carriesPatientData = INTAKE_FIELDS.some((param) => nextUrl.searchParams.has(param));
   if (!carriesPatientData) return null;
 
   const clean = nextUrl.clone();
-  for (const param of PATIENT_PARAMS) {
+  for (const param of INTAKE_FIELDS) {
     clean.searchParams.delete(param);
   }
   return NextResponse.redirect(clean, 301);
 }
 
-function applySessionUpdates(
-  response: NextResponse,
-  cookies: readonly PendingCookie[],
-  headers: Readonly<Record<string, string>>,
-): NextResponse {
-  for (const { name, value, options } of cookies) {
-    response.cookies.set(name, value, options);
-  }
-  for (const [name, value] of Object.entries(headers)) {
-    response.headers.set(name, value);
-  }
+/** Screens anyone can open: they are how a person gets a session. */
+const PUBLIC_PATHS: ReadonlySet<string> = new Set([
+  "/admin/login",
+  "/admin/login/verify",
+  "/admin/forgot-password",
+  "/admin/auth/confirm",
+  "/admin/set-password",
+]);
+
+/** What a page of the portal is rendered with, and the policy its answer then carries. */
+interface Passage {
+  readonly request: { readonly headers: Headers };
+  readonly policy: string;
+}
+
+/** Next.js takes the nonce for its own scripts from the policy among the request's headers. */
+function openPassage(request: NextRequest): Passage {
+  const nonce = randomBytes(16).toString("base64");
+  const policy = portalPolicy(nonce);
+  const headers = new Headers(request.headers);
+  headers.set(NONCE_HEADER, nonce);
+  headers.set("Content-Security-Policy", policy);
+  return { request: { headers }, policy };
+}
+
+/** No answer about the portal is kept by a browser or a proxy, or names a page it came from. */
+function sealed(response: NextResponse, policy: string): NextResponse {
+  response.headers.set("Content-Security-Policy", policy);
   response.headers.set("Cache-Control", "private, no-cache, no-store, must-revalidate, max-age=0");
   response.headers.set("Referrer-Policy", "no-referrer");
   return response;
 }
 
-function unauthenticatedAdminResponse(request: NextRequest): NextResponse {
-  if (request.nextUrl.pathname === "/admin/settings/mutations") {
-    return NextResponse.json(
-      { ok: false, error: "Unauthenticated" },
-      { status: 401, headers: { "X-Content-Type-Options": "nosniff" } },
-    );
+/** The session could not be checked: refuse the request without claiming staff are signed out. */
+function unavailableAdminResponse(request: NextRequest, passage: Passage): NextResponse {
+  if (request.method === "GET" || request.method === "HEAD") {
+    const { request: rendered } = passage;
+    return NextResponse.rewrite(new URL(UNAVAILABLE_PATH, request.url), { request: rendered });
   }
-  return NextResponse.redirect(new URL("/admin/login", request.url));
+  return NextResponse.json(
+    { ok: false, error: "Unavailable" },
+    { status: 503, headers: { "X-Content-Type-Options": "nosniff" } },
+  );
 }
 
-async function protectAdminRequest(request: NextRequest): Promise<NextResponse> {
-  const isPublicAuthPath = [
-    "/admin/login",
-    "/admin/forgot-password",
-    "/admin/auth/confirm",
-    "/admin/auth/callback",
-  ].includes(request.nextUrl.pathname);
-  const isReviewFlyerAssetPath = request.nextUrl.pathname.startsWith(
-    "/admin/review-flyers/assets/",
-  );
-  const config = portalSupabaseConfig();
+type SessionState = "ended" | "live" | "none" | "unknown";
 
-  if (!config) {
-    const response =
-      isPublicAuthPath || isReviewFlyerAssetPath
-        ? NextResponse.next({ request })
-        : unauthenticatedAdminResponse(request);
-    return applySessionUpdates(response, [], {});
-  }
-
-  const pendingCookies: PendingCookie[] = [];
-  const pendingHeaders: Record<string, string> = {};
-  const supabase = createServerClient(config.url, config.key, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet, headers) {
-        for (const cookie of cookiesToSet) {
-          request.cookies.set(cookie.name, cookie.value);
-          pendingCookies.push(cookie);
-        }
-        Object.assign(pendingHeaders, headers);
-      },
-    },
-  });
-
-  let authenticated = false;
+/** Whether the browser's session still runs. Asking also keeps it from running out, and replaces
+ * tokens that are about to. What its owner may do is for each page and action to check. */
+async function sessionState(request: NextRequest): Promise<SessionState> {
+  const handle = request.cookies.get(SESSION_COOKIE)?.value;
+  if (handle === undefined || handle === "") return "none";
   try {
-    const { data, error } = await supabase.auth.getClaims();
-    authenticated = error === null && z.string().safeParse(data?.claims.sub).success;
-  } catch {
-    // Provider failures fail closed for protected portal routes.
+    return (await readSession(handle)) === null ? "ended" : "live";
+  } catch (error) {
+    if (!(error instanceof PortalUnavailableError)) {
+      console.error("[portal-auth] a session could not be read");
+    }
+    return "unknown";
   }
+}
 
-  const response =
-    !isPublicAuthPath && !isReviewFlyerAssetPath && !authenticated
-      ? unauthenticatedAdminResponse(request)
-      : NextResponse.next({ request });
+async function protectAdminRequest(request: NextRequest, passage: Passage): Promise<NextResponse> {
+  const pass = () => NextResponse.next({ request: passage.request });
+  const { pathname } = request.nextUrl;
+  // The flyer files and their .zip answer for themselves (401, not a redirect).
+  const answersItself = ["/admin/review-flyers/assets/", "/admin/review-flyers/zip/"].some(
+    (prefix) => pathname.startsWith(prefix),
+  );
+  if (PUBLIC_PATHS.has(pathname) || answersItself) return pass();
 
-  return applySessionUpdates(response, pendingCookies, pendingHeaders);
+  const state = await sessionState(request);
+  if (state === "live") return pass();
+  if (state === "unknown") {
+    /* A Server Action expects an RSC payload, not JSON. It reaches its own requireRole check and
+       its form keeps what was typed. */
+    return request.headers.has("next-action") ? pass() : unavailableAdminResponse(request, passage);
+  }
+  const login = new URL("/admin/login", request.url);
+  if (state === "ended") login.searchParams.set("auth", "ended");
+  const response = NextResponse.redirect(login);
+  if (state === "ended") response.cookies.set(SESSION_COOKIE, "", sessionCookie(0));
+  return response;
 }
 
 export async function proxy(request: NextRequest) {
@@ -182,15 +173,22 @@ export async function proxy(request: NextRequest) {
   if (scrubResponse) return scrubResponse;
 
   if (request.nextUrl.pathname.startsWith("/admin")) {
-    return protectAdminRequest(request);
+    const passage = openPassage(request);
+    /* The unavailable page is never checked: Next.js can fetch a rewrite's target through this
+       proxy again, and checking the session there would answer with the same rewrite without end. */
+    const response =
+      request.nextUrl.pathname === UNAVAILABLE_PATH
+        ? NextResponse.next({ request: passage.request })
+        : await protectAdminRequest(request, passage);
+    return sealed(response, passage.policy);
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  // Keep legacy query scrubbing tight while adding only the portal subtree
-  // Needed for Supabase session refresh and optimistic route protection.
+  // Keep legacy query scrubbing tight while adding only the portal subtree, whose sessions are
+  // Kept alive and checked here first.
   matcher: [
     "/",
     "/:locale(en|es|vi|ko|ar)/contact",

@@ -1,0 +1,209 @@
+import { toast } from "@ui-sdk/react/toast";
+import { useRouter } from "next/navigation";
+import { useEffect, useReducer, useRef, useState, useTransition } from "react";
+
+import { readWhileLive } from "@/design/live-read";
+import { bookFromCard, readCardMonth } from "@/domains/booking/actions";
+import type { CardBookCommand, CardType } from "@/domains/booking/contract";
+import type { RequestLocation } from "@/domains/practice/request-locations";
+import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
+import { confirmSave } from "@/portal/parts/shell/feedback/confirm-save";
+
+import { useDayPopover } from "./booking-day-popover";
+import {
+  addMonths,
+  bookCommandFor,
+  bookingReducer,
+  bookingStripLine,
+  bookRefusal,
+  initialBooking,
+  startWasTaken,
+} from "./card-booking-model";
+import type {
+  BookFailure,
+  BookingEvent,
+  BookingSubject,
+  MonthStatus,
+  StripAction,
+} from "./card-booking-model";
+
+/* The record card's booking (issue #344): month availability reads, Book
+   attempt + retry/refusal state, and the shared draft/popover state for
+   Home, Schedule request records, and Schedule patient records. */
+
+function useCardMonth({
+  month,
+  typeId,
+  location,
+  active,
+  patientId,
+}: Readonly<{
+  month: string;
+  typeId: string | null;
+  location: RequestLocation;
+  active: boolean;
+  patientId: string | null;
+}>) {
+  const [landed, setLanded] = useState<{ readonly key: string; readonly ok: boolean } | null>(null);
+  const [read, setRead] = useState<{
+    readonly types: readonly CardType[];
+    readonly availability: MonthAvailability;
+  } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const key = `${month}|${typeId ?? ""}|${String(attempt)}`;
+
+  useEffect(() => {
+    if (!active) return undefined;
+    return readWhileLive(
+      readCardMonth,
+      { month, appointmentTypeId: typeId, location, patientId },
+      (outcome) => {
+        if (outcome?.ok === true)
+          setRead({ types: outcome.types, availability: outcome.availability });
+        setLanded({ key, ok: outcome?.ok === true });
+      },
+    );
+  }, [key, month, typeId, location, active, patientId]);
+
+  const shownType = typeId ?? read?.availability.appointmentType.id ?? null;
+  const availability =
+    read?.availability.month === month && read.availability.appointmentType.id === shownType
+      ? read.availability
+      : null;
+  const roster = read?.availability.appointmentType.id === shownType ? read.availability : null;
+  const current = landed?.key === key ? landed : null;
+  const status: MonthStatus = current === null ? "loading" : current.ok ? "ready" : "failed";
+  return {
+    status,
+    types: read?.types ?? [],
+    typeId: shownType,
+    /** The month on screen, once it is read. */
+    availability,
+    /** The last month read for this type, which says who the draft is with while another loads. */
+    roster,
+    reread: () => {
+      setAttempt((count) => count + 1);
+    },
+  };
+}
+
+function useCardBooking(
+  name: string,
+  handlers: Readonly<{ onBooked: () => void; onTaken: () => void }>,
+) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [failure, setFailure] = useState<BookFailure | null>(null);
+  const lastCommand = useRef<CardBookCommand | null>(null);
+
+  function reset() {
+    setFailure(null);
+  }
+
+  function book(command: Readonly<CardBookCommand>) {
+    if (pending) return;
+    const toastId = `home-book:${crypto.randomUUID()}`;
+    lastCommand.current = command;
+    reset();
+    /* A lost answer is asked about before the card says anything (confirm-save.ts). */
+    const attempt = confirmSave(
+      async (idempotencyKey) => bookFromCard({ idempotencyKey, command }),
+      toastId,
+    );
+    /* A refusal is said on the card, so the toast only leaves. */
+    const landed = attempt.then((outcome) => {
+      if (!outcome.ok) throw new Error("The booking was refused.");
+    });
+    toast.promise(
+      landed,
+      { loading: "Booking…", success: `${name} is Scheduled.` },
+      { id: toastId },
+    );
+
+    startTransition(async () => {
+      const outcome = await attempt;
+      if (outcome.ok) {
+        handlers.onBooked();
+        router.refresh();
+      } else if (startWasTaken(outcome.code)) handlers.onTaken();
+      else setFailure(bookRefusal(outcome.code) ?? "failed");
+    });
+  }
+
+  return {
+    pending,
+    failure,
+    book,
+    retry: () => {
+      if (lastCommand.current !== null) book(lastCommand.current);
+    },
+    reset,
+    reload: () => {
+      reset();
+      router.refresh();
+    },
+  };
+}
+
+export function useRecordBooking(
+  subject: Readonly<BookingSubject & { name: string; location: RequestLocation }>,
+  options: Readonly<{ active: boolean; today: string; onBooked: () => void }>,
+) {
+  const [draft, dispatch] = useReducer(bookingReducer, options.today, initialBooking);
+  const month = useCardMonth({
+    month: draft.month,
+    typeId: draft.typeId,
+    location: subject.location,
+    active: options.active,
+    patientId: subject.patientId,
+  });
+  const popover = useDayPopover();
+  const reopen = useRef<string | null>(null);
+  const book = useCardBooking(subject.name, {
+    onBooked: options.onBooked,
+    onTaken: () => {
+      reopen.current = draft.day;
+      dispatch({ type: "taken" });
+      month.reread();
+    },
+  });
+
+  useEffect(() => {
+    if (book.pending || reopen.current === null) return;
+    const day = reopen.current;
+    reopen.current = null;
+    popover.openNow(day);
+  }, [book.pending, popover]);
+
+  return {
+    draft,
+    month,
+    popover,
+    book,
+    command: bookCommandFor({ ...draft, typeId: month.typeId }, month.roster, subject),
+    strip: bookingStripLine({
+      draft,
+      availability: month.availability,
+      roster: month.roster,
+      status: month.status,
+      failure: book.failure,
+    }),
+    pick: (event: Readonly<BookingEvent>) => {
+      book.reset();
+      dispatch(event);
+    },
+    showMonth: (next: string) => {
+      dispatch({ type: "month", month: next });
+    },
+    onStripAction: (action: StripAction) => {
+      if (action === "retry-book") book.retry();
+      else if (action === "reload") {
+        book.reload();
+        month.reread();
+      } else if (action === "retry-read") month.reread();
+      else dispatch({ type: "month", month: addMonths(draft.month, 1) });
+    },
+  };
+}
+
+export type RecordBooking = ReturnType<typeof useRecordBooking>;

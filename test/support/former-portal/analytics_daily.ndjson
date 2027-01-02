@@ -1,0 +1,2 @@
+{"day": "2026-12-27", "count": 2, "event": "page_view", "locale": "en", "device_class": "mobile", "route_template": "/[locale]/appointment"}
+{"day": "2026-12-27", "count": 1, "event": "page_view", "locale": "es", "device_class": "mobile", "route_template": "/[locale]/appointment"}

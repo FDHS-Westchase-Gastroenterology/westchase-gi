@@ -1,0 +1,86 @@
+{
+  "resourceType": "AccessPolicy",
+  "name": "scheduling",
+  "resource": [
+    {
+      "resourceType": "StructureDefinition",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision",
+      "interaction": ["read", "search", "update"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "The revision moves on only while writes are open, and stays what the operator deployed.",
+          "expression": "%before.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/writes-held-at').empty() and %after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/writes-held-at').empty() and %before.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/definitions-digest').value = %after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/definitions-digest').value and %before.code = %after.code and %before.identifier = %after.identifier"
+        }
+      ]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|command-receipt",
+      "interaction": ["create", "read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "AuditEvent",
+      "criteria": "AuditEvent?type=https://westchasegi.com/fhir/audit|business",
+      "interaction": ["create"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "Only the importer brings entries over from the former log.",
+          "expression": "%after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/legacy-id').empty()"
+        }
+      ]
+    },
+    {
+      "resourceType": "Practitioner",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "PractitionerRole",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-configuration",
+      "interaction": ["read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Appointment",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "HealthcareService",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Location",
+      "interaction": ["read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Patient",
+      "interaction": ["read", "vread", "search", "history"]
+    },
+    {
+      "resourceType": "Practitioner",
+      "criteria": "Practitioner?identifier=https://westchasegi.com/fhir/id/provider|",
+      "interaction": ["create", "update"]
+    },
+    {
+      "resourceType": "Schedule",
+      "interaction": ["create", "read", "vread", "update", "search", "history"]
+    },
+    {
+      "resourceType": "Slot",
+      "interaction": ["create", "read", "vread", "update", "search", "history", "delete"]
+    },
+    {
+      "resourceType": "Task",
+      "criteria": "Task?code=https://westchasegi.com/fhir/task|appointment-request",
+      "interaction": ["read", "vread", "update", "search", "history"]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "resourceType": "AccessPolicy",
+  "name": "definitions-check",
+  "resource": [
+    {
+      "resourceType": "StructureDefinition",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "CodeSystem",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "Questionnaire",
+      "interaction": ["read", "search"]
+    },
+    {
+      "resourceType": "ClientApplication",
+      "interaction": ["read", "search"],
+      "hiddenFields": ["secret", "retiringSecret"]
+    },
+    {
+      "resourceType": "Basic",
+      "criteria": "Basic?code=https://westchasegi.com/fhir/record|practice-revision",
+      "interaction": ["read", "search", "update"],
+      "writeConstraint": [
+        {
+          "language": "text/fhirpath",
+          "description": "Only to hold writes.",
+          "expression": "%after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/writes-held-at').exists() and %before.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/definitions-digest').value = %after.extension.where(url = 'https://westchasegi.com/fhir/StructureDefinition/definitions-digest').value and %before.code = %after.code and %before.identifier = %after.identifier"
+        }
+      ]
+    },
+    {
+      "resourceType": "AuditEvent",
+      "criteria": "AuditEvent?agent=%profile",
+      "interaction": ["read", "search"]
+    }
+  ]
+}

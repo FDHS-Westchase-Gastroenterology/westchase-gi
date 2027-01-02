@@ -1,0 +1,82 @@
+/* Help (issue #358; Figma section 15, U4): unlayered overrides for accordion
+   triggers, search flex width, and tour button knobs. */
+
+.wgi-help {
+  gap: 1rem;
+}
+
+.wgi-help-head > search {
+  flex: 0 1 20rem;
+  min-width: 0;
+}
+
+.wgi-help-search {
+  width: 100%;
+}
+
+.wgi-help-band {
+  font-family: var(--font-body), Arial, sans-serif;
+  letter-spacing: 0.66px;
+}
+
+.wgi-help-summary {
+  display: flex;
+  width: 100%;
+  min-height: 2.875rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.125rem;
+  color: var(--wgi-name-ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--t-fast);
+
+  &[data-open] {
+    font-weight: 700;
+  }
+
+  &:active {
+    background: var(--color-navy-100);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:not([data-open]):hover {
+      background: var(--color-navy-50);
+    }
+  }
+}
+
+.wgi-help-chevron {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex: none;
+  color: var(--color-navy-500);
+  transform: rotate(-90deg);
+  transition: transform var(--t-fast);
+}
+
+[data-open] > .wgi-help-chevron {
+  transform: rotate(180deg);
+}
+
+/* The tour's buttons are ui/button pills: the knobs, not the recipe, change. */
+.wgi-help-tour-starts {
+  --btn-radius: 999px;
+  --btn-lift: 0px;
+  --btn-hover-shadow: none;
+
+  & [data-tone="primary"] {
+    background: #fff;
+    box-shadow: none;
+    color: var(--color-navy-900);
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: var(--color-navy-50);
+      }
+    }
+  }
+}

@@ -1,32 +1,24 @@
-import type { Metadata } from "next";
+import { connection } from "next/server";
 
-import { AppointmentForm } from "@/components/AppointmentForm";
-import { HoursTable } from "@/components/HoursTable";
-import { LocationCards } from "@/components/LocationCards";
-import { LocationMaps } from "@/components/LocationMaps";
-import { PageHero } from "@/components/PageHero";
-import { Reveal } from "@/components/Reveal";
-import { TextBand } from "@/components/TextBand";
-import { getDictionary, isLocale } from "@/lib/i18n";
-import { pageMetadata } from "@/lib/metadata";
-import type { Locale } from "@/lib/site";
+import { issueSubmission } from "@/domains/requests/server/intake";
+import { AppointmentForm } from "@/site/components/appointment/AppointmentForm";
+import { HoursTable } from "@/site/components/locations/HoursTable";
+import { LocationCards } from "@/site/components/locations/LocationCards";
+import { LocationMaps } from "@/site/components/locations/LocationMaps";
+import { PageHero } from "@/site/components/patterns/PageHero";
+import { TextBand } from "@/site/components/patterns/TextBand";
+import { metadataFor, readPage } from "@/site/content/localized-page";
+import type { PageProps } from "@/site/content/localized-page";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
-  return pageMetadata(locale, "/contact", dict.meta.contact.title, dict.meta.contact.description);
-}
+export const generateMetadata = metadataFor("/contact", "contact");
 
 export default async function ContactPage({ params }: Readonly<PageProps>) {
-  const { locale: raw } = await params;
-  const locale: Locale = isLocale(raw) ? raw : "en";
-  const dict = getDictionary(locale);
+  // Each visit gets a form of its own, so this page is never built ahead or cached.
+  await connection();
+  const { locale, dict } = await readPage(params);
   const t = dict.contact;
+
+  const submission = issueSubmission();
 
   return (
     <>
@@ -47,7 +39,7 @@ export default async function ContactPage({ params }: Readonly<PageProps>) {
           <div>
             <h2 className="h2 heading-tick">{t.formHeading}</h2>
             <div className="mt-7">
-              <AppointmentForm locale={locale} dict={dict} />
+              <AppointmentForm locale={locale} dict={dict} submission={submission} />
             </div>
           </div>
         </div>
@@ -57,17 +49,11 @@ export default async function ContactPage({ params }: Readonly<PageProps>) {
           label with live maps, not just address cards. */}
       <section className="border-t border-[var(--color-line)]">
         <div className="container-x section">
-          <Reveal>
-            <h2 className="h2 heading-tick">{dict.common.maps.heading}</h2>
-            <p className="lead measure-sm mt-3 text-[var(--color-body)]">{dict.common.maps.lead}</p>
-          </Reveal>
-          <div className="mt-9">
-            <LocationMaps locale={locale} dict={dict} />
-          </div>
+          <LocationMaps locale={locale} dict={dict} />
         </div>
       </section>
 
-      <TextBand locale={locale} dict={dict} />
+      <TextBand dict={dict} />
     </>
   );
 }
