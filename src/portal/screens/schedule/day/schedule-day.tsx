@@ -1,15 +1,25 @@
 "use client";
 
 import { toast } from "@ui-sdk/react/toast";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useId, useState } from "react";
 
+import { Plus, Users } from "@/design/icons";
+import { buttonVariants } from "@/design/ui/button-variants";
 import { createPopoverController } from "@/design/ui/controllers";
 import type { PopoverController } from "@/design/ui/controllers";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/design/ui/empty";
 import { Kbd, KbdGroup } from "@/design/ui/kbd";
 import { PopoverTrigger } from "@/design/ui/popover";
 import { weekAppointmentCommand } from "@/domains/scheduling/actions";
-import type { WeekAppointmentOutcome } from "@/domains/scheduling/actions";
 import type { WeekAppointmentCommand } from "@/domains/scheduling/contract/appointment-card";
 import { practiceTime } from "@/platform/time/week-calendar";
 import { confirmSave } from "@/portal/parts/shell/feedback/confirm-save";
@@ -32,7 +42,6 @@ import {
 
 import type { DropTarget, PendingMove } from "./day-drag-model";
 import { withMove } from "./day-drag-model";
-import { DayEmpty } from "./day-empty";
 import { DayGrid } from "./day-grid";
 import { HoursButton } from "./hours/day-hours-sheet";
 import type { DayAppointmentCell, ScheduleDay } from "./schedule-day-model";
@@ -112,26 +121,21 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
      there until it is known how it ended (confirm-save.ts), with nothing
      else to drag meanwhile; then the undo toast says where it went and
      where it was. */
-  function moveTo(
-    cell: Readonly<DayAppointmentCell>,
-    target: Readonly<DropTarget>,
-    read: Promise<WeekAppointmentOutcome>,
-  ) {
+  function moveTo(cell: Readonly<DayAppointmentCell>, target: Readonly<DropTarget>) {
     const { locationId } = target;
     if (locationId === null) return;
     setMove({ view, id: cell.id, target });
     startTransition(async () => {
       try {
-        const current = await read;
         const moved = await send(
           {
             kind: "reschedule",
             id: cell.id,
-            expectedVersion: current.ok ? current.detail.version : cell.version,
+            expectedVersion: cell.version,
             providerId: target.providerId,
             locationId,
             start: { date: target.date, time: target.time },
-            requestVersion: current.ok ? current.detail.requestVersion : null,
+            requestVersion: cell.requestVersion,
           },
           {
             headline: `${cell.name} moved to ${practiceTime(target.startsAt)} with ${target.providerName}`,
@@ -190,7 +194,7 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
           nobody ? (
             <DayEmpty admin={admin} />
           ) : (
-            <p className="wgi-dayview-nobody">Nobody is scheduled this day.</p>
+            <p className="text-wgi-muted">Nobody is scheduled this day.</p>
           )
         }
         foot={
@@ -209,41 +213,39 @@ export function ScheduleDayView({ view, admin }: Readonly<{ view: ScheduleDay; a
   );
 }
 
-/* The row under the day's grid: keyboard hints (once arrows are used) and off-duty providers. */
+const DAY_HINTS = [
+  { keys: ["↑", "↓"], sr: "Up and down arrows:", text: "Move through the day" },
+  { keys: ["←", "→"], sr: "Left and right arrows:", text: "Change provider" },
+  { keys: ["Return"], sr: null, text: "Open" },
+] as const;
+
 function DayFoot({
   hints,
   offLine,
   shortcuts,
-}: Readonly<{
-  hints: boolean;
-  offLine: string | null;
-  shortcuts: PopoverController;
-}>) {
+}: Readonly<{ hints: boolean; offLine: string | null; shortcuts: PopoverController }>) {
   if (!hints && offLine === null) return null;
   return (
-    <div className="wgi-dayview-foot">
+    <div className="absolute right-[23px] bottom-0 left-[calc(23px+var(--dayview-gutter))] flex h-[29px] items-center gap-4 text-[0.75rem] leading-[16px] text-wgi-muted">
       {hints ? (
-        <p className="wgi-dayview-hints">
-          <span className="wgi-dayview-hint">
-            <KbdGroup aria-hidden="true">
-              <Kbd>↑</Kbd>
-              <Kbd>↓</Kbd>
-            </KbdGroup>
-            <span className="sr-only">Up and down arrows:</span> Move through the day
-          </span>
-          <span className="wgi-dayview-hint">
-            <KbdGroup aria-hidden="true">
-              <Kbd>←</Kbd>
-              <Kbd>→</Kbd>
-            </KbdGroup>
-            <span className="sr-only">Left and right arrows:</span> Change provider
-          </span>
-          <span className="wgi-dayview-hint">
-            <Kbd>Return</Kbd> Open
-          </span>
+        <p className="flex flex-none items-center gap-4 whitespace-nowrap">
+          {DAY_HINTS.map((hint) => (
+            <span key={hint.text} className="inline-flex items-center gap-1.5">
+              {hint.keys.length > 1 ? (
+                <KbdGroup aria-hidden="true">
+                  {hint.keys.map((key) => (
+                    <Kbd key={key}>{key}</Kbd>
+                  ))}
+                </KbdGroup>
+              ) : (
+                <Kbd>{hint.keys[0]}</Kbd>
+              )}
+              {hint.sr === null ? null : <span className="sr-only">{hint.sr}</span>} {hint.text}
+            </span>
+          ))}
           <PopoverTrigger
             controller={shortcuts}
-            className="wgi-dayview-hint wgi-dayview-hint-button"
+            className="wgi-dayview-hint-button inline-flex items-center gap-1.5"
           >
             <KbdGroup aria-hidden="true">
               <Kbd>?</Kbd>
@@ -258,5 +260,39 @@ function DayFoot({
         </p>
       )}
     </div>
+  );
+}
+
+function DayEmpty({ admin }: Readonly<{ admin: boolean }>) {
+  return (
+    <Empty className="wgi-dayview-empty" data-tour="day-empty">
+      <EmptyHeader className="max-w-none gap-0 text-wrap">
+        <EmptyMedia
+          className="m-0 grid size-[52px] place-items-center rounded-full bg-teal-50 text-teal-700"
+          aria-hidden="true"
+        >
+          <Users className="size-[22px]" />
+        </EmptyMedia>
+        <EmptyTitle className="mt-6 mb-0 font-[inherit] text-[1.25rem] leading-[28px] font-bold tracking-normal text-wgi-name">
+          No providers yet
+        </EmptyTitle>
+        <EmptyDescription className="mt-2 mb-0 text-[0.9375rem] leading-[22px] text-wgi-muted">
+          {admin
+            ? "Add a provider and their weekly hours. Their days appear here, and their open times become bookable."
+            : "Days appear here once an admin adds providers and their hours in Settings."}
+        </EmptyDescription>
+      </EmptyHeader>
+      {admin ? (
+        <EmptyContent className="max-w-none gap-0 text-wrap">
+          <Link
+            href="/admin/settings/providers?add=1"
+            className={buttonVariants({ className: "wgi-dayview-empty-add" })}
+          >
+            <Plus width={16} height={16} aria-hidden="true" />
+            Add a provider
+          </Link>
+        </EmptyContent>
+      ) : null}
+    </Empty>
   );
 }

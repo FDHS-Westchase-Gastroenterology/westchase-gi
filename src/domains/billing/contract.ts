@@ -2,14 +2,12 @@ import { z } from "zod";
 
 import {
   commandInput,
-  countSchema,
   dateSchema,
   failureSchema,
   outcome,
-  personSchema,
-  timestampSchema,
   versionSchema,
 } from "@/platform/contract";
+import type { Person, ReadOutcome } from "@/platform/contract";
 
 export const centsSchema = z
   .number()
@@ -100,37 +98,40 @@ export const billingCommandOutcomeSchema = outcome(billingFailureSchema, {
   version: versionSchema,
 });
 
-export const entryKindSchema = z.enum(["charge", "payment", "refund", "adjustment", "reversal"]);
-export const billingEntrySchema = z.object({
-  id: z.uuid(),
-  patientId: z.uuid(),
-  appointmentId: z.uuid().nullable(),
-  kind: entryKindSchema,
-  amountCents: centsSchema,
-  resultingBalanceCents: centsSchema,
-  version: versionSchema,
-  description: z.string(),
-  serviceDate: z.iso.date().nullable(),
-  method: paymentMethodSchema.nullable(),
-  externalReference: z.string().nullable(),
-  sourceEntryId: z.uuid().nullable(),
-  reversedBy: z.uuid().nullable(),
-  /** An entry from before the move to Medplum may name someone without an account. */
-  actor: personSchema,
-  occurredAt: timestampSchema,
-});
+type BillingFailureCode = (typeof BILLING_FAILURE_CODES)[number];
 
-const billingEntriesSchema = z.object({
-  items: z.array(billingEntrySchema),
-  total: countSchema,
-  nextVersion: versionSchema.nullable(),
-});
-const billingReadOutcomeSchema = outcome(billingFailureSchema, {
-  patientId: z.uuid(),
-  currency: z.literal("USD"),
-  balanceCents: centsSchema,
-  version: versionSchema,
-  entries: billingEntriesSchema,
-});
+export const entryKindSchema = z.enum(["charge", "payment", "refund", "adjustment", "reversal"]);
+
+export interface BillingEntry {
+  readonly id: string;
+  readonly patientId: string;
+  readonly appointmentId: string | null;
+  readonly kind: z.output<typeof entryKindSchema>;
+  readonly amountCents: number;
+  readonly resultingBalanceCents: number;
+  readonly version: string;
+  readonly description: string;
+  readonly serviceDate: string | null;
+  readonly method: z.output<typeof paymentMethodSchema> | null;
+  readonly externalReference: string | null;
+  readonly sourceEntryId: string | null;
+  readonly reversedBy: string | null;
+  readonly actor: Person;
+  readonly occurredAt: string;
+}
+
 export type BillingCommandOutcome = z.output<typeof billingCommandOutcomeSchema>;
-export type BillingReadOutcome = z.output<typeof billingReadOutcomeSchema>;
+export type BillingReadOutcome = ReadOutcome<
+  {
+    readonly patientId: string;
+    readonly currency: "USD";
+    readonly balanceCents: number;
+    readonly version: string;
+    readonly entries: {
+      readonly items: readonly BillingEntry[];
+      readonly total: number;
+      readonly nextVersion: string | null;
+    };
+  },
+  BillingFailureCode
+>;

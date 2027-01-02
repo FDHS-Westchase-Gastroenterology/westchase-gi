@@ -12,26 +12,17 @@ import {
   CalendarWeeks as CalendarWeeksPrimitive,
 } from "@ui-sdk/react/calendar";
 import { cn } from "cn";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { ComponentProps } from "react";
+
+import { ChevronLeft, ChevronRight } from "@/design/icons";
 
 import { classed, classedTag } from "./classed";
 
-/*
- * A month of days, on the ui-sdk Calendar: the booking month (issue #344)
- * and the Schedule's month (issue #343) compose these parts themselves; a
- * day, a range or a run of days off is picked with calendar-pickers.tsx.
- * Dates are the practice's own YYYY-MM-DD strings in and out, so no
- * consumer holds a browser-zone Date, and `today` comes from the caller so
- * the server and the browser mark the same day.
- *
- * A day is its table cell: the cell is what takes focus, the press and the
- * state attributes. What is drawn is the face inside it, so a surface can
- * paint a disc smaller than the target (booking.css) by the cell's state.
- * A surface restyles the parts through its own class on the root and their
- * data-slots. Motion names its properties: fill, ink, ring and the 1px
- * press, at the micro duration on the exit curve.
- */
+/* Month grid built on ui-sdk Calendar. Dates are practice-local YYYY-MM-DD strings. */
+
+/** Selector for the day cell holding the calendar grid's tab stop. */
+export const CALENDAR_DAY_FOCUS = '[data-slot="calendar-day"][tabindex="0"]';
+
 function Calendar({ className, ...props }: ComponentProps<typeof CalendarPrimitive>) {
   return (
     <CalendarPrimitive
@@ -47,16 +38,15 @@ function Calendar({ className, ...props }: ComponentProps<typeof CalendarPrimiti
   );
 }
 
-const stepClasses = [
+const stepClasses = cn(
   "inline-flex size-(--cell-size) shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding p-0",
   "outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
   "hover:bg-muted hover:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50",
   "transition-[color,background-color,border-color,box-shadow,transform]",
   "duration-(--motion-micro-duration) ease-(--motion-exit) active:translate-y-px",
   "[&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 rtl:[&_svg]:rotate-180",
-];
+);
 
-/** The month's name between its two steps. */
 function CalendarHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -64,12 +54,12 @@ function CalendarHeader({ className, ...props }: ComponentProps<"div">) {
       className={cn("flex w-full items-center justify-between gap-1", className)}
       {...props}
     >
-      <CalendarPrevious className={cn(stepClasses)}>
-        <ChevronLeftIcon aria-hidden="true" />
+      <CalendarPrevious className={stepClasses}>
+        <ChevronLeft />
       </CalendarPrevious>
       <CalendarHeading className="text-sm font-medium text-inherit select-none" />
-      <CalendarNext className={cn(stepClasses)}>
-        <ChevronRightIcon aria-hidden="true" />
+      <CalendarNext className={stepClasses}>
+        <ChevronRight />
       </CalendarNext>
     </div>
   );
@@ -119,7 +109,6 @@ function CalendarDay({
       className={cn(
         "group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center outline-none select-none",
         "data-disabled:text-muted-foreground data-disabled:opacity-50 data-outside:text-muted-foreground",
-        /* A range's band runs from one end's face to the other's. */
         "data-range-end:isolate data-range-start:isolate",
         "data-range-start:not-data-range-end:rounded-r-none data-range-start:not-data-range-end:bg-muted",
         "data-range-end:not-data-range-start:rounded-l-none data-range-end:not-data-range-start:bg-muted",
@@ -132,7 +121,6 @@ function CalendarDay({
   );
 }
 
-/** What a day's cell draws, painted by the cell's state. */
 const CalendarDayFace = classedTag("span", "calendar-day-face", [
   "relative isolate z-10 flex aspect-square w-full min-w-(--cell-size) flex-col items-center justify-center gap-1 rounded-lg bg-clip-padding text-sm leading-none font-normal whitespace-nowrap",
   "transition-[color,background-color,border-color,box-shadow,transform]",

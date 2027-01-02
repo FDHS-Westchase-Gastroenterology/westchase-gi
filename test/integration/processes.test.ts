@@ -15,13 +15,12 @@ import { schedulingCommandOutcomeSchema } from "@/domains/scheduling/contract/co
 import type { Assignment } from "../support/other-process";
 import { addPatient, addPlace, bookingOf, startPractice } from "../support/practice";
 import type { TestPractice } from "../support/practice";
+import { requireEnv } from "../support/process";
 
 /* The portal runs on more than one server, and a server can go away in the middle of a command.
    What keeps two of them from booking the same time is the practice revision on the Medplum
    server and nothing in a process, so these commands are sent by processes of their own. */
-if (process.env.MEDPLUM_TEST_BASE_URL === undefined) {
-  throw new Error("MEDPLUM_TEST_BASE_URL must name the pinned Medplum server");
-}
+requireEnv("MEDPLUM_TEST_BASE_URL must name the pinned Medplum server");
 
 const PROGRAM = fileURLToPath(new URL("../support/other-process.ts", import.meta.url));
 const LOADER = new URL("../register.mjs", import.meta.url).href;

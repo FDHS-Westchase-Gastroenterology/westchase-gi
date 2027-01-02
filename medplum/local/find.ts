@@ -35,7 +35,7 @@ const DAY_MS = 1440 * MINUTE_MS;
 /** The most slots the server reads for one search. */
 const MAX_SLOTS = 1000;
 
-export interface FindSource {
+interface FindSource {
   readonly read: (reference: string) => Promise<Resource>;
   /** The slots of some schedules that overlap a span. */
   readonly slots: (scheduleIds: readonly string[], span: Span) => Promise<readonly Slot[]>;

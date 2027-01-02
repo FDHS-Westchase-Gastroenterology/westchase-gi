@@ -5,8 +5,13 @@ import type {
   MonthAvailabilityDay,
   MonthAvailabilityReason,
 } from "@/domains/scheduling/contract/read-contracts";
-import { clockLabel, timeWithinDay } from "@/platform/time/record-card-time";
-import { calendarFormat, fullDate, shortDate } from "@/platform/time/week-calendar";
+import {
+  calendarFormat,
+  clockLabel,
+  fullDate,
+  shortDate,
+  timeWithinDay,
+} from "@/platform/time/week-calendar";
 
 /* Booking from the record card (issue #344; Figma Ypf9ohpRcGWF5C9T9bSvWW,
    sections 09d–09f): month days, open blocks, closed reasons, nearest-slot
@@ -315,40 +320,39 @@ interface BookRefusal {
 /** Why the last Book did not land: what the server refused, or a failure worth sending again. */
 export type BookFailure = BookRefusal | "failed";
 
-function refusal(value: string, detail: string, reload = true): BookRefusal {
-  return { value, detail, reload };
-}
-
-const REFUSALS = new Map<SchedulingFailureCode, BookRefusal>([
-  ["pending", refusal("Not confirmed", "It may already be booked. Reload to see.")],
-  ["request_stale_version", refusal("Request changed", "Someone else just changed this request.")],
-  ["request_version_required", refusal("Request changed", "Reload the request to book it.")],
-  ["request_already_booked", refusal("Already booked", "Someone else just booked this request.")],
+const REFUSALS = new Map<SchedulingFailureCode, readonly [string, string, boolean?]>([
+  ["pending", ["Not confirmed", "It may already be booked. Reload to see."]],
+  ["request_stale_version", ["Request changed", "Someone else just changed this request."]],
+  ["request_version_required", ["Request changed", "Reload the request to book it."]],
+  ["request_already_booked", ["Already booked", "Someone else just booked this request."]],
   [
     "request_link_conflict",
-    refusal("Linked elsewhere", "This request is now linked to a different patient."),
+    ["Linked elsewhere", "This request is now linked to a different patient."],
   ],
-  ["request_not_actionable", refusal("Can't be booked", "This request is no longer open.")],
-  ["type_changed", refusal("Visit type changed", "The visit type just changed.")],
-  ["type_unavailable", refusal("Visit type retired", "That visit type can't be booked now.")],
-  ["appointment_in_past", refusal("Time has passed", "That time has already passed.")],
+  ["request_not_actionable", ["Can't be booked", "This request is no longer open."]],
+  ["type_changed", ["Visit type changed", "The visit type just changed."]],
+  ["type_unavailable", ["Visit type retired", "That visit type can't be booked now."]],
+  ["appointment_in_past", ["Time has passed", "That time has already passed."]],
   [
     "patient_conflict",
-    refusal("Patient already booked", "This patient has an appointment at that time.", false),
+    ["Patient already booked", "This patient has an appointment at that time.", false],
   ],
-  ["patient_archived", refusal("Patient archived", "That patient's record is archived.", false)],
-  ["patient_not_found", refusal("Patient not found", "That patient's record is gone.", false)],
-  ["provider_not_bookable", refusal("Can't book", "That provider is off booking in Settings.")],
-  ["provider_not_eligible", refusal("Can't book", "That provider doesn't see this visit type.")],
-  ["provider_unavailable", refusal("Can't book", "That provider is no longer on the schedule.")],
-  ["location_closed", refusal("Can't book", "The office is closed that day.")],
-  ["location_unavailable", refusal("Can't book", "That office is no longer on the schedule.")],
-  ["outside_office_hours", refusal("Can't book", "That time is outside office hours.")],
-  ["forbidden", refusal("Can't book", "Your role can't book appointments.", false)],
+  ["patient_archived", ["Patient archived", "That patient's record is archived.", false]],
+  ["patient_not_found", ["Patient not found", "That patient's record is gone.", false]],
+  ["provider_not_bookable", ["Can't book", "That provider is off booking in Settings."]],
+  ["provider_not_eligible", ["Can't book", "That provider doesn't see this visit type."]],
+  ["provider_unavailable", ["Can't book", "That provider is no longer on the schedule."]],
+  ["location_closed", ["Can't book", "The office is closed that day."]],
+  ["location_unavailable", ["Can't book", "That office is no longer on the schedule."]],
+  ["outside_office_hours", ["Can't book", "That time is outside office hours."]],
+  ["forbidden", ["Can't book", "Your role can't book appointments.", false]],
 ]);
 
 export function bookRefusal(code: SchedulingFailureCode): BookRefusal | null {
-  return REFUSALS.get(code) ?? null;
+  const found = REFUSALS.get(code);
+  return found === undefined
+    ? null
+    : { value: found[0], detail: found[1], reload: found[2] ?? true };
 }
 
 /* ---- The strip's readout ---- */

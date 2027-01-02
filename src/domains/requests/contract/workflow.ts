@@ -25,22 +25,16 @@ export const ATTENTION_BUCKETS = [
 ] as const;
 export type AttentionBucket = (typeof ATTENTION_BUCKETS)[number];
 
-function included<T extends string>(values: readonly T[], raw: string): T | null {
-  for (const value of values) {
-    if (value === raw) return value;
-  }
-  return null;
-}
+const included = <T extends string>(values: readonly T[], raw: string): T | null =>
+  values.find((value) => value === raw) ?? null;
 
 /**
  * Read-side normalization for retained legacy rows (spec §14):
  * this application understands the legacy stored value `scheduled` as
  * `booked` but never writes it.
  */
-export function normalizeRequestState(raw: string): RequestState | null {
-  if (raw === "scheduled") return "booked";
-  return included(REQUEST_STATES, raw);
-}
+export const normalizeRequestState = (raw: string): RequestState | null =>
+  raw === "scheduled" ? "booked" : included(REQUEST_STATES, raw);
 
 // ---------------------------------------------------------------------------
 // Staff-facing status (spec §2–§3). Staff views, URL filters, print
@@ -53,13 +47,11 @@ export function normalizeRequestState(raw: string): RequestState | null {
 export const REQUEST_STATUSES = ["new", "contacted", "scheduled", "closed"] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
-export function parseRequestStatus(raw: string): RequestStatus | null {
-  return included(REQUEST_STATUSES, raw);
-}
+export const parseRequestStatus = (raw: string): RequestStatus | null =>
+  included(REQUEST_STATUSES, raw);
 
-export function presentationStatus(state: RequestState): RequestStatus {
-  return state === "booked" ? "scheduled" : state;
-}
+export const presentationStatus = (state: RequestState): RequestStatus =>
+  state === "booked" ? "scheduled" : state;
 
 /** The durable state each staff-facing status selects. */
 export const STATUS_STATES = {
@@ -73,17 +65,15 @@ export const STATUS_STATES = {
 export const CONTACT_OUTCOMES = ["reached_follow_up", "voicemail", "no_answer"] as const;
 export type ContactOutcome = (typeof CONTACT_OUTCOMES)[number];
 
-export function parseContactOutcome(raw: string): ContactOutcome | null {
-  return included(CONTACT_OUTCOMES, raw);
-}
+export const parseContactOutcome = (raw: string): ContactOutcome | null =>
+  included(CONTACT_OUTCOMES, raw);
 
 /** Contact facts without implying that another call is needed. */
 export const CONTACT_COMPLETION_RESULTS = ["reached", "voicemail", "no_answer"] as const;
 export type ContactCompletionResult = (typeof CONTACT_COMPLETION_RESULTS)[number];
 
-export function parseContactCompletionResult(raw: string): ContactCompletionResult | null {
-  return included(CONTACT_COMPLETION_RESULTS, raw);
-}
+export const parseContactCompletionResult = (raw: string): ContactCompletionResult | null =>
+  included(CONTACT_COMPLETION_RESULTS, raw);
 
 /** The closure reason a completed contact sets. No other command may give it. */
 export const CONTACT_COMPLETION_REASON = "no_further_contact";
@@ -96,9 +86,8 @@ export const CLOSURE_REASONS = [
 ] as const;
 export type ClosureReason = (typeof CLOSURE_REASONS)[number];
 
-export function parseClosureReason(raw: string): ClosureReason | null {
-  return included(CLOSURE_REASONS, raw);
-}
+export const parseClosureReason = (raw: string): ClosureReason | null =>
+  included(CLOSURE_REASONS, raw);
 
 /** Semantic staff lifecycle commands (spec §5). */
 export const WORKFLOW_COMMAND_KINDS = [
@@ -111,7 +100,7 @@ export const WORKFLOW_COMMAND_KINDS = [
   "undo_latest_transition",
   "classify_legacy_closure",
 ] as const;
-export type WorkflowCommandKind = (typeof WORKFLOW_COMMAND_KINDS)[number];
+type WorkflowCommandKind = (typeof WORKFLOW_COMMAND_KINDS)[number];
 
 /**
  * Typed command rejections (spec §7.1). `unavailable` is the shell's

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+
 import { z } from "zod";
 
 import {
@@ -15,13 +17,13 @@ import type {
   DayHoursUndoOutcome,
 } from "@/domains/scheduling/contract/day-hours-contracts";
 import { TIME_OFF_REASONS } from "@/domains/scheduling/contract/settings-contracts";
-import type { Hours } from "@/domains/scheduling/server/model";
-import { hoursOf, readPractice } from "@/domains/scheduling/server/practice";
+import { rowsOn, windowOn } from "@/domains/scheduling/server/hours-rules";
+import type { Exception, Hours } from "@/domains/scheduling/server/model";
+import { hoursOf, readPractice, SCHEDULING_SIGNING } from "@/domains/scheduling/server/practice";
 import { fromExceptionSlot } from "@/domains/scheduling/server/records/calendar-slots";
 import type { StoredException } from "@/domains/scheduling/server/records/calendar-slots";
-import type { Provider } from "@/domains/scheduling/server/records/provider-record";
-import { SCHEDULING_SIGNING } from "@/domains/scheduling/server/signing";
-import { answerWithCode, readChange, refuse } from "@/platform/medplum/command";
+import type { HoursRow, Provider } from "@/domains/scheduling/server/records/provider-record";
+import { readChange, refuse } from "@/platform/medplum/command";
 import type { CommandState, Decision } from "@/platform/medplum/command";
 import { intentOf } from "@/platform/medplum/command-signature";
 import { MedplumFailure } from "@/platform/medplum/failure";
@@ -29,20 +31,111 @@ import { idFrom } from "@/platform/medplum/fhir";
 import type { Receipt } from "@/platform/medplum/receipt";
 import type { FhirReader } from "@/platform/medplum/search";
 import type { Actor } from "@/platform/session/auth";
-import { weekdayOf } from "@/platform/time/practice-clock";
+import { holds, joined, overlaps, without } from "@/platform/time/intervals";
+import { daySpan, weekdayOf } from "@/platform/time/practice-clock";
 import { addDays, practiceDate } from "@/platform/time/week-calendar";
 
-import { changed, changeDay } from "./day-change";
-import type { DayChange } from "./day-change";
-import { countOpen, impactOf, readAround, saveExceptions } from "./day-impact";
+import { runAdminSchedulingCommand } from "./command";
+import { countOpen, impactOf, readAround, saveExceptions } from "./impact";
 import { applyProvider } from "./provider-changes";
-import { weekRefusal } from "./weekly-hours";
+import { endedBefore, weekRefusal } from "./weekly-hours";
 
 /* One provider's hours on one day, or on that weekday from the day on, and taking such a change
    back. */
 
 type Command = z.output<typeof dayHoursCommandInputSchema>["command"];
 type Undo = Omit<z.output<typeof dayHoursUndoInputSchema>, "idempotencyKey">;
+
+interface DayChange<Known extends Exception = Exception> {
+  readonly rows: readonly HoursRow[];
+  readonly added: readonly Exception[];
+  readonly removed: readonly Known[];
+}
+
+const newException = (exception: Omit<Exception, "id">): Exception => ({
+  ...exception,
+  id: randomUUID(),
+});
+
+function weekdayFrom(
+  rows: readonly HoursRow[],
+  { date, windows }: Pick<Command, "date" | "windows">,
+): readonly HoursRow[] {
+  const weekday = weekdayOf(date);
+  return [
+    ...rows.filter((row) => row.weekday !== weekday),
+    ...endedBefore(
+      rows.filter((row) => row.weekday === weekday),
+      date,
+    ),
+    ...windows.map(({ locationId, openMinute, closeMinute }) => ({
+      id: randomUUID(),
+      officeId: locationId,
+      weekday,
+      openMinute,
+      closeMinute,
+      validFrom: date,
+      validTo: null,
+      followsOffice: false,
+    })),
+  ];
+}
+
+function forDay(
+  rows: readonly HoursRow[],
+  { date, windows }: Pick<Command, "date" | "windows">,
+): readonly Exception[] {
+  const weekly = rowsOn(rows, date).map((row) => ({
+    officeId: row.officeId,
+    span: windowOn(date, row),
+  }));
+  const wanted = windows.map((window) => ({
+    officeId: window.locationId,
+    span: windowOn(date, window),
+  }));
+  const at = (places: typeof weekly, officeId: string) =>
+    places.filter((place) => place.officeId === officeId).map(({ span }) => span);
+  return [
+    // A window no single weekly window holds is added whole, so a visit inside it can be booked.
+    ...wanted
+      .filter(({ officeId, span }) => !at(weekly, officeId).some((own) => holds(own, span)))
+      .map(({ officeId, span }) =>
+        newException({ kind: "available", officeId, reason: null, ...span }),
+      ),
+    // Weekly time the windows leave out is taken away, office by office.
+    ...[...new Set(weekly.map(({ officeId }) => officeId))].flatMap((officeId) =>
+      without(joined(at(weekly, officeId)), at(wanted, officeId)).map((span) =>
+        newException({ kind: "unavailable", officeId, reason: null, ...span }),
+      ),
+    ),
+  ];
+}
+
+function changeDay<Known extends Exception>(
+  { rows, exceptions }: { readonly rows: Hours["rows"]; readonly exceptions: readonly Known[] },
+  command: Pick<Command, "date" | "scope" | "windows">,
+): DayChange<Known> {
+  const day = daySpan(command.date);
+  const removed = exceptions.filter(
+    (exception) => exception.reason === null && overlaps(exception, day),
+  );
+  const outside = removed.flatMap(({ kind, officeId, from, until }) =>
+    without([{ from, until }], [day]).map((span) =>
+      newException({ kind, officeId, reason: null, ...span }),
+    ),
+  );
+  return command.scope === "weekday_from"
+    ? { rows: weekdayFrom(rows, command), added: outside, removed }
+    : { rows, added: [...outside, ...forDay(rows, command)], removed };
+}
+
+const changed = ({ exceptions }: Hours, change: DayChange): Hours => ({
+  rows: change.rows,
+  exceptions: [
+    ...exceptions.filter(({ id }) => !change.removed.some((gone) => gone.id === id)),
+    ...change.added,
+  ],
+});
 
 /** Hours can be set this far ahead. */
 const HORIZON_DAYS = 730;
@@ -94,12 +187,7 @@ async function decideDay(
   if (dryRun) return { refuse: { ...known, dryRun: true, version: String(current.version) } };
 
   saveExceptions(tx, current, change);
-  const {
-    version,
-    before: earlier,
-    after,
-    about,
-  } = applyProvider(
+  const applied = applyProvider(
     { reader, tx, now, practice, today },
     current,
     { hours: change.rows },
@@ -107,20 +195,24 @@ async function decideDay(
     change,
   );
   return {
-    answer: { ...known, dryRun: false, version: String(version), changeId: tx.changeId },
+    answer: { ...known, dryRun: false, version: String(applied.version), changeId: tx.changeId },
     audit: {
       action: ACTION,
       effect: "U",
-      about,
-      details: { entity: "provider", version, after: { dayHours: { scope, date } } },
+      about: applied.about,
+      details: {
+        entity: "provider",
+        version: applied.version,
+        after: { dayHours: { scope, date } },
+      },
     },
     facts: {
       entity: "provider",
       id: providerId,
-      version,
-      before: earlier,
+      version: applied.version,
+      before: applied.before,
       after: {
-        ...after,
+        ...applied.after,
         dayHours: { scope, date, windows: windows.map((window) => ({ ...window })) },
       },
       moved: [],
@@ -133,30 +225,17 @@ export const dayHoursIntent = (actor: Pick<Actor, "id">, command: Command) =>
 export const dayHoursUndoIntent = (actor: Pick<Actor, "id">, command: Undo) =>
   intentOf(SCHEDULING_SIGNING, actor, command, "day_hours_undo");
 
-/** What both commands share: an administrator gives them, and they are kept with the calendar. */
-const guard = (actor: Actor, key: string) =>
-  ({
-    identity: "scheduling",
-    family: "scheduling",
-    actor: { kind: "staff", id: actor.id },
-    key,
-    allow: (member: CommandState["member"]) => member?.role === "admin",
-    refusals: { forbidden: "forbidden", conflict: "idempotency_conflict" },
-  }) as const;
-
 /** Sets a provider's hours for a day, or for its weekday from that day on. */
 export async function executeDayHoursCommand(
   actor: Actor,
   input: Readonly<DayHoursCommandInput>,
 ): Promise<DayHoursCommandOutcome> {
-  const parsed = dayHoursCommandInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
-  const { idempotencyKey, command } = parsed.data;
-  return answerWithCode({
-    ...guard(actor, idempotencyKey),
-    intent: dayHoursIntent(actor, command),
+  return runAdminSchedulingCommand(actor, input, {
+    schema: dayHoursCommandInputSchema,
     reply: dayHoursCommandOutcomeSchema,
-    decide: async (state) => decideDay(state, command),
+    intent: ({ command }) => dayHoursIntent(actor, command),
+    isDryRun: ({ command }) => command.dryRun,
+    decide: async (state, { command }) => decideDay(state, command),
   });
 }
 
@@ -211,24 +290,6 @@ async function addedBy(
   return exceptions;
 }
 
-/** The change that puts the hours back. */
-async function reversal(
-  reader: FhirReader,
-  receipt: Receipt,
-  { before }: z.output<typeof factsSchema>,
-): Promise<DayChange<StoredException>> {
-  return {
-    rows: before.hours.map(({ locationId, ...row }) => ({ ...row, officeId: locationId })),
-    added: before.exceptions.map(({ locationId, startsAt, endsAt, ...exception }) => ({
-      ...exception,
-      officeId: locationId,
-      from: Date.parse(startsAt),
-      until: Date.parse(endsAt),
-    })),
-    removed: await addedBy(reader, receipt),
-  };
-}
-
 const sameRows = (current: Provider, next: Hours["rows"]) =>
   JSON.stringify(current.hours.map(({ id }) => id).toSorted()) ===
     JSON.stringify(next.map(({ id }) => id).toSorted()) &&
@@ -244,7 +305,7 @@ async function decideUndo(
   if (receipt?.action !== ACTION) return refuse("not_found");
   const facts = factsSchema.safeParse(receipt.facts);
   if (!facts.success) throw new MedplumFailure("integrity");
-  const { id: providerId, version: changeVersion, after } = facts.data;
+  const { id: providerId, version: changeVersion, before: prior, after } = facts.data;
   const { scope, date } = after.dayHours;
   const practice = await readPractice(reader);
   const current = practice.providers.find(({ id }) => id === providerId);
@@ -254,10 +315,20 @@ async function decideUndo(
   }
 
   const isWeekly = scope === "weekday_from";
-  const [{ changes, visits }, change] = await Promise.all([
+  const [{ changes, visits }, removed] = await Promise.all([
     readAround(reader, practice, { date, providerId, isWeekly }),
-    reversal(reader, receipt, facts.data),
+    addedBy(reader, receipt),
   ]);
+  const change: DayChange<StoredException> = {
+    rows: prior.hours.map(({ locationId, ...row }) => ({ ...row, officeId: locationId })),
+    added: prior.exceptions.map(({ locationId, startsAt, endsAt, ...exception }) => ({
+      ...exception,
+      officeId: locationId,
+      from: Date.parse(startsAt),
+      until: Date.parse(endsAt),
+    })),
+    removed,
+  };
   const before = hoursOf(current, changes);
   const next = changed(before, change);
   const failure = await impactOf({ reader, practice, now }, { before, next, visits, date });
@@ -271,20 +342,19 @@ async function decideUndo(
     sameRows(current, change.rows) ? "version" : "hoursVersion",
     change,
   );
-  const { version, about } = applied;
   return {
-    answer: { ok: true, entity: "provider", id: providerId, version: String(version) },
+    answer: { ok: true, entity: "provider", id: providerId, version: String(applied.version) },
     audit: {
       action: "scheduling.undo",
       undid: ACTION,
       effect: "U",
-      about,
-      details: { entity: "provider", version, compensates_change_id: changeId },
+      about: applied.about,
+      details: { entity: "provider", version: applied.version, compensates_change_id: changeId },
     },
     facts: {
       entity: "provider",
       id: providerId,
-      version,
+      version: applied.version,
       before: applied.before,
       after: applied.after,
       moved: [],
@@ -298,13 +368,10 @@ export async function undoDayHoursChange(
   actor: Actor,
   input: Readonly<DayHoursUndoInput>,
 ): Promise<DayHoursUndoOutcome> {
-  const parsed = dayHoursUndoInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, code: "invalid_command" };
-  const { idempotencyKey, ...command } = parsed.data;
-  return answerWithCode({
-    ...guard(actor, idempotencyKey),
-    intent: dayHoursUndoIntent(actor, command),
+  return runAdminSchedulingCommand(actor, input, {
+    schema: dayHoursUndoInputSchema,
     reply: dayHoursUndoOutcomeSchema,
-    decide: async (state) => decideUndo(state, command),
+    intent: ({ idempotencyKey: _key, ...command }) => dayHoursUndoIntent(actor, command),
+    decide: async (state, { idempotencyKey: _key, ...command }) => decideUndo(state, command),
   });
 }

@@ -10,7 +10,7 @@ import {
   CalendarWeekdays,
   CalendarWeeks,
 } from "@/design/ui/calendar";
-import { isBeyondBounds } from "@/design/ui/calendar-bounds";
+import { isBeyondBounds } from "@/design/ui/controllers";
 import { Popover, PopoverTrigger } from "@/design/ui/popover";
 import type { MonthAvailability } from "@/domains/scheduling/contract/read-contracts";
 

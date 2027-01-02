@@ -1,8 +1,15 @@
 import { z } from "zod";
 
 import type { AppointmentTypeIcon } from "@/domains/scheduling/contract/commands";
-import type { WeekDay, WeekSchedule } from "@/domains/scheduling/contract/grid-contracts";
+import type {
+  GridVisitType,
+  WeekAppointment,
+  WeekDay,
+  WeekSchedule,
+} from "@/domains/scheduling/contract/grid-contracts";
+import type { ReservedVisit, WorkingSpan } from "@/domains/scheduling/placement";
 import { initialsOf, surnameOf } from "@/platform/text/names";
+import { MINUTE_MS } from "@/platform/time/practice-clock";
 import {
   addDays,
   fullDate,
@@ -92,12 +99,41 @@ export interface WeekAppointmentCell extends AppointmentCell {
 
 type OpenTime = WeekDay["open"][number];
 
+/** Data already on the grid so open-time booking switches types and checks fit with zero RPCs. */
+interface OpenFitContext {
+  readonly types: readonly GridVisitType[];
+  readonly working: readonly WorkingSpan[];
+  readonly otherVisits: readonly Pick<ReservedVisit, "reservedFrom" | "reservedUntil">[];
+}
+
+export function openFitContext(
+  allTypes: readonly GridVisitType[],
+  offeredTypeIds: readonly string[],
+  working: readonly Readonly<{ from: string; until: string; locationId: string }>[],
+  appointments: readonly WeekAppointment[],
+): OpenFitContext {
+  const offered = new Set(offeredTypeIds);
+  return {
+    types: allTypes.filter(({ id }) => offered.has(id)),
+    working: working.map(({ from, until, locationId }) => ({
+      from: Date.parse(from),
+      until: Date.parse(until),
+      locationId,
+    })),
+    otherVisits: appointments.map((visit) => ({
+      reservedFrom: Date.parse(visit.startsAt) - visit.bufferBeforeMinutes * MINUTE_MS,
+      reservedUntil: Date.parse(visit.endsAt) + visit.bufferAfterMinutes * MINUTE_MS,
+    })),
+  };
+}
+
 export interface WeekOpenCell extends Placed, OpenTime {
   readonly kind: "open";
   readonly key: string;
   readonly date: string;
   readonly time: string;
   readonly providerName: string;
+  readonly fitContext: OpenFitContext;
 }
 
 export type WeekCell = WeekAppointmentCell | WeekOpenCell;
@@ -285,6 +321,12 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
           ],
         });
       }
+      const fitContext = openFitContext(
+        schedule.types,
+        provider.typeIds,
+        day.working,
+        day.appointments,
+      );
       for (const open of day.open) {
         const time = practiceTime(open.startsAt);
         cells.push({
@@ -297,6 +339,7 @@ export function scheduleWeekFor(schedule: Readonly<WeekSchedule>): ScheduleWeek 
           providerName: provider.name,
           date,
           time,
+          fitContext,
           label: `Open, ${time}, ${minutesBetween(open.startsAt, open.endsAt)} minutes${who}`,
         });
       }

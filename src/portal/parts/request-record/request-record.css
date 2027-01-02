@@ -72,13 +72,6 @@
   .wgi-record-card[data-side="bottom"] {
     max-height: calc(var(--available-height, 40rem) - 5.5rem);
   }
-
-  .wgi-record-foot {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    background: var(--wgi-surface);
-  }
 }
 
 /* The name makes room for the close; the lines under it run the column's
@@ -106,8 +99,8 @@
   color: var(--wgi-muted-ink);
   cursor: pointer;
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    transform var(--t-fast);
 }
 
 .wgi-record-close::before {
@@ -149,14 +142,6 @@
   color: var(--wgi-attention-ink);
 }
 
-/* The status badge, card size. */
-.wgi-badge.wgi-record-badge {
-  height: 1.425rem;
-  border-radius: 6px;
-  padding: 0 0.53rem;
-  font-size: 0.7125rem;
-}
-
 .wgi-record-pref {
   color: var(--wgi-muted-ink);
   font-size: var(--pt-xs);
@@ -178,8 +163,8 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    transform var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -197,21 +182,8 @@
    CALL BACK / APPOINTMENT beside the month. */
 .wgi-record-label {
   margin: 1.375rem 0.9375rem 0.25rem;
-  color: var(--wgi-label-ink);
   font-size: var(--pt-2xs);
-  font-weight: 700;
   letter-spacing: 0.08em;
-  line-height: 1.2;
-  text-transform: uppercase;
-}
-
-/* The answers: what happened, in the queue's own words and nothing after
-   them — the strip beside them is the readout. */
-.wgi-record-answers {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  padding: 0 0.5rem;
 }
 
 /* One row = one answer: a radio inside a whole-row label, at
@@ -233,7 +205,7 @@
   font-weight: 400;
   cursor: pointer;
   text-align: start;
-  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+  transition: background-color var(--t-fast);
 }
 
 .wgi-answer[data-closes] {
@@ -308,11 +280,11 @@
   /* Name the properties that move and read the motion registry's curve,
      the button recipe's way. */
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    border-color var(--motion-fast-duration) var(--motion-standard),
-    box-shadow var(--motion-fast-duration) var(--motion-standard),
-    color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    border-color var(--t-fast),
+    box-shadow var(--t-fast),
+    color var(--t-fast),
+    transform var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -374,7 +346,7 @@
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+  transition: background-color var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -397,7 +369,7 @@
    motion drops the transition and keeps the flip. */
 .wgi-record-full > svg {
   flex: none;
-  transition: transform var(--motion-fast-duration) var(--motion-standard);
+  transition: transform var(--t-fast);
 }
 
 .wgi-record-full[aria-expanded="true"] > svg {
@@ -477,20 +449,11 @@
 
 .wgi-sheet-head,
 .wgi-sheet-body {
-  animation: wgi-sheet-settle var(--motion-base-duration) var(--motion-standard) both;
+  animation: wgi-sheet-settle var(--t-base) both;
 }
 
 .wgi-sheet-body {
   animation-delay: 60ms;
-}
-
-/* Keyed by the record on screen: a retarget remounts it and the settle
-   replays above. */
-.wgi-sheet-content {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  height: 100%;
 }
 
 /* The pinned header (Figma Ypf9ohpRcGWF5C9T9bSvWW, section 04): the name
@@ -512,12 +475,8 @@
 
 /* The small uppercase label every section's heading carries. */
 .wgi-sheet-label {
-  color: var(--wgi-label-ink);
-  font-size: 0.6875rem;
-  font-weight: 700;
   letter-spacing: 0.88px;
   line-height: 0.875rem;
-  text-transform: uppercase;
 }
 
 .wgi-sheet-close {
@@ -531,8 +490,8 @@
   color: var(--wgi-muted-ink);
   cursor: pointer;
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    transform var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -556,26 +515,10 @@
   margin-top: 0.5rem;
 }
 
-/* The count stays in ink beside an overdue line's amber; the escalation
-   is the card's, and only the timing carries it (#316, D4). */
-.wgi-sheet-attempts {
-  margin-left: -0.25rem;
-  color: var(--wgi-name-ink);
-  font-weight: 400;
-}
-
 .wgi-sheet-pref {
   margin: 0.25rem 0 0;
   color: var(--wgi-muted-ink);
   font-size: var(--pt-xs);
-}
-
-.wgi-sheet-contact {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  margin-top: 0.875rem;
 }
 
 /* The card's call chip at the sheet's size. */
@@ -595,7 +538,7 @@
   text-decoration: underline;
   text-decoration-color: var(--wgi-chip-stroke);
   text-underline-offset: 0.15em;
-  transition: text-decoration-color var(--motion-fast-duration) var(--motion-standard);
+  transition: text-decoration-color var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -608,13 +551,9 @@
 /* Until the read lands, a bar holds the email's place on the list
    skeleton's sweep, so the header keeps its height. */
 .wgi-sheet-placeholder {
-  display: block;
   height: 0.85rem;
   width: 11rem;
   max-width: 100%;
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklch, var(--color-line-2) 72%, white);
-  animation: wgi-skeleton 1.6s ease-in-out infinite;
 }
 
 /* The body: sections 28px apart, no rules. A column so the history can
@@ -680,36 +619,13 @@
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 0.15em;
-  transition: text-decoration-color var(--motion-fast-duration) var(--motion-standard);
+  transition: text-decoration-color var(--t-fast);
 }
 
 @media (hover: hover) {
   .wgi-sheet-more:hover {
     text-decoration-color: currentColor;
   }
-}
-
-/* The latest staff note: a tinted block, the note and its byline. */
-.wgi-sheet-note {
-  border-radius: 8px;
-  background: var(--wgi-band);
-  padding: 0.75rem 0.875rem;
-}
-
-.wgi-sheet-note > p {
-  margin: 0;
-  color: var(--wgi-name-ink);
-  font-size: 0.90625rem;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.wgi-sheet-note > figcaption {
-  margin-top: 0.375rem;
-  color: var(--wgi-muted-ink);
-  font-size: 0.78125rem;
-  line-height: 1.125rem;
 }
 
 /* ---------- The history ----------
@@ -739,12 +655,6 @@
   flex: none;
 }
 
-.wgi-history-viewport {
-  overscroll-behavior-y: contain;
-  padding-inline: 0.5rem;
-  border-radius: 6px;
-}
-
 /* The soft edge: a fade over the last rows while more wait below
    (HIG Scroll views, scroll edge effects). */
 .wgi-history-scroll::after {
@@ -755,7 +665,7 @@
   background: linear-gradient(to bottom, transparent, var(--wgi-surface));
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--motion-fast-duration) var(--motion-standard);
+  transition: opacity var(--t-fast);
 }
 
 .wgi-history-scroll[data-overflow-y]:not([data-at-end])::after {
@@ -769,7 +679,7 @@
   width: 0.625rem;
   padding: 0.125rem 0.1875rem;
   opacity: 0;
-  transition: opacity var(--motion-fast-duration) var(--motion-standard);
+  transition: opacity var(--t-fast);
 }
 
 .wgi-history-bar[data-scrolling],
@@ -781,12 +691,6 @@
   .wgi-history-bar:hover {
     opacity: 1;
   }
-}
-
-.wgi-history-thumb {
-  width: 4px;
-  border-radius: 2px;
-  background: var(--wgi-thumb);
 }
 
 .wgi-history-days {
@@ -830,10 +734,6 @@
   display: none;
 }
 
-.wgi-history-rows {
-  margin: 0 -0.5rem;
-}
-
 /* A line per event, a note's up to two: the icon in the rail, level with
    the first line, then the words. The row is the popover's trigger; its
    tint says which row the popover belongs to. */
@@ -854,7 +754,7 @@
   line-height: 1.25rem;
   text-align: left;
   cursor: default;
-  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+  transition: background-color var(--t-fast);
 }
 
 .wgi-history-row::before {
@@ -903,20 +803,7 @@
   justify-content: center;
   background: var(--wgi-row-fill);
   color: var(--wgi-name-ink);
-  transition: background-color var(--motion-fast-duration) var(--motion-standard);
-}
-
-.wgi-history-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--wgi-icon-ink);
-}
-
-.wgi-history-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  transition: background-color var(--t-fast);
 }
 
 /* A note reads in full, its line breaks folded, up to two lines. Clipped
@@ -962,15 +849,6 @@
 /* ---------- The history popover ----------
    Beside the sheet, level with its row, the arrow on the row. It grows from the arrow's point on the popover
    recipe's beats (ui/popover). */
-.wgi-history-popover {
-  width: 18.75rem;
-  max-width: calc(100vw - 1.5rem);
-  box-sizing: border-box;
-  padding: 0.875rem 1rem 1rem;
-  box-shadow:
-    0 1px 1.5px rgb(15 20 59 / 8%),
-    0 8px 12px rgb(15 20 59 / 14%);
-}
 
 /* The heading names the event beside the row's own icon: a call
    attempt's outcome, or NOTE. */
@@ -980,12 +858,8 @@
   align-items: center;
   gap: 0.5rem;
   margin: 0 0 0.375rem;
-  color: var(--wgi-label-ink);
-  font-size: 0.6875rem;
-  font-weight: 700;
   letter-spacing: 0.88px;
   line-height: 0.875rem;
-  text-transform: uppercase;
 }
 
 .wgi-history-heading > .wgi-history-icon {
@@ -993,35 +867,6 @@
   height: 1rem;
   background: none;
   color: var(--wgi-link-ink);
-}
-
-/* A note's byline sits under its heading, before the note. */
-.wgi-history-byline {
-  margin: 0 0 0.375rem;
-  color: var(--wgi-muted-ink);
-  font-size: 0.78125rem;
-  line-height: 1.125rem;
-}
-
-.wgi-history-body {
-  color: var(--wgi-name-ink);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-/* A long note scrolls in place and stops at its ends. */
-.wgi-history-note {
-  max-height: 13.75rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-radius: 4px;
-  color: var(--wgi-name-ink);
-  font-size: 0.90625rem;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .wgi-history-facts {
@@ -1070,7 +915,7 @@
   padding: 0.375rem 0.5rem 0.375rem 0.125rem;
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+  transition: background-color var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -1089,18 +934,11 @@
   width: 1.5rem;
   justify-content: center;
   color: var(--wgi-muted-ink);
-  transition: transform var(--motion-fast-duration) var(--motion-standard);
+  transition: transform var(--t-fast);
 }
 
 .wgi-disclosure-trigger[data-open] .wgi-disclosure-chevron {
   transform: rotate(90deg);
-}
-
-.wgi-disclosure-title {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
 }
 
 /* The summary fades as the panel opens and gives its line back on the
@@ -1112,8 +950,8 @@
   font-size: 0.875rem;
   line-height: 1.25rem;
   transition:
-    opacity var(--motion-fast-duration) var(--motion-standard),
-    grid-template-rows var(--motion-base-duration) var(--motion-standard);
+    opacity var(--t-fast),
+    grid-template-rows var(--t-base);
 }
 
 .wgi-disclosure-summary > span {
@@ -1122,7 +960,7 @@
   padding-top: 0.1875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: padding-top var(--motion-base-duration) var(--motion-standard);
+  transition: padding-top var(--t-base);
 }
 
 .wgi-disclosure-trigger[data-open] .wgi-disclosure-summary {
@@ -1134,21 +972,6 @@
    item's padding. */
 .wgi-disclosure-trigger[data-open] .wgi-disclosure-summary > span {
   padding-top: 0;
-}
-
-.wgi-disclosure-panel {
-  height: var(--collapsible-panel-height);
-  overflow: hidden;
-  transition: height var(--motion-base-duration) var(--motion-standard);
-}
-
-.wgi-disclosure-panel[data-starting-style],
-.wgi-disclosure-panel[data-ending-style] {
-  height: 0;
-}
-
-.wgi-disclosure-panel[data-ending-style] {
-  transition-duration: var(--motion-fast-duration);
 }
 
 .wgi-sheet-dl {
@@ -1187,12 +1010,8 @@
 }
 
 .wgi-sheet-skeleton > i {
-  display: block;
   height: 0.85rem;
   width: 100%;
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklch, var(--color-line-2) 72%, white);
-  animation: wgi-skeleton 1.6s ease-in-out infinite;
 }
 
 .wgi-sheet-skeleton > i[data-stands-for="section-title"] {

@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import type { ComponentProps, ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
-import { ChevronDown, ChevronRight, ListFilter, X } from "@/design/icons";
+import { Check, ChevronDown, ChevronRight, ListFilter, X } from "@/design/icons";
 import { PlainButton } from "@/design/ui/button";
 import { RangeCalendar } from "@/design/ui/calendar-pickers";
+import { Checkbox, CheckboxGroup } from "@/design/ui/checkbox";
 import { createPopoverController } from "@/design/ui/controllers";
 import type { PopoverController } from "@/design/ui/controllers";
-import { DateInput } from "@/design/ui/date-input";
 import { Field, FieldLabel } from "@/design/ui/field";
 import { PlainInput } from "@/design/ui/input";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/design/ui/popover";
+import { DateInput } from "@/design/ui/segment-inputs";
+import { PlainToggle } from "@/design/ui/toggle-group";
 import { Toolbar, ToolbarButton } from "@/design/ui/toolbar";
 import {
   datePresets,
@@ -37,34 +39,11 @@ import { suggestionId, suggestionLabel } from "@/domains/requests/contract/home-
 import type { FilterSuggestion } from "@/domains/requests/contract/home-line";
 import { practiceDate } from "@/platform/time/week-calendar";
 
-import { MultiSelectRows, TickRow } from "./filter-options";
-
 import "./request-filters.css";
 
-/* The filter bar (brief §2.2): Add Filter, active pills in URL order, then
-   suggestion pills. Every toggle applies instantly except Received's custom
-   range, which holds a draft until Apply. */
-
-interface FilterBarProps {
-  readonly active: readonly ActiveFilter[];
-  readonly suggestions: readonly FilterSuggestion[];
-  readonly nowMs: number;
-  readonly setParam: (key: FilterKey, raw: string | null) => void;
-  readonly onRemove: (pill: FilterPill) => void;
-  readonly onActivate: (suggestion: FilterSuggestion) => void;
-}
+/* The filter bar (brief §2.2): Add Filter, active pills, suggestion pills, and option/date/text editors. */
 
 type SetParam = (key: FilterKey, raw: string | null) => void;
-
-function EditorPopover({
-  children,
-}: Readonly<Pick<ComponentProps<typeof PopoverContent<FilterKey>>, "children">>) {
-  return (
-    <PopoverContent className="wgi-editor" paint="card" align="start" collisionPadding={8}>
-      {children}
-    </PopoverContent>
-  );
-}
 
 function EditorInput({
   ariaLabel,
@@ -92,6 +71,54 @@ function EditorInput({
   );
 }
 
+function EditorHead({
+  label,
+  onBack,
+  children,
+}: Readonly<{ label: string; onBack?: () => void; children: ReactNode }>) {
+  if (onBack === undefined) return <>{children}</>;
+  return (
+    <div className="wgi-editor-head">
+      <PlainButton className="wgi-editor-dim" onClick={onBack}>
+        {label}
+        <ChevronDown width={12} height={12} strokeWidth={2.2} />
+      </PlainButton>
+      {children}
+    </div>
+  );
+}
+
+function TickRow({
+  label,
+  checked,
+  muted = false,
+  chevron = false,
+  onClick,
+}: Readonly<{
+  label: string;
+  checked: boolean;
+  muted?: boolean;
+  chevron?: boolean;
+  onClick: () => void;
+}>) {
+  return (
+    <div className="wgi-editor-opt">
+      <PlainToggle
+        data-muted={muted ? "true" : undefined}
+        className="wgi-editor-row"
+        pressed={checked}
+        onPressedChange={onClick}
+      >
+        <span aria-hidden="true" className="wgi-editor-tick">
+          {checked ? <Check width={13} height={13} strokeWidth={2.6} /> : null}
+        </span>
+        {label}
+        {chevron ? <ChevronRight data-chevron="true" width={14} height={14} /> : null}
+      </PlainToggle>
+    </div>
+  );
+}
+
 export function FilterBar({
   active,
   suggestions,
@@ -99,9 +126,17 @@ export function FilterBar({
   setParam,
   onRemove,
   onActivate,
-}: FilterBarProps) {
+}: Readonly<{
+  active: readonly ActiveFilter[];
+  suggestions: readonly FilterSuggestion[];
+  nowMs: number;
+  setParam: SetParam;
+  onRemove: (pill: FilterPill) => void;
+  onActivate: (suggestion: FilterSuggestion) => void;
+}>) {
   const [adder] = useState(() => createPopoverController());
   const [editor] = useState(() => createPopoverController<FilterKey>());
+
   return (
     <>
       <Toolbar aria-label="Filters" className="wgi-filter-bar print-hide">
@@ -109,17 +144,31 @@ export function FilterBar({
           <ListFilter width={15} height={15} />
           Add filter
         </PopoverTrigger>
-        {filterPills(active).map((pill) => (
-          <ActivePill
-            key={`${pill.key}:${pill.choice}`}
-            pill={pill}
-            editor={editor}
-            nowMs={nowMs}
-            onRemove={() => {
-              onRemove(pill);
-            }}
-          />
-        ))}
+        {filterPills(active).map((pill) => {
+          const def = filterByKey(pill.key);
+          const value = filterValueLabel(def, pill.raw, nowMs);
+          return (
+            <span key={`${pill.key}:${pill.choice}`} className="wgi-pill" data-pill={pill.key}>
+              <PopoverTrigger
+                controller={editor}
+                payload={pill.key}
+                render={<ToolbarButton className="wgi-pill-label" />}
+              >
+                <span className="wgi-pill-key">{def.label}</span>
+                <span className="wgi-pill-value">{value}</span>
+              </PopoverTrigger>
+              <ToolbarButton
+                className="wgi-pill-remove"
+                aria-label={`Remove ${def.label} ${value} filter`}
+                onClick={() => {
+                  onRemove(pill);
+                }}
+              >
+                <X width={13} height={13} strokeWidth={2.2} />
+              </ToolbarButton>
+            </span>
+          );
+        })}
         {suggestions.map((suggestion) => {
           const def = filterByKey(suggestion.key);
           return (
@@ -134,16 +183,22 @@ export function FilterBar({
               <span className="wgi-pill-key">{def.label}</span>
               <span className="wgi-pill-value">{filterValueLabel(def, suggestion.raw, nowMs)}</span>
               {suggestion.count === undefined ? null : (
-                <span className="wgi-sug-count">{suggestion.count}</span>
+                <span className="text-(length:--pt-2xs) font-semibold text-wgi-muted tabular-nums">
+                  {suggestion.count}
+                </span>
               )}
             </ToolbarButton>
           );
         })}
       </Toolbar>
-      {/* Beside the toolbar, not in it: a toggle inside a toolbar joins its arrow keys. */}
       <AddFilterPopover controller={adder} active={active} nowMs={nowMs} setParam={setParam} />
       <Popover controller={editor}>
-        <EditorPopover>
+        <PopoverContent<FilterKey>
+          className="wgi-editor"
+          paint="card"
+          align="start"
+          collisionPadding={8}
+        >
           {({ payload: key }) =>
             key === undefined ? null : (
               <>
@@ -158,7 +213,7 @@ export function FilterBar({
               </>
             )
           }
-        </EditorPopover>
+        </PopoverContent>
       </Popover>
     </>
   );
@@ -178,7 +233,6 @@ function AddFilterPopover({
   const [viewKey, setViewKey] = useState<FilterKey | null>(null);
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
-
   const categories = HOME_FILTERS.filter((def) => def.label.toLowerCase().includes(q));
   const viewDef = viewKey === null ? null : filterByKey(viewKey);
   const viewRaw =
@@ -194,7 +248,7 @@ function AddFilterPopover({
         }
       }}
     >
-      <EditorPopover>
+      <PopoverContent className="wgi-editor" paint="card" align="start" collisionPadding={8}>
         <PopoverTitle className="sr-only">Add filter</PopoverTitle>
         {viewDef === null ? (
           <>
@@ -234,47 +288,10 @@ function AddFilterPopover({
             }}
           />
         )}
-      </EditorPopover>
+      </PopoverContent>
     </Popover>
   );
 }
-
-function ActivePill({
-  pill,
-  editor,
-  nowMs,
-  onRemove,
-}: Readonly<{
-  pill: FilterPill;
-  editor: PopoverController<FilterKey>;
-  nowMs: number;
-  onRemove: () => void;
-}>) {
-  const def = filterByKey(pill.key);
-  const value = filterValueLabel(def, pill.raw, nowMs);
-
-  return (
-    <span className="wgi-pill" data-pill={pill.key}>
-      <PopoverTrigger
-        controller={editor}
-        payload={pill.key}
-        render={<ToolbarButton className="wgi-pill-label" />}
-      >
-        <span className="wgi-pill-key">{def.label}</span>
-        <span className="wgi-pill-value">{value}</span>
-      </PopoverTrigger>
-      <ToolbarButton
-        className="wgi-pill-remove"
-        aria-label={`Remove ${def.label} ${value} filter`}
-        onClick={onRemove}
-      >
-        <X width={13} height={13} strokeWidth={2.2} />
-      </ToolbarButton>
-    </span>
-  );
-}
-
-/* ---- Editors ---- */
 
 function FilterEditor({
   def,
@@ -289,59 +306,11 @@ function FilterEditor({
   setParam: SetParam;
   onBack?: () => void;
 }>) {
-  if (def.type === "text") {
+  if (def.type === "text")
     return <TextEditor def={def} raw={raw} setParam={setParam} onBack={onBack} />;
-  }
-  if (def.type === "date") {
+  if (def.type === "date")
     return <DateEditor def={def} raw={raw} nowMs={nowMs} setParam={setParam} onBack={onBack} />;
-  }
   return <OptionEditor def={def} raw={raw} setParam={setParam} onBack={onBack} />;
-}
-
-function DimButton({ label, onClick }: Readonly<{ label: string; onClick: () => void }>) {
-  return (
-    <PlainButton className="wgi-editor-dim" onClick={onClick}>
-      {label}
-      <ChevronDown width={12} height={12} strokeWidth={2.2} />
-    </PlainButton>
-  );
-}
-
-function EditorHead({
-  label,
-  onBack,
-  children,
-}: Readonly<{ label: string; onBack: (() => void) | undefined; children: ReactNode }>) {
-  if (onBack === undefined) return <>{children}</>;
-  return (
-    <div className="wgi-editor-head">
-      <DimButton label={label} onClick={onBack} />
-      {children}
-    </div>
-  );
-}
-
-function OptionSearch({
-  label,
-  onBack,
-  query,
-  onQuery,
-}: Readonly<{
-  label: string;
-  onBack: (() => void) | undefined;
-  query: string;
-  onQuery: (query: string) => void;
-}>) {
-  return (
-    <EditorHead label={label} onBack={onBack}>
-      <EditorInput
-        ariaLabel="Search options"
-        placeholder="Filter to…"
-        value={query}
-        onChange={onQuery}
-      />
-    </EditorHead>
-  );
 }
 
 function OptionEditor({
@@ -353,14 +322,115 @@ function OptionEditor({
   def: MultiSelectFilterParam;
   raw: string | null;
   setParam: SetParam;
-  onBack: (() => void) | undefined;
+  onBack?: () => void;
 }>) {
   const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const allValues = def.options.map((option) => option.value);
+  const familyOf = new Map(def.options.map((option) => [option.value, option.group]));
+  const decoded = raw === null ? null : def.decode(raw);
+  const selected = decoded === null || decoded.length === allValues.length ? allValues : decoded;
+  const selectedSet = new Set(selected);
+
+  const commit = (picked: readonly string[]) => {
+    const pickedSet = new Set(picked);
+    const next = allValues.filter((value) => pickedSet.has(value));
+    setParam(
+      def.key,
+      next.length === 0 || next.length === allValues.length ? null : def.encode(next),
+    );
+  };
+
+  const row = (label: string, values: readonly string[], box: ReactNode, depth: 0 | 1 = 0) => {
+    const checked = values.every((value) => selectedSet.has(value));
+    const sole = checked && selected.length === values.length;
+    return (
+      <div className="wgi-editor-opt" data-multi="true" data-depth={depth || undefined}>
+        {box}
+        <PlainButton
+          className="wgi-editor-row"
+          aria-label={sole ? `${label}: Check all` : `${label}: Only`}
+          onClick={() => {
+            commit(sole ? allValues : values);
+          }}
+        >
+          {label}
+        </PlainButton>
+        <span aria-hidden="true" className="wgi-editor-quick" data-target="check">
+          {checked ? "Uncheck" : "Check"}
+        </span>
+        <span aria-hidden="true" className="wgi-editor-quick" data-target="label">
+          {sole ? "Check all" : "Only"}
+        </span>
+      </div>
+    );
+  };
+
+  const optionRow = (option: MultiSelectFilterParam["options"][number], depth: 0 | 1 = 0) => (
+    <Fragment key={option.value}>
+      {row(
+        option.label,
+        [option.value],
+        <Checkbox className="wgi-editor-box" value={option.value} aria-label={option.label} />,
+        depth,
+      )}
+    </Fragment>
+  );
+
+  const matches = (label: string) => label.toLowerCase().includes(q);
+  const familyRows = (group: MultiSelectFilterParam["groups"][number]) => {
+    const members = def.options.filter((option) => option.group === group.value);
+    const values = members.map((member) => member.value);
+    const shown = matches(group.label)
+      ? members
+      : members.filter((member) => matches(member.label));
+    if (shown.length === 0) return null;
+    return (
+      <CheckboxGroup
+        key={group.value}
+        aria-label={group.label}
+        allValues={values}
+        value={values.filter((value) => selectedSet.has(value))}
+        onValueChange={(next) => {
+          commit([...selected.filter((value) => familyOf.get(value) !== group.value), ...next]);
+        }}
+      >
+        {row(
+          group.label,
+          values,
+          <Checkbox className="wgi-editor-box" parent aria-label={group.label} />,
+        )}
+        {shown.map((member) => optionRow(member, 1))}
+      </CheckboxGroup>
+    );
+  };
+
   return (
     <>
-      <OptionSearch label={def.label} onBack={onBack} query={query} onQuery={setQuery} />
+      <EditorHead label={def.label} onBack={onBack}>
+        <EditorInput
+          ariaLabel="Search options"
+          placeholder="Filter to…"
+          value={query}
+          onChange={setQuery}
+        />
+      </EditorHead>
       <div className="wgi-editor-body">
-        <MultiSelectRows def={def} raw={raw} q={query.trim().toLowerCase()} setParam={setParam} />
+        <TickRow
+          label={def.anyLabel}
+          checked={selected.length === allValues.length}
+          muted
+          onClick={() => {
+            commit(allValues);
+          }}
+        />
+        <CheckboxGroup aria-label={def.label} value={[...selected]} onValueChange={commit}>
+          {def.options.map((option, index) => {
+            const group = def.groups.find((candidate) => candidate.value === option.group);
+            if (group === undefined) return matches(option.label) ? optionRow(option) : null;
+            return def.options[index - 1]?.group === group.value ? null : familyRows(group);
+          })}
+        </CheckboxGroup>
       </div>
     </>
   );
@@ -377,13 +447,12 @@ function DateEditor({
   raw: string | null;
   nowMs: number;
   setParam: SetParam;
-  onBack: (() => void) | undefined;
+  onBack?: () => void;
 }>) {
   const range = raw === null ? null : def.decode(raw);
   const presets = datePresets(nowMs);
   const isCustomRange =
     range !== null && !presets.some((preset) => matchesPreset(preset, range, nowMs));
-
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"list" | "range">(isCustomRange ? "range" : "list");
   const [fromDraft, setFromDraft] = useState(() =>
@@ -393,31 +462,23 @@ function DateEditor({
     range !== null && isCustomRange ? practiceDate(range.to) : "",
   );
 
-  const draftValid = fromDraft !== "" && toDraft !== "" && fromDraft <= toDraft;
-
-  const apply = () => {
-    const from = nyStartOfDayMs(fromDraft);
-    const to = nyEndOfDayMs(toDraft);
-    if (from !== null && to !== null && from <= to) setParam(def.key, def.encode({ from, to }));
-  };
-
   if (view === "range") {
+    const draftValid = fromDraft !== "" && toDraft !== "" && fromDraft <= toDraft;
     return (
       <>
-        <div className="wgi-editor-head">
-          <DimButton
-            label={def.label}
-            onClick={() => {
-              setView("list");
-            }}
-          />
+        <EditorHead
+          label={def.label}
+          onBack={() => {
+            setView("list");
+          }}
+        >
           <span className="wgi-editor-readout" data-empty={fromDraft === "" || undefined}>
             {fromDraft === "" ? "Start" : dayLabel(fromDraft)}
             {" – "}
             {toDraft === "" ? "End" : dayLabel(toDraft)}
           </span>
-        </div>
-        <div className="wgi-editor-range">
+        </EditorHead>
+        <div className="flex flex-col">
           <RangeCalendar
             className="wgi-editor-cal"
             from={fromDraft}
@@ -430,25 +491,32 @@ function DateEditor({
             }}
           />
           <div className="wgi-editor-range-fields">
-            <Field>
-              <FieldLabel>Start</FieldLabel>
-              <DateInput
-                value={fromDraft === "" ? null : fromDraft}
-                onValueChange={(value) => {
-                  setFromDraft(value ?? "");
-                }}
-              />
-            </Field>
-            <Field>
-              <FieldLabel>End</FieldLabel>
-              <DateInput
-                value={toDraft === "" ? null : toDraft}
-                onValueChange={(value) => {
-                  setToDraft(value ?? "");
-                }}
-              />
-            </Field>
-            <PlainButton className="wgi-editor-apply" disabled={!draftValid} onClick={apply}>
+            {(
+              [
+                ["Start", fromDraft, setFromDraft],
+                ["End", toDraft, setToDraft],
+              ] as const
+            ).map(([label, value, set]) => (
+              <Field key={label}>
+                <FieldLabel>{label}</FieldLabel>
+                <DateInput
+                  value={value === "" ? null : value}
+                  onValueChange={(next) => {
+                    set(next ?? "");
+                  }}
+                />
+              </Field>
+            ))}
+            <PlainButton
+              className="wgi-editor-apply"
+              disabled={!draftValid}
+              onClick={() => {
+                const from = nyStartOfDayMs(fromDraft);
+                const to = nyEndOfDayMs(toDraft);
+                if (from !== null && to !== null && from <= to)
+                  setParam(def.key, def.encode({ from, to }));
+              }}
+            >
               Apply
             </PlainButton>
           </div>
@@ -460,7 +528,14 @@ function DateEditor({
   const q = query.trim().toLowerCase();
   return (
     <>
-      <OptionSearch label={def.label} onBack={onBack} query={query} onQuery={setQuery} />
+      <EditorHead label={def.label} onBack={onBack}>
+        <EditorInput
+          ariaLabel="Search options"
+          placeholder="Filter to…"
+          value={query}
+          onChange={setQuery}
+        />
+      </EditorHead>
       <div className="wgi-editor-body">
         <TickRow
           label={def.anyLabel}
@@ -470,19 +545,20 @@ function DateEditor({
             setParam(def.key, null);
           }}
         />
-        {presets.flatMap((preset) => {
-          if (!preset.label.toLowerCase().includes(q)) return [];
-          return (
-            <TickRow
-              key={preset.id}
-              label={preset.label}
-              checked={range !== null && matchesPreset(preset, range, nowMs)}
-              onClick={() => {
-                setParam(def.key, def.encode(preset.range));
-              }}
-            />
-          );
-        })}
+        {presets.flatMap((preset) =>
+          preset.label.toLowerCase().includes(q)
+            ? [
+                <TickRow
+                  key={preset.id}
+                  label={preset.label}
+                  checked={range !== null && matchesPreset(preset, range, nowMs)}
+                  onClick={() => {
+                    setParam(def.key, def.encode(preset.range));
+                  }}
+                />,
+              ]
+            : [],
+        )}
         <TickRow
           label="Custom range"
           checked={isCustomRange}
@@ -506,7 +582,7 @@ function TextEditor({
   def: TextFilterParam;
   raw: string | null;
   setParam: SetParam;
-  onBack: (() => void) | undefined;
+  onBack?: () => void;
 }>) {
   const [draft, setDraft] = useState(() => (raw === null ? "" : (def.decode(raw) ?? "")));
   const timer = useRef<number | null>(null);
@@ -534,7 +610,9 @@ function TextEditor({
           }}
         />
       </EditorHead>
-      <p className="wgi-editor-hint">{def.hint}</p>
+      <p className="border-t border-line px-[0.9rem] py-(--ps-2) text-(length:--pt-2xs) text-muted-ink">
+        {def.hint}
+      </p>
     </>
   );
 }

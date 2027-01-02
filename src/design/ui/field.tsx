@@ -16,7 +16,10 @@ import { cn } from "cn";
 import type { ComponentProps } from "react";
 
 import { classed } from "./classed";
-import { labelRecipe } from "./label-recipe";
+
+/** Shared label typography for `Label` and `FieldLabel`. */
+export const labelRecipe =
+  "flex items-center gap-2 text-sm leading-none font-semibold text-ink select-none peer-disabled:cursor-not-allowed peer-disabled:opacity-50";
 
 /*
  * The ui-sdk Field in the portal's type. A control inside a `Field` takes its

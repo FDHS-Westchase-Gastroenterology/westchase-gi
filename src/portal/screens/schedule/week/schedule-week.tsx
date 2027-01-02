@@ -2,9 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
+import type { PointerEvent } from "react";
 
 import { ChevronDown } from "@/design/icons";
 import { createPopoverController, createTooltipController } from "@/design/ui/controllers";
+import type { VirtualAnchor } from "@/design/ui/controllers";
 import { Tooltip, TooltipContent } from "@/design/ui/tooltip";
 import { rememberWeekProvider } from "@/domains/scheduling/actions";
 import { weekHref } from "@/portal/parts/shell/schedule-links";
@@ -20,13 +22,30 @@ import {
   usePendingSection,
 } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 
-import { createLevelAnchor } from "./level-anchor";
 import { WeekGrid } from "./week-grid";
 import type { Grid, TipPayload } from "./week-grid";
 import { WeekProviderMenu } from "./week-provider-menu";
 
 import "./schedule-week.css";
 import "@/portal/screens/schedule/schedule.css";
+
+function createLevelAnchor() {
+  let element: Element | null = null;
+  let top = 0;
+  const anchor: VirtualAnchor = {
+    getBoundingClientRect: () => {
+      const rect = element?.getBoundingClientRect() ?? new DOMRect();
+      return new DOMRect(rect.left, top, rect.width, 0);
+    },
+  };
+  return {
+    anchor,
+    follow: (event: PointerEvent<HTMLElement>) => {
+      element = event.currentTarget;
+      top = event.clientY;
+    },
+  };
+}
 
 /* The Schedule's week view (issue #345; Figma Ypf9ohpRcGWF5C9T9bSvWW,
    section 08, W1–W2 and H2–H8): one provider's week, or up to three
@@ -63,7 +82,7 @@ export function ScheduleEmpty() {
   return (
     <section className="wgi-schedule">
       <h1 className="wgi-schedule-title">Schedule</h1>
-      <p className="wgi-schedule-message">No providers yet.</p>
+      <p className="py-12 text-center text-wgi-muted">No providers yet.</p>
     </section>
   );
 }
@@ -87,7 +106,7 @@ export function ScheduleWeekView({
       <WeekHeader view={view} catalog={catalog} titleId={titleId} />
       <WeekGrid grid={grid} />
       <Tooltip controller={tip}>
-        <TooltipContent<TipPayload> side="top" className="wgi-week-tip">
+        <TooltipContent<TipPayload> side="top" className="pointer-events-none">
           {tipLines}
         </TooltipContent>
       </Tooltip>
@@ -102,7 +121,11 @@ export function ScheduleWeekView({
           setBandSide(band.getPayload()?.side ?? "bottom");
         }}
       >
-        <TooltipContent<TipPayload> anchor={level.anchor} side={bandSide} className="wgi-week-tip">
+        <TooltipContent<TipPayload>
+          anchor={level.anchor}
+          side={bandSide}
+          className="pointer-events-none"
+        >
           {tipLines}
         </TooltipContent>
       </Tooltip>
@@ -123,7 +146,7 @@ function WeekHeader({
   return (
     <header className="wgi-schedule-head">
       <div className="wgi-schedule-nav wgi-week-nav">
-        <div className="wgi-week-heading">
+        <div className="flex flex-col gap-1.5 pt-1">
           <h1 id={titleId} className="wgi-schedule-title">
             <WeekProviderMenu
               view={view}
@@ -137,13 +160,17 @@ function WeekHeader({
               }}
             >
               {view.title}
-              <ChevronDown width={24} height={24} className="wgi-week-trigger-chevron" />
+              <ChevronDown width={24} height={24} className="flex-none text-wgi-muted" />
             </WeekProviderMenu>
           </h1>
-          {view.subtitle === null ? null : <p className="wgi-week-subtitle">{view.subtitle}</p>}
+          {view.subtitle === null ? null : (
+            <p className="text-[0.9375rem] leading-normal text-wgi-muted">{view.subtitle}</p>
+          )}
         </div>
-        <div className="wgi-week-controls">
-          <p className="wgi-week-range">{view.range}</p>
+        <div className="flex h-12 items-center gap-3">
+          <p className="text-[1.125rem] font-semibold whitespace-nowrap text-wgi-muted">
+            {view.range}
+          </p>
           <ScheduleDateNav targets={view.targets} unit="week" />
         </div>
       </div>

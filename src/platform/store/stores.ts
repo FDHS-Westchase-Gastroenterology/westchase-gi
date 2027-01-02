@@ -1,7 +1,6 @@
 import "server-only";
 
-import { requiredSetting, standInFor } from "@/platform/medplum/settings";
-import { localFixturesEnabled } from "@/platform/session/dev-sign-in";
+import { localFixturesEnabled, requiredSetting, standInFor } from "@/platform/medplum/settings";
 
 import { dynamoClient, dynamoTable } from "./dynamo-table";
 import { memoryTable } from "./memory-table";

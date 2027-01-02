@@ -22,9 +22,9 @@ import { idFrom } from "@/platform/medplum/fhir";
 import { datesBetween, dayEnd, dayStart } from "@/platform/time/practice-clock";
 import { addDays } from "@/platform/time/week-calendar";
 
-import { find, inUse, preview } from "./change";
+import { find, inUse, preview, reviewHoursChange } from "./change";
 import type { Applied, CommandOf, Moved, SettingsState, Settled } from "./change";
-import { conflictsFrom, isExpected, strandedBy } from "./impact";
+import { conflictsFrom, futureConflicts, isExpected, strandedBy } from "./impact";
 import { applyProvider } from "./provider-changes";
 import { currentAt, endedBefore, fittedTo } from "./weekly-hours";
 
@@ -118,12 +118,11 @@ export async function saveOfficeDetails(
     );
   });
   const conflicts = await conflictsFrom(reader, practice, stranded);
-  if (command.dryRun) {
-    return preview("location", current.id, current.detailsVersion, { conflicts, adjusted });
-  }
-  if (conflicts.length > 0 && !command.keepBooked) {
-    return inUse({ conflicts, adjusted });
-  }
+  const stopped = reviewHoursChange("location", current.id, current.detailsVersion, command, {
+    conflicts,
+    adjusted,
+  });
+  if (stopped !== null) return stopped;
   const next = { name, street, city, region, postal, mapsQuery, hours: days };
   return {
     ...applyOffice(state, current, next),
@@ -144,12 +143,10 @@ export async function setOfficeActive(
 
   const others = practice.offices.filter(({ id, active }) => active && id !== current.id);
   if (current.active && others.length === 0) return refuse("last_location");
-  const from = now.getTime();
-  const visits = await readVisits(reader, { from }, { location: `Location/${current.id}` });
-  const ahead = visits.filter((visit) => isExpected(visit) && Date.parse(visit.endsAt) > from);
-  if (ahead.length > 0) {
-    return inUse({ conflicts: await conflictsFrom(reader, practice, ahead) });
-  }
+  const conflicts = await futureConflicts(reader, practice, now.getTime(), {
+    location: `Location/${current.id}`,
+  });
+  if (conflicts.length > 0) return inUse({ conflicts });
   // Every provider's hours here end yesterday; their other offices keep theirs.
   const isCurrent = currentAt(current.id, today);
   const shifts = inOrder(practice.providers).flatMap((provider): Shift[] => {

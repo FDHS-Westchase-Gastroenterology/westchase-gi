@@ -30,10 +30,9 @@ import { dayStart } from "@/platform/time/practice-clock";
 import {
   always,
   anyService,
-  forService,
-  schedulingParameters,
+  forServices,
   serviceIn,
-  serviceType,
+  serviceTypes,
   timezone,
   weekly,
 } from "./scheduling-parameters";
@@ -129,15 +128,11 @@ function toCalendar(
     resourceType: "Schedule",
     active: provider.active && provider.bookable,
     ...usedFor("calendar"),
-    ...(services.length === 0
-      ? {}
-      : { serviceType: services.map((service) => serviceType(service)) }),
+    ...serviceTypes(services),
     actor: [refTo("Practitioner", providerId)],
     extension: [
       ...withoutParameters(current, providerFields.names),
-      ...(services.length === 0
-        ? []
-        : [schedulingParameters([...services.map((service) => forService(service)), always])]),
+      ...forServices(services, [always]),
       ...providerFields.write(provider),
     ],
   };
@@ -165,9 +160,7 @@ function toPeriod(
     resourceType: "Schedule",
     active: true,
     ...usedFor("hours"),
-    ...(services.length === 0
-      ? {}
-      : { serviceType: services.map((service) => serviceType(service)) }),
+    ...serviceTypes(services),
     actor: [refTo("Practitioner", providerId)],
     planningHorizon: {
       start: new Date(dayStart(from)).toISOString(),
@@ -175,17 +168,12 @@ function toPeriod(
     },
     extension: [
       ...withoutParameters(current, []),
-      ...offices.flatMap((officeId) => {
-        const offered = services.filter((service) => service.officeId === officeId);
-        return offered.length === 0
-          ? []
-          : [
-              schedulingParameters([
-                ...offered.map((service) => forService(service)),
-                weekly(rows.filter((row) => row.officeId === officeId)),
-              ]),
-            ];
-      }),
+      ...offices.flatMap((officeId) =>
+        forServices(
+          services.filter((service) => service.officeId === officeId),
+          [weekly(rows.filter((row) => row.officeId === officeId))],
+        ),
+      ),
     ],
   };
 }

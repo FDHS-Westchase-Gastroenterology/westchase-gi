@@ -9,48 +9,19 @@ import type { ComponentProps, FocusEvent, ReactElement, ReactNode, RefObject } f
 
 import { useMediaQuery } from "@/design/use-media-query";
 
+import { classedTag } from "./classed";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
-/*
- * A sidebar: the portal's persistent index of destinations, which folds to a
- * rail of icons when the window narrows and lays itself back over the canvas
- * from the sidebar button.
- *
- * - Icon mode follows a media query (`iconQuery`), not a stored preference:
- *   inside it the sidebar is collapsed until the trigger opens it, and the
- *   open sidebar lies over the canvas rather than pushing it. Escape, a
- *   press outside, focus leaving it or a change of `location` (the page)
- *   collapses it. Opening moves focus to the current destination (else the
- *   first); collapsing by Escape, an outside press or a move to another
- *   page returns focus to the trigger. Focus that leaves on its own stays
- *   where it went.
- * - The provider renders no wrapper: the shell already lays out the
- *   sidebar beside its stage.
- * - No paint. Utilities would outrank the shell's layered CSS, so the
- *   sidebar's frame, rail and links are drawn in portal-workbench.css on the
- *   navy `--sidebar-*` bridge, from the parts' data attributes (data-state,
- *   data-collapsible, data-sidebar, data-active).
- * - SidebarRail, the edge that opens or collapses it under a pointer, is
- *   inside the sidebar's edge rather than straddling it (the sidebar clips
- *   its overflow) and hidden from assistive technology.
- * - Navigation stays links: SidebarMenuButton renders whatever `render`
- *   names (a Next Link with aria-current), and its tooltip names it only
- *   while the sidebar is collapsed to icons.
- *
- * The open/collapse transition belongs to the shell's CSS; `data-instant`
- * marks an open or collapse that came from the keyboard, so it moves at once.
- */
+/* Collapsible portal sidebar: folds to an icon rail inside `iconQuery`, overlays the canvas when
+   opened, and restores focus to the trigger on Escape / outside press / route change. */
 
 type CloseReason = "blur" | "escape" | "outside" | "toggle";
 
 interface SidebarContextValue {
   readonly state: "collapsed" | "expanded";
-  /** Icon mode is in force: the sidebar is a rail, or lies over the canvas from it. */
   readonly iconMode: boolean;
   readonly open: boolean;
-  /** The last open or collapse came from the keyboard. */
   readonly instant: boolean;
-  /** Opens or collapses the sidebar; `byKey` skips the transition. */
   readonly toggleSidebar: (byKey: boolean) => void;
   readonly close: (reason: CloseReason, byKey: boolean) => void;
   readonly closedBy: RefObject<CloseReason | null>;
@@ -69,16 +40,8 @@ function SidebarProvider({
   iconQuery,
   location,
   children,
-}: Readonly<{
-  /** The media query inside which the sidebar folds to its icon rail. */
-  iconQuery: string;
-  /** The current page: a change collapses an open sidebar. */
-  location: string;
-  children: ReactNode;
-}>) {
+}: Readonly<{ iconQuery: string; location: string; children: ReactNode }>) {
   const iconMode = useMediaQuery(iconQuery);
-  /* The page the sidebar was opened on: a move to another page collapses
-     it without an effect. */
   const [openOn, setOpenOn] = useState<string | null>(null);
   const [instant, setInstant] = useState(false);
   const closedBy = useRef<CloseReason | null>(null);
@@ -110,7 +73,6 @@ function SidebarProvider({
   return <SidebarContext value={value}>{children}</SidebarContext>;
 }
 
-/** The current destination on screen, else the first, inside the sidebar. */
 function firstStop(sidebar: HTMLElement): HTMLElement | undefined {
   const shown = [...sidebar.querySelectorAll<HTMLElement>('[data-sidebar="menu-button"]')].filter(
     (button) => button.checkVisibility(),
@@ -118,16 +80,8 @@ function firstStop(sidebar: HTMLElement): HTMLElement | undefined {
   return shown.find((button) => button.hasAttribute("data-active")) ?? shown.at(0);
 }
 
-/** Focus has nowhere of its own: it sits on the body or inside the sidebar. */
-function focusIsAdrift(sidebar: HTMLElement): boolean {
-  const active = document.activeElement;
-  return active === null || active === document.body || sidebar.contains(active);
-}
-
-/* Moves focus in as the sidebar opens, and back to the trigger as it
-   collapses, unless focus left on its own. */
-function useSidebarFocus(sidebar: RefObject<HTMLElement | null>) {
-  const { open, closedBy, triggerRef } = useSidebar();
+function useSidebarBehavior(sidebar: RefObject<HTMLElement | null>) {
+  const { open, close, closedBy, triggerRef } = useSidebar();
   const wasOpen = useRef(open);
 
   useEffect(() => {
@@ -136,15 +90,11 @@ function useSidebarFocus(sidebar: RefObject<HTMLElement | null>) {
     wasOpen.current = open;
     const reason = closedBy.current;
     closedBy.current = null;
-    if (open) {
-      firstStop(element)?.focus({ preventScroll: true });
-    } else if (reason !== "blur" && focusIsAdrift(element)) {
-      triggerRef.current?.focus({ preventScroll: true });
-    }
+    const active = document.activeElement;
+    const focusAdrift = active === null || active === document.body || element.contains(active);
+    if (open) firstStop(element)?.focus({ preventScroll: true });
+    else if (reason !== "blur" && focusAdrift) triggerRef.current?.focus({ preventScroll: true });
     if (open || reason !== "outside") return undefined;
-
-    /* The press can move focus to the body after collapse. Only the closed
-       sidebar should restore it, and only if no other control took focus. */
     const timer = window.setTimeout(() => {
       if (document.activeElement === document.body) {
         triggerRef.current?.focus({ preventScroll: true });
@@ -154,26 +104,18 @@ function useSidebarFocus(sidebar: RefObject<HTMLElement | null>) {
       window.clearTimeout(timer);
     };
   }, [open, sidebar, closedBy, triggerRef]);
-}
-
-/* While open: Escape and a press outside collapse it. A press on nothing
-   focusable leaves focus on the body once the press lands, so the trigger
-   takes it back then. */
-function useSidebarDismissal(sidebar: RefObject<HTMLElement | null>) {
-  const { open, close } = useSidebar();
 
   useEffect(() => {
     if (!open) return undefined;
-    function onKeyDown(event: KeyboardEvent) {
+    const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) close("escape", true);
-    }
-    function onPointerDown(event: PointerEvent) {
-      const element = sidebar.current;
-      if (element === null || !(event.target instanceof Node) || element.contains(event.target)) {
-        return;
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const current = sidebar.current;
+      if (current !== null && event.target instanceof Node && !current.contains(event.target)) {
+        close("outside", false);
       }
-      close("outside", false);
-    }
+    };
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown);
     return () => {
@@ -186,8 +128,7 @@ function useSidebarDismissal(sidebar: RefObject<HTMLElement | null>) {
 function Sidebar({ className, onBlur, ...props }: ComponentProps<"aside">) {
   const { state, open, iconMode, instant, close } = useSidebar();
   const sidebar = useRef<HTMLElement>(null);
-  useSidebarFocus(sidebar);
-  useSidebarDismissal(sidebar);
+  useSidebarBehavior(sidebar);
 
   return (
     <aside
@@ -210,7 +151,6 @@ function Sidebar({ className, onBlur, ...props }: ComponentProps<"aside">) {
   );
 }
 
-/** Names a control beside it while the sidebar is collapsed to icons. */
 function SidebarTooltip({ label, trigger }: Readonly<{ label: string; trigger: ReactElement }>) {
   const { state } = useSidebar();
   return (
@@ -240,19 +180,18 @@ function SidebarTrigger({
       className={cn(className)}
       onClick={(event) => {
         onClick?.(event);
-        /* A click with no pointer press behind it is Return or Space. */
         toggleSidebar(event.detail === 0);
       }}
       {...props}
     />
   );
-  if (tooltip === undefined) return button;
-  return <SidebarTooltip label={tooltip} trigger={<TooltipTrigger render={button} />} />;
+  return tooltip === undefined ? (
+    button
+  ) : (
+    <SidebarTooltip label={tooltip} trigger={<TooltipTrigger render={button} />} />
+  );
 }
 
-/** The sidebar's edge: a pointer target that opens or collapses it, in icon
-    mode only. Hidden from assistive technology, where the trigger already
-    does the same. */
 function SidebarRail({ className, ...props }: ComponentProps<"button">) {
   const { iconMode, open, toggleSidebar } = useSidebar();
   if (!iconMode) return null;
@@ -278,20 +217,11 @@ function SidebarRail({ className, ...props }: ComponentProps<"button">) {
   );
 }
 
-function SidebarMenu({ className, ...props }: ComponentProps<"ul">) {
-  return <ul data-slot="sidebar-menu" data-sidebar="menu" className={cn(className)} {...props} />;
-}
-
-function SidebarMenuItem({ className, ...props }: ComponentProps<"li">) {
-  return (
-    <li
-      data-slot="sidebar-menu-item"
-      data-sidebar="menu-item"
-      className={cn(className)}
-      {...props}
-    />
-  );
-}
+const SidebarMenu = classedTag("ul", "sidebar-menu", undefined, { "data-sidebar": "menu" });
+const SidebarMenuItem = classedTag("li", "sidebar-menu-item", undefined, {
+  "data-sidebar": "menu-item",
+});
+const SidebarGroup = classedTag("div", "sidebar-group", undefined, { "data-sidebar": "group" });
 
 function SidebarMenuButton({
   render,
@@ -303,7 +233,6 @@ function SidebarMenuButton({
   className?: string;
   render?: ReactElement;
   isActive?: boolean;
-  /** The destination's name, shown beside it while the sidebar is collapsed. */
   tooltip?: string;
 }) {
   const element = renderElement(
@@ -317,15 +246,10 @@ function SidebarMenuButton({
     },
     render,
   );
-  if (tooltip === undefined) return element;
-  /* The element carries its own `type`: a trigger given `type="submit"` still
-     renders `type="button"`, and Sign out would never submit. */
-  return <SidebarTooltip label={tooltip} trigger={<TooltipTrigger render={element} />} />;
-}
-
-function SidebarGroup({ className, ...props }: ComponentProps<"div">) {
-  return (
-    <div data-slot="sidebar-group" data-sidebar="group" className={cn(className)} {...props} />
+  return tooltip === undefined ? (
+    element
+  ) : (
+    <SidebarTooltip label={tooltip} trigger={<TooltipTrigger render={element} />} />
   );
 }
 
@@ -337,15 +261,13 @@ function SidebarGroupLabel({ render, ...props }: PartProps<"div">) {
   );
 }
 
-/** A hairline in the sidebar's border token. */
 function SidebarSeparator({ className, ...props }: ComponentProps<typeof Separator>) {
   return (
     <Separator
       data-slot="sidebar-separator"
       data-sidebar="separator"
       className={cn(
-        "shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-px data-[orientation=vertical]:self-stretch",
-        "w-auto bg-sidebar-border",
+        "w-auto shrink-0 bg-sidebar-border data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-px data-[orientation=vertical]:self-stretch",
         className,
       )}
       {...props}

@@ -1,58 +1,30 @@
 /* Deterministic randomness and America/New_York clock helpers shared by the demo generator.
    The same seed and reference time always produce the same dataset. */
+import {
+  addDays,
+  DAY_MS,
+  HOUR_MS,
+  instantAt,
+  MINUTE_MS,
+  wallTime,
+  weekdayOf,
+} from "@/platform/time/practice-clock";
+import { PRACTICE_TIME_ZONE } from "@/platform/time/time";
 
-export const MIN = 60_000;
-export const HOUR = 60 * MIN;
-export const DAY = 24 * HOUR;
-const ZONE = "America/New_York";
-
-const parts = new Intl.DateTimeFormat("en-US", {
-  timeZone: ZONE,
-  hourCycle: "h23",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
-
-function nyParts(ms) {
-  return Object.fromEntries(parts.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
-}
-
-function offsetMinutes(ms) {
-  const p = nyParts(ms);
-  return (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - ms) / MIN;
-}
+export { addDays };
+export const MIN = MINUTE_MS;
+export const HOUR = HOUR_MS;
+export const DAY = DAY_MS;
 
 /** Instant for a clinic-local date and minute of the day. */
-export function ny(date, minute) {
-  const [y, m, d] = date.split("-").map(Number);
-  const guess = Date.UTC(y, m - 1, d, 0, minute);
-  return guess - offsetMinutes(guess - offsetMinutes(guess) * MIN) * MIN;
-}
-
-export function nyDate(ms) {
-  const p = nyParts(ms);
-  return `${p.year}-${p.month}-${p.day}`;
-}
-
-export function nyMinute(ms) {
-  const p = nyParts(ms);
-  return +p.hour * 60 + +p.minute;
-}
+export const ny = instantAt;
+export const nyDate = (ms) => wallTime(ms).date;
+export const nyMinute = (ms) => wallTime(ms).minute;
+export const weekday = weekdayOf;
 
 /** Whole-second ISO timestamp, the precision the portal writes. */
 export const iso = (ms) =>
   new Date(Math.round(ms / 1000) * 1000).toISOString().replace(".000Z", "+00:00");
-
-export function addDays(date, n) {
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
-}
-
-export const weekday = (date) => new Date(`${date}T12:00:00Z`).getUTCDay();
 
 export const daysBetween = (a, b) =>
   Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / DAY);
@@ -65,7 +37,7 @@ export function clockLabel(ms) {
 
 export const dayLabel = (ms) =>
   new Date(ms).toLocaleDateString("en-US", {
-    timeZone: ZONE,
+    timeZone: PRACTICE_TIME_ZONE,
     weekday: "short",
     month: "numeric",
     day: "numeric",

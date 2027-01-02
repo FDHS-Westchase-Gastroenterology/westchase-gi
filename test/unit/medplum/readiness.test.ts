@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
 import { credentialNames, forgetServiceTokens } from "@/platform/medplum/clients";
-import { extInstant, extString, isRecord, otherExtensions } from "@/platform/medplum/fhir";
-import { RECORD } from "@/platform/medplum/names";
+import { extInstant, extString } from "@/platform/medplum/fhir";
 import { readiness } from "@/platform/readiness";
 
-import { startMedplum } from "../../support/medplum";
+import { dropped, markRevision, startMedplum } from "../../support/medplum";
 import type { TestMedplum } from "../../support/medplum";
+import { preserveEnv } from "../../support/process";
 
 let medplum: TestMedplum;
 /** Each look is made later than what an earlier one may still answer for. */
@@ -17,25 +17,21 @@ const lookAgain = async () => {
   clock += 60_000;
   return readiness(clock);
 };
-const before = { ...process.env };
 const errors: string[] = [];
-const report = console.error;
+
+preserveEnv();
 
 beforeEach(async () => {
   Object.assign(process.env, { APP_ENV: "development", SES_FROM: "portal@mock.com" });
   medplum = await startMedplum();
   errors.length = 0;
-  console.error = (...parts: readonly unknown[]) => {
+  mock.method(console, "error", (...parts: readonly unknown[]) => {
     errors.push(parts.join(" "));
-  };
+  });
 });
 
 afterEach(() => {
-  console.error = report;
-  for (const name of Object.keys(process.env)) {
-    if (!(name in before)) Reflect.deleteProperty(process.env, name);
-  }
-  Object.assign(process.env, before);
+  mock.restoreAll();
 });
 
 const WHOLE = {
@@ -47,18 +43,6 @@ const WHOLE = {
   tables: true,
   held: false,
 };
-
-/** Gives the practice revision another value for one of its marks. */
-async function mark(name: string, extension: ReturnType<typeof extString>) {
-  const revision = (await medplum.records.all("Basic")).find((basic) =>
-    isRecord(basic, RECORD.revision),
-  );
-  assert.ok(revision);
-  await medplum.records.update({
-    ...revision,
-    extension: [...otherExtensions(revision, [name]), ...extension],
-  });
-}
 
 void describe("whether the portal is ready", () => {
   void it("is, with its settings, identities, project, definitions and tables", async () => {
@@ -85,18 +69,18 @@ void describe("whether the portal is ready", () => {
   });
 
   void it("is not with the definitions of another version of the app", async () => {
-    await mark("definitions-digest", extString("definitions-digest", "0".repeat(64)));
+    await markRevision(medplum, extString("definitions-digest", "0".repeat(64)));
     assert.deepEqual(await lookAgain(), { ...WHOLE, ready: false, definitions: false });
   });
 
   void it("is while an operator holds writes, and says so", async () => {
-    await mark("writes-held-at", extInstant("writes-held-at", new Date().toISOString()));
+    await markRevision(medplum, extInstant("writes-held-at", new Date().toISOString()));
     assert.deepEqual(await lookAgain(), { ...WHOLE, held: true });
   });
 
   void it("knows nothing of the project while Medplum does not answer", async () => {
     forgetServiceTokens();
-    medplum.interfere(async () => Promise.reject(new TypeError("fetch failed")));
+    medplum.interfere(dropped);
     assert.deepEqual(await lookAgain(), {
       ...WHOLE,
       ready: false,

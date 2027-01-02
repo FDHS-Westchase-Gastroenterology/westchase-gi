@@ -110,6 +110,20 @@ export const preview = (
   refuse: { ok: true, dryRun: true, entity, id, version: String(version), ...found },
 });
 
+/** Stops a dry-run preview or a conflicting hours change unless staff chose to keep booked visits. */
+export const reviewHoursChange = (
+  entity: Applied["entity"],
+  id: string,
+  version: number,
+  command: { readonly dryRun: boolean; readonly keepBooked: boolean },
+  found: Found,
+): Refusal | null =>
+  command.dryRun
+    ? preview(entity, id, version, found)
+    : found.conflicts.length > 0 && !command.keepBooked
+      ? inUse(found)
+      : null;
+
 const exceptionFacts = ({ id, officeId, kind, from, until, reason }: Exception): JsonObject => ({
   id,
   locationId: officeId,

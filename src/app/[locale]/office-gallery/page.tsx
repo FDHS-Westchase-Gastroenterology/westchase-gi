@@ -6,12 +6,20 @@ import { site } from "@/domains/practice/site";
 import { LocationCards } from "@/site/components/locations/LocationCards";
 import { PageHero } from "@/site/components/patterns/PageHero";
 import { Reveal } from "@/site/components/patterns/Reveal";
-import { revealDelay } from "@/site/components/patterns/reveal-delay";
 import { TextBand } from "@/site/components/patterns/TextBand";
 import { metadataFor, readPage } from "@/site/content/localized-page";
 import type { PageProps } from "@/site/content/localized-page";
 
 export const generateMetadata = metadataFor("/office-gallery", "gallery");
+
+const PHOTO_LAYOUT = {
+  wide: { className: "sm:col-span-2", sizes: "(min-width: 1216px) 72rem, 100vw" },
+  standard: { className: undefined, sizes: "(min-width: 640px) 50vw, 100vw" },
+  portrait: {
+    className: "mx-auto w-full max-w-3xl sm:col-span-2",
+    sizes: "(min-width: 768px) 48rem, 100vw",
+  },
+} as const;
 
 export default async function GalleryPage({ params }: Readonly<PageProps>) {
   const { locale, dict } = await readPage(params);
@@ -49,7 +57,7 @@ export default async function GalleryPage({ params }: Readonly<PageProps>) {
       alt: t.photos.decoratedLobby,
       layout: "portrait",
     },
-  ];
+  ] as const;
 
   return (
     <>
@@ -57,34 +65,21 @@ export default async function GalleryPage({ params }: Readonly<PageProps>) {
 
       <section className="section">
         <div className="container-x grid gap-5 sm:grid-cols-2">
-          {photos.map((photo, i) => (
-            <Reveal
-              key={photo.src}
-              delay={revealDelay(i % 2)}
-              className={
-                photo.layout === "wide"
-                  ? "sm:col-span-2"
-                  : photo.layout === "portrait"
-                    ? "mx-auto w-full max-w-3xl sm:col-span-2"
-                    : undefined
-              }
-            >
-              <Image
-                src={photo.src}
-                alt={photo.alt}
-                width={photo.w}
-                height={photo.h}
-                sizes={
-                  photo.layout === "wide"
-                    ? "(min-width: 1216px) 72rem, 100vw"
-                    : photo.layout === "portrait"
-                      ? "(min-width: 768px) 48rem, 100vw"
-                      : "(min-width: 640px) 50vw, 100vw"
-                }
-                className="w-full rounded-[var(--radius-lg)] object-cover shadow-[var(--shadow-soft)]"
-              />
-            </Reveal>
-          ))}
+          {photos.map((photo, i) => {
+            const { className, sizes } = PHOTO_LAYOUT[photo.layout];
+            return (
+              <Reveal key={photo.src} delay={i % 2} className={className}>
+                <Image
+                  src={photo.src}
+                  alt={photo.alt}
+                  width={photo.w}
+                  height={photo.h}
+                  sizes={sizes}
+                  className="w-full rounded-[var(--radius-lg)] object-cover shadow-[var(--shadow-soft)]"
+                />
+              </Reveal>
+            );
+          })}
         </div>
       </section>
 

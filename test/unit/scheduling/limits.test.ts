@@ -4,7 +4,14 @@ import { before, describe, it } from "node:test";
 import { MAX_UPDATES } from "@/platform/medplum/transaction";
 
 import { workweek } from "../../../medplum/seeds/practice";
-import { addProvider, addType, bookEvery, startPractice } from "../../support/practice";
+import {
+  addProvider,
+  addType,
+  bookEvery,
+  setOfficeHours,
+  setProviderHours,
+  startPractice,
+} from "../../support/practice";
 import type { TestPractice } from "../../support/practice";
 
 /* One save changes at most fifty stored records, and one setting can reach every provider and
@@ -32,9 +39,7 @@ void describe("a practice of twelve providers and twelve visit types", () => {
     for (const { id, hoursVersion } of providers) {
       // The same: each save starts from the one before it.
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
-      await practice.change({
-        kind: "set_provider_weekly_hours",
-        id,
+      await setProviderHours(practice, id, {
         expectedVersion: String(hoursVersion),
         startsOn: "2027-06-01",
         hours: workweek(480, 1020).map((day) => ({
@@ -42,8 +47,6 @@ void describe("a practice of twelve providers and twelve visit types", () => {
           locationId: practice.tampaId,
           followsOffice: true,
         })),
-        keepBooked: false,
-        dryRun: false,
       });
     }
     practice.medplum.interfere(async (request, forward) => {
@@ -80,23 +83,7 @@ void describe("a practice of twelve providers and twelve visit types", () => {
   });
 
   void it("moves everyone who follows an office's hours", async () => {
-    const office = (await practice.read()).offices.find(({ id }) => id === practice.tampaId);
-    await fits(async () =>
-      practice.change({
-        kind: "save_location_details",
-        id: practice.tampaId,
-        expectedVersion: String(office?.detailsVersion),
-        name: "Tampa",
-        street: "1 Example Way",
-        city: "Tampa",
-        region: "FL",
-        postal: "33600",
-        mapsQuery: "1 Example Way, Tampa, FL",
-        hours: workweek(540, 960),
-        keepBooked: true,
-        dryRun: false,
-      }),
-    );
+    await fits(async () => setOfficeHours(practice, workweek(540, 960), { keepBooked: true }));
   });
 
   void it("retires an office", async () => {

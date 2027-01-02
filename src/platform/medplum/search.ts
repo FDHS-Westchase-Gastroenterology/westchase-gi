@@ -178,20 +178,39 @@ export class FhirReader {
     return records.at(0) ?? null;
   }
 
+  /** The records matching these values of `param`, queried in batches. */
+  async batched<Type extends ResourceType>(
+    resourceType: Type,
+    values: readonly string[],
+    param: string,
+    extra: SearchParams = {},
+    batchSize = 200,
+  ): Promise<readonly Stored<ResourceOf<Type>>[]> {
+    const unique = [...new Set(values)];
+    const batches: string[][] = [];
+    for (let start = 0; start < unique.length; start += batchSize) {
+      batches.push(unique.slice(start, start + batchSize));
+    }
+    const pages = await Promise.all(
+      batches.map(async (batch) => this.all(resourceType, { ...extra, [param]: batch.join(",") })),
+    );
+    const seen = new Map<string, Stored<ResourceOf<Type>>>();
+    for (const page of pages) {
+      for (const record of page.matches) seen.set(record.id, record);
+    }
+    return [...seen.values()];
+  }
+
   /** The records with these ids, in no particular order; an id without a record is left out. */
   async many<Type extends ResourceType>(
     resourceType: Type,
     ids: readonly string[],
   ): Promise<readonly Stored<ResourceOf<Type>>[]> {
-    const wanted = [...new Set(ids)].filter((id) => /^[A-Za-z0-9.-]{1,64}$/u.test(id));
-    const batches: string[][] = [];
-    for (let start = 0; start < wanted.length; start += 200) {
-      batches.push(wanted.slice(start, start + 200));
-    }
-    const pages = await Promise.all(
-      batches.map(async (batch) => this.all(resourceType, { _id: batch.join(",") })),
+    return this.batched(
+      resourceType,
+      ids.filter((id) => /^[A-Za-z0-9.-]{1,64}$/u.test(id)),
+      "_id",
     );
-    return pages.flatMap((page) => page.matches);
   }
 
   /** The single match of a search that can have only one. Two are an incident, not a choice. */
@@ -202,28 +221,6 @@ export class FhirReader {
     const { matches } = await this.some(resourceType, params, { count: 2 });
     if (matches.length > 1) throw new MedplumFailure("integrity");
     return matches.at(0) ?? null;
-  }
-
-  /**
-   * The version of a record that first carried a mark, or null. The mark is an extension's text; a
-   * later version that something else wrote may still carry it.
-   */
-  async versionWith(
-    reference: string,
-    { url, valueString }: { readonly url: string; readonly valueString: string },
-  ): Promise<string | null> {
-    const [resourceType, id] = reference.split("/");
-    let found: string | null = null;
-    for (const resource of await this.#versions(resourceType, id)) {
-      const marked =
-        "extension" in resource &&
-        resource.extension?.some(
-          (extension) => extension.url === url && extension.valueString === valueString,
-        ) === true;
-      if (marked) found = resource.meta.versionId;
-      else if (found !== null) break;
-    }
-    return found;
   }
 
   /** Every version of a record, newest first; deleted versions carry no content and are skipped. */
@@ -322,4 +319,27 @@ export class FhirReader {
       throw readFailure(error);
     }
   }
+}
+
+/** Slices a newest-first list after a cursor key; returns null when the cursor is unknown. */
+export function paginateBefore<Item>(
+  newest: readonly Item[],
+  keyOf: (item: Item) => string,
+  before: string | null,
+  pageSize: number,
+): {
+  readonly items: readonly Item[];
+  readonly total: number;
+  readonly next: string | null;
+} | null {
+  const seen = before === null ? -1 : newest.findIndex((item) => keyOf(item) === before);
+  if (before !== null && seen === -1) return null;
+  const page = newest.slice(seen + 1, seen + 1 + pageSize);
+  const more = seen + 1 + page.length < newest.length;
+  const last = page.at(-1);
+  return {
+    items: page,
+    total: newest.length,
+    next: more && last !== undefined ? keyOf(last) : null,
+  };
 }

@@ -4,24 +4,16 @@ import { describe, it } from "node:test";
 import { isRecord, stringIn } from "@/platform/medplum/fhir";
 import { RECORD } from "@/platform/medplum/names";
 
-import { runCommandLine } from "../../../medplum/operator/commands";
 import { readSettings } from "../../../medplum/operator/definitions";
 import { deploy, findRevision, grant, openWrites, revoke } from "../../../medplum/operator/deploy";
 import { findDrift } from "../../../medplum/operator/drift";
 import { EXPORT_FOLDER, FORMER } from "../../support/former-practice";
 import { startEmptyServer } from "../../support/medplum";
+import { runOperatorCli as run } from "../../support/operator";
 
 /* The whole cutover as an operator does it: an empty project, the definitions, the importer let in
    for one task, the export tried and moved, the importer sent away, and the portal opened. The
    same test runs on the pinned server. */
-
-const run = async (...args: readonly string[]) => {
-  const lines: string[] = [];
-  const isDone = await runCommandLine(args, (line) => {
-    lines.push(line);
-  });
-  return { isDone, text: lines.join("\n") };
-};
 
 const UNVERIFIED = "an import was begun and not yet found to agree with its export";
 

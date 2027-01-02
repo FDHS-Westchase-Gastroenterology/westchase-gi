@@ -1,18 +1,13 @@
-import { randomUUID } from "node:crypto";
-
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
-import { sendSetupEmail } from "@/domains/staff/server/setup-email";
 import { dropGrant, issueSetupLink, keepGrant } from "@/domains/staff/server/setup-links";
-import { readOpenIntent, saveAccess } from "@/domains/staff/server/staff-command";
-import { toIntent } from "@/domains/staff/server/staff-intent";
-import type { IntentState, StoredIntent } from "@/domains/staff/server/staff-intent";
-import type { SendPortalEmail } from "@/platform/email/email";
+import { readOpenIntent, saveAccess, toIntent } from "@/domains/staff/server/staff-command";
+import type { IntentState, StoredIntent } from "@/domains/staff/server/staff-command";
+import type { DeliveryOutcome, SendPortalEmail } from "@/platform/email/email";
 import { connectAs } from "@/platform/medplum/clients";
-import { answerCommand } from "@/platform/medplum/command";
+import { commitGuarded } from "@/platform/medplum/command";
 import type { AuditDraft, CommandState } from "@/platform/medplum/command";
-import { intentOf } from "@/platform/medplum/command-signature";
 import type { MedplumConnection } from "@/platform/medplum/connection";
 import { logFailure, MedplumFailure } from "@/platform/medplum/failure";
 import { FhirReader } from "@/platform/medplum/search";
@@ -155,37 +150,30 @@ async function record(
   make: (state: CommandState, member: Member) => Made | Promise<Made>,
 ): Promise<Recorded> {
   const action = AUDIT_ACTIONS.AUDIT_EXTERNAL_OUTCOME;
-  return answerCommand(
-    {
-      identity: "account-worker",
-      family: "account-worker",
-      actor: { kind: "service", name: "account-worker" },
-      key: randomUUID(),
-      intent: intentOf(
-        { label: "staff-command" },
-        { id: "account-worker" },
-        { memberId, ...details },
+  return commitGuarded({
+    identity: "account-worker",
+    family: "account-worker",
+    actor: { kind: "service", name: "account-worker" },
+    label: "staff-command",
+    action,
+    input: { memberId, ...details },
+    reply: recordedSchema,
+    allow: (member) => member === null,
+    unavailable: "unavailable",
+    decide: async (state) => {
+      const member = await readMember(state.reader, memberId);
+      if (member === null || (await make(state, member)) === "replaced") {
+        return { refuse: "replaced" };
+      }
+      const audit: AuditDraft = {
         action,
-      ),
-      reply: recordedSchema,
-      allow: (member) => member === null,
-      refusals: { forbidden: "unavailable", conflict: "unavailable" },
-      decide: async (state) => {
-        const member = await readMember(state.reader, memberId);
-        if (member === null || (await make(state, member)) === "replaced") {
-          return { refuse: "replaced" };
-        }
-        const audit: AuditDraft = {
-          action,
-          effect: "U",
-          about: [`Practitioner/${memberId}`],
-          details,
-        };
-        return { answer: "recorded", audit };
-      },
+        effect: "U",
+        about: [`Practitioner/${memberId}`],
+        details,
+      };
+      return { answer: "recorded", audit };
     },
-    { pending: "unavailable", unavailable: "unavailable" },
-  );
+  });
 }
 
 /** Records that a change is over, and gives the person the access it leads to. */
@@ -202,6 +190,45 @@ const finish = async (
     saveAccess(tx, member, accessAfter(member, open, state, now));
     return "write";
   });
+
+/** The email that carries a setup link. It names nobody, because an address can be mistyped. */
+const SETUP_MESSAGE = {
+  invite: {
+    purpose: "staff_invite",
+    subject: "Set up your Westchase GI portal access",
+    before: [
+      "You have been invited to the Westchase GI staff portal.",
+      "Use this one-time link to choose your password:",
+    ],
+    after:
+      "If the link has expired, ask a portal administrator for a new invitation. If you did not expect this invitation, contact the Westchase GI office directly.",
+  },
+  recovery: {
+    purpose: "password_reset",
+    subject: "Reset your Westchase GI portal password",
+    before: [
+      "Someone asked to reset your password for the Westchase GI staff portal.",
+      "Use this one-time link to choose a new one:",
+    ],
+    after:
+      "The link works for one hour. If you did not ask for this, you can ignore this email: your password stays as it is until the link is used. If it keeps happening, tell a portal administrator.",
+  },
+} as const satisfies Record<PasswordAuthFlow, object>;
+
+async function sendSetupEmail(
+  sendEmail: SendPortalEmail,
+  message: Readonly<{ flow: PasswordAuthFlow; to: string; link: string; reference: string }>,
+): Promise<DeliveryOutcome> {
+  const { purpose, subject, before, after } = SETUP_MESSAGE[message.flow];
+  const outcome = await sendEmail({
+    purpose,
+    to: message.to,
+    subject,
+    text: [...before, message.link, after].join("\n\n"),
+    idempotencyKey: `staff-setup/${message.reference}`,
+  });
+  return outcome.status;
+}
 
 /** Emails the link that belongs to a finished change, and records what became of that. */
 async function mailLink(

@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import type { PointerEvent } from "react";
 
-import type { PopoverController, TooltipController } from "@/design/ui/controllers";
+import type { PopoverController, TooltipController, VirtualAnchor } from "@/design/ui/controllers";
 import { PopoverTrigger } from "@/design/ui/popover";
 import { TooltipTrigger } from "@/design/ui/tooltip";
 import { rememberWeekProvider } from "@/domains/scheduling/actions";
@@ -10,20 +11,18 @@ import { dayTitle } from "@/platform/time/week-calendar";
 import { dayHref, weekHref } from "@/portal/parts/shell/schedule-links";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
 import type { WeekCardPayload } from "@/portal/screens/schedule/appointments/week-cards";
+import { CountLabel, HourMarks } from "@/portal/screens/schedule/grid/grid-parts";
 import type {
   ScheduleWeek,
   WeekAppointmentCell,
   WeekCell,
   WeekColumn,
   WeekLane,
-  WeekOpenCell,
 } from "@/portal/screens/schedule/grid/schedule-week-model";
-import { nowOffset } from "@/portal/screens/schedule/grid/week-hours";
+import { cellKey, cssVars as place, nowOffset } from "@/portal/screens/schedule/grid/week-hours";
 import { useMinuteClock } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 import type { CssVars } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 import { useOpenRecordVisits } from "@/portal/screens/schedule/search/schedule-people";
-
-import type { createLevelAnchor } from "./level-anchor";
 
 import "@/portal/screens/schedule/schedule.css";
 import "./schedule-week.css";
@@ -48,12 +47,11 @@ export interface Grid {
   readonly baseId: string;
   readonly tip: TooltipController<TipPayload>;
   readonly band: TooltipController<TipPayload>;
-  readonly level: ReturnType<typeof createLevelAnchor>;
+  readonly level: {
+    readonly anchor: VirtualAnchor;
+    readonly follow: (event: PointerEvent<HTMLElement>) => void;
+  };
   readonly card: PopoverController<WeekCardPayload>;
-}
-
-function place(values: Readonly<Record<`--${string}`, number>>): CssVars {
-  return { ...values };
 }
 
 /* ---- The grid: the hour gutter, then a column per day ---- */
@@ -78,15 +76,7 @@ export function WeekGrid({ grid }: Readonly<{ grid: Grid }>) {
         <div className="wgi-week-gutter" aria-hidden="true">
           <div className="wgi-week-gutter-head" />
           <div className="wgi-week-gutter-body">
-            {view.hours.map((hour) => (
-              <span
-                key={hour.minute}
-                className="wgi-week-hour"
-                style={place({ "--top": hour.minute })}
-              >
-                {hour.label}
-              </span>
-            ))}
+            <HourMarks hours={view.hours} className="wgi-week-hour" />
           </div>
         </div>
         {view.columns.map((column, index) =>
@@ -114,7 +104,10 @@ function WeekStrip({
       onPointerMove={grid.level.follow}
       render={<div role="group" aria-label={column.label} className="wgi-week-strip" />}
     >
-      <span className="wgi-week-strip-day" aria-hidden="true">
+      <span
+        className="absolute inset-x-0 top-1 text-center text-[0.6875rem] leading-[13px] text-wgi-muted"
+        aria-hidden="true"
+      >
         {column.weekday}
         <br />
         {column.day}
@@ -149,16 +142,10 @@ function WeekDay({
           <span className="wgi-week-day-number">{column.day}</span>
         </Link>
         <p className="wgi-week-day-count" aria-hidden="true">
-          {column.count === null ? null : column.count.value === null ? (
-            <b>{column.count.word}</b>
-          ) : (
-            <>
-              <b>{column.count.value}</b> {column.count.word}
-            </>
-          )}
+          <CountLabel count={column.count} />
         </p>
         {view.compare ? (
-          <div className="wgi-week-lane-labels">
+          <div className="mt-auto -mr-1 mb-[7px] -ml-[5px] grid grid-cols-[repeat(var(--lanes),minmax(0,1fr))]">
             {column.lanes.map((lane) => (
               <LaneLabel key={lane.providerId} grid={grid} lane={lane} />
             ))}
@@ -202,11 +189,7 @@ function WeekDay({
             )
           : null}
         {column.cells.map((cell) => (
-          <WeekCellTrigger
-            key={cell.kind === "appointment" ? cell.id : cell.key}
-            grid={grid}
-            cell={cell}
-          />
+          <WeekCellTrigger key={cellKey(cell)} grid={grid} cell={cell} />
         ))}
         {nowTop === null ? null : (
           <span className="wgi-week-now" aria-hidden="true" style={place({ "--top": nowTop })} />
@@ -243,7 +226,7 @@ function LaneLabel({ grid, lane }: Readonly<{ grid: Grid; lane: WeekLane }>) {
 function WeekCellTrigger({ grid, cell }: Readonly<{ grid: Grid; cell: WeekCell }>) {
   const recordOpen = useOpenRecordVisits();
   const shared = {
-    id: `${grid.baseId}-${cell.kind === "appointment" ? cell.id : cell.key}`,
+    id: `${grid.baseId}-${cellKey(cell)}`,
     controller: grid.card,
     payload:
       cell.kind === "appointment"
@@ -252,12 +235,15 @@ function WeekCellTrigger({ grid, cell }: Readonly<{ grid: Grid; cell: WeekCell }
     "aria-label": cell.label,
     style: place({ "--top": cell.top, "--height": cell.height, "--lane": cell.lane }),
   };
-  if (cell.kind === "open")
+  if (cell.kind === "open") {
     return (
       <PopoverTrigger {...shared} className="wgi-week-open">
-        <OpenBody cell={cell} />
+        <span className="wgi-week-open-disc" aria-hidden="true" />
+        <span className="wgi-week-open-word">Open {cell.time.replace(/\s?[AP]M$/u, "")}</span>
+        <span className="wgi-week-open-book">Book {cell.time}</span>
       </PopoverTrigger>
     );
+  }
   const attrs = {
     ...shared,
     className: "wgi-week-cell",
@@ -297,7 +283,7 @@ function AppointmentBody({
         </span>
         {compare ? null : (
           <span className="wgi-week-cell-type">
-            <TypeIcon icon={cell.icon} className="wgi-week-cell-icon" />
+            <TypeIcon icon={cell.icon} className="size-[0.6875rem]" />
             {cell.type}
           </span>
         )}
@@ -307,16 +293,6 @@ function AppointmentBody({
           {cell.status}
         </span>
       )}
-    </>
-  );
-}
-
-function OpenBody({ cell }: Readonly<{ cell: WeekOpenCell }>) {
-  return (
-    <>
-      <span className="wgi-week-open-disc" aria-hidden="true" />
-      <span className="wgi-week-open-word">Open {cell.time.replace(/\s?[AP]M$/u, "")}</span>
-      <span className="wgi-week-open-book">Book {cell.time}</span>
     </>
   );
 }

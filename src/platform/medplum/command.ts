@@ -14,21 +14,14 @@ import type { OperationLedger } from "@/platform/store/operations";
 
 import { connectAs } from "./clients";
 import type { Connect, Identity } from "./clients";
-import { matchesSignature, signIntent } from "./command-signature";
+import { intentOf, matchesSignature, signIntent } from "./command-signature";
 import type { CommandIntent, CommandSignature } from "./command-signature";
 import type { MedplumConnection } from "./connection";
-import { isOutage, logFailure, MedplumFailure, readFailure } from "./failure";
+import { isOutage, logFailure, MedplumFailure } from "./failure";
 import { codeable, extString, otherExtensions, refTo, withExtensions } from "./fhir";
 import type { AuditEventEntity, Basic, Stored } from "./fhir";
 import { extensionUrl, IDENTIFIER, SYSTEM } from "./names";
-import {
-  answerOf,
-  fromReceipt,
-  receiptName,
-  recordedAnswer,
-  toReceipt,
-  versionedReferences,
-} from "./receipt";
+import { answerOf, fromReceipt, receiptName, recordedAnswer, toReceipt } from "./receipt";
 import type { Receipt } from "./receipt";
 import { assertWritable, readRevision } from "./revision";
 import { FhirReader, token } from "./search";
@@ -162,22 +155,6 @@ export async function readChange(reader: FhirReader, changeId: string): Promise<
   return found === null ? null : fromReceipt(found);
 }
 
-/** The version a change gave each record its answer names, found by the mark the change left. */
-async function versionsFrom(
-  reader: FhirReader,
-  receipt: Receipt,
-): Promise<ReadonlyMap<string, string>> {
-  const url = extensionUrl("change");
-  const versions = await Promise.all(
-    versionedReferences(receipt).map(async (reference): Promise<readonly [string, string]> => {
-      const version = await reader.versionWith(reference, { url, valueString: receipt.changeId });
-      if (version === null) throw new MedplumFailure("integrity");
-      return [reference, version];
-    }),
-  );
-  return new Map(versions);
-}
-
 /** The event a change leaves for the activity log and for whoever asks who did what. */
 export const toAuditEvent = ({
   audit,
@@ -285,8 +262,7 @@ async function attempt<Answer>({
     }
     const lost = await command.recheck?.({ reader, member });
     if (lost !== undefined && lost !== null) return { kind: "refused", answer: lost, revision };
-    const answer = recordedAnswer(prior, await versionsFrom(reader, prior));
-    return { kind: "answered", answer: reply.parse(answer) };
+    return { kind: "answered", answer: reply.parse(recordedAnswer(prior)) };
   }
 
   assertWritable(revision);
@@ -494,27 +470,56 @@ export async function answerWithCode<Answer>(
   );
 }
 
+/** A server-keyed guarded command: fresh UUID key, derived intent, and default unavailable reply. */
+interface GuardedCommand<Answer> {
+  readonly identity: Identity;
+  readonly reads?: Identity;
+  readonly family: string;
+  readonly actor: CommandActor;
+  readonly label: `${string}-command`;
+  readonly action?: string;
+  readonly input: JsonObject;
+  /** Overrides the actor id inside the signed intent when a service acts on a staff subject. */
+  readonly intentSubject?: string;
+  readonly reply: z.ZodType<Answer>;
+  readonly allow: (member: Member | null) => boolean;
+  readonly unavailable: NoInfer<Answer>;
+  readonly forbidden?: NoInfer<Answer>;
+  readonly pending?: NoInfer<Answer>;
+  readonly decide: (state: CommandState) => Promise<Decision<NoInfer<Answer>>>;
+}
+
+/** Runs a server-keyed guarded command with atomic revision guard, receipt, and audit event. */
+export async function commitGuarded<Answer>(
+  {
+    label,
+    action,
+    input,
+    intentSubject,
+    unavailable,
+    forbidden = unavailable,
+    pending = unavailable,
+    ...rest
+  }: GuardedCommand<Answer>,
+  services?: CommandServices,
+): Promise<Answer> {
+  const subjectId =
+    intentSubject ?? (rest.actor.kind === "staff" ? rest.actor.id : rest.actor.name);
+  return answerCommand(
+    {
+      ...rest,
+      key: randomUUID(),
+      intent: intentOf({ label }, { id: subjectId }, input, action),
+      refusals: { forbidden, conflict: unavailable },
+    },
+    { pending, unavailable },
+    services,
+  );
+}
+
 /** The outcome is proven, so a handle that cannot be removed only expires later. */
 async function forget(operations: OperationLedger, handle: string): Promise<void> {
   await operations.settle(handle).catch(() => {
     console.error("[store] a settled operation handle was not removed");
   });
-}
-
-type OperationStatus = "committed" | "not-found" | "pending";
-
-/** What became of a command, for the person who sent it: whether its receipt is there. */
-export async function operationStatus(
-  handle: string,
-  identity: Identity,
-  { connect = connectAs, operations = operationLedger() }: CommandServices = {},
-): Promise<OperationStatus> {
-  try {
-    const receipt = await findReceipt(new FhirReader(await connect(identity)), handle);
-    if (receipt !== null) return "committed";
-    // No receipt while a commit may still be on its way proves nothing.
-    return (await operations.read(handle)) === null ? "not-found" : "pending";
-  } catch (error) {
-    throw readFailure(error);
-  }
 }

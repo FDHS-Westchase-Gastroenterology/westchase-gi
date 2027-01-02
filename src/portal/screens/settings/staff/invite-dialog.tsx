@@ -7,10 +7,7 @@ import { SegmentedControl } from "@/design/ui/segmented-control";
 import { inviteStaff } from "@/domains/staff/actions";
 import { ROLE_NAMES } from "@/domains/staff/contract/accounts";
 import type { StaffRole } from "@/platform/session/roles";
-import { FormDialog, TextField } from "@/portal/screens/settings/shared/settings-dialog";
-
-/* Invite someone (issue #355, Figma St4): one email and a role, with the
-   role's reach explained under the control. */
+import { EditorSheet, TextField } from "@/portal/screens/settings/shared/settings-dialog";
 
 const ROLE_REACH = {
   staff:
@@ -32,14 +29,10 @@ export interface SentInvite {
 export function InviteDialog({
   onLeave,
   onSent,
-}: Readonly<{
-  onLeave: () => void;
-  onSent: (sent: Readonly<SentInvite>) => void;
-}>) {
+}: Readonly<{ onLeave: () => void; onSent: (sent: Readonly<SentInvite>) => void }>) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<StaffRole>("staff");
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
 
   async function send() {
@@ -50,7 +43,6 @@ export function InviteDialog({
       return;
     }
     setError(null);
-    setPending(true);
     try {
       const result = await inviteStaff({ email: address, role });
       if (!result.ok) {
@@ -63,54 +55,53 @@ export function InviteDialog({
       onSent({ email: address, role });
     } catch {
       setError("The invite couldn't be sent. Try again.");
-    } finally {
-      setPending(false);
     }
   }
 
   return (
-    <FormDialog
+    <EditorSheet
+      glass={false}
       testId="invite-staff-dialog"
       title="Invite someone"
       lead="They'll get an email with a link to choose a password and set up an authenticator app on their phone."
-      busy={pending}
-      submitLabel={pending ? "Sending…" : "Send invite"}
+      submitLabel="Send invite"
+      busyLabel="Sending…"
       onClose={onLeave}
-      onSubmit={() => {
-        void send();
-      }}
+      onSubmit={send}
     >
-      <FieldGroup>
-        <TextField
-          ref={emailRef}
-          label="Email"
-          type="email"
-          data-initial-focus
-          required
-          autoComplete="off"
-          maxLength={254}
-          placeholder="name@westchasegi.com"
-          data-ui-redact
-          value={email}
-          error={error}
-          disabled={pending}
-          onChange={(next) => {
-            setEmail(next);
-            if (error !== null) setError(null);
-          }}
-        />
-        <Field>
-          <FieldLabel>Role</FieldLabel>
-          <SegmentedControl
-            name="role"
-            options={ROLE_OPTIONS}
-            value={role}
-            disabled={pending}
-            onValueChange={setRole}
+      {(busy) => (
+        <FieldGroup>
+          <TextField
+            ref={emailRef}
+            label="Email"
+            type="email"
+            data-initial-focus
+            required
+            autoComplete="off"
+            maxLength={254}
+            data-ui-redact
+            placeholder="name@westchasegi.com"
+            value={email}
+            error={error}
+            disabled={busy}
+            onChange={(next) => {
+              setEmail(next);
+              if (error !== null) setError(null);
+            }}
           />
-          <FieldDescription aria-live="polite">{ROLE_REACH[role]}</FieldDescription>
-        </Field>
-      </FieldGroup>
-    </FormDialog>
+          <Field>
+            <FieldLabel>Role</FieldLabel>
+            <SegmentedControl
+              name="role"
+              options={ROLE_OPTIONS}
+              value={role}
+              disabled={busy}
+              onValueChange={setRole}
+            />
+            <FieldDescription aria-live="polite">{ROLE_REACH[role]}</FieldDescription>
+          </Field>
+        </FieldGroup>
+      )}
+    </EditorSheet>
   );
 }

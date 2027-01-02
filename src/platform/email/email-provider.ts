@@ -2,8 +2,7 @@ import "server-only";
 
 import { SendEmailCommand, SESClient, SESServiceException } from "@aws-sdk/client-ses";
 
-import { setting, standInFor } from "@/platform/medplum/settings";
-import { localFixturesEnabled } from "@/platform/session/dev-sign-in";
+import { localFixturesEnabled, setting, standInFor } from "@/platform/medplum/settings";
 
 import { createEmailSender } from "./email";
 import type { PortalEmailTransport } from "./email";

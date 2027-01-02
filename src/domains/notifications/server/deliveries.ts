@@ -2,27 +2,32 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
+import { z } from "zod";
+
 import type { PortalEmailOutcome, SendPortalEmail } from "@/platform/email/email";
 import { connectAs } from "@/platform/medplum/clients";
 import type { Connect } from "@/platform/medplum/clients";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import {
   codeable,
-  codeOf,
-  extCode,
   extensionOf,
   extInstant,
-  extInteger,
   extString,
   idFrom,
-  instantIn,
-  integerIn,
-  otherExtensions,
   refTo,
-  stringIn,
 } from "@/platform/medplum/fhir";
 import type { Communication, Stored } from "@/platform/medplum/fhir";
 import { IDENTIFIER, SYSTEM } from "@/platform/medplum/names";
+import {
+  code,
+  fields,
+  instant,
+  integer,
+  native,
+  orNull,
+  text,
+  whole,
+} from "@/platform/medplum/record-fields";
 import { assertWritable, readRevision } from "@/platform/medplum/revision";
 import { FhirReader } from "@/platform/medplum/search";
 import { Transaction } from "@/platform/medplum/transaction";
@@ -69,15 +74,23 @@ const RETRY_AFTER_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 60 * 60_000] as con
 const ROUND = 50;
 const SETTLE_ATTEMPTS = 3;
 
-const OWN = [
-  "delivery-state",
-  "delivery-attempts",
-  "delivery-due-at",
-  "delivery-lease-until",
-  "delivery-settled-at",
-  "delivery-outcome",
-  "provider-message",
-] as const;
+const stepFields = fields({
+  state: code("delivery-state", z.enum(DELIVERY_STATES)),
+  attempts: integer("delivery-attempts", z.int().nonnegative().catch(0)),
+  leaseUntil: orNull(instant("delivery-lease-until")),
+  dueAt: orNull(instant("delivery-due-at")),
+  settledAt: orNull(instant("delivery-settled-at")),
+  outcome: orNull(code("delivery-outcome", z.string())),
+  providerMessage: orNull(text("provider-message", z.string())),
+});
+
+const deliveryFields = fields({
+  requestId: native(z.string().min(1)),
+  recipientId: text("delivery-recipient", z.string().catch("")),
+  destination: text("delivery-destination", z.string().min(1)),
+  intendedAt: instant("delivery-intended-at"),
+  key: native(z.string().min(1)),
+});
 
 export interface Delivery {
   readonly id: string;
@@ -136,31 +149,23 @@ export function intendDelivery(tx: Transaction, message: Omit<Intended, "key">):
   tx.create({ ...record, id: undefined });
 }
 
-const isState = (code: string | null): code is DeliveryState =>
-  DELIVERY_STATES.some((state) => state === code);
-
 export function toDelivery(record: Stored<Communication>): Delivery {
-  const requestId = idFrom(record.basedOn?.at(0), "Task");
-  const state = codeOf(record, "delivery-state");
-  const destination = stringIn(record, "delivery-destination");
-  const intendedAt = instantIn(record, "delivery-intended-at");
-  if (requestId === null || !isState(state) || destination === null || intendedAt === null) {
-    throw new MedplumFailure("integrity");
-  }
+  const base = whole(deliveryFields.schema, {
+    ...deliveryFields.read(record),
+    requestId: idFrom(record.basedOn?.at(0), "Task"),
+    key:
+      record.identifier?.find(({ system }) => system === IDENTIFIER.delivery)?.value ?? record.id,
+  });
+  const step = whole(stepFields.schema, stepFields.read(record));
   return {
     id: record.id,
     record,
-    requestId,
-    recipientId: stringIn(record, "delivery-recipient") ?? "",
-    destination,
-    state,
-    attempts: integerIn(record, "delivery-attempts") ?? 0,
-    intendedAt,
-    leaseUntil: instantIn(record, "delivery-lease-until"),
-    dueAt: instantIn(record, "delivery-due-at"),
-    settledAt: instantIn(record, "delivery-settled-at"),
-    key:
-      record.identifier?.find(({ system }) => system === IDENTIFIER.delivery)?.value ?? record.id,
+    ...base,
+    state: step.state,
+    attempts: step.attempts,
+    leaseUntil: step.leaseUntil,
+    dueAt: step.dueAt,
+    settledAt: step.settledAt,
   };
 }
 
@@ -182,16 +187,18 @@ function after(record: Communication, step: DeliveryStep): Communication {
     ...rest,
     status: STATUS[step.state],
     ...(step.state === "delivered" && step.settledAt !== undefined ? { sent: step.settledAt } : {}),
-    extension: [
-      ...otherExtensions(record, OWN),
-      ...extCode("delivery-state", step.state),
-      ...extInteger("delivery-attempts", step.attempts),
-      ...extInstant("delivery-lease-until", step.leaseUntil ?? null),
-      ...extInstant("delivery-due-at", step.dueAt ?? null),
-      ...extInstant("delivery-settled-at", step.settledAt ?? null),
-      ...extCode("delivery-outcome", step.outcome ?? null),
-      ...extString("provider-message", step.providerMessage ?? null),
-    ],
+    extension: stepFields.write(
+      {
+        state: step.state,
+        attempts: step.attempts,
+        leaseUntil: step.leaseUntil ?? null,
+        dueAt: step.dueAt ?? null,
+        settledAt: step.settledAt ?? null,
+        outcome: step.outcome ?? null,
+        providerMessage: step.providerMessage ?? null,
+      },
+      record,
+    ),
   };
 }
 
@@ -414,19 +421,15 @@ export async function readDeliveries(
   reader: FhirReader,
   requestIds: readonly string[],
 ): Promise<ReadonlyMap<string, readonly Delivery[]>> {
-  const byRequest = new Map<string, Delivery[]>();
-  const batches: string[][] = [];
-  for (let start = 0; start < requestIds.length; start += 100) {
-    batches.push(requestIds.slice(start, start + 100).map((id) => `Task/${id}`));
-  }
-  const pages = await Promise.all(
-    batches.map(async (batch) =>
-      reader.all("Communication", { category: NEW_REQUEST, "based-on": batch.join(",") }),
-    ),
+  const records = await reader.batched(
+    "Communication",
+    requestIds.map((id) => `Task/${id}`),
+    "based-on",
+    { category: NEW_REQUEST },
+    100,
   );
-  for (const record of pages.flatMap((page) => page.matches)) {
-    const delivery = toDelivery(record);
-    byRequest.set(delivery.requestId, [...(byRequest.get(delivery.requestId) ?? []), delivery]);
-  }
-  return byRequest;
+  return Map.groupBy(
+    records.map((record) => toDelivery(record)),
+    ({ requestId }) => requestId,
+  );
 }

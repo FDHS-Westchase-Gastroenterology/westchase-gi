@@ -15,7 +15,92 @@
 .wgi-schedule[data-pending] > :not(.wgi-schedule-head) {
   cursor: progress;
   opacity: 0.7;
-  transition: opacity var(--motion-base-duration) var(--motion-standard) var(--motion-base-duration);
+  transition: opacity var(--t-base) var(--motion-base-duration);
+}
+
+/* ---------- Shared time-grid grammar (Week & Day views) ---------- */
+:is(.wgi-week-day-body, .wgi-week-strip::after, .wgi-dayview-column) {
+  background-image: linear-gradient(var(--wgi-rule) 0 1px, transparent 1px);
+  background-size: 100% calc(60 * var(--grid-minute));
+  box-shadow: inset 0 -1px var(--wgi-rule);
+}
+
+:is(.wgi-week-hour, .wgi-dayview-hour) {
+  position: absolute;
+  top: calc(var(--top) * var(--grid-minute) - 6.5px);
+  left: 0;
+  color: var(--wgi-muted-ink);
+  line-height: 13px;
+  white-space: nowrap;
+}
+
+:is(.wgi-week-now, .wgi-dayview-now) {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  height: 2px;
+  background: var(--color-coral-500);
+  pointer-events: none;
+}
+
+:is(.wgi-week-cell, .wgi-dayview-block)[data-record-open] {
+  outline: 2px solid var(--color-navy-800);
+  outline-offset: -2px;
+}
+
+:is(.wgi-week-open, .wgi-dayview-open) {
+  display: flex;
+  overflow: hidden;
+  border: 1.5px dashed var(--color-mint-400);
+  background: #fff;
+  color: var(--color-mint-800);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--t-fast),
+    border-color var(--t-fast),
+    transform var(--t-fast);
+
+  &[data-open] {
+    border-style: solid;
+    border-color: var(--color-teal-600);
+    background: var(--open-hover-bg, var(--color-mint));
+  }
+}
+
+:is(.wgi-week-open-book, .wgi-dayview-open-book),
+.wgi-week-open[data-open] .wgi-week-open-word,
+.wgi-dayview-open:is([data-open], :focus-visible) .wgi-dayview-open-word {
+  display: none;
+}
+
+.wgi-week-open[data-open] .wgi-week-open-book,
+.wgi-dayview-open:is([data-open], :focus-visible) .wgi-dayview-open-book {
+  display: inline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.wgi-week-open, .wgi-dayview-open):hover {
+    border-style: solid;
+    border-color: var(--color-teal-600);
+    background: var(--open-hover-bg, var(--color-mint));
+  }
+
+  .wgi-week-open:hover .wgi-week-open-word,
+  .wgi-dayview-open:hover .wgi-dayview-open-word {
+    display: none;
+  }
+
+  .wgi-week-open:hover .wgi-week-open-book,
+  .wgi-dayview-open:hover .wgi-dayview-open-book {
+    display: inline;
+  }
+}
+
+:is(.wgi-week-open-disc, .wgi-dayview-open-disc) {
+  flex: none;
+  border-radius: 999px;
 }
 
 /* ---------- Header ---------- */
@@ -38,11 +123,6 @@
   white-space: nowrap;
 }
 
-.wgi-schedule-arrows {
-  display: flex;
-  gap: 0.25rem;
-}
-
 .wgi-schedule-arrow {
   display: grid;
   width: 2rem;
@@ -51,8 +131,8 @@
   border-radius: 8px;
   color: var(--wgi-name-ink);
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    transform var(--t-fast);
 }
 
 .wgi-schedule-arrow:disabled {
@@ -73,8 +153,8 @@
   font-weight: 600;
   text-decoration: none;
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    transform var(--t-fast);
 }
 
 /* The patient search (issue #356, schedule-search.tsx): shared pill chrome in
@@ -142,19 +222,7 @@
 
 .wgi-people-head {
   padding: 0.875rem 1rem 0.375rem;
-  color: var(--wgi-label-ink);
-  font-size: 0.6875rem;
-  font-weight: 700;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.wgi-people-list {
-  display: flex;
-  max-height: min(24rem, calc(var(--available-height) - 6rem));
-  flex-direction: column;
-  gap: 2px;
-  padding: 0 0.375rem 0.375rem;
 }
 
 .wgi-people-row {
@@ -169,30 +237,8 @@
   color: inherit;
 }
 
-.wgi-people-avatar {
-  display: grid;
-  width: 2rem;
-  height: 2rem;
-  flex: none;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--wgi-track);
-  color: var(--wgi-muted-ink);
-}
-
-.wgi-people-who {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 1px;
-}
-
 .wgi-people-name {
-  overflow: hidden;
   color: var(--wgi-name-ink);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .wgi-people-name b {
@@ -200,11 +246,8 @@
 }
 
 .wgi-people-line {
-  overflow: hidden;
   color: var(--wgi-muted-ink);
   font-size: 0.8125rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .wgi-people-line[data-tone="due"] {
@@ -212,20 +255,7 @@
 }
 
 .wgi-people-line[data-tone="today"] {
-  color: var(--wgi-badge-contacted-ink);
-}
-
-.wgi-people-phone {
-  flex: none;
-  color: var(--wgi-muted-ink);
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.wgi-people-quiet {
-  padding: 0.5rem 1rem 0.875rem;
-  color: var(--wgi-muted-ink);
-  font-size: 0.875rem;
+  color: var(--color-teal-800);
 }
 
 /* Nobody found (P4), and nobody in the portal yet: a tinted box that
@@ -247,30 +277,9 @@
   margin-top: 0.375rem;
 }
 
-.wgi-people-title {
-  color: var(--wgi-name-ink);
-  font-weight: 700;
-}
-
-.wgi-people-lead {
-  margin: 0 0 0.625rem;
-  color: var(--wgi-muted-ink);
-  font-size: 0.875rem;
-  line-height: 1.35;
-}
-
 .wgi-people-popup .wgi-people-start {
   border-radius: 999px;
   padding-inline: 1.25rem;
-}
-
-.wgi-people-foot {
-  display: flex;
-  gap: 1rem;
-  padding: 0.625rem 1rem;
-  border-top: 1px solid var(--wgi-rule);
-  color: var(--wgi-muted-ink);
-  font-size: 0.75rem;
 }
 
 /* ---------- The month ---------- */
@@ -279,12 +288,6 @@
   padding: 23px;
   border-radius: 16px;
   background: var(--wgi-surface);
-}
-
-.wgi-schedule-month {
-  width: auto;
-  padding: 0;
-  background: none;
 }
 
 .wgi-schedule-grid {
@@ -342,7 +345,7 @@
   cursor: default;
   outline: none;
   text-align: start;
-  transition: background-color var(--motion-fast-duration) var(--motion-standard);
+  transition: background-color var(--t-fast);
 }
 
 .wgi-day-date {
@@ -363,17 +366,13 @@
   font-weight: 600;
 }
 
-.wgi-day-note {
-  color: var(--wgi-muted-ink);
-  font-size: 0.8125rem;
-}
-
 /* Future days: tinted deeper as they fill. */
 .wgi-day[data-kind="future"] {
   box-shadow: 0 3px 4.5px rgb(27 51 74 / 5%);
 }
 
 .wgi-day[data-tone="low"] {
+  --day-hover: var(--color-teal-100);
   background: #fff;
   box-shadow:
     inset 0 0 0 1px var(--wgi-rule),
@@ -381,10 +380,12 @@
 }
 
 .wgi-day[data-tone="mid"] {
+  --day-hover: var(--color-teal-200);
   background: var(--color-teal-100);
 }
 
 .wgi-day[data-tone="high"] {
+  --day-hover: var(--color-teal-300);
   background: var(--color-teal-200);
 }
 
@@ -392,18 +393,8 @@
   background: var(--color-teal-300);
 }
 
-/* Previewed, a day deepens one step; full is already deepest. A day
-   reached from the keyboard repaints at once. */
-.wgi-day[data-tone="low"][data-open] {
-  background: var(--color-teal-100);
-}
-
-.wgi-day[data-tone="mid"][data-open] {
-  background: var(--color-teal-200);
-}
-
-.wgi-day[data-tone="high"][data-open] {
-  background: var(--color-teal-300);
+.wgi-day[data-open] {
+  background: var(--day-hover);
 }
 
 .wgi-day:focus-visible {
@@ -428,6 +419,7 @@
 
 /* Past days: a quiet wash that firms on hover. */
 .wgi-day[data-kind="past"] {
+  --day-hover: rgb(from var(--wgi-rule) r g b / 40%);
   background: rgb(from var(--wgi-rule) r g b / 25%);
 }
 
@@ -455,10 +447,6 @@
 
 .wgi-day[data-kind="closed"] > :not(.wgi-day-outline) {
   position: relative;
-}
-
-.wgi-day:focus-visible {
-  box-shadow: var(--portal-focus-ring);
 }
 
 /* ---------- Legend ---------- */
@@ -514,79 +502,6 @@
 
 /* ---------- The day preview ---------- */
 
-/* H1's preview on the recipe's card paint (ui/popover): 280 wide, radius
-   12, white, its own deeper lift. */
-.wgi-day-preview {
-  width: 17.5rem;
-  max-width: calc(100vw - 1.5rem);
-  box-sizing: border-box;
-  padding: 14px 16px 4px;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow:
-    0 10px 14px rgb(17 43 64 / 32%),
-    0 1px 1px rgb(17 43 64 / 12%);
-}
-
-.wgi-day-preview-head {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding-bottom: 12px;
-}
-
-.wgi-day-preview-title {
-  margin: 0;
-  font-family: inherit;
-  /* The heading step the h2 carried before ui/popover's title. */
-  line-height: 1.12;
-  color: var(--wgi-name-ink);
-  font-size: 0.9375rem;
-  font-weight: 700;
-}
-
-.wgi-day-preview-summary {
-  color: var(--wgi-muted-ink);
-  font-size: 0.8125rem;
-}
-
-.wgi-day-preview-provider {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 0;
-  border-top: 1px solid var(--wgi-rule);
-}
-
-.wgi-day-preview-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.wgi-day-preview-who {
-  display: flex;
-  min-width: 0;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.wgi-day-preview-name {
-  color: var(--wgi-name-ink);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.wgi-day-preview-where {
-  overflow: hidden;
-  color: var(--wgi-label-ink);
-  font-size: 0.75rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .wgi-day-preview-status {
   flex: none;
   padding: 2px 7px;
@@ -600,11 +515,6 @@
 .wgi-day-preview-status[data-full] {
   background: var(--color-slate-100);
   color: var(--color-slate-700);
-}
-
-.wgi-day-preview-times {
-  color: var(--color-slate-800);
-  font-size: 0.8125rem;
 }
 
 /* The way into the day view (issue #351): a quiet link at the foot,
@@ -621,42 +531,20 @@
   font-size: 0.8125rem;
   font-weight: 700;
   text-decoration: none;
-  transition: background-color var(--motion-fast-duration) var(--motion-standard);
-}
-
-.wgi-day-preview-open:focus-visible {
-  outline: none;
-  box-shadow:
-    0 0 0 2px #fff,
-    0 0 0 4px var(--color-teal);
+  transition: background-color var(--t-fast);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .wgi-day-preview-open:hover {
     background: var(--color-mint-50);
   }
-}
 
-/* Hover tints, for a pointer that can hover. */
-@media (hover: hover) and (pointer: fine) {
   .wgi-schedule-arrow:not(:disabled):hover,
   .wgi-schedule-today:hover {
     background: var(--color-slate-100);
   }
 
-  .wgi-day[data-tone="low"]:hover {
-    background: var(--color-teal-100);
-  }
-
-  .wgi-day[data-tone="mid"]:hover {
-    background: var(--color-teal-200);
-  }
-
-  .wgi-day[data-tone="high"]:hover {
-    background: var(--color-teal-300);
-  }
-
-  .wgi-day[data-kind="past"]:hover {
-    background: rgb(from var(--wgi-rule) r g b / 40%);
+  .wgi-day:is([data-tone="low"], [data-tone="mid"], [data-tone="high"], [data-kind="past"]):hover {
+    background: var(--day-hover);
   }
 }

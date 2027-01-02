@@ -14,11 +14,12 @@ import {
   canPlaceAppointment,
   readAvailability,
 } from "@/domains/scheduling/server/visits/availability";
-import { SYSTEM } from "@/platform/medplum/names";
 
+import { auditEvents, failing, isCommit } from "../../support/medplum";
 import {
   addPatient,
   addProvider,
+  addTimeOff,
   addType,
   bookVisit,
   cancelVisit,
@@ -65,9 +66,9 @@ void describe("the Schedule's reads", () => {
     });
   /** Who was shown what, as the access log has it. */
   const evidence = async () =>
-    (await practice.medplum.records.all("AuditEvent"))
-      .filter(({ type }) => type.system === SYSTEM.audit && type.code === "access")
-      .flatMap(({ subtype }) => subtype?.map(({ code }) => code) ?? []);
+    (await auditEvents(practice.medplum, "access")).flatMap(
+      ({ subtype }) => subtype?.map(({ code }) => code) ?? [],
+    );
 
   void it("shows a day with its visits, what is open and who is off", async () => {
     const id = await visit("10:00");
@@ -174,17 +175,7 @@ void describe("the Schedule's reads", () => {
   });
 
   void it("offers a request its month, with a reason where nothing is open", async () => {
-    await practice.change({
-      kind: "add_time_off",
-      id: morgan,
-      startsOn: "2027-01-07",
-      endsOn: "2027-01-07",
-      allDay: true,
-      startMinute: null,
-      endMinute: null,
-      reason: "personal",
-      dryRun: false,
-    });
+    await addTimeOff(practice, morgan, { startsOn: "2027-01-07" });
     await visit("09:00");
     const month = await readMonthAvailability(
       practice.admin,
@@ -251,12 +242,17 @@ void describe("the Schedule's reads", () => {
       assert.ok(result.ok);
       return result.placeable ? "fits" : [result.refusal, result.conflictId];
     };
-    assert.equal(await place("2027-01-06T10:00:00-05:00"), "fits");
-    assert.equal(await place("2027-01-06T09:15:00-05:00"), "fits");
-    assert.deepEqual(await place("2027-01-06T10:45:00-05:00"), ["slot_booked", there]);
-    assert.deepEqual(await place("2027-01-06T13:00:00-05:00"), ["outside_hours", undefined]);
-    assert.deepEqual(await place("2027-01-04T09:00:00-05:00"), ["in_past", undefined]);
-    assert.equal(await place("2027-01-06T10:00:00-05:00", riley, practice.lutzId), "fits");
+    for (const [startsAt, expected, who, where] of [
+      ["2027-01-06T10:00:00-05:00", "fits"],
+      ["2027-01-06T09:15:00-05:00", "fits"],
+      ["2027-01-06T10:45:00-05:00", ["slot_booked", there]],
+      ["2027-01-06T13:00:00-05:00", ["outside_hours", undefined]],
+      ["2027-01-04T09:00:00-05:00", ["in_past", undefined]],
+      ["2027-01-06T10:00:00-05:00", "fits", riley, practice.lutzId],
+    ] as const) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      assert.deepEqual(await place(startsAt, who, where), expected);
+    }
   });
 
   void it("remembers whose week a person opened, for that person only", async () => {
@@ -287,11 +283,9 @@ void describe("the Schedule's reads", () => {
   void it("shows nothing when it cannot be proven who saw it", async () => {
     await visit("09:00");
     // The evidence is the only thing a read writes.
-    practice.medplum.interfere(async (request, forward) =>
-      request.url.endsWith("/fhir/R4") ? new Response("{}", { status: 503 }) : forward(),
+    const day = await practice.medplum.during(failing(isCommit), async () =>
+      readDay(practice.admin, DAY, practice.reader),
     );
-    const day = await readDay(practice.admin, DAY, practice.reader);
-    practice.medplum.interfere(null);
     assert.deepEqual(day, { ok: false, code: "unavailable" });
   });
 

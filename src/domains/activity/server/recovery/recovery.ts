@@ -12,13 +12,9 @@ import type {
   RecoveryList,
   ReviewResult,
 } from "@/domains/activity/contract/recovery";
-import {
-  authorEmail,
-  displayNameOrEmail,
-  readStaffDirectory,
-} from "@/domains/staff/server/staff-directory";
+import { fromIntent } from "@/domains/staff/server/staff-command";
+import { readStaffDirectory, staffDisplayName } from "@/domains/staff/server/staff-directory";
 import type { StaffDirectory } from "@/domains/staff/server/staff-directory";
-import { fromIntent } from "@/domains/staff/server/staff-intent";
 import { isLeftOpen, readOpenChanges } from "@/domains/website/server/maintainer-change";
 import { answerWithCode, failed, refuse } from "@/platform/medplum/command";
 import { intentOf } from "@/platform/medplum/command-signature";
@@ -31,11 +27,11 @@ import { assertAdmin } from "@/platform/session/auth";
 import type { Actor } from "@/platform/session/auth";
 import { DAY_MS, MINUTE_MS } from "@/platform/time/practice-clock";
 
-import { fromCase, readCases, toCase } from "./recovery-case";
-import type { StoredCase } from "./recovery-case";
+import { fromCase, readCases, toCase } from "./sweep";
+import type { StoredCase } from "./sweep";
 
-/* What needs an administrator: the cases the reconciliation job opened, and the changes to staff
-   accounts and to website access that nobody has heard the end of. */
+/* Recovery cases opened by reconciliation, plus overdue account and website changes awaiting
+   external systems. */
 
 /** The account worker runs every minute, so a change this old is not on its way any more. */
 const OVERDUE_MS = 10 * MINUTE_MS;
@@ -57,7 +53,7 @@ function linksOf({ about, day }: StoredCase): readonly RecoveryLink[] {
 }
 
 const nameOf = (staff: StaffDirectory, id: string) =>
-  staff.emails.has(id) ? displayNameOrEmail(staff.names, authorEmail(staff, { id })) : null;
+  staff.emails.has(id) ? staffDisplayName(staff, { id }) : null;
 
 const toEntry = (staff: StaffDirectory, one: StoredCase): RecoveryEntry => ({
   id: one.id,
@@ -92,18 +88,35 @@ async function readWaiting(
       const { id, state, requestedAt, memberId } = intent;
       const isWaiting = state === "pending" || state === "processing";
       if (!isWaiting || now.getTime() - Date.parse(requestedAt) < OVERDUE_MS) return [];
-      const who = nameOf(staff, memberId);
       const links = [{ to: "staff", id: null }] as const;
-      return [{ ...waiting, id, kind: "account_change_open", foundAt: requestedAt, who, links }];
+      return [
+        {
+          ...waiting,
+          id,
+          kind: "account_change_open",
+          foundAt: requestedAt,
+          who: nameOf(staff, memberId),
+          links,
+        },
+      ];
     }),
     ...changes
       .filter((change) => isLeftOpen(change, now))
-      .map(({ id, requestedAt, target }): RecoveryEntry => {
-        const links = [{ to: "software", id: null }] as const;
-        const kind = "website_change_open";
-        return { ...waiting, id, kind, foundAt: requestedAt, who: target.login, links };
-      }),
+      .map(({ id, requestedAt, target }): RecoveryEntry => ({
+        ...waiting,
+        id,
+        kind: "website_change_open",
+        foundAt: requestedAt,
+        who: target.login,
+        links: [{ to: "software", id: null }],
+      })),
   ];
+}
+
+async function loadRecovery(reader: FhirReader, now: Date) {
+  const [cases, staff] = await Promise.all([readCases(reader), readStaffDirectory(reader)]);
+  const waiting = await readWaiting(reader, staff, now);
+  return { cases, staff, waiting };
 }
 
 const newestFirst = (a: RecoveryEntry, b: RecoveryEntry) => b.foundAt.localeCompare(a.foundAt);
@@ -119,11 +132,10 @@ export async function readRecovery(
     action: "activity.recovery",
     reader,
     assemble: async (fhir) => {
-      const [cases, staff] = await Promise.all([readCases(fhir), readStaffDirectory(fhir)]);
-      const entries = [
-        ...cases.map((one) => toEntry(staff, one)),
-        ...(await readWaiting(fhir, staff, now)),
-      ].toSorted(newestFirst);
+      const { cases, staff, waiting } = await loadRecovery(fhir, now);
+      const entries = [...cases.map((one) => toEntry(staff, one)), ...waiting].toSorted(
+        newestFirst,
+      );
       const recent = now.getTime() - SHOWN_MS;
       return {
         ok: true,
@@ -133,7 +145,6 @@ export async function readRecovery(
         ],
       };
     },
-    // They point at records and show nothing that is in them.
     shows: () => null,
   });
 }
@@ -141,8 +152,7 @@ export async function readRecovery(
 /** How many need an administrator now, for Home; null when that could not be read. */
 export async function countRecovery(reader: FhirReader, now: Date): Promise<number | null> {
   try {
-    const [cases, staff] = await Promise.all([readCases(reader), readStaffDirectory(reader)]);
-    const waiting = await readWaiting(reader, staff, now);
+    const { cases, waiting } = await loadRecovery(reader, now);
     return cases.filter(({ state }) => state === "open").length + waiting.length;
   } catch (error) {
     logFailure("recovery count", error);

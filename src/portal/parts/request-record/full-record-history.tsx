@@ -76,7 +76,11 @@ function RowIcon({ icon }: Readonly<{ icon: HistoryIcon }>) {
   const Glyph = ICONS[icon];
   return (
     <span className="wgi-history-icon" aria-hidden="true">
-      {Glyph === null ? <i className="wgi-history-dot" /> : <Glyph width={14} height={14} />}
+      {Glyph === null ? (
+        <i className="size-1.5 rounded-full bg-wgi-icon" />
+      ) : (
+        <Glyph width={14} height={14} />
+      )}
     </span>
   );
 }
@@ -120,12 +124,16 @@ function RowDetail({ row }: Readonly<{ row: HistoryRow }>) {
         <RowIcon icon={row.icon} />
         {detail.heading}
       </PopoverTitle>
-      {detail.byline === null ? null : <p className="wgi-history-byline">{detail.byline}</p>}
+      {detail.byline === null ? null : (
+        <p className="mt-0 mb-1.5 text-[0.78125rem] leading-[1.125rem] text-wgi-muted">
+          {detail.byline}
+        </p>
+      )}
       {detail.body === null ? null : detail.note ? (
         /* A long note scrolls inside the popover and stops there; the
            history behind it does not move. */
         <div
-          className="wgi-history-note"
+          className="max-h-55 overflow-y-auto overscroll-contain rounded text-[0.90625rem] leading-[1.45] wrap-anywhere whitespace-pre-wrap text-wgi-name"
           tabIndex={0}
           role="region"
           aria-label="Note text"
@@ -134,7 +142,9 @@ function RowDetail({ row }: Readonly<{ row: HistoryRow }>) {
           {detail.body}
         </div>
       ) : (
-        <p className="wgi-history-body">{detail.body}</p>
+        <p className="text-[0.9375rem] leading-[1.35] font-semibold wrap-anywhere text-wgi-name">
+          {detail.body}
+        </p>
       )}
       {detail.facts.length === 0 ? null : (
         <dl className="wgi-history-facts">
@@ -155,7 +165,7 @@ function RowDetail({ row }: Readonly<{ row: HistoryRow }>) {
 function HistoryPopup({ anchor, beside }: Readonly<{ anchor: VirtualAnchor; beside: boolean }>) {
   return (
     <PopoverContent<Opened>
-      className="wgi-history-popover"
+      className="box-border w-[18.75rem] max-w-[calc(100vw-1.5rem)] px-4 pt-3.5 pb-4 shadow-[0_1px_1.5px_rgb(15_20_59/8%),0_8px_12px_rgb(15_20_59/14%)]"
       paint="card"
       anchor={anchor}
       side={beside ? "left" : "bottom"}
@@ -210,7 +220,7 @@ export function RecordHistory({
       ) : (
         <ScrollArea className="wgi-history-scroll">
           <ScrollAreaViewport
-            className="wgi-history-viewport"
+            className="overscroll-y-contain rounded-[6px] px-2"
             role="region"
             aria-labelledby={labelId}
             tabIndex={0}
@@ -219,7 +229,7 @@ export function RecordHistory({
               {days.map((day) => (
                 <div key={day.key} className="wgi-history-day">
                   <h4 className="wgi-history-date">{day.label}</h4>
-                  <ul className="wgi-history-rows">
+                  <ul className="-mx-2 my-0">
                     {day.rows.map((row) => {
                       const id = `${baseId}-${row.id}`;
                       const opened: Opened = { row, triggerId: id };
@@ -247,7 +257,7 @@ export function RecordHistory({
             </ScrollAreaContent>
           </ScrollAreaViewport>
           <ScrollAreaScrollbar className="wgi-history-bar">
-            <ScrollAreaThumb className="wgi-history-thumb" />
+            <ScrollAreaThumb className="w-1 rounded-[2px] bg-(--wgi-thumb)" />
           </ScrollAreaScrollbar>
         </ScrollArea>
       )}

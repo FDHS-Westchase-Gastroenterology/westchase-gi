@@ -3,19 +3,27 @@ import type { ClassValue } from "cn";
 import { createElement } from "react";
 import type { ComponentProps, JSX, ReactNode } from "react";
 
-/* The two kinds of part that add nothing but paint. A part that sets a
+/** Shared height-reveal motion for `CollapsiblePanel` and `AccordionPanel`. */
+export const DISCLOSURE_PANEL_MOTION = [
+  "overflow-hidden transition-[height]",
+  "duration-(--motion-base-duration) ease-(--motion-standard)",
+  "data-starting-style:h-0 data-ending-style:h-0",
+  "data-ending-style:duration-(--motion-fast-duration)",
+];
+
+/** The two kinds of part that add nothing but paint. A part that sets a
    default, holds state or draws something inside itself is written out. */
 
-type StateClass = (state: never) => string | undefined;
+export type StateClass = (state: never) => string | undefined;
 
 const isStateClass = (value: ClassValue | StateClass | undefined): value is StateClass =>
   typeof value === "function";
 
-function mergeClass<ClassName extends ClassValue | StateClass | undefined>(
+export function mergeClass<ClassName extends ClassValue | StateClass | undefined>(
   classes: ClassValue,
   className: ClassName,
 ): ClassName;
-function mergeClass(
+export function mergeClass(
   classes: ClassValue,
   className: ClassValue | StateClass | undefined,
 ): string | ((state: never) => string) {
@@ -51,10 +59,12 @@ export function classedTag<Tag extends keyof JSX.IntrinsicElements>(
   tag: Tag,
   slot: string,
   classes: ClassValue,
+  attrs?: Readonly<Record<string, string>>,
 ) {
   function ClassedTag(props: ComponentProps<Tag>) {
     return createElement(tag, {
       "data-slot": slot,
+      ...attrs,
       ...props,
       className: cn(classes, props.className),
     });

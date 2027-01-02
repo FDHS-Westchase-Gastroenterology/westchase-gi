@@ -11,6 +11,7 @@ const {
   runQualityScope: run,
 } = require("./trunk-push-scope.cjs");
 const {
+  assertRequiredWorkflow,
   jobSteps,
   readRepo,
   section,
@@ -53,17 +54,7 @@ test("trunk-push-scope.cjs is a container-image build input", () => {
 });
 
 test("ci.yml always reports the required quality check and guards every later step", () => {
-  const triggers = section(ciWorkflow, "on");
-  assert.match(triggers, /^ {2}pull_request:$/mu);
-  assert.match(triggers, /^ {2}workflow_dispatch:$/mu);
-  assert.doesNotMatch(triggers, /paths(?:-ignore)?:/u);
-  assert.equal(section(ciWorkflow, "permissions").trim(), "contents: read");
-  assert.doesNotMatch(ciWorkflow, /\$\{\{[^}]*\bsecrets\b/u);
-
-  const jobs = section(ciWorkflow, "jobs");
-  assert.deepEqual(jobs.match(/^ {2}[\w-]+:$/gmu), ["  quality:"]);
-  assert.doesNotMatch(jobs, /^ {4}(?:name|if):/mu);
-
+  assertRequiredWorkflow(ciWorkflow, { job: "quality", permissions: "contents: read" });
   const [checkout, scope, ...pipeline] = ciSteps();
   assert.match(checkout, /^uses: actions\/checkout@/u);
   assert.match(scope, /^ {8}id: scope$/mu);

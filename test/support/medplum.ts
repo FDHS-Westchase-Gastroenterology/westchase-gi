@@ -7,21 +7,23 @@ import {
   credentialNames,
   forgetServiceTokens,
   OPERATOR_IDENTITIES,
+  readerFor,
   SERVICE_IDENTITIES,
   WORKER_IDENTITIES,
 } from "@/platform/medplum/clients";
 import type { Identity } from "@/platform/medplum/clients";
-import { hasResourceType } from "@/platform/medplum/fhir";
+import { hasResourceType, isRecord, otherExtensions } from "@/platform/medplum/fhir";
 import type {
   AccessPolicy,
+  Extension,
   Resource,
   ResourceOf,
   ResourceType,
   Stored,
 } from "@/platform/medplum/fhir";
+import { RECORD, SYSTEM } from "@/platform/medplum/names";
 import { forgetRevision } from "@/platform/medplum/revision";
 import type { FhirReader } from "@/platform/medplum/search";
-import { readerFor } from "@/platform/medplum/user-client";
 import { toStaffAccess } from "@/platform/session/member";
 import type { StaffRole } from "@/platform/session/roles";
 
@@ -52,6 +54,9 @@ export type Fault = (request: Request, forward: () => Promise<Response>) => Prom
 export const isCommit = (request: Request): boolean =>
   request.method === "POST" && /^\/fhir\/R4\/?$/u.test(new URL(request.url).pathname);
 
+/** Drops the connection before any answer arrives. */
+export const dropped = async (): Promise<Response> => Promise.reject(new TypeError("fetch failed"));
+
 /** Answers the requests this picks with an error, and lets the others through. */
 export const failing =
   (picks: (request: Request) => boolean | Promise<boolean>, status = 503): Fault =>
@@ -60,8 +65,32 @@ export const failing =
       ? Response.json({ resourceType: "OperationOutcome" }, { status })
       : forward();
 
+/** Lets the first commit land on the server, then drops or replaces its answer. */
+export function loseCommit(lose: () => Promise<Response> = dropped) {
+  let count = 0;
+  const fault: Fault = async (request, forward) => {
+    const response = await forward();
+    if (!isCommit(request) || count > 0) return response;
+    count += 1;
+    return lose();
+  };
+  return { fault, count: () => count };
+}
+
+/** Lets requests through until a commit lands, then drops its answer and everything after. */
+export function silentAfterCommit(): Fault {
+  let silent = false;
+  return async (request, forward) => {
+    if (silent) throw new TypeError("fetch failed");
+    const response = await forward();
+    if (!isCommit(request)) return response;
+    silent = true;
+    throw new TypeError("fetch failed");
+  };
+}
+
 /** The stored records, as an administrator who may see and change everything. */
-export interface Records {
+interface Records {
   readonly create: Create;
   readonly update: <T extends Resource>(resource: Stored<T>) => Promise<Stored<T>>;
   /** Stores a broken record, which nobody could do through the project's profiles. */
@@ -82,12 +111,37 @@ export interface TestMedplum {
   readonly records: Records;
   /** Puts something in the way of every request until it is set back to null. */
   readonly interfere: (fault: Fault | null) => void;
+  /** Runs `work` under `fault` and clears it afterwards, even if `work` throws. */
+  readonly during: <T>(fault: Fault, work: () => Promise<T>) => Promise<T>;
   readonly staff: (role?: StaffRole, name?: string) => Promise<TestStaff>;
   /** Reads what somebody with this access policy may see. */
   readonly readerAs: (policy: RolePolicy) => Promise<FhirReader>;
   /** An access token of somebody with this access policy, for what no screen would send. */
   readonly tokenAs: (policy: RolePolicy) => Promise<string>;
 }
+
+/** Replaces one mark on the practice revision and returns a callback that restores the prior marks. */
+export async function markRevision(
+  medplum: TestMedplum,
+  extension: readonly Extension[],
+): Promise<() => Promise<void>> {
+  const revision = (await medplum.records.all("Basic")).find((one) =>
+    isRecord(one, RECORD.revision),
+  );
+  if (revision === undefined) throw new Error("There is no practice revision");
+  const names = extension.map(({ url }) => url.slice(url.lastIndexOf("/") + 1));
+  const saved = await medplum.records.update({
+    ...revision,
+    extension: [...otherExtensions(revision, names), ...extension],
+  });
+  return async () => {
+    await medplum.records.update({ ...saved, extension: revision.extension });
+  };
+}
+
+/** Every audit event of the given portal kind (`access` or `business`). */
+export const auditEvents = async (medplum: TestMedplum, kind: "access" | "business") =>
+  medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|${kind}` });
 
 const policies = readPolicies();
 /** The policies people sign in with, which the account worker looks up by name. */
@@ -179,6 +233,12 @@ function storedAs<T extends Resource>(sent: T, answer: unknown): Stored<T> {
   return storedOf({ ...sent, id, meta: { ...sent.meta, ...meta } });
 }
 
+const adminCredentials = () => ({
+  email: process.env.MEDPLUM_TEST_ADMIN_EMAIL ?? "",
+  password: process.env.MEDPLUM_TEST_ADMIN_PASSWORD ?? "",
+  code: null,
+});
+
 /* The real server as its super administrator. These calls are made without the SDK, which would
    compare its token with the clock that a test has set. */
 class RealServer {
@@ -191,11 +251,7 @@ class RealServer {
   }
 
   static async signIn(url: string): Promise<RealServer> {
-    const { accessToken } = await OperatorServer.signIn(url, {
-      email: process.env.MEDPLUM_TEST_ADMIN_EMAIL ?? "",
-      password: process.env.MEDPLUM_TEST_ADMIN_PASSWORD ?? "",
-      code: null,
-    });
+    const { accessToken } = await OperatorServer.signIn(url, adminCredentials());
     return new RealServer(url, accessToken);
   }
 
@@ -338,39 +394,7 @@ export interface EmptyServer {
   readonly operator: OperatorServer;
 }
 
-/** A server with nothing of this practice on it, for the tests of the operator's tool. */
-export async function startEmptyServer(): Promise<EmptyServer> {
-  fault = null;
-  forgetServiceTokens();
-  forgetRevision();
-  Object.assign(process.env, SETTINGS);
-  resetTables();
-  const pinned = process.env.MEDPLUM_TEST_BASE_URL;
-  if (pinned === undefined) {
-    const server = new LocalMedplum();
-    local = server;
-    baseUrl = LOCAL_URL;
-    process.env.MEDPLUM_BASE_URL = baseUrl;
-    return {
-      url: baseUrl,
-      operator: OperatorServer.withToken(baseUrl, server.tokenWith(undefined)),
-    };
-  }
-  local = null;
-  baseUrl = pinned;
-  process.env.MEDPLUM_BASE_URL = baseUrl;
-  const operator = await OperatorServer.signIn(baseUrl, {
-    email: process.env.MEDPLUM_TEST_ADMIN_EMAIL ?? "",
-    password: process.env.MEDPLUM_TEST_ADMIN_PASSWORD ?? "",
-    code: null,
-  });
-  return { url: baseUrl, operator };
-}
-
-/** A project that its operator just deployed, or whatever `fill` makes of it. */
-export async function startMedplum(
-  fill: (create: Create) => Promise<void> = async (create) => seedProject(create),
-): Promise<TestMedplum> {
+function resetEnvironment(): string | undefined {
   fault = null;
   local = null;
   forgetServiceTokens();
@@ -380,6 +404,29 @@ export async function startMedplum(
   const pinned = process.env.MEDPLUM_TEST_BASE_URL;
   baseUrl = pinned ?? LOCAL_URL;
   process.env.MEDPLUM_BASE_URL = baseUrl;
+  return pinned;
+}
+
+/** A server with nothing of this practice on it, for the tests of the operator's tool. */
+export async function startEmptyServer(): Promise<EmptyServer> {
+  const pinned = resetEnvironment();
+  if (pinned === undefined) {
+    const server = new LocalMedplum();
+    local = server;
+    return {
+      url: baseUrl,
+      operator: OperatorServer.withToken(baseUrl, server.tokenWith(undefined)),
+    };
+  }
+  const operator = await OperatorServer.signIn(baseUrl, adminCredentials());
+  return { url: baseUrl, operator };
+}
+
+/** A project that its operator just deployed, or whatever `fill` makes of it. */
+export async function startMedplum(
+  fill: (create: Create) => Promise<void> = async (create) => seedProject(create),
+): Promise<TestMedplum> {
+  const pinned = resetEnvironment();
   const { records, tokenWith } = pinned === undefined ? localProject() : await realProject(pinned);
   await fill(records.create);
   await Promise.all(ROLE_POLICIES.map(async (name) => records.create(policyFor(name))));
@@ -387,6 +434,14 @@ export async function startMedplum(
     records,
     interfere(next) {
       fault = next;
+    },
+    async during(next, work) {
+      fault = next;
+      try {
+        return await work();
+      } finally {
+        fault = null;
+      }
     },
     tokenAs: async (name) => tokenWith(policyFor(name)),
     async readerAs(name) {

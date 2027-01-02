@@ -4,6 +4,8 @@
    practice's own records. */
 import { createHash } from "node:crypto";
 
+import { TABLE_NAMES } from "../../medplum/importer/schema.ts";
+
 /** Repeatable ids for rows the generator has no use for. */
 function idFor(...name) {
   const hex = createHash("sha256").update(name.join("\0")).digest("hex");
@@ -38,21 +40,6 @@ const COLUMNS = {
   },
   patient_billing_entries: { external_reference: null, source_entry_id: null },
 };
-
-/** Tables demo data leaves empty. */
-const EMPTY = [
-  "analytics_daily",
-  "clinical_command_receipts",
-  "notification_outbox",
-  "notification_recipients",
-  "patient_billing_receipts",
-  "patient_command_receipts",
-  "portal_release_states",
-  "request_command_receipts",
-  "scheduling_command_receipts",
-  "staff_request_receipts",
-  "staff_schedule_preferences",
-];
 
 const byText = (field) => (a, b) => (a[field] < b[field] ? -1 : a[field] > b[field] ? 1 : 0);
 
@@ -320,7 +307,7 @@ export function exportTables({ rows, history, staff, meta }) {
   const { operator } = staff;
   const setup = rows.staff_profiles[0]?.created_at ?? meta.now;
   const tables = Object.fromEntries([
-    ...EMPTY.map((name) => [name, []]),
+    ...TABLE_NAMES.map((name) => [name, []]),
     ...Object.entries(rows).map(([name, list]) => [
       name,
       list.map((row) => ({ ...COLUMNS[name], ...row })),

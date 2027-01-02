@@ -2,14 +2,17 @@ import "server-only";
 
 import { readDeliveries } from "@/domains/notifications/server/deliveries";
 import type { Delivery } from "@/domains/notifications/server/deliveries";
+import { PRINT_ID_LIMIT } from "@/domains/requests/contract/print-selection";
+import { requestIdSchema } from "@/domains/requests/contract/record";
 import type { FullRecord } from "@/domains/requests/contract/record";
 import {
   CONTACT_COMPLETION_REASON,
   parseClosureReason,
   parseContactCompletionResult,
   parseContactOutcome,
+  STATUS_STATES,
 } from "@/domains/requests/contract/workflow";
-import type { HistoryEntry } from "@/domains/requests/contract/workflow";
+import type { HistoryEntry, RequestStatus } from "@/domains/requests/contract/workflow";
 import { authorEmail, readStaffDirectory } from "@/domains/staff/server/staff-directory";
 import type { StaffDirectory } from "@/domains/staff/server/staff-directory";
 import { recordAccess } from "@/platform/medplum/access-evidence";
@@ -173,7 +176,7 @@ export async function readFullRecords(
 }
 
 /** Every full record that stands in one of these states, from one moment, in no set order. */
-export async function readFullRecordsIn(
+async function readFullRecordsIn(
   reader: FhirReader,
   states: readonly RequestWork["state"][],
 ): Promise<FullRecord[]> {
@@ -200,4 +203,58 @@ export async function readFullRecord(
   if (record === undefined) return null;
   await recordAccess(actor.id, { action: "request.read", about: `Task/${requestId}` });
   return record;
+}
+
+type RequestPrintPacketResult =
+  | { ok: true; records: FullRecord[]; preparedAt: string }
+  | { ok: false; reason: "unavailable" | "missing" };
+
+async function preparePacket(
+  reader: FhirReader | undefined,
+  load: (fhir: FhirReader) => Promise<FullRecord[]>,
+  expectedCount?: number,
+): Promise<RequestPrintPacketResult> {
+  try {
+    const records = await load(reader ?? (await staffReader()));
+    if (expectedCount !== undefined && records.length !== expectedCount) {
+      return { ok: false, reason: "missing" };
+    }
+    return {
+      ok: true,
+      records: records.toSorted(
+        (a, b) =>
+          a.createdAt.localeCompare(b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      ),
+      preparedAt: new Date().toISOString(),
+    };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
+/** Every request in the chosen statuses, oldest first. */
+export async function prepareStatusRequestPrintPacket(
+  statuses: readonly RequestStatus[],
+  reader?: FhirReader,
+): Promise<RequestPrintPacketResult> {
+  if (statuses.length === 0) return { ok: false, reason: "unavailable" };
+  const states = [...new Set(statuses)].map((status) => STATUS_STATES[status]);
+  return preparePacket(reader, async (fhir) => readFullRecordsIn(fhir, states));
+}
+
+/** Exactly the chosen requests, oldest first; any missing id fails the whole packet. */
+export async function prepareIdRequestPrintPacket(
+  chosen: readonly string[],
+  reader?: FhirReader,
+): Promise<RequestPrintPacketResult> {
+  const ids = [...new Set(chosen)];
+  if (
+    ids.length === 0 ||
+    ids.length !== chosen.length ||
+    ids.length > PRINT_ID_LIMIT ||
+    !ids.every((id) => requestIdSchema.safeParse(id).success)
+  ) {
+    return { ok: false, reason: "unavailable" };
+  }
+  return preparePacket(reader, async (fhir) => readFullRecords(fhir, ids), ids.length);
 }

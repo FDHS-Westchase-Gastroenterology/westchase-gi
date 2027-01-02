@@ -19,14 +19,18 @@ interface MoreMenuItem {
   readonly separated?: boolean;
 }
 
-/** The Settings window's `•••` overflow menu on rows and detail headers. */
+/** Overflow `•••` menu shared across settings rows and schedule cards. */
 export function MoreMenu({
   label,
   widthClass = "min-w-44",
+  triggerClassName = "settings-row-more",
+  disabled = false,
   items,
 }: Readonly<{
   label: string;
   widthClass?: string;
+  triggerClassName?: string;
+  disabled?: boolean;
   items: readonly MoreMenuItem[];
 }>) {
   const groups: { key: string; items: MoreMenuItem[] }[] = [];
@@ -40,7 +44,7 @@ export function MoreMenu({
 
   return (
     <Menu>
-      <MenuTrigger className="settings-row-more" aria-label={label}>
+      <MenuTrigger className={triggerClassName} aria-label={label} disabled={disabled}>
         <Ellipsis aria-hidden="true" width={15} height={15} />
       </MenuTrigger>
       <MenuContent align="end" className={widthClass}>

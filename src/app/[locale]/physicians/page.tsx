@@ -1,7 +1,6 @@
 import Image from "next/image";
 
-import { physicians, nursePractitioners, infusionNurse, team } from "@/domains/practice/providers";
-import type { Physician, ProfileSection } from "@/domains/practice/providers";
+import { physicians as rosterPhysicians } from "@/domains/practice/providers";
 import { site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
 import { JsonLd } from "@/site/components/JsonLd";
@@ -11,16 +10,18 @@ import { TextBand } from "@/site/components/patterns/TextBand";
 import { ProfileCardViewer } from "@/site/components/physicians/ProfileCardViewer";
 import { metadataFor, readPage } from "@/site/content/localized-page";
 import type { PageProps } from "@/site/content/localized-page";
+import {
+  infusionNurseProfile as infusionNurse,
+  nursePractitionerProfiles as nursePractitioners,
+  physicianProfiles as physicians,
+  teamPhoto as team,
+} from "@/site/content/providers";
+import type { PhysicianProfileData as Physician, ProfileSection } from "@/site/content/providers";
 import type { Dictionary, LocaleProps } from "@/site/localization/i18n";
 
 export const generateMetadata = metadataFor("/physicians", "physicians");
 
-/** BCP-47 tags for each physician's published "fluent in" line. */
-const physicianLanguages = new Map<string, readonly string[]>([
-  ["john-chang", ["en", "ko"]],
-  ["amir-awad", ["en", "ar"]],
-  ["alfredo-mendoza", ["en", "es"]],
-]);
+const languagesById = new Map(rosterPhysicians.map((doc) => [doc.id, doc.languages]));
 
 /** Physician entities for search (the old site had none). Names, credentials,
  * and languages verbatim from the practice's own materials. */
@@ -32,7 +33,7 @@ function PhysicianSchema() {
       name: `${doc.name}, ${doc.credentials}`,
       image: `${site.url}${doc.headshot.src}`,
       medicalSpecialty: "Gastroenterologic",
-      knowsLanguage: physicianLanguages.get(doc.id),
+      knowsLanguage: languagesById.get(doc.id),
       worksFor: { "@type": "MedicalClinic", name: site.name, url: site.url },
     })),
   };

@@ -57,7 +57,7 @@ Moving to another Medplum version changes `medplum/manifest.json` and the image 
 ## Adding a component from ui-sdk
 
 1. Check `src/design/ui/`, then `node_modules/@ui-sdk/react/docs/`; never guess an API. Keep `@ui-sdk/core` and `@ui-sdk/react` on one exact version.
-2. Wrap it in `src/design/ui/` under the ui-sdk's part names. If none exists, build on `@ui-sdk/core` (see `reorder.ts`).
+2. Wrap it in `src/design/ui/` under the ui-sdk's part names. If none exists, build on `@ui-sdk/core` (see `reorder-list.tsx`).
 3. Style from `data-*` state with `--motion-*` tokens (keyboard-opened popups don't move); never import `@ui-sdk/core/web.css`.
 4. Popups render in place in the top layer, so parent selectors still apply. Use `Field` for labels and errors, not hand-written ARIA.
 5. Colors come from the token bridge in `src/app/globals.css`: no color literals, no redeclared radius or font tokens.

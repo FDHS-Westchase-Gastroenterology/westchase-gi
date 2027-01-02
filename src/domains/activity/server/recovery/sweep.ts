@@ -1,32 +1,102 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
-import { isReviewed } from "@/domains/activity/contract/recovery";
+import { CASE_KINDS, isReviewed } from "@/domains/activity/contract/recovery";
 import { COMMIT_WINDOW_MS, runCommand } from "@/platform/medplum/command";
 import type { CommandState, Decision } from "@/platform/medplum/command";
-import { IDENTIFIER } from "@/platform/medplum/names";
+import { extensionsOf, identifierIn, idFrom, recordCode, refTo } from "@/platform/medplum/fhir";
+import type { Basic, Stored } from "@/platform/medplum/fhir";
+import { extensionUrl, IDENTIFIER, RECORD, SYSTEM } from "@/platform/medplum/names";
+import {
+  code,
+  fields,
+  instant,
+  native,
+  orNull,
+  text,
+  whole,
+} from "@/platform/medplum/record-fields";
+import type { Field, RecordOf } from "@/platform/medplum/record-fields";
 import { token } from "@/platform/medplum/search";
-import { checkpoints } from "@/platform/store/checkpoints";
-import { operationLedger } from "@/platform/store/operations";
+import type { FhirReader } from "@/platform/medplum/search";
+import { checkpoints, operationLedger } from "@/platform/store/operations";
 import type { Operation } from "@/platform/store/operations";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "@/platform/time/practice-clock";
 
-import { checkCalendar } from "./calendar-checks";
-import { checkEvidence } from "./evidence-checks";
-import { findingName, readCases, toCase } from "./recovery-case";
-import type { Finding, StoredCase } from "./recovery-case";
+import { checkCalendar, checkEvidence } from "./checks";
+import type { Finding } from "./checks";
 
-/* The reconciliation job. It finds out what became of changes that were cut off, and looks for
-   records that do not agree. It records what it finds as cases and corrects nothing: it cannot
-   know who meant what, and a visit is never cancelled by a machine.
+/* Recovery case persistence and the reconciliation job. It finds out what became of changes that
+   were cut off, and looks for records that do not agree. It records what it finds as cases and
+   corrects nothing: it cannot know who meant what, and a visit is never cancelled by a machine.
 
    The whole sweep is one guarded command. That is what makes "nothing was saved" a proof and not
    a guess: a change still on its way was decided under an earlier practice revision, and once
    the sweep has replaced that revision the change can only fail. */
+
+const aboutField: Field<readonly string[]> = {
+  names: ["case-about"],
+  schema: z.array(z.string()).readonly(),
+  write: (references) =>
+    references.map((one) => ({
+      url: extensionUrl("case-about"),
+      valueReference: { reference: one },
+    })),
+  read: (record) => extensionsOf(record, "case-about").map((one) => one.valueReference?.reference),
+};
+
+const caseFields = fields({
+  kind: code("case-kind", z.enum(CASE_KINDS)),
+  state: code("case-state", z.enum(["closed", "open"])),
+  about: aboutField,
+  day: orNull(text("case-day", z.string())),
+  handle: orNull(text("case-handle", z.string())),
+  family: orNull(code("command-family", z.string())),
+  from: orNull(text("case-from", z.string())),
+  reference: text("case-reference", z.string().min(1)),
+  foundAt: instant("found-at"),
+  closedAt: orNull(instant("closed-at")),
+  closedBy: native(z.string().nullable()),
+  finding: native(z.string().min(1)),
+});
+type RecoveryCase = RecordOf<typeof caseFields>;
+export type StoredCase = RecoveryCase & { readonly id: string; readonly record: Stored<Basic> };
+
+/** The same trouble always has the same name, however often it is found. */
+const findingName = ({ kind, about, change }: Finding): string =>
+  createHash("sha256")
+    .update([kind, change?.handle ?? "", ...about.toSorted()].join("\n"))
+    .digest("hex");
+
+export const toCase = (found: RecoveryCase, current?: Stored<Basic>): Basic => ({
+  ...current,
+  resourceType: "Basic",
+  code: recordCode(RECORD.recoveryCase),
+  identifier: [{ system: IDENTIFIER.finding, value: found.finding }],
+  ...(found.closedBy === null ? {} : { author: refTo("Practitioner", found.closedBy) }),
+  extension: caseFields.write(found, current),
+});
+
+export const fromCase = (record: Stored<Basic>): StoredCase => ({
+  id: record.id,
+  record,
+  ...whole(caseFields.schema, {
+    ...caseFields.read(record),
+    closedBy: idFrom(record.author, "Practitioner"),
+    finding: identifierIn(record.identifier, IDENTIFIER.finding),
+  }),
+});
+
+export async function readCases(reader: FhirReader): Promise<readonly StoredCase[]> {
+  const { matches } = await reader.all("Basic", {
+    code: token(SYSTEM.record, RECORD.recoveryCase),
+  });
+  return matches.map((record) => fromCase(record));
+}
 
 const FAMILY = "reconciliation";
 const CHECKPOINT = "reconciliation";

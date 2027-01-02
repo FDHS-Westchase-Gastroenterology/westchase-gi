@@ -13,7 +13,7 @@ import type { Visit } from "@/domains/scheduling/server/records/visit-record";
 import { refuse } from "@/platform/medplum/command";
 import type { FhirReader } from "@/platform/medplum/search";
 
-import type { Refusal, VisitCommand } from "./visit-command";
+import type { Refusal, VisitCommand } from "./target";
 
 /* A visit booked from an appointment request moves the request with it: both change in the same
    transaction or neither does. */

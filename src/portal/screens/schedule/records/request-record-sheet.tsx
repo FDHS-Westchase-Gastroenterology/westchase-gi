@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 
 import { Calendar, Plus } from "@/design/icons";
 import { Button } from "@/design/ui/button";
-import { Popover, PopoverContent } from "@/design/ui/popover";
 import type { HomeLine } from "@/domains/requests/contract/home-line";
 import { RequestSheetHead } from "@/portal/parts/request-record/full-record-sheet";
 import {
@@ -14,13 +13,12 @@ import {
 import { RecordCard } from "@/portal/parts/request-record/record-card";
 import type { CardAnswer } from "@/portal/parts/request-record/record-card-model";
 import { RecordSheetFrame } from "@/portal/parts/request-record/record-sheet-frame";
-import { SHEET_FOOT } from "@/portal/parts/request-record/sheet-coexistence";
 import { useRecordRead } from "@/portal/parts/request-record/use-record-read";
 import type { RecordRead } from "@/portal/parts/request-record/use-record-read";
 
 import { notBookedText } from "./patient-record-model";
 import { RecordNoteComposer } from "./record-note-composer";
-import { RequestOrigin, RequestUnread } from "./request-read";
+import { RequestOrigin, RequestUnread, SheetFootCard } from "./request-read";
 
 import "@/portal/parts/request-record/request-record.css";
 import "./patient-record.css";
@@ -84,8 +82,8 @@ export function RequestRecordSheet({
               <h3 id="wgi-sheet-visits-label" className="wgi-sheet-label">
                 Appointments
               </h3>
-              <p className="wgi-sheet-unbooked">
-                <Calendar aria-hidden="true" />
+              <p className="flex items-center gap-2.5 rounded-lg border border-dashed border-line-2 px-3.5 py-3 text-[0.875rem] leading-5 text-wgi-muted">
+                <Calendar className="size-4 flex-none text-wgi-icon" aria-hidden="true" />
                 {notBookedText(shown.pref)}
               </p>
             </section>
@@ -134,24 +132,18 @@ function RequestRecordFoot({
   line,
   onChanged,
   onNoted,
-}: Readonly<{
-  line: Readonly<HomeLine>;
-  onChanged: (id: string) => void;
-  onNoted: () => void;
-}>) {
+}: Readonly<{ line: Readonly<HomeLine>; onChanged: (id: string) => void; onNoted: () => void }>) {
   const foot = useRef<HTMLElement>(null);
   const [card, setCard] = useState<CardOpening | null>(null);
-  /* The opening stays while the card leaves, so its exit plays on the
-     card it showed. */
-  const [shownCard, setShownCard] = useState(card);
-  if (card !== null && card !== shownCard) setShownCard(card);
-
-  function open(answer: CardAnswer | null, button: HTMLElement, keyed: boolean): void {
+  const open = (answer: CardAnswer | null, button: HTMLElement, keyed: boolean) => {
     setCard({ answer, keyed, from: button });
-  }
+  };
 
   return (
-    <footer ref={foot} className="wgi-sheet-foot">
+    <footer
+      ref={foot}
+      className="wgi-sheet-foot flex flex-none flex-wrap gap-2 border-t border-wgi-rule px-6 py-4 empty:hidden"
+    >
       <Button
         type="button"
         className="wgi-sheet-foot-command"
@@ -173,56 +165,27 @@ function RequestRecordFoot({
       >
         Log a call
       </Button>
-      <Popover
-        open={card !== null}
-        onOpenChange={(next, details) => {
-          if (next) return;
-          /* A press on the foot is its own buttons choosing the card. */
-          const { event } = details;
-          if (
-            details.reason === "outside-press" &&
-            event?.target instanceof Element &&
-            foot.current?.contains(event.target) === true
-          ) {
-            details.cancel();
-            return;
-          }
-          /* Escape returns focus the way the card's close does. */
-          if (details.reason === "escape-key") card?.from.focus({ preventScroll: true });
+      <SheetFootCard
+        value={card}
+        footRef={foot}
+        returnFocus={(shown) => shown.from}
+        onClose={() => {
           setCard(null);
         }}
-        onOpenChangeComplete={(next) => {
-          if (!next) setShownCard(null);
-        }}
       >
-        {shownCard === null ? null : (
-          <PopoverContent
-            className="wgi-record-card wgi-sheet-card"
-            paint="card"
-            anchor={SHEET_FOOT}
-            side="left"
-            align="end"
-            sideOffset={12}
-            motion={shownCard.keyed ? "none" : "wgi"}
-            finalFocus={() => shownCard.from}
-          >
-            <RecordCard
-              /* Each opening starts the card on its own answer. */
-              key={`${shownCard.answer ?? "call"}:${line.version}`}
-              line={line}
-              answer={shownCard.answer}
-              onClose={() => {
-                /* The card's own close hands focus back to the button that
-                   opened it before the card leaves: once Book and Log a call
-                   have traded places, the popover's own return loses it. */
-                shownCard.from.focus({ preventScroll: true });
-                setCard(null);
-              }}
-              onSettled={onChanged}
-            />
-          </PopoverContent>
+        {(shown) => (
+          <RecordCard
+            key={`${shown.answer ?? "call"}:${line.version}`}
+            line={line}
+            answer={shown.answer}
+            onClose={() => {
+              shown.from.focus({ preventScroll: true });
+              setCard(null);
+            }}
+            onSettled={onChanged}
+          />
         )}
-      </Popover>
+      </SheetFootCard>
     </footer>
   );
 }

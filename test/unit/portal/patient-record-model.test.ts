@@ -12,13 +12,13 @@ import {
 
 const visit = (
   id: string,
-  startsAt: string,
-  endsAt: string,
+  date: string,
+  hour: number,
   status: PatientVisit["status"],
 ): PatientVisit => ({
   id,
-  startsAt,
-  endsAt,
+  startsAt: `${date}T${hour}:00:00.000Z`,
+  endsAt: `${date}T${hour + 1}:00:00.000Z`,
   status,
   version: "1",
   sourceRequestId: null,
@@ -33,30 +33,10 @@ const visit = (
 void describe("patient record model", () => {
   void it("splits visits and formats today wording deterministically against one practice date", () => {
     const today = "2027-01-06";
-    const pastEarly = visit(
-      "past-1",
-      "2027-01-03T15:00:00.000Z",
-      "2027-01-03T16:00:00.000Z",
-      "completed",
-    );
-    const pastLate = visit(
-      "past-2",
-      "2027-01-05T15:00:00.000Z",
-      "2027-01-05T16:00:00.000Z",
-      "completed",
-    );
-    const onToday = visit(
-      "today-1",
-      "2027-01-06T16:00:00.000Z",
-      "2027-01-06T17:00:00.000Z",
-      "scheduled",
-    );
-    const future = visit(
-      "future-1",
-      "2027-01-08T14:00:00.000Z",
-      "2027-01-08T15:00:00.000Z",
-      "scheduled",
-    );
+    const pastEarly = visit("past-1", "2027-01-03", 15, "completed");
+    const pastLate = visit("past-2", "2027-01-05", 15, "completed");
+    const onToday = visit("today-1", "2027-01-06", 16, "scheduled");
+    const future = visit("future-1", "2027-01-08", 14, "scheduled");
 
     const groups = visitGroups([future, pastEarly, onToday, pastLate], today);
     assert.deepEqual(

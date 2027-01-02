@@ -3,10 +3,13 @@ import type { LoginAuthenticationResponse } from "@medplum/core";
 import type { Bundle, Resource } from "@medplum/fhirtypes";
 import { z } from "zod";
 
+import { hasResourceType, isStored } from "@/platform/medplum/fhir";
+import type { ResourceOf, Stored } from "@/platform/medplum/fhir";
+
 /* The operator's way into a Medplum server. It signs in with credentials that exist only while an
    operator holds them, and is no part of the web app or of any worker. */
 
-export type OperatorCredentials =
+type OperatorCredentials =
   | { readonly clientId: string; readonly clientSecret: string }
   | {
       readonly email: string;
@@ -15,27 +18,11 @@ export type OperatorCredentials =
       readonly code: string | null;
     };
 
-export type StoredResource<T extends Resource = Resource> = T & {
-  readonly id: string;
-  readonly meta: { readonly versionId: string };
-};
+export type StoredResource<T extends Resource = Resource> = Stored<T>;
+export type { ResourceOf };
 
-export type ResourceOf<Type extends Resource["resourceType"]> = Extract<
-  Resource,
-  { resourceType: Type }
->;
-
-const isOfType = <Type extends Resource["resourceType"]>(
-  resource: Resource | undefined,
-  resourceType: Type,
-): resource is ResourceOf<Type> => resource?.resourceType === resourceType;
-
-function isStoredResource<T extends Resource>(resource: T): resource is StoredResource<T> {
-  return resource.id !== undefined && resource.meta?.versionId !== undefined;
-}
-
-function stored<T extends Resource>(resource: T): StoredResource<T> {
-  if (!isStoredResource(resource)) throw new Error(`${resource.resourceType} has no version`);
+function stored<T extends Resource>(resource: T): Stored<T> {
+  if (!isStored(resource)) throw new Error(`${resource.resourceType} has no version`);
   return resource;
 }
 
@@ -136,7 +123,7 @@ export class OperatorServer {
         cache: "no-store",
       });
       const page = (bundle.entry ?? []).flatMap(({ resource }) =>
-        isOfType(resource, resourceType) ? [stored(resource)] : [],
+        hasResourceType(resource, resourceType) ? [stored(resource)] : [],
       );
       found.push(...page);
       if (page.length < PAGE) return found;
@@ -162,7 +149,7 @@ export class OperatorServer {
     const resource: Resource = await this.#client.get(`fhir/R4/${resourceType}/${id}`, {
       cache: "no-store",
     });
-    if (!isOfType(resource, resourceType)) throw new Error(`Not a ${resourceType}`);
+    if (!hasResourceType(resource, resourceType)) throw new Error(`Not a ${resourceType}`);
     return stored(resource);
   }
 

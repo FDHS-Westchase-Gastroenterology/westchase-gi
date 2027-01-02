@@ -25,7 +25,12 @@ import { addDays, shortDate } from "@/platform/time/week-calendar";
 import { HoursSelects } from "@/portal/screens/settings/shared/hours-selects";
 import { ConflictList } from "@/portal/screens/settings/shared/needs-new-time";
 import { EditorSheet, SettingsError } from "@/portal/screens/settings/shared/settings-dialog";
-import { QUARTERS, appointmentCount } from "@/portal/screens/settings/shared/settings-model";
+import {
+  QUARTERS,
+  appointmentCount,
+  includeValue,
+  needsNewTimeLabel,
+} from "@/portal/screens/settings/shared/settings-model";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
 import {
@@ -82,10 +87,12 @@ function startChoices(today: string, startsOn: string) {
 }
 
 function timeChoices(open: number, close: number, current: number, edge: "from" | "until") {
-  const within = QUARTERS.filter((minute) =>
-    edge === "from" ? minute >= open && minute < close : minute > open && minute <= close,
+  return includeValue(
+    QUARTERS.filter((minute) =>
+      edge === "from" ? minute >= open && minute < close : minute > open && minute <= close,
+    ),
+    current,
   );
-  return within.includes(current) ? within : [...within, current].toSorted((a, b) => a - b);
 }
 
 function BlockRow({
@@ -128,7 +135,9 @@ function BlockRow({
         }}
       />
       {block.followsOffice ? (
-        <span className="settings-hours-office-times">{clockRange(openMinute, closeMinute)}</span>
+        <span className="inline-flex min-h-11 items-center text-base text-wgi-name tabular-nums">
+          {clockRange(openMinute, closeMinute)}
+        </span>
       ) : (
         <HoursSelects
           from={openMinute}
@@ -237,18 +246,24 @@ function DayEditor({
       weekday,
     );
   return (
-    <li className="settings-hours-edit-day">
-      <label className="settings-hours-edit-switch">
+    <li className="grid grid-cols-[9.5rem_minmax(0,1fr)] items-start gap-3 py-2.5 max-[39.99rem]:grid-cols-1 max-[39.99rem]:gap-1">
+      <label className="flex min-h-11 cursor-pointer items-center gap-2.5">
         <Switch
           checked={blocks.length > 0}
           onCheckedChange={(on) => {
             onChange(on ? startDay(draft, weekday, locations) : []);
           }}
         />
-        <span className="settings-office-day-name">{longDay(weekday)}</span>
+        <span className="min-w-24 text-[0.875rem] font-semibold text-wgi-name">
+          {longDay(weekday)}
+        </span>
       </label>
       <div className="flex min-w-0 flex-col gap-2">
-        {blocks.length === 0 ? <span className="settings-hours-off">Not working</span> : null}
+        {blocks.length === 0 ? (
+          <span className="flex min-h-11 items-center text-[0.875rem] text-wgi-muted">
+            Not working
+          </span>
+        ) : null}
         {blocks.map((block, index) => (
           <BlockRow
             // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- a day's blocks are positional: the first stays the first while its times change
@@ -280,7 +295,7 @@ function DayEditor({
           </PlainButton>
         )}
         {first === undefined ? null : (
-          <label className="settings-hours-follow">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 self-start text-[0.9375rem] text-wgi-name">
             <Checkbox
               checked={following}
               disabled={!canFollow}
@@ -351,10 +366,7 @@ export function HoursEditorDialog({
             startsOn === today
               ? `${provider.name}'s hours changed`
               : `${provider.name}'s hours change on ${shortDate(startsOn)}`,
-          detail:
-            kept === 0
-              ? null
-              : `${appointmentCount(kept)} need${kept === 1 ? "s" : ""} a new time.`,
+          detail: kept === 0 ? null : `${needsNewTimeLabel(kept)}.`,
           inverse: { ...command, hours: before, keepBooked: true },
           slot: `hours:${provider.id}`,
         },
@@ -393,7 +405,7 @@ export function HoursEditorDialog({
             )}
             onChange={setStartsOn}
           />
-          <ul className="settings-hours-edit" aria-label="Days of the week">
+          <ul className="flex flex-col divide-y divide-wgi-rule" aria-label="Days of the week">
             {WEEK_ORDER.map((weekday) => (
               <DayEditor
                 key={weekday}

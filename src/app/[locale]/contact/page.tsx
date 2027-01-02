@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { issueSubmission } from "@/domains/requests/server/submission";
+import { issueSubmission } from "@/domains/requests/server/intake";
 import { AppointmentForm } from "@/site/components/appointment/AppointmentForm";
 import { HoursTable } from "@/site/components/locations/HoursTable";
 import { LocationCards } from "@/site/components/locations/LocationCards";

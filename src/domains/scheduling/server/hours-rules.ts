@@ -1,17 +1,13 @@
+import { reservationFor, visitAt } from "@/domains/scheduling/placement";
 import { holds, overlaps, shared, without } from "@/platform/time/intervals";
 import type { Span } from "@/platform/time/intervals";
-import {
-  dayEnd,
-  daySpan,
-  instantAt,
-  MINUTE_MS,
-  wallTime,
-  weekdayOf,
-} from "@/platform/time/practice-clock";
+import { dayEnd, daySpan, instantAt, wallTime, weekdayOf } from "@/platform/time/practice-clock";
 import { addDays } from "@/platform/time/week-calendar";
 
-import type { Exception, Hours, OfficeDay, Timing } from "./model";
+import type { Exception, Hours, OfficeDay } from "./model";
 import type { HoursRow } from "./records/provider-record";
+
+export { reservationFor, visitAt };
 
 /* When a provider works, from their weekly windows and what was changed for single days. */
 
@@ -28,21 +24,6 @@ export const windowOn = (
   date: string,
   { openMinute, closeMinute }: Pick<OfficeDay, "closeMinute" | "openMinute">,
 ): Span => ({ from: instantAt(date, openMinute), until: instantAt(date, closeMinute) });
-
-/** When a visit that starts at an instant takes place. */
-export const visitAt = (
-  startsAt: number,
-  { durationMinutes }: Pick<Timing, "durationMinutes">,
-): Span => ({ from: startsAt, until: startsAt + durationMinutes * MINUTE_MS });
-
-/** What a visit takes of its provider's time: itself, and what is kept clear around it. */
-export const reservationFor = (
-  startsAt: number,
-  { durationMinutes, bufferBeforeMinutes, bufferAfterMinutes }: Timing,
-): Span => ({
-  from: startsAt - bufferBeforeMinutes * MINUTE_MS,
-  until: startsAt + (durationMinutes + bufferAfterMinutes) * MINUTE_MS,
-});
 
 const isAt = (exception: Exception, officeId: string) =>
   exception.officeId === null || exception.officeId === officeId;

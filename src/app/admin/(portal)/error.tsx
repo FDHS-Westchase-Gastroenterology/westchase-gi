@@ -33,7 +33,10 @@ export default function PortalError({ retry }: Readonly<{ retry: () => void }>) 
           <Link href="/admin" data-slot="button" className={buttonVariants({ variant: "outline" })}>
             Open Home
           </Link>
-          <Link href="/admin/help#something-wrong" className="portal-inline-link">
+          <Link
+            href="/admin/help#something-wrong"
+            className="inline-flex min-h-11 flex-none items-center gap-[0.3rem] text-[0.84rem] font-extrabold text-teal-ink"
+          >
             Get help
           </Link>
         </div>

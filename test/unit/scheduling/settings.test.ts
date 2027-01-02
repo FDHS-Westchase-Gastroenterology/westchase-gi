@@ -10,9 +10,12 @@ import { workweek } from "../../../medplum/seeds/practice";
 import {
   addPatient,
   addProvider,
+  addTimeOff,
   addType,
   bookEvery,
   bookVisit,
+  setOfficeHours,
+  setProviderHours,
   startPractice,
   visitWith,
 } from "../../support/practice";
@@ -107,15 +110,9 @@ void describe("scheduling settings", () => {
   });
 
   void it("starts new weekly hours on a day and keeps the ones before it", async () => {
-    const { hoursVersion } = await provider();
-    await practice.change({
-      kind: "set_provider_weekly_hours",
-      id: morgan,
-      expectedVersion: hoursVersion,
+    await setProviderHours(practice, morgan, {
       startsOn: "2027-02-01",
       hours: workweek(780, 960).map((day) => ({ ...day, locationId: practice.lutzId })),
-      keepBooked: false,
-      dryRun: false,
     });
     const { hours } = await provider();
     const wednesday = hours
@@ -174,18 +171,11 @@ void describe("scheduling settings", () => {
 
   void it("takes days off out of the calendar and gives them back", async () => {
     const id = await visit();
-    const off = {
-      kind: "add_time_off",
-      id: morgan,
+    const saved = await addTimeOff(practice, morgan, {
       startsOn: "2027-01-06",
       endsOn: "2027-01-07",
-      allDay: true,
-      startMinute: null,
-      endMinute: null,
       reason: "conference",
-      dryRun: false,
-    } as const;
-    const saved = await practice.change(off);
+    });
     assert.deepEqual(
       saved.conflicts?.map((one) => one.id),
       [id],
@@ -237,35 +227,15 @@ void describe("scheduling settings", () => {
   });
 
   void it("moves the hours that follow an office with it", async () => {
-    const { hoursVersion } = await provider();
-    await practice.change({
-      kind: "set_provider_weekly_hours",
-      id: morgan,
-      expectedVersion: hoursVersion,
+    await setProviderHours(practice, morgan, {
       startsOn: "2027-01-05",
       hours: workweek(480, 1020).map((day) => ({
         ...day,
         locationId: practice.tampaId,
         followsOffice: true,
       })),
-      keepBooked: false,
-      dryRun: false,
     });
-    const { detailsVersion, name } = await office();
-    const saved = await practice.change({
-      kind: "save_location_details",
-      id: practice.tampaId,
-      expectedVersion: detailsVersion,
-      name,
-      street: "1 Example Way",
-      city: "Tampa",
-      region: "FL",
-      postal: "33600",
-      mapsQuery: "1 Example Way, Tampa, FL",
-      hours: workweek(600, 900),
-      keepBooked: false,
-      dryRun: false,
-    });
+    const saved = await setOfficeHours(practice, workweek(600, 900));
     assert.deepEqual(
       saved.adjusted?.map(({ providerId }) => providerId),
       [morgan],

@@ -286,11 +286,9 @@ async function finishPassword(
   return { ok: false, code: "incomplete", error, changeCommitted: true };
 }
 
-/** Its credential is the opened link that the server remembers for this browser. */
-// react-doctor-disable-next-line react-doctor/server-auth-actions
-export async function setPasswordAction(
-  _previous: Readonly<SetPasswordResult> | null,
+async function submitNewPassword(
   formData: FormData,
+  loadProgress: () => Promise<PasswordProgress | null>,
 ): Promise<SetPasswordResult> {
   const password = credential(formData, "password", false);
   const invalid = validateNewPassword(
@@ -299,10 +297,22 @@ export async function setPasswordAction(
   );
   if (invalid !== null) return invalid;
 
-  const found = await unlessDown(async () => ({ progress: await readProgress() }));
+  const found = await unlessDown(async () => ({ progress: await loadProgress() }));
   if (found === null) return PASSWORD_UNAVAILABLE;
-  if (found.progress?.kind !== "password") return PASSWORD_LINK_REFUSED;
+  if (found.progress === null) return PASSWORD_LINK_REFUSED;
   return finishPassword(found.progress, password);
+}
+
+/** Its credential is the opened link that the server remembers for this browser. */
+// react-doctor-disable-next-line react-doctor/server-auth-actions
+export async function setPasswordAction(
+  _previous: Readonly<SetPasswordResult> | null,
+  formData: FormData,
+): Promise<SetPasswordResult> {
+  return submitNewPassword(formData, async () => {
+    const progress = await readProgress();
+    return progress?.kind === "password" ? progress : null;
+  });
 }
 
 /**
@@ -314,23 +324,11 @@ export async function recoverPasswordAction(
   _previous: Readonly<SetPasswordResult> | null,
   formData: FormData,
 ): Promise<SetPasswordResult> {
-  const password = credential(formData, "password", false);
-  const invalid = validateNewPassword(
-    password,
-    credential(formData, "passwordConfirmation", false),
-  );
-  if (invalid !== null) return invalid;
-
   const token = credential(formData, "token");
-  const found = await unlessDown(async () => {
+  return submitNewPassword(formData, async () => {
     const opened = await readProgress();
-    const progress =
-      opened?.kind === "password" && opened.flow === "recovery"
-        ? opened
-        : await openLink("recovery", token);
-    return { progress };
+    return opened?.kind === "password" && opened.flow === "recovery"
+      ? opened
+      : openLink("recovery", token);
   });
-  if (found === null) return PASSWORD_UNAVAILABLE;
-  if (found.progress === null) return PASSWORD_LINK_REFUSED;
-  return finishPassword(found.progress, password);
 }

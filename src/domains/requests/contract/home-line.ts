@@ -1,6 +1,13 @@
 import type { RequestLocation } from "@/domains/practice/request-locations";
 
-import { datePresets, filterByKey, filterValueLabel, statusLeaf, unionRaw } from "./filters";
+import {
+  datePresets,
+  filterByKey,
+  filterValueLabel,
+  statusLeaf,
+  unionRaw,
+  withParam,
+} from "./filters";
 import type { ActiveFilter, FilterKey, FollowUpValue, StatusLeaf } from "./filters";
 import type { AttentionBucket, RequestStatus } from "./workflow";
 
@@ -200,15 +207,10 @@ export function suggestionRaw(
 }
 
 /** The filters the bar would carry after activating a ghost, in pill order. */
-function withSuggestion(
+const withSuggestion = (
   active: readonly Readonly<ActiveFilter>[],
   suggestion: Readonly<Pick<FilterSuggestion, "key" | "raw">>,
-): ActiveFilter[] {
-  const raw = suggestionRaw(active, suggestion);
-  const index = active.findIndex((entry) => entry.key === suggestion.key);
-  if (index < 0) return [...active, { key: suggestion.key, raw }];
-  return active.map((entry, at) => (at === index ? { key: suggestion.key, raw } : entry));
-}
+): ActiveFilter[] => withParam(active, suggestion.key, suggestionRaw(active, suggestion));
 
 /* A refinement narrows what is on screen: every row it shows is already
    visible, and at least one visible row drops. That is the whole test for a

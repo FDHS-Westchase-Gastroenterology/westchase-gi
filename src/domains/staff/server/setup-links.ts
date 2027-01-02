@@ -8,7 +8,7 @@ import { portalUrl } from "@/platform/http/portal-url";
 import type { PasswordGrant } from "@/platform/session/identity-provider";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 import { issue, redeem } from "@/platform/store/confirmations";
-import { open, seal } from "@/platform/store/sealed";
+import { openJson, seal } from "@/platform/store/sealed";
 import { table } from "@/platform/store/stores";
 import { isLive, secondsAt } from "@/platform/store/table";
 
@@ -53,11 +53,8 @@ export async function keepGrant(
 async function readGrant(memberId: string): Promise<z.output<typeof grantSchema> | null> {
   const key = keyOf(memberId);
   const item = await table("confirmations").get(key);
-  if (!isLive(item, secondsAt(Date.now())) || typeof item.grant !== "string") return null;
-  const text = open(item.grant, key.tokenHash, "SETUP_ENCRYPTION");
-  if (text === null) return null;
-  const parsed: unknown = JSON.parse(text);
-  return grantSchema.parse(parsed);
+  if (!isLive(item, secondsAt(Date.now()))) return null;
+  return openJson(item.grant, key.tokenHash, grantSchema, "SETUP_ENCRYPTION");
 }
 
 /** Ends whatever setup a person had open: every link sent for it stops working. */

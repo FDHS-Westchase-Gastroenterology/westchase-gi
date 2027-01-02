@@ -4,7 +4,7 @@ import { beforeEach, describe, it } from "node:test";
 
 import { instantAt } from "@/platform/time/practice-clock";
 
-import { isCommit } from "../../support/medplum";
+import { loseCommit } from "../../support/medplum";
 import {
   addPatient,
   addProvider,
@@ -14,6 +14,7 @@ import {
   bookVisit,
   cancelVisit,
   setClock,
+  setProviderHours,
   startPractice,
   visitCommand,
   visitWith,
@@ -59,6 +60,10 @@ void describe("visits", () => {
   const send = async (command: AppointmentCommand, key?: string) =>
     visitCommand(practice, command, key);
   const book = async (wanted: Wanted, key?: string) => send(await bookingOf(practice, wanted), key);
+  const outcome = async (wanted: Partial<Wanted>) => {
+    const result = await book({ ...first, ...wanted });
+    return result.ok ? "booked" : result.code;
+  };
   const slots = async () =>
     (await practice.medplum.records.all("Slot"))
       .map(({ status, start, end }) => ({ status, start, end }))
@@ -104,33 +109,27 @@ void describe("visits", () => {
     // With starts every quarter hour, a visit can begin inside another.
     await bookEvery(practice, 15);
     const visit = await bookVisit(practice, first);
-    const outcome = async (wanted: Partial<Wanted>) => {
-      const result = await book({ ...first, ...wanted });
-      return result.ok ? "booked" : result.code;
-    };
-    assert.equal(await outcome({ providerId: riley, time: "09:15" }), "patient_conflict");
-    // Half past is free for the patient but not for the provider, who still needs ten minutes.
-    assert.equal(await outcome({ patientId: sam, time: "09:30" }), "provider_conflict");
-    assert.equal(
-      await outcome({ patientId: sam, time: "09:30", locationId: practice.lutzId }),
-      "time_unavailable",
-    );
-    assert.equal(await outcome({ providerId: riley, time: "09:30" }), "booked");
-    assert.equal(await outcome({ patientId: sam, time: "09:45" }), "booked");
+    const checks: readonly (readonly [Partial<Wanted>, string])[] = [
+      [{ providerId: riley, time: "09:15" }, "patient_conflict"],
+      // Half past is free for the patient but not for the provider, who still needs ten minutes.
+      [{ patientId: sam, time: "09:30" }, "provider_conflict"],
+      [{ patientId: sam, time: "09:30", locationId: practice.lutzId }, "time_unavailable"],
+      [{ providerId: riley, time: "09:30" }, "booked"],
+      [{ patientId: sam, time: "09:45" }, "booked"],
+    ];
+    for (const [wanted, expected] of checks) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      assert.equal(await outcome(wanted), expected);
+    }
     assert.equal((await visitWith(practice, visit)).version, 1);
   });
 
   void it("does not let a provider be at two offices at once", async () => {
     await bookVisit(practice, first);
-    const { providers } = await practice.read();
     // Morgan works in Lutz from that day on, and the visit in Tampa stays until staff move it.
-    await practice.change({
-      kind: "set_provider_weekly_hours",
-      id: morgan,
-      expectedVersion: String(providers.find(({ id }) => id === morgan)?.hoursVersion),
+    await setProviderHours(practice, morgan, {
       startsOn: DAY,
       keepBooked: true,
-      dryRun: false,
       hours: [{ locationId: practice.lutzId, weekday: 3, openMinute: 540, closeMinute: 720 }],
     });
     await bookEvery(practice, 15);
@@ -142,19 +141,21 @@ void describe("visits", () => {
 
   void it("refuses what the practice does not offer, and saves nothing", async () => {
     const before = await counts();
-    const code = async (wanted: Partial<Wanted>) => {
-      const result = await book({ ...first, ...wanted });
-      return result.ok ? "booked" : result.code;
-    };
-    assert.equal(await code({ date: "2027-01-03" }), "appointment_in_past");
-    assert.equal(await code({ date: "2027-03-14", time: "02:30" }), "invalid_local_time");
-    assert.equal(await code({ patientId: randomUUID() }), "patient_not_found");
-    assert.equal(await code({ providerId: randomUUID() }), "provider_unavailable");
-    assert.equal(await code({ locationId: randomUUID() }), "location_unavailable");
-    assert.equal(await code({ expectedTypeVersion: "7" }), "type_changed");
-    assert.equal(await code({ time: "13:00" }), "time_unavailable");
-    assert.equal(await code({ time: "11:45" }), "time_unavailable");
-    assert.equal(await code({ date: "2027-01-09" }), "time_unavailable");
+    const refusals: readonly (readonly [Partial<Wanted>, string])[] = [
+      [{ date: "2027-01-03" }, "appointment_in_past"],
+      [{ date: "2027-03-14", time: "02:30" }, "invalid_local_time"],
+      [{ patientId: randomUUID() }, "patient_not_found"],
+      [{ providerId: randomUUID() }, "provider_unavailable"],
+      [{ locationId: randomUUID() }, "location_unavailable"],
+      [{ expectedTypeVersion: "7" }, "type_changed"],
+      [{ time: "13:00" }, "time_unavailable"],
+      [{ time: "11:45" }, "time_unavailable"],
+      [{ date: "2027-01-09" }, "time_unavailable"],
+    ];
+    for (const [wanted, expected] of refusals) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      assert.equal(await outcome(wanted), expected);
+    }
     assert.deepEqual(await counts(), before);
   });
 
@@ -180,16 +181,9 @@ void describe("visits", () => {
   });
 
   void it("finds a booking whose answer was lost", async () => {
-    let lost = 0;
-    practice.medplum.interfere(async (request, forward) => {
-      const response = await forward();
-      if (!isCommit(request) || lost > 0) return response;
-      lost += 1;
-      throw new TypeError("fetch failed");
-    });
-    const saved = await book(first);
-    practice.medplum.interfere(null);
-    assert.equal(lost, 1);
+    const { fault, count } = loseCommit();
+    const saved = await practice.medplum.during(fault, async () => book(first));
+    assert.equal(count(), 1);
     assert.equal(saved.ok, true);
     assert.deepEqual((await counts()).slice(0, 3), [1, 3, 1]);
   });
@@ -240,16 +234,10 @@ void describe("visits", () => {
   void it("keeps a visit's own length when the type changes, until staff choose the type", async () => {
     const id = await bookVisit(practice, first);
     const { types } = await practice.read();
-    await practice.change({
-      kind: "save_appointment_type",
+    await addType(practice, {
       id: typeId,
       expectedVersion: String(types[0].version),
-      name: "Office visit",
       durationMinutes: 45,
-      bufferBeforeMinutes: 0,
-      bufferAfterMinutes: 0,
-      icon: "stethoscope",
-      description: null,
       providerIds: [morgan, riley],
     });
     const move = {
@@ -315,21 +303,14 @@ void describe("visits", () => {
     });
     assert.equal((await send({ kind: "undo", id, expectedVersion: "2" })).ok, true);
     const after = await visitWith(practice, id);
-    const facts = ({
-      startsAt,
-      endsAt,
-      providerId,
-      officeId,
-      typeId: type,
-      status,
-    }: typeof before) => ({
-      startsAt,
-      endsAt,
-      providerId,
-      officeId,
-      type,
-      status,
-    });
+    const facts = (v: typeof before) => [
+      v.startsAt,
+      v.endsAt,
+      v.providerId,
+      v.officeId,
+      v.typeId,
+      v.status,
+    ];
     assert.deepEqual(facts(after), facts(before));
     assert.equal((await slots()).length, 3);
   });

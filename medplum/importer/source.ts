@@ -63,7 +63,7 @@ const inventorySchema = z.object({
   frozen: z.boolean(),
   tables: z.record(z.string(), z.object({ rows: z.int(), columns: z.array(z.string()) })),
 });
-export type Inventory = z.output<typeof inventorySchema>;
+type Inventory = z.output<typeof inventorySchema>;
 
 export const readInventory = (directory: string): Inventory =>
   inventorySchema.parse(JSON.parse(readFileSync(join(directory, "inventory.json"), "utf8")));

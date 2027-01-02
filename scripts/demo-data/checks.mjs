@@ -1,9 +1,13 @@
+import { agrees, linesOf } from "../../medplum/importer/compare.ts";
+import { findGaps } from "../../medplum/importer/gaps.ts";
+import { sourceFrom } from "../../medplum/importer/source.ts";
 import { isFictionalPhone, isMockEmail } from "../fixtures/fictional.mjs";
 import { nyDate, nyMinute, weekday } from "./context.mjs";
+import { exportTables } from "./history.mjs";
 /* The demo-data bar, as checks over a generated dataset. `checkDemoData(data)` returns a list
    of problems; an empty list means the portal may be shown with the dataset.
-   Integrity checks mirror the rules of the portal's own commands.
-   Quality checks hold the content to what a demo audience would believe. */
+   Integrity checks mirror the rules of the portal's own commands and the importer's own schema
+   and gap checks. Quality checks hold the content to what a demo audience would believe. */
 import { STAFF_EMAIL_DOMAIN } from "./roster.mjs";
 
 // Clinical text legitimately says "testing" and "sample"; filler and fixture vocabulary does not.
@@ -16,17 +20,24 @@ const WHOLE_SECOND = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$/;
 const groupBy = (list, column) => Map.groupBy(list, (row) => row[column]);
 const ms = (v) => Date.parse(v);
 
-function integrity({ rows }, problem) {
+function integrity(data, problem) {
+  const { rows } = data;
+  try {
+    for (const finding of findGaps(sourceFrom(exportTables(data)))) {
+      if (!agrees(finding)) for (const line of linesOf(finding)) problem(line);
+    }
+  } catch (error) {
+    problem(error instanceof Error ? error.message : String(error));
+  }
+
   const patients = new Set(rows.patients.map((p) => p.id));
   const appointmentsById = new Map(rows.appointments.map((a) => [a.id, a]));
-
   for (const a of rows.appointments) {
     if (!patients.has(a.patient_id)) problem(`appointment ${a.id} has no patient row`);
     if (ms(a.ends_at) <= ms(a.starts_at)) problem(`appointment ${a.id} ends before it starts`);
     if (ms(a.created_at) > ms(a.starts_at))
       problem(`appointment ${a.id} was booked after it started`);
   }
-  // A provider has one visit at a time.
   const live = rows.appointments.filter((a) => a.status !== "cancelled");
   for (const [provider, list] of groupBy(live, "provider_id")) {
     const sorted = [...list].sort((x, y) => ms(x.reserved_from) - ms(y.reserved_from));
@@ -44,29 +55,18 @@ function integrity({ rows }, problem) {
     if (signed !== 0 && signed !== 3) problem(`clinical record ${r.id} is partly signed`);
     if ((r.status === "signed") !== (signed === 3))
       problem(`clinical record ${r.id} status disagrees with its signature`);
-    const appointment = appointmentsById.get(r.appointment_id);
-    if (appointment?.status !== "completed")
+    if (appointmentsById.get(r.appointment_id)?.status !== "completed")
       problem(`clinical record ${r.id} is not on a completed visit`);
   }
 
-  const accounts = new Map(rows.patient_billing_accounts.map((a) => [a.patient_id, a]));
-  for (const [patient, list] of groupBy(rows.patient_billing_entries, "patient_id")) {
+  for (const [, list] of groupBy(rows.patient_billing_entries, "patient_id")) {
     const sorted = [...list].sort((x, y) => x.version - y.version);
-    let balance = 0;
     sorted.forEach((e, i) => {
-      if (e.version !== i + 1) problem(`billing entry ${e.id} breaks the version chain`);
       if (e.kind === "charge" ? e.amount_cents <= 0 : e.amount_cents >= 0)
         problem(`billing entry ${e.id} has the wrong sign for a ${e.kind}`);
-      balance += e.amount_cents;
-      if (e.resulting_balance_cents !== balance)
-        problem(`billing entry ${e.id} has a wrong running balance`);
       if (i && ms(e.occurred_at) < ms(sorted[i - 1].occurred_at))
         problem(`billing entry ${e.id} is out of order`);
     });
-    const account = accounts.get(patient);
-    if (!account) problem(`patient ${patient} has billing entries but no account`);
-    else if (account.balance_cents !== balance || account.version !== sorted.length)
-      problem(`billing account ${patient} disagrees with its entries`);
   }
 
   const transitions = groupBy(rows.request_transitions, "request_id");
@@ -81,7 +81,6 @@ function integrity({ rows }, problem) {
       if (t.resulting_version !== i + 2) problem(`request ${r.id} has a gap in its versions`);
       state = t.to_state;
     });
-    if (state !== r.status) problem(`request ${r.id} status disagrees with its transitions`);
     if (r.version !== chain.length + 1)
       problem(`request ${r.id} version disagrees with its transitions`);
     const fitsStatus = {

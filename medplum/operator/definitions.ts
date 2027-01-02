@@ -80,7 +80,7 @@ const terminologySchema = z.strictObject({
   complete: z.boolean(),
   codes: z.record(z.string(), z.string()),
 });
-export type Terminology = z.infer<typeof terminologySchema>;
+type Terminology = z.infer<typeof terminologySchema>;
 
 const profileSchema = z.strictObject({
   name: z.string(),
@@ -98,7 +98,7 @@ const profileSchema = z.strictObject({
   means: z.string(),
   rules: z.array(z.strictObject({ key: z.string(), rule: z.string(), expression: z.string() })),
 });
-export type ProfileRule = z.infer<typeof profileSchema>;
+type ProfileRule = z.infer<typeof profileSchema>;
 
 const settingsSchema = z.strictObject({
   server: z.strictObject({
@@ -116,7 +116,7 @@ const settingsSchema = z.strictObject({
     refreshTokenLifetime: z.string(),
   }),
 });
-export type Settings = z.infer<typeof settingsSchema>;
+type Settings = z.infer<typeof settingsSchema>;
 
 const manifestSchema = z.strictObject({
   version: z.string(),
@@ -124,24 +124,21 @@ const manifestSchema = z.strictObject({
   canonical: z.string(),
   digest: z.string(),
 });
-export type Manifest = z.infer<typeof manifestSchema>;
+type Manifest = z.infer<typeof manifestSchema>;
+
+const readParsed = <T>(path: string, schema: z.ZodType<T>): T => schema.parse(readJsonFile(path));
 
 export const readExtensions = (): readonly ExtensionRule[] =>
-  z.array(extensionSchema).parse(readJsonFile("definitions/extensions.json"));
-
+  readParsed("definitions/extensions.json", z.array(extensionSchema));
 export const readTerminology = (): readonly Terminology[] =>
-  z.array(terminologySchema).parse(readJsonFile("definitions/terminology.json"));
-
+  readParsed("definitions/terminology.json", z.array(terminologySchema));
 export const readProfiles = (): readonly ProfileRule[] =>
-  z.array(profileSchema).parse(readJsonFile("definitions/profiles.json"));
-
+  readParsed("definitions/profiles.json", z.array(profileSchema));
 /** The search parameters this app relies on, by type. Each one is the server's own. */
 export const readSearches = (): Readonly<Record<string, readonly string[]>> =>
-  z.record(z.string(), z.array(z.string())).parse(readJsonFile("definitions/searches.json"));
-
-export const readSettings = (): Settings => settingsSchema.parse(readJsonFile("settings.json"));
-
-export const readManifest = (): Manifest => manifestSchema.parse(readJsonFile("manifest.json"));
+  readParsed("definitions/searches.json", z.record(z.string(), z.array(z.string())));
+export const readSettings = (): Settings => readParsed("settings.json", settingsSchema);
+export const readManifest = (): Manifest => readParsed("manifest.json", manifestSchema);
 
 function readQuestionnaires(): readonly Questionnaire[] {
   return z
@@ -181,6 +178,8 @@ export function definitionsDigest(): string {
 }
 
 const definedHere = { status: "active", publisher: "Westchase Gastroenterology" } as const;
+const pascalCase = (name: string) =>
+  name.replaceAll(/(?:^|-)([a-z0-9])/gu, (_match, letter: string) => letter.toUpperCase());
 
 function valueElements(
   path: string,
@@ -203,7 +202,7 @@ function toExtensionDefinition(rule: ExtensionRule): StructureDefinition {
   return {
     resourceType: "StructureDefinition",
     url,
-    name: name.replaceAll(/(?:^|-)([a-z0-9])/gu, (_match, letter: string) => letter.toUpperCase()),
+    name: pascalCase(name),
     ...definedHere,
     description: means,
     fhirVersion: FHIR_VERSION,
@@ -232,22 +231,24 @@ function toExtensionDefinition(rule: ExtensionRule): StructureDefinition {
   };
 }
 
+export function readFhirBundle(file: string): Bundle {
+  const contents: unknown = readJson(file);
+  if (!isResource<Bundle>(contents, "Bundle")) throw new TypeError(`${file} is not a bundle`);
+  return contents;
+}
+
 const BASES = "fhir/r4/profiles-resources.json";
 let bases: ReadonlyMap<string, StructureDefinition> | null = null;
 
 /** FHIR's own definition of a resource type. */
 function baseOf(type: string): StructureDefinition {
-  if (bases === null) {
-    const contents: unknown = readJson(BASES);
-    if (!isResource<Bundle>(contents, "Bundle")) throw new TypeError(`${BASES} is not a bundle`);
-    bases = new Map(
-      (contents.entry ?? []).flatMap(({ resource }) =>
-        isResource<StructureDefinition>(resource, "StructureDefinition")
-          ? [[resource.type, resource] as const]
-          : [],
-      ),
-    );
-  }
+  bases ??= new Map(
+    (readFhirBundle(BASES).entry ?? []).flatMap(({ resource }) =>
+      isResource<StructureDefinition>(resource, "StructureDefinition")
+        ? [[resource.type, resource] as const]
+        : [],
+    ),
+  );
   const base = bases.get(type);
   if (base === undefined) throw new TypeError(`FHIR has no ${type}`);
   return base;
@@ -292,7 +293,7 @@ export function toProfile({ name, type, means, rules }: ProfileRule): StructureD
   return {
     resourceType: "StructureDefinition",
     url,
-    name: name.replaceAll(/(?:^|-)([a-z0-9])/gu, (_match, letter: string) => letter.toUpperCase()),
+    name: pascalCase(name),
     ...definedHere,
     description: means,
     fhirVersion: FHIR_VERSION,
@@ -315,7 +316,7 @@ function toCodeSystem({ system, title, complete, codes }: Terminology): CodeSyst
   return {
     resourceType: "CodeSystem",
     url: wgi(system),
-    name: system.replaceAll(/(?:^|-)([a-z])/gu, (_match, letter: string) => letter.toUpperCase()),
+    name: pascalCase(system),
     title,
     ...definedHere,
     content: complete ? "complete" : "not-present",
@@ -329,7 +330,7 @@ function toCodeSystem({ system, title, complete, codes }: Terminology): CodeSyst
 export const defaultProfiles = (): NonNullable<Project["defaultProfile"]> =>
   readProfiles().map(({ type, name }) => ({ resourceType: type, profile: [extensionUrl(name)] }));
 
-export type Definition = CodeSystem | Questionnaire | StructureDefinition;
+type Definition = CodeSystem | Questionnaire | StructureDefinition;
 
 /** Everything that is deployed as a resource of its own and found by its canonical URL. */
 export const allDefinitions = (): readonly Definition[] => [

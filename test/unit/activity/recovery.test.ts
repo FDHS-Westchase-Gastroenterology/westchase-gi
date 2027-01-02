@@ -71,6 +71,12 @@ void describe("the reconciliation job", () => {
     practice.medplum.records.update(record);
   const receipts = async (): Promise<readonly Stored<Basic>[]> =>
     (await practice.medplum.records.all("Basic")).filter((one) => isRecord(one, RECORD.receipt));
+  const bookAndSlot = async () => {
+    await bookVisit(practice, { ...wanted, time: "09:00" });
+    return (await practice.medplum.records.all("Slot"))[0];
+  };
+  const strayPatient = async () =>
+    practice.medplum.records.create({ resourceType: "Patient", name: [{ text: "Sam Beside" }] });
 
   void it("finds nothing after an ordinary morning, and writes nothing about it", async () => {
     const id = await bookVisit(practice, { ...wanted, time: "09:00" });
@@ -120,30 +126,24 @@ void describe("the reconciliation job", () => {
   });
 
   void it("makes sure that a change still on its way when it is reported can only fail", async () => {
-    let release: () => void = () => undefined;
-    const reported = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let reachedServer: () => void = () => undefined;
-    const sent = new Promise<void>((resolve) => {
-      reachedServer = resolve;
-    });
+    const reported = Promise.withResolvers<void>();
+    const sent = Promise.withResolvers<void>();
     let isHeld = false;
     practice.medplum.interfere(async (request, forward) => {
       if (!isCommit(request) || isHeld) return forward();
       isHeld = true;
-      reachedServer();
-      await reported;
+      sent.resolve();
+      await reported.promise;
       return forward();
     });
     const patient = { name: "Lee Late" };
     const command = { kind: "create", patient } as const;
     const idempotencyKey = randomUUID();
     const late = executePatientCommand(practice.admin, { idempotencyKey, command });
-    await sent;
+    await sent.promise;
     later(3);
     assert.equal((await reconcile()).opened.length, 1);
-    release();
+    reported.resolve();
     assert.equal((await late).ok, false);
     practice.medplum.interfere(null);
     assert.equal((await practice.medplum.records.all("Patient")).length, 1);
@@ -174,8 +174,7 @@ void describe("the reconciliation job", () => {
   });
 
   void it("opens a case again under a new code when the same thing happens twice", async () => {
-    await bookVisit(practice, { ...wanted, time: "09:00" });
-    const [slot] = await practice.medplum.records.all("Slot");
+    const slot = await bookAndSlot();
     const freed = await save({ ...slot, status: "free" });
     const first = await reconcile();
     assert.deepEqual(await openKinds(), ["visit_time_unheld"]);
@@ -189,9 +188,7 @@ void describe("the reconciliation job", () => {
   });
 
   void it("reports time on the calendar that belongs to no visit", async () => {
-    await bookVisit(practice, { ...wanted, time: "09:00" });
-    const [slot] = await practice.medplum.records.all("Slot");
-    const { id: _id, meta: _meta, ...copy } = slot;
+    const { id: _id, meta: _meta, ...copy } = await bookAndSlot();
     const start = "2027-01-06T16:00:00.000Z";
     await practice.medplum.records.create({ ...copy, start, end: "2027-01-06T16:30:00.000Z" });
     await reconcile();
@@ -226,10 +223,7 @@ void describe("the reconciliation job", () => {
     const id = await bookVisit(practice, { ...wanted, time: "09:00" });
     const visit = await visitOf(id);
     await save({ ...visit, extension: [...otherExtensions(visit, ["buffer-before"])] });
-    await practice.medplum.records.create({
-      resourceType: "Patient",
-      name: [{ text: "Sam Beside" }],
-    });
+    await strayPatient();
     const [receipt] = await receipts();
     const { id: _id, meta: _meta, ...copy } = receipt;
     await practice.medplum.records.create<Basic>(copy);
@@ -249,12 +243,8 @@ void describe("the reconciliation job", () => {
   });
 
   void it("lets administrators close what nothing can put right, and keeps it closed", async () => {
-    await practice.medplum.records.create({
-      resourceType: "Patient",
-      name: [{ text: "Sam Beside" }],
-    });
-    await bookVisit(practice, { ...wanted, time: "09:00" });
-    const [slot] = await practice.medplum.records.all("Slot");
+    await strayPatient();
+    const slot = await bookAndSlot();
     await save({ ...slot, status: "free" });
     await reconcile();
     const open = await entries();
@@ -297,9 +287,7 @@ void describe("the reconciliation job", () => {
   });
 
   void it("names nobody and no record in what leaves the server", async () => {
-    await bookVisit(practice, { ...wanted, time: "09:00" });
-    const [slot] = await practice.medplum.records.all("Slot");
-    await save({ ...slot, status: "free" });
+    await save({ ...(await bookAndSlot()), status: "free" });
     const swept = JSON.stringify(await reconcile());
     const everything = await Promise.all(
       (["Appointment", "Patient", "Slot", "Task", "Basic"] as const).map(async (type) =>
@@ -307,5 +295,32 @@ void describe("the reconciliation job", () => {
       ),
     );
     for (const { id } of everything.flat()) assert.ok(!swept.includes(id));
+  });
+
+  void it("handles review validation, count outages, and its own cut-off handles", async () => {
+    assert.deepEqual(await reviewCase(actor(), { caseId: "not-a-uuid" }), {
+      ok: false,
+      code: "not_found",
+    });
+    const ledger = operationLedger();
+    await ledger.begin({
+      handle: "reconcile-cut-off",
+      family: "reconciliation",
+      member: "routine",
+    });
+    later(3);
+    assert.deepEqual(await reconcile(), {
+      opened: [],
+      closed: 0,
+      settled: [],
+      isPartial: false,
+    });
+    assert.deepEqual(await ledger.list(), []);
+    assert.deepEqual(await openKinds(), []);
+    practice.medplum.interfere(async () => {
+      await Promise.resolve();
+      return Response.json({}, { status: 503 });
+    });
+    assert.equal(await countRecovery(asAdmin, new Date()), null);
   });
 });

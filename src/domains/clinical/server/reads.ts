@@ -9,9 +9,9 @@ import {
 } from "@/domains/clinical/contract";
 import type {
   ClinicalListOutcome,
-  clinicalRecordSchema,
   ClinicalReadOutcome,
-  clinicalRevisionSchema,
+  ClinicalRecord,
+  ClinicalRevision,
   ClinicalSignersOutcome,
   ClinicalSummary,
 } from "@/domains/clinical/contract";
@@ -19,6 +19,7 @@ import { authorEmail, personIn, readStaffDirectory } from "@/domains/staff/serve
 import type { StaffDirectory } from "@/domains/staff/server/staff-directory";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import { stringIn } from "@/platform/medplum/fhir";
+import { paginateBefore } from "@/platform/medplum/search";
 import type { FhirReader } from "@/platform/medplum/search";
 import { readerOf } from "@/platform/session/answer-read";
 import type { Actor } from "@/platform/session/auth";
@@ -31,7 +32,7 @@ import { maySign, readSignerGrants } from "./signers";
 import type { SignerGrant } from "./signers";
 
 type Reader = Pick<Actor, "id">;
-type RecordView = z.output<typeof clinicalRecordSchema>;
+type RecordView = ClinicalRecord;
 
 const HISTORY_PAGE = 20;
 
@@ -152,7 +153,7 @@ function toRevision(
   after: StoredClinicalRecord,
   before: StoredClinicalRecord | undefined,
   staff: StaffDirectory,
-): z.output<typeof clinicalRevisionSchema> {
+): ClinicalRevision {
   const { command, by, at } = after.change;
   const id = stringIn(after.resource, "change");
   if (id === null) throw new MedplumFailure("integrity");
@@ -181,24 +182,24 @@ async function assembleRecord(
     maySign(reader, actor.id),
   ]);
   const versions = history.map((version) => fromDocument(version));
-  const seen =
-    beforeVersion === null
-      ? -1
-      : versions.findIndex(({ version }) => String(version) === beforeVersion);
-  if (beforeVersion !== null && seen < 0) return { ok: false, code: "invalid_query" };
-  const start = seen + 1;
-  const page = versions.slice(start, start + HISTORY_PAGE);
-  const more = versions.length > start + page.length;
+  const paged = paginateBefore(
+    versions,
+    ({ version }) => String(version),
+    beforeVersion,
+    HISTORY_PAGE,
+  );
+  if (paged === null) return { ok: false, code: "invalid_query" };
+  const start = beforeVersion === null ? 0 : versions.indexOf(paged.items[0]);
   return {
     ok: true,
     record: toView(fromDocument(document), staff),
     canSign,
     history: {
-      items: page.map((version, index) =>
-        toRevision(version, versions.at(start + index + 1), staff),
+      items: paged.items.map((version, index) =>
+        toRevision(version, start < 0 ? undefined : versions.at(start + index + 1), staff),
       ),
-      total: versions.length,
-      nextVersion: more ? (page.at(-1)?.version.toString() ?? null) : null,
+      total: paged.total,
+      nextVersion: paged.next,
     },
   };
 }

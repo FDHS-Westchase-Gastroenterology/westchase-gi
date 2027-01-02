@@ -16,12 +16,12 @@ import {
 import type { ComponentType, ReactNode } from "react";
 
 import { Calendar, Check, ClipboardCheck, Clock, Home, Mail, Users, X } from "@/design/icons";
-import type { IconProps } from "@/design/icons/base";
+import type { IconProps } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { Popover, PopoverArrow, PopoverContent, PopoverTitle } from "@/design/ui/popover";
+import { endTourAction } from "@/domains/staff/actions";
 import { TOUR_LABELS, TOUR_STEPS, tourStepMatches } from "@/domains/staff/contract/tours";
 import type { TourIcon, TourStep } from "@/domains/staff/contract/tours";
-import { endTourAction } from "@/domains/staff/tour-actions";
 import type { StaffTour } from "@/platform/session/tours";
 
 import "./tour.css";
@@ -442,22 +442,30 @@ function TourTip({ state }: Readonly<{ state: TourState }>) {
           }}
         >
           <PopoverArrow className="[--arrow-size:12px]" />
-          <span className="wgi-tour-icon" aria-hidden="true">
+          <span
+            className="grid size-10 place-items-center rounded-[10px] bg-slate-100 text-navy-800"
+            aria-hidden="true"
+          >
             <Icon width={20} height={20} />
           </span>
-          <div className="wgi-tour-text">
-            <p className="wgi-tour-eyebrow">{TOUR_LABELS[state.tour]}</p>
-            <PopoverTitle id={titleId} className="wgi-tour-title">
+          <div className="min-w-0 pr-6">
+            <p className="text-[0.6875rem] leading-[1.2] font-bold tracking-[0.66px] text-muted-ink uppercase">
+              {TOUR_LABELS[state.tour]}
+            </p>
+            <PopoverTitle
+              id={titleId}
+              className="mt-1 text-[1.0625rem] leading-[1.4] text-navy-900"
+            >
               {step.title}
             </PopoverTitle>
-            <p id={bodyId} className="wgi-tour-body">
+            <p id={bodyId} className="mt-1.5 text-[0.875rem] leading-[1.45] text-muted-ink">
               {step.body}
             </p>
           </div>
           <Button
             variant="ghost"
             size="icon"
-            className="wgi-tour-close"
+            className="absolute top-2.5 right-2.5 size-8 min-h-0 text-muted-ink"
             aria-label="Close the tour"
             data-testid="tour-close"
             onClick={() => {
@@ -466,7 +474,7 @@ function TourTip({ state }: Readonly<{ state: TourState }>) {
           >
             <X width={16} height={16} aria-hidden="true" />
           </Button>
-          <div className="wgi-tour-foot">
+          <div className="col-span-full mt-4 flex items-center justify-between gap-4">
             <span className="wgi-tour-dots" aria-hidden="true">
               {steps.map((entry, place) => (
                 <span key={entry.id} data-current={place === state.index || undefined} />

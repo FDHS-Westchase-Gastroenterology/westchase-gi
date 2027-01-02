@@ -210,7 +210,37 @@ function testReport({ run, output, cases }) {
   }
 }
 
+/** Verifies input and non-input file classifications, plus an optional rename case. */
+function testInputScope({ isInput, scopeForFiles, flag, inputs, skips, renamed }) {
+  test("a pull request classifies input and non-input files", () => {
+    for (const file of inputs) {
+      assert.equal(isInput(file), true, file);
+      assert.equal(scopeForFiles(listed("README.md", file), 2)[flag], true, file);
+    }
+    for (const file of skips) {
+      assert.equal(isInput(file), false, file);
+      assert.equal(scopeForFiles(listed(file), 1)[flag], false, file);
+    }
+    assert.equal(scopeForFiles(listed(...skips), skips.length)[flag], false);
+    if (renamed !== undefined) assert.equal(scopeForFiles([renamed], 1)[flag], true);
+  });
+}
+
+/** Checks that a required workflow stays unfiltered, single-job, read-only, and secret-free. */
+function assertRequiredWorkflow(workflow, { job, permissions }) {
+  const triggers = section(workflow, "on");
+  assert.match(triggers, /^ {2}pull_request:/mu);
+  assert.match(triggers, /^ {2}workflow_dispatch:$/mu);
+  assert.doesNotMatch(triggers, /paths(?:-ignore)?:/u);
+  assert.equal(section(workflow, "permissions").trim(), permissions);
+  assert.doesNotMatch(workflow, /\$\{\{[^}]*\bsecrets\b/u);
+  const jobs = section(workflow, "jobs");
+  assert.deepEqual(jobs.match(/^ {2}[\w-]+:$/gmu), [`  ${job}:`]);
+  assert.doesNotMatch(jobs, /^ {4}(?:name|if):/mu);
+}
+
 module.exports = {
+  assertRequiredWorkflow,
   fakeCore,
   jobSteps,
   listed,
@@ -218,6 +248,7 @@ module.exports = {
   readRepo,
   section,
   testFileList,
+  testInputScope,
   testReport,
   testRunsByDefault,
   testTrunk,

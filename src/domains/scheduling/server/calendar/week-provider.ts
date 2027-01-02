@@ -2,12 +2,20 @@ import "server-only";
 
 import { z } from "zod";
 
+import type { Named, SchedulingReadOutcome } from "@/domains/scheduling/contract/commands";
 import type {
-  rememberWeekProviderOutcomeSchema,
+  RememberWeekProviderOutcome,
   WeekProviderOutcome,
 } from "@/domains/scheduling/contract/grid-contracts";
-import { bookableProviders, readPractice } from "@/domains/scheduling/server/practice";
+import {
+  bookableProviders,
+  inNameOrder,
+  inOrder,
+  readPractice,
+} from "@/domains/scheduling/server/practice";
+import type { Practice } from "@/domains/scheduling/server/practice";
 import { connectAs } from "@/platform/medplum/clients";
+import { failed } from "@/platform/medplum/command";
 import type { MedplumConnection } from "@/platform/medplum/connection";
 import { isOutage, logFailure, MedplumFailure } from "@/platform/medplum/failure";
 import {
@@ -24,12 +32,10 @@ import { Transaction } from "@/platform/medplum/transaction";
 import { answerRead } from "@/platform/session/answer-read";
 import type { Actor } from "@/platform/session/auth";
 
-import { refused } from "./grid-parts";
-
 /* Whose week the Schedule opens on. It is each person's own habit and not the practice's business,
    so it has its own record, moves nothing else on and leaves no history anyone reads. */
 
-type SaveOutcome = z.output<typeof rememberWeekProviderOutcomeSchema>;
+type SaveOutcome = RememberWeekProviderOutcome;
 
 /** Read as the app and only ever for the person who asks: staff cannot look up each other's. */
 const readPreference = async (
@@ -114,14 +120,14 @@ export async function saveWeekProvider(
   providerId: string,
   reader?: FhirReader,
 ): Promise<SaveOutcome> {
-  if (!z.uuid().safeParse(providerId).success) return refused("invalid_command");
+  if (!z.uuid().safeParse(providerId).success) return failed("invalid_command");
   const offer = await answerRead<SaveOutcome>(actor, {
     action: "schedule.week_provider",
     reader,
     assemble: async (fhir) =>
       bookableProviders(await readPractice(fhir)).some(({ id }) => id === providerId)
         ? { ok: true, providerId }
-        : refused("provider_unavailable"),
+        : failed("provider_unavailable"),
     shows: () => null,
   });
   if (!offer.ok) return offer;
@@ -131,10 +137,43 @@ export async function saveWeekProvider(
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
       if (await write(actor.id, providerId)) return offer;
     }
-    return refused("unavailable");
+    return failed("unavailable");
   } catch (error) {
     if (!isOutage(error) && !(error instanceof MedplumFailure)) throw error;
     logFailure("schedule.week_provider", error);
-    return refused("unavailable");
+    return failed("unavailable");
   }
 }
+
+const readPracticeAs = async <Result extends object>(
+  actor: Pick<Actor, "id">,
+  action: string,
+  project: (practice: Practice) => Result,
+  reader?: FhirReader,
+): Promise<SchedulingReadOutcome<Result>> =>
+  answerRead(actor, {
+    action,
+    reader,
+    assemble: async (fhir) => ({ ok: true, ...project(await readPractice(fhir)) }),
+    shows: () => null,
+  });
+
+const toChoices = (items: readonly Named[]) => items.map(({ id, name }) => ({ id, name }));
+
+export const readProviderChoices = async (actor: Pick<Actor, "id">, reader?: FhirReader) =>
+  readPracticeAs(
+    actor,
+    "schedule.providers",
+    ({ providers }) => ({
+      items: toChoices(inNameOrder(providers.filter(({ active }) => active))),
+    }),
+    reader,
+  );
+
+export const readTypeChoices = async (actor: Pick<Actor, "id">, reader?: FhirReader) =>
+  readPracticeAs(
+    actor,
+    "schedule.types",
+    ({ types }) => ({ items: toChoices(inOrder(types.filter(({ active }) => active))) }),
+    reader,
+  );

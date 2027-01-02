@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 
 import { localePath, site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
-import { PrepBody } from "@/site/components/content/PrepBody";
+import { DocumentBody } from "@/site/components/content/DocumentBody";
 import { PrintButton } from "@/site/components/content/PrintButton";
 import { ContactButton } from "@/site/components/patterns/ContactButton";
+import { PageHero } from "@/site/components/patterns/PageHero";
 import { TextBand } from "@/site/components/patterns/TextBand";
 import { entryMetadataFor, readPage, staticParamsFor } from "@/site/content/localized-page";
 import type { EntryPageProps } from "@/site/content/localized-page";
@@ -55,30 +56,27 @@ export default async function PrepDetailPage({ params }: Readonly<EntryPageProps
 
   return (
     <>
-      <section className="border-b border-[var(--color-line)] bg-[var(--color-mint)] print:border-0 print:bg-white">
-        <div className="container-tight section-sm">
-          <PrintLetterhead locale={locale} t={t} />
-          <Link
-            href={localePath(locale, "/procedure-prep")}
-            className="link-line print-hide text-[0.95rem]"
-          >
-            <span aria-hidden className="inline-block rtl:-scale-x-100">
-              ←
-            </span>{" "}
-            {t.backToAll}
-          </Link>
-          <h1 className="h1 heading-tick mt-6 print:mt-0">{doc.title[locale]}</h1>
-          <p className="lead measure mt-4 text-[var(--color-body)]">{doc.regimen[locale]}</p>
-          <div className="print-hide mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
-            <PrintButton label={t.print} />
-            <p className="measure-sm text-[0.9rem] text-[var(--color-muted-ink)]">{t.blanksHint}</p>
-          </div>
+      <PageHero
+        title={doc.title[locale]}
+        lead={doc.regimen[locale]}
+        before={<PrintLetterhead locale={locale} t={t} />}
+        back={{
+          href: localePath(locale, "/procedure-prep"),
+          label: t.backToAll,
+          className: "print-hide",
+        }}
+        sectionClassName="print:border-0 print:bg-white"
+        headingClassName="print:mt-0"
+      >
+        <div className="print-hide mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
+          <PrintButton label={t.print} />
+          <p className="measure-sm text-[0.9rem] text-[var(--color-muted-ink)]">{t.blanksHint}</p>
         </div>
-      </section>
+      </PageHero>
 
       <article className="section-sm">
         <div className="container-tight">
-          <PrepBody sections={doc.sections[locale]} />
+          <DocumentBody sections={doc.sections[locale]} />
 
           {/* The human channel, on-page — patients mid-prep should never dig
               for a number. Hidden in print; the letterhead carries it there. */}

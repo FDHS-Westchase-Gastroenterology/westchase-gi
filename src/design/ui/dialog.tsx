@@ -27,74 +27,40 @@ import {
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 
-import { useInstant } from "./keyed-popup";
-import { keyedRoot } from "./keyed-root";
+import { keyedPart, keyedRoot, useInstant } from "./keyed-popup";
 
-/*
- * The ui-sdk Dialog, Alert Dialog and Drawer. A dialog holds a task, an
- * alert dialog asks a question only a button answers, and a drawer slides in
- * from an edge. Each traps focus, makes the page behind it inert and names
- * itself from its title and description.
- *
- * What lives here is placement and `data-instant` (the keyboard acted,
- * keyed-popup), on the content and on the dim behind it. Paper, size and
- * motion belong to the product's own stylesheet: the portal's one modal
- * grammar is `.portal-confirm-dialog` (portal-workbench.css), and the
- * patient site paints its own.
- *
- * The backdrop is a part of its own, a sibling before the content, so a
- * dialog that needs a lighter dim says so with a class.
- */
+/* The ui-sdk Dialog, Alert Dialog and Drawer: placement and `data-instant`
+   on content and backdrop; paper, size and motion live in product CSS. */
+
+const CENTERED = "fixed inset-0 m-auto h-fit outline-none";
 
 const Dialog = keyedRoot(DialogPrimitive, { dialog: true });
+const DialogBackdrop = keyedPart(DialogBackdropPrimitive, "fixed inset-0");
 
-function DialogBackdrop({ className, ...props }: ComponentProps<typeof DialogBackdropPrimitive>) {
-  const instant = useInstant();
-  return (
-    <DialogBackdropPrimitive className={cn("fixed inset-0", className)} {...instant} {...props} />
-  );
-}
-
-/** `children` may read the payload the dialog was opened with. */
 function DialogContent<Payload = unknown>({
   className,
   ...props
 }: ComponentProps<typeof DialogContentPrimitive<Payload>>) {
-  const instant = useInstant();
   return (
     <DialogContentPrimitive<Payload>
-      className={cn("fixed inset-0 m-auto h-fit outline-none", className)}
-      {...instant}
+      className={cn(CENTERED, className)}
+      {...useInstant()}
       {...props}
     />
   );
 }
 
 const AlertDialog = keyedRoot(AlertDialogPrimitive, { dialog: true });
-
-function AlertDialogBackdrop({
-  className,
-  ...props
-}: ComponentProps<typeof AlertDialogBackdropPrimitive>) {
-  const instant = useInstant();
-  return (
-    <AlertDialogBackdropPrimitive
-      className={cn("fixed inset-0", className)}
-      {...instant}
-      {...props}
-    />
-  );
-}
+const AlertDialogBackdrop = keyedPart(AlertDialogBackdropPrimitive, "fixed inset-0");
 
 function AlertDialogContent<Payload = unknown>({
   className,
   ...props
 }: ComponentProps<typeof AlertDialogContentPrimitive<Payload>>) {
-  const instant = useInstant();
   return (
     <AlertDialogContentPrimitive<Payload>
-      className={cn("fixed inset-0 m-auto h-fit outline-none", className)}
-      {...instant}
+      className={cn(CENTERED, className)}
+      {...useInstant()}
       {...props}
     />
   );
@@ -105,8 +71,7 @@ const Drawer = keyedRoot(DrawerPrimitive, { dialog: true });
 function DrawerContent<Payload = unknown>(
   props: ComponentProps<typeof DrawerContentPrimitive<Payload>>,
 ) {
-  const instant = useInstant();
-  return <DrawerContentPrimitive<Payload> {...instant} {...props} />;
+  return <DrawerContentPrimitive<Payload> {...useInstant()} {...props} />;
 }
 
 export {

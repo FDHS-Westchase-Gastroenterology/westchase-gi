@@ -4,10 +4,9 @@ import { beforeEach, describe, it } from "node:test";
 
 import type { PatientCommandInput } from "@/domains/patients/contract";
 import { executePatientCommand } from "@/domains/patients/server/commands";
-import { findPeople } from "@/domains/patients/server/find-people";
-import { readPatient, searchPatients } from "@/domains/patients/server/reads";
-import { SYSTEM } from "@/platform/medplum/names";
+import { findPeople, readPatient, searchPatients } from "@/domains/patients/server/reads";
 
+import { auditEvents } from "../../support/medplum";
 import { addPatient, addPlace, bookVisit, startPractice } from "../../support/practice";
 import type { TestPractice } from "../../support/practice";
 import { decideRequest, NOT_ACTIONABLE, requestWith, takeRequest } from "../../support/requests";
@@ -216,9 +215,7 @@ void describe("the patient registry", () => {
     await addPatient(practice, "Pat Canary");
     await search("Canary");
     await findPeople(practice.admin, { query: "Canary" }, practice.reader);
-    const looked = (await practice.medplum.records.all("AuditEvent")).filter(
-      ({ type }) => type.system === SYSTEM.audit && type.code === "access",
-    );
+    const looked = await auditEvents(practice.medplum, "access");
     assert.deepEqual(
       new Set(looked.flatMap(({ subtype }) => subtype?.map((one) => one.code))),
       new Set(["patients.search", "people.search"]),

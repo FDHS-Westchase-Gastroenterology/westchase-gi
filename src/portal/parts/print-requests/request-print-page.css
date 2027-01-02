@@ -88,19 +88,6 @@
   font-size: 12px;
 }
 
-.printed-page-chip {
-  flex: none;
-  margin-top: 4px;
-  border: 1px solid var(--paper-ink);
-  border-radius: 3px;
-  padding: 3px 8px;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.2;
-  text-transform: uppercase;
-}
-
 .printed-page-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -116,10 +103,6 @@
   min-width: 0;
 }
 
-.printed-page-grid-wide {
-  grid-column: span 2;
-}
-
 .printed-page-grid dd {
   overflow-wrap: anywhere;
   font-size: 13px;
@@ -130,14 +113,6 @@
   font-weight: 700;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
-}
-
-/* The portal loads no Lato italic and turns synthesis off (.portal-scope),
-   so this one line asks for the slanted face back. */
-.printed-page-absent {
-  color: var(--paper-quiet);
-  font-style: italic;
-  font-synthesis-style: auto;
 }
 
 .printed-page-grid .printed-page-stands {

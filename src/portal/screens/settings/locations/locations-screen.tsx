@@ -17,8 +17,8 @@ import { dayRuns, hoursByDays, longDay, placeName, shortName } from "@/domains/s
 import { initialsOf } from "@/platform/text/names";
 import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
 import { NeedsNewTime } from "@/portal/screens/settings/shared/needs-new-time";
-import { RetireDialog } from "@/portal/screens/settings/shared/retire-dialog";
-import { SettingsHeader } from "@/portal/screens/settings/shared/settings-header";
+import { RetireDialog } from "@/portal/screens/settings/shared/settings-dialog";
+import { AvatarStack, SettingsPane } from "@/portal/screens/settings/shared/settings-header";
 import { hoursOn } from "@/portal/screens/settings/shared/settings-model";
 import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
@@ -28,28 +28,11 @@ import { LocationEditorDialog } from "./location-editor-dialog";
 
 import "@/portal/screens/settings/settings.css";
 
-/* Settings › Locations (issue #352, Figma St5): the practice's offices, a
-   card per office with its address, a map picture that opens the place in
-   Maps, the hours it is open, the providers who work there and the days it
-   is closed. Office hours lead: changing them moves the hours of the
-   providers who work there to match. Staff read it; admins edit an office,
-   close days, and retire or restore an office, each change applied as it is
-   made. */
-
-/** "Mon–Fri · 8:00 AM – 5:00 PM", days with the same hours grouped. */
-function officeHours(hours: SettingsLocation["hours"]): string {
-  if (hours.length === 0) return "Not set";
-  return hoursByDays(hours, " · ");
-}
-
-function addressOf(location: Readonly<SettingsLocation>): string {
-  const { street, city, region, postal } = location;
+function addressOf({ street, city, region, postal }: Readonly<SettingsLocation>): string {
   if (street === null || city === null) return "No address yet";
   return `${street}, ${city}, ${region ?? ""} ${postal ?? ""}`.trim();
 }
 
-/** Who works here, in the providers' order, each named the way lists name them, with the
-    days they are here when that is fewer than the office's: "Dr. Chang (Tuesdays)". */
 function providersHere(
   location: Readonly<SettingsLocation>,
   providers: readonly SettingsProvider[],
@@ -77,34 +60,6 @@ function providersHere(
   });
 }
 
-function RetireOfficeDialog({
-  location,
-  send,
-  onClose,
-}: Readonly<{
-  location: SettingsLocation;
-  send: SettingsSend;
-  onClose: () => void;
-}>) {
-  const place = placeName(location);
-
-  async function retire() {
-    const outcome = await send(
-      { kind: "retire_location", id: location.id, expectedVersion: location.detailsVersion },
-      { quiet: true },
-    );
-    if (outcome.ok) toast.success(`${place} is retired`);
-    return outcome;
-  }
-
-  return (
-    <RetireDialog what="office" name={place} retire={retire} onClose={onClose}>
-      {place} leaves the schedule and can&apos;t be booked. Every provider&apos;s hours there end
-      today; their hours at other offices stay.
-    </RetireDialog>
-  );
-}
-
 function LocationCard({
   location,
   settings,
@@ -122,16 +77,24 @@ function LocationCard({
   const titleId = `location-${location.id}`;
 
   return (
-    <article aria-labelledby={titleId} className="settings-location">
-      <header className="settings-location-head">
-        <span aria-hidden="true" className="settings-location-pin">
+    <article
+      aria-labelledby={titleId}
+      className="flex min-w-0 flex-1 flex-col overflow-clip rounded-2xl border border-wgi-rule bg-white"
+    >
+      <header className="flex items-center gap-3 px-5 pt-[1.125rem] pb-4">
+        <span
+          aria-hidden="true"
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-teal-50 text-teal-700"
+        >
           <MapPin className="size-[1.125rem]" />
         </span>
         <div className="flex min-w-0 grow flex-col gap-0.5">
-          <h2 id={titleId} className="settings-location-name">
+          <h2 id={titleId} className="text-[1.125rem] leading-6 font-bold text-wgi-name">
             {placeName(location)}
           </h2>
-          <p className="settings-location-address-line">{addressOf(location)}</p>
+          <p className="text-[0.8125rem] leading-[1.125rem] text-wgi-muted">
+            {addressOf(location)}
+          </p>
         </div>
         {canEdit ? (
           <>
@@ -139,7 +102,7 @@ function LocationCard({
               href={`?edit=${location.id}`}
               scroll={false}
               aria-label={`Edit ${location.name}`}
-              className="settings-text-command settings-location-edit"
+              className="settings-text-command text-[0.875rem]"
             >
               Edit
             </Link>
@@ -167,7 +130,7 @@ function LocationCard({
               alt=""
               width={518}
               height={140}
-              className="settings-location-map-picture"
+              className="h-[140px] w-full object-cover"
             />
           )}
           <span aria-hidden="true" className="settings-location-maps-chip">
@@ -176,23 +139,19 @@ function LocationCard({
           </span>
         </a>
       )}
-      <div className="settings-location-row">
-        <span className="settings-location-label">Office hours</span>
-        <span className="settings-location-value">{officeHours(location.hours)}</span>
+      <div className="flex min-h-12 items-center gap-3 border-t border-wgi-rule px-5 py-2 text-[0.875rem]">
+        <span className="me-auto shrink-0 text-wgi-muted">Office hours</span>
+        <span className="text-end font-semibold text-wgi-name">
+          {location.hours.length === 0 ? "Not set" : hoursByDays(location.hours, " · ")}
+        </span>
       </div>
-      <div className="settings-location-row">
-        <span className="settings-location-label">Providers here</span>
+      <div className="flex min-h-12 items-center gap-3 border-t border-wgi-rule px-5 py-2 text-[0.875rem]">
+        <span className="me-auto shrink-0 text-wgi-muted">Providers here</span>
         {staff.length === 0 ? (
-          <span className="settings-location-value">None yet</span>
+          <span className="text-end font-semibold text-wgi-name">None yet</span>
         ) : (
           <span className="flex min-w-0 items-center justify-end gap-2.5">
-            <span aria-hidden="true" className="flex shrink-0">
-              {staff.slice(0, 4).map((provider) => (
-                <span key={provider.id} className="settings-location-avatar">
-                  {provider.initials}
-                </span>
-              ))}
-            </span>
+            <AvatarStack items={staff} className="settings-location-avatar" />
             <span className="text-end text-[0.8125rem] text-(--wgi-muted-ink)">
               {staff.map((provider) => provider.label).join(", ")}
             </span>
@@ -201,7 +160,7 @@ function LocationCard({
       </div>
       <ClosedDays location={location} today={today} canEdit={canEdit} send={send} />
       {waiting.length === 0 ? null : (
-        <div className="settings-location-needs">
+        <div className="px-5 pb-4">
           <NeedsNewTime entries={waiting} withProvider />
         </div>
       )}
@@ -212,10 +171,7 @@ function LocationCard({
 export function LocationsScreen({
   settings,
   editingId,
-}: Readonly<{
-  settings: SchedulingSettings;
-  editingId: string | null;
-}>) {
+}: Readonly<{ settings: SchedulingSettings; editingId: string | null }>) {
   const send = useSettingsCommand();
   const { locations, retiredLocations, canEdit } = settings;
   const [retiring, setRetiring] = useState<SettingsLocation | null>(null);
@@ -224,75 +180,87 @@ export function LocationsScreen({
     editingId === null ? undefined : locations.find((location) => location.id === editingId);
 
   return (
-    <>
-      <SettingsHeader title="Locations" />
-      <div className="wgi-settings mt-6 flex flex-col gap-3.5">
-        <div className="settings-locations">
-          {locations.map((location) => (
-            <LocationCard
-              key={location.id}
-              location={location}
-              settings={settings}
-              send={send}
-              onRetire={() => {
-                setRetiring(location);
-              }}
-            />
-          ))}
-        </div>
-        {locations.length === 0 ? (
-          <p className="text-[0.8125rem] text-(--wgi-muted-ink)">No offices yet.</p>
-        ) : null}
-        {retiredLocations.length === 0 ? null : (
-          <section aria-labelledby="retired-offices" className="settings-retired">
-            <h2 id="retired-offices" className="settings-section-title">
-              Retired offices
-            </h2>
-            <ul className="flex flex-col gap-2">
-              {retiredLocations.map((location) => (
-                <li key={location.id} className="settings-time-off-row">
-                  <MapPin aria-hidden="true" className="size-4 shrink-0 text-(--wgi-muted-ink)" />
-                  <span className="grow text-[0.875rem] font-semibold text-(--wgi-name-ink)">
-                    {placeName(location)}
-                  </span>
-                  {canEdit ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={restoring === location.id}
-                      onClick={() => {
-                        setRestoring(location.id);
-                        void send({
-                          kind: "restore_location",
-                          id: location.id,
-                          expectedVersion: location.detailsVersion,
-                        }).finally(() => {
-                          setRestoring(null);
-                        });
-                      }}
-                    >
-                      {restoring === location.id ? "Restoring…" : "Restore"}
-                    </Button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {canEdit && editing !== undefined ? (
-          <LocationEditorDialog key={editing.id} location={editing} send={send} />
-        ) : null}
-        {retiring === null ? null : (
-          <RetireOfficeDialog
-            location={retiring}
+    <SettingsPane title="Locations" className="flex flex-col gap-3.5">
+      <div className="flex items-start gap-4">
+        {locations.map((location) => (
+          <LocationCard
+            key={location.id}
+            location={location}
+            settings={settings}
             send={send}
-            onClose={() => {
-              setRetiring(null);
+            onRetire={() => {
+              setRetiring(location);
             }}
           />
-        )}
+        ))}
       </div>
-    </>
+      {locations.length === 0 ? (
+        <p className="text-[0.8125rem] text-(--wgi-muted-ink)">No offices yet.</p>
+      ) : null}
+      {retiredLocations.length === 0 ? null : (
+        <section aria-labelledby="retired-offices" className="mt-2 flex flex-col gap-2">
+          <h2 id="retired-offices" className="settings-section-title">
+            Retired offices
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {retiredLocations.map((location) => (
+              <li key={location.id} className="settings-time-off-row">
+                <MapPin aria-hidden="true" className="size-4 shrink-0 text-(--wgi-muted-ink)" />
+                <span className="grow text-[0.875rem] font-semibold text-(--wgi-name-ink)">
+                  {placeName(location)}
+                </span>
+                {canEdit ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={restoring === location.id}
+                    onClick={() => {
+                      setRestoring(location.id);
+                      void send({
+                        kind: "restore_location",
+                        id: location.id,
+                        expectedVersion: location.detailsVersion,
+                      }).finally(() => {
+                        setRestoring(null);
+                      });
+                    }}
+                  >
+                    {restoring === location.id ? "Restoring…" : "Restore"}
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {canEdit && editing !== undefined ? (
+        <LocationEditorDialog key={editing.id} location={editing} send={send} />
+      ) : null}
+      {retiring === null ? null : (
+        <RetireDialog
+          what="office"
+          name={placeName(retiring)}
+          retire={async () => {
+            const outcome = await send(
+              {
+                kind: "retire_location",
+                id: retiring.id,
+                expectedVersion: retiring.detailsVersion,
+              },
+              { quiet: true },
+            );
+            if (outcome.ok) toast.success(`${placeName(retiring)} is retired`);
+            return outcome;
+          }}
+          onClose={() => {
+            setRetiring(null);
+          }}
+        >
+          {placeName(retiring)} leaves the schedule and can&apos;t be booked. Every provider&apos;s
+          hours there end today; their hours at other offices stay.
+        </RetireDialog>
+      )}
+    </SettingsPane>
   );
 }

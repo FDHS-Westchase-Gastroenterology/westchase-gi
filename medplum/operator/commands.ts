@@ -1,10 +1,13 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
-import { disposeRequest, setLegalHold } from "@/domains/requests/server/retention";
+import {
+  disposeRequest,
+  previewRetention,
+  setLegalHold,
+} from "@/domains/requests/server/retention";
 import type { RetentionResult } from "@/domains/requests/server/retention";
-import { previewRetention } from "@/domains/requests/server/retention-preview";
-import { admitAdministrator } from "@/domains/staff/server/operator-access";
+import { admitAdministrator } from "@/domains/staff/server/management";
 import { connectAs, credentialNames } from "@/platform/medplum/clients";
 import { FhirReader } from "@/platform/medplum/search";
 import { medplumBaseUrl, requiredSetting, setting } from "@/platform/medplum/settings";
@@ -12,16 +15,7 @@ import { medplumBaseUrl, requiredSetting, setting } from "@/platform/medplum/set
 import { importExport, inspectExport, reconcileExport } from "../importer/move";
 import { runCanary } from "./canary";
 import { definitionsDigest, readManifest, readSettings } from "./definitions";
-import {
-  deploy,
-  grant,
-  holdWrites,
-  ON_CALL,
-  openWrites,
-  rehearse,
-  revoke,
-  STANDING,
-} from "./deploy";
+import { ALL_IDENTITIES, deploy, grant, holdWrites, openWrites, rehearse, revoke } from "./deploy";
 import type { Keep, Outcome } from "./deploy";
 import { checkConfiguration, findDrift, probeAuditing, probeServer } from "./drift";
 import type { Findings } from "./drift";
@@ -30,7 +24,7 @@ import { OperatorServer } from "./server";
 /* What an operator can ask for, by name. Nothing here prints a credential, a name or an address:
    a report says which definitions, identities and record ids it is about. */
 
-export const HELP = `The practice's Medplum project
+const HELP = `The practice's Medplum project
 
 npm run medplum -- <command>
 
@@ -85,7 +79,7 @@ class Misuse extends Error {
   override readonly name = "Misuse";
 }
 
-export type Print = (line: string) => void;
+type Print = (line: string) => void;
 
 const parse = (args: readonly string[]) =>
   parseArgs({ args: [...args], options: OPTIONS, allowPositionals: true });
@@ -120,6 +114,9 @@ async function asOperator<Result>(
 }
 
 const projectId = () => requiredSetting("MEDPLUM_PROJECT_ID");
+const asProject = async <Result>(
+  work: (server: OperatorServer) => Promise<Result>,
+): Promise<Result> => asOperator(async (server) => work(server.inProject(projectId())));
 
 /** Writes credentials to a new file that only its owner can read. */
 function credentialFile(path: string): Keep {
@@ -211,9 +208,9 @@ async function open({ values, print }: Request): Promise<boolean> {
 }
 
 async function grantAccess({ subject, values, print }: Request): Promise<boolean> {
-  const identity = [...STANDING, ...ON_CALL].find((name) => name === subject);
+  const identity = ALL_IDENTITIES.find((name) => name === subject);
   if (identity === undefined) {
-    throw new Misuse(`Name one of ${[...STANDING, ...ON_CALL].join(", ")}`);
+    throw new Misuse(`Name one of ${ALL_IDENTITIES.join(", ")}`);
   }
   const keep = credentialFile(needed(values.credentials, "--credentials"));
   await asOperator(async (server) => grant({ server, projectId: projectId(), keep }, identity));
@@ -262,9 +259,7 @@ const COMMANDS: Readonly<Record<string, (request: Request) => Promise<boolean> |
     return findings.length === 0;
   },
   async hold({ print }) {
-    const since = await asOperator(async (server) =>
-      holdWrites(server.inProject(projectId()), new Date()),
-    );
+    const since = await asProject(async (server) => holdWrites(server, new Date()));
     print(`writes are held since ${since}`);
     return true;
   },
@@ -272,9 +267,7 @@ const COMMANDS: Readonly<Record<string, (request: Request) => Promise<boolean> |
   grant: grantAccess,
   async revoke({ subject, print }) {
     const name = needed(subject, "the name of an identity or client");
-    const wasThere = await asOperator(async (server) =>
-      revoke(server.inProject(projectId()), name),
-    );
+    const wasThere = await asProject(async (server) => revoke(server, name));
     print(wasThere ? `${name} has no access` : `there is no client ${name}`);
     return true;
   },

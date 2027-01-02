@@ -1,15 +1,14 @@
 import { setTimeout } from "node:timers/promises";
 
-import type { ProjectMembership, Reference } from "@medplum/fhirtypes";
+import type { AccessPolicy, ProjectMembership, Resource } from "@medplum/fhirtypes";
 import { z } from "zod";
 
 import { ADMINISTRATORS } from "@/platform/medplum/clients";
 import type { Identity } from "@/platform/medplum/clients";
-import { instantIn, recordCode, stringIn } from "@/platform/medplum/fhir";
+import { idFrom, instantIn, recordCode, stringIn } from "@/platform/medplum/fhir";
 import { RECORD } from "@/platform/medplum/names";
 
 import {
-  allDefinitions,
   canonicalJson,
   essence,
   readManifest,
@@ -18,6 +17,7 @@ import {
   readSettings,
 } from "./definitions";
 import {
+  ALL_IDENTITIES,
   findRevision,
   heldSince,
   isCurrent,
@@ -28,6 +28,7 @@ import {
   projectSettings,
   readDefinitions,
   STANDING,
+  wantedDefinitions,
 } from "./deploy";
 import type { OperatorServer, StoredResource } from "./server";
 
@@ -46,41 +47,43 @@ export type Findings = readonly string[];
 const differs = (actual: unknown, wanted: unknown) =>
   canonicalJson(actual ?? null) !== canonicalJson(wanted);
 
-const idOf = (reference: Reference | undefined, type: string): string | null =>
-  reference?.reference?.startsWith(`${type}/`) === true
-    ? reference.reference.slice(type.length + 1)
-    : null;
+function diffNamed<T extends Resource>(
+  kind: string,
+  wanted: ReadonlyMap<string, T>,
+  byKey: ReadonlyMap<string, readonly StoredResource<T>[]>,
+  unknowns: readonly string[],
+): Findings {
+  const checked = [...wanted].flatMap(([key, expected]) => {
+    const same = byKey.get(key) ?? [];
+    const first = same.at(0);
+    if (first === undefined) return [`missing ${kind} ${key}`];
+    if (same.length > 1) return [`more than one ${kind} ${key}`];
+    return essence(first) === essence(expected) ? [] : [`changed ${kind} ${key}`];
+  });
+  return [...checked, ...unknowns.map((label) => `unknown ${kind} ${label}`)];
+}
 
 async function checkDefinitions(server: OperatorServer): Promise<Findings> {
   const found = await readDefinitions(server);
-  const wanted = new Map(allDefinitions().map((definition) => [definition.url ?? "", definition]));
-  const missing = [...wanted].flatMap(([url, definition]) => {
-    const same = found.get(url) ?? [];
-    const first = same.at(0);
-    if (first === undefined) return [`missing definition ${url}`];
-    if (same.length > 1) return [`more than one definition ${url}`];
-    return essence(first) === essence(definition) ? [] : [`changed definition ${url}`];
-  });
-  const unknown = [...found.keys()].filter((url) => !wanted.has(url));
-  return [...missing, ...unknown.map((url) => `unknown definition ${url}`)];
+  const wanted = wantedDefinitions();
+  return diffNamed(
+    "definition",
+    wanted,
+    found,
+    [...found.keys()].filter((url) => !wanted.has(url)),
+  );
 }
 
-type Policies = readonly StoredResource<
-  Extract<Parameters<typeof essence>[0], { resourceType: "AccessPolicy" }>
->[];
+type Policies = readonly StoredResource<AccessPolicy>[];
 
 function checkPolicies(found: Policies): Findings {
   const wanted = readPolicies();
-  const byName = Map.groupBy(found, ({ name }) => name ?? "");
-  const missing = [...wanted].flatMap(([name, policy]) => {
-    const same = byName.get(name) ?? [];
-    const first = same.at(0);
-    if (first === undefined) return [`missing policy ${name}`];
-    if (same.length > 1) return [`more than one policy ${name}`];
-    return essence(first) === essence(policy) ? [] : [`changed policy ${name}`];
-  });
-  const unknown = found.filter(({ name }) => !wanted.has(name ?? ""));
-  return [...missing, ...unknown.map(({ id }) => `unknown policy ${id}`)];
+  return diffNamed(
+    "policy",
+    wanted,
+    Map.groupBy(found, ({ name }) => name ?? ""),
+    found.filter(({ name }) => !wanted.has(name ?? "")).map(({ id }) => id),
+  );
 }
 
 async function checkProject(server: OperatorServer, projectId: string, policies: Policies) {
@@ -97,7 +100,7 @@ async function checkProject(server: OperatorServer, projectId: string, policies:
 }
 
 const isKnown = (name: string): name is Identity =>
-  [...STANDING, ...ON_CALL].some((identity) => identity === name);
+  ALL_IDENTITIES.some((identity) => identity === name);
 
 /** Everybody who may enter, against the list of who should. */
 async function checkMembers(
@@ -112,17 +115,17 @@ async function checkMembers(
   const policyNames = new Map(policies.map(({ id, name }) => [id, name ?? ""]));
   const clientNames = new Map(clients.map(({ id, name }) => [id, name ?? ""]));
   const boundTo = ({ accessPolicy, access }: ProjectMembership) =>
-    access === undefined ? policyNames.get(idOf(accessPolicy, "AccessPolicy") ?? "") : undefined;
+    access === undefined ? policyNames.get(idFrom(accessPolicy, "AccessPolicy") ?? "") : undefined;
 
   const findings: string[] = [];
   const admitted = new Map<string, number>();
   for (const membership of memberships) {
     const { id, profile, user, admin, active, meta } = membership;
     const policy = boundTo(membership);
-    const clientId = idOf(profile, "ClientApplication");
+    const clientId = idFrom(profile, "ClientApplication");
     const name = clientId === null ? null : clientNames.get(clientId);
     if (clientId === null) {
-      const isPerson = idOf(profile, "Practitioner") !== null && idOf(user, "User") !== null;
+      const isPerson = idFrom(profile, "Practitioner") !== null && idFrom(user, "User") !== null;
       const isBound = policy !== undefined && ROLES.has(policy) && admin !== true;
       // Somebody whose access has ended can't enter with it, whatever it says.
       if (active !== false && !(isPerson && isBound)) findings.push(`unbound membership ${id}`);
@@ -135,7 +138,7 @@ async function checkMembers(
         (admin === true) === ADMINISTRATORS.has(name) &&
         user.reference === profile.reference;
       if (!isBound) findings.push(`changed membership of ${name}`);
-      const since = Date.parse(meta.lastUpdated ?? "");
+      const since = Date.parse(meta.lastUpdated);
       if (ON_CALL.includes(name) && !(now.getTime() - since < ON_CALL_MS)) {
         findings.push(`${name} was let in more than a day ago`);
       }
@@ -178,7 +181,7 @@ async function checkRevision(server: OperatorServer) {
   };
 }
 
-export interface Drift {
+interface Drift {
   readonly findings: Findings;
   readonly isHeld: boolean;
 }

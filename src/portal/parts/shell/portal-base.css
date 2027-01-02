@@ -1,0 +1,308 @@
+/* ---- Shared portal foundation (loaded once by PortalLayout before any screen) ----
+   Focus rings, small-button press scale, skeleton pulse, header commands,
+   shared screen chrome, and shared eyebrow/panel/truncation primitives.
+   Unlayered on purpose so screen rules override stock Tailwind utilities. */
+
+/* ---------- Focus: one teal ring inside portal views and card popovers ----------
+   :where() keeps zero specificity so controls with inset rings or custom outlines
+   (like Settings or .portal-sidebar's high-contrast amber outline) stay exact. */
+:where(
+    .wgi-home,
+    .wgi-schedule,
+    .wgi-activity,
+    .wgi-activity-popover,
+    .wgi-flyers,
+    .wgi-flyers-popover,
+    .wgi-help,
+    .wgi-help-popover,
+    .wgi-sheet,
+    [data-paint="card"]:where([data-slot="popover-content"])
+  )
+  :where(a, button, input, [tabindex]):not(
+    :where([popover], [role="option"], [role^="menuitem"], [data-slot$="-input-segment"])
+  ):focus-visible,
+.wgi-sheet:focus-visible {
+  outline: none;
+  box-shadow: var(--portal-focus-ring);
+}
+
+/* ---------- Press: one shared small-button scale ---------- */
+:is(
+  .wgi-add-filter,
+  .wgi-sug,
+  .wgi-pill-remove,
+  .appt-line-trigger,
+  .wgi-editor-dim,
+  .wgi-editor-apply:enabled,
+  .wgi-record-save:enabled,
+  .wgi-time-trigger:enabled,
+  .wgi-record-follow > [data-slot="toggle"]:not([data-disabled]),
+  .wgi-record-call,
+  .wgi-record-close,
+  .wgi-empty-clear,
+  .wgi-sheet-close,
+  .wgi-sheet-call,
+  .wgi-visit,
+  .wgi-booking-action:enabled,
+  .wgi-day-time:not([data-disabled]),
+  .wgi-day-use,
+  .wgi-day-enter,
+  .wgi-schedule-arrow:not(:disabled),
+  .wgi-schedule-today,
+  .wgi-week-trigger,
+  .wgi-week-cell,
+  .wgi-week-open,
+  .wgi-week-card-more,
+  .wgi-week-card-time,
+  .wgi-week-card-patient,
+  .wgi-dayview-open,
+  .wgi-dayview-hint-button,
+  .wgi-shortcuts-close,
+  .wgi-activity-chip,
+  .wgi-activity-pick,
+  .wgi-settings-command
+):active,
+.wgi-booking-cal
+  [data-slot="calendar-day"]:active:not([data-disabled])
+  > [data-slot="calendar-day-face"],
+.wgi-dayview-block:has(.wgi-dayview-block-open:active) {
+  transform: scale(0.98);
+
+  @media (prefers-reduced-motion: reduce) {
+    transform: none;
+  }
+}
+
+/* ---------- Loading: one opacity loop and shared skeleton bar ---------- */
+@keyframes wgi-skeleton {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.wgi-list-skeleton td > span,
+.wgi-loading-head > :is(span, i),
+.wgi-sheet-placeholder,
+.wgi-sheet-skeleton > i {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklch, var(--color-line-2) 72%, white);
+  animation: wgi-skeleton 1.6s ease-in-out infinite;
+}
+
+/* ---------- Header commands (Print requests, Add request, Settings +Add) ---------- */
+@property --wgi-cmd-top {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #ffffff;
+}
+
+@property --wgi-cmd-bottom {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #ffffff;
+}
+
+.wgi-cmd {
+  --wgi-cmd-top: var(--wgi-cmd-fill);
+  --wgi-cmd-bottom: var(--wgi-cmd-fill-end);
+  --wgi-cmd-edge: inset 0 0 0 1px var(--wgi-cmd-stroke);
+  --btn-lift: 0px;
+  --btn-hover-shadow: none;
+  --btn-active-scale: 0.98;
+  min-height: 2.5rem;
+  border-radius: var(--wgi-cmd-radius);
+  padding: 0 1rem;
+  font-size: 0.98rem;
+  font-weight: 600;
+  background: linear-gradient(var(--wgi-cmd-top), var(--wgi-cmd-bottom));
+  box-shadow: var(--wgi-cmd-edge);
+  color: var(--color-navy-800);
+  transition:
+    --wgi-cmd-top var(--t-fast),
+    --wgi-cmd-bottom var(--t-fast),
+    box-shadow var(--t-fast),
+    scale var(--t-fast);
+
+  @media (hover: hover) {
+    &:hover {
+      --wgi-cmd-top: var(--color-slate-50);
+      --wgi-cmd-bottom: var(--color-slate-100);
+      --wgi-cmd-edge: inset 0 0 0 1px var(--color-slate-400);
+    }
+  }
+
+  &:active {
+    --wgi-cmd-top: var(--color-slate-100);
+    --wgi-cmd-bottom: var(--color-slate-200);
+    --wgi-cmd-edge: inset 0 0 0 1px var(--color-slate-400);
+
+    @media (prefers-reduced-motion: reduce) {
+      scale: none;
+    }
+  }
+
+  &:focus-visible {
+    --tw-ring-shadow: 0 0 #0000;
+    box-shadow: var(--wgi-cmd-edge), var(--portal-focus-ring);
+  }
+}
+
+.wgi-cmd-primary {
+  --wgi-cmd-top: var(--color-navy-800);
+  --wgi-cmd-bottom: var(--color-navy-900);
+  --wgi-cmd-edge: inset 0 0 0 1px var(--color-navy-950), inset 0 2px 0 -1px rgb(255 255 255 / 0.16);
+  color: var(--color-on-dark);
+
+  @media (hover: hover) {
+    &:hover {
+      --wgi-cmd-top: var(--color-navy-700);
+      --wgi-cmd-bottom: var(--color-navy-800);
+      --wgi-cmd-edge:
+        inset 0 0 0 1px var(--color-navy-950), inset 0 2px 0 -1px rgb(255 255 255 / 0.16);
+    }
+  }
+
+  &:active {
+    --wgi-cmd-top: var(--color-navy-900);
+    --wgi-cmd-bottom: var(--color-navy-950);
+    --wgi-cmd-edge:
+      inset 0 0 0 1px var(--color-navy-950), inset 0 2px 0 -1px rgb(255 255 255 / 0.16);
+  }
+}
+
+/* ---------- Shared screen chrome (Schedule, Activity, Flyers, Help) ---------- */
+:is(.wgi-schedule, .wgi-activity, .wgi-flyers, .wgi-help) {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 76rem;
+  margin: 0 auto;
+  color: var(--color-body);
+}
+
+@media (min-width: 60rem) {
+  .portal-content:has(> :is(.wgi-schedule, .wgi-activity, .wgi-flyers, .wgi-help)) {
+    padding: 2rem 3rem 1.5rem;
+  }
+}
+
+:is(.wgi-schedule-head, .wgi-activity-head, .wgi-flyers-head, .wgi-help-head) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+}
+
+:is(.wgi-schedule-title, .wgi-activity-title, .wgi-flyers-title, .wgi-help-title) {
+  color: var(--wgi-name-ink);
+  font-family: var(--font-body), Arial, sans-serif;
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.54px;
+  line-height: 1.1;
+}
+
+:is(.wgi-schedule-search, .wgi-activity-search, .wgi-help-search) {
+  display: flex;
+  height: 2.625rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--wgi-chip-stroke);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--wgi-label-ink);
+
+  & svg {
+    flex: none;
+  }
+
+  &:focus-within {
+    border-color: var(--color-navy-800);
+    box-shadow: inset 0 0 0 1px var(--color-navy-800);
+  }
+
+  & input {
+    min-width: 0;
+    min-height: 0;
+    flex: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--wgi-name-ink);
+    font: inherit;
+    font-size: 0.9375rem;
+
+    &::placeholder {
+      color: var(--wgi-label-ink);
+      opacity: 1;
+    }
+
+    &:focus-visible {
+      box-shadow: none;
+    }
+  }
+}
+
+/* ---------- Shared portal primitives (eyebrows, white panels, ellipsis) ---------- */
+:is(
+  .wgi-people-head,
+  .wgi-record-label,
+  .wgi-record-readout-label,
+  .wgi-sheet-label,
+  .wgi-history-heading,
+  .wgi-week-card-caps,
+  .wgi-activity-band,
+  .wgi-help-band,
+  .settings-list-label,
+  .settings-types-head,
+  .settings-table-head
+) {
+  color: var(--wgi-label-ink);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+:is(
+  .wgi-activity-feed,
+  .wgi-dayview-empty,
+  .wgi-flyer,
+  .settings-types,
+  .settings-table,
+  .settings-software
+) {
+  border: 1px solid var(--wgi-rule);
+  border-radius: 16px;
+  background: #fff;
+}
+
+:is(
+  .wgi-people-name,
+  .wgi-people-line,
+  .wgi-day-preview-where,
+  .wgi-week-cell-name,
+  .wgi-dayview-name,
+  .wgi-dayview-place,
+  .wgi-dayview-block-name,
+  .wgi-dayview-block-line,
+  .wgi-dayview-off,
+  .wgi-hours-name,
+  .wgi-booking-detail,
+  .wgi-history-text,
+  .wgi-editor-readout
+) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

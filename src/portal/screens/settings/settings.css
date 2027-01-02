@@ -5,56 +5,21 @@
 
 /* ---- Header command ("Add provider", "Add type") ---- */
 
-/* The header sits outside .wgi-settings, so the command carries its own
-   glass recipe: a vertical fill from white to slate-50 with an inset stroke
-   (issue #332, section 2). */
+/* The header command extends .wgi-cmd (portal-base.css) with pill corners. */
 .wgi-settings-command {
   display: inline-flex;
-  min-height: 2.5rem;
   align-items: center;
   gap: 0.5rem;
   border-radius: 9999px;
-  padding-inline: 1rem;
-  background: linear-gradient(#ffffff, var(--color-slate-50));
-  box-shadow: inset 0 0 0 1px var(--color-slate-300);
-  color: var(--color-navy-800);
   font-size: 0.9375rem;
-  font-weight: 600;
-  /* The fill is a gradient, which does not interpolate, so it changes at
-     once; the ring and the press ease. */
   transition:
-    box-shadow var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .wgi-settings-command:hover {
-    background: linear-gradient(var(--color-slate-50), var(--color-slate-100));
-    box-shadow: inset 0 0 0 1px var(--color-slate-400);
-  }
-}
-
-.wgi-settings-command:active {
-  background: linear-gradient(var(--color-slate-100), var(--color-slate-200));
+    --wgi-cmd-top var(--t-fast),
+    --wgi-cmd-bottom var(--t-fast),
+    box-shadow var(--t-fast),
+    transform var(--t-fast);
 }
 
 /* ---- List and detail ---- */
-
-.settings-split {
-  display: grid;
-  grid-template-columns: 17rem minmax(0, 1fr);
-  overflow: clip;
-  border-radius: 16px;
-  background: var(--wgi-surface);
-}
-
-.settings-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  border-right: 1px solid var(--wgi-rule);
-  padding: 0.75rem;
-}
 
 .settings-list-row {
   display: flex;
@@ -62,7 +27,7 @@
   gap: 0.75rem;
   border-radius: var(--wgi-row-radius);
   padding: 0.625rem;
-  transition: background-color var(--motion-micro-duration) var(--motion-exit);
+  transition: background-color var(--t-micro);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -79,11 +44,6 @@
 /* Retired providers sit under their own label at the foot of the list. */
 .settings-list-label {
   margin: 0.875rem 0.625rem 0.25rem;
-  color: var(--wgi-label-ink);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .settings-list-row.is-retired .settings-avatar,
@@ -114,14 +74,6 @@
   font-size: 1.1875rem;
 }
 
-.settings-detail {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 1.375rem;
-  padding: 1.75rem 2rem;
-}
-
 .settings-section-title {
   color: var(--wgi-name-ink);
   font-size: 0.9375rem;
@@ -129,106 +81,10 @@
   line-height: 1.25rem;
 }
 
-/* ---- Weekly hours ---- */
-
-/* A week as it reads: the day, its office and hours in words, then a
-   quiet bar on the day's span for the shape at a glance. The rows share
-   one grid so every bar starts at the same column. */
-.settings-week {
-  display: grid;
-  grid-template-columns: 3.5rem minmax(0, 1fr) minmax(8rem, 14rem);
-  column-gap: 1rem;
-}
-
-.settings-week-row {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  min-height: 2.5rem;
-  align-items: center;
-}
-
-.settings-week-row + .settings-week-row {
-  border-top: 1px solid var(--wgi-rule);
-}
-
-.settings-week-day {
-  color: var(--wgi-name-ink);
-  font-size: 0.875rem;
-  font-weight: 700;
-}
-
-.settings-week-hours {
-  color: var(--wgi-name-ink);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.settings-week-row.is-rest :is(.settings-week-day, .settings-week-hours) {
-  color: var(--wgi-muted-ink);
-  font-weight: 400;
-}
-
-.settings-week-track {
-  position: relative;
-  height: 0.625rem;
-  border-radius: 9999px;
-  background: var(--color-slate-100);
-}
-
-.settings-week-bar {
-  position: absolute;
-  inset-block: 0;
-  border-radius: 9999px;
-  background: var(--color-mint-500);
-}
-
-/* A change already planned from a later day, under the week it replaces. */
-.settings-planned {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin-top: 0.5rem;
-  border-radius: 12px;
-  background: var(--color-slate-50);
-  padding: 0.625rem 0.875rem 0.5rem;
-}
-
-.settings-planned-title {
-  color: var(--wgi-name-ink);
-  font-size: 0.875rem;
-  font-weight: 700;
-}
-
 /* ---- Edit hours sheet ---- */
 
 .wgi-glass-sheet.settings-hours-editor {
   width: min(94vw, 44rem);
-}
-
-.settings-hours-edit {
-  display: flex;
-  flex-direction: column;
-}
-
-.settings-hours-edit-day {
-  display: grid;
-  grid-template-columns: 9.5rem minmax(0, 1fr);
-  align-items: start;
-  gap: 0.75rem;
-  padding-block: 0.625rem;
-}
-
-.settings-hours-edit-day + .settings-hours-edit-day {
-  border-top: 1px solid var(--wgi-rule);
-}
-
-.settings-hours-edit-switch {
-  display: flex;
-  min-height: 2.75rem;
-  align-items: center;
-  gap: 0.625rem;
-  cursor: pointer;
 }
 
 .settings-hours-block {
@@ -250,42 +106,6 @@
   min-width: 8rem;
 }
 
-/* An office-hours day reads its times; they are the office's, not a choice. */
-.settings-hours-office-times {
-  display: inline-flex;
-  min-height: 2.75rem;
-  align-items: center;
-  color: var(--wgi-name-ink);
-  font-size: 1rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.settings-hours-follow {
-  display: inline-flex;
-  min-height: 2.75rem;
-  align-items: center;
-  gap: 0.625rem;
-  align-self: flex-start;
-  color: var(--wgi-name-ink);
-  font-size: 0.9375rem;
-  cursor: pointer;
-}
-
-.settings-hours-off {
-  display: flex;
-  min-height: 2.75rem;
-  align-items: center;
-  color: var(--wgi-muted-ink);
-  font-size: 0.875rem;
-}
-
-@media (width < 40rem) {
-  .settings-hours-edit-day {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.25rem;
-  }
-}
-
 /* ---- Appointments that need a new time ---- */
 
 /* One quiet line where the appointments belong; its menu lists each. */
@@ -301,7 +121,7 @@
   color: var(--wgi-attention-ink);
   font-size: 0.875rem;
   font-weight: 600;
-  transition: box-shadow var(--motion-micro-duration) var(--motion-exit);
+  transition: box-shadow var(--t-micro);
 }
 
 .settings-needs-time:focus-visible {
@@ -314,12 +134,6 @@
   .settings-needs-time[data-open] {
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wgi-attention-ink) 30%, transparent);
   }
-}
-
-.settings-needs-time-item {
-  min-height: 3rem;
-  align-items: center;
-  gap: 1rem;
 }
 
 /* The bookings a change would leave out, inside a sheet. */
@@ -358,7 +172,7 @@
   color: var(--color-teal-700);
   font-size: 0.8125rem;
   font-weight: 600;
-  transition: background-color var(--motion-micro-duration) var(--motion-exit);
+  transition: background-color var(--t-micro);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -385,7 +199,7 @@
   justify-content: center;
   border-radius: 8px;
   color: var(--wgi-muted-ink);
-  transition: background-color var(--motion-micro-duration) var(--motion-exit);
+  transition: background-color var(--t-micro);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -437,21 +251,13 @@
   padding-inline: 0.75rem;
   color: var(--wgi-name-ink);
   font-size: 0.8125rem;
-  transition: background-color var(--motion-micro-duration) var(--motion-exit);
+  transition: background-color var(--t-micro);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .settings-reason:hover {
     background: var(--wgi-band);
   }
-}
-
-.settings-popover-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  border-top: 1px solid var(--wgi-rule);
-  padding: 0.75rem 1.125rem;
 }
 
 /* ---- Appointment-type pills ---- */
@@ -468,8 +274,8 @@
   color: var(--wgi-name-ink);
   font-size: 0.8125rem;
   transition:
-    background-color var(--motion-micro-duration) var(--motion-exit),
-    border-color var(--motion-micro-duration) var(--motion-exit);
+    background-color var(--t-micro),
+    border-color var(--t-micro);
 }
 
 .settings-type-pill .settings-type-pill-check {
@@ -504,37 +310,6 @@
 
 /* ---- Appointment types ---- */
 
-/* The practice clock: its words, then the choice of marks, in the table's card. */
-.settings-interval {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--wgi-rule);
-  border-radius: 16px;
-  background: #ffffff;
-}
-
-.settings-interval-form {
-  flex-shrink: 0;
-}
-
-.settings-interval-clock {
-  width: 22rem;
-}
-
-@media (max-width: 47.99rem) {
-  .settings-interval {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .settings-interval-clock {
-    width: 100%;
-  }
-}
-
 /* Grip, the type, who sees it, the switch, then the row's menu. The head
    and every row share the columns. */
 .settings-types {
@@ -549,16 +324,11 @@
   padding-inline-end: 4rem;
 }
 
-.settings-types-list {
-  display: flex;
-  flex-direction: column;
-}
-
 .settings-type-row {
   position: relative;
   min-height: 4rem;
   background: #ffffff;
-  transition: background-color var(--motion-micro-duration) var(--motion-exit);
+  transition: background-color var(--t-micro);
 }
 
 .settings-type-row + .settings-type-row {
@@ -576,11 +346,6 @@
   translate: 0 var(--drag-y, 0);
 }
 
-.settings-type-grip-cell {
-  display: flex;
-  justify-content: center;
-}
-
 /* The grip and the menu show on the row's hover or focus; on touch they
    always show, since there is no hover to find them by. */
 .settings-type-grip {
@@ -594,8 +359,8 @@
   cursor: grab;
   touch-action: none;
   transition:
-    opacity var(--motion-micro-duration) var(--motion-exit),
-    background-color var(--motion-micro-duration) var(--motion-exit);
+    opacity var(--t-micro),
+    background-color var(--t-micro);
 }
 
 .settings-type-row[data-moving] .settings-type-grip {
@@ -688,9 +453,9 @@
   background: #ffffff;
   color: var(--wgi-muted-ink);
   transition:
-    background-color var(--motion-micro-duration) var(--motion-exit),
-    border-color var(--motion-micro-duration) var(--motion-exit),
-    color var(--motion-micro-duration) var(--motion-exit);
+    background-color var(--t-micro),
+    border-color var(--t-micro),
+    color var(--t-micro);
 }
 
 .settings-icon-choice[data-pressed] {
@@ -712,67 +477,7 @@
   overflow: visible;
 }
 
-/* Prep and clean-up time side by side. */
-.settings-type-extras {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
 /* ---- Locations ---- */
-
-.settings-locations {
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
-}
-
-.settings-location {
-  display: flex;
-  min-width: 0;
-  flex: 1 1 0;
-  flex-direction: column;
-  overflow: clip;
-  border: 1px solid var(--wgi-rule);
-  border-radius: 16px;
-  background: #ffffff;
-}
-
-.settings-location-head {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1.125rem 1.25rem 1rem;
-}
-
-.settings-location-pin {
-  display: inline-flex;
-  width: 2.25rem;
-  height: 2.25rem;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  background: var(--color-teal-50);
-  color: var(--color-teal-700);
-}
-
-.settings-location-name {
-  color: var(--wgi-name-ink);
-  font-size: 1.125rem;
-  font-weight: 700;
-  line-height: 1.5rem;
-}
-
-.settings-location-address-line {
-  color: var(--wgi-muted-ink);
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
-}
-
-.settings-location-edit {
-  font-size: 0.875rem;
-}
 
 /* The map picture is a still of the office's streets, kept in public/,
    so no map key reaches the browser. The whole picture opens the place. */
@@ -783,12 +488,6 @@
   overflow: clip;
   border-top: 1px solid var(--wgi-rule);
   background: var(--wgi-band);
-}
-
-.settings-location-map-picture {
-  width: 100%;
-  height: 140px;
-  object-fit: cover;
 }
 
 .settings-location-maps-chip {
@@ -806,35 +505,13 @@
   color: var(--wgi-link-ink);
   font-size: 0.75rem;
   font-weight: 600;
-  transition: background-color var(--motion-micro-duration) var(--motion-exit);
+  transition: background-color var(--t-micro);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .settings-location-map:hover .settings-location-maps-chip {
     background: var(--color-slate-50);
   }
-}
-
-.settings-location-row {
-  display: flex;
-  min-height: 3rem;
-  align-items: center;
-  gap: 0.75rem;
-  border-top: 1px solid var(--wgi-rule);
-  padding: 0.5rem 1.25rem;
-  font-size: 0.875rem;
-}
-
-.settings-location-label {
-  flex: 0 0 auto;
-  margin-inline-end: auto;
-  color: var(--wgi-muted-ink);
-}
-
-.settings-location-value {
-  color: var(--wgi-name-ink);
-  font-weight: 600;
-  text-align: end;
 }
 
 .settings-location-avatar {
@@ -873,18 +550,7 @@ button.settings-closure {
   border-radius: 6px;
   padding-inline: 0.125rem;
   font-weight: 600;
-  transition: background-color var(--motion-micro-duration) var(--motion-exit);
-}
-
-.settings-location-needs {
-  padding: 0 1.25rem 1rem;
-}
-
-.settings-retired {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+  transition: background-color var(--t-micro);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -899,36 +565,6 @@ button.settings-closure {
   max-height: min(92dvh, 52rem);
 }
 
-.settings-location-address {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 5.5rem 7.5rem;
-  gap: 0.75rem;
-}
-
-.settings-office-hours {
-  display: flex;
-  flex-direction: column;
-}
-
-.settings-office-day {
-  display: flex;
-  min-height: 2.75rem;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.settings-office-day + .settings-office-day {
-  border-top: 1px solid var(--wgi-rule);
-}
-
-.settings-office-day-name {
-  min-width: 6rem;
-  color: var(--wgi-name-ink);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
 /* ---- Staff access and Notifications tables (issue #355, St4 and St6) ---- */
 
 /* One white card: a small-caps head, then rows on one grid. Each surface
@@ -937,9 +573,6 @@ button.settings-closure {
 .settings-table,
 .settings-software {
   overflow: clip;
-  border: 1px solid var(--wgi-rule);
-  border-radius: 16px;
-  background: #ffffff;
 }
 
 .settings-staff {
@@ -965,10 +598,6 @@ button.settings-closure {
   border-bottom: 1px solid var(--wgi-rule);
   background: var(--wgi-surface);
   color: var(--wgi-muted-ink);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .settings-table-row {
@@ -1001,8 +630,8 @@ button.settings-closure {
 /* A just-sent invite settles into the list from a few pixels down. */
 .settings-table-row.is-new {
   transition:
-    opacity var(--motion-base-duration) var(--motion-standard),
-    transform var(--motion-base-duration) var(--motion-standard);
+    opacity var(--t-base),
+    transform var(--t-base);
 
   @starting-style {
     opacity: 0;
@@ -1040,7 +669,7 @@ button.settings-closure {
 
 .settings-role-pill.is-menu {
   padding-inline-end: 0.5rem;
-  transition: background-color var(--motion-micro-duration) var(--motion-exit);
+  transition: background-color var(--t-micro);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1050,117 +679,7 @@ button.settings-closure {
   }
 }
 
-.settings-dialog-lead {
-  margin-top: 0.25rem;
-  color: var(--wgi-muted-ink);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-}
-
-.settings-empty {
-  border: 1px dashed var(--wgi-rule);
-  border-radius: 16px;
-  background: #ffffff;
-}
-
-/* ---- The request email, as it arrives (St6) ---- */
-
-.settings-email {
-  display: grid;
-  grid-template-columns: minmax(0, 26.25rem) minmax(0, 1fr);
-  align-items: center;
-  gap: 1.75rem;
-  border: 1px solid var(--wgi-rule);
-  border-radius: 16px;
-  background: #ffffff;
-  padding: 1.25rem 1.25rem 1.25rem 1.25rem;
-}
-
-/* Below the md width the preview and its explanation stack, so a phone never scrolls sideways. */
-@media (width < 48rem) {
-  .settings-email {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.25rem;
-  }
-}
-
-.settings-email-preview {
-  overflow: clip;
-  border: 1px solid var(--wgi-rule);
-  border-radius: 12px;
-  background: #ffffff;
-  box-shadow: var(--wgi-card-shadow);
-}
-
-.settings-email-fields {
-  display: grid;
-  gap: 0.25rem;
-  border-bottom: 1px solid var(--wgi-rule);
-  background: var(--wgi-surface);
-  padding: 0.75rem 1rem;
-  font-size: 0.75rem;
-  line-height: 1rem;
-}
-
-.settings-email-fields > div {
-  display: grid;
-  grid-template-columns: 3.375rem minmax(0, 1fr);
-}
-
-.settings-email-fields dt {
-  color: var(--wgi-muted-ink);
-}
-
-.settings-email-fields dd {
-  overflow: hidden;
-  color: var(--color-navy-800);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.settings-email-body {
-  padding: 0.875rem 1rem 1rem;
-  color: var(--wgi-name-ink);
-  font-size: 0.8125rem;
-  line-height: 1.5rem;
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-}
-
 /* ---- Software (St7) ---- */
-
-.settings-software-runs {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 1.25rem 1.5rem 1.125rem;
-}
-
-.settings-software-heading {
-  color: var(--wgi-name-ink);
-  font-size: 0.9375rem;
-  font-weight: 700;
-  line-height: 1.25rem;
-}
-
-.settings-software-capabilities {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 1.25rem;
-  row-gap: 0.25rem;
-  color: var(--color-navy-800);
-  font-size: 0.875rem;
-}
-
-.settings-software-capabilities > li {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-}
-
-.settings-software-capabilities svg {
-  color: var(--color-teal-700);
-}
 
 .settings-software-row {
   display: grid;
@@ -1171,20 +690,6 @@ button.settings-closure {
   border-top: 1px solid var(--wgi-rule);
   padding: 0.5rem 1.5rem;
   font-size: 0.875rem;
-}
-
-.settings-software-label {
-  color: var(--wgi-muted-ink);
-}
-
-.settings-software-value {
-  color: var(--wgi-name-ink);
-  font-weight: 600;
-}
-
-.settings-software-trailing {
-  color: var(--wgi-muted-ink);
-  text-align: end;
 }
 
 .settings-software-link {
@@ -1210,7 +715,7 @@ button.settings-closure {
   width: 100%;
   cursor: pointer;
   text-align: start;
-  transition: background-color var(--motion-micro-duration) var(--motion-exit);
+  transition: background-color var(--t-micro);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1225,65 +730,11 @@ button.settings-closure {
 }
 
 .settings-software-chevron {
-  transition: transform var(--motion-fast-duration) var(--motion-standard);
+  transition: transform var(--t-fast);
 }
 
 .settings-software-details[data-open] .settings-software-chevron {
   transform: rotate(90deg);
-}
-
-.settings-software-maintainers {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  border-top: 1px solid var(--wgi-rule);
-  background: var(--wgi-surface);
-  padding: 1.25rem 1.5rem 1.5rem;
-  color: var(--color-navy-800);
-  font-size: 0.875rem;
-  line-height: 1.375rem;
-}
-
-.settings-software-maintainers > p {
-  max-width: 70ch;
-}
-
-.settings-software-services {
-  display: grid;
-  max-width: 70ch;
-  gap: 0.75rem;
-}
-
-.settings-software-services dt {
-  color: var(--wgi-name-ink);
-  font-weight: 700;
-}
-
-.settings-software-access {
-  border-top: 1px solid var(--wgi-rule);
-  padding-top: 1.25rem;
-}
-
-.settings-attention {
-  border: 1px solid color-mix(in srgb, var(--wgi-attention-ink) 22%, transparent);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--wgi-attention-fill) 55%, #ffffff);
-  padding: 1rem 1.25rem;
-  color: var(--color-navy-800);
-  font-size: 0.8125rem;
-  line-height: 1.5rem;
-}
-
-.settings-attention-heading {
-  color: var(--wgi-attention-ink);
-  font-size: 0.875rem;
-  font-weight: 700;
-  line-height: 1.5rem;
-}
-
-.settings-attention > ul {
-  list-style: disc;
-  padding-inline-start: 1rem;
 }
 
 /* Rows, chips and text commands press as a deeper tint, the portal's press
@@ -1311,7 +762,6 @@ button.settings-closure:active,
 }
 
 /* Shared teal focus rings across Settings controls (outer, inset, tight). */
-.wgi-settings-command:focus-visible,
 .settings-icon-choice:focus-visible,
 .settings-role-pill.is-menu:focus-visible,
 a.settings-software-link:focus-visible {

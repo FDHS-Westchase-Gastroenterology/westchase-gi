@@ -177,7 +177,34 @@ export interface MinuteSpan {
   readonly close: number;
 }
 
+const DAY_MINUTES = 24 * 60;
+
 /** Percent of the ruler at `minute`. */
 export function rulerAt(span: Readonly<MinuteSpan>, minute: number): number {
   return ((minute - span.open) / (span.close - span.open)) * 100;
+}
+
+/** Shared hour ruler bounds covering `[8 AM, 6 PM]` plus any earlier/later windows, with 1 hr lead. */
+export function rulerSpan(
+  windows: readonly Readonly<{ openMinute: number | null; closeMinute: number | null }>[],
+  leadHours = 1,
+): MinuteSpan {
+  const opens = windows.map((w) => w.openMinute).filter((m) => m !== null);
+  const closes = windows.map((w) => w.closeMinute).filter((m) => m !== null);
+  return {
+    open: Math.max(0, Math.floor(Math.min(8 * 60, ...opens) / 60) * 60 - leadHours * 60),
+    close: Math.min(DAY_MINUTES, Math.ceil(Math.max(18 * 60, ...closes) / 60) * 60),
+  };
+}
+
+/** Left/width percentage style for a bar on a ruler. */
+export function rulerBarStyle(span: Readonly<MinuteSpan>, open: number, close: number) {
+  const left = rulerAt(span, Math.max(open, span.open));
+  const right = rulerAt(span, Math.min(close, span.close));
+  return { left: `${String(left)}%`, width: `${String(Math.max(0, right - left))}%` };
+}
+
+/** Hour-line background grid spacing for a ruler. */
+export function rulerGridStyle(span: Readonly<MinuteSpan>) {
+  return { backgroundSize: `${String(6000 / (span.close - span.open))}% 100%` };
 }

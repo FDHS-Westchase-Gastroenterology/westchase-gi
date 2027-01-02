@@ -41,20 +41,19 @@ function solo(port: number, command: readonly string[]) {
   return { child, exit, stdout: text(child.stdout), stderr: text(child.stderr) };
 }
 
-/** Starts a holder and resolves once its command is running. */
-async function hold(port: number) {
+/** Starts a holder and a waiter queued behind it. */
+async function waitingPair() {
+  const port = await freePort();
   const holder = solo(port, HOLD);
   await once(holder.child.stdout, "data");
-  return holder;
+  const waiter = solo(port, ["-e", "console.log('ran')"]);
+  await once(waiter.child.stderr, "data");
+  return { holder, waiter };
 }
 
 void describe("solo", { concurrency: true, timeout: 20_000 }, () => {
   void it("makes a second command wait until the first one ends", async () => {
-    const port = await freePort();
-    const holder = await hold(port);
-    const waiter = solo(port, ["-e", "console.log('ran')"]);
-
-    await once(waiter.child.stderr, "data");
+    const { holder, waiter } = await waitingPair();
     assert.equal(waiter.child.exitCode, null);
 
     holder.child.stdin.end();
@@ -65,11 +64,7 @@ void describe("solo", { concurrency: true, timeout: 20_000 }, () => {
   });
 
   void it("frees the turn when the holder is killed outright", async () => {
-    const port = await freePort();
-    const holder = await hold(port);
-    const waiter = solo(port, ["-e", "console.log('ran')"]);
-    await once(waiter.child.stderr, "data");
-
+    const { holder, waiter } = await waitingPair();
     holder.child.kill("SIGKILL");
     assert.deepEqual(await waiter.exit, [0, null]);
     assert.equal(await waiter.stdout, "ran\n");

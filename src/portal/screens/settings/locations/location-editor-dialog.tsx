@@ -25,7 +25,7 @@ import {
   TextField,
 } from "@/portal/screens/settings/shared/settings-dialog";
 import { useLeaveAddress } from "@/portal/screens/settings/shared/settings-hooks";
-import { appointmentCount } from "@/portal/screens/settings/shared/settings-model";
+import { appointmentCount, sameSchedule } from "@/portal/screens/settings/shared/settings-model";
 import type {
   SettingsSend,
   SettingsUndo,
@@ -101,7 +101,7 @@ function AddressFields({
     <>
       {field("name", "Name", 120, { "data-initial-focus": true })}
       {field("street", "Street", 200)}
-      <div className="settings-location-address">
+      <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_7.5rem] gap-3">
         {field("city", "City", 120)}
         {field("region", "State", 60)}
         {field("postal", "ZIP", 10, {
@@ -125,12 +125,12 @@ function OfficeHoursField({
       <FieldLegend variant="label" className="mb-2 leading-snug font-semibold text-ink">
         Office hours
       </FieldLegend>
-      <ul className="settings-office-hours">
+      <ul className="flex flex-col divide-y divide-wgi-rule">
         {WEEK_ORDER.map((weekday) => {
           const day = hours.get(weekday);
           if (day === undefined) return null;
           return (
-            <li key={weekday} className="settings-office-day">
+            <li key={weekday} className="flex min-h-11 items-center justify-between gap-3">
               <label className="flex items-center gap-2.5">
                 <Switch
                   checked={day.open}
@@ -138,7 +138,9 @@ function OfficeHoursField({
                     onChange(weekday, { open });
                   }}
                 />
-                <span className="settings-office-day-name">{longDay(weekday)}</span>
+                <span className="min-w-24 text-[0.875rem] font-semibold text-wgi-name">
+                  {longDay(weekday)}
+                </span>
               </label>
               {day.open ? (
                 <div className="flex items-center gap-2">
@@ -220,18 +222,6 @@ function officeDays(hours: ReadonlyMap<number, DayHours>) {
   });
 }
 
-function sameHours(
-  a: readonly Readonly<{ weekday: number; openMinute: number; closeMinute: number }>[],
-  b: readonly Readonly<{ weekday: number; openMinute: number; closeMinute: number }>[],
-) {
-  const key = (days: typeof a) =>
-    days
-      .map((day) => `${String(day.weekday)}/${String(day.openMinute)}-${String(day.closeMinute)}`)
-      .toSorted()
-      .join(",");
-  return key(a) === key(b);
-}
-
 export function LocationEditorDialog({
   location,
   send,
@@ -251,7 +241,11 @@ export function LocationEditorDialog({
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
   const openDays = officeDays(hours);
-  const hoursChanged = !sameHours(openDays, location.hours);
+  const hoursChanged = !sameSchedule(
+    openDays,
+    location.hours,
+    (day) => `${String(day.weekday)}/${String(day.openMinute)}-${String(day.closeMinute)}`,
+  );
   const valid =
     [address.name, address.street, address.city, address.region].every(
       (value) => value.trim() !== "",

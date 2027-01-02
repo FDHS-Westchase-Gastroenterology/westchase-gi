@@ -3,12 +3,16 @@ import { MedplumFailure } from "@/platform/medplum/failure";
 import { stringIn } from "@/platform/medplum/fhir";
 import { FhirReader } from "@/platform/medplum/search";
 import type { ItemTable } from "@/platform/store/table";
+import { takeOverTotal } from "@/platform/store/telemetry";
 
 import { compareEvidence } from "./checks/evidence";
 import { comparePatientRecords } from "./checks/patients";
-import { comparePeople } from "./checks/people";
-import { comparePractice } from "./checks/practice";
-import { compareDeliveries, compareRequests } from "./checks/requests";
+import {
+  compareDeliveries,
+  comparePeople,
+  comparePractice,
+  compareRequests,
+} from "./checks/written";
 import { agrees, none } from "./compare";
 import type { Finding } from "./compare";
 import { Crosswalk } from "./crosswalk";
@@ -17,11 +21,9 @@ import type { Move } from "./engine";
 import { UNITS } from "./order";
 import { People } from "./people";
 import type { Source } from "./source";
-import { moveTotals } from "./totals";
 
 /* The whole move: from nothing to a project that was compared with its export. */
 
-/** What an import fills. None of it may be there before the first step. */
 const FILLED = [
   "Appointment",
   "HealthcareService",
@@ -33,10 +35,11 @@ const FILLED = [
 ] as const;
 
 async function assertEmpty(reader: FhirReader): Promise<void> {
-  const found = await Promise.all(
-    FILLED.map(async (type) => ((await reader.first(type, {}, 1)).length === 0 ? [] : [type])),
-  );
-  const filled = found.flat();
+  const filled = (
+    await Promise.all(
+      FILLED.map(async (type) => ((await reader.first(type, {}, 1)).length === 0 ? [] : [type])),
+    )
+  ).flat();
   if (filled.length > 0) {
     throw new ImportRefused(
       `An import fills an empty project, and this one has ${filled.join(", ")}`,
@@ -59,8 +62,6 @@ async function begin(
   };
 }
 
-/** One part of the comparison. The portal reads no record that contradicts itself, so a part that
- * holds one ends there and disagrees. */
 const compared = async (
   part: string,
   findings: Promise<readonly Finding[]>,
@@ -73,15 +74,30 @@ const compared = async (
   }
 };
 
-/** Compares everything the project holds with the export it was filled from. */
-const compareAll = async (move: Move): Promise<readonly Finding[]> => [
-  ...(await compared("staff records", comparePeople(move))),
-  ...(await compared("settings", comparePractice(move))),
-  ...(await compared("requests", compareRequests(move))),
-  ...(await compared("patients' records", comparePatientRecords(move))),
-  ...(await compared("emails", compareDeliveries(move))),
-  ...(await compared("events and receipts", compareEvidence(move))),
-];
+async function moveTotals(source: Source, totals: ItemTable): Promise<Finding> {
+  const rows = source.rows("analytics_daily");
+  const different: string[] = [];
+  for (const { day, count, route_template: routeTemplate, ...row } of rows) {
+    const counted = {
+      event: row.event,
+      locale: row.locale,
+      deviceClass: row.device_class,
+      routeTemplate,
+    };
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
+    if ((await takeOverTotal(counted, { day, count }, totals)) < count) {
+      different.push([day, ...Object.values(counted)].join(" "));
+    }
+  }
+  return {
+    subject: "page event totals",
+    expected: rows.length,
+    found: rows.length,
+    missing: [],
+    unexpected: [],
+    different,
+  };
+}
 
 export interface Importing {
   readonly connection: MedplumConnection;
@@ -104,7 +120,15 @@ export async function reconcile({
       "There is nothing to compare: no import was begun since writes are held",
     );
   }
-  const findings = [...(await compareAll(move)), await moveTotals(source, totals)];
+  const findings = [
+    ...(await compared("staff records", comparePeople(move))),
+    ...(await compared("settings", comparePractice(move))),
+    ...(await compared("requests", compareRequests(move))),
+    ...(await compared("patients' records", comparePatientRecords(move))),
+    ...(await compared("emails", compareDeliveries(move))),
+    ...(await compared("events and receipts", compareEvidence(move))),
+    await moveTotals(source, totals),
+  ];
   await markCompared(
     connection,
     move,

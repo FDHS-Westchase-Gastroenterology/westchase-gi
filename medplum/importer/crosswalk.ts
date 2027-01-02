@@ -22,7 +22,7 @@ const TYPES = [
 export type CrosswalkType = (typeof TYPES)[number];
 
 /** A row that names another one which is not there. */
-export class MissingRecord extends Error {
+class MissingRecord extends Error {
   override readonly name = "MissingRecord";
 
   constructor(type: CrosswalkType, legacyId: string) {
@@ -86,10 +86,5 @@ export class Crosswalk {
     const id = this.find(type, former);
     if (id === null) throw new MissingRecord(type, former);
     return id;
-  }
-
-  /** How many records of a type keep a former id. */
-  count(type: CrosswalkType): number {
-    return [...this.#settled.keys()].filter((name) => name.startsWith(`${type}/`)).length;
   }
 }

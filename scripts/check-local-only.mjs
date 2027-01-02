@@ -2,36 +2,57 @@
 /**
  * The one guard against machine-local directories reaching a pull request.
  *
- * Every consumer reads local-only-paths.json through this module. Nothing keeps a
- * second copy of the list, so nothing can drift out of sync with it:
- *
- *   .githooks/pre-commit         node scripts/check-local-only.mjs staged
- *   .github/workflows/ci.yml     node scripts/check-local-only.mjs tracked
- *                                node scripts/check-local-only.mjs verify-generated
- *   .gitignore managed block     node scripts/check-local-only.mjs write
- *
- * `verify-generated` is what makes the single-source-of-truth claim enforceable
- * rather than aspirational: CI regenerates the .gitignore managed block from the
- * manifest and fails if what is committed differs.
- *
- * The `staged` and `tracked` modes also refuse secret stores (SECRET_PATHS below)
- * at any depth. .gitignore cannot do that: `git add -f` passes it, and it has no
- * effect on a file git already tracks.
+ * Every consumer reads local-only-paths.json through this module. Zero local imports so
+ * tests and hooks can run it standalone with only local-only-paths.json and .gitignore.
  */
 
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const MANIFEST = join(repoRoot, "local-only-paths.json");
 
 const BEGIN =
   "# BEGIN generated from local-only-paths.json -- edit that file, then run `npm run local-only:write`";
 const END = "# END generated from local-only-paths.json";
 
-/* ------------------------------------------------------------------ manifest */
+const matches = (pattern, path) =>
+  pattern.endsWith("/")
+    ? path === pattern.slice(0, -1) || path.startsWith(pattern)
+    : path === pattern;
+
+function assertManifestSane(manifest) {
+  const problems = [];
+  const seen = new Set();
+  for (const entry of manifest.localOnly) {
+    if (seen.has(entry.path)) problems.push(`duplicate localOnly entry "${entry.path}"`);
+    seen.add(entry.path);
+    for (const keep of manifest.loadBearing) {
+      if (matches(keep.path, entry.path) || matches(entry.path, keep.path)) {
+        problems.push(
+          `localOnly entry "${entry.path}" overlaps load-bearing path "${keep.path}". ${keep.reason}`,
+        );
+      }
+    }
+    for (const allowed of entry.except ?? []) {
+      if (!allowed.startsWith(entry.path) || allowed === entry.path) {
+        problems.push(`except "${allowed}" is not beneath localOnly entry "${entry.path}"`);
+      }
+      if (entry.gitignore.endsWith("/")) {
+        problems.push(
+          `localOnly entry "${entry.path}" has an except but its gitignore rule "${entry.gitignore}" ignores the whole directory, so git could never re-include "${allowed}". Ignore the contents instead (for example "/${entry.path}*").`,
+        );
+      }
+    }
+  }
+  if (problems.length) {
+    throw new Error(
+      "local-only-paths.json is unsafe and the guard will not run:\n  - " + problems.join("\n  - "),
+    );
+  }
+}
 
 export function loadManifest(file = MANIFEST) {
   const raw = JSON.parse(readFileSync(file, "utf8"));
@@ -39,132 +60,53 @@ export function loadManifest(file = MANIFEST) {
   return raw;
 }
 
-/**
- * The scripts/ lesson, encoded so it cannot be repeated. A path that merely looks
- * like tooling is not grounds for removal; if a localOnly entry would swallow a
- * path we have asserted is required, the guard refuses to run at all rather than
- * quietly untracking something CI needs.
- */
-export function assertManifestSane(manifest) {
-  const problems = [];
-  for (const entry of manifest.localOnly) {
-    for (const keep of manifest.loadBearing) {
-      if (matches(keep.path, entry.path) || matches(entry.path, keep.path)) {
-        problems.push(
-          `localOnly entry "${entry.path}" overlaps load-bearing path "${keep.path}". ` +
-            `${keep.reason}`,
-        );
-      }
-    }
-  }
-  for (const entry of manifest.localOnly) {
-    for (const allowed of entry.except ?? []) {
-      if (!allowed.startsWith(entry.path) || allowed === entry.path) {
-        problems.push(`except "${allowed}" is not beneath localOnly entry "${entry.path}"`);
-      }
-      if (entry.gitignore.endsWith("/")) {
-        problems.push(
-          `localOnly entry "${entry.path}" has an except but its gitignore rule ` +
-            `"${entry.gitignore}" ignores the whole directory, so git could never re-include ` +
-            `"${allowed}". Ignore the contents instead (for example "/${entry.path}*").`,
-        );
-      }
-    }
-  }
-  const seen = new Set();
-  for (const entry of manifest.localOnly) {
-    if (seen.has(entry.path)) problems.push(`duplicate localOnly entry "${entry.path}"`);
-    seen.add(entry.path);
-  }
-  if (problems.length) {
-    throw new Error(
-      "local-only-paths.json is unsafe and the guard will not run:\n  - " + problems.join("\n  - "),
-    );
-  }
-  return true;
-}
-
-/** Does `pattern` (a directory prefix like ".agents/" or a file like "MEMORY.md") cover `path`? */
-function matches(pattern, path) {
-  if (pattern.endsWith("/")) return path === pattern.slice(0, -1) || path.startsWith(pattern);
-  return path === pattern;
-}
-
-/* -------------------------------------------------------------- secret paths */
-
-/**
- * Paths that hold credentials. They are not manifest entries: an entry there is a
- * root-anchored prefix that yields to loadBearing, while these apply at any depth,
- * load-bearing directories included. `.env.example` is the committed template.
- */
 const SECRET_PATHS = [
   { path: ".env.local", pattern: /(?:^|\/)\.env\.local$/ },
   { path: "secrets/", pattern: /(?:^|\/)secrets(?:\/|$)/ },
 ];
 
-/* ---------------------------------------------------------------- classifier */
-
-/**
- * Pure. Returns the violating secret path or manifest entry for a path, or null when
- * the path is clean. Secret paths are checked first. Load-bearing paths come next, so
- * a manifest entry can never report one of them.
- */
 export function classifyPath(path, manifest) {
   const normalised = String(path).replace(/^\.\//, "").replace(/\\/g, "/");
   const secret = SECRET_PATHS.find(({ pattern }) => pattern.test(normalised));
   if (secret) return secret;
-  for (const keep of manifest.loadBearing) {
-    if (matches(keep.path, normalised)) return null;
-  }
-  for (const entry of manifest.localOnly) {
-    if (!matches(entry.path, normalised)) continue;
-    if ((entry.except ?? []).some((allowed) => matches(allowed, normalised))) continue;
-    return entry;
-  }
-  return null;
+  if (manifest.loadBearing.some((keep) => matches(keep.path, normalised))) return null;
+  return (
+    manifest.localOnly.find(
+      (entry) =>
+        matches(entry.path, normalised) &&
+        !(entry.except ?? []).some((allowed) => matches(allowed, normalised)),
+    ) ?? null
+  );
 }
 
-/** Pure. Maps a list of paths to [{ path, entry }] for the ones that violate. */
-export function findViolations(paths, manifest) {
-  const out = [];
-  for (const p of paths) {
-    if (!p) continue;
-    const entry = classifyPath(p, manifest);
-    if (entry) out.push({ path: p, entry });
-  }
-  return out;
-}
+const findViolations = (paths, manifest) =>
+  paths.flatMap((path) => {
+    const entry = path ? classifyPath(path, manifest) : null;
+    return entry ? [{ path, entry }] : [];
+  });
 
-/* ----------------------------------------------------------------- rendering */
-
-export function renderGitignoreBlock(manifest) {
-  const lines = [
+function renderGitignoreBlock(manifest) {
+  return [
     BEGIN,
     "# Machine-local tooling, agent scratch and generated design output. These are never",
     "# part of the product and only bloat review. See local-only-paths.json for why each",
     "# entry is here and which paths are deliberately NOT in this list.",
-  ];
-  for (const entry of manifest.localOnly) {
-    lines.push(entry.gitignore);
-    for (const allowed of entry.except ?? []) lines.push(`!/${allowed}`);
-  }
-  lines.push(END);
-  return lines.join("\n");
+    ...manifest.localOnly.flatMap((entry) => [
+      entry.gitignore,
+      ...(entry.except ?? []).map((allowed) => `!/${allowed}`),
+    ]),
+    END,
+  ].join("\n");
 }
 
-/** Replace the managed block in `text`, or append it if no block exists yet. */
-export function spliceBlock(text, block, begin, end) {
+function spliceBlock(text, block, begin, end) {
   const b = text.indexOf(begin);
   const e = text.indexOf(end);
-  if (b !== -1 && e !== -1 && e > b) {
-    return text.slice(0, b) + block + text.slice(e + end.length);
-  }
-  return text.replace(/\s*$/, "") + "\n\n" + block + "\n";
+  return b !== -1 && e !== -1 && e > b
+    ? text.slice(0, b) + block + text.slice(e + end.length)
+    : `${text.replace(/\s*$/, "")}\n\n${block}\n`;
 }
 
-/* ----------------------------------------------------------------------- git */
-
-/** The paths a git command lists. `-z` keeps git from quoting non-ASCII names. */
 function gitPaths(args) {
   const r = spawnSync("git", args, {
     cwd: repoRoot,
@@ -174,8 +116,6 @@ function gitPaths(args) {
   if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${r.stderr}`);
   return r.stdout.split("\0").filter(Boolean);
 }
-
-/* -------------------------------------------------------------------- report */
 
 function report(violations, what) {
   if (!violations.length) {
@@ -211,31 +151,26 @@ local-only-paths.json with the reason, and run: npm run local-only:write
   return 1;
 }
 
-/* -------------------------------------------------------------------- modes */
-
-function main(argv) {
-  const mode = argv[2] ?? "tracked";
-  const manifest = loadManifest();
-
-  if (mode === "staged") {
-    const staged = gitPaths(["diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR"]);
-    return report(findViolations(staged, manifest), "staged file(s)");
-  }
-
-  if (mode === "tracked") {
-    return report(findViolations(gitPaths(["ls-files", "-z"]), manifest), "tracked file(s)");
-  }
-
-  if (mode === "classify") {
+const MODES = {
+  staged: (manifest) =>
+    report(
+      findViolations(
+        gitPaths(["diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR"]),
+        manifest,
+      ),
+      "staged file(s)",
+    ),
+  tracked: (manifest) =>
+    report(findViolations(gitPaths(["ls-files", "-z"]), manifest), "tracked file(s)"),
+  classify: (manifest, argv) => {
     const paths = argv.slice(3);
     for (const p of paths) {
       const hit = classifyPath(p, manifest);
       console.log(`${hit ? "VIOLATION" : "clean    "}  ${p}${hit ? `  <- ${hit.path}` : ""}`);
     }
     return findViolations(paths, manifest).length ? 1 : 0;
-  }
-
-  if (mode === "write") {
+  },
+  write: (manifest) => {
     const gi = join(repoRoot, ".gitignore");
     writeFileSync(
       gi,
@@ -243,37 +178,37 @@ function main(argv) {
     );
     console.log("wrote .gitignore managed block");
     return 0;
-  }
-
-  if (mode === "verify-generated") {
-    // Verify the generated ignore block against the manifest.
+  },
+  "verify-generated": (manifest) => {
     const gi = readFileSync(join(repoRoot, ".gitignore"), "utf8");
-    const expected = renderGitignoreBlock(manifest);
     const b = gi.indexOf(BEGIN);
     const e = gi.indexOf(END);
     if (b === -1 || e === -1) {
       console.error(
-        "\nlocal-only guard FAILED: .gitignore has no managed block.\n" +
-          "Run: npm run local-only:write\n",
+        "\nlocal-only guard FAILED: .gitignore has no managed block.\nRun: npm run local-only:write\n",
       );
       return 1;
     }
-    const actual = gi.slice(b, e + END.length);
-    if (actual !== expected) {
+    if (gi.slice(b, e + END.length) !== renderGitignoreBlock(manifest)) {
       console.error(
-        "\nlocal-only guard FAILED: the .gitignore managed block has drifted from\n" +
-          "local-only-paths.json. Run `npm run local-only:write` and commit the result.\n",
+        "\nlocal-only guard FAILED: the .gitignore managed block has drifted from\nlocal-only-paths.json. Run `npm run local-only:write` and commit the result.\n",
       );
       return 1;
     }
     console.log("local-only guard: .gitignore managed block matches local-only-paths.json");
     return 0;
-  }
+  },
+};
 
-  console.error(
-    `unknown mode "${mode}". Use: staged | tracked | classify | write | verify-generated`,
-  );
-  return 2;
+function main(argv) {
+  const mode = argv[2] ?? "tracked";
+  if (!Object.hasOwn(MODES, mode)) {
+    console.error(
+      `unknown mode "${mode}". Use: staged | tracked | classify | write | verify-generated`,
+    );
+    return 2;
+  }
+  return MODES[mode](loadManifest(), argv);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -3,16 +3,14 @@
 import Image from "next/image";
 import { useActionState } from "react";
 
-import { Button } from "@/design/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
 import { restartSignInAction, verifyFactorAction } from "@/domains/staff/sign-in-actions";
 
-const textActionClassName =
-  "inline-flex min-h-11 items-center justify-center py-2 text-sm font-bold text-[var(--color-teal-ink)] underline underline-offset-2";
+import { AUTH_ALERT_CLASS, AUTH_TEXT_ACTION_CLASS, AuthAlert, AuthSubmit } from "./auth-card";
 
 /** What a new authenticator is set up with: a code to scan, or the same key to type. */
-export interface AuthenticatorSetup {
+interface AuthenticatorSetup {
   readonly image: string;
   readonly key: string;
 }
@@ -64,12 +62,7 @@ export function FactorForm({ setup }: Readonly<{ setup: AuthenticatorSetup | nul
     <>
       {setup === null || over ? null : <SetupSteps setup={setup} />}
       {over ? (
-        <p
-          role="alert"
-          className="mt-6 rounded-[var(--radius)] bg-[var(--color-amber-soft)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]"
-        >
-          {state.error}
-        </p>
+        <AuthAlert className="mt-6">{state.error}</AuthAlert>
       ) : (
         <form action={formAction} className="mt-6">
           <FieldGroup>
@@ -88,23 +81,19 @@ export function FactorForm({ setup }: Readonly<{ setup: AuthenticatorSetup | nul
               />
               <FieldDescription>The six digits change every 30 seconds.</FieldDescription>
               {state === null ? null : (
-                <FieldError className="mt-3 rounded-[var(--radius)] bg-[var(--color-amber-soft)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]">
-                  {state.error}
-                </FieldError>
+                <FieldError className={`mt-3 ${AUTH_ALERT_CLASS}`}>{state.error}</FieldError>
               )}
             </Field>
-            <Button
-              type="submit"
-              disabled={pending}
-              className="min-h-11 w-full disabled:cursor-wait disabled:opacity-65"
-            >
-              {pending ? "Checking…" : setup === null ? "Sign in" : "Finish setup and sign in"}
-            </Button>
+            <AuthSubmit
+              pending={pending}
+              pendingLabel="Checking…"
+              label={setup === null ? "Sign in" : "Finish setup and sign in"}
+            />
           </FieldGroup>
         </form>
       )}
       <form action={restartSignInAction} className="mt-3 text-center">
-        <button type="submit" className={textActionClassName}>
+        <button type="submit" className={AUTH_TEXT_ACTION_CLASS}>
           Start again
         </button>
       </form>

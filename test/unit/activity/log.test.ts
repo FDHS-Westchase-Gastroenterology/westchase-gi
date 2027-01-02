@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import { before, describe, it } from "node:test";
 
 import { APPOINTMENT_ACTIONS } from "@/domains/activity/contract/activity-contracts";
@@ -9,10 +8,11 @@ import { readActivity } from "@/domains/activity/server/activity";
 import { codesFor } from "@/domains/activity/server/listed-actions";
 import { readTechnicalRecord } from "@/domains/activity/server/technical-record";
 import { addRecipient } from "@/domains/notifications/server/recipients";
+import { patientCommandInputSchema } from "@/domains/patients/contract";
 import type { PatientCommandInput } from "@/domains/patients/contract";
-import { executePatientCommand } from "@/domains/patients/server/commands";
 import { addNote } from "@/domains/requests/server/commands";
-import type { SettingsCommand } from "@/domains/scheduling/contract/settings-contracts";
+import { appointmentCommandInputSchema } from "@/domains/scheduling/contract/commands";
+import { schedulingSettingsCommandInputSchema } from "@/domains/scheduling/contract/settings-contracts";
 import {
   executeDayHoursCommand,
   undoDayHoursChange,
@@ -21,20 +21,17 @@ import { readDayHours } from "@/domains/scheduling/server/settings/day-hours-rea
 import { recordSignIn, setStaffTour } from "@/domains/staff/server/own-account";
 import { recordAccess } from "@/platform/medplum/access-evidence";
 import type { FhirReader } from "@/platform/medplum/search";
-import {
-  activityActor,
-  activityChange,
-  phraseActivityRow,
-} from "@/portal/screens/activity/activity-model";
 
-import { failing } from "../../support/medplum";
+import { auditEvents, failing } from "../../support/medplum";
 import type { TestStaff } from "../../support/medplum";
 import {
   addPatient,
   addProvider,
   addType,
   bookVisit,
+  patientCommand as runPatientCommand,
   setClock,
+  setOfficeHours,
   startPractice,
   visitCommand,
 } from "../../support/practice";
@@ -74,44 +71,10 @@ const TECHNICAL_ACTIONS: readonly string[] = [
   ...Object.values(RELEASE_AUDIT_ACTIONS),
 ];
 
-/* Every command there is, by name: a new one does not compile until it is added here, and is then
-   missing from the log until it is given a place there. */
-const SETTINGS_COMMANDS = {
-  add_provider: true,
-  set_provider_profile: true,
-  retire_provider: true,
-  restore_provider: true,
-  set_provider_weekly_hours: true,
-  add_time_off: true,
-  remove_time_off: true,
-  set_provider_types: true,
-  save_appointment_type: true,
-  reorder_appointment_types: true,
-  set_appointment_type_active: true,
-  delete_appointment_type: true,
-  save_location_details: true,
-  retire_location: true,
-  restore_location: true,
-  add_location_closure: true,
-  remove_location_closure: true,
-  set_booking_interval: true,
-} satisfies Record<SettingsCommand["kind"], true>;
-const VISIT_COMMANDS = {
-  book: true,
-  reschedule: true,
-  cancel: true,
-  check_in: true,
-  complete: true,
-  no_show: true,
-  undo: true,
-} satisfies Record<AppointmentCommand["kind"], true>;
-const PATIENT_COMMANDS = {
-  create: true,
-  update: true,
-  set_archived: true,
-  link_request: true,
-  unlink_request: true,
-} satisfies Record<PatientCommandInput["command"]["kind"], true>;
+/** Every command `kind` literal declared in a command input schema's discriminated union. */
+const commandKinds = (
+  union: Readonly<{ options: readonly Readonly<{ shape: { kind: { value: string } } }>[] }>,
+) => union.options.map((option) => option.shape.kind.value);
 
 /** Every change of the morning is a minute after the one before it. */
 const next = () => {
@@ -130,17 +93,18 @@ async function page(
     viewer,
     { filters, cursor: null, ...over },
     viewer.role === "admin" ? asAdmin : asStaff,
+    NOW,
   );
   assert.ok(read.ok, JSON.stringify(read));
   return read;
 }
 
 const said = ({ rows }: { readonly rows: readonly ActivityRow[] }) =>
-  rows.map((row) => `${activityActor(row)} ${phraseActivityRow(row, NOW)}`);
+  rows.map((row) => `${row.actor} ${row.sentence}`);
 
 const patientCommand = async (command: PatientCommandInput["command"]) => {
   next();
-  const saved = await executePatientCommand(alex, { idempotencyKey: randomUUID(), command });
+  const saved = await runPatientCommand(practice, command);
   assert.ok(saved.ok, JSON.stringify(saved));
   return saved.version;
 };
@@ -225,7 +189,7 @@ void describe("the activity log", () => {
     const day = await readDayHours(alex, "2027-01-07", asStaff);
     assert.ok(day.ok, JSON.stringify(day));
     const hours = await executeDayHoursCommand(alex, {
-      idempotencyKey: randomUUID(),
+      idempotencyKey: "00000000-0000-4000-8000-000000000001",
       command: {
         providerId: morgan,
         date: "2027-01-07",
@@ -238,29 +202,18 @@ void describe("the activity log", () => {
     assert.ok(hours.ok && !hours.dryRun, JSON.stringify(hours));
     next();
     const undone = await undoDayHoursChange(alex, {
-      idempotencyKey: randomUUID(),
+      idempotencyKey: "00000000-0000-4000-8000-000000000002",
       changeId: String(hours.changeId),
       expectedVersion: hours.version,
     });
     assert.ok(undone.ok, JSON.stringify(undone));
 
     next();
-    const { offices } = await practice.read();
-    const tampa = offices.find(({ id }) => id === tampaId);
-    await practice.change({
-      kind: "save_location_details",
-      id: tampaId,
-      expectedVersion: String(tampa?.detailsVersion),
-      name: tampa?.name ?? "",
-      street: "1 Example Way",
-      city: "Tampa",
-      region: "FL",
-      postal: "33600",
-      mapsQuery: "1 Example Way, Tampa, FL",
-      hours: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, openMinute: 540, closeMinute: 660 })),
-      keepBooked: true,
-      dryRun: false,
-    });
+    await setOfficeHours(
+      practice,
+      [1, 2, 3, 4, 5].map((weekday) => ({ weekday, openMinute: 540, closeMinute: 660 })),
+      { keepBooked: true },
+    );
 
     next();
     const added = await addRecipient(alex, { email: "front.office@mock.com" });
@@ -314,8 +267,8 @@ void describe("the activity log", () => {
   void it("shows staff the work of the practice, but not its settings or who else signed in", async () => {
     const [own, everything] = [await page(robin), await page(alex)];
     const kept = everything.rows.filter(
-      ({ category, actorName }) =>
-        category !== "settings" && (category !== "sign_ins" || actorName === "Robin Example"),
+      ({ category, actor }) =>
+        category !== "settings" && (category !== "sign_ins" || actor === "Robin Example"),
     );
     assert.deepEqual(own.rows, kept);
     // What they may not see is not counted as hidden by their filters either.
@@ -328,20 +281,28 @@ void describe("the activity log", () => {
     const { rows } = await page(alex, { categories: ["appointments"] });
     const [undone, , moved, booked] = rows;
     assert.deepEqual(
-      [undone.appointmentAction, undone.via, undone.appointmentId, undone.patientId],
-      ["cancelled", "undo", visit, nunez],
+      [undone.icon, undone.via, undone.recordHref, undone.scheduleHref],
+      [
+        "cancelled",
+        "undo",
+        `/admin/schedule?patient=${nunez}`,
+        "/admin/schedule?view=day&date=2027-01-06",
+      ],
     );
-    assert.deepEqual(
-      [moved.providerId, moved.priorProviderId, moved.priorAppointmentStart],
-      [riley, morgan, "2027-01-06T14:00:00.000Z"],
-    );
-    assert.deepEqual([booked.priorProviderId, booked.priorAppointmentStart], [null, null]);
+    assert.deepEqual(moved.change, {
+      before: "Wed, Jan 6 at 9:00 AM with Morgan Sample",
+      after: "Wed, Jan 6 at 10:00 AM with Riley Sample",
+    });
+    assert.deepEqual(booked.change, {
+      before: "No appointment",
+      after: "Wed, Jan 6 at 9:00 AM with Morgan Sample",
+    });
   });
 
   void it("shows what a patient's record said before and after a correction", async () => {
     const { rows } = await page(alex, { categories: ["requests"], query: "update" });
     assert.deepEqual(
-      rows.map((row) => activityChange(row)),
+      rows.map((row) => row.change),
       [{ before: "Phone 813-555-0101", after: "Phone 813-555-0199" }],
     );
   });
@@ -358,13 +319,13 @@ void describe("the activity log", () => {
         (action) =>
           [
             { appointmentActions: [action] },
-            (row: ActivityRow) =>
-              row.category !== "appointments" || row.appointmentAction === action,
+            (row: ActivityRow) => row.category !== "appointments" || row.icon === action,
           ] as const,
       ),
       [
         { providerId: morgan },
-        ({ providerId, priorProviderId }) => providerId === morgan || priorProviderId === morgan,
+        ({ sentence, change }) =>
+          sentence.includes("Morgan Sample") || (change?.before.includes("Morgan Sample") ?? false),
       ],
       [{ from: day, to: day }, () => true],
       [{ from: "2027-01-05" }, () => false],
@@ -385,7 +346,7 @@ void describe("the activity log", () => {
           providerId: morgan,
           from: day,
         },
-        ({ appointmentAction }) => appointmentAction === "moved",
+        ({ icon }) => icon === "moved",
       ],
     ];
     for (const [filter, matches] of filters) {
@@ -430,7 +391,10 @@ void describe("the activity log", () => {
       assert.deepEqual(said(await page(alex, { query })), expected, query);
     }
     const found = await page(alex, { query: "zoe" });
-    assert.deepEqual(new Set(found.rows.map(({ patientId }) => patientId)), new Set([nunez]));
+    assert.deepEqual(
+      new Set(found.rows.map(({ recordHref }) => recordHref)),
+      new Set([`/admin/schedule?patient=${nunez}`]),
+    );
     assert.deepEqual(found.counts, { hidden: whole.rows.length - 2 - found.rows.length });
   });
 
@@ -452,27 +416,25 @@ void describe("the activity log", () => {
   void it("looks for a word that starts too many names in the rows themselves", async () => {
     const exact = await page(alex, { query: "zoe" });
     // As if every patient the practice has were called Zoe.
-    practice.medplum.interfere(async (sent, forward) => {
-      const form = new URLSearchParams(await sent.clone().text());
-      if (!sent.url.includes("/Patient/_search") || !form.has("name:contains")) return forward();
-      const entry = Array.from({ length: 301 }, () => ({
-        resource: {
-          resourceType: "Patient",
-          id: randomUUID(),
-          meta: { versionId: "1", lastUpdated: NOW.toISOString() },
-          name: [{ text: "Zoe Example" }],
-        },
-      }));
-      return Response.json({ resourceType: "Bundle", type: "searchset", entry });
-    });
-    try {
-      const common = await page(alex, { query: "zoe" });
-      assert.deepEqual(common.rows, exact.rows);
-      // How many rows that leaves out nobody knows without reading them all.
-      assert.equal(common.counts, null);
-    } finally {
-      practice.medplum.interfere(null);
-    }
+    const common = await practice.medplum.during(
+      async (sent, forward) => {
+        const form = new URLSearchParams(await sent.clone().text());
+        if (!sent.url.includes("/Patient/_search") || !form.has("name:contains")) return forward();
+        const entry = Array.from({ length: 301 }, (_, index) => ({
+          resource: {
+            resourceType: "Patient",
+            id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+            meta: { versionId: "1", lastUpdated: NOW.toISOString() },
+            name: [{ text: "Zoe Example" }],
+          },
+        }));
+        return Response.json({ resourceType: "Bundle", type: "searchset", entry });
+      },
+      async () => page(alex, { query: "zoe" }),
+    );
+    assert.deepEqual(common.rows, exact.rows);
+    // How many rows that leaves out nobody knows without reading them all.
+    assert.equal(common.counts, null);
   });
 
   void it("lists every kind of change, or names it as one for the Technical record", () => {
@@ -480,9 +442,13 @@ void describe("the activity log", () => {
     const missing = Object.values(AUDIT_ACTIONS).filter((action) => !listed.has(action));
     assert.deepEqual(new Set(missing), new Set(TECHNICAL_ACTIONS));
     const commands = [
-      ...Object.keys(SETTINGS_COMMANDS).map((kind) => `scheduling.${kind}`),
-      ...Object.keys(VISIT_COMMANDS).map((kind) => `appointment.${kind}`),
-      ...Object.keys(PATIENT_COMMANDS).map((kind) => `patient.${kind}`),
+      ...commandKinds(schedulingSettingsCommandInputSchema.shape.command.unwrap()).map(
+        (kind) => `scheduling.${kind}`,
+      ),
+      ...commandKinds(appointmentCommandInputSchema.shape.command).map(
+        (kind) => `appointment.${kind}`,
+      ),
+      ...commandKinds(patientCommandInputSchema.shape.command).map((kind) => `patient.${kind}`),
     ];
     assert.deepEqual(
       commands.filter((code) => !listed.has(code)),
@@ -505,10 +471,7 @@ void describe("the activity log", () => {
   });
 
   void it("proves who read the log, and says no more than how much they saw", async () => {
-    const evidence = async () => {
-      const events = await practice.medplum.records.all("AuditEvent");
-      return events.filter(({ type }) => type.code === "access");
-    };
+    const evidence = async () => auditEvents(practice.medplum, "access");
     const earlier = new Set((await evidence()).map(({ id }) => id));
     const added = async () => (await evidence()).filter(({ id }) => !earlier.has(id));
     await page(robin, { categories: ["sign_ins"] });
@@ -526,17 +489,22 @@ void describe("the activity log", () => {
     const asked = async (over: object) =>
       readActivity(alex, { filters: {}, cursor: null, ...over }, asAdmin);
     const invalid = { ok: false, code: "invalid_command" };
-    assert.deepEqual(await asked({ limit: 101 }), invalid);
-    assert.deepEqual(await asked({ limit: 0 }), invalid);
-    assert.deepEqual(await asked({ filters: { from: "2027-01-05", to: "2027-01-04" } }), invalid);
-    assert.deepEqual(await asked({ filters: { query: "a b c d e f g h i" } }), invalid);
-    practice.medplum.interfere(failing(({ url }) => url.includes("/AuditEvent")));
-    try {
-      const unavailable = { ok: false, code: "unavailable" };
-      assert.deepEqual(await asked({}), unavailable);
-      assert.deepEqual(await readTechnicalRecord(alex, 1, asAdmin), unavailable);
-    } finally {
-      practice.medplum.interfere(null);
+    for (const over of [
+      { limit: 101 },
+      { limit: 0 },
+      { filters: { from: "2027-01-05", to: "2027-01-04" } },
+      { filters: { query: "a b c d e f g h i" } },
+    ]) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      assert.deepEqual(await asked(over), invalid);
     }
+    await practice.medplum.during(
+      failing(({ url }) => url.includes("/AuditEvent")),
+      async () => {
+        const unavailable = { ok: false, code: "unavailable" };
+        assert.deepEqual(await asked({}), unavailable);
+        assert.deepEqual(await readTechnicalRecord(alex, 1, asAdmin), unavailable);
+      },
+    );
   });
 });

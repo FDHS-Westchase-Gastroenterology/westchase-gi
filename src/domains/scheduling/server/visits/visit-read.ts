@@ -1,20 +1,21 @@
 import "server-only";
 
-import type { z } from "zod";
-
 import { fromPatient } from "@/domains/patients/server/patient-record";
 import { readRequest } from "@/domains/requests/server/commands";
 import type { StoredRequest } from "@/domains/requests/server/request-task";
+import type { WeekAppointmentDetail } from "@/domains/scheduling/contract/appointment-card";
+import type { SchedulingReadOutcome } from "@/domains/scheduling/contract/commands";
 import type {
-  appointmentSchema,
+  Appointment,
   AppointmentReadOutcome,
 } from "@/domains/scheduling/contract/read-contracts";
-import { refused } from "@/domains/scheduling/server/calendar/grid-parts";
 import { heldBy } from "@/domains/scheduling/server/discovery";
 import { known, readPractice } from "@/domains/scheduling/server/practice";
+import { fromAppointment } from "@/domains/scheduling/server/records/visit-record";
 import type { Visit } from "@/domains/scheduling/server/records/visit-record";
 import { authorEmail, readStaffDirectory } from "@/domains/staff/server/staff-directory";
 import type { StaffDirectory } from "@/domains/staff/server/staff-directory";
+import { failed } from "@/platform/medplum/command";
 import { MedplumFailure } from "@/platform/medplum/failure";
 import type { FhirReader } from "@/platform/medplum/search";
 import { answerRead } from "@/platform/session/answer-read";
@@ -22,7 +23,24 @@ import type { Actor } from "@/platform/session/auth";
 import { isoAt } from "@/platform/time/practice-clock";
 
 import { requestAnswer } from "./coordination";
-import { readVisit, readVisitChanges, undoUntil } from "./visit-history";
+import { undoUntil } from "./target";
+
+/** One visit as it is now, or null when there is none with this id. */
+export async function readVisit(reader: FhirReader, id: string): Promise<Visit | null> {
+  const appointment = await reader.read("Appointment", id);
+  return appointment === null ? null : fromAppointment(appointment);
+}
+
+/** What each command on a visit left, newest first (first record of each version is the change). */
+export async function readVisitChanges(reader: FhirReader, id: string): Promise<readonly Visit[]> {
+  const records = await reader.history("Appointment", id);
+  const changes = new Map<number, Visit>();
+  for (const record of records) {
+    const visit = fromAppointment(record);
+    changes.set(visit.version, visit);
+  }
+  return [...changes.values()].toSorted((a, b) => b.version - a.version);
+}
 
 /* One visit as its card shows it: what it is, what was done to it, and whether the last of that
    can still be taken back. */
@@ -33,7 +51,7 @@ type Change = Answer["history"]["items"][number];
 /** The newest changes a card reads. A visit with more is rare, and the total says so. */
 const HISTORY_LENGTH = 50;
 
-function snapshot(visit: Visit): z.output<typeof appointmentSchema> {
+function snapshot(visit: Visit): Appointment {
   const { from, until } = heldBy(visit);
   return {
     id: visit.id,
@@ -107,39 +125,51 @@ function undoFor(visit: Visit, request: StoredRequest | null, now: number): Answ
     : { changeId: visit.change.id, expiresAt: isoAt(until) };
 }
 
-async function assemble(reader: FhirReader, id: string): Promise<AppointmentReadOutcome> {
+async function readAppointmentCore(reader: FhirReader, id: string) {
   const now = new Date();
   const visit = await readVisit(reader, id);
-  if (visit === null) return refused("not_found");
-  const [practice, stored, request, changes, staff] = await Promise.all([
+  if (visit === null) return null;
+  const [practice, stored, request] = await Promise.all([
     readPractice(reader),
     reader.read("Patient", visit.patientId),
     visit.requestId === null ? null : readRequest(reader, visit.requestId),
+  ]);
+  if (stored === null) throw new MedplumFailure("integrity");
+  const patient = fromPatient(stored);
+  const managed = visit.requestManaged ? request : null;
+  const appointment = {
+    ...snapshot(visit),
+    patientName: patient.name,
+    patientPhone: patient.phone,
+    providerName: known(practice.providers, visit.providerId).name,
+    locationName: known(practice.offices, visit.officeId).name,
+    appointmentTypeName: known(practice.types, visit.typeId).name,
+  };
+  return { now, visit, request, managed, appointment };
+}
+
+async function assemble(reader: FhirReader, id: string): Promise<AppointmentReadOutcome> {
+  const core = await readAppointmentCore(reader, id);
+  if (core === null) return failed("not_found");
+  const [changes, staff] = await Promise.all([
     readVisitChanges(reader, id),
     readStaffDirectory(reader),
   ]);
-  if (stored === null || changes.at(0)?.version !== visit.version) {
-    throw new MedplumFailure("integrity");
-  }
-  const patient = fromPatient(stored);
-  const managed = visit.requestManaged ? request : null;
-  const items = changes
-    .slice(0, HISTORY_LENGTH)
-    .map((change, index) => toChange(change, changes.at(index + 1), { request, staff }));
+  if (changes.at(0)?.version !== core.visit.version) throw new MedplumFailure("integrity");
   return {
     ok: true,
-    observedAt: now.toISOString(),
-    appointment: {
-      ...snapshot(visit),
-      patientName: patient.name,
-      patientPhone: patient.phone,
-      providerName: known(practice.providers, visit.providerId).name,
-      locationName: known(practice.offices, visit.officeId).name,
-      appointmentTypeName: known(practice.types, visit.typeId).name,
+    observedAt: core.now.toISOString(),
+    appointment: core.appointment,
+    request: core.managed === null ? null : requestAnswer(core.managed.id, core.managed),
+    history: {
+      items: changes
+        .slice(0, HISTORY_LENGTH)
+        .map((change, index) =>
+          toChange(change, changes.at(index + 1), { request: core.request, staff }),
+        ),
+      total: changes.length,
     },
-    request: managed === null ? null : requestAnswer(managed.id, managed),
-    history: { items, total: changes.length },
-    undo: undoFor(visit, managed, now.getTime()),
+    undo: undoFor(core.visit, core.managed, core.now.getTime()),
   };
 }
 
@@ -153,6 +183,47 @@ export async function readAppointment(
     action: "appointment.read",
     reader,
     assemble: async (fhir) => assemble(fhir, appointmentId),
+    shows: () => ({ about: `Appointment/${appointmentId}` }),
+  });
+}
+
+type AppointmentDetailOutcome = SchedulingReadOutcome<{
+  readonly detail: WeekAppointmentDetail;
+}>;
+
+/** Lightweight visit card read without fetching Appointment/_history or StaffDirectory. */
+export async function readAppointmentDetail(
+  actor: Pick<Actor, "id">,
+  appointmentId: string,
+  reader?: FhirReader,
+): Promise<AppointmentDetailOutcome> {
+  return answerRead<AppointmentDetailOutcome>(actor, {
+    action: "appointment.read",
+    reader,
+    assemble: async (fhir) => {
+      const core = await readAppointmentCore(fhir, appointmentId);
+      if (core === null) return failed("not_found");
+      const {
+        requestWorkflowManaged: _m,
+        durationMinutes: _d,
+        bufferBeforeMinutes: _b,
+        bufferAfterMinutes: _a,
+        reservedFrom: _rf,
+        reservedUntil: _ru,
+        reason: _r,
+        createdAt: _c,
+        updatedAt: _u,
+        ...detail
+      } = core.appointment;
+      return {
+        ok: true,
+        detail: {
+          observedAt: core.now.toISOString(),
+          ...detail,
+          requestVersion: core.managed === null ? null : String(core.managed.version),
+        },
+      };
+    },
     shows: () => ({ about: `Appointment/${appointmentId}` }),
   });
 }

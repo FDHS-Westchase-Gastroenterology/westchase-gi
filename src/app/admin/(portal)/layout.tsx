@@ -11,9 +11,7 @@ import { PortalQuestions } from "@/portal/parts/shell/portal-dialog";
 import { PortalFrame } from "@/portal/parts/shell/portal-frame";
 import { PortalReleaseProvider } from "@/portal/parts/shell/releases/portal-release-briefing";
 
-import "@/portal/parts/shell/interaction-states.css";
-import "@/portal/parts/shell/screen-chrome.css";
-import "@/portal/parts/shell/wgi-paints.css";
+import "@/portal/parts/shell/portal-base.css";
 
 export default async function PortalLayout({
   children,

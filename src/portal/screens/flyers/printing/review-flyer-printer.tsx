@@ -2,10 +2,6 @@
 
 import Image from "next/image";
 
-import {
-  PortalFeedbackMessage,
-  PortalFeedbackProvider,
-} from "@/portal/parts/shell/feedback/portal-feedback";
 import { FlyerCard } from "@/portal/screens/flyers/cards/flyer-card";
 import { assetUrl, flyerCodeFile } from "@/portal/screens/flyers/review-flyers";
 import type {
@@ -14,7 +10,7 @@ import type {
   ReviewTargetKey,
 } from "@/portal/screens/flyers/review-flyers";
 
-import { FEEDBACK_SOURCE, usePrintMarks } from "./flyer-output";
+import { FlyerFeedbackMessage, FlyerFeedbackProvider, usePrintMarks } from "./flyer-output";
 import { PrintSeveralMenu } from "./print-several-menu";
 
 import "@/portal/screens/flyers/review-flyers.css";
@@ -107,9 +103,9 @@ function ReviewFlyerPrinterBody({
     <>
       <div className="review-flyer-screen wgi-flyers" data-testid="review-flyers">
         <header className="wgi-flyers-head">
-          <div className="wgi-flyers-heading">
+          <div className="flex max-w-[40rem] flex-col gap-1.5">
             <h1 className="wgi-flyers-title">Review flyers</h1>
-            <p className="wgi-flyers-lede">
+            <p className="text-[0.875rem] leading-[1.45] text-wgi-muted">
               Hang these where patients check out. Each code opens a review page on the
               patient&rsquo;s phone, in English or Spanish.
             </p>
@@ -117,9 +113,12 @@ function ReviewFlyerPrinterBody({
           <PrintSeveralMenu flyers={printable.map(({ flyer }) => flyer)} />
         </header>
 
-        <PortalFeedbackMessage source={FEEDBACK_SOURCE} testId="review-flyer-output-feedback" />
+        <FlyerFeedbackMessage />
 
-        <section className="wgi-flyers-grid" aria-label="Review flyers">
+        <section
+          className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-4 min-[72rem]:grid-cols-3"
+          aria-label="Review flyers"
+        >
           {flyers.map((flyer) => (
             <FlyerCard key={flyer.key} flyer={flyer} files={files[flyer.key] ?? NO_FILES} />
           ))}
@@ -140,8 +139,8 @@ export function ReviewFlyerPrinter({
   files,
 }: Readonly<{ flyers: readonly ReviewFlyer[]; files: ReviewFlyerFiles }>) {
   return (
-    <PortalFeedbackProvider>
+    <FlyerFeedbackProvider>
       <ReviewFlyerPrinterBody flyers={flyers} files={files} />
-    </PortalFeedbackProvider>
+    </FlyerFeedbackProvider>
   );
 }

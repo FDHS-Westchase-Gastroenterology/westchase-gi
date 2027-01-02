@@ -10,10 +10,12 @@ import {
   addPatient,
   addPlace,
   addProvider,
+  addTimeOff,
   addType,
   bookEvery,
   bookingOf,
   bookVisit,
+  setOfficeHours,
   startPractice,
   visitCommand,
 } from "../../support/practice";
@@ -103,27 +105,11 @@ const CASES: readonly Case[] = [
 ];
 
 /** The office in Tampa keeps whatever hours a case needs. */
-async function openAlways({ change, read, tampaId }: TestPractice): Promise<void> {
-  const office = (await read()).offices.find(({ id }) => id === tampaId);
-  await change({
-    kind: "save_location_details",
-    id: tampaId,
-    expectedVersion: String(office?.detailsVersion),
-    name: "Tampa",
-    street: "1 Example Way",
-    city: "Tampa",
-    region: "FL",
-    postal: "33600",
-    mapsQuery: "1 Example Way, Tampa, FL",
-    hours: Array.from({ length: 7 }, (_, weekday) => ({
-      weekday,
-      openMinute: 0,
-      closeMinute: 1440,
-    })),
-    keepBooked: false,
-    dryRun: false,
-  });
-}
+const openAlways = async (practice: TestPractice) =>
+  setOfficeHours(
+    practice,
+    Array.from({ length: 7 }, (_, weekday) => ({ weekday, openMinute: 0, closeMinute: 1440 })),
+  );
 
 const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
@@ -155,16 +141,11 @@ void describe("open times", () => {
       });
       await bookEvery(practice, interval);
       if (off !== undefined) {
-        await practice.change({
-          kind: "add_time_off",
-          id: providerId,
+        await addTimeOff(practice, providerId, {
           startsOn: date,
-          endsOn: date,
           allDay: false,
           startMinute: off[0],
           endMinute: off[1],
-          reason: "personal",
-          dryRun: false,
         });
       }
       const patientId = await addPatient(practice);
@@ -232,18 +213,20 @@ void describe("open times", () => {
 
   void it("are not shown at all when the calendar and Medplum disagree", async () => {
     const place = await addPlace(practice);
-    practice.medplum.interfere(async (request, forward) => {
-      const response = await forward();
-      if (!request.url.includes("/$find")) return response;
-      const answer = foundSchema.parse(await response.json());
-      return Response.json({ ...answer, entry: answer.entry.slice(1) });
-    });
-    const read = await readAvailability(
-      practice.admin,
-      { ...place, date: "2027-01-06", appointmentId: null },
-      practice.reader,
+    const read = await practice.medplum.during(
+      async (request, forward) => {
+        const response = await forward();
+        if (!request.url.includes("/$find")) return response;
+        const answer = foundSchema.parse(await response.json());
+        return Response.json({ ...answer, entry: answer.entry.slice(1) });
+      },
+      async () =>
+        readAvailability(
+          practice.admin,
+          { ...place, date: "2027-01-06", appointmentId: null },
+          practice.reader,
+        ),
     );
-    practice.medplum.interfere(null);
     assert.deepEqual(read, { ok: false, code: "unavailable" });
   });
 });

@@ -3,8 +3,8 @@ import Link from "next/link";
 import { Button } from "@/design/ui/button";
 import { Kbd, KbdGroup } from "@/design/ui/kbd";
 import { site } from "@/domains/practice/site";
+import { startTourAction } from "@/domains/staff/actions";
 import { TOUR_LABELS, TOUR_SUMMARIES } from "@/domains/staff/contract/tours";
-import { startTourAction } from "@/domains/staff/tour-actions";
 import { WEBSITE_CHANGE_HREF } from "@/domains/website/contract/website-custody";
 import type { StaffRole } from "@/platform/session/roles";
 import { toursForRole } from "@/platform/session/tours";
@@ -19,19 +19,28 @@ import { HelpContent } from "./help-content";
    are the client's, for search and for opening one in place; the cards
    are rendered here, where the role is known. */
 
+const HELP_CARD =
+  "flex scroll-mt-6 flex-col items-start gap-2 rounded-2xl border border-wgi-rule bg-white p-[1.375rem] text-[0.875rem] leading-[1.45] text-wgi-muted";
+
 function TourCard({ role }: Readonly<{ role: StaffRole }>) {
   const tours = toursForRole(role);
   const both = tours.length > 1;
   return (
-    <section className="wgi-help-tour" aria-labelledby="help-tour-heading" data-testid="help-tour">
-      <p className="wgi-help-eyebrow">New to the portal</p>
-      <h2 id="help-tour-heading" className="wgi-help-tour-title">
+    <section
+      className="flex flex-col gap-1.5 rounded-2xl bg-navy-900 p-[1.375rem] text-white/84"
+      aria-labelledby="help-tour-heading"
+      data-testid="help-tour"
+    >
+      <p className="text-[0.6875rem] leading-[1.2] font-bold tracking-[0.66px] text-white/70 uppercase">
+        New to the portal
+      </p>
+      <h2 id="help-tour-heading" className="text-[1.25rem] leading-[1.3] font-bold text-white">
         Take the two-minute tour
       </h2>
-      <p className="wgi-help-tour-body">
+      <p className="text-[0.875rem] leading-[1.45]">
         Four tips for your role, shown where you work. Leave at any point and pick it up here.
       </p>
-      <div className="wgi-help-tour-starts">
+      <div className="wgi-help-tour-starts mt-3 flex flex-col gap-3">
         {tours.map((tour: StaffTour, place) => (
           <form key={tour} action={startTourAction.bind(null, tour)}>
             <Button
@@ -46,7 +55,10 @@ function TourCard({ role }: Readonly<{ role: StaffRole }>) {
               {both ? `Start the ${TOUR_LABELS[tour].toLowerCase()}` : "Start the tour"}
             </Button>
             {both ? (
-              <p id={`help-tour-${tour}`} className="wgi-help-tour-summary">
+              <p
+                id={`help-tour-${tour}`}
+                className="mt-1.5 text-[0.8125rem] leading-[1.4] text-white/70"
+              >
                 {TOUR_SUMMARIES[tour]}
               </p>
             ) : null}
@@ -61,11 +73,11 @@ function SomethingWrongCard() {
   return (
     <section
       id="something-wrong"
-      className="wgi-help-card"
+      className={HELP_CARD}
       aria-labelledby="website-changes"
       data-testid="help-something-wrong"
     >
-      <h2 id="website-changes" className="wgi-help-card-title">
+      <h2 id="website-changes" className="text-base font-bold text-wgi-name">
         If something looks wrong
       </h2>
       <p>
@@ -76,7 +88,11 @@ function SomethingWrongCard() {
         If the portal will not load, call or text the office line first: {site.phone.display} or
         text {site.textLine.display}.
       </p>
-      <Link href={WEBSITE_CHANGE_HREF} className="wgi-help-link" data-testid="help-website-change">
+      <Link
+        href={WEBSITE_CHANGE_HREF}
+        className="rounded-[4px] text-[0.875rem] font-medium text-wgi-link underline-offset-[2px] hover:underline"
+        data-testid="help-website-change"
+      >
         Request a website change ›
       </Link>
     </section>
@@ -85,13 +101,13 @@ function SomethingWrongCard() {
 
 function KeyboardCard() {
   return (
-    <section className="wgi-help-card" aria-labelledby="help-keys-heading">
-      <h2 id="help-keys-heading" className="wgi-help-card-title">
+    <section className={HELP_CARD} aria-labelledby="help-keys-heading">
+      <h2 id="help-keys-heading" className="text-base font-bold text-wgi-name">
         Keyboard
       </h2>
-      <dl className="wgi-help-keys">
+      <dl className="mt-1 flex flex-col gap-2.5">
         {HELP_SHORTCUTS.map((shortcut) => (
-          <div key={shortcut.help}>
+          <div key={shortcut.help} className="flex items-center gap-3">
             <dt>
               <KbdGroup aria-hidden="true">
                 {shortcut.keys.map((key) => (
@@ -100,7 +116,7 @@ function KeyboardCard() {
               </KbdGroup>
               <span className="sr-only">{spokenKeys(shortcut.keys)}</span>
             </dt>
-            <dd>{shortcut.help}</dd>
+            <dd className="text-wgi-name">{shortcut.help}</dd>
           </div>
         ))}
       </dl>

@@ -1,15 +1,12 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
-
 import { z } from "zod";
 
 import { AUDIT_ACTIONS } from "@/domains/activity/contract/audit-actions";
 import type { AuditAction } from "@/domains/activity/contract/audit-actions";
 import { connectAs } from "@/platform/medplum/clients";
-import { answerCommand } from "@/platform/medplum/command";
+import { commitGuarded } from "@/platform/medplum/command";
 import type { CommandActor, CommandState } from "@/platform/medplum/command";
-import { intentOf } from "@/platform/medplum/command-signature";
 import { logFailure } from "@/platform/medplum/failure";
 import { FhirReader } from "@/platform/medplum/search";
 import type { Actor } from "@/platform/session/auth";
@@ -53,27 +50,27 @@ async function changeOwn({
   details = {},
   make,
 }: OwnChange): Promise<OwnOutcome> {
-  return answerCommand(
-    {
-      identity: "members",
-      family: "own-account",
-      actor,
-      key: randomUUID(),
-      intent: intentOf({ label: "staff-command" }, { id: subject }, details, action),
-      reply: outcomeSchema,
-      allow: (member) => actor.kind === "service" || member !== null,
-      refusals: { forbidden: "refused", conflict: "unavailable" },
-      decide: async (state) => {
-        const made = await make(state);
-        if (made !== "write") return { refuse: made === "already" ? "done" : "refused" };
-        return {
-          answer: "done",
-          audit: { action, effect: "U", about: [`Practitioner/${subject}`], details },
-        };
-      },
+  return commitGuarded({
+    identity: "members",
+    family: "own-account",
+    actor,
+    label: "staff-command",
+    action,
+    input: details,
+    intentSubject: subject,
+    reply: outcomeSchema,
+    allow: (member) => actor.kind === "service" || member !== null,
+    forbidden: "refused",
+    unavailable: "unavailable",
+    decide: async (state) => {
+      const made = await make(state);
+      if (made !== "write") return { refuse: made === "already" ? "done" : "refused" };
+      return {
+        answer: "done",
+        audit: { action, effect: "U", about: [`Practitioner/${subject}`], details },
+      };
     },
-    { pending: "unavailable", unavailable: "unavailable" },
-  );
+  });
 }
 
 const self = (id: string): CommandActor => ({ kind: "staff", id });
@@ -127,23 +124,33 @@ export const recordPasswordReset = async (memberId: string): Promise<OwnOutcome>
     },
   });
 
+async function saveMemberState(
+  { reader, tx }: Pick<CommandState, "reader" | "tx">,
+  memberId: string,
+  next: (
+    current: Awaited<ReturnType<typeof readMemberState>>,
+  ) => Parameters<typeof toMemberState>[1] | null,
+): Promise<Made> {
+  const state = await readMemberState(reader, memberId);
+  const updated = next(state);
+  if (updated === null) return "already";
+  const resource = toMemberState(memberId, updated, state ?? undefined);
+  if (state === null) tx.create({ ...resource, id: undefined });
+  else tx.update(state, resource);
+  return "write";
+}
+
 /** The Activity log's sign-in row, and the time Settings shows. It never fails a sign-in. */
 export async function recordSignIn(memberId: string): Promise<void> {
   const recorded = await changeOwn({
     actor: self(memberId),
     action: AUDIT_ACTIONS.AUTH_SIGN_IN,
     subject: memberId,
-    make: async ({ reader, tx, now }): Promise<Made> => {
-      const state = await readMemberState(reader, memberId);
-      const next = toMemberState(
-        memberId,
-        { tours: toursIn(state), lastSignInAt: now.toISOString() },
-        state ?? undefined,
-      );
-      if (state === null) tx.create({ ...next, id: undefined });
-      else tx.update(state, next);
-      return "write";
-    },
+    make: async (state): Promise<Made> =>
+      saveMemberState(state, memberId, (current) => ({
+        tours: toursIn(current),
+        lastSignInAt: state.now.toISOString(),
+      })),
   });
   if (recorded !== "done") console.error("[portal-auth] sign-in audit write failed");
 }
@@ -195,27 +202,23 @@ export const setStaffTour = async (
     action: TOUR_ACTION[status],
     subject: actor.id,
     details: { tour },
-    make: async ({ reader, tx, now, member }) => {
-      if (member === null) return "refused";
-      if (member.onboardedAt === null || !toursForRole(member.role).includes(tour)) {
+    make: async (state) => {
+      const { member, now } = state;
+      if (
+        member?.onboardedAt === null ||
+        member === null ||
+        !toursForRole(member.role).includes(tour)
+      ) {
         return "refused";
       }
-      const state = await readMemberState(reader, actor.id);
-      const tours = toursIn(state);
-      if (tours.some((record) => record.tour === tour && record.status === status)) {
-        return "already";
-      }
-      const record: StaffTourRecord = { tour, status, recordedAt: now.toISOString() };
-      const next = toMemberState(
-        actor.id,
-        {
+      return saveMemberState(state, actor.id, (current) => {
+        const tours = toursIn(current);
+        if (tours.some((record) => record.tour === tour && record.status === status)) return null;
+        const record: StaffTourRecord = { tour, status, recordedAt: now.toISOString() };
+        return {
           tours: [...tours.filter((other) => other.tour !== tour), record],
-          lastSignInAt: lastSignInIn(state),
-        },
-        state ?? undefined,
-      );
-      if (state === null) tx.create({ ...next, id: undefined });
-      else tx.update(state, next);
-      return "write";
+          lastSignInAt: lastSignInIn(current),
+        };
+      });
     },
   });

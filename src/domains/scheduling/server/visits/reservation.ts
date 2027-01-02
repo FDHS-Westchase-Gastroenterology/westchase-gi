@@ -24,8 +24,7 @@ import { overlaps } from "@/platform/time/intervals";
 import type { Span } from "@/platform/time/intervals";
 import { dayEnd, dayStart, wallTime } from "@/platform/time/practice-clock";
 
-import type { Target } from "./target";
-import type { Refusal, VisitCommand } from "./visit-command";
+import type { Refusal, Target, VisitCommand } from "./target";
 
 /* Whether a visit may take its time. Everything is read again and decided under the practice
    revision, so of two visits that want the same time only one is ever saved. */

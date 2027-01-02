@@ -1,15 +1,20 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 
-import { countUndelivered, deliver, toDelivery } from "@/domains/notifications/server/deliveries";
+import { countUndelivered, deliver } from "@/domains/notifications/server/deliveries";
 import type { DeliveryRound } from "@/domains/notifications/server/deliveries";
 import type { PortalEmailOutcome, SendPortalEmail } from "@/platform/email/email";
-import { extInstant, isRecord } from "@/platform/medplum/fhir";
-import { extensionUrl, RECORD } from "@/platform/medplum/names";
+import { extInstant } from "@/platform/medplum/fhir";
+import { extensionUrl } from "@/platform/medplum/names";
 
-import { startMedplum } from "../../support/medplum";
+import { dropped, markRevision, startMedplum } from "../../support/medplum";
 import type { TestMedplum } from "../../support/medplum";
-import { listRecipients, PATIENT, receiveRequest } from "../../support/requests";
+import {
+  deliveries as readDeliveries,
+  listRecipients,
+  PATIENT,
+  receiveRequest,
+} from "../../support/requests";
 import { openMailbox } from "../../support/staff";
 import type { Mailbox } from "../../support/staff";
 
@@ -38,10 +43,7 @@ const failing =
     return Promise.resolve(outcome);
   };
 
-async function deliveries() {
-  const messages = await medplum.records.all("Communication");
-  return messages.map((message) => toDelivery(message));
-}
+const deliveries = async () => readDeliveries(medplum);
 const states = async () => (await deliveries()).map(({ state }) => state).toSorted();
 
 const troubleIn = async (minutes: number) =>
@@ -118,7 +120,7 @@ void describe("the outbox", () => {
       portalUrl: LINK,
       sendEmail: async () => {
         // The server is killed right here: nothing after the send is written.
-        medplum.interfere(async () => Promise.reject(new TypeError("fetch failed")));
+        medplum.interfere(dropped);
         return mailbox.send({
           purpose: "appointment_notification",
           to: "",
@@ -148,15 +150,13 @@ void describe("the outbox", () => {
   });
 
   void it("sends nothing while an operator holds writes, and everything after", async () => {
-    const records = await medplum.records.all("Basic");
-    const revision = records.find((record) => isRecord(record, RECORD.revision));
-    assert.ok(revision);
-    const extension = revision.extension ?? [];
-    const mark = extInstant("writes-held-at", new Date().toISOString());
-    const held = await medplum.records.update({ ...revision, extension: [...extension, ...mark] });
+    const release = await markRevision(
+      medplum,
+      extInstant("writes-held-at", new Date().toISOString()),
+    );
     await assert.rejects(round(), { kind: "unavailable" });
     assert.deepEqual(await states(), ["pending", "pending"]);
-    await medplum.records.update({ ...held, extension });
+    await release();
     assert.deepEqual(await round(), { delivered: 2 });
   });
 

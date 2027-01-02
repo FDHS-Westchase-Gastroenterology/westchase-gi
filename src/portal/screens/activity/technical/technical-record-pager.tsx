@@ -9,7 +9,7 @@ import { Pagination, PaginationNext, PaginationPrevious } from "@/design/ui/pagi
 import {
   TECHNICAL_RECORD_SUMMARY_ID,
   technicalRecordHref,
-} from "@/portal/screens/activity/activity-model";
+} from "@/domains/activity/contract/activity-contracts";
 
 /* The Technical record's pages (issue #357): the stored audit rows, 100 a
    page, for administrators. The links keep their real href, so paging works

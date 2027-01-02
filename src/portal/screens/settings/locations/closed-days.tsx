@@ -162,10 +162,10 @@ export function ClosedDays({
   }
 
   return (
-    <div className="settings-location-row">
-      <span className="settings-location-label">Closed days</span>
+    <div className="flex min-h-12 items-center gap-3 border-t border-wgi-rule px-5 py-2 text-[0.875rem]">
+      <span className="me-auto shrink-0 text-wgi-muted">Closed days</span>
       {runs.length === 0 ? (
-        <span className="settings-location-value">None coming up</span>
+        <span className="text-end font-semibold text-wgi-name">None coming up</span>
       ) : (
         <ul className="settings-closures" aria-label={`${location.name} closed days`}>
           {runs.map((run) =>

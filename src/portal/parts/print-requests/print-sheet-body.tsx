@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, RefObject } from "react";
 
+import { fast } from "@/design/motion";
 import { Button } from "@/design/ui/button";
 import { buttonVariants } from "@/design/ui/button-variants";
 import { Checkbox, CheckboxGroup } from "@/design/ui/checkbox";
@@ -25,17 +26,59 @@ import {
 import { useFilterEditing } from "@/portal/parts/request-filters/use-filter-editing";
 
 import { PrintPreview, usePreviewRead } from "./print-preview";
-import { chosenBefore, isPrintable, oldestFirst, useShownRows } from "./print-rows";
 
 import "./print-requests.css";
 import "@/portal/parts/request-filters/request-filters.css";
 
 /* What the Print sheet holds: its own filters over Home's lines, the table
    of what will print, the highlighted row's page, and the footer that
-   prints it (issue #332, P1–P4). Mounted fresh on every open, so every
-   open starts from Home's filters and remembers nothing. */
+   prints it (issue #332, P1–P4). */
 
 type Line = Readonly<HomeLine>;
+
+const LEAVE_MS = fast.duration * 1000;
+const isPrintable = (chosen: number) => chosen > 0 && chosen <= PRINT_ID_LIMIT;
+const oldestFirst = (a: Line, b: Line) => a.createdAtMs - b.createdAtMs || a.id.localeCompare(b.id);
+const chosenBefore = (chosen: readonly Line[], line: Line) =>
+  chosen.filter((other) => oldestFirst(other, line) < 0).length;
+
+function useShownRows(rows: readonly Line[]) {
+  const [shown, setShown] = useState<{
+    readonly rows: readonly Line[];
+    readonly arriving: ReadonlySet<string>;
+    readonly leaving: readonly Line[];
+  }>({ rows, arriving: new Set(), leaving: [] });
+  if (shown.rows !== rows) {
+    const next = new Set(rows.map((line) => line.id));
+    const before = new Set(shown.rows.map((line) => line.id));
+    const gone = new Map<string, Line>();
+    for (const line of [...shown.leaving, ...shown.rows]) {
+      if (!next.has(line.id)) gone.set(line.id, line);
+    }
+    setShown({
+      rows,
+      arriving: new Set(rows.filter((line) => !before.has(line.id)).map((line) => line.id)),
+      leaving: [...gone.values()],
+    });
+  }
+  const hasLeavers = shown.leaving.length > 0;
+  useEffect(() => {
+    if (!hasLeavers) return undefined;
+    const timer = setTimeout(() => {
+      setShown((current) => ({ ...current, leaving: [] }));
+    }, LEAVE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [hasLeavers, shown.rows]);
+
+  const display = useMemo(
+    () => [...shown.rows, ...shown.leaving].toSorted(oldestFirst),
+    [shown.rows, shown.leaving],
+  );
+  const leaving = useMemo(() => new Set(shown.leaving.map((line) => line.id)), [shown.leaving]);
+  return { display, arriving: shown.arriving, leaving };
+}
 
 /* Keys belong to the sheet everywhere but where they already mean
    something: the filter bar and its popovers, and anything typed into. */
@@ -172,7 +215,7 @@ export function PrintSheetBody({
   };
 
   return (
-    <div className="wgi-print-body" onKeyDown={onKeyDown}>
+    <div className="flex min-h-0 flex-auto flex-col" onKeyDown={onKeyDown}>
       <FilterBar
         active={active}
         suggestions={suggestions}
@@ -183,7 +226,7 @@ export function PrintSheetBody({
       />
 
       <div className="wgi-glass-well wgi-print-well">
-        <div className="wgi-print-list">
+        <div className="flex min-h-0 flex-col px-4 pt-3 pb-3.5">
           {/* The column heads stay when nothing matches (P4): the table is
               still what will print, and the empty state says why it is empty. */}
           <CheckboxGroup
@@ -239,7 +282,10 @@ export function PrintSheetBody({
                       <TableCell>
                         <LineStatusBadge status={line.status} />
                       </TableCell>
-                      <TableCell className="wgi-print-received" title={line.receivedFull}>
+                      <TableCell
+                        className="whitespace-nowrap text-slate-800"
+                        title={line.receivedFull}
+                      >
                         {line.receivedRel}
                       </TableCell>
                       <TableCell className="wgi-print-page">{page ?? "—"}</TableCell>
@@ -263,7 +309,7 @@ export function PrintSheetBody({
             {closedTailCut(active, closedCapped) ? <ClosedTailNote /> : null}
           </CheckboxGroup>
           {rows.length === 0 ? null : (
-            <p className="wgi-print-hint">
+            <p className="mt-2 mb-0 flex flex-none items-center gap-1.5 text-[0.8125rem] text-wgi-muted">
               <KbdGroup aria-hidden="true">
                 <Kbd>↑</Kbd>
                 <Kbd>↓</Kbd>
@@ -311,8 +357,11 @@ function PrintSheetFooter({
   printRef: RefObject<HTMLAnchorElement | null> | null;
 }>) {
   return (
-    <footer className="wgi-glass-footer wgi-print-footer">
-      <p className="wgi-print-summary" data-testid="print-summary">
+    <footer className="wgi-glass-footer flex items-center gap-3">
+      <p
+        className="my-0 ms-3 me-auto text-[0.875rem] text-slate-800 tabular-nums"
+        data-testid="print-summary"
+      >
         {printSummary(total, chosen.length)}
       </p>
       <DialogClose data-glass="secondary" render={<Button variant="outline" />}>

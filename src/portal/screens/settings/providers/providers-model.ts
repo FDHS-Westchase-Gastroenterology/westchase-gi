@@ -2,7 +2,7 @@ import type { SettingsLocation } from "@/domains/scheduling/contract/settings-co
 import { WEEK_ORDER, clockRange, placeName, weekRank } from "@/domains/scheduling/hours";
 import type { MinuteSpan } from "@/domains/scheduling/hours";
 import { addDays } from "@/platform/time/week-calendar";
-import { hoursOn } from "@/portal/screens/settings/shared/settings-model";
+import { hoursOn, sameSchedule } from "@/portal/screens/settings/shared/settings-model";
 import type { WeeklyWindow } from "@/portal/screens/settings/shared/settings-model";
 
 /* Providers in Settings (issue #352, Figma St1): weekly-hours windows,
@@ -37,17 +37,13 @@ export function weekOn(hours: readonly WeeklyWindow[], date: string): WeekWindow
   return hoursOn(hours, date).map(windowOf);
 }
 
-function weekKey(week: readonly WeekWindow[]): string {
-  return ordered(week)
-    .map(
-      (w) =>
-        `${w.locationId}/${String(w.weekday)}/${String(w.openMinute)}-${String(w.closeMinute)}/${String(w.followsOffice)}`,
-    )
-    .join(",");
-}
-
 export function sameWeek(a: readonly WeekWindow[], b: readonly WeekWindow[]): boolean {
-  return weekKey(a) === weekKey(b);
+  return sameSchedule(
+    a,
+    b,
+    (w) =>
+      `${w.locationId}/${String(w.weekday)}/${String(w.openMinute)}-${String(w.closeMinute)}/${String(w.followsOffice)}`,
+  );
 }
 
 /** The days after today the provider's week changes on, each with the week from that day. */

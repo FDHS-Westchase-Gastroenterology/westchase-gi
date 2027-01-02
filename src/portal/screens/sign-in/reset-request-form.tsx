@@ -12,8 +12,7 @@ import {
   RESET_REQUEST_MESSAGE,
 } from "@/platform/session/password-flow";
 
-const textActionClassName =
-  "inline-flex min-h-11 items-center justify-center py-2 text-sm font-bold text-[var(--color-teal-ink)] underline underline-offset-2";
+import { AUTH_TEXT_ACTION_CLASS, AuthSubmit } from "./auth-card";
 
 function ResendControl({
   action,
@@ -39,17 +38,12 @@ function ResendControl({
   return (
     <form action={action}>
       <input type="hidden" name="email" value={email} />
-      <Button
-        type="submit"
-        disabled={pending || secondsRemaining > 0}
-        className="min-h-11 w-full disabled:cursor-wait disabled:opacity-65"
-      >
-        {pending
-          ? "Requesting…"
-          : secondsRemaining > 0
-            ? `Resend in ${secondsRemaining}s`
-            : "Resend link"}
-      </Button>
+      <AuthSubmit
+        pending={pending}
+        disabled={secondsRemaining > 0}
+        pendingLabel="Requesting…"
+        label={secondsRemaining > 0 ? `Resend in ${secondsRemaining}s` : "Resend link"}
+      />
     </form>
   );
 }
@@ -88,11 +82,11 @@ export function ResetRequestForm({
   const backControl = (
     <div className="mt-3 text-center">
       {onBack ? (
-        <PlainButton onClick={backToSignIn} className={textActionClassName}>
+        <PlainButton onClick={backToSignIn} className={AUTH_TEXT_ACTION_CLASS}>
           Back to sign in
         </PlainButton>
       ) : (
-        <Link href="/admin/login" className={textActionClassName}>
+        <Link href="/admin/login" className={AUTH_TEXT_ACTION_CLASS}>
           Back to sign in
         </Link>
       )}
@@ -185,13 +179,7 @@ export function ResetRequestForm({
               onValueChange={updateEmail}
             />
           </Field>
-          <Button
-            type="submit"
-            disabled={pending}
-            className="min-h-11 w-full disabled:cursor-wait disabled:opacity-65"
-          >
-            {pending ? "Sending…" : "Send reset link"}
-          </Button>
+          <AuthSubmit pending={pending} pendingLabel="Sending…" label="Send reset link" />
         </FieldGroup>
       </form>
       {backControl}

@@ -1,0 +1,380 @@
+{
+  "conditions": [
+    {
+      "en": "Celiac Disease",
+      "es": "Enfermedad celíaca",
+      "vi": "Bệnh Celiac",
+      "ko": "셀리악병",
+      "ar": "الداء البطني (السيلياك)"
+    },
+    {
+      "en": "Colon Screening",
+      "es": "Exámenes de detección de colon",
+      "vi": "Tầm soát đại tràng",
+      "ko": "대장 검진",
+      "ar": "فحوصات الكشف المبكر للقولون"
+    },
+    {
+      "en": "Crohn's Disease",
+      "es": "Enfermedad de Crohn",
+      "vi": "Bệnh Crohn",
+      "ko": "크론병",
+      "ar": "داء كرون"
+    },
+    {
+      "en": "Diverticular Disease",
+      "es": "Enfermedad diverticular",
+      "vi": "Bệnh túi thừa",
+      "ko": "게실 질환",
+      "ar": "داء الرتوج"
+    },
+    {
+      "en": "Gallbladder Disease",
+      "es": "Enfermedad de la vesícula biliar",
+      "vi": "Bệnh túi mật",
+      "ko": "담낭 질환",
+      "ar": "أمراض المرارة"
+    },
+    {
+      "en": "Gastroesophageal Reflux Disease (acid reflux, GERD)",
+      "es": "Enfermedad por reflujo gastroesofágico (reflujo ácido, ERGE)",
+      "vi": "Bệnh trào ngược dạ dày thực quản (trào ngược axit, GERD)",
+      "ko": "위식도 역류 질환(위산 역류, GERD)",
+      "ar": "مرض الارتجاع المعدي المريئي (ارتجاع الحمض، GERD)"
+    },
+    {
+      "en": "Barrett's Esophagus",
+      "es": "Esófago de Barrett",
+      "vi": "Thực quản Barrett",
+      "ko": "바렛 식도",
+      "ar": "مريء باريت"
+    },
+    {
+      "en": "Gastric/Peptic Ulcers",
+      "es": "Úlceras gástricas y pépticas",
+      "vi": "Loét dạ dày / loét dạ dày tá tràng",
+      "ko": "위궤양/소화성 궤양",
+      "ar": "قرحة المعدة والقرحة الهضمية"
+    },
+    {
+      "en": "Hepatitis B",
+      "es": "Hepatitis B",
+      "vi": "Viêm gan B",
+      "ko": "B형 간염",
+      "ar": "التهاب الكبد B"
+    },
+    {
+      "en": "Hepatitis C",
+      "es": "Hepatitis C",
+      "vi": "Viêm gan C",
+      "ko": "C형 간염",
+      "ar": "التهاب الكبد C"
+    },
+    {
+      "en": "Hiatal Hernia",
+      "es": "Hernia de hiato",
+      "vi": "Thoát vị khe hoành",
+      "ko": "식도 열공 탈장",
+      "ar": "فتق الحجاب الحاجز"
+    },
+    {
+      "en": "Internal Hemorrhoids",
+      "es": "Hemorroides internas",
+      "vi": "Trĩ nội",
+      "ko": "내치핵",
+      "ar": "البواسير الداخلية"
+    },
+    {
+      "en": "Irritable Bowel Syndrome",
+      "es": "Síndrome del intestino irritable",
+      "vi": "Hội chứng ruột kích thích",
+      "ko": "과민성 대장 증후군",
+      "ar": "متلازمة القولون العصبي"
+    },
+    {
+      "en": "Liver Disease (Fatty Liver)",
+      "es": "Enfermedad hepática (hígado graso)",
+      "vi": "Bệnh gan (gan nhiễm mỡ)",
+      "ko": "간 질환(지방간)",
+      "ar": "أمراض الكبد (الكبد الدهني)"
+    },
+    {
+      "en": "Ulcerative Colitis and other digestive complications",
+      "es": "Colitis ulcerosa y otras complicaciones digestivas",
+      "vi": "Viêm loét đại tràng và các biến chứng tiêu hóa khác",
+      "ko": "궤양성 대장염 및 기타 소화기 합병증",
+      "ar": "التهاب القولون التقرحي ومضاعفات هضمية أخرى"
+    }
+  ],
+  "procedures": [
+    {
+      "en": "Bravo Capsule Study (36-hour esophageal pH study)",
+      "es": "Estudio con cápsula Bravo (estudio de pH esofágico de 36 horas)",
+      "vi": "Nghiên cứu viên nang Bravo (đo pH thực quản trong 36 giờ)",
+      "ko": "Bravo 캡슐 검사(36시간 식도 pH 검사)",
+      "ar": "دراسة كبسولة Bravo (دراسة pH المريء لمدة 36 ساعة)"
+    },
+    {
+      "en": "Colonoscopy / Sigmoidoscopy",
+      "es": "Colonoscopia / Sigmoidoscopia",
+      "vi": "Nội soi đại tràng / Nội soi đại tràng sigma",
+      "ko": "대장 내시경 / 에스결장 내시경",
+      "ar": "تنظير القولون / تنظير القولون السيني"
+    },
+    {
+      "en": "Endocapsule Study (small bowel capsule study)",
+      "es": "Estudio con endocápsula (cápsula del intestino delgado)",
+      "vi": "Nghiên cứu Endocapsule (nội soi viên nang ruột non)",
+      "ko": "Endocapsule 검사(소장 캡슐 내시경 검사)",
+      "ar": "دراسة Endocapsule (دراسة الأمعاء الدقيقة بالكبسولة)"
+    },
+    {
+      "en": "Endoscopic Retrograde Cholangiopancreatography (ERCP)",
+      "es": "Colangiopancreatografía retrógrada endoscópica (CPRE)",
+      "vi": "Chụp mật tụy ngược dòng qua nội soi (ERCP)",
+      "ko": "내시경적 역행성 담췌관 조영술(ERCP)",
+      "ar": "تصوير القنوات الصفراوية والبنكرياس بالمنظار بالطريق الراجع (ERCP)"
+    },
+    {
+      "en": "Endoscopic Ultrasound",
+      "es": "Ultrasonido endoscópico",
+      "vi": "Siêu âm nội soi",
+      "ko": "내시경 초음파 검사",
+      "ar": "التصوير بالموجات فوق الصوتية بالمنظار"
+    },
+    {
+      "en": "Esophagogastroduodenoscopy (EGD)",
+      "es": "Esofagogastroduodenoscopia (EGD)",
+      "vi": "Nội soi thực quản - dạ dày - tá tràng (EGD)",
+      "ko": "식도위십이지장 내시경 검사(EGD)",
+      "ar": "تنظير المريء والمعدة والاثني عشر (EGD)"
+    },
+    {
+      "en": "Halo Study (Barrett's Esophagus ablation)",
+      "es": "Estudio Halo (ablación del esófago de Barrett)",
+      "vi": "Nghiên cứu Halo (đốt hủy thực quản Barrett)",
+      "ko": "Halo 검사(바렛 식도 소작술)",
+      "ar": "دراسة Halo (كيّ مريء باريت)"
+    },
+    {
+      "en": "Liver Elastography (non-invasive liver stiffness assessment)",
+      "es": "Elastografía hepática (evaluación no invasiva de la rigidez del hígado)",
+      "vi": "Đo đàn hồi gan (đánh giá độ cứng của gan không xâm lấn)",
+      "ko": "간 탄성도 검사(비침습적 간 경직도 평가)",
+      "ar": "تصوير مرونة الكبد (تقييم غير باضع لتيبّس الكبد)"
+    },
+    {
+      "en": "Motility Study",
+      "es": "Estudio de motilidad",
+      "vi": "Nghiên cứu nhu động",
+      "ko": "위장관 운동 검사",
+      "ar": "دراسة حركية الجهاز الهضمي"
+    },
+    {
+      "en": "Hemorrhoid Banding (non-invasive treatment of internal hemorrhoids)",
+      "es": "Ligadura de hemorroides (tratamiento no invasivo de las hemorroides internas)",
+      "vi": "Thắt búi trĩ bằng vòng cao su (điều trị trĩ nội không xâm lấn)",
+      "ko": "치핵 결찰술(내치핵의 비침습적 치료)",
+      "ar": "ربط البواسير (علاج غير باضع للبواسير الداخلية)"
+    }
+  ],
+  "patientResources": [
+    {
+      "topic": {
+        "en": "Irritable Bowel Syndrome",
+        "es": "Síndrome del intestino irritable",
+        "vi": "Hội chứng ruột kích thích",
+        "ko": "과민성 대장 증후군",
+        "ar": "متلازمة القولون العصبي"
+      },
+      "org": "International Foundation for Gastrointestinal Disorders",
+      "url": "https://www.iffgd.org",
+      "description": {
+        "en": "Information on irritable bowel syndrome, bloating, and many other GI disorders where the function of the bowel is involved.",
+        "es": "Información sobre el síndrome del intestino irritable, la distensión abdominal y muchos otros trastornos funcionales del aparato digestivo.",
+        "vi": "Thông tin về hội chứng ruột kích thích, chướng bụng và nhiều rối loạn tiêu hóa khác liên quan đến chức năng của ruột.",
+        "ko": "과민성 대장 증후군, 복부 팽만감을 비롯해 장 기능과 관련된 다양한 소화기 질환에 대한 정보를 제공합니다.",
+        "ar": "معلومات عن متلازمة القولون العصبي والانتفاخ والعديد من اضطرابات الجهاز الهضمي الأخرى التي تتعلق بوظيفة الأمعاء."
+      }
+    },
+    {
+      "topic": {
+        "en": "Inflammatory Bowel Disease",
+        "es": "Enfermedad inflamatoria intestinal",
+        "vi": "Bệnh viêm ruột",
+        "ko": "염증성 장 질환",
+        "ar": "داء الأمعاء الالتهابي"
+      },
+      "org": "Crohn's & Colitis Foundation",
+      "url": "https://www.crohnscolitisfoundation.org",
+      "description": {
+        "en": "A very helpful resource for patients with Crohn's disease and ulcerative colitis.",
+        "es": "Un recurso muy útil para pacientes con enfermedad de Crohn y colitis ulcerosa.",
+        "vi": "Nguồn thông tin rất hữu ích cho bệnh nhân mắc bệnh Crohn và viêm loét đại tràng.",
+        "ko": "크론병과 궤양성 대장염 환자에게 매우 유용한 자료입니다.",
+        "ar": "مصدر مفيد جدًا لمرضى داء كرون والتهاب القولون التقرحي."
+      }
+    },
+    {
+      "topic": {
+        "en": "Liver Disease",
+        "es": "Enfermedad hepática",
+        "vi": "Bệnh gan",
+        "ko": "간 질환",
+        "ar": "أمراض الكبد"
+      },
+      "org": "American Liver Foundation",
+      "url": "https://www.liverfoundation.org",
+      "description": {
+        "en": "Information on many different liver conditions.",
+        "es": "Información sobre una gran variedad de enfermedades del hígado.",
+        "vi": "Thông tin về nhiều bệnh lý gan khác nhau.",
+        "ko": "다양한 간 질환에 대한 정보를 제공합니다.",
+        "ar": "معلومات عن العديد من أمراض الكبد المختلفة."
+      }
+    },
+    {
+      "topic": {
+        "en": "Hemochromatosis",
+        "es": "Hemocromatosis",
+        "vi": "Bệnh nhiễm sắc tố sắt mô (hemochromatosis)",
+        "ko": "혈색소증",
+        "ar": "داء ترسب الأصبغة الدموية"
+      },
+      "org": "Iron Overload Disease Association",
+      "url": "https://www.ironoverload.org",
+      "description": {
+        "en": "Information about hemochromatosis and iron overload.",
+        "es": "Información sobre la hemocromatosis y la sobrecarga de hierro.",
+        "vi": "Thông tin về bệnh nhiễm sắc tố sắt mô (hemochromatosis) và tình trạng quá tải sắt.",
+        "ko": "혈색소증과 철분 과잉에 대한 정보를 제공합니다.",
+        "ar": "معلومات عن داء ترسب الأصبغة الدموية وفرط حمل الحديد."
+      }
+    },
+    {
+      "topic": {
+        "en": "Celiac Disease",
+        "es": "Enfermedad celíaca",
+        "vi": "Bệnh Celiac",
+        "ko": "셀리악병",
+        "ar": "الداء البطني (السيلياك)"
+      },
+      "org": "Celiac.com",
+      "url": "https://www.celiac.com",
+      "description": {
+        "en": "Helpful information regarding celiac disease and dietary needs.",
+        "es": "Información útil sobre la enfermedad celíaca y las necesidades dietéticas.",
+        "vi": "Thông tin hữu ích về bệnh Celiac và các nhu cầu về chế độ ăn.",
+        "ko": "셀리악병과 식이 요구 사항에 관한 유용한 정보를 제공합니다.",
+        "ar": "معلومات مفيدة عن الداء البطني (السيلياك) والاحتياجات الغذائية."
+      }
+    },
+    {
+      "topic": {
+        "en": "Ostomy",
+        "es": "Ostomía",
+        "vi": "Lỗ mở thông (ostomy)",
+        "ko": "장루·요루",
+        "ar": "الفغرة"
+      },
+      "org": "United Ostomy Associations",
+      "url": "https://www.uoa.org",
+      "description": {
+        "en": "Information on intestinal and urinary ostomies.",
+        "es": "Información sobre ostomías intestinales y urinarias.",
+        "vi": "Thông tin về lỗ mở thông ruột và lỗ mở thông đường tiết niệu.",
+        "ko": "장루 및 요루에 대한 정보를 제공합니다.",
+        "ar": "معلومات عن الفغرات المعوية والبولية."
+      }
+    }
+  ],
+  "professionalOrgs": [
+    {
+      "name": "American College of Gastroenterology",
+      "url": "https://gi.org"
+    },
+    {
+      "name": "American Society for Gastrointestinal Endoscopy",
+      "url": "https://www.asge.org"
+    },
+    {
+      "name": "American Gastroenterological Association",
+      "url": "https://www.gastro.org"
+    }
+  ],
+  "patientEducation": {
+    "url": "https://www.asge.org/home/for-patients",
+    "conditionsUrl": "https://www.asge.org/home/for-patients/conditions",
+    "proceduresUrl": "https://www.asge.org/home/for-patients/procedures"
+  },
+  "testimonials": [
+    {
+      "quote": "This office is very knowledgeable! They know how to treat patients and needs to be done. Dr. Amir Awad was very good bedside manner. He is an excellent doctor.",
+      "name": "Lina G."
+    },
+    {
+      "quote": "The staff at Westchase Gastroenterology are courteous, efficient, and genuinely caring. The physicians are highly skilled, compassionate, and take the time to ensure patients feel informed and comfortable. An outstanding team dedicated to exceptional patient care.",
+      "name": "Alicia Smith"
+    },
+    {
+      "quote": "From the moment I walked into Westchase Gastroenterology, I felt welcomed and cared for. The office staff is friendly, professional, and always willing to go the extra mile to make the process smooth and stress-free. The physicians are knowledgeable, compassionate, and take the time to listen to concerns and explain treatment options clearly. Their dedication to patient care and commitment to excellence truly set this practice apart. I highly recommend Westchase Gastroenterology to anyone seeking exceptional digestive healthcare",
+      "name": "Alonso M."
+    },
+    {
+      "quote": "Dr. Mendoza is a great healer. He always recommends the prudent course of treatment, only necessary medication and treatments. Yet he is a very kind and caring physician, and I have that rare confidence that my care is in the right hands with him.",
+      "name": "Sharlene"
+    },
+    {
+      "quote": "Dr. Mendoza is a highly skilled and caring Doctor, who does takes time to listen and answer questions honestly and straight forward. Does not prescribe unnecessary tests or medications. Friendly staff, modern and clean office. I definitely recommend him.",
+      "name": "Fabienne"
+    },
+    {
+      "quote": "Dr. Mendoza is a true professional. He makes you feel confident that you made a very good choice in choosing him to take care of you. He explains everything well so you understand and he has a pleasant demeanor. No doubt, I trust him completely!",
+      "name": "Regina W."
+    },
+    {
+      "quote": "Dr. Chang and his staff of caring professionals are one of the best teams in the medical profession. They are thorough in all aspects of patient care. I appreciate them.",
+      "name": "Steven B."
+    },
+    {
+      "quote": "I love dr. Chang his a great physician.I would recommend him as the best.",
+      "name": "Fredes R."
+    },
+    {
+      "quote": "Dr. Chang makes you feel comfortable and calming. He is outgoing and friendly, yet professional. He truly knows his stuff. I would highly recommend him especially if you have anxiety.",
+      "name": "Michele"
+    },
+    {
+      "quote": "Dr. Awad explains solutions/procedures in layman terms. He is very professional and easily understood. He wants the best for his patients.",
+      "name": "T. Smiley"
+    },
+    {
+      "quote": "Dr Awad is a wonderful doctor in every way. I highly recommend him. These days is not easy finding Doctors that truly care for their patients.",
+      "name": "Millie"
+    }
+  ],
+  "recordReleaseDocs": [
+    {
+      "id": "record-release-to-wcgi",
+      "label": {
+        "en": "Medical Record Release to WCGI",
+        "es": "Autorización para enviar expedientes médicos a WCGI",
+        "vi": "Ủy quyền gửi hồ sơ bệnh án đến WCGI",
+        "ko": "WCGI로의 의무 기록 제공 동의서",
+        "ar": "تفويض إرسال السجلات الطبية إلى WCGI"
+      },
+      "file": null
+    },
+    {
+      "id": "record-release-from-wcgi",
+      "label": {
+        "en": "Medical Record Release from WCGI",
+        "es": "Autorización para solicitar expedientes médicos de WCGI",
+        "vi": "Ủy quyền yêu cầu hồ sơ bệnh án từ WCGI",
+        "ko": "WCGI로부터의 의무 기록 발급 동의서",
+        "ar": "تفويض طلب السجلات الطبية من WCGI"
+      },
+      "file": null
+    }
+  ]
+}

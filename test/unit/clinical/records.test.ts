@@ -10,10 +10,10 @@ import {
   readClinicalRecord,
 } from "@/domains/clinical/server/reads";
 import { connectAs } from "@/platform/medplum/clients";
-import { hasResourceType } from "@/platform/medplum/fhir";
 import { FhirReader } from "@/platform/medplum/search";
 import { Transaction } from "@/platform/medplum/transaction";
 
+import { auditEvents } from "../../support/medplum";
 import type { TestStaff } from "../../support/medplum";
 import { addPatient, addPlace, bookVisit, startPractice } from "../../support/practice";
 import type { TestPractice } from "../../support/practice";
@@ -372,10 +372,9 @@ void describe("clinical records", () => {
     const recordId = await create();
     await read(recordId);
     await list();
-    const evidence = (await practice.medplum.records.all("AuditEvent"))
-      .filter((event) => hasResourceType(event, "AuditEvent"))
-      .filter(({ type }) => type.code === "access")
-      .map(({ subtype, entity }) => [subtype?.[0].code, entity?.[0].what?.reference] as const);
+    const evidence = (await auditEvents(practice.medplum, "access")).map(
+      ({ subtype, entity }) => [subtype?.[0].code, entity?.[0].what?.reference] as const,
+    );
     assert.deepEqual(
       new Map(evidence),
       new Map([

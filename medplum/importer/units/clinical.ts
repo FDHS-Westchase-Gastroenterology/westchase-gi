@@ -8,9 +8,8 @@ import type { DocumentReference, Stored } from "@/platform/medplum/fhir";
 import type { Transaction } from "@/platform/medplum/transaction";
 
 import { legacyId } from "../crosswalk";
-import { inSteps, inTimeOrder } from "../engine";
-import type { Move, Step, Unit } from "../engine";
-import { inGenerations } from "../generations";
+import { batched, inGenerations, inTimeOrder } from "../engine";
+import type { Move, Unit } from "../engine";
 import { TABLES } from "../schema";
 import type { Row } from "../schema";
 
@@ -88,12 +87,11 @@ function parentsFirst(
 export const clinicalRecords: Unit = {
   name: "clinical records",
   steps: (move) => {
-    const { source, reader, ids } = move;
     const revisions = Map.groupBy(
-      source.rows("patient_clinical_revisions").toSorted((a, b) => a.version - b.version),
+      move.source.rows("patient_clinical_revisions").toSorted((a, b) => a.version - b.version),
       (row) => row.record_id,
     );
-    const lineages = parentsFirst(source.rows("patient_clinical_records")).map(({ id }) => {
+    const lineages = parentsFirst(move.source.rows("patient_clinical_records")).map(({ id }) => {
       const [begun, ...later] = revisions.get(id) ?? [];
       return {
         formerId: id,
@@ -109,8 +107,8 @@ export const clinicalRecords: Unit = {
       };
     });
     return inGenerations<DocumentReference>("DocumentReference", lineages, {
-      read: async (wanted) => reader.many("DocumentReference", wanted),
-      ids,
+      read: async (wanted) => move.reader.many("DocumentReference", wanted),
+      ids: move.ids,
       size: 45,
     });
   },
@@ -119,23 +117,23 @@ export const clinicalRecords: Unit = {
 export const signers: Unit = {
   name: "signers",
   steps: ({ source, people }) =>
-    inSteps(
-      // A permission of somebody whose profile is gone lets nobody sign.
+    batched(
       source.rows("clinical_signers").flatMap((row) => {
         const userId = people.idOf(row.user_id);
         return userId === null ? [] : [{ ...row, userId }];
       }),
       100,
-    ).map((rows): Step => (tx) => {
-      for (const { userId, ...row } of rows) {
-        const grant = toSignerGrant({
-          userId,
-          enabled: row.enabled,
-          version: row.version,
-          configuredBy: people.author(row.configured_by, null),
-          configuredAt: row.configured_at,
+      (tx, { userId, ...row }) => {
+        tx.create({
+          ...toSignerGrant({
+            userId,
+            enabled: row.enabled,
+            version: row.version,
+            configuredBy: people.author(row.configured_by, null),
+            configuredAt: row.configured_at,
+          }),
+          id: undefined,
         });
-        tx.create({ ...grant, id: undefined });
-      }
-    }),
+      },
+    ),
 };

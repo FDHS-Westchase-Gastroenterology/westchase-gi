@@ -27,6 +27,20 @@ export function hoursOn(hours: readonly WeeklyWindow[], date: string): WeeklyWin
     .toSorted((a, b) => weekRank(a.weekday) - weekRank(b.weekday) || a.openMinute - b.openMinute);
 }
 
+/** Ensures `value` appears in an ascending numeric option list. */
+export function includeValue(choices: readonly number[], value: number): number[] {
+  return choices.includes(value) ? [...choices] : [...choices, value].toSorted((a, b) => a - b);
+}
+
+/** Order-independent equality over schedule items keyed by `keyOf`. */
+export function sameSchedule<Item>(
+  a: readonly Item[],
+  b: readonly Item[],
+  keyOf: (item: Item) => string,
+): boolean {
+  return a.map(keyOf).toSorted().join(",") === b.map(keyOf).toSorted().join(",");
+}
+
 /** "Mon, Oct 5 – Fri, Oct 9", or one day alone. */
 export function dateRange(first: string, last: string): string {
   return first === last ? shortDate(first) : `${shortDate(first)} – ${shortDate(last)}`;
@@ -42,4 +56,9 @@ export function bookedCount(count: number, span: "these days" | "this day"): str
 /** "1 appointment", "3 appointments". */
 export function appointmentCount(count: number): string {
   return count === 1 ? "1 appointment" : `${String(count)} appointments`;
+}
+
+/** "1 appointment needs a new time", "3 appointments need a new time". */
+export function needsNewTimeLabel(count: number): string {
+  return `${appointmentCount(count)} need${count === 1 ? "s" : ""} a new time`;
 }

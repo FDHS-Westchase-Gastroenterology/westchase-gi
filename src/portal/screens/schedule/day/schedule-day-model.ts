@@ -12,6 +12,7 @@ import {
   countFor,
   countPhrase,
   listJoin,
+  openFitContext,
 } from "@/portal/screens/schedule/grid/schedule-week-model";
 import type {
   AppointmentCell,
@@ -60,6 +61,11 @@ const CHECK_IN_LEAD_MS = 3_600_000;
 
 export interface DayAppointmentCell extends AppointmentCell {
   readonly version: string;
+  readonly typeId: string;
+  readonly locationId: string;
+  readonly bufferBeforeMinutes: number;
+  readonly bufferAfterMinutes: number;
+  readonly requestVersion: string | null;
   readonly providerName: string;
   /** A scheduled visit that has not started can be dragged to another time. */
   readonly movable: boolean;
@@ -74,16 +80,18 @@ export interface DayAppointmentCell extends AppointmentCell {
   readonly checkIn: { readonly from: number; readonly until: number } | null;
 }
 
-export interface DayOpenCell extends WeekOpenCell {
+interface DayOpenCell extends WeekOpenCell {
   /** "1 hour open". */
   readonly length: string;
 }
 
 export type DayCell = DayAppointmentCell | DayOpenCell;
 
-export interface DayColumn {
+interface DayColumn {
   readonly providerId: string;
   readonly name: string;
+  readonly bookable: boolean;
+  readonly typeIds: readonly string[];
   /** "Tampa", or "Tampa and Lutz" when the provider works both. */
   readonly place: string;
   readonly count: WeekCount | null;
@@ -145,6 +153,8 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
     return {
       providerId: provider.id,
       name: provider.name,
+      bookable: provider.bookable,
+      typeIds: provider.typeIds,
       place,
       count,
       shades: shadesFor(provider, grid),
@@ -163,6 +173,11 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
         kind: "appointment",
         id: appointment.id,
         version: appointment.version,
+        typeId: appointment.typeId,
+        locationId: appointment.locationId,
+        bufferBeforeMinutes: appointment.bufferBeforeMinutes,
+        bufferAfterMinutes: appointment.bufferAfterMinutes,
+        requestVersion: appointment.requestVersion,
         ...place(appointment.startsAt, appointment.endsAt, grid),
         lane,
         providerId: provider.id,
@@ -188,6 +203,12 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
         label: `${appointment.patientName}, ${appointment.appointmentType.toLowerCase()}, ${from} to ${until}${statusSentence(appointment.status)}, ${provider.name}`,
       });
     }
+    const fitContext = openFitContext(
+      schedule.types,
+      provider.typeIds,
+      provider.working,
+      provider.appointments,
+    );
     for (const open of provider.open) {
       const time = practiceTime(open.startsAt);
       const until = openUntil(open, provider);
@@ -202,6 +223,7 @@ export function scheduleDayFor(schedule: Readonly<DaySchedule>): ScheduleDay {
         providerName: provider.name,
         date,
         time,
+        fitContext,
         length,
         label: `Open, ${time}, ${length.replace(/ open$/u, "")}, ${provider.name}`,
       });

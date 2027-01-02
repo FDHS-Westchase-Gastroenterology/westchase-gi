@@ -2,7 +2,6 @@
 
 import { toast } from "@ui-sdk/react/toast";
 import { useState } from "react";
-import type { CSSProperties } from "react";
 
 import { Button } from "@/design/ui/button";
 import type {
@@ -15,7 +14,8 @@ import {
   clockRange,
   dayRuns,
   placeName,
-  rulerAt,
+  rulerBarStyle,
+  rulerSpan,
   settingsFailureMessage,
   shortDay,
 } from "@/domains/scheduling/hours";
@@ -29,16 +29,6 @@ import { HoursEditorDialog } from "./hours-editor-dialog";
 import { dayWindows, plannedWeeks, weekOn } from "./providers-model";
 import type { WeekWindow } from "./providers-model";
 
-function rulerSpan(locations: readonly SettingsLocation[]): MinuteSpan {
-  const rows = locations.flatMap((location) => location.hours);
-  const earliest = Math.min(8 * 60, ...rows.map((row) => row.openMinute));
-  const latest = Math.max(18 * 60, ...rows.map((row) => row.closeMinute));
-  return {
-    open: Math.max(0, Math.floor(earliest / 60) * 60 - 60),
-    close: Math.min(24 * 60, Math.ceil(latest / 60) * 60),
-  };
-}
-
 function dayLine(windows: readonly WeekWindow[], locations: readonly SettingsLocation[]) {
   const name = (id: string) => {
     const place = locations.find((location) => location.id === id);
@@ -47,28 +37,11 @@ function dayLine(windows: readonly WeekWindow[], locations: readonly SettingsLoc
   const first = windows.at(0);
   if (first?.followsOffice === true)
     return `${name(first.locationId)} · Office hours, ${clockRange(first.openMinute, first.closeMinute)}`;
-  const oneOffice = windows.every((window) => window.locationId === windows[0]?.locationId);
-  if (oneOffice && windows.length > 0)
-    return `${name(windows[0]?.locationId ?? "")} · ${windows
-      .map((window) => clockRange(window.openMinute, window.closeMinute))
-      .join(", ")}`;
+  if (windows.length > 0 && windows.every((window) => window.locationId === first?.locationId))
+    return `${name(first?.locationId ?? "")} · ${windows.map((w) => clockRange(w.openMinute, w.closeMinute)).join(", ")}`;
   return windows
-    .map(
-      (window) =>
-        `${name(window.locationId)} · ${clockRange(window.openMinute, window.closeMinute)}`,
-    )
+    .map((w) => `${name(w.locationId)} · ${clockRange(w.openMinute, w.closeMinute)}`)
     .join(", ");
-}
-
-/* A provider's weekly hours (issue #352, Figma St1): each working day with
-   its office and its hours in words, beside a bar on the day's span; then
-   any change already planned from a later day, which can be edited or
-   cancelled. Edit hours opens the sheet that sets the whole week from a
-   start date. */
-
-function barStyle(span: Readonly<MinuteSpan>, open: number, close: number): CSSProperties {
-  const left = rulerAt(span, open);
-  return { left: `${String(left)}%`, width: `${String(rulerAt(span, close) - left)}%` };
 }
 
 function WeekTable({
@@ -83,19 +56,21 @@ function WeekTable({
   const working = WEEK_ORDER.filter((day) => week.some((window) => window.weekday === day));
   const rest = WEEK_ORDER.filter((day) => !week.some((window) => window.weekday === day));
   return (
-    <dl className="settings-week">
+    <dl className="grid grid-cols-[3.5rem_minmax(0,1fr)_minmax(8rem,14rem)] gap-x-4 divide-y divide-wgi-rule">
       {working.map((weekday) => {
         const windows = dayWindows(week, weekday);
         return (
-          <div key={weekday} className="settings-week-row">
-            <dt className="settings-week-day">{shortDay(weekday)}</dt>
-            <dd className="settings-week-hours">{dayLine(windows, locations)}</dd>
-            <dd aria-hidden="true" className="settings-week-track">
+          <div key={weekday} className="col-span-full grid min-h-10 grid-cols-subgrid items-center">
+            <dt className="text-[0.875rem] font-bold text-wgi-name">{shortDay(weekday)}</dt>
+            <dd className="text-[0.875rem] text-wgi-name tabular-nums">
+              {dayLine(windows, locations)}
+            </dd>
+            <dd aria-hidden="true" className="relative h-2.5 rounded-full bg-slate-100">
               {windows.map((window) => (
                 <span
                   key={`${window.locationId}-${String(window.openMinute)}`}
-                  className="settings-week-bar"
-                  style={barStyle(span, window.openMinute, window.closeMinute)}
+                  className="absolute inset-y-0 rounded-full bg-mint-500"
+                  style={rulerBarStyle(span, window.openMinute, window.closeMinute)}
                 />
               ))}
             </dd>
@@ -103,9 +78,9 @@ function WeekTable({
         );
       })}
       {rest.length === 0 ? null : (
-        <div className="settings-week-row is-rest">
-          <dt className="settings-week-day">{dayRuns(rest)}</dt>
-          <dd className="settings-week-hours">Not working</dd>
+        <div className="col-span-full grid min-h-10 grid-cols-subgrid items-center text-[0.875rem] text-wgi-muted">
+          <dt>{dayRuns(rest)}</dt>
+          <dd className="tabular-nums">Not working</dd>
         </div>
       )}
     </dl>
@@ -121,19 +96,13 @@ export function WeeklyHours({
   provider,
   settings,
   send,
-}: Readonly<{
-  provider: SettingsProvider;
-  settings: SchedulingSettings;
-  send: SettingsSend;
-}>) {
+}: Readonly<{ provider: SettingsProvider; settings: SchedulingSettings; send: SettingsSend }>) {
   const { locations, today, canEdit } = settings;
   const [editing, setEditing] = useState<Editing | null>(null);
-  const span = rulerSpan(locations);
+  const span = rulerSpan(locations.flatMap((location) => location.hours));
   const current = weekOn(provider.hours, today);
   const planned = plannedWeeks(provider.hours, today);
 
-  /* Cancelling a planned change sets that day's week back to the one before it, which the
-     server then joins to it. */
   function cancelPlanned(from: string) {
     const before = weekOn(provider.hours, addDays(from, -1));
     const command = {
@@ -197,10 +166,12 @@ export function WeeklyHours({
         <section
           key={plan.from}
           aria-label={`Hours from ${shortDate(plan.from)}`}
-          className="settings-planned"
+          className="mt-2 flex flex-col gap-1 rounded-xl bg-slate-50 px-3.5 pt-2.5 pb-2"
         >
           <div className="flex items-center justify-between gap-3">
-            <h4 className="settings-planned-title">Changes on {shortDate(plan.from)}</h4>
+            <h4 className="text-[0.875rem] font-bold text-wgi-name">
+              Changes on {shortDate(plan.from)}
+            </h4>
             {canEdit ? (
               <MoreMenu
                 label={`More for the change on ${shortDate(plan.from)}`}

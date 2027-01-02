@@ -21,48 +21,14 @@ import type { ComponentProps, ReactNode } from "react";
 import { Check } from "@/design/icons";
 
 import { classed } from "./classed";
-import { useInstant } from "./keyed-popup";
-import { keyedRoot } from "./keyed-root";
+import { POPUP_MOTION, keyedRoot, useInstant } from "./keyed-popup";
 
-/*
- * A pull-down menu: a short list of choices opened from a button, such as
- * which provider the schedule's week shows (issue #345). The ui-sdk Menu in
- * the portal's paint, without the submenu and shortcut parts no product
- * surface uses yet. A menu holds commands and choices only; a
- * preview read beside its source is a popover.
- *
- * Paper: white with a 1px line edge, 12px corners and the popover shadow,
- * inset 6px, its rows 2px apart (W1b). Items are 8px-cornered rows of 14px
- * Lato in ink; the highlighted row (pointer or keyboard) wears the mint
- * band, and a checked or chosen row is set semibold with a navy check at
- * its end. An item's `tone` marks the one
- * command that confirms a choice made in the menu, such as Compare in the
- * week's compare picker: `primary` sets it in bold teal ink.
- *
- * A command that goes somewhere or fetches a file, such as a review
- * flyer's downloads (issue #357), renders its item as the link
- * (`render={<a … />}`). It wears the item's row and closes the menu when
- * chosen, like every other item.
- *
- * Motion: the popover temperament — grows from the
- * trigger at scale(0.95) with opacity on the staff home's base beat and
- * leaves on the fast one, both on --motion-standard; `data-instant` (the
- * keyboard acted, keyed-popup) skips it. Reduced motion: the blanket reset
- * in globals.css, so it appears and leaves at once.
- */
+/* Pull-down menu in the portal's paint with popover-temperament motion. */
+
 const menuClasses = [
-  // Geometry: at least the trigger's width, scrolling if the window is short
-  "flex max-h-(--available-height) min-w-(--anchor-width) flex-col gap-0.5 overflow-y-auto rounded-[12px] p-1.5",
-  "outline-none",
-  // Paper: white on a line edge with the popover shadow
+  "flex max-h-(--available-height) min-w-(--anchor-width) flex-col gap-0.5 overflow-y-auto rounded-[12px] p-1.5 outline-none",
   "border border-slate-200 bg-white text-ink shadow-popover",
-  // Motion
-  "origin-(--transform-origin) transition-[transform,opacity]",
-  "duration-(--motion-base-duration) ease-(--motion-standard)",
-  "data-starting-style:[transform:scale(0.95)] data-starting-style:opacity-0",
-  "data-ending-style:[transform:scale(0.95)] data-ending-style:opacity-0",
-  "data-ending-style:duration-(--motion-fast-duration)",
-  "data-instant:duration-0",
+  ...POPUP_MOTION,
 ];
 
 const itemClasses = [
@@ -73,41 +39,34 @@ const itemClasses = [
   "[&_svg]:pointer-events-none [&_svg]:shrink-0",
 ];
 
-const Menu = keyedRoot(MenuPrimitive);
+const checkedItemClasses = [...itemClasses, "pr-8 data-checked:font-semibold"];
 
+const Menu = keyedRoot(MenuPrimitive);
 function MenuContent({
   className,
   sideOffset = 6,
   ...props
 }: ComponentProps<typeof MenuContentPrimitive>) {
-  const instant = useInstant();
   return (
     <MenuContentPrimitive
       sideOffset={sideOffset}
       className={cn(menuClasses, className)}
-      {...instant}
+      {...useInstant()}
       {...props}
     />
   );
 }
-
 const MenuGroup = classed(MenuGroupPrimitive, "flex flex-col gap-0.5");
-
 const MenuGroupLabel = classed(
   MenuGroupLabelPrimitive,
   "px-2.5 pt-1.5 pb-1 text-[0.75rem] leading-4 text-muted-ink",
 );
+const MenuRadioGroup = classed(MenuRadioGroupPrimitive, "flex flex-col gap-0.5");
+const MenuSeparator = classed(MenuSeparatorPrimitive, "h-px shrink-0 bg-slate-200");
 
 const menuItemVariants = cva(itemClasses, {
-  variants: {
-    tone: {
-      default: "",
-      primary: "font-bold text-teal-700",
-    },
-  },
-  defaultVariants: {
-    tone: "default",
-  },
+  variants: { tone: { default: "", primary: "font-bold text-teal-700" } },
+  defaultVariants: { tone: "default" },
 });
 
 function MenuItem({
@@ -124,13 +83,11 @@ function MenuItem({
   );
 }
 
-function MenuCheck() {
-  return (
-    <MenuItemIndicatorPrimitive className="absolute right-2.5 flex items-center text-navy-900">
-      <Check className="size-3.5" />
-    </MenuItemIndicatorPrimitive>
-  );
-}
+const checkMark = (
+  <MenuItemIndicatorPrimitive className="absolute right-2.5 flex items-center text-navy-900">
+    <Check className="size-3.5" />
+  </MenuItemIndicatorPrimitive>
+);
 
 function MenuCheckboxItem({
   className,
@@ -140,17 +97,12 @@ function MenuCheckboxItem({
   children?: ReactNode;
 }) {
   return (
-    <MenuCheckboxItemPrimitive
-      className={cn(itemClasses, "pr-8 data-checked:font-semibold", className)}
-      {...props}
-    >
+    <MenuCheckboxItemPrimitive className={cn(checkedItemClasses, className)} {...props}>
       {children}
-      <MenuCheck />
+      {checkMark}
     </MenuCheckboxItemPrimitive>
   );
 }
-
-const MenuRadioGroup = classed(MenuRadioGroupPrimitive, "flex flex-col gap-0.5");
 
 function MenuRadioItem({
   className,
@@ -158,17 +110,12 @@ function MenuRadioItem({
   ...props
 }: Omit<ComponentProps<typeof MenuRadioItemPrimitive>, "children"> & { children?: ReactNode }) {
   return (
-    <MenuRadioItemPrimitive
-      className={cn(itemClasses, "pr-8 data-checked:font-semibold", className)}
-      {...props}
-    >
+    <MenuRadioItemPrimitive className={cn(checkedItemClasses, className)} {...props}>
       {children}
-      <MenuCheck />
+      {checkMark}
     </MenuRadioItemPrimitive>
   );
 }
-
-const MenuSeparator = classed(MenuSeparatorPrimitive, "h-px shrink-0 bg-slate-200");
 
 export {
   Menu,

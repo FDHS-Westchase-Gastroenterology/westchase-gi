@@ -1,21 +1,20 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 
-import { Check, ChevronRight, Clock, Ellipsis, MapPin, Phone, User } from "@/design/icons";
-import { readWhileLive } from "@/design/live-read";
+import { Check, ChevronRight, Phone } from "@/design/icons";
+import { useLiveRead } from "@/design/live-read";
 import { Button } from "@/design/ui/button";
-import { Menu, MenuContent, MenuGroup, MenuItem, MenuTrigger } from "@/design/ui/menu";
 import { PopoverTitle } from "@/design/ui/popover";
 import { formatPhoneForDisplay, telHref } from "@/domains/requests/contract/format";
 import { readWeekAppointment, weekAppointmentCommand } from "@/domains/scheduling/actions";
-import type { WeekAppointmentOutcome } from "@/domains/scheduling/actions";
 import type {
   WeekAppointmentCommand,
   WeekAppointmentDetail,
 } from "@/domains/scheduling/contract/appointment-card";
 import { appointmentAt, appointmentWhen } from "@/platform/time/week-calendar";
 import type { AppointmentCell } from "@/portal/screens/schedule/grid/schedule-week-model";
+import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
 
 import { VisitBadge } from "./visit-badge";
 import { CancelFace, RescheduleFace } from "./week-card-faces";
@@ -28,18 +27,15 @@ import {
   MORE_LABEL,
 } from "./week-card-model";
 import type { LeadCommand, MoreCommand } from "./week-card-model";
-import { CardError, useCommand } from "./week-card-parts";
+import { CardError, CardFacts, useCommand } from "./week-card-parts";
 import type { DoneHandler, RecordHint, Said } from "./week-card-parts";
 
 import "@/portal/screens/schedule/week/schedule-week.css";
-
-/* ---- The appointment card ---- */
 
 type Face = "details" | "reschedule" | "cancel";
 
 interface CardHandlers {
   readonly onDone: DoneHandler;
-  /** `keyed`: pressed from the keyboard, so the record opens at once. */
   readonly onOpenRecord: (patient: RecordHint, appointmentId: string, keyed: boolean) => void;
 }
 
@@ -49,46 +45,39 @@ export function AppointmentCard({
   ...handlers
 }: Readonly<CardHandlers & { cell: Pick<AppointmentCell, "id" | "name">; face?: "reschedule" }>) {
   const titleId = useId();
-  const [read, setRead] = useState<WeekAppointmentOutcome | null>(null);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(
-    () =>
-      readWhileLive(readWeekAppointment, cell.id, (outcome) => {
-        setRead(outcome ?? { ok: false, code: "unavailable" });
-      }),
-    [cell.id, attempt],
-  );
+  const read = useLiveRead(readWeekAppointment, cell.id, cell.id);
+  const outcome =
+    read.answer === undefined
+      ? null
+      : (read.answer ?? { ok: false as const, code: "unavailable" as const });
 
   return (
     <section className="wgi-week-card-body" aria-labelledby={titleId}>
-      {read?.ok === true ? (
-        <AppointmentDetails detail={read.detail} titleId={titleId} opening={face} {...handlers} />
+      {outcome?.ok === true ? (
+        <AppointmentDetails
+          detail={outcome.detail}
+          titleId={titleId}
+          opening={face}
+          {...handlers}
+        />
       ) : (
         <>
           <PopoverTitle id={titleId} className="wgi-week-card-name" data-ui-redact="patient-name">
             {cell.name}
           </PopoverTitle>
-          {read === null ? (
+          {outcome === null ? (
             <p className="wgi-week-card-quiet" aria-live="polite">
               Reading the appointment…
             </p>
           ) : (
             <>
               <CardError>
-                {read.code === "not_found"
+                {outcome.code === "not_found"
                   ? failureMessage("not_found")
                   : "The appointment couldn't be read."}
               </CardError>
               <div className="wgi-week-card-actions">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setRead(null);
-                    setAttempt((count) => count + 1);
-                  }}
-                >
+                <Button variant="outline" size="sm" onClick={read.retry}>
                   Try again
                 </Button>
               </div>
@@ -110,51 +99,45 @@ function AppointmentDetails({
   CardHandlers & { detail: WeekAppointmentDetail; titleId: string; opening?: "reschedule" }
 >) {
   const actions = cardActions(detail);
-  /* The Hours sheet (#353) opens a stranded visit's card on its Reschedule
-     face, when the visit can still move. */
   const [face, setFace] = useState<Face>(
     opening === "reschedule" && actions.reschedule ? "reschedule" : "details",
   );
   const command = useCommand(onDone);
   const existing = { id: detail.id, expectedVersion: detail.version };
 
-  /* The toast names the patient, then what happened; under it, when and
-     where, unless the command says something closer: when the patient
-     arrived, or where a cancel sent the request. A move's new time is the
-     grid's to show. */
-  function send(
+  const send = (
     next: Readonly<WeekAppointmentCommand>,
     rest: string,
     line: Said["detail"] = `${appointmentAt(detail.startsAt)} · ${detail.providerName}, ${detail.locationName}`,
-  ) {
+  ) => {
     command.run(
       async (idempotencyKey) => weekAppointmentCommand({ idempotencyKey, command: next }),
       { headline: `${detail.patientName}${rest}`, detail: line },
     );
-  }
+  };
 
-  function turnTo(next: Face) {
+  const turnTo = (next: Face) => {
     command.clear();
     setFace(next);
-  }
+  };
 
-  function run(kind: LeadCommand | MoreCommand) {
+  const run = (kind: LeadCommand | MoreCommand) => {
     if (kind === "cancel") turnTo("cancel");
-    else if (kind === "check_in")
+    else if (kind === "check_in") {
       send(
         { kind, ...existing },
         " is checked in",
         checkedInDetail(new Date(), detail.startsAt, detail.providerName),
       );
-    else
+    } else {
       send(
         { kind, ...existing },
         kind === "no_show" ? " is marked no-show" : "'s visit is complete",
       );
-  }
+    }
+  };
 
-  /* Figma Ap4: the cancel form is its own card, titled for what it does. */
-  if (face === "cancel")
+  if (face === "cancel") {
     return (
       <CancelFace
         detail={detail}
@@ -173,6 +156,7 @@ function AppointmentDetails({
         }}
       />
     );
+  }
 
   return (
     <>
@@ -185,17 +169,31 @@ function AppointmentDetails({
       </p>
       {face === "details" ? (
         <>
-          <DetailsFace
-            detail={detail}
+          <CardFacts
+            when={appointmentWhen(detail.startsAt, detail.endsAt)}
+            provider={detail.providerName}
+            location={detail.locationName}
+          />
+          {detail.patientPhone === null ? null : (
+            <a
+              href={telHref(detail.patientPhone)}
+              className="wgi-week-card-call"
+              data-ui-redact="patient-contact"
+            >
+              <Phone width={15} height={15} />
+              {formatPhoneForDisplay(detail.patientPhone)}
+            </a>
+          )}
+          {command.error === null ? null : <CardError>{command.error}</CardError>}
+          <DetailsActions
             actions={actions}
             pending={command.pending}
-            error={command.error}
             onRun={run}
             onReschedule={() => {
               turnTo("reschedule");
             }}
           />
-          <div className="wgi-week-card-foot">
+          <div className="mx-[-18px] mt-[10px] mb-[-16px] flex flex-col gap-2 border-t border-wgi-rule px-[18px] pt-[11px] pb-[13px]">
             <Button
               variant="link"
               size="sm"
@@ -242,98 +240,52 @@ function AppointmentDetails({
   );
 }
 
-/* ---- Details: when, who, where, and what can happen next ---- */
-
-function DetailsFace({
-  detail,
+function DetailsActions({
   actions,
   pending,
-  error,
   onRun,
   onReschedule,
 }: Readonly<{
-  detail: WeekAppointmentDetail;
   actions: ReturnType<typeof cardActions>;
   pending: boolean;
-  error: string | null;
   onRun: (kind: LeadCommand | MoreCommand) => void;
   onReschedule: () => void;
 }>) {
-  const { lead } = actions;
+  if (actions.readOnly) return null;
   return (
-    <>
-      <ul className="wgi-week-card-facts">
-        <li>
-          <Clock width={16} height={16} />
-          {appointmentWhen(detail.startsAt, detail.endsAt)}
-        </li>
-        <li>
-          <User width={16} height={16} />
-          {detail.providerName}
-        </li>
-        <li>
-          <MapPin width={16} height={16} />
-          {detail.locationName}
-        </li>
-      </ul>
-      {detail.patientPhone === null ? null : (
-        <a
-          href={telHref(detail.patientPhone)}
-          className="wgi-week-card-call"
-          data-ui-redact="patient-contact"
+    <div className="wgi-week-card-actions">
+      {actions.lead === null ? null : (
+        <Button
+          size="sm"
+          className="wgi-week-card-go"
+          disabled={pending}
+          onClick={() => {
+            if (actions.lead !== null) onRun(actions.lead);
+          }}
         >
-          <Phone width={15} height={15} />
-          {formatPhoneForDisplay(detail.patientPhone)}
-        </a>
+          {actions.lead === "check_in" ? <Check data-icon="inline-start" /> : null}
+          {LEAD_LABEL[actions.lead]}
+        </Button>
       )}
-      {error === null ? null : <CardError>{error}</CardError>}
-      {actions.readOnly ? null : (
-        <div className="wgi-week-card-actions">
-          {lead === null ? null : (
-            <Button
-              size="sm"
-              className="wgi-week-card-go"
-              disabled={pending}
-              onClick={() => {
-                onRun(lead);
-              }}
-            >
-              {lead === "check_in" ? <Check data-icon="inline-start" /> : null}
-              {LEAD_LABEL[lead]}
-            </Button>
-          )}
-          {actions.reschedule ? (
-            <Button variant="outline" size="sm" disabled={pending} onClick={onReschedule}>
-              Reschedule
-            </Button>
-          ) : null}
-          {actions.more.length === 0 ? null : (
-            <Menu>
-              <MenuTrigger
-                className="wgi-week-card-more"
-                aria-label="More actions"
-                disabled={pending}
-              >
-                <Ellipsis width={15} height={15} />
-              </MenuTrigger>
-              <MenuContent align="end" className="min-w-48">
-                <MenuGroup>
-                  {actions.more.map((kind) => (
-                    <MenuItem
-                      key={kind}
-                      onSelect={() => {
-                        onRun(kind);
-                      }}
-                    >
-                      {MORE_LABEL[kind]}
-                    </MenuItem>
-                  ))}
-                </MenuGroup>
-              </MenuContent>
-            </Menu>
-          )}
-        </div>
+      {actions.reschedule ? (
+        <Button variant="outline" size="sm" disabled={pending} onClick={onReschedule}>
+          Reschedule
+        </Button>
+      ) : null}
+      {actions.more.length === 0 ? null : (
+        <MoreMenu
+          label="More actions"
+          widthClass="min-w-48"
+          triggerClassName="wgi-week-card-more"
+          disabled={pending}
+          items={actions.more.map((kind) => ({
+            label: MORE_LABEL[kind],
+            onSelect: () => {
+              onRun(kind);
+            },
+          }))}
+        />
       )}
-    </>
+    </div>
   );
 }

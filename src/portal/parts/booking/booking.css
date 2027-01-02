@@ -86,8 +86,8 @@
   /* The pick and the rest-to-active repaint are fill and ink, on the
      feedback beat. */
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    color var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    color var(--t-fast);
 }
 
 .wgi-record-cal [data-disabled] > [data-slot="calendar-day-face"] {
@@ -156,10 +156,10 @@
   line-height: 1;
   cursor: pointer;
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    box-shadow var(--motion-fast-duration) var(--motion-standard),
-    color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    box-shadow var(--t-fast),
+    color var(--t-fast),
+    transform var(--t-fast);
 }
 
 /* A 44px target round the 34px disc; ::after stays today's dot. */
@@ -170,61 +170,53 @@
   border-radius: 999px;
 }
 
-.wgi-booking-cal [data-slot="calendar-day"][data-disabled] > [data-slot="calendar-day-face"] {
-  cursor: default;
-}
+.wgi-booking-cal [data-slot="calendar-day"] {
+  &[data-disabled] > [data-slot="calendar-day-face"] {
+    cursor: default;
+  }
 
-.wgi-booking-cal [data-slot="calendar-day"][data-open-times] > [data-slot="calendar-day-face"] {
-  background: var(--color-mint-2);
-  font-weight: 700;
-}
+  &[data-open-times] > [data-slot="calendar-day-face"] {
+    background: var(--color-mint-2);
+    font-weight: 700;
+  }
 
-@media (hover: hover) {
-  .wgi-booking-cal
-    [data-slot="calendar-day"][data-open-times]:hover:not([data-selected])
-    > [data-slot="calendar-day-face"] {
+  /* Hover on fine pointers and the day whose popover is up share one highlight paint. */
+  &[data-open-times][data-open]:not([data-selected]) > [data-slot="calendar-day-face"] {
     background: var(--color-mint-200);
     box-shadow: inset 0 0 0 1.5px var(--color-mint-800);
   }
 
-  .wgi-booking-cal
-    [data-slot="calendar-day"]:not([data-disabled], [data-open-times], [data-selected]):hover
-    > [data-slot="calendar-day-face"] {
+  &:not([data-open-times], [data-selected])[data-open] > [data-slot="calendar-day-face"] {
     background: var(--color-slate-100);
   }
-}
 
-/* The day whose popover is up keeps its hover paint while the pointer
-   is in the popover. */
-.wgi-booking-cal
-  [data-slot="calendar-day"][data-open-times][data-open]:not([data-selected])
-  > [data-slot="calendar-day-face"] {
-  background: var(--color-mint-200);
-  box-shadow: inset 0 0 0 1.5px var(--color-mint-800);
-}
+  @media (hover: hover) {
+    &[data-open-times]:hover:not([data-selected]) > [data-slot="calendar-day-face"] {
+      background: var(--color-mint-200);
+      box-shadow: inset 0 0 0 1.5px var(--color-mint-800);
+    }
 
-.wgi-booking-cal
-  [data-slot="calendar-day"]:not([data-open-times], [data-selected])[data-open]
-  > [data-slot="calendar-day-face"] {
-  background: var(--color-slate-100);
-}
+    &:not([data-disabled], [data-open-times], [data-selected]):hover
+      > [data-slot="calendar-day-face"] {
+      background: var(--color-slate-100);
+    }
+  }
 
-.wgi-booking-cal [data-slot="calendar-day"]:focus-visible > [data-slot="calendar-day-face"] {
-  outline: 2px solid var(--color-teal-ink);
-  outline-offset: 2px;
-}
+  &:focus-visible > [data-slot="calendar-day-face"] {
+    outline: 2px solid var(--color-teal-ink);
+    outline-offset: 2px;
+  }
 
-/* The pick is the navy disc, over the mint one when the day has open
-   times; a day without open times keeps its regular number under it. */
-.wgi-booking-cal [data-slot="calendar-day"][data-selected] > [data-slot="calendar-day-face"] {
-  background: var(--wgi-cmd-primary);
-  color: white;
-}
+  /* The pick is the navy disc, over the mint one when the day has open
+     times; a day without open times keeps its regular number under it. */
+  &[data-selected] > [data-slot="calendar-day-face"] {
+    background: var(--wgi-cmd-primary);
+    color: white;
+  }
 
-.wgi-booking-cal
-  [data-slot="calendar-day"][data-selected]:not([data-open-times])
-  > [data-slot="calendar-day-face"] {
-  font-weight: 400;
+  &[data-selected]:not([data-open-times]) > [data-slot="calendar-day-face"] {
+    font-weight: 400;
+  }
 }
 
 /* The strip along the month's lower edge, one height in every state so
@@ -239,21 +231,6 @@
   gap: 0.75rem;
   border-top: 1px solid var(--wgi-rule);
   padding: 0.375rem 1rem 0.375rem 0.625rem;
-}
-
-/* The time beside its word: one field-shaped trigger on the strip, and
-   the popover it opens over the month. */
-.wgi-record-when {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.wgi-record-when-label {
-  flex: none;
-  color: var(--wgi-muted-ink);
-  font-size: 0.781rem;
-  font-weight: 600;
 }
 
 /* The trigger wears the field's hairline, and while its popover is up the
@@ -274,9 +251,9 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    border-color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    border-color var(--t-fast),
+    transform var(--t-fast);
 }
 
 /* An unfilled field reads as a prompt, not as ink. */
@@ -320,12 +297,8 @@
 }
 
 .wgi-record-readout-label {
-  color: var(--wgi-label-ink);
   font-size: var(--wgi-card-tag-size);
-  font-weight: 700;
   letter-spacing: 0.08em;
-  line-height: 1.2;
-  text-transform: uppercase;
 }
 
 .wgi-record-readout-value {
@@ -367,17 +340,6 @@
 
 .wgi-booking-squeeze {
   gap: 0.5rem;
-}
-
-/* The answer takes the room the visit type leaves; a provider and office
-   longer than that end in an ellipsis rather than run under the select. */
-.wgi-booking-status {
-  display: flex;
-  min-width: 0;
-  flex: 1 1 auto;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.625rem;
 }
 
 .wgi-record-strip[data-booking] .wgi-record-readout {
@@ -431,12 +393,9 @@
 
 .wgi-booking-detail {
   max-width: 100%;
-  overflow: hidden;
   color: var(--wgi-muted-ink);
-  text-overflow: ellipsis;
   font-size: 0.75rem;
   line-height: normal;
-  white-space: nowrap;
 }
 
 /* A refusal's reason is the message, so it wraps rather than ending in an
@@ -466,8 +425,8 @@
   line-height: inherit;
   cursor: pointer;
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    transform var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -479,22 +438,6 @@
 .wgi-booking-action:disabled {
   cursor: default;
   opacity: 0.55;
-}
-
-.wgi-time-popover {
-  padding: 0.75rem;
-}
-
-.wgi-time-popover > form {
-  display: grid;
-  gap: 0.625rem;
-}
-
-.wgi-time-title {
-  margin: 0;
-  color: var(--wgi-name-ink);
-  font-size: var(--pt-sm);
-  font-weight: 700;
 }
 
 /* Save: the card's one commit, as wide as its word. Enabled it is the
@@ -514,9 +457,9 @@
   font-weight: 700;
   cursor: pointer;
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    color var(--t-fast),
+    transform var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -560,74 +503,6 @@
   line-height: normal;
 }
 
-.wgi-day-head {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.wgi-day-title {
-  margin: 0;
-  font-family: inherit;
-  color: var(--wgi-name-ink);
-  font-size: 0.9375rem;
-  font-weight: 700;
-  line-height: normal;
-}
-
-.wgi-day-sub {
-  color: var(--wgi-muted-ink);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-}
-
-/* The providers scroll here. The inset and its matching negative margin
-   keep a focus ring on an edge tile inside the scroller's clip. */
-.wgi-day-body {
-  display: flex;
-  min-height: 0;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 0.875rem;
-  margin: -4px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 4px;
-}
-
-.wgi-day-block {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.wgi-day-provider {
-  display: flex;
-  align-items: baseline;
-  gap: 0.375rem;
-  color: var(--wgi-name-ink);
-  font-size: 0.8125rem;
-}
-
-.wgi-day-provider > b {
-  font-weight: 600;
-}
-
-.wgi-day-provider > span {
-  color: var(--wgi-label-ink);
-  font-size: 0.75rem;
-}
-
-.wgi-day-times {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .wgi-day-time {
   width: 100%;
   border-radius: 6px;
@@ -641,9 +516,9 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    box-shadow var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    box-shadow var(--t-fast),
+    transform var(--t-fast);
 }
 
 @media (hover: hover) {
@@ -675,18 +550,6 @@
   cursor: default;
 }
 
-.wgi-day-lost {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.375rem;
-  font-size: 0.75rem;
-}
-
-.wgi-day-taken {
-  color: var(--color-amber-800);
-}
-
 /* Both read as the frame's link: link ink, semibold, the text at the
    block's edge. The hover tint sits in the padding the negative margin
    gives back. */
@@ -698,8 +561,8 @@
   line-height: normal;
   cursor: pointer;
   transition:
-    background-color var(--motion-fast-duration) var(--motion-standard),
-    transform var(--motion-fast-duration) var(--motion-standard);
+    background-color var(--t-fast),
+    transform var(--t-fast);
 }
 
 .wgi-day-use {
@@ -725,40 +588,4 @@
   margin: 0;
   color: var(--wgi-label-ink);
   font-size: 0.75rem;
-}
-
-/* A day with no open time: each provider and why (556:11100). */
-.wgi-day-reasons {
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-}
-
-.wgi-day-reasons > li {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-}
-
-.wgi-day-reasons > li > :first-child {
-  min-width: 0;
-  flex: 1 0 0;
-  color: var(--wgi-name-ink);
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-.wgi-day-reason {
-  flex: none;
-  color: var(--wgi-label-ink);
-  font-size: 0.75rem;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.wgi-day-foot {
-  display: flex;
-  flex: none;
-  border-top: 1px solid var(--wgi-rule);
-  padding-top: 0.75rem;
 }

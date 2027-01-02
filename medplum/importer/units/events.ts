@@ -3,16 +3,15 @@ import { readPractice } from "@/domains/scheduling/server/practice";
 import type { Practice } from "@/domains/scheduling/server/practice";
 import { loggedFacts } from "@/domains/scheduling/server/settings/change";
 import { loggedVisit } from "@/domains/scheduling/server/visits/command";
-import { asJsonArray, asJsonObject, asJsonString } from "@/platform/json";
+import { asJsonString } from "@/platform/json";
 import type { Json, JsonObject } from "@/platform/json";
 import type { Transaction } from "@/platform/medplum/transaction";
 
 import type { Crosswalk, CrosswalkType } from "../crosswalk";
-import { inSteps, inTimeOrder, toFormerEvent } from "../engine";
-import type { Move, Step, Unit } from "../engine";
+import { auditIdsBy, batched, inTimeOrder, jsonObjects, toFormerEvent } from "../engine";
+import type { Move, Unit } from "../engine";
 import { instant } from "../schema";
 import type { Row } from "../schema";
-import { auditIdsBy } from "./former-audit";
 import { serviceFor, toVisit, visitRowSchema } from "./visits";
 
 /* What the log and the Technical record tell: every change to a visit or to the settings, and
@@ -45,17 +44,14 @@ function requestFacts(
   };
 }
 
-const factsOf = (value: Json | undefined): readonly JsonObject[] =>
-  (asJsonArray(value) ?? []).map((item) => asJsonObject(item) ?? {});
-
 /** The single days a change added, took off or moved, as they were on one side of it. */
 function daysOf(
   side: JsonObject | null,
   other: JsonObject | null,
   name: "closures" | "exceptions",
 ): readonly JsonObject[] {
-  const unchanged = new Set(factsOf(other?.[name]).map((item) => JSON.stringify(item)));
-  return factsOf(side?.[name])
+  const unchanged = new Set(jsonObjects(other?.[name]).map((item) => JSON.stringify(item)));
+  return jsonObjects(side?.[name])
     .filter((item) => !unchanged.has(JSON.stringify(item)))
     .map((item) =>
       name === "closures"
@@ -268,10 +264,8 @@ function subjectOf(row: AuditRow, telling: Telling): Subject {
 }
 
 function effectOf(action: string): "C" | "D" | "E" | "U" {
-  if (action.endsWith(".create") || action.endsWith(".add") || action.endsWith(".invite")) {
-    return "C";
-  }
-  if (action.endsWith("_delete") || action.endsWith(".remove")) return "D";
+  if (/\.(?:create|add|invite)$/u.test(action)) return "C";
+  if (/(?:_delete|\.remove)$/u.test(action)) return "D";
   return action === "auth.sign_in" || action.startsWith("requests.") ? "E" : "U";
 }
 
@@ -380,8 +374,8 @@ export const events: Unit = {
         ({ id }) => id,
       ),
     );
-    return inSteps(all, 100).map((batch): Step => (tx) => {
-      for (const { write } of batch) write(tx);
+    return batched(all, 100, (tx, { write }) => {
+      write(tx);
     });
   },
 };

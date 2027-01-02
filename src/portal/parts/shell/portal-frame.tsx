@@ -6,6 +6,7 @@ import { PlainButton } from "@/design/ui/button";
 import { SidebarMenuButton } from "@/design/ui/sidebar";
 import { logoutAction } from "@/domains/staff/sign-in-actions";
 import type { PortalSessionUser } from "@/platform/session/auth";
+import { initialsOf } from "@/platform/text/names";
 
 import { AccountMenu } from "./navigation/account-menu";
 import {
@@ -21,16 +22,6 @@ import { PortalReleaseUtility } from "./releases/portal-release-briefing";
 // Destinations on mobile. The navigation stays put while the
 // Appointment-request canvas changes, preserving location and task continuity.
 // Below 1366px wide it folds to an icon rail (portal-sidebar.tsx).
-
-/** The rail's avatar: the first letters of the first two names. */
-function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
-}
 
 export function PortalFrame({
   session,

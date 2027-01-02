@@ -7,6 +7,7 @@ import { Check } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { Field, FieldControl, FieldDescription, FieldError, FieldLabel } from "@/design/ui/field";
 import { Input } from "@/design/ui/input";
+import { inputVariants } from "@/design/ui/input-variants";
 import { Textarea } from "@/design/ui/textarea";
 import { site } from "@/domains/practice/site";
 import type { Locale } from "@/domains/practice/site";
@@ -16,7 +17,7 @@ import {
   REQUEST_FIELD_LIMITS,
   SUBMISSION_FIELD,
 } from "@/domains/requests/contract/intake";
-import type { AnalyticsEvent } from "@/domains/telemetry/contract";
+import type { AnalyticsEvent } from "@/domains/telemetry/events";
 import { isMailbox } from "@/platform/text/mailbox";
 import { ContactButton } from "@/site/components/patterns/ContactButton";
 import type { Dictionary, LocaleProps } from "@/site/localization/i18n";
@@ -55,14 +56,8 @@ const PROBLEMS = {
   readonly [Problem, Extract<AnalyticsEvent, `form_${string}`>]
 >;
 
-/* The native element in ui/input's paint: the form posts without
-   JavaScript, and a phone's own picker serves patients better than a
-   scripted list. */
-const SELECT = [
-  "min-h-11 w-full min-w-0 rounded-sm border-[1.5px] border-line-2 bg-white px-4 py-3",
-  "text-base text-ink outline-none transition-[border-color,box-shadow] duration-200 ease-[ease]",
-  "focus-visible:border-teal-ink focus-visible:ring-3 focus-visible:ring-teal/25",
-].join(" ");
+/* Native select styled with ui/input's recipe: posts without JS and uses the phone's own picker. */
+const SELECT = inputVariants();
 
 /** Call/text recovery pair used by both the success card and problem alert. */
 function ContactActions({ dict }: Readonly<{ dict: Dictionary }>) {
@@ -108,22 +103,17 @@ interface ProblemAlertProps {
   alertRef: React.RefObject<HTMLDivElement | null>;
 }
 
-function problemText(dict: Readonly<Dictionary>, problem: Problem) {
+function problemText(dict: Readonly<Dictionary>, problem: Problem): readonly [string, string] {
   const f = dict.appointment.form;
-  switch (problem) {
-    case "conflict":
-      return [f.conflictHeading, f.conflictBody];
-    case "expired":
-      return [f.expiredHeading, f.expiredBody];
+  const copy: Record<Problem, readonly [string, string]> = {
+    conflict: [f.conflictHeading, f.conflictBody],
+    expired: [f.expiredHeading, f.expiredBody],
     // Sending this form again can no longer find out, so only the office can.
-    case "unclear":
-      return [f.unknownHeading, dict.requestReceipt.unknownBody];
-    case "unknown":
-      return [f.unknownHeading, f.unknownBody];
-    case "failure":
-    default:
-      return [f.failHeading, f.failBody];
-  }
+    unclear: [f.unknownHeading, dict.requestReceipt.unknownBody],
+    unknown: [f.unknownHeading, f.unknownBody],
+    failure: [f.failHeading, f.failBody],
+  };
+  return copy[problem];
 }
 
 function ProblemAlert({ dict, problem, alertRef }: Readonly<ProblemAlertProps>) {
@@ -167,16 +157,22 @@ function localFieldErrors(
   return next;
 }
 
+const ERROR_KEY = { name: "errName", phone: "errPhone", email: "errEmail" } as const;
+
 function serverFieldErrors(
   f: Readonly<Dictionary["appointment"]["form"]>,
   fieldErrors: Readonly<Record<string, string>>,
 ): FieldErrors {
   const next: FieldErrors = {};
-  if ("name" in fieldErrors) next.name = f.errName;
-  if ("phone" in fieldErrors) next.phone = f.errPhone;
-  if ("email" in fieldErrors) next.email = f.errEmail;
+  for (const field of CHECKED_FIELDS) if (field in fieldErrors) next[field] = f[ERROR_KEY[field]];
   return next;
 }
+
+const TEXT_INPUTS = [
+  { name: "name", type: "text", autoComplete: "name", required: true, span: "sm:col-span-2" },
+  { name: "phone", type: "tel", inputMode: "tel" as const, autoComplete: "tel", required: true },
+  { name: "email", type: "email", autoComplete: "email", required: false },
+] as const;
 
 function AppointmentFields({
   f,
@@ -187,73 +183,72 @@ function AppointmentFields({
   locale: Locale;
   errors: Readonly<FieldErrors>;
 }>) {
+  const selects = [
+    {
+      name: "location",
+      label: f.location,
+      options: [
+        ["any", f.locationAny],
+        ...site.locations.map((loc) => [loc.id, loc.name[locale]] as const),
+      ],
+    },
+    {
+      name: "time",
+      label: f.time,
+      options: [
+        ["any", f.timeAny],
+        ["morning", f.timeMorning],
+        ["afternoon", f.timeAfternoon],
+      ],
+    },
+  ] as const;
+
   return (
     <div className="grid gap-5 sm:grid-cols-2">
-      <Field className="sm:col-span-2" invalid={errors.name !== undefined}>
-        <FieldLabel>
-          {f.name}{" "}
-          <span aria-hidden="true" className="text-[var(--color-amber-deep)]">
-            *
-          </span>
-        </FieldLabel>
-        <Input
-          name="name"
-          type="text"
-          autoComplete="name"
-          required
-          maxLength={REQUEST_FIELD_LIMITS.name}
-        />
-        {errors.name === undefined ? null : <FieldError>{errors.name}</FieldError>}
-      </Field>
-      <Field invalid={errors.phone !== undefined}>
-        <FieldLabel>
-          {f.phone}{" "}
-          <span aria-hidden="true" className="text-[var(--color-amber-deep)]">
-            *
-          </span>
-        </FieldLabel>
-        <Input
-          name="phone"
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          required
-          maxLength={REQUEST_FIELD_LIMITS.phone}
-        />
-        {errors.phone === undefined ? null : <FieldError>{errors.phone}</FieldError>}
-      </Field>
-      <Field invalid={errors.email !== undefined}>
-        <FieldLabel>
-          {f.email}{" "}
-          <span className="font-semibold text-[var(--color-muted-ink)]">{f.emailOptional}</span>
-        </FieldLabel>
-        <Input
-          name="email"
-          type="email"
-          autoComplete="email"
-          maxLength={REQUEST_FIELD_LIMITS.email}
-        />
-        {errors.email === undefined ? null : <FieldError>{errors.email}</FieldError>}
-      </Field>
-      <Field>
-        <FieldLabel>{f.location}</FieldLabel>
-        <FieldControl render={<select />} name="location" defaultValue="any" className={SELECT}>
-          <option value="any">{f.locationAny}</option>
-          {site.locations.map((loc) => (
-            <option key={loc.id} value={loc.id}>
-              {loc.name[locale]}
-            </option>
-          ))}
-        </FieldControl>
-      </Field>
-      <Field>
-        <FieldLabel>{f.time}</FieldLabel>
-        <FieldControl render={<select />} name="time" defaultValue="any" className={SELECT}>
-          <option value="any">{f.timeAny}</option>
-          <option value="morning">{f.timeMorning}</option>
-          <option value="afternoon">{f.timeAfternoon}</option>
-        </FieldControl>
-      </Field>
+      {TEXT_INPUTS.map((spec) => (
+        <Field
+          key={spec.name}
+          className={"span" in spec ? spec.span : undefined}
+          invalid={errors[spec.name] !== undefined}
+        >
+          <FieldLabel>
+            {f[spec.name]}{" "}
+            {spec.required ? (
+              <span aria-hidden="true" className="text-[var(--color-amber-deep)]">
+                *
+              </span>
+            ) : (
+              <span className="font-semibold text-[var(--color-muted-ink)]">{f.emailOptional}</span>
+            )}
+          </FieldLabel>
+          <Input
+            name={spec.name}
+            type={spec.type}
+            inputMode={"inputMode" in spec ? spec.inputMode : undefined}
+            autoComplete={spec.autoComplete}
+            required={spec.required}
+            maxLength={REQUEST_FIELD_LIMITS[spec.name]}
+          />
+          {errors[spec.name] === undefined ? null : <FieldError>{errors[spec.name]}</FieldError>}
+        </Field>
+      ))}
+      {selects.map((select) => (
+        <Field key={select.name}>
+          <FieldLabel>{select.label}</FieldLabel>
+          <FieldControl
+            render={<select />}
+            name={select.name}
+            defaultValue="any"
+            className={SELECT}
+          >
+            {select.options.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </FieldControl>
+        </Field>
+      ))}
       <Field className="sm:col-span-2">
         <FieldLabel>{f.message}</FieldLabel>
         <Textarea

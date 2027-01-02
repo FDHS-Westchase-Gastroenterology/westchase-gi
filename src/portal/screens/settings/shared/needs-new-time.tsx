@@ -13,14 +13,7 @@ import { clockOf, shortName } from "@/domains/scheduling/hours";
 import { endMinute, practiceMinute, shortDate } from "@/platform/time/week-calendar";
 import { dayHref } from "@/portal/parts/shell/schedule-links";
 
-import { appointmentCount } from "./settings-model";
-
-/* Booked appointments a change left standing. No change cancels one, so the
-   Settings read lists every upcoming appointment that its provider's hours,
-   time off or a closed day no longer covers. Where it belongs (a provider's
-   page, an office's card) one quiet line counts them, and its menu lists
-   each, linked to its day on the schedule to pick a new time. The line goes
-   away by itself once each has a new time. */
+import { needsNewTimeLabel } from "./settings-model";
 
 const REASON = {
   outside_hours: "Outside their hours",
@@ -35,18 +28,13 @@ function when(entry: Readonly<Pick<SettingsConflict, "date" | "startsAt" | "ends
 export function NeedsNewTime({
   entries,
   withProvider,
-}: Readonly<{
-  entries: readonly NeedsNewTimeEntry[];
-  /** On an office's card, each row names who the appointment is with. */
-  withProvider: boolean;
-}>) {
+}: Readonly<{ entries: readonly NeedsNewTimeEntry[]; withProvider: boolean }>) {
   if (entries.length === 0) return null;
-  const label = `${appointmentCount(entries.length)} need${entries.length === 1 ? "s" : ""} a new time`;
   return (
     <Menu>
       <MenuTrigger className="settings-needs-time" data-testid="needs-new-time">
         <Clock aria-hidden="true" className="size-4 shrink-0" />
-        <span className="grow text-start">{label}</span>
+        <span className="grow text-start">{needsNewTimeLabel(entries.length)}</span>
         <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" />
       </MenuTrigger>
       <MenuContent align="start" className="max-w-[min(26rem,92vw)] min-w-72">
@@ -55,7 +43,7 @@ export function NeedsNewTime({
             <MenuItem
               key={entry.id}
               render={<Link href={dayHref(entry.date)} />}
-              className="settings-needs-time-item"
+              className="min-h-12 items-center gap-4"
             >
               <span className="flex min-w-0 flex-col">
                 <span className="font-semibold">{when(entry)}</span>
@@ -77,11 +65,7 @@ export function NeedsNewTime({
 }
 
 /** The appointments a change would leave outside its provider's hours, inside a sheet. */
-export function ConflictList({
-  conflicts,
-}: Readonly<{
-  conflicts: readonly SettingsConflict[];
-}>) {
+export function ConflictList({ conflicts }: Readonly<{ conflicts: readonly SettingsConflict[] }>) {
   return (
     <ul className="settings-conflicts" aria-label="Booked appointments in the way">
       {conflicts.map((conflict) => (

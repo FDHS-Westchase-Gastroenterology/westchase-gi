@@ -9,14 +9,14 @@ import { nullWhenUnavailable } from "@/platform/session/availability";
 import { requestCommandInputSchema } from "./contract/command";
 import type { RequestCommandInput, RequestCommandOutcome } from "./contract/command";
 import type { HomeLine } from "./contract/home-line";
-import { INTAKE_FIELDS, staffRequestInputSchema } from "./contract/intake";
+import { INTAKE_FIELDS, staffRequestInputSchema, zodFieldErrors } from "./contract/intake";
 import type { CreateStaffRequestResult, IntakeField, StaffRequestDraft } from "./contract/intake";
 import { requestIdSchema } from "./contract/record";
 import type { FullRecord } from "./contract/record";
 import { addNote, executeRequestCommand } from "./server/commands";
-import { readHomeLine } from "./server/home-line-for";
+import { readHomeLine } from "./server/home-list";
+import { createRequest } from "./server/intake";
 import { readFullRecord as readRecord } from "./server/record-reads";
-import { createRequest } from "./server/staff-request";
 
 /** Records one staff decision about a request. Input that is no command is refused unread. */
 export async function commandRequest(input: RequestCommandInput): Promise<RequestCommandOutcome> {
@@ -89,8 +89,6 @@ export async function readFullRecord(requestId: string): Promise<ReadFullRecordR
   }
 }
 
-const stringSchema = z.string();
-
 export async function createStaffRequest(
   _previous: Readonly<CreateStaffRequestResult> | null,
   formData: FormData,
@@ -98,11 +96,9 @@ export async function createStaffRequest(
   const session = await requireRole("staff", { unauthenticated: "throw" }).catch(
     nullWhenUnavailable,
   );
-
   const stringValue = (field: IntakeField): string => {
     const value = formData.get(field);
-    const parsed = stringSchema.safeParse(value);
-    return parsed.success ? parsed.data : "";
+    return typeof value === "string" ? value : "";
   };
   const values: StaffRequestDraft = {
     name: stringValue("name"),
@@ -113,42 +109,22 @@ export async function createStaffRequest(
     message: stringValue("message"),
   };
   const input = staffRequestInputSchema.safeParse(values);
-  const idempotencyKey = idempotencyKeySchema.safeParse(formData.get("idempotencyKey"));
+  const parsedKey = idempotencyKeySchema.safeParse(formData.get("idempotencyKey"));
+  const idempotencyKey = parsedKey.success ? parsedKey.data : null;
 
-  if (session === null) {
-    return {
-      ok: false,
-      code: "unavailable",
-      values,
-      idempotencyKey: idempotencyKey.success ? idempotencyKey.data : null,
-    };
-  }
+  if (session === null) return { ok: false, code: "unavailable", values, idempotencyKey };
 
-  if (!input.success || !idempotencyKey.success) {
+  if (!input.success || idempotencyKey === null) {
+    const rawErrors = input.success ? {} : zodFieldErrors(input.error);
     const fieldErrors: Partial<Record<IntakeField, string>> = {};
-    if (!input.success) {
-      const tree = z.treeifyError(input.error);
-      for (const field of INTAKE_FIELDS) {
-        const error = tree.properties?.[field]?.errors[0];
-        if (error !== undefined) fieldErrors[field] = error;
-      }
+    for (const field of INTAKE_FIELDS) {
+      if (field in rawErrors) fieldErrors[field] = rawErrors[field];
     }
-    return {
-      ok: false,
-      code: "validation",
-      values,
-      idempotencyKey: idempotencyKey.success ? idempotencyKey.data : null,
-      fieldErrors,
-    };
+    return { ok: false, code: "validation", values, idempotencyKey, fieldErrors };
   }
 
-  const created = await createRequest(session, {
-    idempotencyKey: idempotencyKey.data,
-    request: input.data,
-  });
-  if (!created.ok) {
-    return { ok: false, code: created.code, values, idempotencyKey: idempotencyKey.data };
-  }
+  const created = await createRequest(session, { idempotencyKey, request: input.data });
+  if (!created.ok) return { ok: false, code: created.code, values, idempotencyKey };
 
   revalidatePath("/admin");
   return { ok: true, requestId: created.requestId, name: input.data.name };

@@ -46,8 +46,11 @@ void describe("one day's hours", () => {
       openMinute,
       closeMinute,
     ]);
-  const change = async (over: Partial<DayHoursCommandInput["command"]> = {}) =>
-    executeDayHoursCommand(practice.admin, {
+  const change = async (
+    over: Partial<DayHoursCommandInput["command"]> = {},
+    actor = practice.admin,
+  ) =>
+    executeDayHoursCommand(actor, {
       idempotencyKey: randomUUID(),
       command: {
         providerId: morgan,
@@ -161,17 +164,7 @@ void describe("one day's hours", () => {
       ok: false,
       code: "forbidden",
     });
-    const refused = await executeDayHoursCommand(staff, {
-      idempotencyKey: randomUUID(),
-      command: {
-        providerId: morgan,
-        date: DAY,
-        scope: "date",
-        windows: [],
-        expectedVersion: (await day()).version,
-        dryRun: false,
-      },
-    });
+    const refused = await change({ windows: [] }, staff);
     assert.equal("code" in refused && refused.code, "forbidden");
   });
 

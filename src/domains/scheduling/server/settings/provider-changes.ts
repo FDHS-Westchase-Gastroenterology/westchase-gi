@@ -20,9 +20,9 @@ import { idFrom } from "@/platform/medplum/fhir";
 import { dayEnd, dayStart, instantAt } from "@/platform/time/practice-clock";
 import { addDays } from "@/platform/time/week-calendar";
 
-import { find, inUse, preview, providerFacts } from "./change";
+import { find, inUse, preview, providerFacts, reviewHoursChange } from "./change";
 import type { Applied, CommandOf, SettingsState, Settled } from "./change";
-import { conflictsFrom, isExpected, strandedBy } from "./impact";
+import { conflictsFrom, futureConflicts, isExpected, strandedBy } from "./impact";
 import { resolvedWeek, weekRefusal, withWeekFrom } from "./weekly-hours";
 
 type Part = "hoursVersion" | "profileVersion" | "typesVersion" | "version";
@@ -112,12 +112,13 @@ export async function setProviderActive(
   const current = find(practice.providers, command, "profileVersion");
   if ("refuse" in current) return current;
   if (command.kind === "retire_provider") {
-    const from = now.getTime();
-    const visits = await readVisits(reader, { from }, visitsWith([current.id]));
-    const ahead = visits.filter((visit) => isExpected(visit) && Date.parse(visit.endsAt) > from);
-    if (ahead.length > 0) {
-      return inUse({ conflicts: await conflictsFrom(reader, practice, ahead) });
-    }
+    const conflicts = await futureConflicts(
+      reader,
+      practice,
+      now.getTime(),
+      visitsWith([current.id]),
+    );
+    if (conflicts.length > 0) return inUse({ conflicts });
   }
   const active = command.kind === "restore_provider";
   return applyProvider(state, current, { active }, "profileVersion");
@@ -153,8 +154,10 @@ export async function setWeeklyHours(
     practice,
     strandedBy(visits, { before, after: { ...before, rows: hours }, from }),
   );
-  if (command.dryRun) return preview("provider", current.id, current.hoursVersion, { conflicts });
-  if (conflicts.length > 0 && !command.keepBooked) return inUse({ conflicts });
+  const stopped = reviewHoursChange("provider", current.id, current.hoursVersion, command, {
+    conflicts,
+  });
+  if (stopped !== null) return stopped;
   return { ...applyProvider(state, current, { hours }, "hoursVersion"), conflicts };
 }
 

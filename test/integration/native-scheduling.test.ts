@@ -18,14 +18,13 @@ import {
   visitWith,
 } from "../support/practice";
 import type { TestPractice } from "../support/practice";
+import { requireEnv } from "../support/process";
 
 /* The app books visits in its own transaction, so that the request, the receipt and the audit event
    are saved with them. What it leaves on the calendar has to be what Medplum's own operations
    leave, or its `$find` would read the two differently. Only the pinned server has those
    operations: MEDPLUM_TEST_BASE_URL names it. */
-if (process.env.MEDPLUM_TEST_BASE_URL === undefined) {
-  throw new Error("MEDPLUM_TEST_BASE_URL must name the pinned Medplum server");
-}
+requireEnv("MEDPLUM_TEST_BASE_URL must name the pinned Medplum server");
 
 const bundleSchema = z.object({ entry: z.array(z.object({ resource: z.unknown() })).optional() });
 

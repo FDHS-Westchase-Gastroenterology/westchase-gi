@@ -17,6 +17,7 @@ const {
   readRepo,
   section,
   testFileList,
+  testInputScope,
   testRunsByDefault,
 } = require("./workflow-test-helpers.cjs");
 
@@ -52,23 +53,13 @@ const SKIPS = [
   "ui-reference/README.md",
 ];
 
-for (const file of SCANS) {
-  test(`${file} runs React Doctor`, () => {
-    assert.equal(isScanInput(file), true);
-    assert.equal(scopeForFiles(listed("README.md", file), 2).shouldScan, true);
-  });
-}
-
-for (const file of SKIPS) {
-  test(`${file} fast-passes React Doctor`, () => {
-    assert.equal(isScanInput(file), false);
-    assert.equal(scopeForFiles(listed(file), 1).shouldScan, false);
-  });
-}
-
-test("a renamed source file still scans", () => {
-  const files = [{ filename: "docs/old.md", previous_filename: "src/design/ui/old.tsx" }];
-  assert.equal(scopeForFiles(files, 1).shouldScan, true);
+testInputScope({
+  isInput: isScanInput,
+  scopeForFiles,
+  flag: "shouldScan",
+  inputs: SCANS,
+  skips: SKIPS,
+  renamed: { filename: "docs/old.md", previous_filename: "src/design/ui/old.tsx" },
 });
 
 testRunsByDefault({ resolve, flag: "shouldScan" });

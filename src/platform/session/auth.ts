@@ -5,8 +5,8 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { AUTH_READ_DEADLINE_MS } from "@/platform/http/bounded-reads";
+import { readerFor } from "@/platform/medplum/clients";
 import { isOutage, MedplumFailure } from "@/platform/medplum/failure";
-import { readerFor } from "@/platform/medplum/user-client";
 
 import { PortalUnavailableError } from "./availability";
 import { SESSION_COOKIE, sessionCookie } from "./cookies";

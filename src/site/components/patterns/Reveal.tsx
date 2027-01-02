@@ -3,12 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import type { RevealDelay } from "./reveal-delay";
-
 interface RevealProps {
   children: ReactNode;
   className?: string;
-  delay?: RevealDelay;
+  /** Stagger step (clamped to 0–4). */
+  delay?: number;
   variant?: "up" | "fade" | "right";
 }
 
@@ -59,12 +58,14 @@ export function Reveal({
     };
   }, []);
 
+  const clampedDelay = Math.min(4, Math.max(0, Math.trunc(delay)));
+
   return (
     <div
       ref={ref}
       className={`reveal ${shown ? "is-visible" : ""} ${className}`.trim()}
       data-reveal={variant}
-      data-delay={delay || undefined}
+      data-delay={clampedDelay || undefined}
     >
       {children}
     </div>

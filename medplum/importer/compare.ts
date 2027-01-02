@@ -19,7 +19,7 @@ export interface Finding {
 }
 
 /** What the export says about one record: the id it had, and the one it should have now. */
-export interface Expected {
+interface Expected {
   readonly former: string;
   readonly id: string | null;
   readonly facts: JsonObject;

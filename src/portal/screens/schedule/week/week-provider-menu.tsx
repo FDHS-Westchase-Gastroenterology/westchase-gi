@@ -39,7 +39,7 @@ type Mode = "list" | "compare";
 
 function Initials({ initials }: Readonly<{ initials: string }>) {
   return (
-    <Avatar size="sm" aria-hidden="true">
+    <Avatar aria-hidden="true">
       <AvatarFallback>{initials}</AvatarFallback>
     </Avatar>
   );

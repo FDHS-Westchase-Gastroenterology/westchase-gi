@@ -38,6 +38,7 @@ import type { OperatorServer, ResourceOf, StoredResource } from "./server";
 /** The identities a project has all the time. The others are let in for one task. */
 export const STANDING: readonly Identity[] = [...SERVICE_IDENTITIES, ...WORKER_IDENTITIES];
 export const ON_CALL: readonly Identity[] = OPERATOR_IDENTITIES;
+export const ALL_IDENTITIES: readonly Identity[] = [...STANDING, ...ON_CALL];
 
 /** The client people sign in through. It has no secret and no membership, so it is nobody itself. */
 export const PORTAL_CLIENT = "portal";
@@ -81,7 +82,9 @@ class Work {
 
   async create<T extends Resource>(label: string, resource: T): Promise<StoredResource<T>> {
     this.created.push(label);
-    if (this.#isRehearsal) return { ...resource, id: `new ${label}`, meta: { versionId: "new" } };
+    if (this.#isRehearsal) {
+      return { ...resource, id: `new ${label}`, meta: { versionId: "new", lastUpdated: "" } };
+    }
     return this.#server.create(resource);
   }
 
@@ -146,9 +149,12 @@ export async function readDefinitions(
   );
 }
 
+export const wantedDefinitions = () =>
+  new Map(allDefinitions().map((definition) => [definition.url ?? "", definition]));
+
 async function deployDefinitions(server: OperatorServer, work: Work): Promise<void> {
   const found = await readDefinitions(server);
-  const wanted = new Map(allDefinitions().map((definition) => [definition.url ?? "", definition]));
+  const wanted = wantedDefinitions();
   await inBatches([...wanted], async ([url, definition]) =>
     work.keep(url, found.get(url) ?? [], definition),
   );
@@ -264,7 +270,7 @@ async function admit(
   });
 }
 
-export interface Deployment {
+interface Deployment {
   readonly server: OperatorServer;
   readonly projectId: string;
   /** The practice's name, for the record a first deployment makes of it. */

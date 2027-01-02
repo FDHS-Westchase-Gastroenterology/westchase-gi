@@ -359,15 +359,11 @@ export function Header({ locale, dict }: LocaleProps) {
                     </Link>
                   ),
                 )}
-                <a
-                  href={site.links.portal}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between gap-2 rounded-md px-3 py-3 text-lg font-bold hover:bg-[var(--color-mint)]"
-                >
-                  {c.patientPortal}
-                  <ExternalLink className="h-4 w-4 flex-none text-[var(--color-muted-ink)]" />
-                </a>
+                <NavChildLink
+                  child={{ label: c.patientPortal, href: site.links.portal, external: true }}
+                  className="rounded-md px-3 py-3 text-lg font-bold hover:bg-[var(--color-mint)]"
+                  iconClassName="h-4 w-4"
+                />
                 <div className="mt-4 grid gap-3 border-t border-[var(--color-line)] pt-5">
                   <Link
                     href={localePath(locale, "/appointment")}

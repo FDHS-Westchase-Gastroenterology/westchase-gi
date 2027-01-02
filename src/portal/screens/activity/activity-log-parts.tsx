@@ -37,11 +37,10 @@ import type {
   ActivityUrlFilters,
   AppointmentAction,
 } from "@/domains/activity/contract/activity-contracts";
-import { practiceDate } from "@/platform/time/week-calendar";
+import { fullDay, practiceDate } from "@/platform/time/week-calendar";
 
 import { ActivityDateRange } from "./activity-date-range";
 import { ActivityLogRow } from "./activity-log-row";
-import { activityDayBand } from "./activity-model";
 import { hasFilters } from "./activity-reader";
 import type { ActivityReader } from "./activity-reader";
 
@@ -57,6 +56,14 @@ export interface ActivityProvider {
 
 const EVERYTHING = "everything";
 const ANY_PROVIDER = "";
+
+function activityDayBand(iso: string, now: Date): string {
+  const day = practiceDate(iso);
+  const long = fullDay(iso);
+  if (day === practiceDate(now)) return `Today · ${long}`;
+  if (day === practiceDate(now.getTime() - 86_400_000)) return `Yesterday · ${long}`;
+  return long;
+}
 
 /** Rows grouped under their practice-local day, in the order they came. */
 function byDay(rows: readonly ActivityRow[]): { day: string; rows: ActivityRow[] }[] {
@@ -120,7 +127,7 @@ function ProviderMenu({
     <Menu>
       <MenuTrigger className="wgi-activity-pick" data-testid="activity-provider-trigger">
         {provider === undefined ? null : (
-          <Avatar size="sm" aria-hidden="true">
+          <Avatar aria-hidden="true">
             <AvatarFallback>{provider.initials}</AvatarFallback>
           </Avatar>
         )}
@@ -129,7 +136,10 @@ function ProviderMenu({
         </span>
         <ChevronDown width={14} height={14} aria-hidden="true" />
       </MenuTrigger>
-      <MenuContent align="end" className="wgi-activity-popover wgi-activity-menu">
+      <MenuContent
+        align="end"
+        className="wgi-activity-popover max-h-[min(24rem,var(--available-height,24rem))] min-w-60 overflow-y-auto"
+      >
         <MenuRadioGroup
           value={providerId ?? ANY_PROVIDER}
           onValueChange={(value: string) => {
@@ -142,7 +152,7 @@ function ProviderMenu({
           {providers.length > 0 ? <MenuSeparator /> : null}
           {providers.map((candidate) => (
             <MenuRadioItem key={candidate.id} value={candidate.id} closeOnSelect>
-              <Avatar size="sm" aria-hidden="true">
+              <Avatar aria-hidden="true">
                 <AvatarFallback>{candidate.initials}</AvatarFallback>
               </Avatar>
               <span className="truncate">{candidate.name}</span>
@@ -170,9 +180,9 @@ export function ActivityFilterBar({
   const category = filters.categories?.length === 1 ? filters.categories[0] : undefined;
   return (
     <>
-      <div className="wgi-activity-bar">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <ToggleGroup
-          className="wgi-activity-chips"
+          className="flex flex-wrap gap-2"
           aria-label="What changed"
           data-testid="activity-categories"
           value={filters.categories === undefined ? [EVERYTHING] : [...filters.categories]}
@@ -195,7 +205,7 @@ export function ActivityFilterBar({
             </Toggle>
           ))}
         </ToggleGroup>
-        <div className="wgi-activity-picks">
+        <div className="flex gap-2">
           <ProviderMenu
             providers={providers}
             providerId={filters.providerId}
@@ -217,7 +227,7 @@ export function ActivityFilterBar({
       {category === "appointments" ? (
         <ToggleGroup
           multiple
-          className="wgi-activity-chips wgi-activity-actions"
+          className="wgi-activity-actions flex flex-wrap gap-2"
           aria-label="Appointment changes"
           data-testid="activity-actions"
           value={[...(filters.appointmentActions ?? [])]}
@@ -257,13 +267,20 @@ function ActivityNotice({
   action?: Readonly<{ label: string; testId?: string; onClick: () => void }>;
 }>) {
   return (
-    <Empty className={cn("wgi-activity-empty", className)} data-testid={testId}>
+    <Empty className={cn("px-6 py-14", className)} data-testid={testId}>
       <EmptyHeader>
-        <EmptyMedia variant="icon" className="wgi-activity-empty-disc" aria-hidden="true">
+        <EmptyMedia
+          className="grid size-12 place-items-center rounded-full bg-slate-100 text-navy-800"
+          aria-hidden="true"
+        >
           <Icon width={22} height={22} />
         </EmptyMedia>
-        <EmptyTitle className="wgi-activity-empty-title">{title}</EmptyTitle>
-        <EmptyDescription className="wgi-activity-empty-text">{text}</EmptyDescription>
+        <EmptyTitle className="font-[family-name:var(--font-body),Arial,sans-serif] text-[1.125rem] font-bold tracking-normal text-wgi-name">
+          {title}
+        </EmptyTitle>
+        <EmptyDescription className="max-w-[44ch] text-[0.9375rem] leading-[1.45] text-wgi-muted">
+          {text}
+        </EmptyDescription>
       </EmptyHeader>
       {action === undefined ? null : (
         <EmptyContent>
@@ -284,7 +301,7 @@ function ActivityNotice({
 
 const FIRST_DAY_NOTICE = {
   testId: "activity-empty-first",
-  className: "wgi-activity-first",
+  className: "min-h-[36rem] rounded-none border-t border-wgi-rule",
   icon: Activity,
   title: "The log fills in as your team works",
   text: "Bookings, calls, check-ins, hours and settings changes appear here as they happen, newest first, with the person who made each one.",
@@ -311,7 +328,7 @@ function ActivityDays({
       {byDay(log.rows).map((group) => (
         <section
           key={group.day}
-          className="wgi-activity-day"
+          className="border-t border-wgi-rule first:border-t-0"
           aria-labelledby={`activity-day-${group.day}`}
         >
           <h2 id={`activity-day-${group.day}`} className="wgi-activity-band">
@@ -319,21 +336,29 @@ function ActivityDays({
           </h2>
           <ol>
             {group.rows.map((row) => (
-              <ActivityLogRow key={`${row.source}:${row.id}`} row={row} now={at} />
+              <ActivityLogRow key={row.id} row={row} />
             ))}
           </ol>
         </section>
       ))}
       {firstDay ? <ActivityNotice {...FIRST_DAY_NOTICE} /> : null}
       {cursor === null && !firstDay ? (
-        <p className="wgi-activity-end">That is everything the log holds for this view.</p>
+        <p className="flex justify-center border-t border-wgi-rule px-5 pt-4 pb-5 text-[0.875rem] text-wgi-muted">
+          That is everything the log holds for this view.
+        </p>
       ) : null}
       {cursor === null ? null : (
-        <div ref={sentinel} className="wgi-activity-more">
+        <div
+          ref={sentinel}
+          className="flex justify-center border-t border-wgi-rule px-5 pt-4 pb-5 text-[0.875rem] text-wgi-muted"
+        >
           {log.moreFailed ? (
             <p data-testid="activity-more-error">
               The next changes could not be loaded.{" "}
-              <PlainButton className="wgi-activity-clear" onClick={onMore}>
+              <PlainButton
+                className="cursor-pointer font-bold text-navy-800 underline underline-offset-[2px]"
+                onClick={onMore}
+              >
                 Try again
               </PlainButton>
             </p>
@@ -360,10 +385,10 @@ export function ActivityHiddenLine({
   onClear,
 }: Readonly<{ hidden: number; onClear: () => void }>) {
   return (
-    <p className="wgi-activity-hidden" data-testid="activity-hidden">
+    <p className="text-[0.875rem] text-wgi-muted" data-testid="activity-hidden">
       {hidden.toLocaleString("en-US")} hidden by these filters ·{" "}
       <PlainButton
-        className="wgi-activity-clear"
+        className="cursor-pointer font-bold text-navy-800 underline underline-offset-[2px]"
         data-testid="activity-clear-all"
         onClick={onClear}
       >

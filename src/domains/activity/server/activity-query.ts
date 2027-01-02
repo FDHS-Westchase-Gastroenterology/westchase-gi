@@ -3,7 +3,6 @@ import "server-only";
 import type {
   ActivityCursor,
   ActivityFilters,
-  ActivityRow,
 } from "@/domains/activity/contract/activity-contracts";
 import { asJsonString } from "@/platform/json";
 import { SYSTEM } from "@/platform/medplum/names";
@@ -12,7 +11,7 @@ import type { FhirReader, SearchParams } from "@/platform/medplum/search";
 import { nameKey, startsWords } from "@/platform/text/search-key";
 import { dayEnd, dayStart } from "@/platform/time/practice-clock";
 
-import type { Names } from "./activity-rows";
+import type { Names, PreparedRow } from "./activity-rows";
 import { fromAuditEvent } from "./business-event";
 import type { BusinessEvent } from "./business-event";
 import { categoryOf, codesFor, SIGN_IN, wordsFor } from "./listed-actions";
@@ -283,25 +282,5 @@ export async function conditionsFor(
 }
 
 /** Whether every word typed starts a word of what a row says. */
-export function rowHas(
-  row: ActivityRow,
-  { action, undid }: BusinessEvent,
-  words: readonly string[],
-): boolean {
-  if (words.length === 0) return true;
-  const said = [
-    wordsFor(action),
-    undid === null ? null : wordsFor(undid),
-    row.actorName,
-    row.actorEmail,
-    row.patientName,
-    row.requestName,
-    row.providerName,
-    row.priorProviderName,
-    row.locationName,
-    row.appointmentTypeName,
-    row.subjectStaffName,
-    row.recipientEmail,
-  ];
-  return startsWords(searchKey(said.filter((text) => text !== null).join(" ")), words);
-}
+export const rowHas = (prepared: PreparedRow, words: readonly string[]): boolean =>
+  words.length === 0 || startsWords(searchKey(prepared.searchText), words);

@@ -6,9 +6,9 @@ import { localePath } from "@/domains/practice/site";
 import { PageHero } from "@/site/components/patterns/PageHero";
 import { Reveal } from "@/site/components/patterns/Reveal";
 import { TextBand } from "@/site/components/patterns/TextBand";
+import { conditions, procedures } from "@/site/content/lists";
 import { metadataFor, readPage } from "@/site/content/localized-page";
 import type { PageProps } from "@/site/content/localized-page";
-import { conditions, procedures } from "@/site/content/services";
 
 export const generateMetadata = metadataFor("/services", "services");
 

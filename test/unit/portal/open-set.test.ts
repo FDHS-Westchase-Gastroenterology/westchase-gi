@@ -3,12 +3,10 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
 import type { RequestCommand } from "@/domains/requests/contract/command";
-import { readHomeLine } from "@/domains/requests/server/home-line-for";
-import { readHomeList } from "@/domains/requests/server/home-list";
-import { SYSTEM } from "@/platform/medplum/names";
+import { readHomeLine, readHomeList } from "@/domains/requests/server/home-list";
 import type { FhirReader } from "@/platform/medplum/search";
 
-import { failing, startMedplum } from "../../support/medplum";
+import { auditEvents, failing, startMedplum } from "../../support/medplum";
 import type { TestMedplum, TestStaff } from "../../support/medplum";
 import { decideRequest, NOT_ACTIONABLE, takeRequest } from "../../support/requests";
 
@@ -27,8 +25,7 @@ const home = async (linked?: string, now = new Date()) =>
 
 /** What the evidence says was looked at, and how much of it. */
 async function looks() {
-  const events = await medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|access` });
-  return events
+  return (await auditEvents(medplum, "access"))
     .map((event) => {
       const count = event.extension?.find(({ url }) => url.endsWith("/result-count"));
       const about = event.entity?.at(0)?.what?.reference ?? "";
@@ -82,7 +79,7 @@ void describe("Home's list", () => {
     await takeRequest(robin, "Fresh Example");
     assert.equal((await home()).lines?.length, 1);
     assert.deepEqual(await looks(), ["requests.list 1"]);
-    const evidence = await medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|access` });
+    const evidence = await auditEvents(medplum, "access");
     assert.ok(!JSON.stringify(evidence).includes("Fresh Example"));
 
     medplum.interfere(
@@ -126,6 +123,25 @@ void describe("Home's list", () => {
         [open, "new"],
         [closed, "closed"],
       ],
+    );
+    // An invalid or missing linked id never breaks the list.
+    assert.deepEqual(
+      (await home("not-a-uuid")).lines?.map(({ id }) => id),
+      [open],
+    );
+    assert.deepEqual(
+      (await home(randomUUID())).lines?.map(({ id }) => id),
+      [open],
+    );
+  });
+
+  void it("still loads open rows when staff names cannot be looked up", async () => {
+    const id = await takeRequest(robin, "No Staff Example");
+    medplum.interfere(failing(({ url }) => url.includes("/Practitioner")));
+    const { lines } = await home();
+    assert.deepEqual(
+      lines?.map((line) => [line.id, line.actorName]),
+      [[id, "Unknown staff"]],
     );
   });
 });

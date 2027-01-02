@@ -46,14 +46,7 @@ export const receiptName = ({ family, actor, key }: CommandScope): string =>
     .update(["", setting("APP_ENV") ?? "local", PRACTICE, actor, family, key].join("\0"))
     .digest("hex");
 
-/* A person cannot type this character into a field that is stored, so no text of theirs is ever
-   taken for a version. */
-const VERSION_PREFIX = "\u0000version:";
 const ID_MARK = "$id";
-const VERSION_MARK = "$version";
-
-/** Stands in an answer for the version a record gets from this commit. */
-export const versionOf = (reference: string) => `${VERSION_PREFIX}${reference}`;
 
 const isLocalReference = (text: string) => /^[A-Z][A-Za-z]+\/[A-Za-z0-9.-]{1,64}$/u.test(text);
 
@@ -73,9 +66,7 @@ function withMarks(
   };
   const mark = (value: Json): Json => {
     if (typeof value === "string") {
-      if (isLocal(value) && owns(value)) return { [ID_MARK]: indexOf(value) };
-      if (!value.startsWith(VERSION_PREFIX)) return value;
-      return { [VERSION_MARK]: indexOf(value.slice(VERSION_PREFIX.length)) };
+      return isLocal(value) && owns(value) ? { [ID_MARK]: indexOf(value) } : value;
     }
     if (Array.isArray(value)) return value.map((member: Json) => mark(member));
     if (!isObject(value)) return value;
@@ -84,20 +75,16 @@ function withMarks(
   return { answer: mark(answer), references };
 }
 
-type Resolve = (reference: string) => { readonly id: string; readonly versionId: string | null };
-
-function withoutMarks(answer: Json, references: readonly string[], resolve: Resolve): Json {
+function withoutMarks(
+  answer: Json,
+  references: readonly string[],
+  resolveId: (reference: string) => string,
+): Json {
   const unmark = (value: Json): Json => {
     if (Array.isArray(value)) return value.map((member: Json) => unmark(member));
     if (!isObject(value)) return value;
-    for (const name of [ID_MARK, VERSION_MARK]) {
-      const index = value[name];
-      if (typeof index !== "number") continue;
-      const resolved = resolve(references[index] ?? "");
-      if (name === ID_MARK) return resolved.id;
-      if (resolved.versionId === null) throw new MedplumFailure("integrity");
-      return resolved.versionId;
-    }
+    const index = value[ID_MARK];
+    if (typeof index === "number") return resolveId(references[index] ?? "");
     return Object.fromEntries(
       Object.entries(value).map(([name, member]) => [name, unmark(member)]),
     );
@@ -220,35 +207,20 @@ export function fromReceipt(receipt: Stored<Basic>): Receipt {
   };
 }
 
-/** The answer a command that just committed gives, with the ids and versions it was given. */
+/** The answer a command that just committed gives, with the ids it was given. */
 export function answerOf(answer: Json, committed: Committed): Json {
   const marked = withMarks(answer, (reference) => committed.has(reference));
   return withoutMarks(marked.answer, marked.references, (reference) => {
     const record = committed.get(reference);
-    if (record !== undefined) return { id: record.id, versionId: record.versionId };
+    if (record !== undefined) return record.id;
     if (!isLocalReference(reference)) throw new MedplumFailure("integrity");
-    return { id: reference.split("/")[1], versionId: null };
+    return reference.split("/")[1];
   });
 }
 
-export const versionedReferences = ({ answer, answerReferences }: Receipt): readonly string[] => {
-  const wanted = new Set<string>();
-  const visit = (value: Json): void => {
-    if (Array.isArray(value)) {
-      for (const member of value as readonly Json[]) visit(member);
-    } else if (isObject(value)) {
-      const index = value[VERSION_MARK];
-      if (typeof index === "number") wanted.add(answerReferences[index] ?? "");
-      for (const member of Object.values(value)) visit(member);
-    }
-  };
-  visit(answer);
-  return [...wanted];
-};
-
-/** The answer a receipt recorded, given the version each record got from that same change. */
-export const recordedAnswer = (receipt: Receipt, versions: ReadonlyMap<string, string>): Json =>
+/** The answer a receipt recorded, with its resolved record ids. */
+export const recordedAnswer = (receipt: Receipt): Json =>
   withoutMarks(receipt.answer, receipt.answerReferences, (reference) => {
     if (!isLocalReference(reference)) throw new MedplumFailure("integrity");
-    return { id: reference.split("/")[1], versionId: versions.get(reference) ?? null };
+    return reference.split("/")[1];
   });

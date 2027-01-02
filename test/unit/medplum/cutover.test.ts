@@ -141,17 +141,20 @@ void describe("the portal after the move", () => {
     const filters = { categories: ["appointments" as const] };
     const log = await readActivity(admin, { filters, cursor: null }, reader);
     assert.ok(log.ok);
+    const nurseName = FORMER.rows("staff_profiles").find(
+      (row) => row.email === NURSE,
+    )?.display_name;
     assert.deepEqual(
-      log.rows.map(({ action, actorEmail, patientName }) => [action, actorEmail, patientName]),
+      log.rows.map(({ icon, via, actor, bold }) => [icon, via, actor, bold[0]]),
       [
-        ["book", NURSE, ANA.name],
-        ["cancel", NURSE, "Hector Muestra"],
-        ["book", NURSE, "Hector Muestra"],
-        ["undo", NURSE, "Hector Muestra"],
-        ["cancel", NURSE, "Hector Muestra"],
-        ["book", NURSE, "Hector Muestra"],
-        ["reschedule", NURSE, ANA.name],
-        ["book", NURSE, ANA.name],
+        ["booked", null, nurseName, ANA.name],
+        ["cancelled", null, nurseName, "Hector Muestra"],
+        ["booked", null, nurseName, "Hector Muestra"],
+        ["cancelled", "undo", nurseName, "Hector Muestra"],
+        ["cancelled", null, nurseName, "Hector Muestra"],
+        ["booked", null, nurseName, "Hector Muestra"],
+        ["moved", null, nurseName, ANA.name],
+        ["booked", null, nurseName, ANA.name],
       ],
     );
   });

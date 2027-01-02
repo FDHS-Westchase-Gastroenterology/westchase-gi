@@ -2,7 +2,6 @@
 
 import { startTransition, useId, useRef, useState } from "react";
 
-import { useAsyncOptions } from "@/design/async-options";
 import { Plus, Search, User } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import {
@@ -13,6 +12,7 @@ import {
   ComboboxList,
   ComboboxStatus,
 } from "@/design/ui/combobox";
+import { useAsyncOptions } from "@/design/ui/controllers";
 import { findSchedulePeople } from "@/domains/patients/actions";
 import type { SchedulePeopleOutcome } from "@/domains/patients/actions";
 import type { FoundPerson } from "@/domains/patients/contract";
@@ -28,7 +28,6 @@ import {
 } from "./schedule-search-model";
 
 import "@/portal/screens/schedule/schedule.css";
-import "@/portal/parts/shell/header-commands.css";
 
 /* The Schedule's search (issue #356), in the toolbar on Day, Week and
    Month; / focuses it. From the second character it lists the people
@@ -198,8 +197,12 @@ export function ScheduleSearch() {
       </ComboboxStatus>
       <ComboboxContent anchor={`[data-schedule-search="${fieldId}"]`} className="wgi-people-popup">
         {view.firstDay ? (
-          <FirstDay
-            onAdd={(event) => {
+          <SearchEmpty
+            className="wgi-people-first"
+            title="No patients yet"
+            lead="People appear here once a request comes in from the website or someone is booked on the schedule. Search finds them by name or phone number."
+            action="Add request…"
+            onAction={(event) => {
               start("", event);
             }}
           />
@@ -228,20 +231,38 @@ function Results({
       <p className="wgi-people-head" aria-hidden="true">
         Patients · {current || people.length > 0 ? total : "…"}
       </p>
-      <ComboboxList className="wgi-people-list" aria-label="Patients">
+      <ComboboxList
+        className="flex max-h-[min(24rem,calc(var(--available-height)-6rem))] flex-col gap-[2px] px-1.5 pt-0 pb-1.5"
+        aria-label="Patients"
+      >
         {people.map((person) => (
           <PersonRow key={`${person.kind}:${person.id}`} person={person} query={term} />
         ))}
       </ComboboxList>
-      {!current && people.length === 0 ? <p className="wgi-people-quiet">{SEARCHING}</p> : null}
+      {!current && people.length === 0 ? (
+        <p className="px-4 pt-2 pb-3.5 text-[0.875rem] text-wgi-muted">{SEARCHING}</p>
+      ) : null}
       {failed ? (
-        <p className="wgi-people-quiet" role="alert">
+        <p className="px-4 pt-2 pb-3.5 text-[0.875rem] text-wgi-muted" role="alert">
           Patients couldn&apos;t be searched. Try again.
         </p>
       ) : null}
-      {nobody ? <NoMatch query={term} onStart={onStart} /> : null}
+      {nobody ? (
+        <SearchEmpty
+          className="wgi-people-none"
+          title="Not in the portal yet?"
+          lead={startOffer(term).lead}
+          action={startOffer(term).action}
+          primary
+          redact
+          onAction={onStart}
+        />
+      ) : null}
       {people.length > 0 || nobody ? (
-        <p className="wgi-people-foot" aria-hidden="true">
+        <p
+          className="flex gap-4 border-t border-wgi-rule px-4 py-2.5 text-[0.75rem] text-wgi-muted"
+          aria-hidden="true"
+        >
           {nobody ? (
             <span>Return to start the request</span>
           ) : (
@@ -260,10 +281,14 @@ function PersonRow({ person, query }: Readonly<{ person: FoundPerson; query: str
   const line = standingLine(person.status);
   return (
     <ComboboxItem<FoundPerson> value={person} className="wgi-people-row">
-      <span className="wgi-people-avatar" data-kind={person.kind} aria-hidden="true">
+      <span
+        className="grid size-8 flex-none place-items-center rounded-full bg-(--wgi-track) text-wgi-muted"
+        data-kind={person.kind}
+        aria-hidden="true"
+      >
         <User width={15} height={15} />
       </span>
-      <span className="wgi-people-who">
+      <span className="flex min-w-0 flex-1 flex-col gap-px">
         <span className="wgi-people-name" data-ui-redact="patient-name">
           {nameParts(person.name, query).map((part, index) =>
             part.matched ? <b key={index}>{part.text}</b> : <span key={index}>{part.text}</span>,
@@ -274,7 +299,10 @@ function PersonRow({ person, query }: Readonly<{ person: FoundPerson; query: str
         </span>
       </span>
       {person.phone === null ? null : (
-        <span className="wgi-people-phone" data-ui-redact="patient-contact">
+        <span
+          className="flex-none text-[0.8125rem] text-wgi-muted tabular-nums"
+          data-ui-redact="patient-contact"
+        >
           {formatPhoneForDisplay(person.phone)}
         </span>
       )}
@@ -282,47 +310,43 @@ function PersonRow({ person, query }: Readonly<{ person: FoundPerson; query: str
   );
 }
 
-function NoMatch({ query, onStart }: Readonly<{ query: string; onStart: (event: Event) => void }>) {
-  const offer = startOffer(query);
+function SearchEmpty({
+  className,
+  title,
+  lead,
+  action,
+  primary = false,
+  redact = false,
+  onAction,
+}: Readonly<{
+  className: string;
+  title: string;
+  lead: string;
+  action: string;
+  primary?: boolean;
+  redact?: boolean;
+  onAction: (event: Event) => void;
+}>) {
   return (
-    <div className="wgi-people-none">
-      <p className="wgi-people-title">Not in the portal yet?</p>
-      <p className="wgi-people-lead" data-ui-redact="patient-name">
-        {offer.lead}
+    <div className={className}>
+      <p className="font-bold text-wgi-name">{title}</p>
+      <p
+        className="mt-0 mb-2.5 text-[0.875rem] leading-[1.35] text-wgi-muted"
+        data-ui-redact={redact ? "patient-name" : undefined}
+      >
+        {lead}
       </p>
       <Button
         type="button"
         variant="outline"
-        className="wgi-cmd wgi-cmd-primary wgi-people-start"
-        data-ui-redact="patient-name"
+        className={`wgi-cmd ${primary ? "wgi-cmd-primary " : ""}wgi-people-start`}
+        data-ui-redact={redact ? "patient-name" : undefined}
         onClick={(event) => {
-          onStart(event.nativeEvent);
+          onAction(event.nativeEvent);
         }}
       >
-        <Plus width={16} height={16} aria-hidden="true" />
-        {offer.action}
-      </Button>
-    </div>
-  );
-}
-
-function FirstDay({ onAdd }: Readonly<{ onAdd: (event: Event) => void }>) {
-  return (
-    <div className="wgi-people-first">
-      <p className="wgi-people-title">No patients yet</p>
-      <p className="wgi-people-lead">
-        People appear here once a request comes in from the website or someone is booked on the
-        schedule. Search finds them by name or phone number.
-      </p>
-      <Button
-        type="button"
-        variant="outline"
-        className="wgi-cmd wgi-people-start"
-        onClick={(event) => {
-          onAdd(event.nativeEvent);
-        }}
-      >
-        Add request…
+        {primary ? <Plus width={16} height={16} aria-hidden="true" /> : null}
+        {action}
       </Button>
     </div>
   );

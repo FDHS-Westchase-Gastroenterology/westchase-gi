@@ -71,18 +71,22 @@ function PreviewDetail({ preview }: Readonly<{ preview: DayPreview }>) {
   return (
     <>
       <PopoverArrow />
-      <header className="wgi-day-preview-head">
-        <PopoverTitle className="wgi-day-preview-title">{preview.heading}</PopoverTitle>
-        <p className="wgi-day-preview-summary">{preview.summary}</p>
+      <header className="flex flex-col gap-[3px] pb-3">
+        <PopoverTitle className="m-0 font-[inherit] text-[0.9375rem] leading-[1.12] font-bold text-wgi-name">
+          {preview.heading}
+        </PopoverTitle>
+        <p className="text-[0.8125rem] text-wgi-muted">{preview.summary}</p>
       </header>
       <ul>
         {preview.providers.map((provider) => (
-          <li key={provider.id} className="wgi-day-preview-provider">
-            <div className="wgi-day-preview-line">
-              <p className="wgi-day-preview-who">
-                <span className="wgi-day-preview-name">{provider.name}</span>
+          <li key={provider.id} className="flex flex-col gap-1 border-t border-wgi-rule py-[10px]">
+            <div className="flex items-center justify-between gap-2">
+              <p className="flex min-w-0 items-baseline gap-1.5">
+                <span className="text-[0.8125rem] font-semibold whitespace-nowrap text-wgi-name">
+                  {provider.name}
+                </span>
                 {provider.locations === "" ? null : (
-                  <span className="wgi-day-preview-where">{provider.locations}</span>
+                  <span className="text-[0.75rem] text-wgi-label">{provider.locations}</span>
                 )}
               </p>
               <span className="wgi-day-preview-status" data-full={provider.full || undefined}>
@@ -90,7 +94,7 @@ function PreviewDetail({ preview }: Readonly<{ preview: DayPreview }>) {
               </span>
             </div>
             {provider.times === "" ? null : (
-              <p className="wgi-day-preview-times">{provider.times}</p>
+              <p className="text-[0.8125rem] text-slate-800">{provider.times}</p>
             )}
           </li>
         ))}
@@ -124,8 +128,12 @@ function CellBody({ cell, narrow }: Readonly<{ cell: ScheduleCell; narrow: boole
           </span>
         )
       ) : null}
-      {cell.kind === "past" ? <span className="wgi-day-note">{cell.text}</span> : null}
-      {cell.kind === "closed" && !narrow ? <span className="wgi-day-note">Closed</span> : null}
+      {cell.kind === "past" ? (
+        <span className="text-[0.8125rem] text-wgi-muted">{cell.text}</span>
+      ) : null}
+      {cell.kind === "closed" && !narrow ? (
+        <span className="text-[0.8125rem] text-wgi-muted">Closed</span>
+      ) : null}
     </>
   );
 }
@@ -233,7 +241,7 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
       <div className="wgi-schedule-surface" style={columns}>
         <Calendar
           controller={calendar}
-          className="wgi-schedule-month"
+          className="w-auto bg-none p-0"
           showOutsideDays={false}
           today={today}
           month={view.month}
@@ -289,7 +297,7 @@ export function ScheduleMonthView({ view }: Readonly<{ view: ScheduleMonth }>) {
         }}
       >
         <PopoverContent<DayPreview>
-          className="wgi-day-preview"
+          className="box-border w-[17.5rem] max-w-[calc(100vw-1.5rem)] rounded-[12px] bg-white px-4 pt-[14px] pb-1 shadow-[0_10px_14px_rgb(17_43_64/32%),0_1px_1px_rgb(17_43_64/12%)]"
           paint="card"
           side="right"
           sideOffset={10}

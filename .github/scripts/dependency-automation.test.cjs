@@ -16,6 +16,7 @@ const {
   evaluateGate,
   mergeNextDependabot,
 } = require("./dependency-automation.cjs");
+const { readRepo } = require("./workflow-test-helpers.cjs");
 
 const REPOSITORY = "owner/repo";
 const HEAD_CHECKS = Object.keys(PR_CHECK_WORKFLOWS);
@@ -525,7 +526,7 @@ test("a blocked head merges on a later run, once GitHub itself unblocks it", asy
 });
 
 test("the only status the controller can post is its own failure", () => {
-  const source = fs.readFileSync(path.join(__dirname, "dependency-automation.cjs"), "utf8");
+  const source = readRepo(".github/scripts/dependency-automation.cjs");
   const posts = source.split("createCommitStatus(").slice(1);
   assert.equal(posts.length, 1);
   assert.match(posts[0].slice(0, 300), /state: "failure",\s+context: STATUS_CONTEXT,/);
@@ -839,18 +840,17 @@ test("the privileged controller runs only trusted main code", () => {
 });
 
 test("React Doctor stays advisory and runs the version package-lock.json pins", () => {
-  const read = (...file) => fs.readFileSync(path.join(__dirname, "..", ...file), "utf8");
-  const workflow = read("workflows", "react-doctor.yml");
+  const workflow = readRepo(".github/workflows/react-doctor.yml");
   assert.match(workflow, /^ {10}blocking: none$/m);
   assert.match(workflow, /^ {10}version: \$\{\{ steps\.locked\.outputs\.version \}\}$/m);
   assert.match(workflow, /jq -er '\.packages\["node_modules\/react-doctor"\]\.version'/);
-  const lock = JSON.parse(read("..", "package-lock.json"));
+  const lock = JSON.parse(readRepo("package-lock.json"));
   assert.match(lock.packages["node_modules/react-doctor"].version, /^\d+\.\d+\.\d+$/);
-  assert.doesNotMatch(read("..", "scripts", "gates.mjs"), /react-doctor@/);
+  assert.doesNotMatch(readRepo("scripts/gates.mjs"), /react-doctor@/);
 });
 
 test("weekly updates arrive as two minor/patch groups, with only React majors grouped", () => {
-  const config = fs.readFileSync(path.join(__dirname, "..", "dependabot.yml"), "utf8");
+  const config = readRepo(".github/dependabot.yml");
   assert.match(config, /^ {4}schedule:\n {6}interval: weekly$/m);
   assert.match(config, /^ {4}open-pull-requests-limit: 4$/m);
 
@@ -898,19 +898,18 @@ test("weekly updates arrive as two minor/patch groups, with only React majors gr
 });
 
 test("the retired Codex review leaves nothing behind", () => {
-  const root = path.join(__dirname, "..");
-  assert.equal(fs.existsSync(path.join(root, "codex")), false);
+  assert.equal(fs.existsSync(path.join(__dirname, "..", "codex")), false);
   const sources = [
     ...Object.values(workflows),
-    fs.readFileSync(path.join(__dirname, "dependency-automation.cjs"), "utf8"),
-    fs.readFileSync(path.join(__dirname, "production-verification.cjs"), "utf8"),
-    fs.readFileSync(path.join(root, "..", "CONTRIBUTING.md"), "utf8"),
+    readRepo(".github/scripts/dependency-automation.cjs"),
+    readRepo(".github/scripts/production-verification.cjs"),
+    readRepo("CONTRIBUTING.md"),
   ].join("\n");
   assert.doesNotMatch(sources, /codex-review|\.github\/codex|codex-action|dependabot-sop/i);
 });
 
 test("package manifests do not request a human code owner", () => {
-  const codeowners = fs.readFileSync(path.join(__dirname, "..", "CODEOWNERS"), "utf8");
+  const codeowners = readRepo(".github/CODEOWNERS");
   assert.match(codeowners, /^\/package\.json\s*$/m);
   assert.match(codeowners, /^\/package-lock\.json\s*$/m);
 });

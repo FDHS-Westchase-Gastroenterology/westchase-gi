@@ -6,13 +6,11 @@ import { readPatientBilling } from "@/domains/billing/server/reads";
 import { executeClinicalCommand } from "@/domains/clinical/server/commands";
 import { listClinicalRecords, readClinicalRecord } from "@/domains/clinical/server/reads";
 import { executePatientCommand } from "@/domains/patients/server/commands";
-import { findPeople } from "@/domains/patients/server/find-people";
-import { readPatient, searchPatients } from "@/domains/patients/server/reads";
+import { findPeople, readPatient, searchPatients } from "@/domains/patients/server/reads";
 import { addNote, executeRequestCommand } from "@/domains/requests/server/commands";
 import { readHomeList } from "@/domains/requests/server/home-list";
-import { processIntake } from "@/domains/requests/server/intake";
+import { createRequest, processIntake } from "@/domains/requests/server/intake";
 import { readFullRecord } from "@/domains/requests/server/record-reads";
-import { createRequest } from "@/domains/requests/server/staff-request";
 import { readRequestWorklist } from "@/domains/requests/server/worklist";
 import { readAppointment } from "@/domains/scheduling/server/visits/visit-read";
 
@@ -80,7 +78,7 @@ export async function settle(practice: TestPractice) {
   return { requestId: request.id, patientId, visitId, recordId: record.id, booking };
 }
 
-export type Settled = Awaited<ReturnType<typeof settle>>;
+type Settled = Awaited<ReturnType<typeof settle>>;
 
 /** Every way the words go in, in an order in which each works. */
 export function changes(

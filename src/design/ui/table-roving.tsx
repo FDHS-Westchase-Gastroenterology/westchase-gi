@@ -1,27 +1,88 @@
 "use client";
 
+import { createChange, createRovingFocus, definePrimitive, elements } from "@ui-sdk/core";
+import type { ChangeDetails } from "@ui-sdk/core";
 import { createParts } from "@ui-sdk/react/primitive";
 import type { ComponentProps } from "react";
 
-import { rovingRows } from "./roving-rows";
 import { TableBody, TableRow } from "./table";
 
-/*
- * Roving rows for ui/table (issue #360): a body whose rows hold one active
- * row, with that row's control the body's single tab stop. The pattern is
- * the WAI-ARIA roving tabindex of a listbox or grid, kept on a real table
- * so the column heads still label the cells. The Home Print sheet's rows
- * are the first consumer (print-sheet-body.tsx).
- *
- * ArrowUp and ArrowDown move focus and the active row one step, Home and
- * End to the ends, past a row that is `leaving`; a pointer press or a
- * focused control makes its row active. The consumer holds the active id,
- * so keys outside the body may move it too. TableRovingControl is a row's
- * control (a checkbox, a link), given as its `render`.
- *
- * ui/table stays server-safe; this module is the client half. No paint:
- * the active row carries `data-highlighted`, and the consumer draws it.
- */
+/* Roving-tabindex rows for ui/table (client half; ui/table stays server-safe). */
+
+interface RovingRowsOptions {
+  readonly activeRow: string | null;
+  readonly onActiveRowChange?: (
+    id: string,
+    details: ChangeDetails<"list-navigation" | "item-press">,
+  ) => void;
+}
+
+interface RovingRowsState {
+  readonly activeRow: string | null;
+  readonly focused: string | null;
+}
+
+const rovingRows = definePrimitive({
+  name: "roving-rows",
+  options: { activeRow: "value", onActiveRowChange: "callback" },
+  controlled: ["activeRow"],
+  state: ({ activeRow }: RovingRowsOptions): RovingRowsState => ({ activeRow, focused: activeRow }),
+  sync: ({ activeRow }) => ({ activeRow, focused: activeRow }),
+  api: (context) => {
+    const change = createChange(context);
+    let shown = context.store.get().activeRow;
+    context.onDestroy(
+      context.store.subscribe(() => {
+        const { activeRow } = context.store.get();
+        if (activeRow === shown) return;
+        shown = activeRow;
+        elements(context, "row")
+          .find(({ key }) => key === activeRow)
+          ?.el.scrollIntoView({ block: "nearest" });
+      }),
+    );
+    return {
+      activate(id: string, reason: "list-navigation" | "item-press", event?: Event) {
+        if (id !== context.store.get().activeRow) change("activeRow", id, { reason, event });
+      },
+      roving: createRovingFocus<RovingRowsState, { leaving?: boolean }>(context, {
+        slot: "control",
+        key: "focused",
+        focusable: (item) => item.props.leaving !== true,
+      }),
+    };
+  },
+  slots: (slot) => ({
+    root: slot({}),
+    row: slot<{ value: string; leaving?: boolean }>({
+      props: { value: "string", leaving: "boolean" },
+      attrs: (state, { key, props }) => ({
+        "data-highlighted": state.activeRow === key && props.leaving !== true ? "" : undefined,
+      }),
+      on: {
+        focusin: (_event, { api, key }) => {
+          api.activate(key, "list-navigation");
+        },
+        pointerdown: (event, { api, key }) => {
+          api.activate(key, "item-press", event);
+        },
+      },
+    }),
+    control: slot<{ value?: string; leaving?: boolean }>({
+      props: {
+        value: { kind: "string", from: "row" },
+        leaving: { kind: "boolean", from: "row" },
+      },
+      attrs: (state, part) => ({ tabindex: part.api.roving.tabIndex(state, part) }),
+      on: {
+        keydown: (event, { api, el }) => {
+          if (el !== undefined && !event.shiftKey) api.roving.keydown(event, el);
+        },
+      },
+      bind: (el, part) => part.api.roving.bind(el, part),
+    }),
+  }),
+});
 
 const {
   Root: Body,

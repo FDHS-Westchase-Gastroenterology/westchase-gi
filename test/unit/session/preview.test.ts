@@ -4,10 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
 
-import { medplumBaseUrl, setting } from "@/platform/medplum/settings";
+import { localFixturesEnabled, medplumBaseUrl, setting } from "@/platform/medplum/settings";
 import { isVercelPreview } from "@/platform/preview/environment";
 import { SESSION_COOKIE } from "@/platform/session/cookies";
-import { localFixturesEnabled } from "@/platform/session/dev-sign-in";
 import { memoryTable } from "@/platform/store/memory-table";
 
 import { browser, forgetBrowser } from "../../support/browser";

@@ -3,6 +3,7 @@
    filters and server callers read the same definitions. */
 
 import type { RequestLocation } from "@/domains/practice/request-locations";
+import { DAY_MS, MINUTE_MS } from "@/platform/time/practice-clock";
 import { practiceInstant } from "@/platform/time/time";
 import { addDays, monthDay, practiceDate } from "@/platform/time/week-calendar";
 
@@ -171,9 +172,6 @@ const locationFilter: MultiSelectFilterParam = {
 };
 
 /* ---- Received date ---- */
-
-const DAY_MS = 86_400_000;
-const MINUTE_MS = 60_000;
 
 /** Start of a practice-local day (YYYY-MM-DD) in epoch ms, or null if invalid. */
 export function nyStartOfDayMs(day: string): number | null {

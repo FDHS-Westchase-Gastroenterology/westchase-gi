@@ -4,7 +4,7 @@ import type { IncomingMessage } from "node:http";
 /* Puts something that answers requests on a port of this computer, where only this computer can
    reach it. */
 
-export interface Listener {
+interface Listener {
   readonly url: string;
   readonly close: () => Promise<void>;
 }

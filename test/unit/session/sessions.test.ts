@@ -7,6 +7,8 @@ import { closeSession, openSession, readSession } from "@/platform/session/sessi
 import { memoryTable } from "@/platform/store/memory-table";
 import type { Item, ItemTable } from "@/platform/store/table";
 
+import { preserveEnv } from "../../support/process";
+
 /* How long a sign-in lasts, and how its tokens are renewed, against an account system that counts
    what it is asked. */
 
@@ -16,6 +18,8 @@ const START = Date.parse("2027-03-01T14:00:00.000Z");
 const MEMBER = "00000000-0000-4000-8000-000000000001";
 
 const realFetch = globalThis.fetch;
+
+preserveEnv();
 
 void describe("a portal session", () => {
   let items: ItemTable;

@@ -7,10 +7,10 @@ import {
   weekScheduleInputSchema,
 } from "@/domains/scheduling/contract/grid-contracts";
 import type {
-  dayScheduleOutcomeSchema,
   DayProvider,
+  DayScheduleOutcome,
   WeekDay,
-  weekScheduleOutcomeSchema,
+  WeekScheduleOutcome,
 } from "@/domains/scheduling/contract/grid-contracts";
 import {
   bookableProviders,
@@ -21,43 +21,50 @@ import {
   referenceType,
   visitsWith,
 } from "@/domains/scheduling/server/practice";
+import { failed } from "@/platform/medplum/command";
 import type { FhirReader } from "@/platform/medplum/search";
 import { readerOf } from "@/platform/session/answer-read";
-import { joined } from "@/platform/time/intervals";
 import { datesBetween, isoAt } from "@/platform/time/practice-clock";
 import { PRACTICE_TIME_ZONE } from "@/platform/time/time";
 import { addDays, practiceDate } from "@/platform/time/week-calendar";
 
-import { blockOf, countsFor, openOn, refused, summaryOf, visitDate, workedOn } from "./grid-parts";
-import { readOpenings } from "./openings-read";
+import {
+  activeTypesOf,
+  blockOf,
+  countsFor,
+  openOn,
+  readOpenings,
+  readRequestVersions,
+  summaryOf,
+  visitDate,
+  workedOn,
+} from "./grid-parts";
 
 /* The Schedule's day and week: who works, who comes, and what is still open. */
-
-type WeekOutcome = z.output<typeof weekScheduleOutcomeSchema>;
-type DayOutcome = z.output<typeof dayScheduleOutcomeSchema>;
 
 async function assembleWeek(
   reader: FhirReader,
   { weekStart, providerIds }: z.output<typeof weekScheduleInputSchema>,
-): Promise<WeekOutcome> {
+): Promise<WeekScheduleOutcome> {
   const now = new Date();
   const today = practiceDate(now);
   const practice = await readPractice(reader);
   const providers = providerIds.flatMap((id) =>
     practice.providers.filter((provider) => provider.id === id && provider.active),
   );
-  if (providers.length !== providerIds.length) return refused("provider_unavailable");
+  if (providers.length !== providerIds.length) return failed("provider_unavailable");
   const reference = referenceType(practice.types);
-  if (reference === null) return refused("type_unavailable");
+  if (reference === null) return failed("type_unavailable");
   const dates = { first: weekStart, last: addDays(weekStart, 6) };
   const calendar = await readCalendar(reader, practice, dates, visitsWith(providerIds));
   const shown = calendar.visits.filter((visit) => {
     const date = visitDate(visit);
     return date >= dates.first && date <= dates.last;
   });
-  const [openings, names] = await Promise.all([
+  const [openings, names, requestVersions] = await Promise.all([
     readOpenings(reader, practice, calendar, { providers, dates, now: now.getTime() }),
     readPatientNames(reader, shown),
+    readRequestVersions(reader, shown),
   ]);
   return {
     ok: true,
@@ -67,9 +74,12 @@ async function assembleWeek(
     timeZone: PRACTICE_TIME_ZONE,
     activeProviderCount: bookableProviders(practice).length,
     referenceType: summaryOf(reference),
+    types: activeTypesOf(practice),
     providers: providers.map((provider) => ({
       id: provider.id,
       name: provider.name,
+      bookable: provider.bookable,
+      typeIds: provider.typeIds,
       days: datesBetween(dates.first, dates.last).map((date): WeekDay => {
         const visits = shown.filter(
           (visit) => visit.providerId === provider.id && visitDate(visit) === date,
@@ -77,14 +87,14 @@ async function assembleWeek(
         const open = openOn(practice, openings.get(provider.id), date);
         return {
           date,
-          working: joined(workedOn(provider, practice, calendar, date)).map(({ from, until }) => ({
-            from: isoAt(from),
-            until: isoAt(until),
-          })),
-          appointments: visits.map((visit) => {
-            const { version: _version, ...block } = blockOf(visit, practice, names);
-            return block;
-          }),
+          working: workedOn(provider, practice, calendar, date).map(
+            ({ from, until, officeId }) => ({
+              from: isoAt(from),
+              until: isoAt(until),
+              locationId: officeId,
+            }),
+          ),
+          appointments: visits.map((visit) => blockOf(visit, practice, names, requestVersions)),
           open,
           ...countsFor({ date, today }, { visits, open }),
         };
@@ -97,7 +107,7 @@ async function assembleWeek(
 export const readWeek = readerOf({
   action: "schedule.week",
   input: weekScheduleInputSchema,
-  invalid: refused("invalid_command"),
+  invalid: failed("invalid_command"),
   assemble: assembleWeek,
   shows: ({ providers }) => ({
     count: providers
@@ -106,12 +116,12 @@ export const readWeek = readerOf({
   }),
 });
 
-async function assembleDay(reader: FhirReader, date: string): Promise<DayOutcome> {
+async function assembleDay(reader: FhirReader, date: string): Promise<DayScheduleOutcome> {
   const now = new Date();
   const today = practiceDate(now);
   const practice = await readPractice(reader);
   const reference = referenceType(practice.types);
-  if (reference === null) return refused("type_unavailable");
+  if (reference === null) return failed("type_unavailable");
   const dates = { first: date, last: date };
   const calendar = await readCalendar(reader, practice, dates);
   const visits = calendar.visits.filter((visit) => visitDate(visit) === date);
@@ -124,12 +134,11 @@ async function assembleDay(reader: FhirReader, date: string): Promise<DayOutcome
     }))
     // A provider taken off booking who still has visits keeps a column, so that none is hidden.
     .filter(({ worked, visits: own }) => worked.length > 0 || own.length > 0);
-  const [openings, names] = await Promise.all([
+  const shown = columns.flatMap(({ visits: own }) => own);
+  const [openings, names, requestVersions] = await Promise.all([
     readOpenings(reader, practice, calendar, { providers: active, dates, now: now.getTime() }),
-    readPatientNames(
-      reader,
-      columns.flatMap(({ visits: own }) => own),
-    ),
+    readPatientNames(reader, shown),
+    readRequestVersions(reader, shown),
   ]);
   const officeName = new Map(practice.offices.map(({ id, name }) => [id, name]));
   return {
@@ -140,19 +149,21 @@ async function assembleDay(reader: FhirReader, date: string): Promise<DayOutcome
     timeZone: PRACTICE_TIME_ZONE,
     activeProviderCount: bookableProviders(practice).length,
     referenceType: summaryOf(reference),
+    types: activeTypesOf(practice),
     providers: columns.map(({ provider, worked, visits: own }): DayProvider => {
       const open = openOn(practice, openings.get(provider.id), date);
       return {
         id: provider.id,
         name: provider.name,
         bookable: provider.bookable,
+        typeIds: provider.typeIds,
         working: worked.map(({ from, until, officeId }) => ({
           from: isoAt(from),
           until: isoAt(until),
           locationId: officeId,
           locationName: officeName.get(officeId) ?? "",
         })),
-        appointments: own.map((visit) => blockOf(visit, practice, names)),
+        appointments: own.map((visit) => blockOf(visit, practice, names, requestVersions)),
         open,
         ...countsFor({ date, today }, { visits: own, open }),
       };
@@ -167,7 +178,7 @@ async function assembleDay(reader: FhirReader, date: string): Promise<DayOutcome
 export const readDay = readerOf({
   action: "schedule.day",
   input: dayScheduleDateSchema,
-  invalid: refused("invalid_command"),
+  invalid: failed("invalid_command"),
   assemble: assembleDay,
   shows: ({ providers }) => ({
     count: providers.reduce((sum, { appointments }) => sum + appointments.length, 0),

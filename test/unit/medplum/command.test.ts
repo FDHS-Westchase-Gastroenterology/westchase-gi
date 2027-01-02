@@ -7,20 +7,24 @@ import {
   answerWithCode,
   CommandPending,
   failed,
-  operationStatus,
   refuse,
   runCommand,
 } from "@/platform/medplum/command";
 import type { Command } from "@/platform/medplum/command";
 import { MedplumFailure } from "@/platform/medplum/failure";
-import { SYSTEM } from "@/platform/medplum/names";
-import { versionOf } from "@/platform/medplum/receipt";
+import { operationLedger } from "@/platform/store/operations";
 
-import { isCommit, startMedplum } from "../../support/medplum";
+import {
+  auditEvents,
+  dropped,
+  loseCommit,
+  silentAfterCommit,
+  startMedplum,
+} from "../../support/medplum";
 import type { TestMedplum } from "../../support/medplum";
 
 const replySchema = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true), personId: z.string(), version: z.string() }),
+  z.object({ ok: z.literal(true), personId: z.string() }),
   z.object({ ok: z.literal(false), code: z.enum(["forbidden", "idempotency_conflict", "taken"]) }),
 ]);
 
@@ -49,7 +53,7 @@ function addPerson(over: { key?: string; note?: string; actorId?: string } = {})
       if (people.matches.length > 0) return { refuse: { ok: false, code: "taken" } };
       const person = tx.create({ resourceType: "Person", active: true, name: [{ text: note }] });
       return {
-        answer: { ok: true, personId: person, version: versionOf(person) },
+        answer: { ok: true, personId: person },
         audit: { action: "test.add", effect: "C", about: [person], details: { count: 1 } },
       };
     },
@@ -60,7 +64,7 @@ async function stored() {
   const [people, basics, events] = await Promise.all([
     medplum.records.all("Person"),
     medplum.records.all("Basic"),
-    medplum.records.all("AuditEvent", { type: `${SYSTEM.audit}|business` }),
+    auditEvents(medplum, "business"),
   ]);
   return { people, receipts: basics.length - 1, events: events.length };
 }
@@ -77,11 +81,7 @@ void describe("a guarded command", () => {
     const { people, receipts, events } = await stored();
     assert.equal(people.length, 1);
     assert.deepEqual([receipts, events], [1, 1]);
-    assert.deepEqual(answer, {
-      ok: true,
-      personId: people[0].id,
-      version: people[0].meta.versionId,
-    });
+    assert.deepEqual(answer, { ok: true, personId: people[0].id });
   });
 
   void it("answers a repeat with the first result, after the record has moved on", async () => {
@@ -129,44 +129,33 @@ void describe("a guarded command", () => {
   });
 
   for (const [what, lose] of [
-    ["was lost", async () => Promise.reject(new TypeError("fetch failed"))],
+    ["was lost", dropped],
     [
       "is the load balancer's own",
       async () => Promise.resolve(new Response("<h1>502 Bad Gateway</h1>", { status: 502 })),
     ],
   ] as const) {
     void it(`recovers the result of a commit whose answer ${what}`, async () => {
-      let lost = 0;
-      medplum.interfere(async (request, forward) => {
-        const response = await forward();
-        if (!isCommit(request) || lost > 0) return response;
-        lost += 1;
-        return lose();
-      });
-      const answer = await runCommand(addPerson());
+      const { fault, count } = loseCommit(lose);
+      const answer = await medplum.during(fault, async () => runCommand(addPerson()));
       assert.equal(answer.ok, true);
-      assert.equal(lost, 1);
+      assert.equal(count(), 1);
       assert.equal((await stored()).people.length, 1);
     });
   }
 
   void it("says the outcome is unknown while the store stays silent, and recovers it later", async () => {
-    medplum.interfere(async (request, forward) => {
-      await forward();
-      if (isCommit(request)) silent = true;
-      if (silent) throw new TypeError("fetch failed");
-      return forward();
-    });
-    let silent = false;
     let handle = "";
-    await assert.rejects(runCommand(addPerson()), (error) => {
-      assert.ok(error instanceof CommandPending);
-      ({ handle } = error);
-      return true;
+    await medplum.during(silentAfterCommit(), async () => {
+      await assert.rejects(runCommand(addPerson()), (error) => {
+        assert.ok(error instanceof CommandPending);
+        ({ handle } = error);
+        return true;
+      });
     });
-    medplum.interfere(null);
-    assert.equal(await operationStatus(handle, "requests"), "committed");
+    assert.equal((await operationLedger().read(handle))?.unresolved, true);
     assert.equal((await runCommand(addPerson())).ok, true);
+    assert.equal(await operationLedger().read(handle), null);
     assert.equal((await stored()).people.length, 1);
   });
 
@@ -203,7 +192,7 @@ void describe("a guarded command", () => {
 
   void it("maps refusal codes, pending commits and outages through answerWithCode", async () => {
     const codedSchema = z.discriminatedUnion("ok", [
-      z.object({ ok: z.literal(true), personId: z.string(), version: z.string() }),
+      z.object({ ok: z.literal(true), personId: z.string() }),
       z.object({
         ok: z.literal(false),
         code: z.enum(["forbidden", "idempotency_conflict", "taken", "pending", "unavailable"]),
@@ -230,15 +219,10 @@ void describe("a guarded command", () => {
     });
 
     // Commit whose outcome stays unknown maps to pending, and replays cleanly once reachable.
-    let silent = false;
-    medplum.interfere(async (request, forward) => {
-      await forward();
-      if (isCommit(request)) silent = true;
-      if (silent) throw new TypeError("fetch failed");
-      return forward();
-    });
-    assert.deepEqual(await answerWithCode(coded()), { ok: false, code: "pending" });
-    medplum.interfere(null);
+    assert.deepEqual(
+      await medplum.during(silentAfterCommit(), async () => answerWithCode(coded())),
+      { ok: false, code: "pending" },
+    );
 
     assert.equal((await answerWithCode(coded())).ok, true);
     assert.deepEqual(await answerWithCode(coded({ note: "different" })), {
@@ -247,12 +231,13 @@ void describe("a guarded command", () => {
     });
 
     // Outage maps to unavailable.
-    medplum.interfere(async () => Promise.resolve(new Response("down", { status: 503 })));
-    assert.deepEqual(await answerWithCode(coded({ key: "0d5ce8f0-4a5e-4f63-9a52-0f3b1f4b0010" })), {
-      ok: false,
-      code: "unavailable",
-    });
-    medplum.interfere(null);
+    assert.deepEqual(
+      await medplum.during(
+        async () => Promise.resolve(new Response("down", { status: 503 })),
+        async () => answerWithCode(coded({ key: "0d5ce8f0-4a5e-4f63-9a52-0f3b1f4b0010" })),
+      ),
+      { ok: false, code: "unavailable" },
+    );
 
     // Unexpected non-outage bugs still propagate.
     await assert.rejects(

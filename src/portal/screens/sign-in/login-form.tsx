@@ -12,6 +12,7 @@ import {
 } from "@/design/ui/password-input";
 import { loginAction } from "@/domains/staff/sign-in-actions";
 
+import { AUTH_ALERT_CLASS } from "./auth-card";
 import { ResetRequestForm } from "./reset-request-form";
 
 /* A single 8ms tick on press, where the platform offers one (Android
@@ -79,9 +80,7 @@ export function LoginForm({ preview = false }: Readonly<{ preview?: boolean }>) 
             <PasswordInputToggle />
           </PasswordInput>
           {hasError ? (
-            <FieldError className="mt-3 rounded-[var(--radius)] bg-[var(--color-amber-soft)] px-4 py-3 text-sm font-bold text-[var(--color-ink)]">
-              {state.error}
-            </FieldError>
+            <FieldError className={`mt-3 ${AUTH_ALERT_CLASS}`}>{state.error}</FieldError>
           ) : null}
         </Field>
 

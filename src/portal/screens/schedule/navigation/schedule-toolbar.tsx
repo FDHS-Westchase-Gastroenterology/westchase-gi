@@ -167,10 +167,15 @@ export function ShortcutsList({
         </header>
         {SCHEDULE_SHORTCUTS.map((group) => (
           <section key={group.title} className="wgi-shortcuts-group">
-            <h2 className="wgi-shortcuts-group-title">{group.title}</h2>
-            <dl className="wgi-shortcuts-rows">
+            <h2 className="mt-0 mb-2 font-[inherit] text-[0.875rem] leading-[20px] font-medium text-wgi-muted">
+              {group.title}
+            </h2>
+            <dl className="grid gap-2">
               {group.shortcuts.map((shortcut) => (
-                <div key={shortcut.does} className="wgi-shortcuts-row">
+                <div
+                  key={shortcut.does}
+                  className="grid grid-cols-[88px_minmax(0,1fr)] items-center"
+                >
                   <dt>
                     <span className="sr-only">{spokenKeys(shortcut.keys)}</span>
                     <KbdGroup aria-hidden="true">
@@ -179,7 +184,7 @@ export function ShortcutsList({
                       ))}
                     </KbdGroup>
                   </dt>
-                  <dd className="wgi-shortcuts-does">{shortcut.does}</dd>
+                  <dd className="text-[0.8125rem] leading-[18px] text-wgi-name">{shortcut.does}</dd>
                 </div>
               ))}
             </dl>
@@ -223,7 +228,7 @@ export function ScheduleDateNav({
 }: Readonly<{ targets: ShortcutTargets; unit: ScheduleView }>) {
   return (
     <>
-      <div className="wgi-schedule-arrows">
+      <div className="flex gap-1">
         <ScheduleArrow href={targets.previous} label={`Previous ${unit}`}>
           <ChevronLeft width={20} height={20} />
         </ScheduleArrow>

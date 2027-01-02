@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "cn";
+import { useState } from "react";
 import type { ComponentProps } from "react";
 
 import { Button } from "@/design/ui/button";
@@ -43,7 +44,7 @@ export function PortalDialogContent<Payload = unknown>({
 }
 
 /** The dim and the paper of a question; focus starts on the way out. */
-export function PortalQuestionContent<Payload = unknown>(
+function PortalQuestionContent<Payload = unknown>(
   props: Omit<
     ComponentProps<typeof AlertDialogContent<Payload>>,
     "className" | "initialFocus" | "render"
@@ -63,16 +64,32 @@ export function PortalQuestionContent<Payload = unknown>(
 
 /** The one place the portal's `confirm()` questions appear. Mounted once, in the portal layout. */
 export function PortalQuestions() {
+  const [error, setError] = useState<string | null>(null);
   return (
-    <AlertDialog controller={confirm.controller}>
+    <AlertDialog
+      controller={confirm.controller}
+      onOpenChange={(open) => {
+        if (!open) setError(null);
+      }}
+    >
       <PortalQuestionContent<Question>>
         {({ payload }) => (
-          <>
-            <div className="portal-confirm-dialog-body" data-testid={payload?.testId}>
-              <AlertDialogTitle className="portal-confirm-dialog-title">
-                {payload?.title}
-              </AlertDialogTitle>
+          <div data-testid={payload?.testId}>
+            <div className="portal-confirm-dialog-body">
+              <div className="portal-confirm-dialog-heading">
+                <AlertDialogTitle className="portal-confirm-dialog-title">
+                  {payload?.title}
+                </AlertDialogTitle>
+                {payload?.action === undefined ? null : (
+                  <AlertDialogClose className="portal-confirm-dialog-close">Close</AlertDialogClose>
+                )}
+              </div>
               <AlertDialogDescription>{payload?.description}</AlertDialogDescription>
+              {error === null ? null : (
+                <p role="alert" className="settings-notice">
+                  {error}
+                </p>
+              )}
             </div>
             <div className="portal-confirm-dialog-actions">
               <AlertDialogClose data-initial-focus render={<Button />}>
@@ -80,12 +97,31 @@ export function PortalQuestions() {
               </AlertDialogClose>
               <AlertDialogClose
                 value="confirm"
-                className="portal-confirm-dialog-destructive min-h-11"
+                data-action="confirm"
+                action={
+                  payload?.action === undefined
+                    ? undefined
+                    : async () => {
+                        setError(null);
+                        let refusal: string | null;
+                        try {
+                          refusal = await payload.action!();
+                        } catch {
+                          refusal = payload.failure ?? "That didn't go through. Try again.";
+                        }
+                        if (refusal === null) return;
+                        setError(refusal);
+                        throw new Error(refusal);
+                      }
+                }
+                className="portal-confirm-dialog-destructive min-h-11 data-disabled:opacity-60 data-pending:opacity-60"
               >
-                {payload?.confirmLabel}
+                {({ pending }) =>
+                  pending ? (payload?.busyLabel ?? "Working…") : payload?.confirmLabel
+                }
               </AlertDialogClose>
             </div>
-          </>
+          </div>
         )}
       </PortalQuestionContent>
     </AlertDialog>

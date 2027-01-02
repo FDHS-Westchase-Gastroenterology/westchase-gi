@@ -10,20 +10,15 @@ import { PopoverTrigger } from "@/design/ui/popover";
 import { practiceTime } from "@/platform/time/week-calendar";
 import { TypeIcon } from "@/portal/parts/shell/type-icon";
 import type { WeekCardPayload } from "@/portal/screens/schedule/appointments/week-cards";
-import { nowOffset } from "@/portal/screens/schedule/grid/week-hours";
+import { CountLabel, HourMarks } from "@/portal/screens/schedule/grid/grid-parts";
+import { cellKey, cssVars as place, nowOffset } from "@/portal/screens/schedule/grid/week-hours";
 import { useMinuteClock } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 import type { CssVars } from "@/portal/screens/schedule/navigation/schedule-toolbar";
 import { useOpenRecordVisits } from "@/portal/screens/schedule/search/schedule-people";
 
 import { DropMark, LiftedCard, useDayDrag } from "./day-drag";
 import type { DayDrag, DayDropHandler } from "./day-drag";
-import type {
-  DayAppointmentCell,
-  DayCell,
-  DayColumn,
-  DayOpenCell,
-  ScheduleDay,
-} from "./schedule-day-model";
+import type { DayAppointmentCell, DayCell, ScheduleDay } from "./schedule-day-model";
 
 import "@/portal/screens/schedule/schedule.css";
 import "./schedule-day.css";
@@ -91,14 +86,6 @@ function nextCell(cells: readonly Readonly<DayCell>[], current: number, move: Da
   return best;
 }
 
-function place(values: Readonly<Record<`--${string}`, number>>): CssVars {
-  return { ...values };
-}
-
-function cellKey(cell: Readonly<DayCell>): string {
-  return cell.kind === "appointment" ? cell.id : cell.key;
-}
-
 function canCheckIn(cell: Readonly<DayAppointmentCell>, now: number | null): boolean {
   return (
     now !== null && cell.checkIn !== null && cell.checkIn.from <= now && now <= cell.checkIn.until
@@ -159,13 +146,24 @@ export function DayGrid(props: DayGridProps) {
   }
 
   return (
-    <div className="wgi-schedule-surface wgi-dayview-surface">
-      <div className="wgi-dayview-scroll">
+    <div className="wgi-schedule-surface relative">
+      <div className="max-h-[calc(100dvh-208px)] overflow-auto overscroll-contain">
         <div className="wgi-dayview-grid" style={style}>
           <div className="wgi-dayview-heads" data-tour="day-providers">
             <span className="wgi-dayview-gutter-head" aria-hidden="true" />
             {view.columns.map((column) => (
-              <ColumnHead key={column.providerId} column={column} />
+              <div key={column.providerId} className="wgi-dayview-head" aria-hidden="true">
+                <p className="wgi-dayview-name">{column.name}</p>
+                <p className="wgi-dayview-place">
+                  {column.place}
+                  {column.count === null ? null : (
+                    <>
+                      {column.place === "" ? null : <span className="px-[2px]"> · </span>}
+                      <CountLabel count={column.count} />
+                    </>
+                  )}
+                </p>
+              </div>
             ))}
           </div>
           {/* The arrows move focus inside the group; Tab leaves it. */}
@@ -177,15 +175,7 @@ export function DayGrid(props: DayGridProps) {
             onKeyDown={onKeyDown}
           >
             <div className="wgi-dayview-gutter" aria-hidden="true">
-              {view.hours.map((hour) => (
-                <span
-                  key={hour.minute}
-                  className="wgi-dayview-hour"
-                  style={place({ "--top": hour.minute })}
-                >
-                  {hour.label}
-                </span>
-              ))}
+              <HourMarks hours={view.hours} className="wgi-dayview-hour" />
             </div>
             {view.columns.length === 0 ? (
               <div className="wgi-dayview-column" aria-hidden="true" />
@@ -201,7 +191,7 @@ export function DayGrid(props: DayGridProps) {
                 {column.shades.map((shade) => (
                   <span
                     key={shade.top}
-                    className="wgi-dayview-shade"
+                    className="absolute top-[calc(var(--top)*var(--dayview-minute)+1px)] right-0 left-px h-[calc(var(--height)*var(--dayview-minute)-1px)] bg-slate-50"
                     aria-hidden="true"
                     style={place({ "--top": shade.top, "--height": shade.height })}
                   />
@@ -232,7 +222,7 @@ export function DayGrid(props: DayGridProps) {
                 aria-hidden="true"
                 style={place({ "--top": nowTop })}
               >
-                <span className="wgi-dayview-now-time">
+                <span className="absolute top-1/2 right-[calc(100%+5px)] -translate-y-1/2 rounded-full bg-coral-500 px-1.5 py-px text-[0.6875rem] leading-[14px] font-bold text-white tabular-nums">
                   {practiceTime(new Date(now).toISOString()).replace(/\s?[AP]M$/u, "")}
                 </span>
               </span>
@@ -245,29 +235,6 @@ export function DayGrid(props: DayGridProps) {
       ) : null}
       {props.foot}
       <LiftedCard drag={drag} />
-    </div>
-  );
-}
-
-function ColumnHead({ column }: Readonly<{ column: DayColumn }>) {
-  return (
-    <div className="wgi-dayview-head" aria-hidden="true">
-      <p className="wgi-dayview-name">{column.name}</p>
-      <p className="wgi-dayview-place">
-        {column.place}
-        {column.count === null ? null : (
-          <>
-            {column.place === "" ? null : <span className="wgi-dayview-dot"> · </span>}
-            {column.count.value === null ? (
-              <b>{column.count.word}</b>
-            ) : (
-              <>
-                <b>{column.count.value}</b> {column.count.word}
-              </>
-            )}
-          </>
-        )}
-      </p>
     </div>
   );
 }
@@ -301,7 +268,7 @@ function DayCellView({
   };
   const position = place({ "--top": cell.top, "--height": cell.height });
 
-  if (cell.kind === "open")
+  if (cell.kind === "open") {
     return (
       <PopoverTrigger
         {...shared}
@@ -309,9 +276,16 @@ function DayCellView({
         className="wgi-dayview-open"
         style={position}
       >
-        <OpenBody cell={cell} />
+        <span className="wgi-dayview-open-disc" aria-hidden="true" />
+        <span className="wgi-dayview-open-word">
+          <span className="wgi-dayview-open-lead">Open · </span>
+          {cell.time}
+        </span>
+        <span className="wgi-dayview-open-book">Book {cell.time}</span>
+        <span className="wgi-dayview-open-length">{cell.length}</span>
       </PopoverTrigger>
     );
+  }
 
   const offer = canCheckIn(cell, now);
   const { lifted, target } = drag;
@@ -343,7 +317,7 @@ function DayCellView({
           {cell.name}
         </span>
         <span className="wgi-dayview-block-line">
-          <TypeIcon icon={cell.icon} className="wgi-dayview-block-icon" />
+          <TypeIcon icon={cell.icon} className="size-3" />
           <span className="truncate">{cell.line}</span>
         </span>
         {cell.tag === null ? null : <span className="wgi-dayview-block-tag">{cell.tag}</span>}
@@ -364,19 +338,5 @@ function DayCellView({
         </PlainButton>
       ) : null}
     </div>
-  );
-}
-
-function OpenBody({ cell }: Readonly<{ cell: DayOpenCell }>) {
-  return (
-    <>
-      <span className="wgi-dayview-open-disc" aria-hidden="true" />
-      <span className="wgi-dayview-open-word">
-        <span className="wgi-dayview-open-lead">Open · </span>
-        {cell.time}
-      </span>
-      <span className="wgi-dayview-open-book">Book {cell.time}</span>
-      <span className="wgi-dayview-open-length">{cell.length}</span>
-    </>
   );
 }

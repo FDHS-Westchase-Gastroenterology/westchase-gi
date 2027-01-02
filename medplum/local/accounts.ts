@@ -34,7 +34,7 @@ const DOT =
 /** Stands in for the public list of leaked passwords that the server looks a new one up in. */
 const LEAKED = new Set(["password1234", "correct horse battery staple"]);
 
-export interface Login {
+interface Login {
   readonly id: string;
   readonly userId: string;
   readonly membershipId: string;
@@ -48,7 +48,7 @@ export interface Login {
   revoked: boolean;
 }
 
-export interface UserSession {
+interface UserSession {
   readonly loginId: string;
   readonly policy: AccessPolicy | undefined;
   readonly admin: boolean;
@@ -121,22 +121,23 @@ export class LocalAccounts {
     this.#repository = repository;
   }
 
-  async #users(query: Record<string, string>): Promise<readonly WithId<User>[]> {
-    return this.#repository().searchType("User", new URLSearchParams(query).toString());
+  async #all<
+    Type extends "ClientApplication" | "ProjectMembership" | "User" | "UserSecurityRequest",
+  >(type: Type) {
+    return this.#repository().searchType(type, "_count=1000");
   }
 
   async #userWith(email: string): Promise<WithId<User> | null> {
     const wanted = email.toLowerCase();
-    const users = await this.#users({ _count: "1000" });
-    return users.find((user) => user.email === wanted) ?? null;
+    return (await this.#all("User")).find((user) => user.email === wanted) ?? null;
   }
 
   async #membershipOf(userId: string): Promise<WithId<ProjectMembership> | null> {
-    const memberships = await this.#repository().searchType(
-      "ProjectMembership",
-      new URLSearchParams({ _count: "1000" }).toString(),
-    );
-    return memberships.find(({ user }) => idOf(user) === userId) ?? null;
+    return (await this.#all("ProjectMembership")).find(({ user }) => idOf(user) === userId) ?? null;
+  }
+
+  async #membershipById(id: string): Promise<WithId<ProjectMembership> | undefined> {
+    return (await this.#all("ProjectMembership")).find((membership) => membership.id === id);
   }
 
   /** What a sign-in that is under way may do next, in the server's words. */
@@ -259,8 +260,7 @@ export class LocalAccounts {
   async sessionOf(loginId: string): Promise<UserSession | null> {
     const login = this.#logins.get(loginId);
     if (login === undefined || login.revoked) return null;
-    const memberships = await this.#repository().searchType("ProjectMembership", "_count=1000");
-    const membership = memberships.find(({ id }) => id === login.membershipId);
+    const membership = await this.#membershipById(login.membershipId);
     if (membership === undefined || membership.active === false) return null;
     return {
       loginId,
@@ -280,14 +280,11 @@ export class LocalAccounts {
     clientId: string,
     secret: string,
   ): Promise<{ readonly policy: AccessPolicy | undefined; readonly admin: boolean } | null> {
-    const repository = this.#repository();
-    const clients = await repository.searchType("ClientApplication", "_count=1000");
-    const client = clients.find(({ id }) => id === clientId);
+    const client = (await this.#all("ClientApplication")).find(({ id }) => id === clientId);
     if (client?.status !== "active" || client.secret === undefined || client.secret !== secret) {
       return null;
     }
-    const memberships = await repository.searchType("ProjectMembership", "_count=1000");
-    const membership = memberships.find(
+    const membership = (await this.#all("ProjectMembership")).find(
       ({ active, profile }) =>
         active !== false && profile.reference === `ClientApplication/${clientId}`,
     );
@@ -297,8 +294,7 @@ export class LocalAccounts {
 
   /** The body of a token answer for a sign-in. */
   async answerFor(login: Login, accessToken: string, seconds: number): Promise<unknown> {
-    const memberships = await this.#repository().searchType("ProjectMembership", "_count=1000");
-    const membership = memberships.find(({ id }) => id === login.membershipId);
+    const membership = await this.#membershipById(login.membershipId);
     return {
       token_type: "Bearer",
       expires_in: seconds,
@@ -321,8 +317,7 @@ export class LocalAccounts {
 
   async #ask(user: WithId<User>, type: "invite" | "reset"): Promise<void> {
     const repository = this.#repository();
-    const requests = await repository.searchType("UserSecurityRequest", "_count=1000");
-    for (const earlier of requests) {
+    for (const earlier of await this.#all("UserSecurityRequest")) {
       if (idOf(earlier.user) === user.id && earlier.type === type && earlier.used !== true) {
         // One at a time, in the store's own order.
         // react-doctor-disable-next-line react-doctor/async-await-in-loop
@@ -354,8 +349,7 @@ export class LocalAccounts {
   async choosePassword(body: unknown): Promise<unknown> {
     const { id, secret, password } = parsed(newPasswordSchema, body);
     const repository = this.#repository();
-    const requests = await repository.searchType("UserSecurityRequest", "_count=1000");
-    const request = requests.find((each) => each.id === id);
+    const request = (await this.#all("UserSecurityRequest")).find((each) => each.id === id);
     if (request?.secret !== secret) throw refuse("Incorrect secret");
     if (request.used === true) throw refuse("Already used");
     const user = await repository.readResource<WithId<User>>("User", idOf(request.user));

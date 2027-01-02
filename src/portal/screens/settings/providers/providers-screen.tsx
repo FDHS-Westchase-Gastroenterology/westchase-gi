@@ -5,10 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-import { Check } from "@/design/icons";
 import { Button } from "@/design/ui/button";
 import { Switch } from "@/design/ui/switch";
-import { ToggleGroup, Toggle } from "@/design/ui/toggle-group";
 import type {
   SchedulingSettings,
   SettingsLocation,
@@ -16,24 +14,25 @@ import type {
 } from "@/domains/scheduling/contract/settings-contracts";
 import { dayRuns, placeName } from "@/domains/scheduling/hours";
 import { initialsOf } from "@/platform/text/names";
+import { dayHref } from "@/portal/parts/shell/schedule-links";
 import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
 import { NeedsNewTime } from "@/portal/screens/settings/shared/needs-new-time";
-import { SettingsHeader } from "@/portal/screens/settings/shared/settings-header";
-import { useServerValue } from "@/portal/screens/settings/shared/settings-hooks";
+import { PillToggleGroup, RetireDialog } from "@/portal/screens/settings/shared/settings-dialog";
+import { SettingsPane } from "@/portal/screens/settings/shared/settings-header";
+import {
+  useOptimisticValue,
+  useServerValue,
+} from "@/portal/screens/settings/shared/settings-hooks";
 import { hoursOn } from "@/portal/screens/settings/shared/settings-model";
 import type { WeeklyWindow } from "@/portal/screens/settings/shared/settings-model";
 import { useSettingsCommand } from "@/portal/screens/settings/shared/use-settings-command";
 import type { SettingsSend } from "@/portal/screens/settings/shared/use-settings-command";
 
-import { AddProviderDialog, ProfileDialog, RetireProviderDialog } from "./provider-dialogs";
+import { AddProviderDialog, ProfileDialog } from "./provider-dialogs";
 import { TimeOff } from "./time-off";
 import { WeeklyHours } from "./weekly-hours";
 
 import "@/portal/screens/settings/settings.css";
-
-/* Settings › Providers (issue #352, Figma St1 and St2). One command queue
-   lives on ProvidersScreen so switching providers preserves the version cache
-   and undo toast slots. */
 
 type Retired = SchedulingSettings["retiredProviders"][number];
 
@@ -53,12 +52,7 @@ function ProviderHeader({
   subtitle,
   retired = false,
   children,
-}: Readonly<{
-  name: string;
-  subtitle: string | null;
-  retired?: boolean;
-  children?: ReactNode;
-}>) {
+}: Readonly<{ name: string; subtitle: string | null; retired?: boolean; children?: ReactNode }>) {
   return (
     <header className="flex items-center gap-4">
       <span
@@ -87,11 +81,7 @@ export function ProvidersScreen({
   settings,
   initialId,
   adding,
-}: Readonly<{
-  settings: SchedulingSettings;
-  initialId: string | null;
-  adding: boolean;
-}>) {
+}: Readonly<{ settings: SchedulingSettings; initialId: string | null; adding: boolean }>) {
   const send = useSettingsCommand();
   const [chosenId, setChosenId] = useServerValue(initialId, initialId);
   const { providers, retiredProviders, locations, today } = settings;
@@ -131,56 +121,44 @@ export function ProvidersScreen({
   }
 
   return (
-    <>
-      <SettingsHeader
-        title="Providers"
-        action={settings.canEdit ? { href: "?add=1", label: "Add provider" } : undefined}
-      />
-      <div className="wgi-settings settings-split mt-6">
-        <nav aria-label="Providers" className="settings-list">
-          {providers.map((provider) =>
-            row(
-              provider.id,
-              provider.name,
-              provider.bookable
-                ? providerSubline(hoursOn(provider.hours, today), locations)
-                : "Not taking appointments",
-              false,
-            ),
-          )}
-          {providers.length === 0 ? (
-            <p
-              className="p-2.5 text-[0.8125rem] text-(--wgi-muted-ink)"
-              data-tour="providers-empty"
-            >
-              No providers yet.
-            </p>
-          ) : null}
-          {retiredProviders.length === 0 ? null : (
-            <>
-              <p className="settings-list-label">Retired</p>
-              {retiredProviders.map((provider) =>
-                row(provider.id, provider.name, provider.credentials ?? "Retired", true),
-              )}
-            </>
-          )}
-        </nav>
-        {retired === undefined ? null : (
-          <RetiredDetail
-            key={retired.id}
-            provider={retired}
-            canEdit={settings.canEdit}
-            send={send}
-          />
+    <SettingsPane
+      title="Providers"
+      action={settings.canEdit ? { href: "?add=1", label: "Add provider" } : undefined}
+      className="grid grid-cols-[17rem_minmax(0,1fr)] overflow-clip rounded-2xl bg-wgi-surface"
+    >
+      <nav aria-label="Providers" className="flex flex-col gap-0.5 border-r border-wgi-rule p-3">
+        {providers.map((provider) =>
+          row(
+            provider.id,
+            provider.name,
+            provider.bookable
+              ? providerSubline(hoursOn(provider.hours, today), locations)
+              : "Not taking appointments",
+            false,
+          ),
         )}
-        {chosen === undefined ? null : (
-          <ProviderDetail key={chosen.id} provider={chosen} settings={settings} send={send} />
-        )}
-        {adding && settings.canEdit ? (
-          <AddProviderDialog locations={locations} send={send} />
+        {providers.length === 0 ? (
+          <p className="p-2.5 text-[0.8125rem] text-(--wgi-muted-ink)" data-tour="providers-empty">
+            No providers yet.
+          </p>
         ) : null}
-      </div>
-    </>
+        {retiredProviders.length === 0 ? null : (
+          <>
+            <p className="settings-list-label">Retired</p>
+            {retiredProviders.map((provider) =>
+              row(provider.id, provider.name, provider.credentials ?? "Retired", true),
+            )}
+          </>
+        )}
+      </nav>
+      {retired === undefined ? null : (
+        <RetiredDetail key={retired.id} provider={retired} canEdit={settings.canEdit} send={send} />
+      )}
+      {chosen === undefined ? null : (
+        <ProviderDetail key={chosen.id} provider={chosen} settings={settings} send={send} />
+      )}
+      {adding && settings.canEdit ? <AddProviderDialog locations={locations} send={send} /> : null}
+    </SettingsPane>
   );
 }
 
@@ -191,7 +169,10 @@ function RetiredDetail({
 }: Readonly<{ provider: Retired; canEdit: boolean; send: SettingsSend }>) {
   const [pending, setPending] = useState(false);
   return (
-    <section aria-labelledby="provider-name" className="settings-detail">
+    <section
+      aria-labelledby="provider-name"
+      className="flex min-w-0 flex-col gap-[1.375rem] px-8 py-7"
+    >
       <ProviderHeader
         name={provider.name}
         subtitle={provider.credentials === null ? "Retired" : `${provider.credentials} · Retired`}
@@ -237,21 +218,16 @@ function ProviderDetail({
   provider,
   settings,
   send,
-}: Readonly<{
-  provider: SettingsProvider;
-  settings: SchedulingSettings;
-  send: SettingsSend;
-}>) {
+}: Readonly<{ provider: SettingsProvider; settings: SchedulingSettings; send: SettingsSend }>) {
   const { canEdit, types, needsNewTime } = settings;
   const [dialog, setDialog] = useState<"profile" | "retire" | null>(null);
-  const [bookable, setBookable] = useServerValue(provider.bookable, provider.profileVersion);
-  const [typeIds, setTypeIds] = useServerValue(provider.typeIds, provider.typesVersion);
+  const [bookable, applyBookable] = useOptimisticValue(provider.bookable, provider.profileVersion);
+  const [typeIds, applyTypeIds] = useOptimisticValue(provider.typeIds, provider.typesVersion);
   const seen = new Set(typeIds);
   const shownTypes = types.filter((type) => type.active || seen.has(type.id));
   const waiting = needsNewTime.filter((entry) => entry.providerId === provider.id);
 
   function setProfile(next: boolean) {
-    setBookable(next);
     const profile = {
       kind: "set_provider_profile",
       id: provider.id,
@@ -259,25 +235,25 @@ function ProviderDetail({
       name: provider.name,
       credentials: provider.credentials,
     } as const;
-    void send(
-      { ...profile, bookable: next },
-      {
-        undo: {
-          headline: next
-            ? `${provider.name} takes appointments`
-            : `${provider.name} no longer takes appointments`,
-          detail: next ? null : "Booked appointments stay.",
-          inverse: { ...profile, bookable: !next },
+    applyBookable(next, async () => {
+      const outcome = await send(
+        { ...profile, bookable: next },
+        {
+          undo: {
+            headline: next
+              ? `${provider.name} takes appointments`
+              : `${provider.name} no longer takes appointments`,
+            detail: next ? null : "Booked appointments stay.",
+            inverse: { ...profile, bookable: !next },
+          },
         },
-      },
-    ).then((outcome) => {
-      if (!outcome.ok) setBookable(provider.bookable);
+      );
+      return outcome.ok;
     });
   }
 
   function setTypes(next: readonly string[]) {
     const previous = typeIds;
-    setTypeIds(next);
     const after = new Set(next);
     const added = types.find((type) => after.has(type.id) && !seen.has(type.id));
     const removed = types.find((type) => seen.has(type.id) && !after.has(type.id));
@@ -286,25 +262,29 @@ function ProviderDetail({
       id: provider.id,
       expectedVersion: provider.typesVersion,
     } as const;
-    void send(
-      { ...command, typeIds: next },
-      {
-        undo: {
-          headline:
-            added === undefined
-              ? `${provider.name} no longer sees ${removed?.name ?? "that type"}`
-              : `${provider.name} sees ${added.name}`,
-          detail: null,
-          inverse: { ...command, typeIds: previous },
+    applyTypeIds(next, async () => {
+      const outcome = await send(
+        { ...command, typeIds: next },
+        {
+          undo: {
+            headline:
+              added === undefined
+                ? `${provider.name} no longer sees ${removed?.name ?? "that type"}`
+                : `${provider.name} sees ${added.name}`,
+            detail: null,
+            inverse: { ...command, typeIds: previous },
+          },
         },
-      },
-    ).then((outcome) => {
-      if (!outcome.ok) setTypeIds(provider.typeIds);
+      );
+      return outcome.ok;
     });
   }
 
   return (
-    <section aria-labelledby="provider-name" className="settings-detail">
+    <section
+      aria-labelledby="provider-name"
+      className="flex min-w-0 flex-col gap-[1.375rem] px-8 py-7"
+    >
       <ProviderHeader name={provider.name} subtitle={provider.credentials}>
         <label className="flex items-center gap-3 text-[0.8125rem] font-semibold text-(--wgi-name-ink)">
           Takes appointments
@@ -344,25 +324,17 @@ function ProviderDetail({
         {shownTypes.length === 0 ? (
           <p className="text-[0.8125rem] text-(--wgi-muted-ink)">No appointment types yet.</p>
         ) : (
-          <ToggleGroup
-            multiple
-            value={[...typeIds]}
+          <PillToggleGroup
+            items={shownTypes.map((type) => ({
+              id: type.id,
+              name: type.name,
+              retired: !type.active,
+            }))}
+            value={typeIds}
             disabled={!canEdit}
-            aria-labelledby="provider-types"
-            className="flex-wrap"
-            onValueChange={setTypes}
-          >
-            {shownTypes.map((type) => (
-              <Toggle
-                key={type.id}
-                value={type.id}
-                className={cn("settings-type-pill", !type.active && "is-retired")}
-              >
-                <Check aria-hidden="true" className="settings-type-pill-check size-3.5" />
-                {type.name}
-              </Toggle>
-            ))}
-          </ToggleGroup>
+            ariaLabelledBy="provider-types"
+            onChange={setTypes}
+          />
         )}
       </section>
       {dialog === "profile" ? (
@@ -375,13 +347,38 @@ function ProviderDetail({
         />
       ) : null}
       {dialog === "retire" ? (
-        <RetireProviderDialog
-          provider={provider}
-          send={send}
+        <RetireDialog
+          what="provider"
+          name={provider.name}
+          retire={async () => {
+            const command = { id: provider.id, expectedVersion: provider.profileVersion } as const;
+            return send(
+              { ...command, kind: "retire_provider" },
+              {
+                quiet: true,
+                undo: {
+                  headline: `${provider.name} is retired`,
+                  detail: null,
+                  inverse: { ...command, kind: "restore_provider" },
+                },
+              },
+            );
+          }}
           onClose={() => {
             setDialog(null);
           }}
-        />
+          blockedLink={(conflicts) => (
+            <Link
+              href={dayHref(conflicts[0]?.date ?? null)}
+              className="settings-text-command self-start"
+            >
+              Open the first day on the schedule
+            </Link>
+          )}
+        >
+          They leave the schedule and can&apos;t be booked. Their hours, time off and appointment
+          types are kept, so they can be restored.
+        </RetireDialog>
       ) : null}
     </section>
   );

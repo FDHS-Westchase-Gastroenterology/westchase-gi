@@ -10,10 +10,8 @@ import type {
   ActivityUrlFilters,
 } from "@/domains/activity/contract/activity-contracts";
 
-/* The Activity log's reader (issue #357): the state behind the screen. It owns the filters, the
-   search and the reads, and tells the parts how the list stands by name. */
-
 const SEARCH_SETTLE_MS = 250;
+const UNAVAILABLE = { ok: false, code: "unavailable" } as const satisfies ActivityPage;
 
 type Status =
   | { readonly kind: "idle" }
@@ -21,14 +19,16 @@ type Status =
   | { readonly kind: "more" }
   | { readonly kind: "failed"; readonly code: ActivityFailureCode; readonly more: boolean };
 
-const UNAVAILABLE = { ok: false, code: "unavailable" } as const satisfies ActivityPage;
-
-/** Whether these filters leave anything out; the search is not one of them. */
-export function hasFilters(filters: ActivityUrlFilters): boolean {
-  return activityHref(filters) !== "/admin/audit";
+interface FeedState {
+  readonly rows: readonly ActivityRow[];
+  readonly cursor: ActivityCursor;
+  readonly hidden: number;
+  readonly status: Status;
+  readonly shown: Readonly<{ filters: ActivityUrlFilters; query: string }>;
 }
 
-/** The address bar follows the filters without a navigation; the Technical record's page stays. */
+export const hasFilters = (filters: ActivityUrlFilters) => activityHref(filters) !== "/admin/audit";
+
 function writeAddress(filters: ActivityUrlFilters) {
   const current = new URL(window.location.href);
   const next = new URL(activityHref(filters), current.origin);
@@ -42,26 +42,23 @@ function writeAddress(filters: ActivityUrlFilters) {
   );
 }
 
-/** The list's reads: the filters and search it was asked for, the rows it holds, and how to read on. */
+function initialFeed(initialFilters: ActivityUrlFilters, page: ActivityPage): FeedState {
+  return {
+    rows: page.ok ? page.rows : [],
+    cursor: page.ok ? page.nextCursor : null,
+    hidden: page.ok ? (page.counts?.hidden ?? 0) : 0,
+    status: page.ok ? { kind: "idle" } : { kind: "failed", code: page.code, more: false },
+    shown: { filters: initialFilters, query: "" },
+  };
+}
+
 export function useActivityReader(initialFilters: ActivityUrlFilters, initialPage: ActivityPage) {
   const [filters, setFilters] = useState<ActivityUrlFilters>(initialFilters);
   const [query, setQuery] = useState("");
-  const [rows, setRows] = useState<readonly ActivityRow[]>(initialPage.ok ? initialPage.rows : []);
-  const [cursor, setCursor] = useState<ActivityCursor>(
-    initialPage.ok ? initialPage.nextCursor : null,
-  );
-  const [hidden, setHidden] = useState(initialPage.ok ? (initialPage.counts?.hidden ?? 0) : 0);
-  const [status, setStatus] = useState<Status>(
-    initialPage.ok ? { kind: "idle" } : { kind: "failed", code: initialPage.code, more: false },
-  );
-  // What the list on screen was read with: the empty states speak to it.
-  const [shown, setShown] = useState({ filters: initialFilters, query: "" });
-
+  const [feed, setFeed] = useState<FeedState>(() => initialFeed(initialFilters, initialPage));
   const sequence = useRef(0);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  /** The next rows for these filters and words, reading on past pages where nothing matched; null
-      when a later read has begun meanwhile. */
   async function read(
     forFilters: ActivityUrlFilters,
     words: string,
@@ -72,7 +69,6 @@ export function useActivityReader(initialFilters: ActivityUrlFilters, initialPag
     let page: ActivityPage;
     let place = from;
     do {
-      // Each page says where the next one starts.
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
       page = await readActivityPage(
         { ...forFilters, query: words === "" ? undefined : words },
@@ -84,95 +80,80 @@ export function useActivityReader(initialFilters: ActivityUrlFilters, initialPag
     return page;
   }
 
-  /** Read the first page for these filters and search; a later read wins over an earlier one. */
   async function reload(nextFilters: ActivityUrlFilters, nextQuery: string) {
-    setStatus({ kind: "loading" });
+    setFeed((current) => ({ ...current, status: { kind: "loading" } }));
     const words = nextQuery.trim();
     const page = await read(nextFilters, words, null);
     if (page === null) return;
-    setShown({ filters: nextFilters, query: words });
-    if (!page.ok) {
-      setRows([]);
-      setCursor(null);
-      setHidden(0);
-      setStatus({ kind: "failed", code: page.code, more: false });
-      return;
-    }
-    setRows(page.rows);
-    setCursor(page.nextCursor);
-    setHidden(page.counts?.hidden ?? 0);
-    setStatus({ kind: "idle" });
+    setFeed({
+      rows: page.ok ? page.rows : [],
+      cursor: page.ok ? page.nextCursor : null,
+      hidden: page.ok ? (page.counts?.hidden ?? 0) : 0,
+      status: page.ok ? { kind: "idle" } : { kind: "failed", code: page.code, more: false },
+      shown: { filters: nextFilters, query: words },
+    });
   }
 
   async function readMore() {
-    if (cursor === null) return;
-    setStatus({ kind: "more" });
-    const page = await read(filters, query.trim(), cursor);
+    if (feed.cursor === null) return;
+    setFeed((current) => ({ ...current, status: { kind: "more" } }));
+    const page = await read(filters, query.trim(), feed.cursor);
     if (page === null) return;
-    if (!page.ok) {
-      setStatus({ kind: "failed", code: page.code, more: true });
-      return;
-    }
-    setRows((current) => [...current, ...page.rows]);
-    setCursor(page.nextCursor);
-    setStatus({ kind: "idle" });
+    setFeed((current) =>
+      page.ok
+        ? {
+            ...current,
+            rows: [...current.rows, ...page.rows],
+            cursor: page.nextCursor,
+            status: { kind: "idle" },
+          }
+        : { ...current, status: { kind: "failed", code: page.code, more: true } },
+    );
   }
 
-  function applyFilters(next: ActivityUrlFilters) {
+  const clearPending = () => {
     if (settle.current !== null) clearTimeout(settle.current);
-    setFilters(next);
-    writeAddress(next);
-    void reload(next, query);
-  }
+  };
 
-  function clearAll() {
-    if (settle.current !== null) clearTimeout(settle.current);
-    setQuery("");
-    setFilters({});
-    writeAddress({});
-    void reload({}, "");
-  }
-
-  function search(text: string) {
-    setQuery(text);
-    if (settle.current !== null) clearTimeout(settle.current);
-    settle.current = setTimeout(() => {
-      void reload(filters, text);
-    }, SEARCH_SETTLE_MS);
-  }
-
-  function retry() {
-    void reload(filters, query);
-  }
-
-  useEffect(
-    () => () => {
-      if (settle.current !== null) clearTimeout(settle.current);
-    },
-    [],
-  );
+  useEffect(() => clearPending, []);
 
   return {
     filters,
     query,
-    rows,
-    cursor,
-    hidden,
-    shown,
-    idle: status.kind === "idle",
-    loading: status.kind === "loading",
-    loadingMore: status.kind === "more",
-    /** Why the list itself could not be read; null when it could. */
-    failed: status.kind === "failed" && !status.more ? status.code : null,
-    /** The rows shown stand, but the next page could not be read. */
-    moreFailed: status.kind === "failed" && status.more,
-    /** Whether the controls narrow the log now, whatever the list on screen was read with. */
+    rows: feed.rows,
+    cursor: feed.cursor,
+    hidden: feed.hidden,
+    shown: feed.shown,
+    idle: feed.status.kind === "idle",
+    loading: feed.status.kind === "loading",
+    loadingMore: feed.status.kind === "more",
+    failed: feed.status.kind === "failed" && !feed.status.more ? feed.status.code : null,
+    moreFailed: feed.status.kind === "failed" && feed.status.more,
     filtered: hasFilters(filters) || query.trim() !== "",
     readMore,
-    applyFilters,
-    clearAll,
-    search,
-    retry,
+    applyFilters: (next: ActivityUrlFilters) => {
+      clearPending();
+      setFilters(next);
+      writeAddress(next);
+      void reload(next, query);
+    },
+    clearAll: () => {
+      clearPending();
+      setQuery("");
+      setFilters({});
+      writeAddress({});
+      void reload({}, "");
+    },
+    search: (text: string) => {
+      setQuery(text);
+      clearPending();
+      settle.current = setTimeout(() => {
+        void reload(filters, text);
+      }, SEARCH_SETTLE_MS);
+    },
+    retry: () => {
+      void reload(filters, query);
+    },
   };
 }
 

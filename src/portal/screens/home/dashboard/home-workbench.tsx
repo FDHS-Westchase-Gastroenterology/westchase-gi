@@ -10,7 +10,6 @@ import { PrintRequestsSheet } from "@/portal/parts/print-requests/print-requests
 import { HomeDashboard } from "./home-dashboard";
 
 import "@/portal/screens/home/home.css";
-import "@/portal/parts/shell/header-commands.css";
 
 /* THESIS: Home is a working list under the header it already has. The header
    — greeting as small print, the date as the headline, Print requests
@@ -63,10 +62,12 @@ export function HomeWorkbench({
             id="home-heading"
             data-testid="home-greeting"
             tabIndex={-1}
-            className="portal-sheet-title"
+            className="flex flex-col gap-(--ps-1)"
           >
             <span className="portal-sheet-greeting">{greeting}</span>{" "}
-            <span className="portal-sheet-day">{date}</span>
+            <span className="text-(length:--wgi-day-size,var(--pt-xl)) leading-[1.1] font-[var(--font-body),Arial,sans-serif] font-bold tracking-[-0.015em] text-wgi-name">
+              {date}
+            </span>
           </h1>
         </div>
         <div className="portal-sheet-commands print-hide">
@@ -81,13 +82,23 @@ export function HomeWorkbench({
       </header>
       {announcements}
       {lines === null ? (
-        <div data-testid="queue-overview-unavailable" className="portal-sheet-notice">
-          <h2>Today&rsquo;s calls could not load.</h2>
-          <p>This is not an empty day. Reload Home to read the live line before calling.</p>
+        <div
+          data-testid="queue-overview-unavailable"
+          className="mt-(--ps-8) rounded-(--radius) border border-line-2 bg-(--portal-surface) p-(--ps-6)"
+        >
+          <h2 className="text-(length:--pt-lg) font-extrabold tracking-[-0.015em] text-ink">
+            Today&rsquo;s calls could not load.
+          </h2>
+          <p className="mt-(--ps-2) max-w-[68ch] text-(length:--pt-sm) leading-[1.6] text-body">
+            This is not an empty day. Reload Home to read the live line before calling.
+          </p>
           <Link
             href="/admin"
             data-slot="button"
-            className={cn(buttonVariants(), "portal-sheet-notice-action")}
+            className={cn(
+              buttonVariants(),
+              "mt-(--ps-4) min-h-11 text-(length:--pt-sm) font-semibold",
+            )}
           >
             Reload Home
           </Link>

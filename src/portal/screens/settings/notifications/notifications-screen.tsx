@@ -7,9 +7,8 @@ import { useState } from "react";
 
 import { Mail } from "@/design/icons";
 import { PlainButton } from "@/design/ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/design/ui/empty";
+import { confirm } from "@/design/ui/confirm";
 import { Switch } from "@/design/ui/switch";
-import { showUndoToast } from "@/design/ui/undo-toast";
 import {
   removeNotificationRecipient,
   sendTestNotification,
@@ -19,23 +18,16 @@ import { RECIPIENTS_INTRO } from "@/domains/notifications/contract";
 import type { Recipient, TestNotificationResult } from "@/domains/notifications/contract";
 import type { DeliveryOutcome } from "@/platform/email/email";
 import { MoreMenu } from "@/portal/screens/settings/shared/more-menu";
-import { ConfirmDialog } from "@/portal/screens/settings/shared/settings-dialog";
-import { SettingsHeader } from "@/portal/screens/settings/shared/settings-header";
-import { useLeaveAddress, useServerValue } from "@/portal/screens/settings/shared/settings-hooks";
+import { SettingsPane, TableIdentity } from "@/portal/screens/settings/shared/settings-header";
+import {
+  useLeaveAddress,
+  useOptimisticValue,
+  useUndoAction,
+} from "@/portal/screens/settings/shared/settings-hooks";
 
 import { RecipientDialog } from "./recipient-dialog";
 
 import "@/portal/screens/settings/settings.css";
-
-/* Settings › Notifications (issue #355, Figma St6): the addresses that get
-   an email when a patient sends a request from the website. An admin adds
-   one from the header, pauses or resumes one from its switch (with Undo),
-   renames or removes one from its ••• menu, and sends a test to every
-   address that is on. Removing asks first, because adding the address back
-   sends it another confirmation. Under the list, the email itself: what an
-   address receives, drawn from the same text the server sends, so the
-   preview cannot drift from the message; where the portal link isn't
-   configured it shows where the link goes. The front desk reads all of it. */
 
 interface EmailPreview {
   readonly from: string;
@@ -43,11 +35,8 @@ interface EmailPreview {
   readonly body: string;
 }
 
-function nameOf(recipient: Readonly<Recipient>): string {
-  return recipient.label ?? recipient.email;
-}
+const nameOf = (recipient: Readonly<Recipient>) => recipient.label ?? recipient.email;
 
-/* The toast a test send ends with: all sent, none sent, or some. */
 function reportTestResult(result: Readonly<TestNotificationResult>) {
   if (!result.ok) {
     toast.error(result.error);
@@ -55,11 +44,11 @@ function reportTestResult(result: Readonly<TestNotificationResult>) {
   }
   const { accepted, recipientCount } = result;
   const addresses = recipientCount === 1 ? "address" : "addresses";
-  if (accepted === recipientCount) {
+  if (accepted === recipientCount)
     toast.success(`Test email sent to ${recipientCount} ${addresses}.`);
-  } else if (accepted === 0) {
+  else if (accepted === 0)
     toast.error("The test email couldn't be sent. Requests still arrive on Home.");
-  } else {
+  else {
     toast.warning(`Sent to ${accepted} of ${recipientCount} ${addresses}.`, {
       description: "The others couldn't be sent. Check those addresses.",
     });
@@ -67,16 +56,15 @@ function reportTestResult(result: Readonly<TestNotificationResult>) {
 }
 
 function reportAdded(email: string, delivery: DeliveryOutcome) {
-  if (delivery === "accepted") {
+  if (delivery === "accepted")
     toast.success(`${email} added`, { description: "A confirmation email is on its way." });
-  } else {
+  else {
     toast.warning(`${email} added`, {
       description: "The confirmation email didn't send. Check the address with a test email.",
     });
   }
 }
 
-/* A test to one address, from its ••• menu. */
 async function testOne(recipient: Readonly<Recipient>) {
   try {
     const result = await sendTestNotification({ recipientId: recipient.id });
@@ -101,18 +89,18 @@ export function NotificationsScreen({
 }>) {
   const router = useRouter();
   const leaveAdd = useLeaveAddress("add");
+  const showUndo = useUndoAction();
   const [editing, setEditing] = useState<Recipient | null>(null);
-  const [removing, setRemoving] = useState<Recipient | null>(null);
 
   async function toggle(recipient: Readonly<Recipient>, active: boolean) {
     const result = await toggleNotificationRecipient({ recipientId: recipient.id, active });
     router.refresh();
     if (!result.ok) {
       toast.error(result.error);
-      return;
+      return false;
     }
     const name = nameOf(recipient);
-    showUndoToast({
+    showUndo({
       headline: active ? `${name} is on` : `${name} paused`,
       detail: active
         ? `${recipient.email} gets request emails again.`
@@ -126,62 +114,77 @@ export function NotificationsScreen({
           ? { ok: true, message: active ? `${name} paused again` : `${name} is on again` }
           : { ok: false, message: back.error };
       },
-      onSettled: () => {
+    });
+    return true;
+  }
+
+  async function removeRecipient(recipient: Recipient) {
+    const name = nameOf(recipient);
+    await confirm({
+      testId: "remove-recipient-dialog",
+      title: (
+        <>
+          Remove <span data-ui-redact>{name}</span>?
+        </>
+      ),
+      description: (
+        <>
+          <span data-ui-redact>{recipient.email}</span> stops getting request emails. To pause it
+          for a while instead, turn its switch off.
+        </>
+      ),
+      keepLabel: "Keep it",
+      confirmLabel: "Remove",
+      busyLabel: "Removing…",
+      failure: "That address couldn't be removed. Try again.",
+      action: async () => {
+        const result = await removeNotificationRecipient({ id: recipient.id });
+        if (!result.ok) return result.error;
+        toast.success(`${name} removed`);
         router.refresh();
+        return null;
       },
     });
   }
 
   return (
-    <>
-      <SettingsHeader
-        title="Notifications"
-        action={canEdit ? { href: "?add=1", label: "Add email" } : undefined}
+    <SettingsPane
+      title="Notifications"
+      action={canEdit ? { href: "?add=1", label: "Add email" } : undefined}
+      intro={RECIPIENTS_INTRO}
+      testId="recipients-manager"
+    >
+      <RecipientList
+        recipients={recipients}
+        canEdit={canEdit}
+        onToggle={toggle}
+        onEdit={setEditing}
+        onRemove={(recipient) => {
+          void removeRecipient(recipient);
+        }}
       />
-      <div data-testid="recipients-manager" className="wgi-settings mt-6 flex flex-col gap-4">
-        <p className="text-[0.875rem] leading-5 text-(--wgi-muted-ink)">{RECIPIENTS_INTRO}</p>
-        <RecipientList
-          recipients={recipients}
-          canEdit={canEdit}
-          onToggle={toggle}
-          onEdit={setEditing}
-          onRemove={setRemoving}
+      <EmailPreviewSection recipients={recipients} canEdit={canEdit} preview={preview} />
+      {canEdit && (adding || editing !== null) ? (
+        <RecipientDialog
+          key={editing?.id ?? "add"}
+          editing={editing}
+          onLeave={() => {
+            if (editing === null) leaveAdd();
+            else setEditing(null);
+          }}
+          onAdded={(email, delivery) => {
+            reportAdded(email, delivery);
+            leaveAdd();
+            router.refresh();
+          }}
+          onRenamed={() => {
+            setEditing(null);
+            toast.success("Label saved");
+            router.refresh();
+          }}
         />
-        <EmailPreviewSection recipients={recipients} canEdit={canEdit} preview={preview} />
-
-        {canEdit && (adding || editing !== null) ? (
-          <RecipientDialog
-            key={editing?.id ?? "add"}
-            editing={editing}
-            onLeave={() => {
-              if (editing === null) leaveAdd();
-              else setEditing(null);
-            }}
-            onAdded={(email, delivery) => {
-              reportAdded(email, delivery);
-              leaveAdd();
-              router.refresh();
-            }}
-            onRenamed={() => {
-              setEditing(null);
-              toast.success("Label saved");
-              router.refresh();
-            }}
-          />
-        ) : null}
-        {removing === null ? null : (
-          <RemoveRecipientDialog
-            recipient={removing}
-            onClose={() => {
-              setRemoving(null);
-            }}
-            onDone={() => {
-              router.refresh();
-            }}
-          />
-        )}
-      </div>
-    </>
+      ) : null}
+    </SettingsPane>
   );
 }
 
@@ -194,25 +197,26 @@ function RecipientList({
 }: Readonly<{
   recipients: readonly Recipient[];
   canEdit: boolean;
-  onToggle: (recipient: Readonly<Recipient>, active: boolean) => Promise<void>;
+  onToggle: (recipient: Readonly<Recipient>, active: boolean) => Promise<boolean>;
   onEdit: (recipient: Recipient) => void;
   onRemove: (recipient: Recipient) => void;
 }>) {
   if (recipients.length === 0) {
     return (
-      <Empty className="settings-empty" data-tour="recipients">
-        <EmptyHeader>
-          <EmptyMedia variant="icon" aria-hidden="true">
-            <Mail />
-          </EmptyMedia>
-          <EmptyTitle>No addresses yet</EmptyTitle>
-          <EmptyDescription>
-            {canEdit
-              ? "Add the inbox the front desk reads, so a new request doesn't wait unseen."
-              : "An admin can add the inbox the front desk reads."}
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <div
+        className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-wgi-rule bg-white p-10 text-center"
+        data-tour="recipients"
+      >
+        <span aria-hidden="true" className="mb-1 text-wgi-muted">
+          <Mail />
+        </span>
+        <p className="text-base font-bold text-wgi-name">No addresses yet</p>
+        <p className="max-w-sm text-[0.875rem] leading-5 text-wgi-muted">
+          {canEdit
+            ? "Add the inbox the front desk reads, so a new request doesn't wait unseen."
+            : "An admin can add the inbox the front desk reads."}
+        </p>
+      </div>
     );
   }
   return (
@@ -254,16 +258,11 @@ function RecipientList({
   );
 }
 
-/* The email itself, beside what it carries and the test send. */
 function EmailPreviewSection({
   recipients,
   canEdit,
   preview,
-}: Readonly<{
-  recipients: readonly Recipient[];
-  canEdit: boolean;
-  preview: EmailPreview;
-}>) {
+}: Readonly<{ recipients: readonly Recipient[]; canEdit: boolean; preview: EmailPreview }>) {
   const [testing, setTesting] = useState(false);
   const firstOn = recipients.find((recipient) => recipient.active);
 
@@ -279,26 +278,34 @@ function EmailPreviewSection({
   }
 
   return (
-    <section aria-labelledby="email-preview-title" className="settings-email">
-      <div className="settings-email-preview" data-testid="notification-preview">
-        <dl className="settings-email-fields">
-          <div>
-            <dt>From</dt>
-            <dd>{preview.from}</dd>
+    <section
+      aria-labelledby="email-preview-title"
+      className="grid grid-cols-[minmax(0,26.25rem)_minmax(0,1fr)] items-center gap-7 rounded-2xl border border-wgi-rule bg-white p-5 max-md:grid-cols-1 max-md:gap-5"
+    >
+      <div
+        className="overflow-clip rounded-xl border border-wgi-rule bg-white shadow-(--wgi-card-shadow)"
+        data-testid="notification-preview"
+      >
+        <dl className="grid gap-1 border-b border-wgi-rule bg-wgi-surface px-4 py-3 text-[0.75rem] leading-4">
+          <div className="grid grid-cols-[3.375rem_minmax(0,1fr)]">
+            <dt className="text-wgi-muted">From</dt>
+            <dd className="truncate text-navy-800">{preview.from}</dd>
           </div>
-          <div>
-            <dt>To</dt>
-            <dd data-ui-redact>
+          <div className="grid grid-cols-[3.375rem_minmax(0,1fr)]">
+            <dt className="text-wgi-muted">To</dt>
+            <dd className="truncate text-navy-800" data-ui-redact>
               {firstOn?.email ??
                 (recipients.length === 0 ? "No address yet" : "Every address is paused")}
             </dd>
           </div>
-          <div>
-            <dt>Subject</dt>
-            <dd className="font-bold text-(--wgi-name-ink)">{preview.subject}</dd>
+          <div className="grid grid-cols-[3.375rem_minmax(0,1fr)]">
+            <dt className="text-wgi-muted">Subject</dt>
+            <dd className="truncate font-bold text-wgi-name">{preview.subject}</dd>
           </div>
         </dl>
-        <p className="settings-email-body">{preview.body}</p>
+        <p className="px-4 pt-3.5 pb-4 text-[0.8125rem] leading-6 [overflow-wrap:anywhere] whitespace-pre-line text-wgi-name">
+          {preview.body}
+        </p>
       </div>
       <div className="flex flex-col gap-3">
         <h2 id="email-preview-title" className="settings-section-title">
@@ -344,12 +351,11 @@ function RecipientRowView({
 }: Readonly<{
   recipient: Recipient;
   canEdit: boolean;
-  onToggle: (active: boolean) => Promise<void>;
+  onToggle: (active: boolean) => Promise<boolean>;
   onEdit: () => void;
   onRemove: () => void;
 }>) {
-  /* The switch moves at once; the server's answer settles it either way. */
-  const [active, setActive] = useServerValue(recipient.active, recipient.active);
+  const [active, applyActive] = useOptimisticValue(recipient.active, recipient.active);
   const name = nameOf(recipient);
   const line = [recipient.label === null ? null : recipient.email, active ? null : "paused"]
     .filter((part) => part !== null)
@@ -361,34 +367,22 @@ function RecipientRowView({
       data-recipient-email={recipient.email}
       className={cn("settings-table-row", !active && "is-paused")}
     >
-      <span className="flex min-w-0 items-center gap-3">
-        <span aria-hidden="true" className="settings-avatar is-mail">
-          <Mail className="size-4" />
-        </span>
-        <span className="min-w-0">
-          <span data-ui-redact className="settings-table-name block truncate">
-            {name}
+      <TableIdentity
+        avatar={
+          <span aria-hidden="true" className="settings-avatar is-mail">
+            <Mail className="size-4" />
           </span>
-          {line === "" ? null : (
-            <span
-              data-ui-redact
-              className="block truncate text-[0.8125rem] leading-[1.125rem] text-(--wgi-muted-ink)"
-            >
-              {line}
-            </span>
-          )}
-        </span>
-      </span>
+        }
+        name={name}
+        line={line}
+      />
       <span className="flex items-center">
         <Switch
           checked={active}
           disabled={!canEdit}
           aria-label={`Request emails to ${recipient.email}`}
           onCheckedChange={(next) => {
-            setActive(next);
-            void onToggle(next).finally(() => {
-              setActive(recipient.active);
-            });
+            applyActive(next, async () => onToggle(next));
           }}
         />
       </span>
@@ -411,47 +405,5 @@ function RecipientRowView({
         ) : null}
       </span>
     </li>
-  );
-}
-
-/* Removing has no Undo (adding the address back sends a new confirmation),
-   so it asks first, Keep focused. */
-function RemoveRecipientDialog({
-  recipient,
-  onClose,
-  onDone,
-}: Readonly<{
-  recipient: Recipient;
-  onClose: () => void;
-  onDone: () => void;
-}>) {
-  const name = nameOf(recipient);
-
-  async function remove() {
-    const result = await removeNotificationRecipient({ id: recipient.id });
-    if (!result.ok) return result.error;
-    toast.success(`${name} removed`);
-    onDone();
-    return null;
-  }
-
-  return (
-    <ConfirmDialog
-      testId="remove-recipient-dialog"
-      title={
-        <>
-          Remove <span data-ui-redact>{name}</span>?
-        </>
-      }
-      keepLabel="Keep it"
-      confirmLabel="Remove"
-      busyLabel="Removing…"
-      failure="That address couldn't be removed. Try again."
-      confirm={remove}
-      onClose={onClose}
-    >
-      <span data-ui-redact>{recipient.email}</span> stops getting request emails. To pause it for a
-      while instead, turn its switch off.
-    </ConfirmDialog>
   );
 }

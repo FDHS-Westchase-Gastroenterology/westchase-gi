@@ -229,15 +229,32 @@ const clinicalRecord = (docStatus: DocumentReference["docStatus"]): DocumentRefe
   content: [{ attachment: { contentType: "text/plain" } }],
   extension: [...extInteger("record-version", 1)],
 });
+const auditEvent = (kind: string, action: string, agents: AuditEvent["agent"]): AuditEvent => ({
+  resourceType: "AuditEvent",
+  type: { system: SYSTEM.audit, code: kind },
+  subtype: [{ system: SYSTEM.action, code: action }],
+  recorded: AT,
+  agent: agents,
+  source: { observer: { display: "test" } },
+});
+const notice = (over: Partial<Communication> = {}): Communication => ({
+  resourceType: "Communication",
+  status: "preparation",
+  category: [codeable(SYSTEM.delivery, "new-request")],
+  ...over,
+});
+
+const bareRecords = (
+  [RECORD.revision, RECORD.receipt, RECORD.ledgerEntry, RECORD.staffIntent, RECORD.hold] as const
+).map((kind, index): [string, Basic] => [
+  `wgi-practice-record-${index + 2}`,
+  { resourceType: "Basic", code: recordCode(kind) },
+]);
 
 /** For each rule a record that breaks it, and nothing else. */
 const BROKEN: Readonly<Record<string, Kept>> = {
   "wgi-practice-record-1": { resourceType: "Basic", code: codeable(SYSTEM.record, "note") },
-  "wgi-practice-record-2": { resourceType: "Basic", code: recordCode(RECORD.revision) },
-  "wgi-practice-record-3": { resourceType: "Basic", code: recordCode(RECORD.receipt) },
-  "wgi-practice-record-4": { resourceType: "Basic", code: recordCode(RECORD.ledgerEntry) },
-  "wgi-practice-record-5": { resourceType: "Basic", code: recordCode(RECORD.staffIntent) },
-  "wgi-practice-record-6": { resourceType: "Basic", code: recordCode(RECORD.hold) },
+  ...Object.fromEntries(bareRecords),
   "wgi-practice-record-7": {
     resourceType: "Basic",
     code: recordCode(RECORD.externalIntent),
@@ -283,34 +300,16 @@ const BROKEN: Readonly<Record<string, Kept>> = {
     end: AT,
     schedule: { reference: "Schedule/1" },
   },
-  "wgi-evidence-1": {
-    resourceType: "AuditEvent",
-    type: { system: SYSTEM.audit, code: "access" },
-    subtype: [{ system: SYSTEM.action, code: "requests.list" }],
-    recorded: AT,
-    agent: [{ requestor: true }],
-    source: { observer: { display: "test" } },
-  },
-  "wgi-evidence-2": {
-    resourceType: "AuditEvent",
-    type: { system: SYSTEM.audit, code: "business" },
-    subtype: [{ system: SYSTEM.action, code: "appointment.book" }],
-    recorded: AT,
-    agent: [{ requestor: true }, { requestor: false }],
-    source: { observer: { display: "test" } },
-  },
-  "wgi-notice-1": {
-    resourceType: "Communication",
-    status: "preparation",
-    category: [codeable(SYSTEM.delivery, "new-request")],
-  },
-  "wgi-notice-2": {
-    resourceType: "Communication",
-    status: "preparation",
-    category: [codeable(SYSTEM.delivery, "new-request")],
+  "wgi-evidence-1": auditEvent("access", "requests.list", [{ requestor: true }]),
+  "wgi-evidence-2": auditEvent("business", "appointment.book", [
+    { requestor: true },
+    { requestor: false },
+  ]),
+  "wgi-notice-1": notice(),
+  "wgi-notice-2": notice({
     subject: PATIENT,
     extension: [...extCode("delivery-state", "pending")],
-  },
+  }),
   "wgi-clinical-record-1": clinicalRecord("amended"),
   "wgi-clinical-record-2": clinicalRecord("final"),
   "wgi-clinical-record-3": clinicalRecord("entered-in-error"),

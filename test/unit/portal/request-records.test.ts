@@ -4,11 +4,11 @@ import { beforeEach, describe, it } from "node:test";
 
 import { deliver } from "@/domains/notifications/server/deliveries";
 import { addNote } from "@/domains/requests/server/commands";
-import { readFullRecord } from "@/domains/requests/server/record-reads";
 import {
   prepareIdRequestPrintPacket,
   prepareStatusRequestPrintPacket,
-} from "@/domains/requests/server/request-print";
+  readFullRecord,
+} from "@/domains/requests/server/record-reads";
 import type { FhirReader } from "@/platform/medplum/search";
 
 import { failing, startMedplum } from "../../support/medplum";
@@ -111,17 +111,26 @@ void describe("a print packet", () => {
     assert.deepEqual(await prepareIdRequestPrintPacket([first, first], reader), unavailable);
     assert.deepEqual(await prepareIdRequestPrintPacket(["not-an-id"], reader), unavailable);
     assert.deepEqual(await prepareIdRequestPrintPacket([], reader), unavailable);
+    const tooMany = Array.from({ length: 101 }, () => randomUUID());
+    assert.deepEqual(await prepareIdRequestPrintPacket(tooMany, reader), unavailable);
   });
 
   void it("takes every request in the chosen statuses", async () => {
     const [open, closed] = [await takeRequest(robin, "Open Example"), await takeRequest(robin)];
     await decideRequest(robin, closed, NOT_ACTIONABLE);
-    const packet = await prepareStatusRequestPrintPacket(["new"], reader);
+    const packet = await prepareStatusRequestPrintPacket(["new", "new"], reader);
     assert.ok(packet.ok);
     assert.deepEqual(
       packet.records.map(({ id }) => id),
       [open],
     );
+    const emptyScheduled = await prepareStatusRequestPrintPacket(["scheduled"], reader);
+    assert.ok(emptyScheduled.ok);
+    assert.deepEqual(emptyScheduled.records, []);
+    assert.deepEqual(await prepareStatusRequestPrintPacket([], reader), {
+      ok: false,
+      reason: "unavailable",
+    });
     medplum.interfere(failing(({ url }) => url.includes("/QuestionnaireResponse")));
     assert.deepEqual(await prepareStatusRequestPrintPacket(["new"], reader), {
       ok: false,

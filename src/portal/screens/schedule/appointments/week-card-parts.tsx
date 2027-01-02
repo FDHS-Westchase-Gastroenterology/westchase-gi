@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { startTransition, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
+import { Clock, MapPin, User } from "@/design/icons";
 import { showUndoToast } from "@/design/ui/undo-toast";
 import { undoAppointmentChange } from "@/domains/scheduling/actions";
 import type { WeekCommandOutcome } from "@/domains/scheduling/actions";
@@ -44,6 +45,29 @@ export function CardError({ children }: Readonly<{ children: ReactNode }>) {
     <p role="alert" className="wgi-week-card-error">
       {children}
     </p>
+  );
+}
+
+export function CardFacts({
+  when,
+  provider,
+  location,
+}: Readonly<{ when: string; provider: string; location: string }>) {
+  return (
+    <ul className="wgi-week-card-facts">
+      <li>
+        <Clock width={16} height={16} />
+        {when}
+      </li>
+      <li>
+        <User width={16} height={16} />
+        {provider}
+      </li>
+      <li>
+        <MapPin width={16} height={16} />
+        {location}
+      </li>
+    </ul>
   );
 }
 

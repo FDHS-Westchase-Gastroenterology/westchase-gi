@@ -16,7 +16,7 @@ import {
 } from "@/domains/staff/server/own-account";
 import { openSetupLink } from "@/domains/staff/server/setup-links";
 import type { Actor } from "@/platform/session/auth";
-import { exchangeCode, proveFactor, setPassword } from "@/platform/session/identity-provider";
+import { exchangeCode, proveFactor } from "@/platform/session/identity-provider";
 import type { Member } from "@/platform/session/member";
 import type { PasswordAuthFlow } from "@/platform/session/password-flow";
 import type { StaffRole } from "@/platform/session/roles";
@@ -29,6 +29,7 @@ import {
   enrollAndSignIn,
   memberWith,
   openMailbox,
+  openMailedLink as openLink,
   passwordStep,
   workerRound,
 } from "../../support/staff";
@@ -69,21 +70,18 @@ void describe("the account worker", () => {
     const policies = await medplum.records.all("AccessPolicy");
     return policies.find(({ id }) => `AccessPolicy/${id}` === reference)?.name;
   };
-  /** Opens the link that was mailed last, and chooses a password with it. */
-  const openMailedLink = async (type: PasswordAuthFlow, password = PASSWORD) => {
-    const link = mailbox.lastLink();
-    assert.equal(link.type, type);
-    const opened = await openSetupLink(type, link.token);
-    assert.ok(opened, "the mailed link opens");
-    assert.equal(await setPassword(opened.grant, password), true);
+  const openMailedLink = async (type: PasswordAuthFlow, password = PASSWORD) =>
+    openLink(mailbox, type, password);
+  const invited = async (role: StaffRole = "staff") => {
+    assert.deepEqual(await inviteAccount(admin, { email: NEW, role }), { ok: true });
+    await workerRound(mailbox);
+    return (await current()).id;
   };
   /** Somebody who was invited, set everything up and has signed in once. */
   const colleague = async (role: StaffRole = "staff") => {
-    assert.deepEqual(await inviteAccount(admin, { email: NEW, role }), { ok: true });
-    await workerRound(mailbox);
+    const id = await invited(role);
     await openMailedLink("invite");
     const { key } = await enrollAndSignIn(NEW, PASSWORD);
-    const { id } = await current();
     assert.equal(await completeOnboarding(id), "done");
     mailbox.messages.length = 0;
     return { id, key };
@@ -114,10 +112,8 @@ void describe("the account worker", () => {
   });
 
   void it("sends a new link for an invitation, and the old one stops working", async () => {
-    await inviteAccount(admin, { email: NEW, role: "staff" });
-    await workerRound(mailbox);
+    const id = await invited();
     const first = mailbox.lastLink();
-    const { id } = await current();
 
     assert.deepEqual(await resendInvite(admin, { id }), { ok: true });
     assert.deepEqual(await resendInvite(admin, { id }), {
@@ -133,9 +129,7 @@ void describe("the account worker", () => {
   });
 
   void it("gives an administrator the link to hand over, once each", async () => {
-    await inviteAccount(admin, { email: NEW, role: "staff" });
-    await workerRound(mailbox);
-    const { id } = await current();
+    const id = await invited();
     const copied = await copySetupLink(admin, { id });
     assert.ok(copied.ok);
     const token = new URLSearchParams(new URL(copied.url).hash.slice(1)).get("token");
@@ -145,9 +139,7 @@ void describe("the account worker", () => {
   });
 
   void it("removes the account of an invitation that is cancelled", async () => {
-    await inviteAccount(admin, { email: NEW, role: "staff" });
-    await workerRound(mailbox);
-    const { id } = await current();
+    const id = await invited();
 
     assert.deepEqual(await deactivateAccount(admin, { id }), { ok: true });
     assert.equal((await readAccount(id))?.active, false);
@@ -290,8 +282,8 @@ void describe("the account worker", () => {
       const member = await current(email);
       assert.equal(member.change, null, `after ${requests} requests nothing is left to do`);
       assert.equal(member.active, true);
-      const { matches } = { matches: await medplum.records.all("User", { email }) };
-      assert.equal(matches.length, 1, `after ${requests} requests there is one account`);
+      const users = await medplum.records.all("User", { email });
+      assert.equal(users.length, 1, `after ${requests} requests there is one account`);
       assert.equal(await policyOf(member.id), "staff");
       if (cut?.settled === 1) return;
     }
@@ -357,5 +349,69 @@ void describe("the account worker", () => {
     for (const event of outcomes) {
       assert.doesNotMatch(JSON.stringify(event), /mock\.com|robin/iu);
     }
+  });
+
+  void it("records setup-email failures, missing portal URL, throws, races, and omits names", async () => {
+    // 1. Failed send records setupEmail.state === "failed" and uses intent-scoped key without PII.
+    assert.deepEqual(await inviteAccount(admin, { email: NEW, role: "staff" }), { ok: true });
+    const intentId = (await current()).change?.intent;
+    assert.ok(intentId !== undefined);
+    const seenKeys: string[] = [];
+    const seenBodies: string[] = [];
+    const failingBox: Mailbox = {
+      ...mailbox,
+      send: async (message) => {
+        seenKeys.push(message.idempotencyKey);
+        seenBodies.push(`${message.subject}\n${message.text}`);
+        return Promise.resolve({
+          status: "failed",
+          provider: "test",
+          reason: "rejected",
+          providerStatusCode: 500,
+        });
+      },
+    };
+    assert.deepEqual(await workerRound(failingBox), { settled: 1, waiting: 0 });
+    assert.equal((await current()).setupEmail?.state, "failed");
+    assert.deepEqual(seenKeys, [`staff-setup/${intentId}`]);
+    assert.doesNotMatch(seenBodies[0], /robin/iu);
+
+    // 2. Missing PORTAL_BASE_URL leaves setupEmail failed without sending any mail.
+    const savedBase = process.env.PORTAL_BASE_URL;
+    delete process.env.PORTAL_BASE_URL;
+    try {
+      assert.deepEqual(await resendInvite(admin, { id: (await current()).id }), { ok: true });
+      const before = mailbox.messages.length;
+      assert.deepEqual(await workerRound(mailbox), { settled: 1, waiting: 0 });
+      assert.equal(mailbox.messages.length, before);
+      assert.equal((await current()).setupEmail?.state, "failed");
+    } finally {
+      process.env.PORTAL_BASE_URL = savedBase;
+    }
+
+    // 3. A throw during sendEmail is caught by the round and leaves setupEmail in "sending" (unconfirmed after 5 min).
+    assert.deepEqual(await resendInvite(admin, { id: (await current()).id }), { ok: true });
+    const throwingBox: Mailbox = {
+      ...mailbox,
+      send: async () => Promise.reject(new Error("socket closed")),
+    };
+    assert.deepEqual(await workerRound(throwingBox), { settled: 0, waiting: 1 });
+    assert.equal((await current()).setupEmail?.state, "sending");
+
+    // 4. In-flight deactivation while sendEmail runs does not overwrite the newer access state.
+    const racing = "race.staff@mock.com";
+    assert.deepEqual(await inviteAccount(admin, { email: racing, role: "staff" }), { ok: true });
+    const raceId = (await current(racing)).id;
+    const racingBox: Mailbox = {
+      ...mailbox,
+      send: async (message) => {
+        assert.deepEqual(await deactivateAccount(admin, { id: raceId }), { ok: true });
+        return mailbox.send(message);
+      },
+    };
+    assert.deepEqual(await workerRound(racingBox), { settled: 1, waiting: 0 });
+    const afterRace = await current(racing);
+    assert.equal(afterRace.active, false);
+    assert.equal(afterRace.setupEmail, null);
   });
 });
