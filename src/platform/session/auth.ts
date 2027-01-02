@@ -7,6 +7,7 @@ import { cache } from "react";
 import { AUTH_READ_DEADLINE_MS } from "@/platform/http/bounded-reads";
 import { readerFor } from "@/platform/medplum/clients";
 import { isOutage, MedplumFailure } from "@/platform/medplum/failure";
+import { registerPreviewRequestScope } from "@/platform/preview/runtime";
 
 import { PortalUnavailableError } from "./availability";
 import { SESSION_COOKIE, sessionCookie } from "./cookies";
@@ -20,6 +21,9 @@ import { closeSession, openSession, readSession } from "./sessions";
 import type { PortalSession } from "./sessions";
 import { roleTour, toursForRole } from "./tours";
 import type { StaffTour } from "./tours";
+
+const previewRequestScope = cache((): object => ({}));
+registerPreviewRequestScope(previewRequestScope);
 
 export interface PortalSessionUser {
   /** The staff member's Practitioner id. */

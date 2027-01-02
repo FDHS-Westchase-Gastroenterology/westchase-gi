@@ -35,6 +35,7 @@ test("the rule file holds every custom rule", () => {
       "aws-access-key-id-extended",
       "aws-session-token",
       "base64-private-key",
+      "vercel-blob-read-write-token",
     ],
   );
   assert.doesNotMatch(config, /verify-no-|disable-rules|enable-builtin-rules|^allow-rules/mu);

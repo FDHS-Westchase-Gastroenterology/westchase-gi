@@ -156,13 +156,13 @@ export class LocalMedplum {
   }
 
   /** Answers one request; `fetch` for whoever is pointed at this server. */
-  async handle(request: Request): Promise<Response> {
+  async handle(request: Request, store: LocalStore = this.store): Promise<Response> {
     const url = new URL(request.url);
     try {
       if (url.pathname === "/healthcheck") return json(200, { ok: true, version: "5.3.1-local" });
       if (url.pathname === "/oauth2/token") return await this.#token(await request.text());
       if (url.pathname.startsWith("/fhir/R4/") || url.pathname === "/fhir/R4") {
-        return await this.#fhir(request, url);
+        return await this.#fhir(request, url, store);
       }
       return answer(await this.#account(request, url.pathname));
     } catch (error) {
@@ -226,7 +226,7 @@ export class LocalMedplum {
     });
   }
 
-  async #fhir(request: Request, url: URL): Promise<Response> {
+  async #fhir(request: Request, url: URL, store: LocalStore): Promise<Response> {
     const caller = await this.#caller(request);
     if (caller === null) return outcome(unauthorized);
     // Only a project's administrator may act for somebody else.
@@ -243,11 +243,7 @@ export class LocalMedplum {
       config: { transactions: this.transactions },
       body: text === "" ? undefined : isForm ? fromForm(text) : fromJson(text),
     };
-    const repository = new LocalRepository(
-      this.store,
-      this.#from(caller.author),
-      effective(caller),
-    );
+    const repository = new LocalRepository(store, this.#from(caller.author), effective(caller));
     if (url.pathname === "/fhir/R4/Appointment/$find") {
       const found = await findOpenings(url.searchParams, {
         read: async (reference) => repository.readReference({ reference }),
