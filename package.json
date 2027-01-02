@@ -54,6 +54,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vercel/blob": "3.0.1",
     "esbuild": "0.28.2",
     "jsqr": "^1.4.0",
     "oxfmt": "^0.84.0",

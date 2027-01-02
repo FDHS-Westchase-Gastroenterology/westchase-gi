@@ -52,7 +52,7 @@ import { checkVocabulary, loadDefinitions, profileOf } from "./definitions";
    time, against a copy nobody else can see; writes are validated; and an access policy decides, as
    on the server, what an identity finds and changes. */
 
-interface Deletion {
+export interface Deletion {
   readonly versionId: string;
   readonly at: string;
 }

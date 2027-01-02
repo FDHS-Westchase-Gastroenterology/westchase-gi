@@ -18,8 +18,9 @@ import { readPolicies } from "../../medplum/operator/definitions";
 import { openPractice } from "./practice";
 import { SIGN_IN, takeLocalSettings } from "./settings";
 
-/* Import the fictional practice once per deployment, not once per cold start. Each function gets
-   the same starting records, practitioner IDs and cookie key, but writes only to its own memory. */
+/* Import the fictional practice once per deployment, not once per cold start. Each function boots
+   from the same starting records, practitioner IDs, and cookie key, and shares mutations through
+   durable preview Blob storage when configured. */
 const folder = "build/preview";
 
 async function prepare(): Promise<void> {
@@ -48,7 +49,7 @@ async function prepare(): Promise<void> {
     };
     const policies = readPolicies();
     const allowed = [...SERVICE_IDENTITIES, "portal-administrator"];
-    const { resources, history } = server.store;
+    const { resources, history, deletions } = server.store;
     // The preview has no account system, operators or workers.
     for (const type of ["User", "ClientApplication", "ProjectMembership"]) {
       resources.delete(type);
@@ -58,6 +59,7 @@ async function prepare(): Promise<void> {
       projectId: server.accounts.projectId,
       resources,
       history,
+      deletions,
       policies: new Map(allowed.map((name) => [name, policies.get(name)])),
     };
     mkdirSync(folder, { recursive: true });
@@ -75,6 +77,10 @@ async function prepare(): Promise<void> {
     platform: "node",
     format: "esm",
     target: "node22",
+    banner: {
+      // @vercel/blob pulls in CommonJS helpers (e.g. @vercel/oidc) that call require() on Node built-ins.
+      js: 'import { createRequire as __wgiCreateRequire } from "node:module"; const require = __wgiCreateRequire(import.meta.url);',
+    },
   });
   cpSync("medplum/definitions", join(folder, "definitions"), { recursive: true });
   mkdirSync(join(folder, "fhir/r4"), { recursive: true });

@@ -51,6 +51,11 @@ function plantedFixtures() {
   const keys = [
     ["supabase-secret-key", "supabase-secret-key", supabaseSecretKey],
     ["supabase-access-token", "supabase-access-token", `sbp_${"c".repeat(40)}`],
+    [
+      "vercel-blob-read-write-token",
+      "vercel-blob-read-write-token",
+      `vercel_blob_rw_${"V".repeat(16)}_${"W".repeat(30)}`,
+    ],
     ["resend-current", "resend-api-key", `re_${"D".repeat(8)}_${"E".repeat(24)}`],
     ["resend-legacy", "resend-api-key", `re_${"D".repeat(16)}`],
     ["aws-builtin", "aws-access-key-id", awsKeyId("AKIA")],

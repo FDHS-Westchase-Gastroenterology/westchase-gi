@@ -30,7 +30,7 @@ export default async function AdminLoginPage({
       }
       footer={
         preview
-          ? "Changes are temporary and can reset between requests."
+          ? "Demo changes persist across requests for this preview deployment."
           : "Trouble signing in? Ask your portal administrator."
       }
     >
